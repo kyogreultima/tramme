@@ -1,50 +1,26 @@
-// The Plugins section of the settings (docs/installed-plugins-roadmap.md,
-// step 2): the plugins installed on this device, where they are kept, each
+// The Plugins section of the settings: the plugins installed on this device, where they are kept, each
 // with what it brings, turned on or off, updated or removed; an import by
 // the file picker or a drop, with the install question before any of its
 // code runs; and every plugin backed up in one file and brought back.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { PLUGIN_API } from '@tramme/core';
 import { asksMore, compareVersions } from '@tramme/project';
 import { catalogue, checkRevoked, download, publishPlugin, readCatalogue, report, updateOf, type MarketPlugin } from '../market.ts';
 import { account } from '../accounts.ts';
-import { backup, canPickFolder, copiesIn, stopped, copyId, copyOps, offIn, candidateOf, folderAccess, folderName, forgetFolder, install, installed, persistence, pickFolder, refreshInstalled, restoreBackup, setEnabled, storageKind, uninstall, type Candidate, type Installed } from '../installed.ts';
+import { backup, canPickFolder, copiesIn, stopped, copyId, copyOps, offIn, folderAccess, folderName, forgetFolder, installed, persistence, pickFolder, refreshInstalled, setEnabled, storageKind, uninstall, type Installed } from '../installed.ts';
 import { platform, tauri } from '../tauri.ts';
 import { api } from '../api.ts';
 import { preview } from '../preview.ts';
-import { KIND_LABEL } from '../importer.ts';
-import { confirmWith } from '../confirm.ts';
+import { importPluginFiles, kindsLabel, reachLabel } from '../plugin-install.ts';
 import { saveBlob } from '../download.ts';
+import { granted, setGrant, type GrantKind } from '../grants.ts';
+import { prefs } from '../settings.ts';
 import { commit, S, toast } from '../state.ts';
 import { t } from '../i18n/index.ts';
 import { fileProject, requireFileProject } from '../files.ts';
 import { Toggle } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { Row, Section } from './SettingsRows.tsx';
-
-const kinds = (k: string[]) => k.map((x) => KIND_LABEL[x]?.() ?? x).join(', ');
-const reach = (p: Candidate['added']) => [...p.network, ...p.providers.map((x) => t('plugins.provider', { name: x })), ...p.files.map((x) => t('plugins.writes', { path: x }))].join(', ');
-
-/** the install question: what it brings and may reach, its API; nothing of it has run */
-async function ask(c: Candidate): Promise<boolean> {
-  const m = c.manifest;
-  if (m.api > PLUGIN_API) { toast(t('plugins.newerApi', { name: m.name, api: m.api, ours: PLUGIN_API }), 'error'); return false; }
-  const who = [m.author && t('plugins.by', { author: m.author }), m.licence].filter(Boolean).join(' · ');
-  if (c.replaces) {
-    // an update: asked again only when it asks more
-    if (!asksMore(c.added)) return true;
-    return confirmWith(t('plugins.updateTitle', { name: m.name, from: c.replaces.manifest.version, to: m.version }), t('plugins.updateMore', { reach: reach(c.added) }), t('plugins.update'));
-  }
-  const text = [
-    `${m.name} ${m.version}${who ? ` (${who})` : ''}`,
-    m.description ?? '',
-    m.kinds.length ? t('plugins.brings', { kinds: kinds(m.kinds) }) : t('plugins.bringsNothing'),
-    asksMore(m.permissions) ? t('plugins.mayReach', { reach: reach(m.permissions) }) : t('plugins.reachesNothing'),
-    t('plugins.sandboxed'),
-  ].filter(Boolean).join('\n');
-  return confirmWith(t('plugins.installTitle', { name: m.name }), text, t('plugins.install'));
-}
 
 /** the marketplace (market.ts): its plugins, installed through the same question as an import, updates offered */
 function Discover() {
@@ -55,7 +31,7 @@ function Discover() {
   if (!list) return null;
   const take = async (p: MarketPlugin) => {
     setBusy(p.id);
-    try { await importFiles([await download(p)]); } catch (e) { toast((e as Error).message, 'error'); }
+    try { await importPluginFiles([await download(p)]); } catch (e) { toast((e as Error).message, 'error'); }
     setBusy(null);
   };
   const mine = installed.value;
@@ -88,18 +64,6 @@ function Discover() {
   );
 }
 
-async function importFiles(list: FileList | File[]) {
-  for (const f of [...list]) {
-    try {
-      if (/\.zip$/i.test(f.name)) { const n = await restoreBackup(f); toast(t('plugins.restored', { n }), 'info'); continue; }
-      const c = await candidateOf(f);
-      if (!(await ask(c))) continue;
-      await install(c);
-      toast(c.replaces ? t('plugins.updated', { name: c.manifest.name, version: c.manifest.version }) : t('plugins.installed', { name: c.manifest.name }), 'info');
-    } catch (e) { toast((e as Error).message, 'error'); }
-  }
-}
-
 /** an installed plugin turned off or on in the open project (its document keeps the list) */
 function setInProject(id: string, on: boolean) {
   const doc = S.doc.peek(), off = offIn(doc).filter((x) => x !== id);
@@ -119,6 +83,34 @@ async function useInProject(p: Installed) {
   if (commit(t('plugins.usedHere', { name: p.manifest.name, version: p.manifest.version }), ops)) await preview.reload([copyId(p)]);
 }
 
+/** what a plugin declared it may reach, each given or not: given in advance here, taken back here; a use asks for the others */
+function PluginGrants({ p }: { p: Installed }) {
+  const { network, providers, files } = p.manifest.permissions, id = p.manifest.id;
+  void prefs.value.grants;
+  const host = (o: string) => { try { return new URL(o).host; } catch { return o; } };
+  const origin = (o: string) => { try { return new URL(o).origin; } catch { return o; } };
+  const all: { kind: GrantKind; target: string; label: string }[] = [
+    ...network.map((o) => ({ kind: 'network' as const, target: origin(o), label: t('grants.network', { host: host(o) }) })),
+    ...providers.map((x) => ({ kind: 'provider' as const, target: x, label: t('grants.provider', { provider: x }) })),
+    ...files.map((x) => ({ kind: 'files' as const, target: x, label: t('grants.files', { path: x }) })),
+  ];
+  if (!all.length) return null;
+  return (
+    <ul class="set-list">
+      {all.map((g) => {
+        const on = granted(id, g.kind, g.target);
+        return (
+          <li key={`${g.kind}:${g.target}`}>
+            <span class="set-list-name">{g.label}</span>
+            <span class="faint">{on ? t('grants.given') : t('grants.askedAtUse')}</span>
+            <Toggle on={on} onChange={(v) => setGrant(id, g.kind, g.target, v)} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function PluginRow({ p }: { p: Installed }) {
   const [sure, setSure] = useState(false);
   const m = p.manifest;
@@ -126,7 +118,7 @@ function PluginRow({ p }: { p: Installed }) {
   const copy = S.project.value ? copiesIn(S.doc.value)[m.id] : undefined;
   const older = copy !== undefined && compareVersions(copy, m.version) < 0;
   return (
-    <Row label={`${m.name} ${m.version}`} badge={stopped.value.has(m.id) ? t('plugins.stoppedBadge') : m.id.startsWith('local/') ? undefined : m.id} hint={[m.description, m.kinds.length ? t('plugins.brings', { kinds: kinds(m.kinds) }) : '', asksMore(m.permissions) ? t('plugins.mayReach', { reach: reach(m.permissions) }) : '', `${(p.size / 1024).toFixed(1)} KB${p.files.size ? ` · ${t('plugins.nFiles', { n: p.files.size })}` : ''}`].filter(Boolean).join(' · ')}>
+    <Row below={<PluginGrants p={p} />} label={`${m.name} ${m.version}`} badge={stopped.value.has(m.id) ? t('plugins.stoppedBadge') : m.id.startsWith('local/') ? undefined : m.id} hint={[m.description, m.kinds.length ? t('plugins.brings', { kinds: kindsLabel(m.kinds) }) : '', asksMore(m.permissions) ? t('plugins.mayReach', { reach: reachLabel(m.permissions) }) : '', `${(p.size / 1024).toFixed(1)} KB${p.files.size ? ` · ${t('plugins.nFiles', { n: p.files.size })}` : ''}`].filter(Boolean).join(' · ')}>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         {older && <button class="btn sm" title={t('plugins.olderHere', { name: m.name, copy, version: m.version })} onClick={() => useInProject(p).catch((e) => toast((e as Error).message, 'error'))}>{t('plugins.useHere', { version: m.version })}</button>}
         {S.project.value && p.enabled && <span class="hint" style={{ fontSize: 11 }}>{t('plugins.inProject')}</span>}
@@ -160,7 +152,7 @@ export function Plugins() {
   const list = installed.value;
   const newer = (p: Installed) => list.some((q) => q !== p && q.manifest.id === p.manifest.id && compareVersions(q.manifest.version, p.manifest.version) > 0);
   return (
-    <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer?.files.length) void importFiles(e.dataTransfer.files); }} class={over ? 'drop-over' : ''}>
+    <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer?.files.length) void importPluginFiles(e.dataTransfer.files); }} class={over ? 'drop-over' : ''}>
       <Section title={t('plugins.title')} hint={t('plugins.hint')}>
         <Row label={t('plugins.where')} hint={where}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -175,14 +167,14 @@ export function Plugins() {
         <Row label={t('plugins.import')} hint={t('plugins.importHint')}>
           <div style={{ display: 'flex', gap: 6 }}>
             <button class="btn sm" onClick={() => input.current?.click()}><Icon name="upload" />{t('plugins.choose')}</button>
-            <input ref={input} type="file" multiple accept=".js,.mjs,.trammeplugin,.zip" style={{ display: 'none' }} onChange={(e) => { const f = (e.target as HTMLInputElement).files; if (f) void importFiles(f); (e.target as HTMLInputElement).value = ''; }} />
+            <input ref={input} type="file" multiple accept=".js,.mjs,.trammeplugin,.zip" style={{ display: 'none' }} onChange={(e) => { const f = (e.target as HTMLInputElement).files; if (f) void importPluginFiles(f); (e.target as HTMLInputElement).value = ''; }} />
           </div>
         </Row>
         <Row label={t('plugins.backup')} hint={t('plugins.backupHint')}>
           <div style={{ display: 'flex', gap: 6 }}>
             <button class="btn sm" disabled={!list.length} onClick={() => saveBlob(backup(), 'tramme-plugins.zip')}><Icon name="download" />{t('plugins.exportAll')}</button>
             <button class="btn sm" onClick={() => restore.current?.click()}>{t('plugins.importBackup')}</button>
-            <input ref={restore} type="file" accept=".zip" style={{ display: 'none' }} onChange={(e) => { const f = (e.target as HTMLInputElement).files; if (f) void importFiles(f); (e.target as HTMLInputElement).value = ''; }} />
+            <input ref={restore} type="file" accept=".zip" style={{ display: 'none' }} onChange={(e) => { const f = (e.target as HTMLInputElement).files; if (f) void importPluginFiles(f); (e.target as HTMLInputElement).value = ''; }} />
           </div>
         </Row>
       </Section>

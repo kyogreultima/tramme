@@ -1,4 +1,4 @@
-// The shipped packs (plugins/index.json, docs/packs-roadmap.md): what each
+// The shipped packs (plugins/index.json, docs/packs.md): what each
 // one brings, how a project that holds none of them still reaches it through
 // the assistant, and the data files a pack reads beside itself. A pack is an
 // ordinary plugin; the editor adds it to a project from the Code section, and

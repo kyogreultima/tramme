@@ -9,6 +9,7 @@ import type { PluginManifest } from '@tramme/project';
 import { t } from './i18n/index.ts';
 import { installed, setEnabled, type Installed } from './installed.ts';
 import { toast } from './state.ts';
+import { queryWords } from './words.ts';
 
 export interface MarketPlugin {
   id: string;
@@ -87,4 +88,22 @@ export async function checkRevoked(): Promise<string[]> {
   for (const p of hit) setEnabled(p, false);
   if (hit.length) toast(t('market.revoked', { names: hit.map((p) => p.manifest.name).join(', ') }), 'error', 12000);
   return hit.map((p) => p.manifest.id);
+}
+
+/** the plugins of the catalogue that answer a request, best first: each word of the request (read as every
+ * search of the editor reads one) found in the plugin's name or id, else in its description or the kinds it
+ * brings; a word's start is enough */
+export function searchCatalogue(list: MarketPlugin[], query: string, limit = 5): MarketPlugin[] {
+  const asked = [...new Set(queryWords(query))];
+  if (!asked.length) return [];
+  const scored = list.map((p) => {
+    const name = queryWords(`${p.name} ${p.id}`), rest = queryWords(`${p.description ?? ''} ${p.version.kinds.join(' ')}`);
+    let score = 0;
+    for (const w of asked) {
+      if (name.some((x) => x.startsWith(w) || w.startsWith(x) && x.length > 3)) score += 2;
+      else if (rest.some((x) => x.startsWith(w) || w.startsWith(x) && x.length > 3)) score += 1;
+    }
+    return { p, score };
+  });
+  return scored.filter((s) => s.score > 0).sort((a, b) => b.score - a.score || a.p.name.localeCompare(b.p.name)).slice(0, limit).map((s) => s.p);
 }

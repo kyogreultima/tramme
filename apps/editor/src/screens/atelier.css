@@ -550,6 +550,21 @@ svg.i.flip { transform: rotate(180deg); }
 .mod-head { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 600; color: var(--expr); }
 .mod-head .grow { flex: 1; }
 .mod-param { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px; align-items: center; font-size: var(--fs-sm); }
+.mod-volume { display: flex; flex-direction: column; gap: 4px; }
+.mod-volume > .btn { align-self: flex-start; }
+/* a time field's volume: the elements down, the time across, the playhead over it; the dial sets a direction */
+.time-volume { display: flex; flex-direction: column; gap: 4px; }
+.time-volume-row { display: flex; gap: 6px; align-items: stretch; }
+.time-volume-map { position: relative; flex: 1; min-width: 0; overflow: hidden; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line); }
+.time-volume-map canvas { display: block; width: 100%; image-rendering: pixelated; }
+.time-volume-head { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text); pointer-events: none; }
+.time-volume-legend { font-size: var(--fs-xs); }
+.angle-dial { flex: none; width: 48px; height: 36px; cursor: grab; touch-action: none; }
+.angle-dial.held { cursor: grabbing; }
+.angle-dial rect { fill: var(--surface); stroke: var(--line-strong); }
+.angle-dial line { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+.angle-dial circle { fill: var(--accent); }
+.angle-dial:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
 
 /* the colour picker's popover */
 .color-pop { width: 236px; display: flex; flex-direction: column; gap: 8px; }

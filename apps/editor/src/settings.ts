@@ -59,6 +59,8 @@ export interface Preferences {
   models: Partial<Record<ModelTask, string>>;
   /** installed plugins turned off on this device (their file names) */
   pluginsOff: string[];
+  /** what each installed plugin was allowed to reach, one capability at a time (grants.ts) */
+  grants: Grant[];
   /** the assistant may start a transcription (a recording is sent to a speech model) without asking, also in a turn left alone */
   assistantTranscribes: boolean;
   /** a video made from a reference goes on without showing its reading first (the outline) */
@@ -97,7 +99,7 @@ export interface Preferences {
 
 export const DEFAULT_PREFERENCES: Preferences = {
   language: 'auto', theme: DEFAULT_THEME, view: 'studio', motion: 'auto', still: 'display', blur: 'document', exactFrames: true, scrubAudio: true, sandboxPreview: false,
-  effectsDb: -8, musicDb: -14, duckDb: -12, varySounds: true, bannedSounds: [], confirmPaid: true, paidPerTurn: 10, voiceProvider: 'auto', voiceShortlist: {}, voice: '', voiceModel: '', previewVolume: 1, previewMuted: false, proxies: true, prepare: true, models: {}, pluginsOff: [], areaConfirm: 'always', assistantTranscribes: false, assistantFetchesReal: false, acceptReadings: false, checkUpdates: true, lastUpdateCheck: 0, updateNotified: '', recentCommands: [], quickLauncher: false,
+  effectsDb: -8, musicDb: -14, duckDb: -12, varySounds: true, bannedSounds: [], confirmPaid: true, paidPerTurn: 10, voiceProvider: 'auto', voiceShortlist: {}, voice: '', voiceModel: '', previewVolume: 1, previewMuted: false, proxies: true, prepare: true, models: {}, pluginsOff: [], grants: [], areaConfirm: 'always', assistantTranscribes: false, assistantFetchesReal: false, acceptReadings: false, checkUpdates: true, lastUpdateCheck: 0, updateNotified: '', recentCommands: [], quickLauncher: false,
   pictureProvider: 'auto', pictureQuality: 'auto', pictureSize: 'large', styleFrames: 2,
   videoProvider: 'auto', videoSeconds: 8, dictation: 'auto', dictationPicked: false, watermark: true, watermarkTold: false,
 };
@@ -130,6 +132,14 @@ try {
   const old = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).filter((k) => k.startsWith('trame.'));
   for (const k of old) if (localStorage.getItem(`tramme.${k.slice(6)}`) === null) localStorage.setItem(`tramme.${k.slice(6)}`, localStorage.getItem(k)!);
 } catch { /* no storage */ }
+
+/** a capability given to an installed plugin (grants.ts): an origin, a provider route, a project path */
+export type GrantKind = 'network' | 'provider' | 'files';
+export interface Grant { plugin: string; kind: GrantKind; target: string; at: number }
+const isGrant = (x: unknown): x is Grant => {
+  const g = x as Grant;
+  return !!g && typeof g === 'object' && typeof g.plugin === 'string' && ['network', 'provider', 'files'].includes(g.kind) && typeof g.target === 'string' && Number.isFinite(g.at);
+};
 
 function load(): Preferences {
   // the preferences kept under the tool's former name are taken over
@@ -173,6 +183,7 @@ export function checked(saved: Partial<Preferences>): Preferences {
     const models = p.models && typeof p.models === 'object' ? p.models : {};
     p.models = Object.fromEntries(MODEL_TASKS.filter((k) => typeof models[k] === 'string').map((k) => [k, models[k]]));
     p.pluginsOff = Array.isArray(p.pluginsOff) ? p.pluginsOff.filter((x) => typeof x === 'string') : [];
+    p.grants = Array.isArray(p.grants) ? p.grants.filter(isGrant).slice(0, 500) : [];
     p.areaConfirm = p.areaConfirm === 'many' || p.areaConfirm === 'never' ? p.areaConfirm : 'always';
     p.assistantTranscribes = p.assistantTranscribes === true;
     p.acceptReadings = p.acceptReadings === true;

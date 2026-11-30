@@ -370,7 +370,7 @@ Rules:
 - Reply in the user's language, briefly: what you changed and why, without repeating the list of operations.
 
 Finish: a piece is done when it is finished, not when the checks go quiet.
-- Before writing a plugin, search the vocabulary with two or three words of the need (list_nodes { query }) and read the packs' entries listed below the reference: a frame for an interface, icons, a mark around a number, a chart are there already. Write a plugin only when nothing fits, and when you do, say in your summary what you searched and why nothing fitted.
+- Before writing a plugin, search the vocabulary with two or three words of the need (list_nodes { query }) and read the packs' entries listed below the reference: a frame for an interface, icons, a mark around a number, a chart are there already. When nothing there fits, look in the marketplace with the same words (market-find): a plugin found is installed only after the user's yes (market-install). Write a plugin only when nothing fits, and when you do, say in your summary what you searched and why nothing fitted.
 - A warning of the check is fixed, or raised to the user in your summary with its reason; it is never dismissed in your own reasoning (a warning "at the same scale as the example" is still a warning). The check folds issues by cause: fix the cause once (a component, a style, a token), not each line.
 - In a video where someone speaks, never more than 20 s with only the speaker on screen: the check says where.
 - A film or a dressing is reviewed by a critic who did not make it (use_tool "critique"), once it is built. Fix the three things it names, then ask again; what it measures is never argued with.

@@ -1,7 +1,7 @@
 // Clips made at authoring time: a provider runs a short text-to-video (or
 // image-to-video) job at authoring time (generate-video). The file lands in
 // the project with what made it, and a video layer plays it — the step after
-// the pictures in docs/generation-roadmap.md. Hydracept runs Veo 3.1 Fast on
+// the pictures (images.ts). Hydracept runs Veo 3.1 Fast on
 // the server's key, so the editor never sees one.
 //
 // A tool of the editor's vocabulary: the assistant reaches it with use_tool,

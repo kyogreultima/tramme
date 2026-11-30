@@ -3,7 +3,7 @@
 // it. A tool of the editor's vocabulary: the assistant reaches it with
 // use_tool, the user from the / menu. The model sees what was made — it
 // judges the picture with its own eyes, and has it made again when it is off
-// (docs/generation-roadmap.md). Takes: several pictures in one call, the user
+// Takes: several pictures in one call, the user
 // keeps one, the others are not saved. A picture can be made again from its
 // record, changed from a reference (an asset, a frame of the video) with a
 // mask, extended past its edges, and brought to the frame's size.

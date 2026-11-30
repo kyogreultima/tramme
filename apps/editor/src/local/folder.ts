@@ -1,5 +1,4 @@
-// Records in a real folder of the user's (docs/installed-plugins-roadmap.md,
-// step 1): a folder picked once with the File System Access API (Chrome and
+// Records in a real folder of the user's: a folder picked once with the File System Access API (Chrome and
 // Edge on a computer), the same one the desktop app keeps its plugins in, so
 // what is dropped there by hand or synced by the user's own cloud appears.
 // A key is a path: `library/plugins/charts.js` is that file. What a folder

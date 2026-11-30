@@ -208,7 +208,7 @@ describe('the packs register', () => {
     }
   });
 
-  // what a pack may say about itself, translated (docs/packs-roadmap.md, "Complete when it lands"):
+  // what a pack may say about itself, translated (a pack is complete when it lands):
   // titles, labels and descriptions — the ai notes stay English, they speak to the assistant
   const stringsOf = (mod: import('@tramme/core').PluginModule): string[] => {
     const out: string[] = [];
@@ -1977,6 +1977,47 @@ describe('extrude', () => {
     // the accent, as a linear colour
     expect(glb.roots[0].prims[0].color[1]).toBeGreaterThan(glb.roots[0].prims[0].color[0]);
     await expect(runTool(extrude.tools[0], doc, { layer: 'hole', bevel: 0 })).resolves.toBeTruthy();
+  });
+
+  const face = (name: string) => JSON.parse(readFileSync(new URL(`../../../plugins/extrude/${name}.json`, import.meta.url), 'utf8'));
+
+  it('sets words in a shipped face: its advances and kerning, the lines centred, the characters it has not named', () => {
+    const archivo = face('archivo-black');
+    expect(Object.keys(extrude.FACES)).toEqual(['archivo-black', 'dm-serif-display', 'bebas-neue']);
+    for (const f of Object.keys(extrude.FACES)) expect(Object.keys(face(f).glyphs).length).toBeGreaterThan(190);
+    const { contours, missing } = extrude.textContours(archivo, 'Été', 200);
+    expect(missing).toEqual([]);
+    const xs = contours.flat().map((p: number[]) => p[0]);
+    // the line centred on 0
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(0, -1);
+    // a kerned pair sits closer than the sum of its advances
+    const pair = Object.entries(archivo.kern as Record<string, number>).find(([k, v]) => v < 0 && [...k].length === 2 && [...k].every((c) => archivo.glyphs[c]?.v?.length))!;
+    const widthOf = (t: string) => { const all = extrude.textContours(archivo, t, 1000).contours.flat().map((p: number[]) => p[0]); return Math.max(...all) - Math.min(...all); };
+    const [a, b] = [...pair[0]], apart = widthOf(`${a} ${b}`) - archivo.glyphs[' '].adv;
+    expect(widthOf(pair[0])).toBeLessThan(apart);
+    // two lines: the second below the first, both centred
+    const two = extrude.textContours(archivo, 'A\nA', 200).contours;
+    const ys = two.map((c: number[][]) => Math.min(...c.map((p) => p[1])));
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(200);
+    expect(extrude.textContours(archivo, 'A✓', 200).missing).toEqual(['✓']);
+  });
+
+  it('the words tool writes a model the 3D node reads, its letters with their counters', async () => {
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 6 });
+    const written: Record<string, Blob> = {};
+    const packFile = async (p: string) => readFileSync(new URL(`../../../plugins/extrude/${p}`, import.meta.url), 'utf8');
+    const words = extrude.tools[1];
+    expect(words.name).toBe('extrude-text');
+    const out = await runTool(words, doc, { text: 'BOOK', face: 'dm-serif-display' }, { extra: { packFile, writeFile: async (p: string, d: Blob) => { written[p] = d; return p; } } });
+    const next = applyOps(doc, out.ops as never).doc;
+    const model = Object.values(next.compositions.main.layers).find((l) => l.type === 'model.3d')!;
+    expect(model.props).toMatchObject({ spin: 0, light: 'studio', height: 1440 });
+    expect(model.transform!.position).toEqual([960, 540]);
+    const glb = parseGltf(await Object.values(written)[0].arrayBuffer());
+    expect(glb.roots[0].prims).toHaveLength(1);
+    expect(glb.roots[0].prims[0].indices.length).toBeGreaterThan(300);
+    expect(out.text).toContain('DM Serif Display');
+    await expect(runTool(words, doc, { text: '  ' }, { extra: { packFile } })).rejects.toThrow(/which words/);
   });
 });
 

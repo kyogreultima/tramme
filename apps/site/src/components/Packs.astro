@@ -29,7 +29,7 @@ const COPY: Localised<{ title: string; more: string; items: [string, string][]; 
       ['Physics', 'Confetti, bouncing balls, a rope, letters that fall and settle: the same on every render.'],
     ],
     also: 'Also a UI walkthrough, accessibility checks and localization. Any SVG turns into paths whose strokes draw themselves.',
-    next: 'See what comes next',
+    next: 'See every pack',
   },
   fr: {
     title: 'Des packs pour ce qui revient souvent.',
@@ -43,7 +43,7 @@ const COPY: Localised<{ title: string; more: string; items: [string, string][]; 
       ['De la physique', 'Confettis, balles qui rebondissent, une corde, des lettres qui tombent et se posent : pareil à chaque rendu.'],
     ],
     also: 'Aussi un pas à pas d\'interface, des contrôles d\'accessibilité et la localisation. Tout SVG devient des tracés qui se dessinent seuls.',
-    next: 'Voir la suite',
+    next: 'Voir tous les packs',
   },
 };
 const c = pick(locale, COPY);
@@ -56,7 +56,7 @@ const items = c.items.map(([title, text], i) => ({ Icon: ICONS[i], title, text }
     <Head title={c.title} more={c.more} />
     <div class="body">
       <Cards items={items} />
-      <p class="more" data-reveal>{c.also} <a href={docHref('roadmaps/packs')}>{c.next}</a>.</p>
+      <p class="more" data-reveal>{c.also} <a href={docHref('packs')}>{c.next}</a>.</p>
     </div>
   </div>
 </section>

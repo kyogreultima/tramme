@@ -1,5 +1,4 @@
-// An installed plugin read without running it (docs/installed-plugins-roadmap.md,
-// steps 2 and 7): its manifest from the `meta` literal of its text (a small
+// An installed plugin read without running it: its manifest from the `meta` literal of its text (a small
 // parser of plain data: no code is evaluated), what it brings from its
 // exports, its permissions and what changed in them; the package that
 // carries more than code (`.trammeplugin`: a zip of the module and its own

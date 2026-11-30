@@ -9,7 +9,7 @@ it('lists CLAP as a downloadable model for sound meaning', () => {
 
 describe('the models of the editor', () => {
   it('have a default per task, the one each tool ran before the settings', () => {
-    expect(MODEL_TASKS.map((t) => defaultModel(t).id)).toEqual(['u2net-human-seg', 'u2netp', 'yolos-tiny', 'depth-anything-v2-small', 'whisper-small', 'silero-vad', 'face-landmarker', 'lanczos-enlarge', 'block-motion', 'clap-htsat-unfused']);
+    expect(MODEL_TASKS.map((t) => defaultModel(t).id)).toEqual(['u2net-human-seg', 'u2netp', 'yolos-tiny', 'depth-anything-v2-small', 'whisper-small', 'silero-vad', 'face-landmarker', 'lanczos-enlarge', 'block-motion', 'clap-htsat-unfused', 'pp-ocrv5-mobile-latin']);
     // the voice detector and the face landmarker could not be fetched where they were written: tried on a device first; its tool falls back on the energy of the sound
     for (const t of MODEL_TASKS) if (t !== 'vad' && t !== 'face' && t !== 'sound-meaning') expect(defaultModel(t).checked, t).toBe(true);
   });
@@ -65,5 +65,12 @@ describe('the models of the editor', () => {
   it('know where their files are kept in the cache', () => {
     expect(cachePrefix(defaultModel('cutout-any'))).toMatch(/^https:\/\/huggingface\.co\/BritishWerewolf\/U-2-Netp\/resolve\//);
     expect(cachePrefix(defaultModel('detection'))).toBe('https://huggingface.co/Xenova/yolos-tiny/resolve/');
+  });
+
+  it('read the words of a picture with two networks and the characters of the second, all three kept in the cache', () => {
+    const m = defaultModel('text');
+    expect(m).toMatchObject({ licence: 'Apache-2.0', commercial: true, adapter: { kind: 'text', long: 960 } });
+    expect(filesOf(m)).toHaveLength(3);
+    expect(filesOf(m).every((u) => /^https:\/\/huggingface\.co\/PaddlePaddle\/[\w-]+\/resolve\/[0-9a-f]{40}\//.test(u))).toBe(true);
   });
 });

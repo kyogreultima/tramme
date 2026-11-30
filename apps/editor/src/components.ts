@@ -1,4 +1,4 @@
-// The components' tools (docs/components-roadmap.md, step 4): what exists
+// The components' tools: what exists
 // made a component (its layers moved into a composition that exposes
 // parameters, one instance in their place), instances placed one by one or
 // N at once by a layout and rules, an instance detached into plain layers.

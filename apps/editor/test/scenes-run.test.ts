@@ -41,7 +41,11 @@ describe('running the scenes apart', () => {
     expect(items.filter((i) => i.usage).map((i) => i.usage!.scene)).toEqual(['Opening', 'Price', 'Proof']);
     expect(items.filter((i) => i.usage).every((i) => i.building)).toBe(true);
     expect(result.built).toEqual(['s1', 's2', 's3']);
+    // the board lists every scene before the first starts, and each scene says how it ended
+    expect(items[0].scenes).toEqual(['Opening', 'Price', 'Proof']);
+    expect(items.filter((i) => i.sceneEnd).map((i) => `${i.building}:${i.sceneEnd!.built}`)).toEqual(['Opening:true', 'Price:true', 'Proof:true']);
   });
+
 
   it('marks a scene that never called scene-done as failed, and goes on to the next', async () => {
     const { plan, doc } = film();

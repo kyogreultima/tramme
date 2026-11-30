@@ -29,6 +29,7 @@ const TASK: Record<ModelTask, string> = {
   upscale: m('localModels.upscale'),
   interpolate: m('localModels.interpolate'),
   'sound-meaning': m('localModels.soundMeaning'),
+  text: m('localModels.text'),
 };
 
 /** what to know before choosing a model, by its id */
@@ -46,7 +47,7 @@ const NOTE: Record<string, string> = {
 };
 
 /** the tasks on the picture, then those on the sound */
-const PICTURE: ModelTask[] = ['cutout-person', 'cutout-any', 'detection', 'depth', 'face', 'upscale'];
+const PICTURE: ModelTask[] = ['cutout-person', 'cutout-any', 'detection', 'depth', 'face', 'upscale', 'text'];
 const SOUND: ModelTask[] = ['transcription', 'vad', 'sound-meaning'];
 
 const bytes = (n: number) => size(n / 1e6);

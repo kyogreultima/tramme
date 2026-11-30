@@ -8,6 +8,7 @@ What a creator who talks to the camera every week needs, taken from what works e
 - [x] The recording transcribed (the transcription that exists), its words aligned on the script's sentences (`takes`, apps/editor/src/takes.ts).
 - [x] For each sentence, the last good take kept; the repeats, the false starts and the words off the script cut, the sentences never said named. The cut is a take of the assistant, kept or set aside as any other. (Keeping what was said off the script and is worth it is left to the assistant's judgement, from the tool's report.)
 - [ ] Before and after on real footage, in the proofs.
+  Waits for a recording of someone reading a script with real retakes and false starts, under a licence that allows it (the free stock libraries hold finished takes only), and for its script.
 
 ## B. The script as a prompter
 
@@ -18,7 +19,8 @@ What a creator who talks to the camera every week needs, taken from what works e
 
 - [x] A view of the film by sentence of the script: for each block, keep the camera or say in one sentence what to show (the prompter's Blocks tab, meta.blocks; built by the `/blocks` workflow).
 - [x] Ideas offered for a block left empty (the `/blocks` workflow proposes one per empty block before building).
-- [ ] The blocks built apart (the scenes already are), shown building side by side. Left: the thread shows them one under the other.
+- [x] The blocks built apart (the scenes already are), shown building side by side.
+  Done 2026-12-01: a run that builds scenes or blocks apart lists them all first, and the thread shows them as cards side by side (`sceneBoard` in apps/editor/src/studio.ts, the board in apps/editor/src/ui/thread.tsx): each waiting, being built (its current step), built or not finished, with its last picture and what it cost. A conversation saved before keeps them one under the other. The builds still run one after the other.
 
 ## D. Smaller things
 

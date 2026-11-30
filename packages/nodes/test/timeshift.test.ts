@@ -1,4 +1,4 @@
-// The cut per pixel (docs/components-roadmap.md, step 6): which moments of
+// The cut per pixel: which moments of
 // its source the time displacement keeps, and at what size.
 
 import { describe, expect, it } from 'vitest';

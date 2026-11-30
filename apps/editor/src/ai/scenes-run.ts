@@ -56,6 +56,8 @@ export async function* runScenes(o: RunScenes): AsyncGenerator<AiEvent, ScenesRe
   const { run, skipped } = todoScenes(o.plan, o.doc());
   const out: ScenesResult = { built: [], failed: [], skipped: skipped.filter((s) => s.scene.status !== 'built').map((s) => ({ id: s.scene.id, why: s.why })) };
   let plan = o.plan;
+  // the board: every scene to build, shown side by side before the first starts
+  if (run.length) yield { type: 'item', item: { id: `scenes-${Date.now().toString(36)}`, role: 'assistant', scenes: run.map((s) => s.name) } };
   for (const scene of run) {
     if (o.signal.aborted) break;
     const started = Date.now();
@@ -74,10 +76,12 @@ export async function* runScenes(o: RunScenes): AsyncGenerator<AiEvent, ScenesRe
     if (o.signal.aborted) break;
     // the scene's own state is in the file its scene-done wrote
     const now = (await o.read()) ?? plan;
-    if (now.scenes.find((s) => s.id === scene.id)?.status === 'built' && !why) { plan = now; out.built.push(scene.id); continue; }
+    const end = (built: boolean, said?: string): AiEvent => ({ type: 'item', item: { id: `scene-${scene.id}-end`, role: 'assistant', building: scene.name, sceneEnd: built ? { built } : { built, why: said } } });
+    if (now.scenes.find((s) => s.id === scene.id)?.status === 'built' && !why) { plan = now; out.built.push(scene.id); yield end(true); continue; }
     plan = setStatus(now, scene.id, 'failed');
     await o.save(plan);
     out.failed.push({ id: scene.id, why: why || 'it ended without calling scene-done' });
+    yield end(false, out.failed.at(-1)!.why);
   }
   return out;
 }

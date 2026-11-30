@@ -414,6 +414,16 @@ const palette: ToolType<{ asset?: string; t?: number; tokens?: boolean }> = {
 /** how busy each cell of a small canvas is and its luminance (the measure is the core's) */
 const busyOf = (g: CanvasRenderingContext2D, w: number, h: number) => busyGrid(g.getImageData(0, 0, w, h).data, w, h);
 
+/** the free space of a picture of w × h pixels (a frame of a video at `at`): its grid of how busy and how bright, its clear sides and rectangle */
+export function spaceOf(source: CanvasImageSource, w: number, h: number, asset: string, at = 0) {
+  const gw = w >= h ? 48 : 27, gh = w >= h ? 27 : 48;
+  const { g } = canvas(gw, gh);
+  g.drawImage(source, 0, 0, gw, gh);
+  const { busy, luma } = busyOf(g, gw, gh);
+  const grid = { cols: gw, rows: gh, busy };
+  return { version: 1 as const, kind: 'space' as const, source: asset, t: at, width: w, height: h, cols: gw, rows: gh, busy, luma, sides: freeSides(grid), rect: largestFree(grid), margins: clearMargins(grid) };
+}
+
 const space: ToolType<{ asset?: string; t?: number }> = {
   name: 'space', title: 'Free space', description: 'finds where a frame stays clear (the free sides, the largest clear rectangle) so titles and captions land where nothing matters sits',
   input: {
@@ -443,13 +453,7 @@ const space: ToolType<{ asset?: string; t?: number }> = {
         source = f.canvas as CanvasImageSource;
       } finally { input.dispose(); }
     }
-    const gw = w >= h ? 48 : 27, gh = w >= h ? 27 : 48;
-    const { g } = canvas(gw, gh);
-    g.drawImage(source, 0, 0, gw, gh);
-    const { busy, luma } = busyOf(g, gw, gh);
-    const grid = { cols: gw, rows: gh, busy };
-    const sides = freeSides(grid), rect = largestFree(grid), margins = clearMargins(grid);
-    const data = { version: 1, kind: 'space', source: asset, t: at, width: w, height: h, cols: gw, rows: gh, busy, luma, sides, rect, margins };
+    const data = spaceOf(source, w, h, asset, at), { cols: gw, rows: gh, sides, rect, margins } = data;
     const { id, ops, reload } = await save(ctx, asset, 'space', data, `Free space · ${a.name ?? asset}`);
     const pct = (x: number) => `${Math.round(x * 100)} %`;
     return {

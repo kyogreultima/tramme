@@ -11,11 +11,12 @@ import { asKeyframed, modsOf, propKind } from './props.ts';
 import { animatedSlots, motionFigures, motionStretches, pathDeviation, sampleAddress, spanOf } from './motion.ts';
 import { layerMatrix, matMul, overlapArea, type Mat2D } from './math.ts';
 import { DEFAULT_PERSPECTIVE, isTilted, quadBounds, tiltQuad } from './perspective.ts';
-import { mediaTime, pictureRect } from './track.ts';
+import { mediaTime } from './track.ts';
 import type { Host, NodeType, Rect, Registry } from './registry.ts';
 import { compositionOf, s2 } from './check-report.ts';
 import { sequenceCheck } from './montage-checks.ts';
 import { speakerIn, TALKING_CHECKS } from './talking-checks.ts';
+import { PICTURE_CHECKS, pictureOf } from './picture-checks.ts';
 import type { Composition, Layer, TrammeDoc, Vec2 } from './types.ts';
 
 export interface QualityIssue {
@@ -305,9 +306,6 @@ export const isSubjects = (x: unknown): x is Subjects => !!x && typeof x === 'ob
 /** the time in its file a media layer shows at composition time t: the video node's clock (a picture: 0) */
 const fileTime = (p: PlacedLayer, t: number): number => (p.node.type === 'video' ? mediaTime(p.props, t, p.layer.in ?? 0) : 0);
 
-/** the picture of a media layer in its frame, as the node draws it (cover crops around its focus, contain fits, fill stretches) */
-const pictureOf = (p: PlacedLayer, f: Rect, picW: number, picH: number): Rect =>
-  pictureRect(String(p.props.fit ?? 'cover'), f.w, f.h, picW, picH, Array.isArray(p.props.focus) ? p.props.focus as number[] : undefined);
 
 /** the people of a media layer at one instant, in composition space: their box and their head (the top quarter) */
 export function subjectsOn(p: PlacedLayer, t: number, data: (id: string) => unknown): { box: Rect; head: Rect }[] {
@@ -881,7 +879,7 @@ const repeated: CheckType = {
   },
 };
 
-export const BUILTIN_CHECKS: CheckType[] = [textSize, textTime, safeZone, overlap, crossing, overSubject, overDetail, textContrast, coverage, crowd, stillness, linearTravel, springSettle, twinMotion, abruptEntrance, straightTravel, uniformStagger, repeated, sequenceCheck, ...TALKING_CHECKS];
+export const BUILTIN_CHECKS: CheckType[] = [textSize, textTime, safeZone, overlap, crossing, overSubject, overDetail, textContrast, coverage, crowd, stillness, linearTravel, springSettle, twinMotion, abruptEntrance, straightTravel, uniformStagger, repeated, sequenceCheck, ...TALKING_CHECKS, ...PICTURE_CHECKS];
 
 /** every check of the registry on one composition, the failures of a check reported as issues */
 export async function runChecks(doc: TrammeDoc, registry: Registry, compId = doc.root, { step = 0.25, only, data = () => undefined, allowExpressions }: { step?: number; only?: string[]; data?: (assetId: string) => unknown; allowExpressions?: boolean } = {}): Promise<QualityIssue[]> {

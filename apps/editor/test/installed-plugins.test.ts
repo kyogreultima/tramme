@@ -1,5 +1,4 @@
-// The installed plugins in a project (docs/installed-plugins-roadmap.md,
-// steps 3 and 4): attached through the sandbox with the project's own names
+// The installed plugins in a project: attached through the sandbox with the project's own names
 // winning, and copied into the project with the change that first draws
 // with them, in the same step.
 
@@ -9,9 +8,11 @@ import { Registry, type PluginModule, type TrammeDoc } from '@tramme/core';
 import { connectHost } from '../src/plugins/host.ts';
 import { startWorkerSide } from '../src/plugins/worker-side.ts';
 import { attachInstalled } from '../src/plugins/vocabulary.ts';
+import { setGrant, grantsOf } from '../src/grants.ts';
+import { answer, question, turnBegins, turnEnds } from '../src/confirm.ts';
 import { candidateOf, copiesFor, counted, filesModule, filesOf, installedTypes, offIn, permitted, refreshInstalled, restoreBackup, sandboxedDoc, stopped, storageKind, STRIKES, typesOf, type Installed } from '../src/installed.ts';
 import { api } from '../src/api.ts';
-import { prefs } from '../src/settings.ts';
+import { prefs, setPrefs } from '../src/settings.ts';
 import type { ToolContext } from '@tramme/core';
 
 const host = (fixtures: Map<string, PluginModule>, onImport?: (url: string) => void) => {
@@ -142,6 +143,9 @@ describe('installed plugins in a project', () => {
     const ctx = { writeFile: async (p: string) => { wrote.push(p); return p; } } as unknown as ToolContext;
     const p = plugin({ manifest: { ...plugin().manifest, permissions: { network: ['https://api.example.com/v1'], providers: ['generate'], files: ['data'] } } });
     const c = permitted(ctx, p);
+    // given in advance (the settings): no question
+    setGrant('me/dots', 'files', 'data', true);
+    setGrant('me/dots', 'network', 'https://api.example.com', true);
     await c.writeFile('assets/a.json', '{}');
     await c.writeFile('data/b.json', '{}');
     await expect(c.writeFile('plugins/evil.js', '')).rejects.toThrow(/assets\/ and the paths it declared/);
@@ -169,6 +173,39 @@ describe('installed plugins in a project', () => {
     await expect(fail()).rejects.toThrow('boom');
     expect(stopped.peek().has('me/dots')).toBe(true);
     expect(stops).toEqual(['Dots']);
+  });
+
+  it('ask for each capability the first time it is used, remember a yes for that plugin and that one, and never answer for an absent user', async () => {
+    vi.stubGlobal('location', new URL('https://tramme.test/p/x'));
+    setPrefs({ grants: [] });
+    const ctx = { writeFile: async (p: string) => p } as unknown as ToolContext;
+    const c = permitted(ctx, plugin({ manifest: { ...plugin().manifest, permissions: { network: ['https://api.example.com', 'https://two.example.com'], providers: [], files: [] } } }));
+    const network = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
+    const asked: string[] = [];
+    const answering = (yes: boolean) => question.subscribe((q) => { if (q) { asked.push(q.title); answer(yes); } });
+    try {
+      // no: refused, and asked again next time
+      let off = answering(false);
+      await expect(c.fetch!('https://api.example.com/a')).rejects.toThrow(/not allowed to reach api.example.com/);
+      off();
+      // yes, once for two requests made together: both go, the next one is not asked
+      off = answering(true);
+      await Promise.all([c.fetch!('https://api.example.com/b'), c.fetch!('https://api.example.com/c')]);
+      await c.fetch!('https://api.example.com/d');
+      off();
+      expect(asked).toEqual(['Send to api.example.com?', 'Send to api.example.com?']);
+      expect(grantsOf('me/dots').map((g) => `${g.kind}:${g.target}`)).toEqual(['network:https://api.example.com']);
+      // another address is another decision, which a turn left alone cannot take
+      turnBegins(true);
+      await expect(c.fetch!('https://two.example.com/x')).rejects.toThrow(/not allowed to reach two.example.com/);
+      turnEnds();
+      expect(network).toHaveBeenCalledTimes(3);
+      // taken back in the settings: asked again
+      setGrant('me/dots', 'network', 'https://api.example.com', false);
+      off = answering(false);
+      await expect(c.fetch!('https://api.example.com/e')).rejects.toThrow(/not allowed/);
+      off();
+    } finally { network.mockRestore(); setPrefs({ grants: [] }); }
   });
 
   it('ask the page for their requests, which answers through the permitted context', async () => {
