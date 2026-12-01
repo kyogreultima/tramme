@@ -23,6 +23,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - 10-bit exports from the command line keep soft gradients smooth: the layers are drawn at more than 8 bits until the encoder.
 - With "Draw every project in its sandbox" on, a plugin that cannot load no longer takes the project's other plugins with it, and a tool asked for while a plugin was still loading waits for it once.
 - A change made of malformed operations is refused with a plain reason.
+- A video or a sound in a format a browser cannot play (Ogg Theora, AVI, MKV, AIFF…) is refused with what to do: save it as MP4 or WebM (WAV, MP3 or M4A for a sound) and add it again.
 - Stabilisation follows the scene rather than a subject crossing it, even when the subject fills a large part of the frame.
 - Stabilisation reads only the part of a video its layer shows: a shot cropped in its frame is steadied on what is seen, and a split-screen source on its own half.
 - The site's Before and after shows stabilisation: a road filmed by hand with a long lens (public domain, Wikimedia Commons), its shake from 7.9 px to 0.8 px for a zoom of 9 %.

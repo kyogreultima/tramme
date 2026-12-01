@@ -1105,6 +1105,8 @@
     "lottieImported": "Lottie imported.",
     "couldNotImportLottie": "Could not import Lottie: {error}",
     "unsupportedFormatName": "Unsupported format: {name}",
+    "videoFormatName": "{name}: this video format does not play in a browser. Save it as MP4 or WebM, then add it again.",
+    "audioFormatName": "{name}: this sound format does not play in a browser. Save it as WAV, MP3 or M4A, then add it again.",
     "couldNotImportName": "Could not import {name}: {error}",
     "nameIsAsset": "{name} is the asset {asset}",
     "alreadyInProject": "Already in the project, not imported again: {list}",
