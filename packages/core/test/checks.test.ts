@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { builtinRegistry } from '@tramme/nodes';
-import { runChecks, sampleComposition, Evaluator, type CheckType, type Layer, type TrammeDoc } from '../src/index.ts';
+import { headOf, runChecks, sampleComposition, Evaluator, type CheckType, type Layer, type TrammeDoc } from '../src/index.ts';
 
 /** a 1080 x 1920 composition of 6 s holding the given layers, in order */
 function doc(layers: Record<string, Partial<Layer>>): TrammeDoc {
@@ -22,6 +22,22 @@ describe('quality checks', () => {
     expect(t.textSize).toBeCloseTo(192);
     expect(t.box!.x + t.box!.w / 2).toBeCloseTo(120);
     expect(t.box!.y + t.box!.h / 2).toBeCloseTo(40);
+  });
+
+  it('place layers through the composition camera, as the renderer draws them', async () => {
+    // a label well inside the frame, pushed past its edge by a zoom of 2 onto a point above it
+    const d = doc({ label: text('Order book', { transform: { position: [540, 400] } }, { size: 48 }) });
+    expect(await checks(d)).not.toContain('safe-zone:label');
+    d.compositions.main.camera = { zoom: 2, pan: [0, -400] } as never;
+    const [s] = sampleComposition(new Evaluator(d, builtinRegistry()), 'main', 1);
+    const label = s.layers.find((p) => p.id === 'label')!;
+    // 400 px above the centre, panned there, zoomed twice: on the frame's centre line, its type twice as high
+    expect(label.box!.y + label.box!.h / 2).toBeCloseTo(960 - 2 * (560 - 400), 0);
+    expect(label.textSize).toBeCloseTo(96);
+    // a point 300 px left of the centre lands 600 px left of it, past the edge
+    const wide = doc({ side: text('Bid', { transform: { position: [240, 960] } }, { size: 48 }) });
+    wide.compositions.main.camera = { zoom: 2 } as never;
+    expect(await checks(wide)).toContain('safe-zone:side');
   });
 
   it('read a tilted layer through its projected quad', async () => {
@@ -92,6 +108,22 @@ describe('quality checks', () => {
     expect(over.map((i) => `${i.severity}:${i.layers}`)).toEqual(['warning:onFace']);
     // without the analysis, nothing is said
     expect((await runChecks(d, builtinRegistry())).some((i) => i.check === 'text-over-subject')).toBe(false);
+    // a composition with a background drawn between the video and the text hides the face: the text sits on the plate
+    d.compositions.main.layers.plate = { type: 'comp', transform: { position: [540, 960] }, props: { comp: 'plate' } } as Layer;
+    d.compositions.main.order = ['clip', 'plate', 'onFace', 'below'];
+    d.compositions.plate = { name: 'Plate', width: 1080, height: 1920, fps: 30, duration: 6, background: '#101010', layers: {}, order: [] };
+    const plated = await runChecks(d, builtinRegistry(), 'main', { data: (id) => (id === 'subjects-talk' ? subjects : undefined) });
+    expect(plated.some((i) => i.check === 'text-over-subject')).toBe(false);
+  });
+
+  it('read the head from the height of a person, not the width the arms give', () => {
+    // a speaker from the waist, arms spread across the frame: the head is a third of the box's width, at its top
+    const head = headOf({ x: 100, y: 50, w: 1400, h: 1000 });
+    expect(head.h).toBe(450);
+    expect(head.w).toBeCloseTo(382.5);
+    expect(head.x + head.w / 2).toBe(800);
+    // a whole body: its top seventh or so
+    expect(headOf({ x: 0, y: 0, w: 200, h: 900 }).h).toBe(135);
   });
 
   it('find text over the busy part of a picture once its free space is known', async () => {
@@ -267,6 +299,30 @@ describe('quality checks', () => {
       expect(found).toHaveLength(1);
       expect(found[0].message).toContain('from 3 s to 30 s (27 s)');
       expect(found[0].rank).toBe(27);
+    });
+
+    it('says when the inserts hide the speaker too long, and how little the face is seen', async () => {
+      // a full-frame picture over the speaker from 5 s to 35 s of 40
+      const found = await coverage(long({ talk: clip('talk'), ...title('one', 0, 3), pic: { type: 'image', in: 5, out: 35, transform: { position: [540, 960] }, props: { image: 'pic', size: [1080, 1920], fit: 'fill' } } }));
+      expect(found.map((i) => `${i.severity}:${i.t}`)).toEqual(['warning:0', 'warning:5']);
+      expect(found[1].message).toContain('hidden from 5 s to 35 s (30 s)');
+      expect(found[0].message).toContain('seen 25 %');
+      // a plate the size of a keyword hides nothing
+      const small = await coverage(long({ talk: clip('talk'), ...title('one', 0, 3), ...title('two', 12, 15), ...title('three', 24, 27), pill: { type: 'shape.rect', in: 5, out: 35, transform: { position: [540, 1700] }, props: { size: [600, 120] } } }));
+      expect(small.some((i) => i.message.includes('hidden'))).toBe(false);
+    });
+
+    it('leaves out what the footage itself shows without the speaker, once the people are known', async () => {
+      // an edited talk: from 10 s to 30 s of the file, its own inserts, nobody filmed
+      const d = long({ talk: clip('talk'), ...title('one', 0, 3) });
+      d.assets = { talk: { type: 'video', src: 'talk.mp4' }, 'subjects-talk': { type: 'json', src: 'talk-subjects.json' } };
+      const person = [{ x: 0.3, y: 0.1, w: 0.4, h: 0.9, label: 'person', score: 1 }];
+      const subjects = { version: 1, kind: 'subjects', width: 1080, height: 1920, frames: Array.from({ length: 41 }, (_, t) => ({ t, boxes: t >= 10 && t < 30 ? [] : person })) };
+      const found = (await runChecks(d, builtinRegistry(), 'main', { data: (id) => (id === 'subjects-talk' ? subjects : undefined) })).filter((i) => i.check === 'coverage');
+      // the stretches of the speaker alone stop where the footage cuts away: 3 to 10 s is short, 30 to 40 s a note
+      expect(found.map((i) => `${i.severity}:${i.t}`)).toEqual([]);
+      // without the analysis, the whole talk reads as the speaker alone
+      expect((await coverage(d)).map((i) => `${i.severity}:${i.t}`)).toEqual(['warning:3']);
     });
 
     it('stays silent without a full-frame video, and on a short one', async () => {

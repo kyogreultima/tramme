@@ -1,6 +1,6 @@
 // tramme: command line.
 //   tramme validate <doc>
-//   tramme check    <doc> [--comp id]                                  the picture checks, issues folded by cause
+//   tramme check    <doc> [--comp id] [--isolate]                      the picture checks, issues folded by cause
 //   tramme still    <doc> --t 0.5,1.2 [--out dir] [--samples n] [--comp id]
 //   tramme cloud-export <doc|project.tramme> [--app url] [--token tr_…] [--out film.mp4] [--comp id] [--master]   rendered in the cloud of an account (cloud-export.ts)
 //   tramme render   <doc> [--format mp4|mov|webm|gif|png] [--out file] [--samples n] [--from s] [--to s] [--crf n] [--mute] [--comp id] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--isolate]
@@ -104,10 +104,22 @@ async function cmdValidate(file: string) {
 
 async function cmdCheck(file: string) {
   const doc = readDoc(file);
-  if (containsExpression(doc)) throw new Error('picture checks with expressions require an isolated evaluator');
-  const { checkReport } = await import('./check.ts');
   const project = registryOf(file, doc);
-  console.log(await checkReport(doc, await project.registry, str('comp')));
+  if (containsExpression(doc)) {
+    // the expressions are the project's code: read on the render page, where a render runs them too, never in this process
+    if (flags.isolate) throw new Error('the picture checks of a project with expressions run on the render page, which --isolate keeps its code off');
+    const s = await session(file);
+    try { console.log(await s.page.evaluate((compId) => (window as any).TRAMME.check(compId), str('comp') ?? null)); } finally { await s.close(); }
+  } else {
+    const { checkReport } = await import('./check.ts');
+    // the project's JSON assets (its analyses), read from its folder as the checks ask for them
+    const data = (id: string) => {
+      const a = doc.assets[id];
+      if (a?.type !== 'json' || !a.src) return undefined;
+      try { return JSON.parse(fs.readFileSync(path.resolve(project.dir, a.src), 'utf8')); } catch { return undefined; }
+    };
+    console.log(await checkReport(doc, await project.registry, str('comp'), data));
+  }
   const issues = lintSceneFiles(readSceneScripts(project.dir));
   for (const issue of issues) console.log(`  ${issue.path}:${issue.line} : ${issue.message}`);
   if (issues.length) throw new Error(`${issues.length} scene issue(s)`);

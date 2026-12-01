@@ -7,7 +7,7 @@ import { newProject } from '@tramme/project';
 import { CHROME } from '../src/browser.ts';
 
 describe('CLI vector expression boundary', () => {
-  it('refuses export and comparison before native expression evaluation', () => {
+  it('refuses comparison before native expression evaluation, and isolated checks', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tramme-vector-expression-'));
     try {
       const doc = newProject({ name: 'Expression', width: 64, height: 64, fps: 1, duration: 1 }).doc;
@@ -20,13 +20,30 @@ describe('CLI vector expression boundary', () => {
       });
       expect(compare.status).toBe(1);
       expect(compare.stderr).toMatch(/requires an isolated renderer/);
-      const check = spawnSync(process.execPath, ['packages/cli/src/main.ts', 'check', file], {
+      // the picture checks run on the render page, where a render runs the expressions; --isolate keeps the code off it
+      const check = spawnSync(process.execPath, ['packages/cli/src/main.ts', 'check', file, '--isolate'], {
         encoding: 'utf8', cwd: process.cwd(), timeout: 20_000,
       });
       expect(check.status).toBe(1);
-      expect(check.stderr).toMatch(/isolated evaluator/);
+      expect(check.stderr).toMatch(/run on the render page/);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }, 30_000);
+
+  it.skipIf(!CHROME)('checks an expression-bearing project on the render page, never in this process', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tramme-check-expression-'));
+    try {
+      const doc = newProject({ name: 'Expression', width: 1080, height: 1920, fps: 1, duration: 2 }).doc;
+      doc.compositions.main.layers.title = { type: 'text', transform: { position: [540, 960] }, props: { text: { $expr: '"Edge " + "title"' }, size: 20, align: 'center' } } as never;
+      doc.compositions.main.order = ['title'];
+      const file = path.join(dir, 'document.tramme.json');
+      fs.writeFileSync(file, JSON.stringify(doc));
+      const check = spawnSync(process.execPath, ['packages/cli/src/main.ts', 'check', file], { encoding: 'utf8', cwd: process.cwd(), timeout: 60_000 });
+      expect(check.stderr).toBe('');
+      expect(check.status).toBe(0);
+      // the text is read where the expression gave it: too small for a phone
+      expect(check.stdout).toContain('too small to read on a phone');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }, 90_000);
 
   it.skipIf(!CHROME)('converts an expression-bearing project in the render page sandbox', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tramme-vector-sandbox-'));

@@ -116,6 +116,11 @@ const api = {
     currentDoc = doc;
     return api.info();
   },
+  /** the picture checks' report (tramme check), for a project whose expressions run on this page */
+  async check(compId?: string | null): Promise<string> {
+    const { checkReport } = await import('./check.ts');
+    return checkReport(renderer.doc, renderer.registry, compId || renderer.doc.root, (id) => (renderer.assets.has(id) ? renderer.assets.get(id) : undefined));
+  },
   /** PNG of one frame as a data URL; maxWidth scales it down (previews for the assistant) */
   async still(t: number, opts: RenderOptions = {}, maxWidth?: number): Promise<string> {
     if (await sandboxReady()) {

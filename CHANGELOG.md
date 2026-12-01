@@ -21,6 +21,11 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 
 ### Changed
 
+- Over a talking video, the checks say when the inserts hide the speaker too long or the face is seen less than 40 % of the time; a moment where the footage itself shows nobody is no longer called a stretch of the speaker alone, and a text on a plate is no longer said to cover the face under the plate.
+- A person's head is read from their height: a speaker gesturing with both arms no longer has every keyword at the bottom of the frame said to cover their face.
+- `tramme check` reads the analyses the project holds (who is filmed, the free space of a frame).
+- The checks see the picture through the composition camera: a text a zoom pushes past the edge of the frame is reported, and a text a zoom enlarges is read at its size on screen.
+- `tramme check` reads a project with expressions: its checks run on the render page, where a render runs them too.
 - 10-bit exports from the command line keep soft gradients smooth: the layers are drawn at more than 8 bits until the encoder.
 - With "Draw every project in its sandbox" on, a plugin that cannot load no longer takes the project's other plugins with it, and a tool asked for while a plugin was still loading waits for it once.
 - A change made of malformed operations is refused with a plain reason.
