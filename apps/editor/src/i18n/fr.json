@@ -3374,6 +3374,7 @@
     "eventWords": "Un film d'invitation pour l'événement "
   },
   "studio": {
+    "scenesStopped": "Le compte de l'assistant l'a arrêté avant la fin (sa limite atteinte, ou sa clé refusée) : il reste {n} scène(s) à construire. Elles sont gardées dans le plan : demandez-moi de continuer une fois que c'est réglé.",
     "notes": "Notes",
     "opening": "Ouverture",
     "working": "Au travail",

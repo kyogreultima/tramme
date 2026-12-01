@@ -1915,6 +1915,7 @@
     "eventWords": "An invitation film for the event "
   },
   "studio": {
+    "scenesStopped": "The assistant's account stopped it before the end (its limit reached, or its key refused): {n} scene(s) are left to build. They are kept in the plan: ask me to go on once that is settled.",
     "notes": "Notes",
     "opening": "Opening",
     "working": "At work",

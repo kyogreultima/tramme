@@ -7,6 +7,7 @@ import type { Usage } from '@tramme/assistant';
 import type { TrammeDoc } from '@tramme/core';
 import type { AiEvent, TurnUsage } from '../api.ts';
 import { motionText, setStatus, todoScenes, type FilmPlan, type PlanScene } from '../filmplan.ts';
+import { lasting } from './failures.ts';
 
 /** what a scene builder is told: its scene, its composition, its brief and its neighbours' names, nothing of the other scenes */
 export function scenePrompt(plan: FilmPlan, scene: PlanScene, doc: TrammeDoc): string {
@@ -44,7 +45,11 @@ export interface RunScenes {
   signal: AbortSignal;
 }
 
-export interface ScenesResult { built: string[]; failed: { id: string; why: string }[]; skipped: { id: string; why: string }[] }
+export interface ScenesResult {
+  built: string[]; failed: { id: string; why: string }[]; skipped: { id: string; why: string }[];
+  /** the failure that stopped the run before its end, one that waits for the user (the account's limit, a key) */
+  stopped?: string;
+}
 
 /**
  * Builds the scenes still to do, one after another. Each scene's items carry
@@ -78,6 +83,15 @@ export async function* runScenes(o: RunScenes): AsyncGenerator<AiEvent, ScenesRe
     const now = (await o.read()) ?? plan;
     const end = (built: boolean, said?: string): AiEvent => ({ type: 'item', item: { id: `scene-${scene.id}-end`, role: 'assistant', building: scene.name, sceneEnd: built ? { built } : { built, why: said } } });
     if (now.scenes.find((s) => s.id === scene.id)?.status === 'built' && !why) { plan = now; out.built.push(scene.id); yield end(true); continue; }
+    // a failure that waits for the user (the account's limit reached, a key refused) would fail every scene left
+    // in turn: the run stops there, the scenes left stay to do, built by the next turn once it is settled
+    if (why && lasting(why)) {
+      plan = now;
+      yield end(false, why);
+      for (const left of run.slice(run.indexOf(scene))) out.skipped.push({ id: left.id, why: `not built: ${why}` });
+      out.stopped = why;
+      break;
+    }
     plan = setStatus(now, scene.id, 'failed');
     await o.save(plan);
     out.failed.push({ id: scene.id, why: why || 'it ended without calling scene-done' });

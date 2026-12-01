@@ -15,7 +15,8 @@ import reference from '../../../../docs/document.md';
 import { api, type AiEvent, type ChatItem, type KeyedProvider, type KeyStatus, type TurnUsage } from '../api.ts';
 import { propose, S, toast } from '../state.ts';
 import { companionModels, companionTurn, NO_ENGINES, pairCompanion, probeCompanion, stopCompanion, type CompanionState, type Engines } from './companion.ts';
-import { passes, pause, recallDetails, ServerSession, type Message } from './server.ts';
+import { passes } from './failures.ts';
+import { pause, recallDetails, ServerSession, type Message } from './server.ts';
 import { harvestNote, realNote, toolSignatures } from './answers.ts';
 import { realWanted } from '../stock.ts';
 import { ToolRunner } from './tools.ts';
@@ -662,7 +663,10 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
           signal,
         });
         if (!current()) return;
-        if (!signal.aborted) {
+        // stopped by a failure that waits for the user (the account's limit): no assembly of a film with scenes missing,
+        // the user is told what is left, built when they ask to go on
+        if (!signal.aborted && result.stopped) yield { type: 'item', item: { id: uid(), role: 'assistant', text: t('studio.scenesStopped', { n: result.skipped.filter((s) => s.why.startsWith('not built')).length }) } };
+        else if (!signal.aborted) {
           // the director assembles with the plan as the scenes left it, told only when it moved
           const after = systemParts(reference, briefNow, mine, packLines(packs), planText((await readPlan()) ?? planned), signatures).variable;
           if (!current()) return;

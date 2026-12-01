@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Composition, TrammeDoc } from '@tramme/core';
 import { applyOps as apply } from '@tramme/core';
 import { carriedStart, contentEnd, crossfadeOps, cutEndOps, describeOp, fitCompOps, fitLongest, isToolAsset, replaceOnce, mediaAssetsOf, splitLayerOps, trimInOps, wholeFile } from '../src/model.ts';
-import { passes } from '../src/ai/server.ts';
+import { passes } from '../src/ai/failures.ts';
 import EN from '../src/i18n/en.json' with { type: 'json' };
 import FR from '../src/i18n/fr.json' with { type: 'json' };
 
