@@ -29,7 +29,8 @@ Every step is measured on the bench: the grid of [bench/README.md](../bench/READ
 - [x] False positives fixed at the source: contrast against the card the text sits on, the standard's ratio, fades and pictograms left out.
 - [x] Coverage: the longest stretch with only the speaker on screen.
 - [x] Warnings are not argued with: fixed, or raised with the user in the summary.
-- [ ] One dev run of bilal on the trial server, compared with the run of 2026-10-28 (25 requests, 36 tool calls, 15 images, 24 min): spends the user's quota, waits for their go.
+- [x] One dev run of bilal on the trial server, compared with the run of 2026-10-28 (25 requests, 36 tool calls, 15 images, 24 min): spends the user's quota, waits for their go.
+  Run 2026-12-01 (`bench/ledger.md`, The measure of taste-finish): two runs, $5.90 and $6.09, 83 to 95 requests, 123 to 131 tool calls against 36, 13 to 34 scene builds; the blind scores of step 0 say whether it is better.
 
 On the bilal project as the run of 2026-10-28 left it (the check the assistant read during that run returned 496 warnings and 29 notes), `tramme check` now reads in six lines (65 warnings, 33 notes of the final document), no contrast warning remains on the interface texts, and the coverage check finds the stretches where the speaker is alone (44.5 s to 77.25 s, 92 s to 114.75 s, 172 s to 193.5 s, and one at the start).
 
@@ -41,19 +42,22 @@ On the bilal project as the run of 2026-10-28 left it (the check the assistant r
 
 - [x] The direction picks the few kinds of picture a film alternates, so no form repeats scene after scene.
 - [x] Two or three style frames drawn by an image model, one kept as the target: palette to tokens, type matched to the catalogue, plates and objects made again as assets, the scene rebuilt in layers.
-- [ ] One dev run on the trial server (the dressing brief of bilal and one launch brief, twice each): the kinds each plan chose, the frame kept, whether two runs of one brief keep different frames, the cost. Spends the user's quota, waits for their go.
+- [x] One dev run on the trial server (the dressing brief of bilal and one launch brief, twice each): the kinds each plan chose, the frame kept, whether two runs of one brief keep different frames, the cost. Spends the user's quota, waits for their go.
+  Run 2026-12-01: bilal takes the dressing path (a charter, no plan, no style frame); both fintech plans chose type, interface, 3D and data, one direction each, a style frame kept, and the two runs kept the same film (one electric line, “Electric noir” and “Electric black”). Fixed: each project draws starting points for its directions (`starts.ts`). About $1.5 a scene.
 
 ### Step 4. Material
 
 - [x] Objects and illustrations made as assets, textures and light drawn by the engine, free libraries (CC0 textures and models, licensed photos and clips) with credits, real logos only with the user's yes.
-- [ ] One dev run on the trial server (the dressing brief of bilal and one launch brief): objects, surfaces and stock files each film used, whether any scene stayed a flat plate, the real logos listed, the cost against step 3. Spends the user's quota, waits for their go.
+- [x] One dev run on the trial server (the dressing brief of bilal and one launch brief): objects, surfaces and stock files each film used, whether any scene stayed a flat plate, the real logos listed, the cost against step 3. Spends the user's quota, waits for their go.
+  Run 2026-12-01: bilal used 4 stock pictures, 4 generated pictures and 3 surfaces; fintech a 3D solid and 1 surface, no stock file. Whether a scene stayed a flat plate is for the contact sheets of the blind scoring.
 
 ### Step 5. The missing vocabulary
 
 - [x] Interface pieces, layers in perspective, a camera onto a detail, simple 3D solids, finance charts, the comparison of a render with a picture.
   - [x] Layers in perspective and a picture pinned on four corners (`rotationX`, `rotationY`, `fx.pin`, `pin`), a camera onto a detail (`push-in`).
   - [x] Interface pieces (pack and `screen`), 3D solids with materials (`solid.3d`), candlesticks and price lines, `compare`, and the guide's lines on them.
-- [ ] One dev run on the trial server (the dressing brief of bilal and one launch brief): whether the interface scenes used `screen`, whether layers were tilted, whether `push-in` and `compare` ran, the operations per scene against step 4's run, the cost. Spends the user's quota, waits for their go.
+- [x] One dev run on the trial server (the dressing brief of bilal and one launch brief): whether the interface scenes used `screen`, whether layers were tilted, whether `push-in` and `compare` ran, the operations per scene against step 4's run, the cost. Spends the user's quota, waits for their go.
+  Run 2026-12-01: `screen` and `device-screen` once (bilal; fintech drew its interface with `ui.*` pieces in the builder), tilted layers on fintech (2 and 3), `push-in` on bilal (2 and 6), `compare` and `fx.pin` never; 30 to 47 scene builds for 5 scenes.
 
 ### Step 6. The critic
 

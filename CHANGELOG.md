@@ -10,6 +10,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 
 ### Added
 
+- The same brief asked in two projects gives two films: each project draws three starting points from a pool of angles on a subject (one object followed, the figures made physical, seen from above, a day of the person it serves…), and the assistant starts its directions from them, replacing one that does not suit the subject.
 - When nothing in the editor, the project or your plugins does what you ask, the assistant looks in the marketplace, tells you which plugin it found and why, and installs it once you say yes.
 - The checks read every picture on screen, whatever made it: words drawn inside a picture, which translations and corrections cannot reach, and a picture shown larger than its own pixels, which looks soft or blurred. Text over a busy part of a picture, or too close to it in colour, is now found on every picture too. The words are found on your computer by PaddleOCR's small models (13 MB, downloaded the first time), listed in Settings, Models.
 - Words in 3D: the extrude pack sets a word or a short title in Archivo Black, DM Serif Display or Bebas Neue, accents included, and extrudes it with a bevel into a 3D model layer under the studio light (`/extrude-text`).
