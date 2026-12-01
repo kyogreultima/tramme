@@ -1,5 +1,5 @@
 // node bench/run.ts <brief id> [--series baseline] [--cap 6] [--effort high] [--pictures hydracept] [--critic 0..4] [--apart off]
-//   [--model claude-opus-5-5] [--url http://localhost:8790] [--out out/bench]
+//   [--model claude-opus-5-5] [--url http://localhost:8790] [--out out/bench] [--companion http://127.0.0.1:4317]
 //
 // Runs one brief of briefs.json as a user would, alone: a new project in the
 // brief's format, the brief's files put in it, the prompt sent in the chat with
@@ -78,7 +78,8 @@ async function call<T>(p: string, init?: RequestInit): Promise<T> {
   return r.json() as Promise<T>;
 }
 
-const COMPANION = `http://127.0.0.1:${COMPANION_PORT}`;
+/** the companion the editor talks to (another port for a second one, e.g. the baseline's: --companion http://127.0.0.1:4318) */
+const COMPANION = flag('companion', `http://127.0.0.1:${COMPANION_PORT}`).replace(/\/+$/, '');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -121,7 +122,7 @@ async function main() {
   console.log(`${brief!.id}: project ${base}/p/${project.id}, cap $${cap}, ${model} at ${effort} → ${dir}`);
 
   const { browser, page } = await launch({ quiet: true });
-  const settings = { model, prefer: 'companion', token: companion, apply: 'all', efforts: { [model]: effort }, notify: false, ...(critic ? { criticRounds: Number(critic) } : {}), ...(apart ? { scenesApart: apart } : {}) };
+  const settings = { model, prefer: 'companion', token: companion, apply: 'all', efforts: { [model]: effort }, notify: false, companionUrl: COMPANION, ...(critic ? { criticRounds: Number(critic) } : {}), ...(apart ? { scenesApart: apart } : {}) };
   // the editor's own page only: the preview's sandboxed frames have no storage
   await page.evaluateOnNewDocument((s, p) => {
     try {

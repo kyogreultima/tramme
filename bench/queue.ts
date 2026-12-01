@@ -51,7 +51,8 @@ for (const line of lines) {
   if (runsOf(series, brief).filter(whole).length >= wanted.get(key)!) { console.log(`=== ${line}: done before`); continue; }
   for (;;) {
     console.log(`=== ${line} ${stamp()}`);
-    const r = spawnSync(process.execPath, ['bench/run.ts', brief, '--series', series, '--effort', 'medium', '--url', url, ...flags], { encoding: 'utf8' });
+    // a line may name its own server (the baseline's): its address wins over the queue's
+    const r = spawnSync(process.execPath, ['bench/run.ts', brief, '--series', series, '--effort', 'medium', ...(flags.includes('--url') ? [] : ['--url', url]), ...flags], { encoding: 'utf8' });
     const last = (r.stdout ?? '').trim().split('\n').at(-1) ?? '';
     const dir = runsOf(series, brief).sort((a, b) => fs.statSync(a).mtimeMs - fs.statSync(b).mtimeMs).at(-1);
     if (dir && whole(dir)) { console.log(last); break; }
