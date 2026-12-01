@@ -15,6 +15,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Words in 3D: the extrude pack sets a word or a short title in Archivo Black, DM Serif Display or Bebas Neue, accents included, and extrudes it with a bevel into a 3D model layer under the studio light (`/extrude-text`).
 - The volume of a time field: under a Time field modifier, and under a distribution that has one, Volume shows every element's animation in rows across time, so the slant of the field is seen at a glance. For a field along a direction, a dial beside it turns the angle.
 - The scenes the assistant builds apart show side by side in the conversation, one card each from the start: waiting, being built with its current step, built or not finished, with its last picture and what it cost.
+- Recorded sounds shipped with the editor: whooshes, risers, cinematic impacts and foley (paper, cloth, typing, keys, footsteps), 27 CC0 recordings of Freesound beside Kenney's packs, found first when a film asks for them.
 - HDR exports from the command line: `tramme render --hdr pq` or `--hdr hlg` writes the film as an HDR signal at 10 bits (MP4 in H.265, MOV in ProRes, WebM in VP9), its white at HDR's reference white, so it sits at the right level beside HDR footage.
 
 ### Changed

@@ -1,0 +1,422 @@
+{
+ "about": "Recordings shipped with the editor: CC0 sounds of Freesound found through Openverse, judged by soundFlaws (scripts/sound-candidates.ts), one event each where the kind is one event. node scripts/sound-recordings.ts makes sounds/recorded/ and their catalog entries from this list.",
+ "licence": [
+  "The sounds of recorded/ are recordings of Freesound (freesound.org) released under Creative Commons Zero by their",
+  "authors; each one's author and page are in catalog.json and recorded.json (scripts/sound-recordings.ts)."
+ ],
+ "sounds": [
+  {
+   "openverse": "eab8a6e2-0ac8-4615-9e0d-ebde30523783",
+   "title": "Deep whoosh",
+   "author": "Kinoton",
+   "url": "https://freesound.org/people/Kinoton/sounds/351256",
+   "license": "CC0",
+   "kind": "whoosh",
+   "tags": [
+    "whoosh",
+    "swoosh",
+    "transition",
+    "air",
+    "deep"
+   ]
+  },
+  {
+   "openverse": "f1dc6045-7965-41de-87f8-4731d2583fd2",
+   "title": "Air swoosh",
+   "author": "qubodup",
+   "url": "https://freesound.org/people/qubodup/sounds/60026",
+   "license": "CC0",
+   "kind": "whoosh",
+   "tags": [
+    "whoosh",
+    "swoosh",
+    "transition",
+    "air"
+   ]
+  },
+  {
+   "openverse": "a9b70839-b479-4813-b482-61e42b87b71f",
+   "title": "Dark riser",
+   "author": "Xinematix",
+   "url": "https://freesound.org/people/Xinematix/sounds/396160",
+   "license": "CC0",
+   "kind": "riser",
+   "tags": [
+    "riser",
+    "build",
+    "tension",
+    "swell",
+    "scary",
+    "hits",
+    "risers"
+   ]
+  },
+  {
+   "openverse": "96a9062b-be8d-42ae-aacc-f64d3a34294a",
+   "title": "Riser",
+   "author": "Rizzard",
+   "url": "https://freesound.org/people/Rizzard/sounds/561207",
+   "license": "CC0",
+   "kind": "riser",
+   "tags": [
+    "riser",
+    "build",
+    "tension",
+    "swell"
+   ]
+  },
+  {
+   "openverse": "2e3b8ea3-0ef4-41be-b8fc-d8f769c0f358",
+   "title": "Neutral riser",
+   "author": "xkeril",
+   "url": "https://freesound.org/people/xkeril/sounds/609768",
+   "license": "CC0",
+   "kind": "riser",
+   "tags": [
+    "riser",
+    "build",
+    "tension",
+    "swell"
+   ]
+  },
+  {
+   "openverse": "7549f802-9b46-40c2-8960-3895e29b72bb",
+   "title": "Metallic riser",
+   "author": "eldiariosonoro_",
+   "url": "https://freesound.org/people/eldiariosonoro_/sounds/545798",
+   "license": "CC0",
+   "kind": "riser",
+   "tags": [
+    "riser",
+    "build",
+    "tension",
+    "swell",
+    "metallic",
+    "horror"
+   ]
+  },
+  {
+   "openverse": "e26ac0c1-610a-441b-a01b-34e579480332",
+   "title": "Metallic cinematic boom",
+   "author": "EminYILDIRIM",
+   "url": "https://freesound.org/people/EminYILDIRIM/sounds/535413",
+   "license": "CC0",
+   "kind": "impact",
+   "tags": [
+    "impact",
+    "hit",
+    "cinematic",
+    "boom"
+   ]
+  },
+  {
+   "openverse": "4d74056e-01d3-4196-a164-fa3340264321",
+   "title": "Big Cinematic Impact",
+   "author": "Rizzard",
+   "url": "https://freesound.org/people/Rizzard/sounds/559999",
+   "license": "CC0",
+   "kind": "impact",
+   "tags": [
+    "impact",
+    "hit",
+    "cinematic",
+    "boom",
+    "big"
+   ]
+  },
+  {
+   "openverse": "2f945336-2b6c-4817-9875-3fcf3c0d9957",
+   "title": "Crash cymbal",
+   "author": "waveplaySFX",
+   "url": "https://freesound.org/people/waveplaySFX/sounds/187535",
+   "license": "CC0",
+   "kind": "impact",
+   "tags": [
+    "impact",
+    "hit",
+    "cinematic",
+    "boom",
+    "drums",
+    "crash"
+   ]
+  },
+  {
+   "openverse": "3a69cdd0-a33b-4dbe-8a40-28c641fe440e",
+   "title": "Low metal hit",
+   "author": "zazz.sound.design",
+   "url": "https://freesound.org/people/zazz.sound.design/sounds/359141",
+   "license": "CC0",
+   "kind": "impact",
+   "tags": [
+    "impact",
+    "hit",
+    "cinematic",
+    "boom",
+    "low",
+    "metal"
+   ]
+  },
+  {
+   "openverse": "910aa4c0-33ae-4002-ac78-f52b449a870c",
+   "title": "Paper Rustle",
+   "author": "BenjaminNelan",
+   "url": "https://freesound.org/people/BenjaminNelan/sounds/353125",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "paper",
+    "rustle",
+    "foley"
+   ]
+  },
+  {
+   "openverse": "f46873c7-e301-4381-b448-498ebb1c9d83",
+   "title": "Ticket paper rustle",
+   "author": "puppetmaster685719",
+   "url": "https://freesound.org/people/puppetmaster685719/sounds/627059",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "paper",
+    "rustle",
+    "foley",
+    "plane",
+    "ticket"
+   ]
+  },
+  {
+   "openverse": "72646164-3012-44d3-82e5-7a4eff094811",
+   "title": "Paper tear",
+   "author": "batchku",
+   "url": "https://freesound.org/people/batchku/sounds/10428",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "paper",
+    "rustle",
+    "foley",
+    "tear"
+   ]
+  },
+  {
+   "openverse": "066a17f8-50ba-471d-a022-684df142fa48",
+   "title": "Papers flapping",
+   "author": "RossBell",
+   "url": "https://freesound.org/people/RossBell/sounds/389440",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "paper",
+    "rustle",
+    "foley",
+    "papers",
+    "flapping",
+    "intense"
+   ]
+  },
+  {
+   "openverse": "e484e2f1-c49e-40b4-a415-a3c1090aa6b5",
+   "title": "Clothing rustles",
+   "author": "trettfilms",
+   "url": "https://freesound.org/people/trettfilms/sounds/128233",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "cloth",
+    "fabric",
+    "rustle",
+    "foley",
+    "clothing",
+    "rustles"
+   ]
+  },
+  {
+   "openverse": "68dfbcb2-e69f-40b9-b2c9-4b9b34027b72",
+   "title": "Cloth rustling",
+   "author": "toefur",
+   "url": "https://freesound.org/people/toefur/sounds/336718",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "cloth",
+    "fabric",
+    "rustle",
+    "foley",
+    "rustling"
+   ]
+  },
+  {
+   "openverse": "8759957c-f81d-4546-b4a3-024d3f045d75",
+   "title": "Clothes rustle",
+   "author": "njjjjjjjjjjjjjjjjjjjjjjjj",
+   "url": "https://freesound.org/people/njjjjjjjjjjjjjjjjjjjjjjjj/sounds/566193",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "cloth",
+    "fabric",
+    "rustle",
+    "foley",
+    "clothes",
+    "rustles"
+   ]
+  },
+  {
+   "openverse": "983c84b1-73a7-46b5-ae11-0e3e715889f2",
+   "title": "Jacket rustle",
+   "author": "brandondelehoy",
+   "url": "https://freesound.org/people/brandondelehoy/sounds/494797",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "cloth",
+    "fabric",
+    "rustle",
+    "foley",
+    "jacket"
+   ]
+  },
+  {
+   "openverse": "3d1b91b5-5c8d-4478-9bac-a67b0381860a",
+   "title": "Mouse double click",
+   "author": "pbimal",
+   "url": "https://freesound.org/people/pbimal/sounds/534104",
+   "license": "CC0",
+   "kind": "click",
+   "tags": [
+    "click",
+    "mouse",
+    "ui",
+    "double"
+   ]
+  },
+  {
+   "openverse": "39e8de14-1f16-4a21-baef-1eca318ac275",
+   "title": "Keyboard tapping",
+   "author": "Psykophobia",
+   "url": "https://freesound.org/people/Psykophobia/sounds/250390",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "keys",
+    "keyboard",
+    "typing",
+    "foley"
+   ]
+  },
+  {
+   "openverse": "911f6234-1374-4c3c-bb67-fceae3eba47d",
+   "title": "Keyboard typing",
+   "author": "FrostyFrost",
+   "url": "https://freesound.org/people/FrostyFrost/sounds/348369",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "keys",
+    "keyboard",
+    "typing",
+    "foley"
+   ]
+  },
+  {
+   "openverse": "4e2f59d9-3d72-4bdf-a854-8b37f815ad55",
+   "title": "Keyboard typing 2",
+   "author": "ristooooo1",
+   "url": "https://freesound.org/people/ristooooo1/sounds/539146",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "keys",
+    "keyboard",
+    "typing",
+    "foley"
+   ]
+  },
+  {
+   "openverse": "d5dc49c5-cc44-4039-bdcb-5a94cdcc07a9",
+   "title": "Keys jingling",
+   "author": "Lightnessko",
+   "url": "https://freesound.org/people/Lightnessko/sounds/390324",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "keys",
+    "keyboard",
+    "typing",
+    "foley",
+    "jingling"
+   ]
+  },
+  {
+   "openverse": "f659e6e3-ae4e-4aad-8bb8-2059f1681003",
+   "title": "Footsteps on wood stairs",
+   "author": "Anthousai",
+   "url": "https://freesound.org/people/Anthousai/sounds/398783",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "footstep",
+    "steps",
+    "walk",
+    "foley",
+    "footsteps",
+    "wood",
+    "stairs"
+   ]
+  },
+  {
+   "openverse": "02ccb8b3-c91d-4313-b69d-ad24edd37f85",
+   "title": "Footstep in a hall 1",
+   "author": "Jakegwizdak",
+   "url": "https://freesound.org/people/Jakegwizdak/sounds/565479",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "footstep",
+    "steps",
+    "walk",
+    "foley",
+    "wood",
+    "concrete",
+    "chamber",
+    "echo"
+   ]
+  },
+  {
+   "openverse": "240de295-91ab-454b-a227-61ba5d932597",
+   "title": "Footstep in a hall 2",
+   "author": "Jakegwizdak",
+   "url": "https://freesound.org/people/Jakegwizdak/sounds/565485",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "footstep",
+    "steps",
+    "walk",
+    "foley",
+    "wood",
+    "concrete",
+    "chamber",
+    "echo"
+   ]
+  },
+  {
+   "openverse": "bead066f-1e1b-48a1-bd6f-3cc6bc694b66",
+   "title": "Footstep in a hall 3",
+   "author": "Jakegwizdak",
+   "url": "https://freesound.org/people/Jakegwizdak/sounds/565489",
+   "license": "CC0",
+   "kind": "foley",
+   "tags": [
+    "footstep",
+    "steps",
+    "walk",
+    "foley",
+    "wood",
+    "concrete",
+    "chamber",
+    "echo"
+   ]
+  }
+ ]
+}

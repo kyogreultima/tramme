@@ -6,7 +6,8 @@
 // as sound-find does, judges each one with the same soundFlaws (two events in
 // one clip, a steady noise, clicks in a smooth sound, a clipped take) and
 // keeps the clean ones, a few per kind, with a page to listen to them side by
-// side. Nothing here ships: the page is for the ears that decide.
+// side. The ones kept go in sounds/recorded.json, which scripts/sound-recordings.ts
+// ships with the editor.
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

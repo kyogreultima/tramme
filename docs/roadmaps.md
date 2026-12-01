@@ -13,12 +13,12 @@ The only thread: every roadmap in `docs/`, in the order they should be worked, a
 | 5 | [Proofs](proofs-roadmap.md) | **Nearly done:** 21 done, 1 open (stabilisation, which waits for a handheld shot of a still scene) | Shows on the site what the features do, on real footage, and tests each one on the material it exists for (the grading proof found a defect) | Yes for steps 0 to 3: the sources are free and the tools run on the machine. Step 4 runs the assistant on the user's quota and waits for the user's go |
 | 6 | [Start from a reference](reference-roadmap.md) | **Built:** 15 done, 2 open; steps 1 to 4 on 2026-11-13 | The same video as a reference the user gives, around the assets they add. After taste and finish: it builds on the film plan and the critic | No: the proof and the blind runs make films with the assistant, on the user's quota |
 | 7 | [Creators](creator-roadmap.md) | **Nearly done:** 12 done, 1 open (the takes' before and after on real footage) | What a creator who talks to the camera every week needs | No: the proof waits for a recording with real retakes and its script, under a licence that allows it |
-| 8 | Loose ends | [Editing](editing-roadmap.md) 1, [Sound](sound-roadmap.md) 2, [Plugins](plugins-roadmap.md) 1 | Small leftovers. The Plugins one is the isolation work of item 1 | See below |
+| 8 | Loose ends | [Editing](editing-roadmap.md) 1, [Sound](sound-roadmap.md) 1, [Plugins](plugins-roadmap.md) 1 | Small leftovers. The Plugins one is the isolation work of item 1 | See below |
 
 The loose ends, one by one:
 
 - Editing: voice and music apart waits for an ONNX export that separates speech (HTDemucs does not; TIGER-DnR, which splits dialogue, music and effects under Apache-2.0, is the candidate: its first measure, run on the processor of a loaded machine, was stopped after hours without a result, `scripts/measure-stems.ts` measures it again on a quiet one). HDR is done on the command line (2026-12-01).
-- Sound: no. The recorded whooshes are chosen and judged by hand; trying the real providers costs money.
+- Sound: the recorded whooshes, risers and foley ship with the editor (2026-12-01). The real providers are tried through Gemini and Hydracept; ElevenLabs and OpenAI called directly wait for a key on this machine.
 - Plugins: the isolation, which is item 1.
 
 ## Done
