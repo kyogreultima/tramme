@@ -89,3 +89,18 @@ series `talking`), the same prompt, no asset given but the footage:
   first `talking-head` held 3.5 s).
 - The user's next lever: a precise brief and the assets it needs (logos,
   screens) given with the footage.
+
+## The measure of taste-finish (from 2026-12-01, effort medium, the editor at `c36aa35`)
+
+The runs of `out/bench/queue-all.txt`, by `bench/queue.ts`; `node bench/observe.ts <series>` says what each did. They share the subscription's quota with the work on Tramme itself: the 5-hour limit cut every run started after 11:07 on the first day, and about two runs fit in a window.
+
+| Run | Cost | Requests | Time | Tool calls | What it did |
+|---|---|---|---|---|---|
+| `dress-bilal` 1 | $5.90 | 95 | 178 min (the machine loaded) | 131 | a charter, no film plan (the dressing path); 34 scenes built, 2 push-ins, an interface, 3 surfaces, 2 critic rounds |
+| `dress-bilal` 2 | $6.09 | 83 | 101 min | 123 | the same path; 6 push-ins, 4 stock pictures, 4 generated pictures, emoji, 2 critic rounds |
+| `fintech-launch` 1 | $5.53 | 129 | 45 min | 165 | set aside (`out/bench/cut/`): the 5-hour limit cut it after 2 of its 6 scenes |
+| `fintech-launch` 2 | $6.13 | 125 | 30 min | 156 | stopped at its $6 cap during its 4th scene of 5: kinds type, interface, 3D, data; one direction offered; a style frame; tilted layers, a 3D solid, interface pieces |
+
+- Against the run of 2026-10-28 on bilal (25 requests, 36 tool calls, 15 pictures, 24 min): about 3.5 times the tool calls, 6 times the requests. The film is longer and dressed far more (34 and 13 scene builds); whether it is better is the blind scoring's to say.
+- A 30 s launch built scene by scene costs more than $6 at medium (about $1.5 a scene): the cap stopped one run, the limit the other. The briefs of 25 to 30 s get a cap of $10 to $12 from now on, so their films end whole.
+- Found on the way, in the editor: a scene builder cut by the account's limit failed every scene after it in turn, then the film was assembled with holes. Fixed (`1648ee8f`): the run stops there and says how many scenes are left.
