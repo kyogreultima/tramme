@@ -1,5 +1,5 @@
 // What a feature does, shown on real footage rather than claimed
-// (docs/proofs-roadmap.md). Each proof is a manifest, proofs/<id>/proof.json:
+// (apps/site/proofs/README.md). Each proof is a manifest, proofs/<id>/proof.json:
 // its texts, its source and licence, how the after was made. The script
 // `node scripts/proofs.ts <id>` makes its files from it: the two stills in
 // src/assets/proofs/, the clip in src/videos/ (proof-<id>), the two sounds

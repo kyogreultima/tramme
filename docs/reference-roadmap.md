@@ -65,5 +65,5 @@ Checked in Chrome on a three-shot film rendered by Tramme (a title rising, a mar
 
 ### Step 5. Shown and measured
 
-- [ ] A proof on the site ([proofs-roadmap.md](proofs-roadmap.md)): a reference whose licence allows it, a set of assets, the film made; shown side by side.
+- [ ] A proof on the site (the Before and after section, `apps/site/proofs/`): a reference whose licence allows it, a set of assets, the film made; shown side by side.
 - [ ] Two references with two sets of assets each on the trial server, scored blind: how close to the reference, how much of the user's content, the cost. Spends the user's quota, waits for their go.

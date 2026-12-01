@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { correctionAt, corrections, coverZoom, frameMotion, type GrayFrame, type Stabilization } from '../src/index.ts';
+import { correctionAt, corrections, coverZoom, frameMotion, regionToPicture, visibleRegion, type GrayFrame, type Stabilization } from '../src/index.ts';
 
 /** a textured picture (smooth noise), seen through a frame of w × h moved by (dx, dy) and turned by a about its centre */
 function view(w: number, h: number, dx: number, dy: number, a = 0): GrayFrame {
@@ -35,6 +35,32 @@ describe('stabilisation', () => {
     const m = frameMotion(subject(before, view(w, h, 0, 0)), subject(after, walker));
     expect(m.dx).toBeCloseTo(3, 0);
     expect(m.dy).toBeCloseTo(-2, 0);
+  });
+
+  it('reads where a layer shows its file: all of it, or the part a cover crop keeps', () => {
+    expect(visibleRegion('contain', [1920, 1080], 960, 360)).toEqual({ x: 0, y: 0, w: 960, h: 360 });
+    // the left half of a 960 × 360 file in a frame of its half's proportions, the focus on the left
+    const r = visibleRegion('cover', [1280, 960], 960, 360, [0, 0.5]);
+    expect(r.x).toBeCloseTo(0, 6);
+    expect(r.y).toBeCloseTo(0, 6);
+    expect(r.w).toBeCloseTo(480, 6);
+    expect(r.h).toBeCloseTo(360, 6);
+  });
+
+  it('carries a correction read on a region to the whole picture: the same move of every point', () => {
+    const fileW = 960, fileH = 360, region = { x: 0, y: 0, w: 480, h: 360 };
+    const c = { x: 0.01, y: -0.02, a: 0.03, s: 1.01 };
+    const p = regionToPicture(c, region, fileW, fileH);
+    // a point of the file moved by each form: about the region's centre, then about the picture's
+    const move = (k: { x: number; y: number; a: number; s: number }, cx: number, cy: number, w: number, h: number, [x, y]: number[]) => {
+      const cos = k.s * Math.cos(k.a), sin = k.s * Math.sin(k.a);
+      return [cos * (x - cx) - sin * (y - cy) + cx + k.x * w, sin * (x - cx) + cos * (y - cy) + cy + k.y * h];
+    };
+    for (const pt of [[100, 50], [400, 300], [800, 10]]) {
+      const a = move(c, 240, 180, 480, 360, pt), b = move(p, 480, 180, fileW, fileH, pt);
+      expect(b[0]).toBeCloseTo(a[0], 6);
+      expect(b[1]).toBeCloseTo(a[1], 6);
+    }
   });
 
   it('reads a small turn', () => {

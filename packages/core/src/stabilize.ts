@@ -7,7 +7,8 @@
 // correction per frame, and the zoom that keeps the edges out of the frame
 // for the whole clip.
 
-import type { GrayFrame } from './track.ts';
+import { pictureRect, type GrayFrame } from './track.ts';
+import type { Rect } from './registry.ts';
 
 /** how the picture moved from one frame to the next, about its centre: p' = s·R(a)·p + (dx, dy), in pixels of the frames read */
 export interface Motion { dx: number; dy: number; a: number; s: number }
@@ -137,6 +138,34 @@ export function frameMotion(a: GrayFrame, b: GrayFrame): Motion {
   }
   const keep = best && bestCount >= 3 ? best : from.map(() => true);
   return similarity(from.filter((_, i) => keep[i]), to.filter((_, i) => keep[i]), cx, cy);
+}
+
+/**
+ * The part of the file a video layer shows, in pixels of the file: all of it,
+ * or what a cover crop keeps in the layer's frame (its focus). The shake is
+ * read there: what the layer hides (the other half of a split screen, a
+ * burned label cropped out) neither moves the camera's path nor its zoom.
+ */
+export function visibleRegion(fit: string, size: readonly number[], fileW: number, fileH: number, focus?: readonly number[]): Rect {
+  const [w, h] = size, r = pictureRect(fit, w, h, fileW, fileH, focus);
+  const x0 = Math.max(r.x, -w / 2), y0 = Math.max(r.y, -h / 2), x1 = Math.min(r.x + r.w, w / 2), y1 = Math.min(r.y + r.h, h / 2);
+  if (!(r.w > 0 && r.h > 0) || x1 <= x0 || y1 <= y0) return { x: 0, y: 0, w: fileW, h: fileH };
+  const kx = fileW / r.w, ky = fileH / r.h;
+  return { x: (x0 - r.x) * kx, y: (y0 - r.y) * ky, w: (x1 - x0) * kx, h: (y1 - y0) * ky };
+}
+
+/**
+ * A correction read on a region of the file (in fractions of the region,
+ * about its centre) as the video layer applies it: in fractions of the whole
+ * picture, about the picture's centre. The same move: the turn and scale
+ * about another centre add the translation (I − s·R)(centre of the region −
+ * centre of the picture).
+ */
+export function regionToPicture(c: Correction, region: Rect, fileW: number, fileH: number): Correction {
+  const dx = region.x + region.w / 2 - fileW / 2, dy = region.y + region.h / 2 - fileH / 2;
+  const cos = c.s * Math.cos(c.a), sin = c.s * Math.sin(c.a);
+  const tx = c.x * region.w + dx - (cos * dx - sin * dy), ty = c.y * region.h + dy - (sin * dx + cos * dy);
+  return { x: tx / fileW, y: ty / fileH, a: c.a, s: c.s };
 }
 
 /**

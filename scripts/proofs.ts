@@ -1,4 +1,4 @@
-// A feature's proof, made again from its manifest (docs/proofs-roadmap.md):
+// A feature's proof, made again from its manifest (apps/site/proofs/README.md):
 //   node scripts/proofs.ts <id> [--editor http://localhost:8790]
 // apps/site/proofs/<id>/proof.json names the source (its address, its hash,
 // its licence), the part used, the effects of the after, and the tools of
@@ -65,7 +65,7 @@ const manifestFile = path.join(SITE, 'proofs', id, 'proof.json');
 const m = JSON.parse(fs.readFileSync(manifestFile, 'utf8')) as Manifest;
 // a proof made by the assistant is a run of the bench, its files taken from the project it leaves
 if ((m as { bench?: string }).bench) {
-  console.error(`proof ${id} is made by the assistant: node bench/run.ts ${(m as { bench?: string }).bench} --series proof, then its film rendered and its stills taken from the project (docs/proofs-roadmap.md, step 4)`);
+  console.error(`proof ${id} is made by the assistant: node bench/run.ts ${(m as { bench?: string }).bench} --series proof, then its film rendered and its stills taken from the project (apps/site/proofs/README.md)`);
   process.exit(1);
 }
 const dir = path.join(ROOT, 'out/proofs', id);
