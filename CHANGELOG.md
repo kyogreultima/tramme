@@ -23,6 +23,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - 10-bit exports from the command line keep soft gradients smooth: the layers are drawn at more than 8 bits until the encoder.
 - With "Draw every project in its sandbox" on, a plugin that cannot load no longer takes the project's other plugins with it, and a tool asked for while a plugin was still loading waits for it once.
 - A change made of malformed operations is refused with a plain reason.
+- Stabilisation follows the scene rather than a subject crossing it, even when the subject fills a large part of the frame.
 - When the assistant's account reaches its limit while it builds a film scene by scene, it stops there and says how many scenes are left, instead of failing each one and assembling a film with holes; asked to go on later, it builds them.
 - Importing or opening a project that carries code no longer fails on a busy computer: its sandbox gets 30 seconds to start and each plugin 30 seconds to load.
 - An installed plugin asks for each thing it reaches the first time it uses it, saying what will happen: sending to an address, using your account with a provider (which may cost money), writing a place in the project. A yes is kept for that plugin and that one thing. Settings, Plugins, lists them under each plugin, to take one back or give it in advance. Plugins installed before ask at their first use too.

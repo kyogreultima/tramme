@@ -24,6 +24,19 @@ describe('stabilisation', () => {
     expect(m.s).toBeCloseTo(1, 2);
   });
 
+  it('follows the scene, not a subject crossing it: the moving part set aside even when it is large', () => {
+    // the camera moves by (3, -2); a subject over the left 40 % of the frame (legs walking past) moves by (-7, 0)
+    const w = 240, h = 135, before = view(w, h, 0, 0), after = view(w, h, 3, -2), walker = view(w, h, -7, 0);
+    const subject = (frame: GrayFrame, mover: GrayFrame) => {
+      const data = Float32Array.from(frame.data);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w * 0.4; x++) data[y * w + x] = 0.3 + 0.6 * mover.data[y * w + x];
+      return { ...frame, data };
+    };
+    const m = frameMotion(subject(before, view(w, h, 0, 0)), subject(after, walker));
+    expect(m.dx).toBeCloseTo(3, 0);
+    expect(m.dy).toBeCloseTo(-2, 0);
+  });
+
   it('reads a small turn', () => {
     const m = frameMotion(view(200, 120, 0, 0), view(200, 120, 0, 0, 0.02));
     expect(m.a).toBeCloseTo(0.02, 2);

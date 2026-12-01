@@ -114,16 +114,29 @@ export function frameMotion(a: GrayFrame, b: GrayFrame): Motion {
   }
   if (from.length < 3) return { dx: 0, dy: 0, a: 0, s: 1 };
   const cx = a.width / 2, cy = a.height / 2;
-  let m = similarity(from, to, cx, cy);
-  // once more without the points that moved otherwise (something passing in front of the camera)
-  const err = from.map(([x, y], i) => {
-    const ux = x - cx, uy = y - cy, c = m.s * Math.cos(m.a), s = m.s * Math.sin(m.a);
+  const misfit = (m: Motion, i: number) => {
+    const ux = from[i][0] - cx, uy = from[i][1] - cy, c = m.s * Math.cos(m.a), s = m.s * Math.sin(m.a);
     return Math.hypot(c * ux - s * uy + m.dx + cx - to[i][0], s * ux + c * uy + m.dy + cy - to[i][1]);
-  });
-  const limit = Math.max(1, [...err].sort((x, y) => x - y)[Math.floor(err.length * 0.7)]);
-  const keep = err.map((e) => e <= limit);
-  if (keep.filter(Boolean).length >= 3) m = similarity(from.filter((_, i) => keep[i]), to.filter((_, i) => keep[i]), cx, cy);
-  return m;
+  };
+  // Something passing in front of the camera moves its points together, and can be many of them: a first fit of
+  // all the points is pulled towards it. Each pair of points proposes a move instead, and the one the most of
+  // the frame follows wins: the points that agree with it counted by the regions of the frame they lie in (the
+  // scene behind spreads over the frame, a subject crossing it holds a part of it), then by their number.
+  const region = (i: number) => Math.min(3, Math.floor((from[i][0] / a.width) * 4)) + 4 * Math.min(2, Math.floor((from[i][1] / a.height) * 3));
+  let best: boolean[] | null = null, bestRegions = 0, bestCount = 0;
+  for (let i = 0; i < from.length; i++) {
+    for (let j = i + 1; j < from.length; j++) {
+      // two points too close together say little about a turn or a zoom
+      if (Math.hypot(from[i][0] - from[j][0], from[i][1] - from[j][1]) < Math.min(a.width, a.height) * 0.1) continue;
+      const m = similarity([from[i], from[j]], [to[i], to[j]], cx, cy);
+      if (Math.abs(m.s - 1) > 0.2) continue;
+      const agree = from.map((_, k) => misfit(m, k) <= 1.5);
+      const regions = new Set(agree.flatMap((ok, k) => (ok ? [region(k)] : []))).size, count = agree.filter(Boolean).length;
+      if (regions > bestRegions || (regions === bestRegions && count > bestCount)) { best = agree; bestRegions = regions; bestCount = count; }
+    }
+  }
+  const keep = best && bestCount >= 3 ? best : from.map(() => true);
+  return similarity(from.filter((_, i) => keep[i]), to.filter((_, i) => keep[i]), cx, cy);
 }
 
 /**
