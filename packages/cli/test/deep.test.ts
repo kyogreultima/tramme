@@ -53,4 +53,30 @@ describe.skipIf(!CHROME)('a 10-bit export', () => {
     expect(info).toMatch(/hevc \(Main 10\)/);
     expect(info).toMatch(/yuv420p10le/);
   }, 120_000);
+
+  it('keeps a gradient a layer draws in 2D above 8 bits: the layers are drawn on canvases of half floats', async () => {
+    const soft = { ...doc, compositions: { main: { ...doc.compositions.main, effects: [], order: ['g'], layers: {
+      g: { type: 'shape.rect', transform: { position: [256, 32] }, props: { size: [512, 64], fill: { type: 'linear', from: [-256, 0], to: [256, 0], stops: [[0, '#1a1a1a'], [1, '#262626']] } } },
+    } } } };
+    fs.writeFileSync(path.join(dir, 'soft.tramme.json'), JSON.stringify(soft));
+    const out = path.join(dir, 'soft10');
+    await renderVideo(server, page, { docUrl: '/project/soft.tramme.json', doc: soft as never, format: 'png', depth: 10, out, to: 0.04 });
+    const p = PNG.sync.read(fs.readFileSync(path.join(out, '00000.png')), { skipRescale: true });
+    const row = Array.from({ length: p.width }, (_, x) => (p.data as unknown as ArrayLike<number>)[(32 * p.width + x) * 4]);
+    // 8 bits hold 13 steps between these two greys
+    expect(new Set(row).size).toBeGreaterThan(100);
+  }, 120_000);
+
+  it('writes an HDR signal: SDR white at the reference white, 203 cd/m² in PQ and 75 % in HLG', async () => {
+    const white = { ...doc, compositions: { main: { ...doc.compositions.main, background: '#ffffff', effects: [] } } };
+    fs.writeFileSync(path.join(dir, 'white.tramme.json'), JSON.stringify(white));
+    // the luma code of each, limited range at 10 bits: 64 + 876 × the signal (PQ of 203 cd/m² is 0.581)
+    for (const [hdr, code] of [['pq', 573], ['hlg', 721]] as const) {
+      const out = path.join(dir, `white-${hdr}.mp4`);
+      await renderVideo(server, page, { docUrl: '/project/white.tramme.json', doc: white as never, depth: 10, hdr, out, mute: true });
+      expect(spawnSync(FFMPEG, ['-hide_banner', '-i', out], { encoding: 'utf8' }).stderr).toMatch(hdr === 'pq' ? /bt2020nc\/bt2020\/smpte2084/ : /bt2020nc\/bt2020\/arib-std-b67/);
+      const yuv = spawnSync(FFMPEG, ['-v', 'error', '-i', out, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'yuv420p10le', '-'], { maxBuffer: 1 << 24 }).stdout as Buffer;
+      expect(Math.abs(yuv.readUInt16LE(2 * (32 * 512 + 256)) - code)).toBeLessThan(6);
+    }
+  }, 240_000);
 });

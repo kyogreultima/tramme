@@ -149,7 +149,8 @@ Each of these runs on the machine, at authoring time, and saves a new asset; eac
 
 - [x] The command line first: ffmpeg writes 10-bit H.265 and ProRes (ProRes 4444 is already written at 10 bits, `packages/cli/src/media.ts`); the frames reach it at more than 8 bits from the compositor's half-float target (`RGBA16F`) instead of an 8-bit canvas.
 - [x] The browser where the encoder allows it (HEVC Main 10, VP9 profile 2 or AV1 10-bit, asked to WebCodecs before it is offered), with the export menu saying when the machine cannot.
-- [ ] HDR (PQ or HLG) only after the whole pipeline is at more than 8 bits, Canvas2D included; until then exports stay SDR, at 10 bits where possible.
+- [x] HDR (PQ or HLG) only after the whole pipeline is at more than 8 bits, Canvas2D included; until then exports stay SDR, at 10 bits where possible.
+  Done 2026-12-01 on the command line. Chrome now draws a 2D canvas in half floats (`colorType: 'float16'`): at 10 bits the layers are drawn on such canvases and the compositor takes them into a half-float texture (`RendererOptions.deep`), so a gradient from #1a1a1a to #262626 keeps 359 levels across a row where it had 13. `tramme render --hdr pq|hlg` then writes the frame as an HDR signal in BT.2020 (H.265 Main 10, ProRes 4444 or VP9 profile 2), SDR white at the reference white of BT.2408: 203 cd/m² in PQ, with the HDR10 metadata, 75 % of the signal in HLG. Measured on the decoded files, a white frame reads 575 in PQ (573 expected) and 723 in HLG (721 expected) (`packages/cli/test/deep.test.ts`). Left out: nothing is made brighter than the film's white (the finish clamps the frame to it), GLSL layer effects and a project drawn in its sandbox still reach the frame at 8 bits, and the browser's export stays SDR. **To check on a device:** the PQ and HLG files on an HDR screen.
 
 ## Notes of the montage work (2026-10-29)
 

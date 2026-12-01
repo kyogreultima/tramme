@@ -544,8 +544,15 @@ ${r.content[0].type === 'text' ? r.content[0].text : ''}`);
     const projectId = S.project.peek().id, docUrl = S.docUrl.peek();
     const current = () => S.project.peek()?.id === projectId && S.docUrl.peek() === docUrl;
     const changed = () => text('the project changed while the tool was running', true);
-    const doc = this.liveDoc(), reg = await this.registry(doc);
+    const doc = this.liveDoc();
+    let reg = await this.registry(doc);
     if (!current()) return changed();
+    // a plugin the sandbox could not load in time (a machine under load) brings no tools: loaded again once before saying so
+    if (!reg.hasTool(name) && (doc.plugins ?? []).length) {
+      await preview.reloadPlugins().catch(() => {});
+      if (!current()) return changed();
+      reg = await this.registry(this.liveDoc());
+    }
     if (!reg.hasTool(name)) {
       const names = reg.listTools().map((e) => e.tool.name);
       return text(`unknown tool: ${name}. ${names.length ? `Tools of this project: ${names.join(', ')}.` : 'This project has no tools (list_nodes).'}`, true);

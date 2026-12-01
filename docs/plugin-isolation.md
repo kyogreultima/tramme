@@ -95,7 +95,7 @@ The stages compose: each one is shippable alone, none is undone by the next, and
 
 What the host enforces, the same in the browser, on the desktop and in the CLI (all three host the worker in the same sandboxed frame):
 
-- Time: the frame must start within 10 seconds; a plugin loads within 15; checks, drawing, frames and vector exports finish within 30; tools within 120. A timeout terminates the worker and the next call gets a fresh one, whether or not the script cooperates.
+- Time: the frame must start within 30 seconds (no project code runs before it does: only a slow machine delays it); a plugin loads within 30; checks, drawing, frames and vector exports finish within 30; tools within 120. A timeout terminates the worker and the next call gets a fresh one, whether or not the script cooperates.
 - Size: a project module is at most 1 MiB, at most 64 plugins load, a worker answer is at most 8 MiB (64 MiB for a fetch body), a message to the worker at most 64 MiB, its graphics at most 256 MiB, a canvas at most 8192 pixels a side. Archive, package and backup readers refuse oversized or over-expanding input before inflating it.
 - Concurrency: at most 64 calls wait at once; the next is refused.
 

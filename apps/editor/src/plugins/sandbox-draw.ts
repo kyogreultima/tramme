@@ -75,9 +75,28 @@ const declareCache = new Map<string, PluginDecl>();
 export function sandboxDeclaration(id: string): PluginDecl | null { return declareCache.get(id) ?? null; }
 /** remembered as the sandbox reports a plugin's declarations (the page's registry may be built from them) */
 export function noteSandboxDeclaration(d: PluginDecl) { declareCache.set(d.id, d); }
-/** the plugins loaded in the sandbox, their declarations remembered (before a registry is built from them) */
-export async function ensureDeclared(host: { ensure(p: { id: string; url: string }[]): Promise<Map<string, PluginDecl>> }, plugins: { id: string; url: string }[]): Promise<void> {
-  for (const d of (await host.ensure(plugins)).values()) noteSandboxDeclaration(d);
+/**
+ * The plugins loaded in the sandbox, each on its own, their declarations
+ * remembered (before a registry is built from them). One that cannot load (a
+ * module over its size, a load past its deadline) leaves the others theirs:
+ * its refusal is returned, and its layers fail where they draw. Strict (the
+ * command line's exports), any refusal stops it, named.
+ */
+export async function ensureDeclared(host: { ensure(p: { id: string; url: string }[]): Promise<Map<string, PluginDecl>> }, plugins: { id: string; url: string }[], { strict = false }: { strict?: boolean } = {}): Promise<string[]> {
+  const settled = await Promise.allSettled(plugins.map((p) => host.ensure([p])));
+  const refused: string[] = [];
+  settled.forEach((s, i) => {
+    if (s.status === 'fulfilled') for (const d of s.value.values()) noteSandboxDeclaration(d);
+    else refused.push(`${plugins[i].id}: ${(s.reason as Error)?.message ?? String(s.reason)}`);
+  });
+  if (strict && refused.length) throw new Error(refused.join('; '));
+  return refused;
+}
+
+/** the page's module of a project plugin, from its declarations; one the sandbox could not load brings nothing */
+export function declaredModule(id: string): PluginModule {
+  const decl = sandboxDeclaration(id);
+  return decl ? declarationsModule(decl, id) : ({ meta: { name: id, version: '0.0.0', api: 1 } } as PluginModule);
 }
 
 const handlesFor = (type: string, props: unknown): Handle[] => (handlesCache.get(`${type}/${hash(props)}`) ?? []) as Handle[];

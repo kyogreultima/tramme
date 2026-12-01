@@ -23,6 +23,10 @@ let renderer: Renderer;
 let currentDoc: TrammeDoc | null = null;
 let sandbox: PluginHost | null = null;
 const isolate = q.get('isolate') === '1';
+/** an export at more than 8 bits: the layers drawn on canvases of half floats */
+const deep = q.get('deep') === '1';
+/** the frames read as an HDR signal (PQ or HLG in BT.2020) */
+const hdr = q.get('hdr') === 'pq' || q.get('hdr') === 'hlg' ? q.get('hdr') as 'pq' | 'hlg' : undefined;
 /** whether this document is drawn by the sandbox: asked for, and code in it */
 const isolatedDoc = (doc: TrammeDoc) => isolate && needsIsolation(doc);
 // isolated, this page never runs a project's expression: they run in the sandbox
@@ -35,11 +39,12 @@ async function init() {
   const isolated = isolatedDoc(currentDoc);
   if (isolated) {
     sandbox = browserHost(docUrl);
-    await ensureDeclared(sandbox, moduleItemsOf(currentDoc, docUrl));
+    await ensureDeclared(sandbox, moduleItemsOf(currentDoc, docUrl), { strict: true });
   }
   renderer = await Renderer.open(currentDoc, builtinRegistry(), docUrl, document.getElementById('out') as HTMLCanvasElement, {
     compId: q.get('comp') || currentDoc.root,
     sandboxModules: isolated,
+    deep,
     sandboxDeclarations: isolated ? (id) => {
       const decl = sandboxDeclaration(id);
       if (!decl) throw new Error(`plugin declaration missing: ${id}`);
@@ -56,7 +61,7 @@ async function sandboxReady(): Promise<PluginHost | null> {
   if (!doc || !isolatedDoc(doc)) return null;
   sandbox ??= browserHost(docUrl);
   // the document's plugins loaded in the worker first (a url it knows is not loaded again), as the editor does
-  await ensureDeclared(sandbox, moduleItemsOf(doc, docUrl));
+  await ensureDeclared(sandbox, moduleItemsOf(doc, docUrl), { strict: true });
   ensureSandboxDoc(sandbox, {
     doc, docUrl,
     loaded: (id) => { try { return renderer.assets.get(id); } catch { return null; } },
@@ -105,7 +110,7 @@ const api = {
     if (isolated !== renderer.sandboxModules) throw new Error('document isolation mode changed; open a new render page');
     if (isolated) {
       sandbox ??= browserHost(docUrl);
-      await ensureDeclared(sandbox, moduleItemsOf(doc, docUrl));
+      await ensureDeclared(sandbox, moduleItemsOf(doc, docUrl), { strict: true });
     }
     await renderer.setDoc(doc, { compId: compId || doc.root });
     currentDoc = doc;
@@ -138,7 +143,7 @@ const api = {
   async vector(format: 'svg' | 'lottie', t: number, compId?: string): Promise<{ text: string; warnings: string[] }> {
     if (!currentDoc) throw new Error('no document');
     sandbox ??= browserHost(docUrl);
-    await ensureDeclared(sandbox, moduleItemsOf(currentDoc, docUrl));
+    await ensureDeclared(sandbox, moduleItemsOf(currentDoc, docUrl), { strict: true });
     return sandboxVector(sandbox, currentDoc, docUrl, format, t, compId || currentDoc.root);
   },
   /** the sound over [from, to] through the mixer of the editor, as a WAV in base64; null when there is none */
@@ -195,7 +200,7 @@ const api = {
         }
         const buf = bufs[f & 1];
         const r0 = performance.now();
-        if (wide) renderer.compositor.readRGBA16(wide[f & 1]);
+        if (wide) renderer.compositor.readRGBA16(wide[f & 1], hdr);
         else if (kind === 'rgba') renderer.compositor.readRGBA(buf, renderer.lastSeed);
         else renderer.compositor.readYUV(buf, renderer.lastSeed);
         const s0 = performance.now();

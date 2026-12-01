@@ -148,6 +148,27 @@ void main(){
   o = clamp(texelFetch(uImg, ivec2(p.x, uSize.y - 1 - p.y), 0), 0., 1.);
 }`;
 
+// an HDR signal, straight RGBA at 16 bits: the frame's sRGB light in BT.2020, SDR white placed at the
+// reference white of BT.2408 (203 cd/m² in PQ, 75 % of the signal in HLG); uMode 1 is PQ, 2 is HLG
+const FS_RGBA_HDR = HEAD + `
+uniform sampler2D uImg; uniform ivec2 uSize; uniform int uMode;
+const mat3 TO2020 = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0114, 0.8956);
+vec3 pq(vec3 nits){
+  vec3 y = pow(clamp(nits / 10000., 0., 1.), vec3(0.1593017578125));
+  return pow((0.8359375 + 18.8515625*y) / (1. + 18.6875*y), vec3(78.84375));
+}
+vec3 hlg(vec3 e){
+  e = max(e, 0.);
+  return mix(sqrt(3.*e), 0.17883277*log(max(12.*e - 0.28466892, 1e-6)) + 0.55991073, step(1./12., e));
+}
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 c = clamp(texelFetch(uImg, ivec2(p.x, uSize.y - 1 - p.y), 0), 0., 1.);
+  vec3 lin = TO2020 * toLin(c.rgb);
+  // HLG: the scene light whose signal is 75 % for white (0.2647), as BT.2408 places SDR white
+  o = vec4(uMode == 1 ? pq(lin * 203.) : hlg(lin * 0.2647), c.a);
+}`;
+
 // straight RGBA8, top row first (ffmpeg rawvideo rgba, PNG)
 const FS_RGBA = HEAD + `
 uniform sampler2D uImg; uniform float uSeed; uniform ivec2 uSize;
@@ -212,7 +233,7 @@ export class Compositor {
   readonly software: boolean;
   private gl: WebGL2RenderingContext;
   private vao: WebGLVertexArrayObject;
-  private p: Record<'accum' | 'prefilter' | 'down' | 'up' | 'final' | 'yuv' | 'rgba' | 'deep', Program>;
+  private p: Record<'accum' | 'prefilter' | 'down' | 'up' | 'final' | 'yuv' | 'rgba' | 'deep' | 'hdr', Program>;
   private srcTex!: WebGLTexture;
   private hudTex!: WebGLTexture;
   private accum!: Target;
@@ -225,6 +246,8 @@ export class Compositor {
   /** ping-pong targets of the GLSL finishing effects, made when first needed */
   private passTargets: Target[] = [];
   private custom = new Map<string, WebGLProgram | Error>();
+  /** the layers' picture kept at half floats from the canvas to the frame (exports at more than 8 bits) */
+  readonly halfFloat: boolean;
   /** where an ImageBitmap is drawn before its upload, made the first time one comes */
   private bitmapPad: OffscreenCanvasRenderingContext2D | null = null;
 
@@ -232,7 +255,8 @@ export class Compositor {
    * preserve: keep the picture after it is shown (reading the canvas later);
    * a preview reads it right after drawing and can do without (one copy less per frame).
    */
-  constructor(canvas: HTMLCanvasElement | OffscreenCanvas, w: number, h: number, { preserve = true }: { preserve?: boolean } = {}) {
+  constructor(canvas: HTMLCanvasElement | OffscreenCanvas, w: number, h: number, { preserve = true, deep = false }: { preserve?: boolean; deep?: boolean } = {}) {
+    this.halfFloat = deep;
     const gl = canvas.getContext('webgl2', {
       // the strong graphics card of a laptop that has two, rather than the one that saves the battery
       antialias: false, alpha: true, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: preserve, powerPreference: 'high-performance',
@@ -245,7 +269,7 @@ export class Compositor {
     this.vao = gl.createVertexArray()!;
     this.p = {
       accum: compile(gl, FS_ACCUM), prefilter: compile(gl, FS_PREFILTER), down: compile(gl, FS_DOWN),
-      up: compile(gl, FS_UP), final: compile(gl, FS_FINAL), yuv: compile(gl, FS_YUV), rgba: compile(gl, FS_RGBA), deep: compile(gl, FS_RGBA_DEEP),
+      up: compile(gl, FS_UP), final: compile(gl, FS_FINAL), yuv: compile(gl, FS_YUV), rgba: compile(gl, FS_RGBA), deep: compile(gl, FS_RGBA_DEEP), hdr: compile(gl, FS_RGBA_HDR),
     };
     this.allocate(w, h);
   }
@@ -262,7 +286,7 @@ export class Compositor {
     const gl = this.gl;
     this.w = w; this.h = h;
     this.bloom = [];
-    this.srcTex = this.tex(w, h, gl.RGBA8);
+    this.srcTex = this.tex(w, h, this.halfFloat ? gl.RGBA16F : gl.RGBA8);
     this.hudTex = this.tex(w, h, gl.RGBA8);
     this.accum = this.fbo(w, h);
     let bw = w, bh = h;
@@ -320,7 +344,8 @@ export class Compositor {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultiply);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    // deep, the layers' texture is half floats: a canvas of half floats lands there as it is (WebGL takes no bytes into it)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, tex === this.srcTex && this.halfFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, src);
   }
   private target(t: Target | null) {
     const gl = this.gl;
@@ -428,13 +453,15 @@ export class Compositor {
   /**
    * straight RGBA at 16 bits a channel (w*h*4, little-endian as ffmpeg's
    * rgba64le), top row first, of the last finish(..., { toFbo: true }): the
-   * half-float frame without the 8-bit rounding (10-bit exports)
+   * half-float frame without the 8-bit rounding (10-bit exports); with hdr, the
+   * frame as a PQ or HLG signal in BT.2020 (FS_RGBA_HDR)
    */
-  readRGBA16(buf: Uint16Array) {
-    const gl = this.gl, p = this.p.deep;
+  readRGBA16(buf: Uint16Array, hdr?: 'pq' | 'hlg') {
+    const gl = this.gl, p = hdr ? this.p.hdr : this.p.deep;
     this.deep ??= { target: this.fbo(this.w, this.h, gl.RGBA32F), floats: new Float32Array(this.w * this.h * 4) };
     gl.useProgram(p); this.target(this.deep.target); this.bindTex(0, this.finalFbo.tex);
     gl.uniform1i(p.u('uImg'), 0); gl.uniform2i(p.u('uSize'), this.w, this.h);
+    if (hdr) gl.uniform1i(p.u('uMode'), hdr === 'pq' ? 1 : 2);
     this.draw();
     const f = this.deep.floats;
     gl.readPixels(0, 0, this.w, this.h, gl.RGBA, gl.FLOAT, f);

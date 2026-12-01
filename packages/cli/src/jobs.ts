@@ -9,7 +9,7 @@ import type { RenderOptions } from '@tramme/render';
 import type { FrameParts } from '@tramme/render/src/timing.ts';
 import { openDoc, type DocInfo } from './browser.ts';
 import { forgetHardware, hardwareH264, type HardwareEncoder } from './hardware.ts';
-import { addChapters, encoder, EncoderError, frameKind, joinSegments, type ExportQuality, type VideoFormat } from './media.ts';
+import { addChapters, encoder, EncoderError, frameKind, joinSegments, type ExportQuality, type HdrSignal, type VideoFormat } from './media.ts';
 import type { Server } from './server.ts';
 import { mediaReport, verifyMedia } from './verify-media.ts';
 
@@ -32,6 +32,8 @@ export interface VideoJob {
   pages?: number;
   /** bits a channel: 10 reads the half-float frame at 16 bits and encodes at 10 (media.ts) */
   depth?: 8 | 10;
+  /** an HDR signal (with depth 10): PQ or HLG in BT.2020, SDR white at the reference white */
+  hdr?: HdrSignal;
 }
 
 /**
@@ -104,7 +106,7 @@ export async function renderVideo(server: Server, page: Page, job: VideoJob, onP
 
 async function renderFilm(server: Server, page: Page, job: VideoJob, hardware: HardwareEncoder | null, onProgress?: (done: number, total: number) => void) {
   const format = job.format ?? 'mp4';
-  const info: DocInfo = await openDoc(page, server.port, job.docUrl, job.compId);
+  const info: DocInfo = await openDoc(page, server.port, job.docUrl, job.compId, { deep: job.depth === 10, hdr: job.hdr });
   const f0 = Math.round((job.from ?? 0) * info.fps);
   const f1 = job.to !== undefined ? Math.min(info.frames, Math.round(job.to * info.fps)) : info.frames;
   const mix = path.join(os.tmpdir(), `tramme-mix-${process.pid}-${Date.now()}.wav`);
@@ -115,7 +117,7 @@ async function renderFilm(server: Server, page: Page, job: VideoJob, hardware: H
     try { return await renderSegments(server, page, job, info, format, f0, f1, n, audio, hardware, onProgress); }
     finally { if (audio) fs.rmSync(mix, { force: true }); }
   }
-  const enc = encoder({ format, W: info.width, H: info.height, fps: info.fps, frames: f1 - f0, out: job.out, audio, crf: job.crf, depth: job.depth, quality: job.quality, hardware });
+  const enc = encoder({ format, W: info.width, H: info.height, fps: info.fps, frames: f1 - f0, out: job.out, audio, crf: job.crf, depth: job.depth, hdr: job.hdr, quality: job.quality, hardware });
   server.sink = enc.write;
   const progress = onProgress && await page.exposeFunction('__trammeProgress', onProgress).then(() => true, () => false);
   const t0 = Date.now();
@@ -154,11 +156,11 @@ async function renderSegments(server: Server, first: Page, job: VideoJob, info: 
   const active = new Set<ReturnType<typeof encoder>>();
   let failure: { error: unknown } | undefined;
   try {
-    await Promise.all(pages.slice(1).map((p) => openDoc(p, server.port, job.docUrl, job.compId)));
+    await Promise.all(pages.slice(1).map((p) => openDoc(p, server.port, job.docUrl, job.compId, { deep: job.depth === 10, hdr: job.hdr })));
     const settled = await Promise.allSettled(spans.map(async ([a, b], i) => {
       const p = pages[i], name = `segment-${process.pid}-${i}`;
       const out = format === 'png' ? job.out : path.join(tmp, `${String(i).padStart(3, '0')}.${format}`);
-      const enc = encoder({ format, W: info.width, H: info.height, fps: info.fps, frames: b - a, out, crf: job.crf, startNumber: a - f0, depth: job.depth, quality: job.quality, hardware });
+      const enc = encoder({ format, W: info.width, H: info.height, fps: info.fps, frames: b - a, out, crf: job.crf, startNumber: a - f0, depth: job.depth, hdr: job.hdr, quality: job.quality, hardware });
       active.add(enc);
       server.sinks.set(name, enc.write);
       const progress = onProgress && await p.exposeFunction('__trammeProgress', (d: number) => { done[i] = d; onProgress(done.reduce((x, y) => x + y, 0), f1 - f0); }).then(() => true, () => false);

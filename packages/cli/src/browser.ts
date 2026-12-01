@@ -57,9 +57,13 @@ let isolation = false;
 export function isolateProjects(on: boolean) { isolation = on; }
 
 /** open the runtime page on a document and wait until it is ready */
-export async function openDoc(page: Page, port: number, docUrlPath: string, comp?: string): Promise<DocInfo> {
+export async function openDoc(page: Page, port: number, docUrlPath: string, comp?: string, { deep = false, hdr }: { deep?: boolean; hdr?: 'pq' | 'hlg' } = {}): Promise<DocInfo> {
   const q = new URLSearchParams({ doc: docUrlPath });
   if (comp) q.set('comp', comp);
+  // an export at more than 8 bits: the layers drawn at half floats (RendererOptions.deep)
+  if (deep) q.set('deep', '1');
+  // the frames read as an HDR signal
+  if (hdr) q.set('hdr', hdr);
   if (isolation) q.set('isolate', '1');
   await page.goto(`http://127.0.0.1:${port}/__tramme/?${q}`);
   await page.evaluate(() => (window as any).TRAMME.ready);

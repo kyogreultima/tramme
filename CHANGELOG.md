@@ -15,9 +15,14 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Words in 3D: the extrude pack sets a word or a short title in Archivo Black, DM Serif Display or Bebas Neue, accents included, and extrudes it with a bevel into a 3D model layer under the studio light (`/extrude-text`).
 - The volume of a time field: under a Time field modifier, and under a distribution that has one, Volume shows every element's animation in rows across time, so the slant of the field is seen at a glance. For a field along a direction, a dial beside it turns the angle.
 - The scenes the assistant builds apart show side by side in the conversation, one card each from the start: waiting, being built with its current step, built or not finished, with its last picture and what it cost.
+- HDR exports from the command line: `tramme render --hdr pq` or `--hdr hlg` writes the film as an HDR signal at 10 bits (MP4 in H.265, MOV in ProRes, WebM in VP9), its white at HDR's reference white, so it sits at the right level beside HDR footage.
 
 ### Changed
 
+- 10-bit exports from the command line keep soft gradients smooth: the layers are drawn at more than 8 bits until the encoder.
+- With "Draw every project in its sandbox" on, a plugin that cannot load no longer takes the project's other plugins with it, and a tool asked for while a plugin was still loading waits for it once.
+- A change made of malformed operations is refused with a plain reason.
+- Importing or opening a project that carries code no longer fails on a busy computer: its sandbox gets 30 seconds to start and each plugin 30 seconds to load.
 - An installed plugin asks for each thing it reaches the first time it uses it, saying what will happen: sending to an address, using your account with a provider (which may cost money), writing a place in the project. A yes is kept for that plugin and that one thing. Settings, Plugins, lists them under each plugin, to take one back or give it in advance. Plugins installed before ask at their first use too.
 
 ## [0.37.0] - 2026-11-25

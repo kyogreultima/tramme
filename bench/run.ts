@@ -1,4 +1,4 @@
-// node bench/run.ts <brief id> [--series baseline] [--cap 6] [--effort high] [--pictures hydracept]
+// node bench/run.ts <brief id> [--series baseline] [--cap 6] [--effort high] [--pictures hydracept] [--critic 0..4] [--apart off]
 //   [--model claude-opus-5-5] [--url http://localhost:8790] [--out out/bench]
 //
 // Runs one brief of briefs.json as a user would, alone: a new project in the
@@ -35,6 +35,8 @@ const series = flag('series', 'baseline'), cap = Number(flag('cap', '6')), effor
 const dry = argv.includes('--dry');
 /** the Pictures settings' provider for this run (the editor's own choice by default) */
 const pictures = flag('pictures', '');
+/** the assistant's settings for this run (the editor's defaults otherwise): the critic's rounds, the scenes built apart */
+const critic = flag('critic', ''), apart = flag('apart', '');
 const model = flag('model', 'claude-opus-5-5'), base = flag('url', 'http://localhost:8790').replace(/\/+$/, ''), outRoot = flag('out', 'out/bench');
 
 interface Brief { id: string; split: string; format: string; seconds: number; prompt: string; files?: string[] }
@@ -119,7 +121,7 @@ async function main() {
   console.log(`${brief!.id}: project ${base}/p/${project.id}, cap $${cap}, ${model} at ${effort} → ${dir}`);
 
   const { browser, page } = await launch({ quiet: true });
-  const settings = { model, prefer: 'companion', token: companion, apply: 'all', efforts: { [model]: effort }, notify: false };
+  const settings = { model, prefer: 'companion', token: companion, apply: 'all', efforts: { [model]: effort }, notify: false, ...(critic ? { criticRounds: Number(critic) } : {}), ...(apart ? { scenesApart: apart } : {}) };
   // the editor's own page only: the preview's sandboxed frames have no storage
   await page.evaluateOnNewDocument((s, p) => {
     try {
@@ -157,7 +159,7 @@ async function main() {
   const live = transcriptsSince(start);
   fs.mkdirSync(path.join(dir, 'transcripts'), { recursive: true });
   for (const f of live.files) fs.copyFileSync(f, path.join(dir, 'transcripts', path.basename(f)));
-  const result = { brief: brief!.id, series, model, effort, pictures: pictures || 'auto', cap, capped, error, dollars: +live.dollars.toFixed(2), requests: live.requests, minutes: +((Date.now() - start) / 60000).toFixed(1), project: `${base}/p/${project.id}`, at: new Date(start).toISOString(), rhythm };
+  const result = { brief: brief!.id, series, model, effort, pictures: pictures || 'auto', ...(critic ? { criticRounds: Number(critic) } : {}), ...(apart ? { scenesApart: apart } : {}), cap, capped, error, dollars: +live.dollars.toFixed(2), requests: live.requests, minutes: +((Date.now() - start) / 60000).toFixed(1), project: `${base}/p/${project.id}`, at: new Date(start).toISOString(), rhythm };
   fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(result, null, 2) + '\n');
   console.log(`\n${JSON.stringify(result)}`);
 }

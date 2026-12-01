@@ -77,7 +77,20 @@ function edit(root: Json, parts: string[], op: Op, fn: (parent: Json, key: strin
   return rec(root, 0);
 }
 
+const OP_KINDS = new Set(['add', 'remove', 'replace', 'move', 'test']);
+
+/** an operation as it may arrive (a model's, a plugin's): its kind, its path, its source and value where it needs them; refused in words otherwise */
+function checkOp(op: unknown): asserts op is Op {
+  const o = op as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('an operation is not an object');
+  if (typeof o.op !== 'string' || !OP_KINDS.has(o.op)) throw new Error(`unknown operation "${String(o.op)}" (add, remove, replace, move or test)`);
+  if (typeof o.path !== 'string') throw new Error(`${o.op}: the path is missing`);
+  if (o.op === 'move' && typeof o.from !== 'string') throw new Error(`move ${o.path}: the source (from) is missing`);
+  if ((o.op === 'add' || o.op === 'replace' || o.op === 'test') && !('value' in o)) throw new Error(`${o.op} ${o.path}: the value is missing`);
+}
+
 function applyOne(doc: Json, op: Op): { doc: Json; inverse: Op[] } {
+  checkOp(op);
   switch (op.op) {
     case 'test': {
       if (!sameJson(getAt(doc, op.path), op.value)) throw new OpError(op, 'value differs from the expected one');

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <!-- Orbit Roasters' mark (an invented brand, for the bench): a coffee bean on its orbit -->
+  <circle cx="120" cy="120" r="92" fill="none" stroke="#2F5D50" stroke-width="10"/>
+  <ellipse cx="120" cy="120" rx="44" ry="60" transform="rotate(-28 120 120)" fill="#6B3E26"/>
+  <path d="M104 74 C132 100 108 140 136 166" fill="none" stroke="#F3E9DC" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="196" cy="70" r="12" fill="#E0A458"/>
+</svg>

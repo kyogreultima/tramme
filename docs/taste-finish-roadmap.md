@@ -13,7 +13,8 @@ Every step is measured on the bench: the grid of [bench/README.md](../bench/READ
 ### Step 0. The baseline
 
 - [ ] Run three test briefs and the two dressing briefs from a worktree of the tag `taste-baseline` (`git worktree add ../tramme-baseline taste-baseline`): the code as it was before step 1.
-- [ ] Add the two dressing briefs to `bench/briefs.json` (dev: the bilal talk; test: `out/ammm/export.mp4`, unseen) and a way to show the films shuffled and unnamed.
+- [x] Add the two dressing briefs to `bench/briefs.json` (dev: the bilal talk; test: `out/ammm/export.mp4`, unseen) and a way to show the films shuffled and unnamed.
+  Done 2026-12-01: `dress-bilal` (dev, `bench/local/bilal.mp4`, the 3 min 47 s talk) and `talking-head-2` (test, the same file as `out/ammm/export.mp4`). `node bench/blind.ts <series> … --out <folder>` takes each run's project from its server, renders it to MP4 and gives it a code of two letters; its page lists the films by brief in a random order with a score under each and a button that copies the scores, the key kept apart (`key.json`); `--reveal <folder> <scores.json>` joins them. `bench/queue.ts` runs a list of briefs and, when the subscription's limit cuts a run short, waits for it to pass and runs it again.
 - [ ] Score the eight films blind, keep the costs.
 
 ### Step 1. Make what exists work

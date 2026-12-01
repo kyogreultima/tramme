@@ -333,7 +333,7 @@ describe('the plugin sandbox', () => {
     try {
       const { host } = connectHost(() => {}, () => DOC_URL);
       const rejected = expect(host.ensure([{ id: 'slow', url: 'blob:slow' }])).rejects.toThrow('plugin slow load timed out');
-      await vi.advanceTimersByTimeAsync(15_001);
+      await vi.advanceTimersByTimeAsync(30_001);
       await rejected;
       expect(host.closed()).toBe(true);
     } finally { vi.useRealTimers(); }
