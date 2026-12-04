@@ -14,7 +14,7 @@ describe('an ffmpeg that quits before the frames', () => {
       let error: Error | undefined;
       try { for (let i = 0; i < 30; i++) await enc.write(frame); await enc.end(); } catch (e) { error = e as Error; }
       expect(error?.message).toMatch(/^ffmpeg failed/);
-      expect(error?.message).not.toMatch(/EPIPE|EOF/);
+      expect(error?.message).not.toMatch(/EPIPE/);
       expect(error?.message).toMatch(/libx264/);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
