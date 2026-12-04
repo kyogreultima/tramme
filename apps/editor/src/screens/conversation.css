@@ -103,6 +103,24 @@
 /* a scene built apart: its name alone over its stages */
 .work.scene { padding-left: 10px; border-left: 2px solid var(--line-strong); }
 .scene-name { font: 600 var(--fs-sm)/1.3 var(--ui); color: var(--text); }
+/* the scenes built apart, side by side: one card each from the start, filling in as its builder works */
+.scene-board { display: flex; flex-direction: column; gap: 8px; margin-left: 9px; padding-left: 14px; box-shadow: -2px 0 0 var(--line-strong); }
+.scene-board-head { font: 600 var(--fs-sm)/1.3 var(--ui); color: var(--text-2); }
+.scene-cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(132px, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; }
+.scene-card { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 6px; border-radius: var(--r-sm); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); scroll-snap-align: start; }
+.scene-card.building { box-shadow: inset 0 0 0 1px var(--accent); }
+.scene-card.waiting { opacity: 0.6; }
+.scene-shot { display: block; padding: 0; border: 0; overflow: hidden; border-radius: 4px; background: var(--stage); aspect-ratio: 16 / 10; cursor: zoom-in; }
+.scene-shot.empty { cursor: default; box-shadow: inset 0 0 0 1px var(--line); }
+.scene-shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.scene-card-name { overflow: hidden; color: var(--text); font: 600 var(--fs-sm)/1.3 var(--ui); white-space: nowrap; text-overflow: ellipsis; }
+.scene-state { display: flex; align-items: center; gap: 5px; color: var(--text-3); font-size: var(--fs-xs); }
+.scene-state i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-4); }
+.scene-card.building .scene-state i { background: var(--accent); }
+.scene-card.built .scene-state i { background: var(--ok); }
+.scene-card.failed .scene-state i { background: var(--danger); }
+.scene-doing { overflow: hidden; color: var(--text-2); font-size: var(--fs-xs); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.scene-card .activity.usage { font-size: var(--fs-xs); }
 /* the stages of the work, one tag each; the one under way takes the accent */
 .pipeline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .pipeline .steps { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; color: var(--text-4); font-size: var(--fs-sm); }

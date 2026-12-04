@@ -490,7 +490,8 @@ export function connectHost(send: (m: ToWorker) => void, docUrl: () => string, o
         let load = loads.get(p.id);
         if (load?.url !== p.url) {
           const done = new Promise<PluginDecl>((resolve, reject) => {
-            const timer = setTimeout(() => timeout(`plugin ${p.id} load timed out after 15 seconds`), 15_000);
+            // a module's top level that never ends is stopped here; a machine under load gets the time to load the others
+            const timer = setTimeout(() => timeout(`plugin ${p.id} load timed out after 30 seconds`), 30_000);
             answers.set(answerKey(p.id, p.url), {
               resolve: (v) => { clearTimeout(timer); resolve(v); },
               reject: (e) => { clearTimeout(timer); reject(e); },
@@ -688,7 +689,8 @@ export function browserHost(docUrl: string): PluginHost {
     frame.contentWindow?.postMessage({ kind: 'send', data: m }, '*', m.kind === 'doc' ? [] : bitmapsIn(m));
   };
   const { host, receive } = connectHost((m) => send(m), () => docUrl, (reason) => dispose(reason));
-  const startupTimer = setTimeout(() => dispose('the isolated project worker did not start'), 10_000);
+  // no project code runs before the frame starts: only a slow machine (a bundle to fetch, a worker to start) keeps it waiting
+  const startupTimer = setTimeout(() => dispose('the isolated project worker did not start'), 30_000);
   const dispose = (reason?: string) => {
     if (host.closed()) return;
     clearTimeout(startupTimer);

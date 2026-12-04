@@ -262,6 +262,7 @@ describe.skipIf(!CHROME)('the served project sandbox', () => {
   }, 30_000);
 
   it('fails closed if the isolated page never starts its worker', async () => {
+    // the worker gets 30 s to start (host.ts), the test the time to see it refused
     blankSandbox = true;
     try {
       await page.goto(`http://127.0.0.1:${port}/font-host`);
@@ -274,7 +275,7 @@ describe.skipIf(!CHROME)('the served project sandbox', () => {
       });
       expect(reason).toContain('the isolated project worker did not start');
     } finally { blankSandbox = false; }
-  }, 20_000);
+  }, 45_000);
 
   it('bounds queued document and draw messages while the isolated worker is starting', async () => {
     blankSandbox = true;

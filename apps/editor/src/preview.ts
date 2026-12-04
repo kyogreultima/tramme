@@ -23,7 +23,7 @@ import { clipChain, liveMaster, loadPitch, masterGainDb, mixTracks, playClip, Re
 import { comp, compIdOf, S, setRegistry, setTime, toast, viewDoc } from './state.ts';
 import { attachInstalled, attachIsolated, filterModule, onSandboxStopped, pluginHost, pluginToolHost, SandboxClosed } from './plugins/index.ts';
 import { copiesIn, copyId, counted, installed, installedFor, installedTypes, offIn, permitted, sandboxedDoc, stopped, STRIKES } from './installed.ts';
-import { bindSandbox, blitPicture, blitSandboxFrame, declarationsModule, ensureDeclared, ensureSandboxDoc, moduleItemsOf, renderSandboxFrame, resetSandbox, sandboxDeclaration, type SandboxContext } from './plugins/sandbox-draw.ts';
+import { bindSandbox, blitPicture, blitSandboxFrame, declarationsModule, declaredModule, ensureDeclared, ensureSandboxDoc, moduleItemsOf, renderSandboxFrame, resetSandbox, sandboxDeclaration, type SandboxContext } from './plugins/sandbox-draw.ts';
 import { setWebScenePlaceholder } from '@tramme/nodes';
 import { liveScenes, sceneRevision } from './webscene-preview.ts';
 import { disposeSceneCapture, setSceneLiveView } from './webscene-snapshot.ts';
@@ -134,9 +134,11 @@ class Preview {
       const doc0 = S.doc.peek();
       const sandboxed = sandboxedDoc(doc0);
       // the sandbox's declarations are needed before the renderer opens: it registers from them, and the modules never load on the page
-      if (sandboxed) await ensureDeclared(pluginHost(new URL(S.docUrl.peek(), location.href).href), moduleItemsOf(doc0, new URL(S.docUrl.peek(), location.href).href));
-      this.renderer = await Renderer.open(doc0, editorRegistry(), new URL(S.docUrl.peek(), location.href).href, this.canvas, { compId: compIdOf(doc0), raster: 'gpu', scale: S.previewScale.peek(), preserve: false, isolate: true, proxies: prefs.peek().proxies, pluginModule: filterModule, sandboxModules: sandboxed, sandboxDeclarations: (id) => declarationsModule(sandboxDeclaration(id)!, id) });
+      const refused = sandboxed ? await ensureDeclared(pluginHost(new URL(S.docUrl.peek(), location.href).href), moduleItemsOf(doc0, new URL(S.docUrl.peek(), location.href).href)) : [];
+      this.renderer = await Renderer.open(doc0, editorRegistry(), new URL(S.docUrl.peek(), location.href).href, this.canvas, { compId: compIdOf(doc0), raster: 'gpu', scale: S.previewScale.peek(), preserve: false, isolate: true, proxies: prefs.peek().proxies, pluginModule: filterModule, sandboxModules: sandboxed, sandboxDeclarations: declaredModule });
       this.applied = doc0;
+      // a plugin the sandbox refused leaves the others: said once, its layers fail where they draw
+      if (refused.length) toast(t('editor.pluginSandbox', { error: refused.join('; ') }), 'error', 9000);
       await this.attachPlugins();
       setRegistry(this.renderer.registry);
       if (this.renderer.compositor.software) toast(t('editor.softwareGpu'), 'error');

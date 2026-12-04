@@ -25,7 +25,7 @@ describe('the links of a page made from the repository\'s Markdown', () => {
   });
 
   it('to a file of the repository keep going to GitHub, or to the docs page that holds it', () => {
-    expect(rewriteLinks('[roadmap](docs/packs-roadmap.md)', CHANGELOG, ROOT)).toBe('[roadmap](/docs/roadmaps/packs/)');
+    expect(rewriteLinks('[roadmap](docs/sound-roadmap.md)', CHANGELOG, ROOT)).toBe('[roadmap](/docs/roadmaps/sound/)');
     expect(rewriteLinks('[licence](LICENSE)', CHANGELOG, ROOT)).toBe(`[licence](${REPO}/blob/main/LICENSE)`);
   });
 });

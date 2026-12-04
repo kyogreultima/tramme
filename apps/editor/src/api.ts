@@ -45,6 +45,10 @@ export interface ChatItem {
   usage?: TurnUsage;
   /** assistant: the scene this item was made for, when it was built apart from the others */
   building?: string;
+  /** assistant: the scenes about to be built apart, in order (the board that shows them side by side) */
+  scenes?: string[];
+  /** assistant: how the scene built apart (`building`) ended: built, or failed and why */
+  sceneEnd?: { built: boolean; why?: string };
 }
 
 /** a turn's cost: its tokens (when the path reports them: `unknown` when the route told nothing, which is not zero), the tools it ran, the pictures it looked at, its length, the route it took */

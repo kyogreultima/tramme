@@ -73,6 +73,23 @@
       "prompt": "Story for Black Friday: Pixelforge Pro at -50% this week only, from 24€ to 12€ a month. Urgent, punchy, ends with a 'Get the deal' button."
     },
     {
+      "id": "dress-bilal",
+      "split": "dev",
+      "format": "16:9",
+      "seconds": 227,
+      "files": [
+        "local/bilal.mp4"
+      ],
+      "prompt": "Habille cette vidéo face caméra pour ma chaîne YouTube (assets/bilal.mp4), au niveau des grandes chaînes : coupe les silences et les hésitations, ajoute des mots-clés, des plans de coupe qui illustrent ce que je dis et un peu de son. Garde le format 16:9 ; les textes à l’écran dans la langue de la vidéo."
+    },
+    {
+      "id": "studio-film",
+      "split": "dev",
+      "format": "16:9",
+      "seconds": 60,
+      "prompt": "A 60 s brand film for Harbor, a note-taking app for research teams: capture from anywhere, link notes into a shared map, ask questions across a whole team's notes, export to a report. Eight to ten scenes, calm and precise, warm paper tones with one deep green. End on harbor.so."
+    },
+    {
       "id": "ai-product",
       "split": "test",
       "format": "16:9",
@@ -159,6 +176,16 @@
       "prompt": "Habille cette vidéo face caméra pour ma chaîne YouTube (assets/talking-head-2.mp4), au niveau des grandes chaînes : coupe les silences et les hésitations, ajoute des mots-clés, des plans de coupe qui illustrent ce que je dis et un peu de son. Garde le format 16:9 ; les textes à l’écran dans la langue de la vidéo."
     },
     {
+      "id": "talking-crew",
+      "split": "test",
+      "format": "16:9",
+      "seconds": 73,
+      "files": [
+        "local/crew-message.mp4"
+      ],
+      "prompt": "Habille cette vidéo face caméra pour ma chaîne YouTube (assets/crew-message.mp4), au niveau des grandes chaînes : coupe les silences et les hésitations, ajoute des mots-clés, des plans de coupe qui illustrent ce qui est dit et un peu de son. Garde le format 16:9 ; les textes à l’écran dans la langue de la vidéo."
+    },
+    {
       "id": "nasa-talk",
       "split": "proof",
       "format": "16:9",
@@ -177,6 +204,50 @@
         "local/nasa-long.mp4"
       ],
       "prompt": "Tire trois shorts verticaux de cette vidéo de 5 minutes (assets/nasa-long.mp4), comme les grandes chaînes : les trois meilleurs moments, chacun de 20 à 40 secondes, recadrés en 9:16 sur l’astronaute, avec sous-titres mot à mot et une accroche dans les premières secondes. Il parle anglais : les textes à l’écran en anglais."
+    },
+    {
+      "id": "ref-launch-kestrel",
+      "split": "reference",
+      "format": "16:9",
+      "seconds": 25,
+      "files": [
+        "local/ref-tramme-launch.mp4",
+        "assets/kestrel-mark.svg"
+      ],
+      "prompt": "/remake assets/ref-tramme-launch.mp4 : the same video, made for Kestrel, a flight log app for drone pilots: its logo is assets/kestrel-mark.svg; its words: \"Every flight, logged.\", \"Live airspace maps\", \"No-fly zones before you take off\", \"Free on iOS and Android\", \"kestrel.app\"."
+    },
+    {
+      "id": "ref-launch-orbit",
+      "split": "reference",
+      "format": "16:9",
+      "seconds": 25,
+      "files": [
+        "local/ref-tramme-launch.mp4",
+        "assets/orbit-mark.svg"
+      ],
+      "prompt": "/remake assets/ref-tramme-launch.mp4 : the same video, made for Orbit Roasters, a coffee subscription: its logo is assets/orbit-mark.svg; its words: \"Fresh beans, every orbit.\", \"Roasted on Monday, at your door on Wednesday\", \"Pick your origin, skip any week\", \"orbitroasters.com\"."
+    },
+    {
+      "id": "ref-idea-kestrel",
+      "split": "reference",
+      "format": "16:9",
+      "seconds": 25,
+      "files": [
+        "local/ref-tramme-idea.mp4",
+        "assets/kestrel-mark.svg"
+      ],
+      "prompt": "/remake assets/ref-tramme-idea.mp4 : the same video, made for Kestrel, a flight log app for drone pilots: its logo is assets/kestrel-mark.svg; its words: \"Every flight, logged.\", \"Live airspace maps\", \"No-fly zones before you take off\", \"Free on iOS and Android\", \"kestrel.app\"."
+    },
+    {
+      "id": "ref-idea-orbit",
+      "split": "reference",
+      "format": "16:9",
+      "seconds": 25,
+      "files": [
+        "local/ref-tramme-idea.mp4",
+        "assets/orbit-mark.svg"
+      ],
+      "prompt": "/remake assets/ref-tramme-idea.mp4 : the same video, made for Orbit Roasters, a coffee subscription: its logo is assets/orbit-mark.svg; its words: \"Fresh beans, every orbit.\", \"Roasted on Monday, at your door on Wednesday\", \"Pick your origin, skip any week\", \"orbitroasters.com\"."
     }
   ]
 }

@@ -22,18 +22,30 @@ export const localMatrix = (tr: EvaluatedTransform): DOMMatrix => new DOMMatrix(
 
 export type HostFactory = (layerId: string) => Host;
 
+/**
+ * A 2D context's options. Deep: its pixels kept as half floats (Chrome's
+ * colorType 'float16'), so a gradient or a fade keeps more than 256 steps
+ * until the compositor, which takes it into a texture of half floats
+ * (Compositor's deep); where the browser does not know the option, the canvas
+ * stays at 8 bits.
+ */
+export const canvasOptions = (cpu: boolean, deep = false): CanvasRenderingContext2DSettings =>
+  ({ alpha: true, willReadFrequently: cpu, ...(deep ? { colorType: 'float16' } : {}) }) as CanvasRenderingContext2DSettings;
+
 /** offscreen canvases for layer effects, reused from frame to frame */
 export class CanvasPool {
   private free: HTMLCanvasElement[] = [];
   private cpu: boolean;
   private maxFree: number;
-  constructor(cpu = true, maxFree = Infinity) { this.cpu = cpu; this.maxFree = maxFree; }
+  private deep: boolean;
+  /** deep: canvases at half-float precision (deepCanvas), for exports at more than 8 bits */
+  constructor(cpu = true, maxFree = Infinity, deep = false) { this.cpu = cpu; this.maxFree = maxFree; this.deep = deep; }
   /** the canvas class a pool builds (a worker builds OffscreenCanvases) */
   protected make(): HTMLCanvasElement { return document.createElement('canvas'); }
   get(w: number, h: number): CanvasRenderingContext2D {
     const c = this.free.pop() ?? this.make();
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    const ctx = c.getContext('2d', { alpha: true, willReadFrequently: this.cpu })!;
+    const ctx = c.getContext('2d', canvasOptions(this.cpu, this.deep))!;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
     ctx.clearRect(0, 0, w, h);

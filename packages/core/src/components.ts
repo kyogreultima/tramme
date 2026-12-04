@@ -1,4 +1,4 @@
-// Components (docs/components-roadmap.md, step 1). A composition that
+// Components. A composition that
 // exposes parameters is a component; a comp layer that holds it is an
 // instance: a value per parameter, and overrides of any property by its
 // address in the component. The Evaluator reads the component through the
@@ -158,7 +158,7 @@ const readsComp = (x: unknown): boolean =>
   Array.isArray(x) ? x.some(readsComp) : isObj(x) ? Object.entries(x).some(([k, v]) => (k === '$expr' && typeof v === 'string' && /\bcomp\.|marker\(/.test(v)) || (k === '$link' && typeof v === 'string' && v.startsWith('$comp')) || readsComp(v)) : false;
 
 /**
- * Detach (docs/components-roadmap.md, step 1): the operations that turn the
+ * Detach: the operations that turn the
  * instance `layerId` into plain layers of the composition holding it, which
  * draw the same. The comp layer becomes a group (same id, transform,
  * effects, masks and timing) holding the composition's background, the clip

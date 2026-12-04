@@ -274,6 +274,30 @@ export function liveScene(work: ChatItem[]): string | null {
   return null;
 }
 
+/** a scene of the board: where it is, and what its builder did so far */
+export interface BoardScene {
+  name: string;
+  state: 'waiting' | 'building' | 'built' | 'failed' | 'stopped';
+  why?: string;
+  items: ChatItem[];
+}
+
+/**
+ * The scenes built apart in a turn, side by side: each scene the board listed,
+ * waiting until its builder's first item, building until its end, then built
+ * or failed. A scene still building when the turn is no longer live was
+ * stopped. Null when the turn built nothing apart.
+ */
+export function sceneBoard(work: ChatItem[], live: boolean): BoardScene[] | null {
+  const listed = work.findLast((it) => it.scenes)?.scenes;
+  if (!listed?.length) return null;
+  return listed.map((name) => {
+    const items = work.filter((it) => it.building === name), end = items.findLast((it) => it.sceneEnd)?.sceneEnd;
+    const state: BoardScene['state'] = end ? (end.built ? 'built' : 'failed') : !items.length ? (live ? 'waiting' : 'stopped') : live ? 'building' : 'stopped';
+    return { name, state, ...(end?.why ? { why: end.why } : {}), items };
+  });
+}
+
 /** the stage the assistant is at: its last item still running, or the last stage seen */
 export function liveStage(work: ChatItem[]): Stage | null {
   for (let i = work.length - 1; i >= 0; i--) {

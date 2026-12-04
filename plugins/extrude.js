@@ -1,5 +1,7 @@
-// Logos in 3D: the path layers of a logo or an icon (an SVG through the
-// svg-paths tool) extruded with a bevel, their faces triangulated by ear
+// Logos and words in 3D: the path layers of a logo or an icon (an SVG
+// through the svg-paths tool), or words set in one of three display faces
+// whose outlines ship beside the pack (plugins/extrude/, extracted once from
+// their OFL fonts: the pack reads no font), extruded with a bevel, their faces triangulated by ear
 // clipping (holes bridged in), written as a .glb asset that the built-in
 // model.3d node draws with its lights, turntable and explode keys — no second
 // 3D renderer. Authoring time only: the tool computes the mesh once.
@@ -275,6 +277,56 @@ function placeOf(layer) {
   return ([x, y]) => { const u = (x - ax) * sx, v = (y - ay) * sy; return [px + u * c - v * s, py + u * s + v * c]; };
 }
 
+/**
+ * Contours of one colour or more (in composition pixels, y down) as a .glb
+ * model on a 3D model layer: sized from their box (the depth and the bevel as
+ * shares of its width), centred, written under assets/models/, and placed
+ * where `at` puts the box's centre, as tall as the frame lets it turn (or `height`).
+ */
+async function modelOf(ctx, groups, o) {
+  const comp = ctx.doc.compositions[ctx.compId];
+  const all = groups.flatMap((g) => g.contours.flat());
+  const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const width = Math.max(1, x1 - x0, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const depth = Math.max(0.01, o.depth ?? 0.18) * width, bevel = Math.max(0, o.bevel ?? 0.025) * width;
+  // y down in the composition, up in glTF; units of a hundred pixels
+  const parts = [];
+  let faces = 0;
+  for (const { colour, contours } of groups) {
+    const shapes = shapesOf(contours.map((c) => c.map(([x, y]) => [(x - cx) / 100, -(y - cy) / 100])));
+    let mesh = { positions: [], normals: [], indices: [], color: colour };
+    for (const sh of shapes) {
+      const m = extrudeShape(sh, depth / 100, bevel / 100);
+      const base = mesh.positions.length / 3;
+      // concatenated, not spread: a detailed logo holds more numbers than a call takes arguments
+      mesh = { ...mesh, positions: mesh.positions.concat(m.positions), normals: mesh.normals.concat(m.normals), indices: mesh.indices.concat(m.indices.map((i) => i + base)) };
+      faces += m.indices.length / 3;
+    }
+    if (mesh.indices.length) parts.push(mesh);
+  }
+  const name = o.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 40) || 'model';
+  const path = await ctx.writeFile(`assets/models/${name}-3d.glb`, new Blob([writeGlb(parts, name)], { type: 'model/gltf-binary' }));
+  const ops = [];
+  let aid = Object.entries(ctx.doc.assets).find(([, x]) => x.src === path)?.[0];
+  if (!aid) {
+    aid = `${name}-3d`;
+    for (let n = 2; ctx.doc.assets[aid]; n++) aid = `${name}-3d-${n}`;
+    ops.push({ op: 'add', path: `/assets/${aid}`, value: { type: 'model', src: path, name: `${o.name} in 3D` } });
+  }
+  const at = o.at([cx, cy]);
+  const height = o.height ?? Math.round(Math.min(Math.min(comp.width, comp.height) * 0.8, Math.max(160, width * (o.scale ?? 1) * 1.3)));
+  let lid = `${name}-3d`;
+  for (let n = 2; comp.layers[lid]; n++) lid = `${name}-3d-${n}`;
+  ops.push({ op: 'add', path: `/compositions/${ctx.compId}/layers/${lid}`, value: {
+    type: 'model.3d', name: `${o.name} in 3D`, in: o.in ?? 0, ...(o.out !== undefined ? { out: o.out } : {}),
+    transform: { position: [Math.round(at[0]), Math.round(at[1])] },
+    props: { source: aid, height, spin: o.spin ?? 30, light: 'studio' },
+  } });
+  ops.push({ op: 'add', path: `/compositions/${ctx.compId}/order/-`, value: lid });
+  return { ops, layer: lid, summary: `${parts.length} colour(s), ${faces} triangles, ${Math.round(depth)} px deep with a ${Math.round(bevel)} px bevel, written to ${path}` };
+}
+
 const extrude = {
   name: 'extrude', title: 'Extrude a logo in 3D',
   description: 'the path layers of a logo or an icon (a group from the svg-paths tool, or one path) extruded with a bevel into a .glb model, drawn by the built-in 3D model layer turning on its turntable',
@@ -287,7 +339,7 @@ const extrude = {
       spin: { type: 'number', title: 'Spin', description: 'the turntable, in degrees a second (30 by default; 0 to keep it still)' },
     },
   },
-  ai: { when: 'a logo or an icon that turns in 3D for an opening or an end card: run svg-paths on its SVG first, then extrude the group; the model keeps the paths\' colours and the studio light', avoid: 'extruding text written as type (only paths: outline the text in the SVG first), a deep extrusion on a thin line icon (it reads as a fence), several turning logos at once, a spin faster than 60° a second' },
+  ai: { when: 'a logo or an icon that turns in 3D for an opening or an end card: run svg-paths on its SVG first, then extrude the group; the model keeps the paths\' colours and the studio light', avoid: 'a word or a title (extrude-text writes words in 3D), a deep extrusion on a thin line icon (it reads as a fence), several turning logos at once, a spin faster than 60° a second' },
   async run(a, ctx) {
     const comp = ctx.doc.compositions[ctx.compId];
     const kinds = new Set(['group', 'shape.path']);
@@ -308,58 +360,96 @@ const extrude = {
       byColour.get(key).contours.push(outline(pv).map(place));
     }
     if (!byColour.size) throw new Error(`"${top.name ?? id}" has no filled path to extrude (a stroke alone has no face)`);
-    // the logo's box, to size the depth and the bevel and to centre the model
-    const all = [...byColour.values()].flatMap((g) => g.contours.flat());
-    const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const width = Math.max(1, x1 - x0, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const depth = Math.max(0.01, a.depth ?? 0.18) * width, bevel = Math.max(0, a.bevel ?? 0.025) * width;
-    // y down in the composition, up in glTF; units of a hundred pixels
-    const parts = [];
-    let faces = 0;
-    for (const { colour, contours } of byColour.values()) {
-      const shapes = shapesOf(contours.map((c) => c.map(([x, y]) => [(x - cx) / 100, -(y - cy) / 100])));
-      let mesh = { positions: [], normals: [], indices: [], color: colour };
-      for (const s of shapes) {
-        const m = extrudeShape(s, depth / 100, bevel / 100);
-        const base = mesh.positions.length / 3;
-        // concatenated, not spread: a detailed logo holds more numbers than a call takes arguments
-        mesh = { ...mesh, positions: mesh.positions.concat(m.positions), normals: mesh.normals.concat(m.normals), indices: mesh.indices.concat(m.indices.map((i) => i + base)) };
-        faces += m.indices.length / 3;
-      }
-      if (mesh.indices.length) parts.push(mesh);
-    }
-    const name = String(top.name ?? id).replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'logo';
-    const path = await ctx.writeFile(`assets/models/${name}-3d.glb`, new Blob([writeGlb(parts, name)], { type: 'model/gltf-binary' }));
-    const ops = [];
-    let aid = Object.entries(ctx.doc.assets).find(([, x]) => x.src === path)?.[0];
-    if (!aid) {
-      aid = `${name}-3d`;
-      for (let n = 2; ctx.doc.assets[aid]; n++) aid = `${name}-3d-${n}`;
-      ops.push({ op: 'add', path: `/assets/${aid}`, value: { type: 'model', src: path, name: `${top.name ?? id} in 3D` } });
-    }
-    // the model where the logo stood, as tall as the frame lets it turn, the flat logo hidden (kept for editing)
-    const place = placeOf(top), at = place([cx, cy]);
-    const scale = Array.isArray(top.transform?.scale) ? Math.abs(top.transform.scale[0]) : 1;
-    const height = Math.round(Math.min(Math.min(comp.width, comp.height) * 0.8, Math.max(160, width * scale * 1.3)));
-    let lid = `${name}-3d`;
-    for (let n = 2; comp.layers[lid]; n++) lid = `${name}-3d-${n}`;
-    ops.push({ op: 'add', path: `/compositions/${ctx.compId}/layers/${lid}`, value: {
-      type: 'model.3d', name: `${top.name ?? id} in 3D`, in: top.in ?? 0, ...(top.out !== undefined ? { out: top.out } : {}),
-      transform: { position: [Math.round(at[0]), Math.round(at[1])] },
-      props: { source: aid, height, spin: a.spin ?? 30, light: 'studio' },
-    } });
-    ops.push({ op: 'add', path: `/compositions/${ctx.compId}/order/-`, value: lid });
-    ops.push({ op: top.visible === undefined ? 'add' : 'replace', path: `/compositions/${ctx.compId}/layers/${id}/visible`, value: false });
+    const place = placeOf(top), scale = Array.isArray(top.transform?.scale) ? Math.abs(top.transform.scale[0]) : 1;
+    const made = await modelOf(ctx, [...byColour.values()], {
+      name: String(top.name ?? id), depth: a.depth, bevel: a.bevel, spin: a.spin,
+      at: place, scale, in: top.in, out: top.out,
+    });
+    made.ops.push({ op: top.visible === undefined ? 'add' : 'replace', path: `/compositions/${ctx.compId}/layers/${id}/visible`, value: false });
     return {
-      ops, label: `${top.name ?? id} in 3D`,
-      text: `"${top.name ?? id}" extruded: ${parts.length} colour(s), ${faces} triangles, ${Math.round(depth)} px deep with a ${Math.round(bevel)} px bevel, written to ${path}. The 3D model layer "${lid}" turns at ${a.spin ?? 30}° a second under the studio light (key its yaw, pitch or explode); the flat logo is hidden, kept to edit and extrude again.`,
+      ops: made.ops, label: `${top.name ?? id} in 3D`,
+      text: `"${top.name ?? id}" extruded: ${made.summary}. The 3D model layer "${made.layer}" turns at ${a.spin ?? 30}° a second under the studio light (key its yaw, pitch or explode); the flat logo is hidden, kept to edit and extrude again.`,
     };
   },
 };
 
-export const meta = { id: 'tramme/extrude', name: 'extrude', version: '1.0.0', description: 'Logos in 3D: path layers extruded with a bevel into a .glb, drawn by the built-in 3D model layer on its turntable', api: 1 };
-export const tools = [extrude];
+// ── words ────────────────────────────────────────────────────
+/** the display faces whose outlines ship beside the pack (plugins/extrude/<face>.json, scripts/packs/extrude_glyphs.py) */
+export const FACES = { 'archivo-black': 'Archivo Black', 'dm-serif-display': 'DM Serif Display', 'bebas-neue': 'Bebas Neue' };
+
+/**
+ * Words set in a face's outlines: each line of the text laid on its baseline
+ * with the face's advances and kerning, the lines centred under each other
+ * (1.15 times the face's height apart), `size` pixels to the em. The contours
+ * as polylines in pixels, y down, and the characters the face has not.
+ */
+export function textContours(face, text, size = 200) {
+  const k = size / (face.upem || 1000), G = face.glyphs ?? {}, kern = face.kern ?? {};
+  const lines = String(text).split(/\r?\n/).map((l) => [...l]);
+  const lineGap = ((face.ascent ?? 0.8 * face.upem) - (face.descent ?? -0.2 * face.upem)) * 1.15 * k;
+  const missing = new Set(), laid = [];
+  for (const chars of lines) {
+    let x = 0, prev = null;
+    const placed = [];
+    for (const ch of chars) {
+      const g = G[ch] ?? (ch === '\t' ? G[' '] : null);
+      if (!g) { missing.add(ch); prev = null; continue; }
+      if (prev !== null) x += (kern[prev + ch] ?? 0) * k;
+      placed.push({ g, x });
+      x += g.adv * k;
+      prev = ch;
+    }
+    laid.push({ placed, width: x });
+  }
+  const contours = [];
+  laid.forEach(({ placed, width }, row) => {
+    const ox = -width / 2, oy = row * lineGap;
+    for (const { g, x } of placed) for (const pv of g.v ?? []) contours.push(outline(pv).map(([u, v]) => [ox + x + u * k, oy - v * k]));
+  });
+  return { contours, missing: [...missing] };
+}
+
+const extrudeText = {
+  name: 'extrude-text', title: 'Words in 3D',
+  description: 'a word or a short title set in a display face and extruded with a bevel into a .glb model, drawn by the built-in 3D model layer turning on its turntable',
+  input: {
+    type: 'object',
+    properties: {
+      text: { type: 'string', title: 'Words', description: 'a word or a short title; a line break starts a second line' },
+      face: { type: 'string', enum: Object.keys(FACES), title: 'Typeface', description: 'Archivo Black (heavy grotesque, the default), DM Serif Display (high-contrast serif), Bebas Neue (tall condensed capitals)' },
+      color: { type: 'string', format: 'color', title: 'Colour', description: 'a colour or a token (@accent); the accent by default' },
+      depth: { type: 'number', title: 'Depth', description: 'the thickness, as a share of the words\' width (0.12 by default)' },
+      bevel: { type: 'number', title: 'Bevel', description: 'the rounded-off edge, as a share of the words\' width (0.01 by default; 0 for a sharp edge)' },
+      spin: { type: 'number', title: 'Spin', description: 'the turntable, in degrees a second (0 by default: words read best facing the camera; key its yaw for a turn)' },
+    },
+    required: ['text'],
+  },
+  ai: { when: 'a title card, a brand name or a figure that stands in 3D under the studio light for an opening or an end card', avoid: 'a sentence (more than four or five words), body text, captions, a spin that hides the words while they should be read' },
+  async run(a, ctx) {
+    const text = String(a.text ?? '').trim();
+    if (!text) throw new Error('say which words to write in 3D');
+    if (text.length > 80) throw new Error('words in 3D are a word or a short title: at most 80 characters');
+    const face = Object.hasOwn(FACES, a.face ?? '') ? a.face : 'archivo-black';
+    if (!ctx.packFile) throw new Error('the extrude pack reads its typefaces beside the editor; run it from the editor or the assistant');
+    const table = JSON.parse(await ctx.packFile(`${face}.json`));
+    const { contours, missing } = textContours(table, text);
+    if (!contours.length) throw new Error(`${FACES[face]} has none of these characters: ${missing.join(' ')}`);
+    const colour = colourOf(a.color ?? '@accent', ctx.doc.tokens, colourOf('#FFFFFF', {}, [1, 1, 1, 1]));
+    const comp = ctx.doc.compositions[ctx.compId];
+    const made = await modelOf(ctx, [{ colour, contours }], {
+      name: text.split(/\s+/).slice(0, 4).join(' '), depth: a.depth ?? 0.12, bevel: a.bevel ?? 0.01, spin: a.spin ?? 0,
+      // the square frame of the model as wide as most of the frame: words are wider than tall
+      at: () => [comp.width / 2, comp.height / 2], height: Math.round(Math.min(comp.width * 0.75, 2400)),
+    });
+    return {
+      ops: made.ops, label: `"${text}" in 3D`,
+      text: `"${text}" set in ${FACES[face]} and extruded: ${made.summary}. The 3D model layer "${made.layer}" stands in the middle of the frame under the studio light${(a.spin ?? 0) ? `, turning at ${a.spin}° a second` : ''}; key its yaw, pitch or explode, or move it.${missing.length ? ` Left out, not in the face: ${missing.join(' ')}.` : ''}`,
+    };
+  },
+};
+
+export const meta = { id: 'tramme/extrude', name: 'extrude', version: '1.1.0', description: 'Logos and words in 3D: path layers, or words in a display face, extruded with a bevel into a .glb, drawn by the built-in 3D model layer on its turntable', api: 1 };
+export const tools = [extrude, extrudeText];
 export const messages = {
   fr: {
     'Extrude a logo in 3D': 'Extruder un logo en 3D',
@@ -369,5 +459,16 @@ export const messages = {
     'the thickness, as a share of the logo\'s width (0.18 by default)': 'l’épaisseur, en part de la largeur du logo (0,18 par défaut)',
     'the rounded-off edge, as a share of the logo\'s width (0.025 by default; 0 for a sharp edge)': 'l’arête abattue, en part de la largeur du logo (0,025 par défaut ; 0 pour une arête vive)',
     'the turntable, in degrees a second (30 by default; 0 to keep it still)': 'le plateau tournant, en degrés par seconde (30 par défaut ; 0 pour le garder immobile)',
+    'Words in 3D': 'Des mots en 3D',
+    'a word or a short title set in a display face and extruded with a bevel into a .glb model, drawn by the built-in 3D model layer turning on its turntable': 'un mot ou un titre court composé dans une police de titrage et extrudé avec un biseau en un modèle .glb, dessiné par la couche de modèle 3D intégrée sur son plateau tournant',
+    'Words': 'Mots',
+    'a word or a short title; a line break starts a second line': 'un mot ou un titre court ; un retour à la ligne commence une deuxième ligne',
+    'Typeface': 'Police',
+    'Archivo Black (heavy grotesque, the default), DM Serif Display (high-contrast serif), Bebas Neue (tall condensed capitals)': 'Archivo Black (linéale très grasse, par défaut), DM Serif Display (empattements à fort contraste), Bebas Neue (hautes capitales étroites)',
+    'Colour': 'Couleur',
+    'a colour or a token (@accent); the accent by default': 'une couleur ou un jeton (@accent) ; l’accent par défaut',
+    'the thickness, as a share of the words\' width (0.12 by default)': 'l’épaisseur, en part de la largeur des mots (0,12 par défaut)',
+    'the rounded-off edge, as a share of the words\' width (0.01 by default; 0 for a sharp edge)': 'l’arête abattue, en part de la largeur des mots (0,01 par défaut ; 0 pour une arête vive)',
+    'the turntable, in degrees a second (0 by default: words read best facing the camera; key its yaw for a turn)': 'le plateau tournant, en degrés par seconde (0 par défaut : des mots se lisent mieux face à la caméra ; animez son lacet pour un tour)',
   },
 };

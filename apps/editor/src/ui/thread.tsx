@@ -11,14 +11,14 @@ import { decide, lightbox, running, stop, togglePause, turnStart } from '../ai/c
 import { paused } from '../ai/calls.ts';
 import { S, setTime } from '../state.ts';
 import { timecode } from '../model.ts';
-import { anotherTake, liveScene, liveStage, notes, STAGE_LABEL, STAGES, stagesOf, studio, takes, turns, type Stage, type Turn } from '../studio.ts';
+import { anotherTake, liveScene, liveStage, notes, sceneBoard, STAGE_LABEL, STAGES, stagesOf, studio, takes, turns, type BoardScene, type Stage, type Turn } from '../studio.ts';
 import { Access, FileChip, Markdown, OpLines, QuestionCard, Thinking, ToolLine, UsageLine, useElapsed } from './chat.tsx';
 import type { ComponentChildren } from 'preact';
 import { memo } from 'preact/compat';
 import { Seg } from './controls.tsx';
 import { LogoMark } from './Logo.tsx';
 import { Icon } from './icons.tsx';
-import { t } from '../i18n/index.ts';
+import { m, t } from '../i18n/index.ts';
 
 /** the take on screen: before or after it, set aside or kept; over the film, another one a click away too */
 export function TakeActions({ another = false }: { another?: boolean }) {
@@ -145,13 +145,61 @@ function SceneWork({ name, items }: { name: string; items: ChatItem[] }) {
   );
 }
 
-/** what the assistant did after a note; the scenes built apart each under their own name */
+const SCENE_STATE: Record<BoardScene['state'], string> = {
+  waiting: m('studio.sceneWaiting'), building: m('studio.sceneBuilding'), built: m('studio.sceneBuilt'), failed: m('studio.sceneFailed'), stopped: m('studio.sceneStopped'),
+};
+
+/** one scene of the board: its last picture, its name, where it is, what it does now, what it cost */
+function SceneCard({ s }: { s: BoardScene }) {
+  const shot = s.items.findLast((it) => it.image)?.image;
+  const tools = s.items.filter((it) => it.tool), doing = s.state === 'building' ? (tools.findLast((it) => !it.tool!.done) ?? tools.at(-1))?.tool?.summary : undefined;
+  const said = s.items.findLast((it) => it.text?.trim() && !it.tool && !it.thinking && !it.usage)?.text?.trim();
+  const usage = s.items.find((it) => it.usage)?.usage;
+  return (
+    <div class={`scene-card ${s.state}`} title={said}>
+      {shot
+        ? <button class="scene-shot" title={shot.caption} onClick={() => { lightbox.value = shot.url; }}><img src={shot.url} alt={shot.caption} loading="lazy" /></button>
+        : <div class="scene-shot empty" />}
+      <div class="scene-card-name">{s.name}</div>
+      <div class="scene-state"><i />{t(SCENE_STATE[s.state])}</div>
+      {doing && <div class="scene-doing">{doing}</div>}
+      {usage && <UsageLine u={usage} />}
+    </div>
+  );
+}
+
+/** the scenes built apart, side by side: every scene of the run from the start, each filling in as its builder works */
+function SceneBoard({ scenes }: { scenes: BoardScene[] }) {
+  const done = scenes.filter((s) => s.state === 'built').length;
+  return (
+    <div class="scene-board">
+      <div class="scene-board-head">{t('studio.scenesApart', { done, total: scenes.length })}</div>
+      <div class="scene-cards">{scenes.map((s) => <SceneCard key={s.name} s={s} />)}</div>
+    </div>
+  );
+}
+
+/** what the assistant did after a note; the scenes built apart side by side, between what came before them and the assembly */
 export function Work({ work, live }: { work: ChatItem[]; live: boolean }) {
+  const board = sceneBoard(work, live);
+  if (board) {
+    const at = work.findLastIndex((it) => it.scenes), own = (it: ChatItem) => !it.building && !it.scenes;
+    const before = work.slice(0, at).filter(own), after = work.slice(at + 1).filter(own);
+    return (
+      <>
+        {before.length > 0 && <Plain work={before} live={false} />}
+        <SceneBoard scenes={board} />
+        {(after.length > 0 || live) && <Plain work={after} all={work} live={live} />}
+      </>
+    );
+  }
+  // a conversation saved before the board: its scenes one under the other
   if (live || !work.some((it) => it.building)) return <Plain work={work} live={live} />;
   return <>{segments(work).map((s, i) => (s.building ? <SceneWork key={i} name={s.building} items={s.items} /> : <Plain key={i} work={s.items} live={false} />))}</>;
 }
 
-function Plain({ work, live }: { work: ChatItem[]; live: boolean }) {
+/** the assistant's own work: `all` is the whole turn the live line follows (the scenes' builders included) */
+function Plain({ work, live, all = work }: { work: ChatItem[]; live: boolean; all?: ChatItem[] }) {
   const [open, setOpen] = useState(false);
   const steps = work.filter((it) => it.tool || it.thinking);
   const shots = work.filter((it) => it.image);
@@ -171,7 +219,7 @@ function Plain({ work, live }: { work: ChatItem[]; live: boolean }) {
       {work.map((it) => (it.proposal ? <TakeCard key={it.id} p={it.proposal} /> : null))}
       {usage && <UsageLine u={usage} />}
       {/* the turn under way at the very bottom, held there while the thread scrolls: what is happening stays in sight under the takes */}
-      {live ? <Run work={work} steps={steps} open={open} onToggle={() => setOpen(!open)} /> : <Summary steps={steps} stages={stagesOf(work)} />}
+      {live ? <Run work={all} steps={all.filter((it) => it.tool || it.thinking)} open={open} onToggle={() => setOpen(!open)} /> : <Summary steps={steps} stages={stagesOf(work)} />}
     </div>
   );
 }

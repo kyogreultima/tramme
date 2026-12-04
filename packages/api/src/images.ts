@@ -1,7 +1,7 @@
 // Pictures made by a provider at authoring time: OpenAI (gpt-image-1),
 // Gemini (its image model), Z.AI (CogView), Hydracept (OpenAI images). The keys (settings or secrets,
 // see keys.ts) never reach the editor, which saves the file in the project
-// with what made it (see docs/generation-roadmap.md).
+// with what made it.
 //
 //   POST /api/generate-image {prompt, ratio?, quality?, provider?, size?, n?, reference?, mask?}
 //     ratio: the proportions asked for, named as Gemini does ('1:1', '16:9',

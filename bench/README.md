@@ -47,6 +47,12 @@ transcripts and `run.json`; the project stays on the trial server to be watched
 and scored. A brief's `files` (paths under `bench/`) are put in the project's
 `assets/` first.
 
+`node bench/queue.ts <file>` runs the lines of a file (`<brief> <series> [flags]`) one after the other; a run the subscription's limit cut short is removed and run again once the limit has passed, and a line already done is skipped, so a queue can be stopped and started again. `--critic 0..4` and `--apart off` set the assistant's critic rounds and scenes built apart for a run.
+
+`node bench/observe.ts <series> …` says what each run did, read from its project and its conversation: the plan's kinds and directions, the scenes built or not and why, the material (3D, surfaces, stock, credits), the vocabulary (interfaces, tilted layers, corner pins, push-in, compare), the guides and references read, the critic's calls; a run the subscription's limit cut is named, and the queue sets it aside in `out/bench/cut/` and runs it again.
+
+`node bench/blind.ts <series> … --out <folder>` shows the films of series shuffled and unnamed, to score them blind (see the file's header); `--reveal` joins the scores to the key.
+
 `node bench/series.ts <series> [<other series>]` lists a series' runs (cost,
 requests, time, stopped at the cap or not), or compares two series brief by
 brief. It reads `run.json`, whose cost comes from the transcripts: a turn

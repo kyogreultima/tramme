@@ -8,7 +8,8 @@ import { qualityChecksOf } from './isolated-checks.ts';
 import { editorEvaluator } from './evaluator.ts';
 import { sandboxedDoc } from './installed.ts';
 import { pixelsOf, flowLines } from './flow.ts';
-import { analyses, canvas } from './perception.ts';
+import { canvas } from './perception.ts';
+import { checkData } from './picture-reading.ts';
 import { masterText, soundReport } from './mixing.ts';
 import { FILM_PLAN_PATH, parsePlan } from './filmplan.ts';
 import { formLinesForReview } from './forms.ts';
@@ -115,7 +116,7 @@ const ANSWER_WARNINGS = 4;
  * model from chasing each of them call by call.
  */
 export async function checksText(ctx: ToolContext): Promise<string> {
-  const issues = await qualityChecksOf(ctx, ctx.compId, await analyses(ctx));
+  const issues = await qualityChecksOf(ctx, ctx.compId, await checkData(ctx));
   const warnings = issues.filter((i) => i.severity === 'warning');
   const lines = reportLines(groupIssues(warnings), { doc: ctx.doc, compId: ctx.compId, max: ANSWER_WARNINGS });
   return [reportHead(issues), ...lines.lines, ...(lines.hidden ? [`(${lines.hidden} more kinds of warning: use_tool "check")`] : [])].join('\n');
@@ -127,7 +128,7 @@ const check: ToolType<{ frames?: number }> = {
   ai: { when: 'before summing up any change, and whenever the user asks if it looks right; read the issues, look at the sheet, fix what matters' },
   async run({ frames = 8 }, ctx) {
     const sound = await soundReport(ctx, { image: true });
-    const issues = [...await qualityChecksOf(ctx, ctx.compId, await analyses(ctx)), ...sound.issues];
+    const issues = [...await qualityChecksOf(ctx, ctx.compId, await checkData(ctx)), ...sound.issues];
     const times = keyTimes(ctx.doc, ctx.compId, issues, frames);
     const url = await sheet(ctx, times, Math.min(4, times.length), ctx.compId);
     const { warnings, notes } = reportCounts(issues);

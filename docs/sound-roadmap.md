@@ -45,7 +45,8 @@ CLAP compares sounds to text locally when its browser model is available; the ca
 - [x] `sfx` tool: search, then place a sound on moments, its variants alternating, a lone sound's speed varied slightly when it repeats; copied into the project.
 - [x] Recordings found on demand (`sound-find`): CC0 recordings of Freesound through Openverse, each judged (`soundFlaws`: two events in one clip, a steady noise, clicks in a smooth sound, a clipped take) and the good ones kept in the user's library with their credit.
 - [x] A sheet of the candidates (waveform over spectrogram) with each search, and recordings ranked before code for hits, clicks and whooshes.
-- [ ] Recorded whooshes, risers and foley shipped with the editor (the CC0 recordings judged by hand first).
+- [x] Recorded whooshes, risers and foley shipped with the editor (the CC0 recordings judged by hand first).
+  Done 2026-12-01: 27 CC0 recordings of Freesound in `sounds/recorded/` (2 whooshes, 4 risers, 4 impacts, 4 paper and 4 cloth sounds, a click, 4 typing and keys, 4 footsteps; 1.9 MB), each with its author and page in the catalog. Gathered by `scripts/sound-candidates.ts` through Openverse (Freesound's CC0 sounds only), judged by `soundFlaws` (19 refused: two events in one clip, a steady noise, clicks in a smooth sound, a clipped take); among the ones passed, the files that string several sounds together where the kind is one event (series of clicks, several whooshes in one file) were set aside, at the user's word to decide without them. `sounds/recorded.json` is the list, `scripts/sound-recordings.ts` makes the files and their entries; `scripts/sound-library.ts` keeps them when it makes the packs again. The variants of one sound share a family, so a sound placed many times alternates them. Searched by words, the recordings come first ("whoosh", "riser", "paper rustle", "footsteps", "keyboard typing", "cinematic impact").
 
 Done when: asked for "a whoosh on each transition", the assistant finds one and proposes it at every transition, and the export plays it. Checked in Chrome: hits placed on the frame, MP4 with its AAC track, WAV loud at the right instants.
 
@@ -99,6 +100,7 @@ Shared with the plugins roadmap (step 8, generated assets).
 - [x] `voices` tool and the voice picker of the settings: the account's voices and the shared library's (filtered by language, accent, gender, age), a library voice added to the account when the provider asks.
 - [x] When the assistant applies its changes by itself, paid generations are not asked for: an allowance per turn (Sound settings), then the library takes over.
 - [ ] Tried against the real providers (the tests answer for them; it costs money on each).
+  Tried 2026-12-01 through `/api/generate` on the trial server, one short request each: Gemini's voice-over (`gemini-3.8-flash-tts`, voice Kore, 3.4 s of speech at −16.8 dB), and through Hydracept a 2 s sound effect (`eleven_text_to_sound_v2`), a 10 s music bed (`music_v2`) and a voice-over (`eleven_v4`), each decoded and heard at a level (−22 to −25 dB). On the way, two video jobs of 2026-11-20 held Hydracept's two concurrent workflows and every request was refused (`max_concurrent_workflows=2 exceeded`): cancelled through its API. Left: ElevenLabs and OpenAI called directly, which have no key on this machine. The sound candidates to ship are gathered by `node scripts/sound-candidates.ts`, for the box above.
 
 ### Step 9. Delivery
 

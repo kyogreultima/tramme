@@ -5,7 +5,7 @@
 // start the path again, so a stabilised edit does not drift across a cut.
 
 import { ALL_FORMATS, CanvasSink, Input, UrlSource } from 'mediabunny';
-import { corrections, coverZoom, frameMotion, grayFrame, pointer, type GrayFrame, type Motion, type Stabilization, type ToolContext, type ToolType } from '@tramme/core';
+import { corrections, coverZoom, frameMotion, grayFrame, pointer, regionToPicture, visibleRegion, type GrayFrame, type Motion, type Stabilization, type ToolContext, type ToolType } from '@tramme/core';
 import { sampleLayerClock } from './isolated-clock.ts';
 import { canvas, CUT, distance, histogram } from './perception.ts';
 import { compOf, r } from './recipes.ts';
@@ -50,14 +50,20 @@ const stabilize: ToolType<StabilizeArgs> = {
       const step = 1 / Math.min(RATE, Math.max(1, stats.averagePacketRate || RATE));
       const times = Array.from({ length: Math.max(2, Math.floor((f1 - f0) / step) + 1) }, (_, i) => +(f0 + i * step).toFixed(4));
       if (times.length > 9000) throw new Error(`stabilize: ${times.length} frames are too many at once: cut the video into shorter layers first`);
-      const k = Math.min(1, LOOK / Math.max(W, H)), sw = Math.round(W * k), sh = Math.round(H * k);
-      const look = canvas(sw, sh), sink = new CanvasSink(vt, { width: sw, height: sh, fit: 'fill', poolSize: 2 });
+      // the part of the file the layer shows (a cover crop keeps a part): read there, the rest neither moves the path nor the zoom
+      const p = vl.props ?? {}, size = Array.isArray(p.size) && p.size.every((v) => typeof v === 'number') ? (p.size as number[]) : [W, H];
+      const region = visibleRegion(typeof p.fit === 'string' ? p.fit : 'cover', size, W, H, Array.isArray(p.focus) ? (p.focus as number[]) : undefined);
+      const whole = region.w >= W - 0.5 && region.h >= H - 0.5;
+      // the frames read so the region is LOOK on its long side; the whole file at that scale, the region cut from it
+      const k = Math.min(1, LOOK / Math.max(region.w, region.h)), fw = Math.max(2, Math.round(W * k)), fh = Math.max(2, Math.round(H * k));
+      const sw = Math.max(2, Math.round(region.w * k)), sh = Math.max(2, Math.round(region.h * k));
+      const look = canvas(sw, sh), sink = new CanvasSink(vt, { width: fw, height: fh, fit: 'fill', poolSize: 2 });
       const moves: Motion[] = [], cuts: boolean[] = [];
       let prev: GrayFrame | null = null, hist: Float32Array | null = null;
       for await (const f of sink.canvasesAtTimestamps(times)) {
         if (ctx.signal.aborted) throw new Error('stopped');
         ctx.progress?.(cuts.length + 1, times.length, t('stabilize.reading'));
-        if (f) look.g.drawImage(f.canvas as CanvasImageSource, 0, 0, sw, sh);
+        if (f) look.g.drawImage(f.canvas as CanvasImageSource, region.x * k, region.y * k, region.w * k, region.h * k, 0, 0, sw, sh);
         const h = histogram(look.g, sw, sh), cut = !!hist && distance(hist, h) > CUT;
         cuts.push(cut);
         hist = h;
@@ -66,8 +72,10 @@ const stabilize: ToolType<StabilizeArgs> = {
         prev = gray;
         if (cuts.length % 8 === 0) await new Promise((done) => setTimeout(done, 0));
       }
-      const fps = 1 / step, list = corrections(moves, sw, sh, a.lock ? null : Math.max(0.05, a.strength ?? 0.5) * fps, cuts);
-      const zoom = coverZoom(list, sw, sh);
+      const fps = 1 / step, read = corrections(moves, sw, sh, a.lock ? null : Math.max(0.05, a.strength ?? 0.5) * fps, cuts);
+      // the zoom keeps the edges of what the layer shows out of its frame; the corrections are the whole picture's, as the layer applies them
+      const zoom = coverZoom(read, sw, sh);
+      const list = whole ? read : read.map((c) => regionToPicture(c, region, W, H));
       const data: Stabilization = { version: 1, kind: 'stabilize', source: asset, width: W, height: H, zoom, frames: times.map((at, i) => ({ t: at, ...list[i], x: +list[i].x.toFixed(5), y: +list[i].y.toFixed(5), a: +list[i].a.toFixed(6), s: +list[i].s.toFixed(5) })) };
       const id = `stabilize-${asset}`.slice(0, 64), path = await ctx.writeFile(`assets/stabilize/${asset}.json`, JSON.stringify(data));
       const had = !!ctx.doc.assets[id], shots = cuts.filter(Boolean).length + 1;

@@ -8,7 +8,7 @@ import { sandboxedDoc } from '../installed.ts';
 import { prefs } from '../settings.ts';
 import { samplePlacedTimes } from '../isolated-placed.ts';
 import type { PlacedSample } from '../plugins/protocol.ts';
-import { analyses } from '../perception.ts';
+import { checkData } from '../picture-reading.ts';
 import { sheetOf, stills } from '../review.ts';
 import { filmTime, scenesOf, sceneAt } from '../scenes.ts';
 import { FILM_PLAN_PATH, motionText, parsePlan, planText, type FilmPlan } from '../filmplan.ts';
@@ -175,7 +175,7 @@ export interface Evidence {
 export async function gather(ctx: ToolContext, compId: string, checked?: QualityIssue[]): Promise<Evidence> {
   const doc = ctx.doc, comp = doc.compositions[compId];
   const plan = parsePlan(await ctx.readText(FILM_PLAN_PATH).catch(() => null));
-  const issues = checked ?? await qualityChecksOf(ctx, compId, await analyses(ctx));
+  const issues = checked ?? await qualityChecksOf(ctx, compId, await checkData(ctx));
   const moments = await momentsForEvidence(ctx, compId, issues);
   const directed = directedMoments(doc, compId, plan);
   const samples = reviewSamples(comp.duration, comp.fps, moments, directed);

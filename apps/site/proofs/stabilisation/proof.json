@@ -1,7 +1,6 @@
 {
   "id": "stabilisation",
   "order": 3,
-  "draft": "the walk filmed looking down showed no gain (jitter 28.1 px before, 46.8 after a 1.5x zoom): the legs crossing the frame move with the ground the tracker follows; waits for a handheld source of a still scene, and for the tool to set moving subjects aside",
   "kind": "picture",
   "compare": "side",
   "name": {
@@ -9,19 +8,23 @@
     "fr": "Stabilisation"
   },
   "text": {
-    "en": "A walk filmed by hand, each step jolting the picture. Tramme follows points of the footage from frame to frame, reads the camera's path, keeps the moves that last more than half a second and takes the jolts out, zooming just enough to hide the edges.",
-    "fr": "Une marche filmée à la main, chaque pas secouant l’image. Tramme suit des points de l’image d’une image à l’autre, lit la trajectoire de la caméra, garde les mouvements de plus d’une demi-seconde et retire les secousses, en zoomant juste assez pour cacher les bords."
+    "en": "A road at the edge of a wood, filmed by hand with a long lens: the slightest tremor of the hand shakes the whole picture. Tramme follows points of the footage from frame to frame, reads the camera's path, keeps the moves that last more than half a second and takes the tremor out, zooming just enough to hide the edges. A car driving away is set aside: the scene behind decides.",
+    "fr": "Une route au bord d’un bois, filmée à la main au téléobjectif : le moindre tremblement de la main secoue toute l’image. Tramme suit des points de l’image d’une image à l’autre, lit la trajectoire de la caméra, garde les mouvements de plus d’une demi-seconde et retire le tremblement, en zoomant juste assez pour cacher les bords. Une voiture qui s’éloigne est mise de côté : c’est le décor qui décide."
   },
   "where": {
     "en": "Type / and run Stabilise a video on the clip; its Stabilisation setting then holds the result.",
     "fr": "Tapez / et lancez Stabiliser une vidéo sur le plan ; son réglage Stabilisation garde ensuite le résultat."
   },
   "settings": {
-    "en": "Stabilise a video: strength 0.5 s (moves lasting longer stay).",
-    "fr": "Stabiliser une vidéo : force 0,5 s (les mouvements plus longs restent)."
+    "en": "Stabilise a video: strength 0.5 s (moves lasting longer stay). The file, as Commons publishes it in WebM, shows the shot and another program's result side by side: the layer shows its left half, the footage as shot (its own label, Original, moves with it), and the tool reads the part the layer shows.",
+    "fr": "Stabiliser une vidéo : force 0,5 s (les mouvements plus longs restent). Le fichier, tel que Commons le publie en WebM, montre le plan et le résultat d’un autre logiciel côte à côte : le calque en montre la moitié gauche, le plan tel que filmé (sa propre étiquette, Original, bouge avec lui), et l’outil lit la partie que le calque montre."
+  },
+  "measure": {
+    "en": "The shake, measured on the two halves of the comparison as the path left once its half-second moves are taken out: 7.9 px before, 0.8 px after (pixels of a 1920-wide frame), for a zoom of 9 %.",
+    "fr": "Le tremblement, mesuré sur les deux moitiés de la comparaison comme la trajectoire qui reste une fois ses mouvements d’une demi-seconde retirés : 7,9 px avant, 0,8 px après (pixels d’une image de 1920 de large), pour un zoom de 9 %."
   },
   "beforeLabel": {
-    "en": "Handheld, as shot",
+    "en": "By hand, as shot",
     "fr": "À la main, tel que filmé"
   },
   "afterLabel": {
@@ -29,21 +32,30 @@
     "fr": "Stabilisé"
   },
   "videoLabel": {
-    "en": "The handheld walk and its stabilised version, side by side",
-    "fr": "La marche à la main et sa version stabilisée, côte à côte"
+    "en": "The handheld shot and its stabilised version, side by side",
+    "fr": "Le plan à la main et sa version stabilisée, côte à côte"
   },
   "source": {
-    "page": "https://www.pexels.com/video/a-person-taking-video-while-walking-4405576/",
-    "file": "https://www.pexels.com/download/video/4405576/",
+    "page": "https://commons.wikimedia.org/wiki/File:Video_image_stabilization.ogv",
+    "file": "https://upload.wikimedia.org/wikipedia/commons/transcoded/d/d7/Video_image_stabilization.ogv/Video_image_stabilization.ogv.480p.vp9.webm",
+    "sha256": "3ce84cf209314cc4c58422f120b3675b73ac003b104242b13d1146996f0b1ac7",
     "type": "video",
-    "author": "K",
-    "licence": "Pexels",
-    "licenceUrl": "https://www.pexels.com/license/",
-    "start": 2,
-    "duration": 8,
-    "sha256": "e9a9f8cf4e26f7a76c0d1073a11320f93af267af3e9e770ebf53c08bb1584300"
+    "author": "Oggencoder (Wikimedia Commons)",
+    "licence": "Public domain",
+    "licenceUrl": "https://commons.wikimedia.org/wiki/File:Video_image_stabilization.ogv",
+    "start": 0,
+    "duration": 14,
+    "width": 1472,
+    "height": 1080,
+    "props": {
+      "fit": "cover",
+      "focus": [
+        0,
+        0.5
+      ]
+    }
   },
-  "still": 3,
+  "still": 6,
   "editor": [
     {
       "tool": "stabilize",

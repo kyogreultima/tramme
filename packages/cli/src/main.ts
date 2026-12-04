@@ -1,9 +1,10 @@
 // tramme: command line.
 //   tramme validate <doc>
-//   tramme check    <doc> [--comp id]                                  the picture checks, issues folded by cause
+//   tramme check    <doc> [--comp id] [--isolate]                      the picture checks, issues folded by cause
 //   tramme still    <doc> --t 0.5,1.2 [--out dir] [--samples n] [--comp id]
 //   tramme cloud-export <doc|project.tramme> [--app url] [--token tr_…] [--out film.mp4] [--comp id] [--master]   rendered in the cloud of an account (cloud-export.ts)
-//   tramme render   <doc> [--format mp4|mov|webm|gif|png] [--out file] [--samples n] [--from s] [--to s] [--crf n] [--mute] [--comp id] [--pages n] [--depth 8|10] [--master] [--isolate]
+//   tramme render   <doc> [--format mp4|mov|webm|gif|png] [--out file] [--samples n] [--from s] [--to s] [--crf n] [--mute] [--comp id] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--isolate]
+//                   --hdr: an HDR signal at 10 bits (mp4, mov, webm), the film's white at the reference white of HDR (203 cd/m²)
 //                   --master: the encoder's slow settings, the best picture for its size (default: fast, for the web)
 //                   --isolate: a project with code drawn in its sandbox, not on the render page (slower)
 //   tramme export   <doc> --format lottie|svg|wav [--t s] [--comp id] [--out file]
@@ -60,6 +61,12 @@ const asDoc = (p?: string) => {
 if (!['compare', 'import', 'pack', 'unpack', 'bench', 'load', 'agent', 'check-media'].includes(cmd)) pos[0] = asDoc(pos[0])!;
 const num = (k: string) => (flags[k] === undefined ? undefined : Number(flags[k]));
 const str = (k: string) => (typeof flags[k] === 'string' ? (flags[k] as string) : undefined);
+/** --hdr: pq or hlg, nothing else */
+const hdrOf = (v: string | undefined): 'pq' | 'hlg' | undefined => {
+  if (v === undefined) return undefined;
+  if (v !== 'pq' && v !== 'hlg') throw new Error(`--hdr takes pq or hlg, not ${v}`);
+  return v;
+};
 // a project's code runs on the render page unless asked otherwise (browser.ts)
 isolateProjects(!!flags.isolate);
 
@@ -97,10 +104,22 @@ async function cmdValidate(file: string) {
 
 async function cmdCheck(file: string) {
   const doc = readDoc(file);
-  if (containsExpression(doc)) throw new Error('picture checks with expressions require an isolated evaluator');
-  const { checkReport } = await import('./check.ts');
   const project = registryOf(file, doc);
-  console.log(await checkReport(doc, await project.registry, str('comp')));
+  if (containsExpression(doc)) {
+    // the expressions are the project's code: read on the render page, where a render runs them too, never in this process
+    if (flags.isolate) throw new Error('the picture checks of a project with expressions run on the render page, which --isolate keeps its code off');
+    const s = await session(file);
+    try { console.log(await s.page.evaluate((compId) => (window as any).TRAMME.check(compId), str('comp') ?? null)); } finally { await s.close(); }
+  } else {
+    const { checkReport } = await import('./check.ts');
+    // the project's JSON assets (its analyses), read from its folder as the checks ask for them
+    const data = (id: string) => {
+      const a = doc.assets[id];
+      if (a?.type !== 'json' || !a.src) return undefined;
+      try { return JSON.parse(fs.readFileSync(path.resolve(project.dir, a.src), 'utf8')); } catch { return undefined; }
+    };
+    console.log(await checkReport(doc, await project.registry, str('comp'), data));
+  }
   const issues = lintSceneFiles(readSceneScripts(project.dir));
   for (const issue of issues) console.log(`  ${issue.path}:${issue.line} : ${issue.message}`);
   if (issues.length) throw new Error(`${issues.length} scene issue(s)`);
@@ -139,7 +158,7 @@ async function cmdRender(file: string) {
     const pages = num('pages') ?? defaultPages(s.info.width, s.info.height);
     console.log(`rendering ${stem(file)} (${format}): ${s.info.width}x${s.info.height} at ${s.info.fps} fps${pages > 1 ? `, up to ${pages} pages at once` : ''}`);
     const r = await renderVideo(s.server, s.page, {
-      docUrl: s.docUrl, doc, compId: str('comp'), format, samples: num('samples'), from: num('from'), to: num('to'), crf: num('crf'), quality: flags.master ? 'master' : 'fast', mute: !!flags.mute, out, pages, depth: num('depth') === 10 ? 10 : 8,
+      docUrl: s.docUrl, doc, compId: str('comp'), format, samples: num('samples'), from: num('from'), to: num('to'), crf: num('crf'), quality: flags.master ? 'master' : 'fast', mute: !!flags.mute, out, pages, depth: num('depth') === 10 || str('hdr') ? 10 : 8, hdr: hdrOf(str('hdr')),
     });
     console.log(`${r.frames} frames in ${r.seconds.toFixed(1)} s (${r.msPerFrame.toFixed(0)} ms/frame${'pages' in r ? `, ${r.pages} pages` : ''})${r.audio ? ', with sound' : ''} -> ${path.relative(process.cwd(), out)}`);
     console.log(`  per frame: ${formatParts(r.parts)}`);

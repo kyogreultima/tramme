@@ -13,6 +13,7 @@ import { consult, dataImage as imageOf, seesPictures, type ConsultRequest, type 
 import { FILM_PLAN_PATH, parsePlan, type FilmPlan } from '../filmplan.ts';
 import { againstReference, type AgainstReference } from '../reading/check.ts';
 import { analyses } from '../perception.ts';
+import { checkData } from '../picture-reading.ts';
 import { renderAndTarget } from '../review.ts';
 import { scenesOf } from '../scenes.ts';
 import { t } from '../i18n/index.ts';
@@ -107,7 +108,7 @@ const critique: ToolType<Input> = {
     if (!ctx.doc.compositions[id]) throw new Error(`unknown composition: ${id}`);
     const limit = host.rounds();
     const plan = parsePlan(await ctx.readText(FILM_PLAN_PATH).catch(() => null));
-    const issues = await qualityChecksOf(ctx, id, await analyses(ctx));
+    const issues = await qualityChecksOf(ctx, id, await checkData(ctx));
     const beats = { data: await analyses(ctx), analysisIds: Object.keys(ctx.doc.assets).filter((a) => /^analysis-/.test(a)) };
     // the rhythm on the rendered frames: what cannot be read in the document (a frame that cannot be drawn leaves it out)
     const rhythm = takes?.length ? null : await host.rhythm(ctx, id).then((r) => rhythmLines(r, isTalking(ctx.doc, id) ? TALKING_FROZEN_MOST : FROZEN_MOST)).catch((e) => { if (ctx.signal.aborted) throw e; return null; });

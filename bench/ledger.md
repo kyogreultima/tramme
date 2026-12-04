@@ -89,3 +89,22 @@ series `talking`), the same prompt, no asset given but the footage:
   first `talking-head` held 3.5 s).
 - The user's next lever: a precise brief and the assets it needs (logos,
   screens) given with the footage.
+
+## The measure of taste-finish (from 2026-12-01, effort medium, the editor at `c36aa35`)
+
+The runs of `out/bench/queue-all.txt`, by `bench/queue.ts`; `node bench/observe.ts <series>` says what each did. They share the subscription's quota with the work on Tramme itself: the 5-hour limit cut every run started after 11:07 on the first day, and about two runs fit in a window.
+
+| Run | Cost | Requests | Time | Tool calls | What it did |
+|---|---|---|---|---|---|
+| `dress-bilal` 1 | $5.90 | 95 | 178 min (the machine loaded) | 131 | a charter, no film plan (the dressing path); 34 scenes built, 2 push-ins, an interface, 3 surfaces, 2 critic rounds |
+| `dress-bilal` 2 | $6.09 | 83 | 101 min | 123 | the same path; 6 push-ins, 4 stock pictures, 4 generated pictures, emoji, 2 critic rounds |
+| `fintech-launch` 1 | $5.53 | 129 | 45 min | 165 | set aside (`out/bench/cut/`): the 5-hour limit cut it after 2 of its 6 scenes |
+| `fintech-launch` 2 | $6.13 | 125 | 30 min | 156 | stopped at its $6 cap during its 4th scene of 5: kinds type, interface, 3D, data; one direction offered; a style frame; tilted layers, a 3D solid, interface pieces |
+| `fintech-launch` 3 | $2.62 | 59 | 16 min | 87 | whole at a $12 cap (its folder is `fintech-launch-1`, the cut run set aside): 5 scenes; kinds type, interface, 3D, data; a style frame; 3 tilted layers, a 3D solid, interface pieces; no `screen`, `push-in` or `compare` |
+
+- Against the run of 2026-10-28 on bilal (25 requests, 36 tool calls, 15 pictures, 24 min): about 3.5 times the tool calls, 6 times the requests. The film is longer and dressed far more (34 and 13 scene builds); whether it is better is the blind scoring's to say.
+- A 30 s launch built scene by scene costs more than $6 at medium (about $1.5 a scene): the cap stopped one run, the limit the other. The briefs of 25 to 30 s get a cap of $10 to $12 from now on, so their films end whole.
+- Two runs of one brief, one film: both fintech plans chose the same four kinds in the same order, the same direction (“Electric noir”, “Electric black”) and the same idea (one electric line through the whole film, the coin ringing at zero fees). The same prompt should give different films of equal quality, and the prompt said so (“Two runs of one brief start from two different directions”), but a run never knows the other exists: it writes its most likely film. Fixed after these runs: each project draws three starting points from a pool of angles (`packages/assistant/src/starts.ts`) and the directions start from them; the runs of the queue still play the editor without it.
+- The vocabulary of step 5 ran little: one `screen` and one `device-screen` (bilal), push-ins on bilal only, tilted layers on fintech only, `compare` and `fx.pin` never.
+- The checks the bilal runs read were mostly noise: 72 texts said to cover the face (keywords at the bottom of the frame, the head read from the width the arms give; titles on a plate that hides the speaker) and 38 s of “only the speaker” where the footage shows its own inserts. The fintech film zoomed its camera onto the order book and cut its figures at the edge; the checks ignored the camera. Fixed after these runs: the bilal film reads 4 warnings instead of 76, the fintech film 37 instead of 3 (its order book cut at the edge).
+- Found on the way, in the editor: a scene builder cut by the account's limit failed every scene after it in turn, then the film was assembled with holes. Fixed (`1648ee8f`): the run stops there and says how many scenes are left.

@@ -193,8 +193,7 @@ function shortHash(s: string): string {
 }
 
 /**
- * A dressing placed as an instance of a library component
- * (docs/components-roadmap.md, step 4): the template built once from 0 in a
+ * A dressing placed as an instance of a library component: the template built once from 0 in a
  * composition of the format (its look, its motion), saved as the component
  * `tpl-<template>-<hash>` with its words as parameters (text, subtitle), and
  * an instance at `at` with this use's words. Two keywords of the same look

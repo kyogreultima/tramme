@@ -5,7 +5,7 @@
 
 import { assertValid, DocSchema, Evaluator, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
 import { AssetStore } from './assets.ts';
-import { CanvasPool, drawComposed, drawFrame, drawLayers, type DrawEnv, type HostFactory } from './canvas2d.ts';
+import { CanvasPool, canvasOptions, drawComposed, drawFrame, drawLayers, type DrawEnv, type HostFactory } from './canvas2d.ts';
 import { Compositor, type Finish, type FinishPass, type Look } from './compositor.ts';
 import { noParts, type FrameParts } from './timing.ts';
 
@@ -136,6 +136,11 @@ export interface RendererOptions {
   sandboxModules?: boolean;
   /** the registry module of a plugin, built from the sandbox's declarations (required when sandboxModules) */
   sandboxDeclarations?: (id: string) => PluginModule;
+  /**
+   * true (exports at more than 8 bits): the layers are drawn on canvases of half floats and composited from
+   * them, so no step of the picture is rounded to 8 bits before the encoder (canvasOptions)
+   */
+  deep?: boolean;
 }
 
 export class Renderer {
@@ -182,18 +187,22 @@ export class Renderer {
   /** simulations: a state every CHECKPOINT frames from the in point, and the last one computed */
   private sims = new Map<string, { checkpoints: Map<number, unknown>; last: { frame: number; state: unknown } | null }>();
 
-  private constructor(base: Registry, docUrl: string, out: HTMLCanvasElement, raster: 'cpu' | 'gpu', doc: TrammeDoc) {
+  /** the layers kept at half floats (RendererOptions.deep) */
+  readonly deep: boolean;
+
+  private constructor(base: Registry, docUrl: string, out: HTMLCanvasElement, raster: 'cpu' | 'gpu', doc: TrammeDoc, deep = false) {
+    this.deep = deep;
     this.base = base;
     this.out = out;
     this.assets = new AssetStore(doc, docUrl);
     this.scene = document.createElement('canvas');
-    this.sctx = this.scene.getContext('2d', { alpha: true, willReadFrequently: raster === 'cpu' })!;
-    this.pool = new CanvasPool(raster === 'cpu');
+    this.sctx = this.scene.getContext('2d', canvasOptions(raster === 'cpu', deep))!;
+    this.pool = new CanvasPool(raster === 'cpu', Infinity, deep);
   }
 
   /** a renderer ready for its first frame: assets and plugins loaded, document validated */
   static async open(doc: TrammeDoc, base: Registry, docUrl: string, out: HTMLCanvasElement, opts: RendererOptions = {}): Promise<Renderer> {
-    const r = new Renderer(base, docUrl, out, opts.raster ?? 'cpu', doc);
+    const r = new Renderer(base, docUrl, out, opts.raster ?? 'cpu', doc, opts.deep);
     r.scale = opts.scale ?? 1;
     r.preserve = opts.preserve ?? true;
     r.isolate = opts.isolate ?? false;
@@ -263,7 +272,7 @@ export class Renderer {
     this.scene.width = w; this.scene.height = h;
     this.out.width = w; this.out.height = h;
     if (this.compositor) this.compositor.resize(w, h);
-    else this.compositor = new Compositor(this.out, w, h, { preserve: this.preserve });
+    else this.compositor = new Compositor(this.out, w, h, { preserve: this.preserve, deep: this.deep });
   }
 
   /** let each node prepare once per layer state (code modules run their init), in every composition */

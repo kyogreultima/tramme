@@ -488,6 +488,16 @@ function typeOfFile(name: string): Asset['type'] | null {
   return null;
 }
 
+/** videos and sounds a browser cannot read (Ogg Theora, AVI, MKV…): refused, with what to do instead */
+const VIDEO_ELSEWHERE = ['ogv', 'avi', 'mkv', 'wmv', 'flv', 'mpg', 'mpeg', 'm2ts', 'mts', '3gp', 'vob'];
+const AUDIO_ELSEWHERE = ['aif', 'aiff', 'wma', 'amr', 'ac3'];
+const unsupported = (name: string) => {
+  const ext = name.toLowerCase().split('.').pop()!;
+  if (VIDEO_ELSEWHERE.includes(ext)) return t('panel.videoFormatName', { name });
+  if (AUDIO_ELSEWHERE.includes(ext)) return t('panel.audioFormatName', { name });
+  return t('panel.unsupportedFormatName', { name });
+};
+
 /** merge an imported document (Lottie) into this one: its compositions and assets, ids made unique */
 async function importLottie(f: File, project: FileProject) {
   const { doc: src, files, warnings } = fromLottie(JSON.parse(await f.text()));
@@ -571,7 +581,7 @@ export async function importFiles(picked: FileList | File[] | Picked[]) {
       continue;
     }
     const type = typeOfFile(f.name);
-    if (!type) { toast(t('panel.unsupportedFormatName', { name: f.name }), 'error'); continue; }
+    if (!type) { toast(unsupported(f.name), 'error'); continue; }
     let src: string, hash: string;
     try {
       hash = await contentHash(f);

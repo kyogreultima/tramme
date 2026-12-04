@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { guidesOf, joinSystem, systemParts, systemPrompt } from '../src/index.ts';
+import { guidesOf, joinSystem, STARTS, startingPoints, systemParts, systemPrompt } from '../src/index.ts';
 
 const REF = '# Reference\n\nThe document format.\n\nMore of the reference.';
 
@@ -197,5 +197,31 @@ describe('the references in the direction rules', () => {
     const { fixed } = systemParts(REF);
     const direction = fixed.slice(fixed.indexOf('Direction:'), fixed.indexOf('Whole films:'));
     for (const word of ['references', 'never copy', 'reference-keep']) expect(direction, word).toContain(word);
+  });
+});
+
+describe('the starting points of a film', () => {
+  it('are drawn by the project: the same project the same draw, three distinct angles of the pool', () => {
+    const a = startingPoints('project-a');
+    expect(a).toEqual(startingPoints('project-a'));
+    expect(new Set(a).size).toBe(3);
+    for (const x of a) expect(STARTS).toContain(x);
+  });
+
+  it('differ from one project to the next', () => {
+    const draws = Array.from({ length: 40 }, (_, i) => startingPoints(`bench-fintech-launch-${i}`).join('|'));
+    expect(new Set(draws).size).toBeGreaterThan(35);
+    // every angle of the pool can come up
+    const seen = new Set(Array.from({ length: 400 }, (_, i) => startingPoints(`p${i}`)).flat());
+    expect(seen.size).toBe(STARTS.length);
+  });
+
+  it('ride in the variable part until the project has a plan', () => {
+    const starts = startingPoints('project-a');
+    const before = systemParts(REF, 'BRIEF', [], [], undefined, [], starts);
+    expect(before.variable).toContain('Starting points drawn for this project');
+    for (const x of starts) expect(before.variable).toContain(x);
+    expect(before.fixed).toBe(systemParts(REF).fixed);
+    expect(systemParts(REF, 'BRIEF', [], [], 'PLAN TEXT', [], starts).variable).not.toContain('Starting points');
   });
 });

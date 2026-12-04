@@ -77,3 +77,15 @@ describe('operations', () => {
     expect(validate(doc, reg)).toEqual([]);
   });
 });
+
+describe('an operation as it may arrive', () => {
+  it('is refused in words when it is not one: an unknown kind, no path, no value, no source', () => {
+    const doc = makeDoc();
+    const refused = (ops: unknown[]) => { try { applyOps(doc, ops as Op[]); return null; } catch (e) { return (e as Error).message; } };
+    expect(refused([{ op: 'set', path: '/meta', value: 1 }])).toBe('unknown operation "set" (add, remove, replace, move or test)');
+    expect(refused([null])).toBe('an operation is not an object');
+    expect(refused([{ op: 'add' }])).toBe('add: the path is missing');
+    expect(refused([{ op: 'replace', path: '/meta' }])).toBe('replace /meta: the value is missing');
+    expect(refused([{ op: 'move', path: '/a' }])).toBe('move /a: the source (from) is missing');
+  });
+});

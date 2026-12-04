@@ -1,6 +1,5 @@
-// The plugins installed on this device (docs/installed-plugins-roadmap.md,
-// steps 1 and 2): kept where the platform allows, in the order of the
-// roadmap's table. The desktop app keeps them in its folder; a browser with
+// The plugins installed on this device, kept where the platform allows. The
+// desktop app keeps them in its folder; a browser with
 // the File System Access API, in a real folder the user picked once; the
 // personal mode, in the browser's own storage (made persistent); the private
 // deployment, in the server's bucket. All but the picked folder answer the
@@ -15,6 +14,7 @@ import { compareVersions, LIMITS, manifestOf, packInstalled, permissionsAdded, r
 import { api, reach } from './api.ts';
 import { folderRecords, type DirHandle } from './local/folder.ts';
 import { personal } from './mode.ts';
+import { ask, forgetPlugin, type GrantKind } from './grants.ts';
 import { prefs, setPrefs } from './settings.ts';
 import { tauri } from './tauri.ts';
 
@@ -239,6 +239,8 @@ export async function uninstall(p: Installed): Promise<void> {
   await removeFile(p.file);
   if (p.files.size) await removeFile(companionOf(p.file));
   setPrefs({ pluginsOff: prefs.peek().pluginsOff.filter((x) => x !== p.file) });
+  // what it was allowed goes with it: installed again, it asks again
+  forgetPlugin(p.manifest.id);
   await refreshInstalled();
 }
 
@@ -270,12 +272,17 @@ export const offIn = (doc: TrammeDoc): string[] => (Array.isArray(doc.meta?.plug
  * A tool's context as an installed plugin gets it: the requests it declared
  * (its network origins, its provider routes, reached with the user's keys
  * that it never sees), and writes under assets/ and the paths it declared
- * only. A plugin that declares nothing reaches nothing.
+ * only. A plugin that declares nothing reaches nothing. Each declared
+ * capability is asked the first time it is used and remembered for that
+ * plugin (grants.ts): installing it gave none of them.
  */
 export function permitted(ctx: ToolContext, p: Installed): ToolContext {
-  const { network, providers, files } = p.manifest.permissions, name = p.manifest.name;
+  const { network, providers, files } = p.manifest.permissions, name = p.manifest.name, id = p.manifest.id;
   const origins = network.flatMap((o) => { try { return [new URL(o).origin]; } catch { return []; } });
-  const write = (path: string) => path.startsWith('assets/') || files.some((f) => path === f || path.startsWith(f.endsWith('/') ? f : `${f}/`));
+  const allowed = async (kind: GrantKind, target: string, what: string) => {
+    if (!(await ask(id, name, kind, target))) throw new Error(`${name} was not allowed to ${what}: the user said no or was not there to answer (Settings, Plugins, gives it in advance)`);
+  };
+  const declared = (path: string) => files.find((f) => path === f || path.startsWith(f.endsWith('/') ? f : `${f}/`));
   return {
     ...ctx,
     fetch: async (url, init) => {
@@ -284,13 +291,21 @@ export function permitted(ctx: ToolContext, p: Installed): ToolContext {
         const route = u.pathname.split('/')[2] ?? '';
         // an encoded separator or dot could name another route once the server decodes it
         if (/%(2f|5c|2e)|\\/i.test(u.pathname)) throw new Error(`${name}: invalid provider path`);
-        if (PROVIDER_ROUTES.includes(route) && providers.includes(route)) return reach(u.pathname + u.search, init as RequestInit);
-        throw new Error(`${name} did not declare the provider route "${route}" (meta.permissions.providers)`);
+        if (!PROVIDER_ROUTES.includes(route) || !providers.includes(route)) throw new Error(`${name} did not declare the provider route "${route}" (meta.permissions.providers)`);
+        await allowed('provider', route, `use the provider ${route}`);
+        return reach(u.pathname + u.search, init as RequestInit);
       }
-      if (origins.includes(u.origin)) return fetch(u.href, { ...(init as RequestInit), credentials: 'omit', redirect: 'error' });
-      throw new Error(`${name} did not declare ${u.origin} (meta.permissions.network)`);
+      if (!origins.includes(u.origin)) throw new Error(`${name} did not declare ${u.origin} (meta.permissions.network)`);
+      await allowed('network', u.origin, `reach ${u.host}`);
+      return fetch(u.href, { ...(init as RequestInit), credentials: 'omit', redirect: 'error' });
     },
-    writeFile: (path, data) => (write(path) ? ctx.writeFile(path, data) : Promise.reject(new Error(`${name} writes under assets/ and the paths it declared only (meta.permissions.files), not ${path}`))),
+    writeFile: async (path, data) => {
+      if (path.startsWith('assets/')) return ctx.writeFile(path, data);
+      const f = declared(path);
+      if (!f) throw new Error(`${name} writes under assets/ and the paths it declared only (meta.permissions.files), not ${path}`);
+      await allowed('files', f, `write ${f}`);
+      return ctx.writeFile(path, data);
+    },
   };
 }
 

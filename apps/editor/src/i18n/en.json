@@ -291,6 +291,21 @@
     "inReview": "Published: it reaches the network or keys, so it is listed once reviewed.",
     "publishFailed": "The plugin could not be published: {error}"
   },
+  "grants": {
+    "networkTitle": "Send to {host}?",
+    "networkText": "{name} wants to send a request to {host}, with what it needs from this project. Allowed, it can reach this address again without asking; Settings, Plugins, takes it back.",
+    "providerTitle": "Use your {provider} account?",
+    "providerText": "{name} wants to use your {provider} account through Tramme. It may cost money on that account. Allowed, it can use it again without asking; Settings, Plugins, takes it back.",
+    "filesTitle": "Write {path}?",
+    "filesText": "{name} wants to write {path} in this project, beside its pictures and sounds. Allowed, it can write there again without asking; Settings, Plugins, takes it back.",
+    "allow": "Allow",
+    "askedFirst": "Each is asked the first time it is used.",
+    "network": "Reach {host}",
+    "provider": "Use your {provider} account",
+    "files": "Write {path} in the project",
+    "given": "allowed",
+    "askedAtUse": "asked at first use"
+  },
   "admin": {
     "title": "Back-office",
     "lead": "The accounts and the gallery, for the people who run Tramme.",
@@ -879,6 +894,11 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "volume": "Volume",
+    "volumeNone": "Nothing animated to show: key a property of the component first.",
+    "volumeHint": "Each row is an element, from the first to run to the last; across, the time. The slant is the field's cut.",
+    "volumeLegend": "{n} elements · {spread} s from the first to the last",
+    "fieldDirection": "Direction of the field",
     "resetEffect": "Reset the effect",
     "sourceRec709": "Rec.709 / sRGB (video)",
     "sourceSlog3": "Sony S-Log3",
@@ -1085,6 +1105,8 @@
     "lottieImported": "Lottie imported.",
     "couldNotImportLottie": "Could not import Lottie: {error}",
     "unsupportedFormatName": "Unsupported format: {name}",
+    "videoFormatName": "{name}: this video format does not play in a browser. Save it as MP4 or WebM, then add it again.",
+    "audioFormatName": "{name}: this sound format does not play in a browser. Save it as WAV, MP3 or M4A, then add it again.",
     "couldNotImportName": "Could not import {name}: {error}",
     "nameIsAsset": "{name} is the asset {asset}",
     "alreadyInProject": "Already in the project, not imported again: {list}",
@@ -1895,6 +1917,7 @@
     "eventWords": "An invitation film for the event "
   },
   "studio": {
+    "scenesStopped": "The assistant's account stopped it before the end (its limit reached, or its key refused): {n} scene(s) are left to build. They are kept in the plan: ask me to go on once that is settled.",
     "notes": "Notes",
     "opening": "Opening",
     "working": "At work",
@@ -1957,6 +1980,12 @@
     "hideSteps": "Hide the steps",
     "allSteps": "All {n} steps",
     "building": "Building {scene}",
+    "scenesApart": "Scenes built apart · {done} of {total} done",
+    "sceneWaiting": "Waiting",
+    "sceneBuilding": "Being built",
+    "sceneBuilt": "Built",
+    "sceneFailed": "Not finished",
+    "sceneStopped": "Stopped",
     "stageNofM": "stage {n} of {total}",
     "paused": "Paused, before the next tool",
     "nSteps": "{n} steps",
@@ -2118,6 +2147,7 @@
     "depth": "Depth",
     "transcription": "Transcription",
     "soundMeaning": "Sound meaning (CLAP)",
+    "text": "Words in pictures (the checks)",
     "byDefault": "{name} (default)",
     "aboutSize": "about {size}",
     "notCommercial": "not for commercial work (its licence)",

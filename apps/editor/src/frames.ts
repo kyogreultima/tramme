@@ -8,7 +8,7 @@ import type { TrammeDoc } from '@tramme/core';
 import { Renderer } from '@tramme/render';
 import { editorRegistry } from './vocabulary.ts';
 import { attachIsolated, filterModule, pluginHost, pluginToolHost } from './plugins/index.ts';
-import { declarationsModule, ensureDeclared, ensureSandboxDoc, moduleItemsOf, renderSandboxFrame, sandboxDeclaration } from './plugins/sandbox-draw.ts';
+import { declaredModule, ensureDeclared, ensureSandboxDoc, moduleItemsOf, renderSandboxFrame } from './plugins/sandbox-draw.ts';
 import { prefs } from './settings.ts';
 import { sandboxedDoc } from './installed.ts';
 import { S } from './state.ts';
@@ -30,7 +30,7 @@ export class Stills {
       // the flag: the sandbox owns the plugins' modules, the registry takes its declarations
       const sandboxed = sandboxedDoc(doc);
       if (sandboxed) await ensureDeclared(pluginHost(base), moduleItemsOf(doc, base));
-      this.renderer = await Renderer.open(doc, editorRegistry(), base, this.canvas, { compId: id, raster: 'gpu', proxies, pluginModule: sandboxed ? undefined : filterModule, sandboxModules: sandboxed, sandboxDeclarations: sandboxed ? (pid) => declarationsModule(sandboxDeclaration(pid)!, pid) : undefined });
+      this.renderer = await Renderer.open(doc, editorRegistry(), base, this.canvas, { compId: id, raster: 'gpu', proxies, pluginModule: sandboxed ? undefined : filterModule, sandboxModules: sandboxed, sandboxDeclarations: sandboxed ? declaredModule : undefined });
     }
     // the same version again: its simulations stay computed
     else if (doc !== this.doc || id !== this.compId || this.renderer.assets.useProxies !== proxies) {

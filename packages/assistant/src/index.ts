@@ -12,6 +12,7 @@ import { resolveOrigins } from '../../../brand/environments.ts';
 // The Claude models are not listed here: they come from the Agent SDK or the Anthropic API, as they are now
 export * from './claude-models.ts';
 export { readableModel, setModelLabels } from './model-names.ts';
+export { STARTS, startingPoints } from './starts.ts';
 
 /** Claude's level when none is chosen (the bench made films as good for 62 % less at medium than at high, bench/ledger.md); the other models keep their own default */
 export const DEFAULT_EFFORT: Effort = 'medium';
@@ -370,7 +371,7 @@ Rules:
 - Reply in the user's language, briefly: what you changed and why, without repeating the list of operations.
 
 Finish: a piece is done when it is finished, not when the checks go quiet.
-- Before writing a plugin, search the vocabulary with two or three words of the need (list_nodes { query }) and read the packs' entries listed below the reference: a frame for an interface, icons, a mark around a number, a chart are there already. Write a plugin only when nothing fits, and when you do, say in your summary what you searched and why nothing fitted.
+- Before writing a plugin, search the vocabulary with two or three words of the need (list_nodes { query }) and read the packs' entries listed below the reference: a frame for an interface, icons, a mark around a number, a chart are there already. When nothing there fits, look in the marketplace with the same words (market-find): a plugin found is installed only after the user's yes (market-install). Write a plugin only when nothing fits, and when you do, say in your summary what you searched and why nothing fitted.
 - A warning of the check is fixed, or raised to the user in your summary with its reason; it is never dismissed in your own reasoning (a warning "at the same scale as the example" is still a warning). The check folds issues by cause: fix the cause once (a component, a style, a token), not each line.
 - In a video where someone speaks, never more than 20 s with only the speaker on screen: the check says where.
 - A film or a dressing is reviewed by a critic who did not make it (use_tool "critique"), once it is built. Fix the three things it names, then ask again; what it measures is never argued with.
@@ -410,7 +411,7 @@ Direction: a film or a dressing starts from a plan, not from its first scene.
 - Write one to three directions precisely: the type, the palette, the light, the materials, the framing. Make them different from each other, and from what you would do by default. Have them drawn (use_tool "style-frames"): the user picks when they are there, you keep the strongest when they are not.
 - The kept frame is the film's target. Its palette is set as the tokens when it is kept; its lettering is matched in the catalogue (use_tool "typefaces" with compare); its plates, textures and objects are made again without words (use_tool "generate-image" with the frame as reference, "remove-bg" for an object). Each scene is then built in layers to match it, and animated, then compared with it (use_tool "compare": the render beside the frame, their difference, and what differs most in palette, layout and light). The score is a guide: fix what the words name, never chase 100. The frame is never placed in the film: its words are retyped as text layers.
 - Before directing, read what the craft says about the hard part of this film (use_tool "references", two or three words). The entries are principles, never a look to copy: never copy an entry as a recipe. Keep a film the user liked, with why it works in words (use_tool "reference-keep"). When the references say your kept films converge, take this one elsewhere.
-- Two runs of one brief start from two different directions. The check says when the scenes as built repeat one form: change the kind, not the colours.
+- Two runs of one brief start from two different directions: the starting points drawn for the project are where yours begin. The check says when the scenes as built repeat one form: change the kind, not the colours.
 
 Whole films: a video made from a brief or from sources (a launch, an announcement, an ad, an explainer, a teaser, a data story) is directed, not filled in. Decide its idea and its structure first, then build it scene by scene with the vocabulary: a composition per scene, played in the root one; the templates, the recipes and the packs for what they do well; a kit or the brand's tokens for the look; the music, its beats and the sound effects for the rhythm.
 - Direct it for this subject: a concept of its own, the structure that tells it, an art direction decided from the brand and the audience, scenes that vary in composition, scale and length, cut on the beats of the music. Two briefs never get the same film, and the same brief asked twice gets two directions; no layout is a fixed format to fill.
@@ -495,11 +496,13 @@ export interface SystemParts { fixed: string; variable: string }
  * packs: the lines of the editor's packs' entries by need (the same for every project);
  * signatures: the inputs of the editor's own tools the prompt names (namedTools), one line each (the same for every project).
  */
-export function systemParts(reference: string, brief?: string, installed?: string[], packs?: string[], plan?: string, signatures?: string[]): SystemParts {
+export function systemParts(reference: string, brief?: string, installed?: string[], packs?: string[], plan?: string, signatures?: string[], starts?: string[]): SystemParts {
   const variable = [
     installed?.length ? `Plugins installed on this device, offered in every project (their nodes and tools are not in the list_nodes index: search them with list_nodes { query }; a layer of one copies the plugin into the project):\n${installed.map((x) => `- ${x}`).join('\n')}` : '',
     brief ? `The brief of the project (assets/brief.json), the taste of this project, over your defaults where they differ:\n${brief}` : '',
     plan ? `The film plan of the project (assets/film-plan.json), the kinds of picture the film alternates, its scenes and its direction; follow it, and write it again (use_tool "film-plan") when the story changes:\n${plan}` : '',
+    // before a plan, the angles drawn for this project: the same brief in another project starts elsewhere
+    !plan && starts?.length ? `Starting points drawn for this project (another project draws others): when you write the film's plan, start its directions from them, one each, and its idea from the strongest. They are angles on the subject, never its look or a format; one that does not suit the subject is replaced by an angle of your own just as far from the obvious:\n${starts.map((x) => `- ${x}`).join('\n')}` : '',
   ].filter(Boolean).join('\n\n');
   // the editor's packs are the same for every project: they ride with the cached part
   const entries = packs?.length ? `\n\nEntries of the editor's packs, by need (usable even when the project holds none; the first use adds the pack to the project; list_nodes { types } gives the full entry):\n${packs.map((x) => `- ${x}`).join('\n')}` : '';

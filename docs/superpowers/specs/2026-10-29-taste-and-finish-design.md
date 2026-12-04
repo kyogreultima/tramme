@@ -103,7 +103,7 @@ Read from the reference, in terms that hold for any style:
 
 ## Constraints
 
-- Rendering stays a pure function of time. Everything made (a picture, a font, a model) is a file in the project with its record, as `generate-image` does today (`docs/generation-roadmap.md`); the project stays self-contained and reproducible.
+- Rendering stays a pure function of time. Everything made (a picture, a font, a model) is a file in the project with its record, as `generate-image` does today; the project stays self-contained and reproducible.
 - No typeface ships in the repo (the user's decision when `fonts/` was removed): fonts are fetched at a pinned version, like the kits already do from Fontsource, and copied into the project.
 - Rights: only what may be used, shown and changed: open font licences, CC0, pictures and clips made by a provider for the user. Real brands' logos and pictures of real people or products go through the user's yes.
 - No budget is fixed up front. Every lever that costs (style frames, variants, critique rounds, generated pictures) is a setting with a default, and runs are compared on cost and score (`node bench/usage.ts --compare`, the scoring grid of `bench/README.md`).

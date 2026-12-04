@@ -41,7 +41,11 @@ describe('running the scenes apart', () => {
     expect(items.filter((i) => i.usage).map((i) => i.usage!.scene)).toEqual(['Opening', 'Price', 'Proof']);
     expect(items.filter((i) => i.usage).every((i) => i.building)).toBe(true);
     expect(result.built).toEqual(['s1', 's2', 's3']);
+    // the board lists every scene before the first starts, and each scene says how it ended
+    expect(items[0].scenes).toEqual(['Opening', 'Price', 'Proof']);
+    expect(items.filter((i) => i.sceneEnd).map((i) => `${i.building}:${i.sceneEnd!.built}`)).toEqual(['Opening:true', 'Price:true', 'Proof:true']);
   });
+
 
   it('marks a scene that never called scene-done as failed, and goes on to the next', async () => {
     const { plan, doc } = film();
@@ -82,6 +86,29 @@ describe('running the scenes apart', () => {
     const { result } = await drain(runScenes(o));
     expect(result.failed).toEqual([{ id: 's1', why: 'overloaded' }]);
     expect(result.built).toEqual(['s2', 's3']);
+  });
+
+  it('stops at the account\'s limit: the scenes left stay to do, none is marked failed', async () => {
+    const { plan, doc } = film(4);
+    const h = harness(plan, doc);
+    const o = h.o();
+    const limit = "Claude Code returned an error result: You've hit your 5-hour limit · resets 1pm";
+    o.turn = async function* (_p, s) {
+      h.ran.push(s.id);
+      if (s.id === 's2') { yield { type: 'error', message: limit }; return; }
+      yield { type: 'usage', usage: NO_USAGE };
+      h.store.plan = setStatus(h.store.plan, s.id, 'built');
+    };
+    const { events, result } = await drain(runScenes(o));
+    // s3 and s4 never start: they would have failed one after the other
+    expect(h.ran).toEqual(['s1', 's2']);
+    expect(result.built).toEqual(['s1']);
+    expect(result.failed).toEqual([]);
+    expect(result.skipped.map((s) => s.id)).toEqual(['s2', 's3', 's4']);
+    expect(result.stopped).toBe(limit);
+    expect(h.store.plan.scenes.map((s) => s.status)).toEqual(['built', 'todo', 'todo', 'todo']);
+    const ends = events.flatMap((e) => (e.type === 'item' && e.item.sceneEnd ? [`${e.item.building}:${e.item.sceneEnd.built}`] : []));
+    expect(ends).toEqual(['Opening:true', 'Price:false']);
   });
 });
 

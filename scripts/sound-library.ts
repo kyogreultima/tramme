@@ -127,7 +127,10 @@ try {
     return { rate: out.rate, channels: out.channels.map((c) => { const b = Buffer.from(c, 'base64'); const i16 = new Int16Array(b.buffer, b.byteOffset, b.length / 2); return Float32Array.from(i16, (v) => v / 32767); }) };
   };
 
-  fs.rmSync(OUT, { recursive: true, force: true });
+  // the packs' folders made again; the recordings (scripts/sound-recordings.ts) and their entries kept
+  const catalogPath = path.join(OUT, 'catalog.json');
+  const recorded = fs.existsSync(catalogPath) ? (JSON.parse(fs.readFileSync(catalogPath, 'utf8')) as { sounds: SoundEntry[] }).sounds.filter((e) => e.file?.startsWith('recorded/')) : [];
+  for (const pack of PACKS) fs.rmSync(path.join(OUT, pack.name), { recursive: true, force: true });
   const entries: SoundEntry[] = [];
   let bytes = 0;
   for (const pack of PACKS) {
@@ -149,12 +152,15 @@ try {
   const count = new Map<string, number>();
   for (const e of entries) count.set(e.family!, (count.get(e.family!) ?? 0) + 1);
   for (const e of entries) if (count.get(e.family!) === 1) delete e.family;
-  fs.writeFileSync(path.join(OUT, 'catalog.json'), JSON.stringify({ version: 1, sounds: entries }, null, 1) + '\n');
+  fs.writeFileSync(catalogPath, JSON.stringify({ version: 1, sounds: [...entries, ...recorded] }, null, 1) + '\n');
   fs.writeFileSync(path.join(OUT, 'LICENSE.txt'), [
     'The sounds of this folder are by Kenney (www.kenney.nl), from the packs Impact Sounds, Interface Sounds, Digital Audio,',
     'UI Audio, Music Jingles and Sci-fi Sounds, released under Creative Commons Zero (CC0 1.0, public domain):',
     'http://creativecommons.org/publicdomain/zero/1.0/',
     'Free to use in personal, educational and commercial projects; crediting Kenney is welcome, not required.',
+    '',
+    // the recordings shipped beside the packs, as their list says
+    ...((JSON.parse(fs.readFileSync(path.join(OUT, 'recorded.json'), 'utf8')) as { licence: string[] }).licence),
     '',
   ].join(os.EOL));
   console.log(`${entries.length} sounds, ${(bytes / 1e6).toFixed(1)} MB -> ${path.relative(process.cwd(), OUT)}`);

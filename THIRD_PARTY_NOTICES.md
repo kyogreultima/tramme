@@ -76,12 +76,13 @@ No model is packed with the editor, the desktop app or the command line: each is
 | [Silero VAD](https://github.com/snakers4/silero-vad) (`onnx-community/silero-vad`) | MIT | Where someone speaks (the fillers tool) |
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) general x4 v3, in ONNX (`TheGuy444/Real-ESRGAN-ONNX`) | BSD-3-Clause | Enlarging a picture with fine texture (the upscale tool, a choice in the settings; the default is the built-in Lanczos) |
 | [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) | Apache-2.0 | The faces' skin (the skin tool) |
+| [PP-OCRv5](https://github.com/PaddlePaddle/PaddleOCR) mobile text detection and Latin recognition, in ONNX (`PaddlePaddle/PP-OCRv5_mobile_det_onnx`, `PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx`) | Apache-2.0 | Words drawn in a picture (the checks) |
 
 ## Fonts and media
 
-The editor bundles Geist and Geist Mono ([@fontsource-variable](https://fontsource.org), SIL Open Font License 1.1); it works offline. The example projects in `examples/` (drawings, thumbnails) are part of Tramme and under the same Apache 2.0 license.
+The editor bundles Geist and Geist Mono ([@fontsource-variable](https://fontsource.org), SIL Open Font License 1.1); it works offline. The extrude pack (`plugins/extrude/`) ships the glyph outlines of [Archivo Black](https://github.com/Omnibus-Type/ArchivoBlack), [DM Serif Display](https://github.com/googlefonts/dm-fonts) and [Bebas Neue](https://github.com/dharmatype/Bebas-Neue), extracted from their fonts, each under the SIL Open Font License 1.1, its licence beside its table. The example projects in `examples/` (drawings, thumbnails) are part of Tramme and under the same Apache 2.0 license.
 
-The sound library in `sounds/` (copied into the editor's build) holds recordings by [Kenney](https://www.kenney.nl) from the packs Impact Sounds, Interface Sounds, Digital Audio, UI Audio, Music Jingles and Sci-fi Sounds, released under [Creative Commons Zero (CC0 1.0)](http://creativecommons.org/publicdomain/zero/1.0/): public domain, free for any use, crediting welcome but not required (`sounds/LICENSE.txt`). The sounds written as code (`apps/editor/src/sound-presets.ts`) are part of Tramme.
+The sound library in `sounds/` (copied into the editor's build) holds recordings by [Kenney](https://www.kenney.nl) from the packs Impact Sounds, Interface Sounds, Digital Audio, UI Audio, Music Jingles and Sci-fi Sounds, released under [Creative Commons Zero (CC0 1.0)](http://creativecommons.org/publicdomain/zero/1.0/): public domain, free for any use, crediting welcome but not required (`sounds/LICENSE.txt`). Beside them, `sounds/recorded/` holds 27 recordings of [Freesound](https://freesound.org) (whooshes, risers, impacts and foley) that their authors released under the same CC0 licence; each one's author and page are in `sounds/recorded.json` and `sounds/catalog.json`. The sounds written as code (`apps/editor/src/sound-presets.ts`) are part of Tramme.
 
 
 ## Services

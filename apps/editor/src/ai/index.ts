@@ -8,14 +8,15 @@
 
 import { installed, offIn } from '../installed.ts';
 import { computed, signal } from '@preact/signals';
-import { addUsage, claudeModels, defaultClaudeModel, parseApiModels, setClaudeModels, type ClaudeModel, type Usage, CLI_DEFAULT, COMPANION_PORT, companionStart, EFFORTS, effortFor, effortLevels, ENGINE_MODELS, ENGINES, engineOf, LOCAL_URL, modelLabel, modelName, NO_USAGE, pickModel, PROVIDER_LABEL, providerOf, readableModel, REMOTE, setModelLabels, joinSystem, namedTools, queuedPrompt, setTranslator, slotOf, systemParts, userPrompt, withProject, type Effort, type Engine, type TurnContext, type ToolResult } from '@tramme/assistant';
+import { addUsage, claudeModels, defaultClaudeModel, parseApiModels, setClaudeModels, type ClaudeModel, type Usage, CLI_DEFAULT, COMPANION_PORT, companionStart, EFFORTS, effortFor, effortLevels, ENGINE_MODELS, ENGINES, engineOf, LOCAL_URL, modelLabel, modelName, NO_USAGE, pickModel, PROVIDER_LABEL, providerOf, readableModel, REMOTE, setModelLabels, joinSystem, namedTools, queuedPrompt, setTranslator, slotOf, startingPoints, systemParts, userPrompt, withProject, type Effort, type Engine, type TurnContext, type ToolResult } from '@tramme/assistant';
 import { CHAT, CHAT_INDEX, chatPath } from '@tramme/project';
 import type { TrammeDoc } from '@tramme/core';
 import reference from '../../../../docs/document.md';
 import { api, type AiEvent, type ChatItem, type KeyedProvider, type KeyStatus, type TurnUsage } from '../api.ts';
 import { propose, S, toast } from '../state.ts';
 import { companionModels, companionTurn, NO_ENGINES, pairCompanion, probeCompanion, stopCompanion, type CompanionState, type Engines } from './companion.ts';
-import { passes, pause, recallDetails, ServerSession, type Message } from './server.ts';
+import { passes } from './failures.ts';
+import { pause, recallDetails, ServerSession, type Message } from './server.ts';
 import { harvestNote, realNote, toolSignatures } from './answers.ts';
 import { realWanted } from '../stock.ts';
 import { ToolRunner } from './tools.ts';
@@ -593,7 +594,7 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
   // the inputs of the editor's own tools the prompt names: the same for every project, they ride in the cached part
   const signatures = toolSignatures(S.registry.peek(), namedTools(reference));
   // the system prompt is the part that is the same for every project and every turn; the project's part goes with the message, when it changed
-  const parts = systemParts(reference, brief, mine, packLines(packs), plan, signatures), system = { fixed: parts.fixed, variable: '' };
+  const parts = systemParts(reference, brief, mine, packLines(packs), plan, signatures, startingPoints(project.id)), system = { fixed: parts.fixed, variable: '' };
   const told = fresh || session.given !== parts.variable ? parts.variable : '';
   session.given = parts.variable;
   const prompt = withProject(p.queued ? queuedPrompt(p.queued.map((m) => ({ text: m.text, ctx: m.context })), notes) : userPrompt(p.text, p.context, notes), told);
@@ -662,7 +663,10 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
           signal,
         });
         if (!current()) return;
-        if (!signal.aborted) {
+        // stopped by a failure that waits for the user (the account's limit): no assembly of a film with scenes missing,
+        // the user is told what is left, built when they ask to go on
+        if (!signal.aborted && result.stopped) yield { type: 'item', item: { id: uid(), role: 'assistant', text: t('studio.scenesStopped', { n: result.skipped.filter((s) => s.why.startsWith('not built')).length }) } };
+        else if (!signal.aborted) {
           // the director assembles with the plan as the scenes left it, told only when it moved
           const after = systemParts(reference, briefNow, mine, packLines(packs), planText((await readPlan()) ?? planned), signatures).variable;
           if (!current()) return;

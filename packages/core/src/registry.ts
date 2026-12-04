@@ -302,7 +302,7 @@ export interface PluginMeta {
   licence?: string;
   author?: string;
   homepage?: string;
-  /** what an installed plugin may reach (docs/installed-plugins-roadmap.md, step 5); none when it says none */
+  /** what an installed plugin may reach, each asked at its first use (apps/editor/src/grants.ts); none when it says none */
   permissions?: PluginPermissions;
 }
 

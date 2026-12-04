@@ -9,8 +9,8 @@
 // their model cards (licence, size, input) and stay marked "not tried" in the
 // settings until they are.
 
-export type ModelTask = 'cutout-person' | 'cutout-any' | 'detection' | 'depth' | 'transcription' | 'vad' | 'face' | 'upscale' | 'interpolate' | 'sound-meaning';
-export const MODEL_TASKS: ModelTask[] = ['cutout-person', 'cutout-any', 'detection', 'depth', 'transcription', 'vad', 'face', 'upscale', 'interpolate', 'sound-meaning'];
+export type ModelTask = 'cutout-person' | 'cutout-any' | 'detection' | 'depth' | 'transcription' | 'vad' | 'face' | 'upscale' | 'interpolate' | 'sound-meaning' | 'text';
+export const MODEL_TASKS: ModelTask[] = ['cutout-person', 'cutout-any', 'detection', 'depth', 'transcription', 'vad', 'face', 'upscale', 'interpolate', 'sound-meaning', 'text'];
 
 /** a matte network read with onnxruntime: a square picture in, a matte out */
 export interface MatteAdapter {
@@ -54,6 +54,14 @@ export interface EsrganAdapter { kind: 'esrgan'; tile: number; pad: number; more
 /** a frame interpolation network read with onnxruntime: the two frames stacked (six planes) and a time between them in, the frame at that time out, any size */
 export interface RifeAdapter { kind: 'rife' }
 export interface ClapAdapter { kind: 'clap' }
+/**
+ * Words in a picture with onnxruntime, PaddleOCR's two networks: the detector
+ * (`source`: a picture in, BGR, its long side brought to `long`; a map of
+ * where text is out, read with its post-processing thresholds), then the
+ * recognizer (`rec`: each line found, 48 px high, in; the characters of
+ * `dict`, its inference.yml, out) that keeps only what reads as words.
+ */
+export interface TextAdapter { kind: 'text'; long: number; mean: [number, number, number]; std: [number, number, number]; thresh: number; box: number; unclip: number; rec: string; dict: string }
 
 export interface ModelEntry {
   id: string;
@@ -71,11 +79,11 @@ export interface ModelEntry {
   commercial: boolean | null;
   /** tried with the tool in this version (what to know before choosing the others: the settings' notes) */
   checked: boolean;
-  adapter: MatteAdapter | PipelineAdapter | VadAdapter | MediaPipeAdapter | EngineAdapter | EsrganAdapter | RifeAdapter | ClapAdapter;
+  adapter: MatteAdapter | PipelineAdapter | VadAdapter | MediaPipeAdapter | EngineAdapter | EsrganAdapter | RifeAdapter | ClapAdapter | TextAdapter;
 }
 
 /** the files a model keeps in the cache: its source, and the others of a model in several files; none for the built-in engine */
-export const filesOf = (m: ModelEntry): string[] => (m.adapter.kind === 'engine' || m.adapter.kind === 'clap' ? [] : [m.source, ...(m.adapter.kind === 'esrgan' ? m.adapter.more : [])]);
+export const filesOf = (m: ModelEntry): string[] => (m.adapter.kind === 'engine' || m.adapter.kind === 'clap' ? [] : [m.source, ...(m.adapter.kind === 'esrgan' ? m.adapter.more : m.adapter.kind === 'text' ? [m.adapter.rec, m.adapter.dict] : [])]);
 
 const U2NET: MatteAdapter = { kind: 'matte', side: 320, mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225], byMax: true, output: 'prob' };
 const ISNET: MatteAdapter = { kind: 'matte', side: 1024, mean: [0.5, 0.5, 0.5], std: [1, 1, 1], byMax: false, output: 'range' };
@@ -150,6 +158,18 @@ export const MODELS: ModelEntry[] = [
   // the frames between two frames: the core's block-matching motion by default (nothing to download), RIFE for hard motion
   { id: 'block-motion', task: 'interpolate', name: 'Block matching (built in)', source: '', revision: 'builtin', mb: 0, licence: '', commercial: true, checked: true, adapter: { kind: 'engine' } },
   { id: 'clap-htsat-unfused', task: 'sound-meaning', name: 'CLAP sound meaning', source: 'Xenova/clap-htsat-unfused', revision: 'c28f2883575e590e04d3146ff0713c2448d691ba', mb: 200, licence: 'Apache-2.0', commercial: true, checked: false, adapter: { kind: 'clap' } },
+  // the words drawn in a picture (the checks: words in a picture cannot be translated): PaddleOCR's mobile detector, and its recognizer
+  // of the Latin alphabets (English, French and the other Latin languages); the settings of their inference.yml
+  {
+    id: 'pp-ocrv5-mobile-latin', task: 'text', name: 'PP-OCRv5 mobile (Latin alphabets)', revision: 'e6f4fa85f00e168c862bc462aebca69eef9b3d3d',
+    source: hub('PaddlePaddle/PP-OCRv5_mobile_det_onnx', 'e6f4fa85f00e168c862bc462aebca69eef9b3d3d', 'inference.onnx'),
+    mb: 12.9, licence: 'Apache-2.0', commercial: true, checked: true,
+    adapter: {
+      kind: 'text', long: 960, mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225], thresh: 0.3, box: 0.6, unclip: 1.5,
+      rec: hub('PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx', '89d3a50e2c27e2e7cceeab0e944c25c807d5db4f', 'inference.onnx'),
+      dict: hub('PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx', '89d3a50e2c27e2e7cceeab0e944c25c807d5db4f', 'inference.yml'),
+    },
+  },
   {
     // RIFE (hzwer's Practical-RIFE weights, MIT, its README says) in FuryTMP's ONNX export, its time between the frames made an input; MIT.
     // Another export (t9749/rife-4.25-lite-onnx) returned a frame given twice moved 2 px: measure a new one the same way before offering it

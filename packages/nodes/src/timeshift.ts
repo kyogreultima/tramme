@@ -1,4 +1,4 @@
-// The cut per pixel (docs/components-roadmap.md, step 6): a composition read
+// The cut per pixel: a composition read
 // at a time that changes across the frame, t + d(uv). Slit-scan when the
 // delay runs along one side (a line of the picture is a moment), a time
 // ripple from the centre, a liquid time with noise. The node keeps a ring of

@@ -20,6 +20,8 @@ import { sceneSyncOps } from '../scene-tools.ts';
 import { followTrackOps, tracksOf } from '../masks.ts';
 import { pickColor } from '../dropper.ts';
 import { SceneCode, sceneFolder } from './SceneCode.tsx';
+import { TimeVolumeView, type VolumeRows } from './TimeVolume.tsx';
+import { distributionVolume, modifierVolume } from '../field-volume.ts';
 import { ColorField, NumberField, openMenu, Popover, Select, Seg, TextInput, Toggle, type MenuItem } from './controls.tsx';
 import { Icon, kindColor, kindIcon } from './icons.tsx';
 import { mediaOf, transcribe, TranscribeButton } from './Transcribe.tsx';
@@ -170,7 +172,7 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
           {error ? <div class="prop-note err">{error}</div> : <div class="prop-note">= {pendingValue ? '…' : short(value)}</div>}
         </div>
       )}
-      {modsOf(raw) && <ModStack ctx={ctx} path={path} raw={raw} label={label} />}
+      {modsOf(raw) && <ModStack ctx={ctx} path={path} raw={raw} label={label} address={address} />}
       {error && editable && <div class="prop-extra"><div class="prop-note err">{error}</div></div>}
       {!error && !pendingValue && <PropCheck ctx={ctx} path={path} value={value} />}
     </div>
@@ -225,6 +227,11 @@ function InstanceSection({ ctx, id }: { ctx: Ctx; id: string }) {
       {!d && <button class="icon-btn sm" title={t('inspector.detach')} onClick={detach}><Icon name="split" /></button>}
     </>}>
       {d && <div class="prop-note">{t('inspector.distribution', { n: d.count ?? '…', layout: d.layout.type })}{d.time ? ` · ${t('inspector.withTimeField')}` : ''}</div>}
+      {d?.time && (
+        <Volume read={() => distributionVolume(ctx.ev, ctx.doc, ctx.compId, id)} deps={[ctx.ev, id]} now={ctx.t}
+          angle={d.time.mode === 'angle' ? d.time.angle ?? 0 : undefined}
+          onAngle={(v, live) => { const ops = [{ op: 'add' as const, path: `${lp}/distribute/time/angle`, value: v }]; if (live) draft(ops); else commit(t('inspector.fieldDirection'), ops); }} />
+      )}
       {params.map(([name, p]) => (
         <PropRow key={name} ctx={ctx} label={p.label || name} def={paramDef(p)} path={`${lp}/params/${name}`} address={`${id}.params.${name}`} />
       ))}
@@ -355,8 +362,20 @@ const MOD_LABEL: Record<string, string> = {
   rank: m('inspector.fieldRank'), angle: m('inspector.fieldAngle'), distance: m('inspector.fieldDistance'), noise: m('inspector.fieldNoise'),
 };
 
+/** a time field's volume, opened on demand: it reads the property of every element at many instants */
+function Volume({ read, deps, now, angle, onAngle }: { read: () => VolumeRows | null; deps: unknown[]; now: number; angle?: number; onAngle: (deg: number, live: boolean) => void }) {
+  const [open, setOpen] = useState(false);
+  const data = useMemo(() => (open ? read() : null), [open, ...deps]);
+  return (
+    <div class="mod-volume">
+      <button class="btn xs ghost" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name={open ? 'chevronDown' : 'chevron'} size={12} />{t('inspector.volume')}</button>
+      {open && (data ? <TimeVolumeView data={data} now={now} angle={angle} onAngle={angle !== undefined ? onAngle : undefined} /> : <div class="prop-note">{t('inspector.volumeNone')}</div>)}
+    </div>
+  );
+}
+
 /** the modifier stack of a property: one block per modifier with its parameters */
-function ModStack({ ctx, path, raw, label }: { ctx: Ctx; path: string; raw: Prop | undefined; label: string }) {
+function ModStack({ ctx, path, raw, label, address }: { ctx: Ctx; path: string; raw: Prop | undefined; label: string; address: string }) {
   const reg = S.registry.value;
   const mods = modsOf(raw)!;
   const setParam = (i: number, k: string, v: unknown, what: string, live = false) => {
@@ -398,6 +417,11 @@ function ModStack({ ctx, path, raw, label }: { ctx: Ctx; path: string; raw: Prop
                       onDraft={(v) => setParam(i, k, v, '', true)} onCommit={(v) => setParam(i, k, v, `${title} : ${tr(d.label) || k}`)} onCancel={cancelDraft} />}
               </div>
             ))}
+            {m.type === 'timeField' && (
+              <Volume read={() => modifierVolume(ctx.ev, ctx.doc, ctx.compId, address, params as never)} deps={[ctx.ev, address, JSON.stringify(params)]} now={ctx.t}
+                angle={params.mode === 'angle' ? Number(params.angle) || 0 : undefined}
+                onAngle={(v, live) => setParam(i, 'angle', v, `${title} : ${t('inspector.fieldDirection')}`, live)} />
+            )}
           </div>
         );
       })}

@@ -6,16 +6,17 @@
 // user from the / menu. Plugins add their own (`checks` export).
 
 import { instanceTime, type Instance, type Placement } from './components.ts';
-import { Evaluator, nestedTime, type EvaluatedLayer, type NestedTiming } from './evaluate.ts';
+import { Evaluator, nestedTime, type EvaluatedCamera, type EvaluatedLayer, type NestedTiming } from './evaluate.ts';
 import { asKeyframed, modsOf, propKind } from './props.ts';
 import { animatedSlots, motionFigures, motionStretches, pathDeviation, sampleAddress, spanOf } from './motion.ts';
 import { layerMatrix, matMul, overlapArea, type Mat2D } from './math.ts';
 import { DEFAULT_PERSPECTIVE, isTilted, quadBounds, tiltQuad } from './perspective.ts';
-import { mediaTime, pictureRect } from './track.ts';
+import { mediaTime } from './track.ts';
 import type { Host, NodeType, Rect, Registry } from './registry.ts';
 import { compositionOf, s2 } from './check-report.ts';
 import { sequenceCheck } from './montage-checks.ts';
 import { speakerIn, TALKING_CHECKS } from './talking-checks.ts';
+import { PICTURE_CHECKS, pictureOf } from './picture-checks.ts';
 import type { Composition, Layer, TrammeDoc, Vec2 } from './types.ts';
 
 export interface QualityIssue {
@@ -46,6 +47,8 @@ export interface PlacedLayer {
   /** text layers: their text and the height of their type on screen (px) */
   text?: string;
   textSize?: number;
+  /** a nested composition with a background: its frame in composition pixels, a plate that hides what is under it */
+  plate?: Rect;
 }
 
 export interface Sample { t: number; layers: PlacedLayer[] }
@@ -124,10 +127,18 @@ function estimateText(p: Record<string, unknown>): Rect {
  * draws their frame, named after it: `scene-01/headline`), so the checks and
  * the cues see what is drawn.
  */
-function place(ev: Evaluator, comp: Composition, t: number, layers: EvaluatedLayer[], parent: Mat2D, alpha: number, out: PlacedLayer[], perspective: number, prefix = '', depth = 0) {
+function place(ev: Evaluator, comp: Composition, t: number, layers: EvaluatedLayer[], parent: Mat2D, alpha: number, out: PlacedLayer[], perspective: number, prefix = '', depth = 0, camera: EvaluatedCamera | null = null) {
   const doc = ev.doc;
   for (const L of layers) {
-    const m = matMul(parent, layerMatrix(L.transform)), opacity = alpha * L.transform.opacity;
+    // the composition's camera, as the renderer draws its root layers: scaled by zoom · p / (p + depth) about the frame's centre, moved by the pan; none at or behind the eye
+    let seen = parent;
+    if (camera) {
+      const d = L.transform.depth ?? 0;
+      if (camera.perspective + d <= 1) continue;
+      const s = (camera.zoom * camera.perspective) / (camera.perspective + d), W = comp.width, H = comp.height;
+      seen = matMul(parent, [s, 0, 0, s, W / 2 - (W / 2 + camera.pan[0]) * s, H / 2 - (H / 2 + camera.pan[1]) * s]);
+    }
+    const m = matMul(seen, layerMatrix(L.transform)), opacity = alpha * L.transform.opacity;
     let r: Rect | null = null;
     try { r = L.node.bounds?.(L.props, measureHost(doc, comp, t, L.id)) ?? null; } catch { r = null; }
     const text = isTextLayer(L);
@@ -136,14 +147,16 @@ function place(ev: Evaluator, comp: Composition, t: number, layers: EvaluatedLay
     let box = r ? boxOf(m, r) : null, textSize = text ? Math.abs(Number(L.props.size) || 0) * Math.hypot(m[2], m[3]) : undefined;
     // a layer turned around x or y is read through its projected quad: its box, and its type as high as the quad's left edge
     if (r && isTilted(L.transform)) {
-      const q = tiltQuad(r, L.transform, parent, perspective);
+      const q = tiltQuad(r, L.transform, seen, perspective);
       box = q ? quadBounds(q) : null;
       if (q && textSize !== undefined && r.h > 0) textSize = Math.abs(Number(L.props.size) || 0) * (Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]) / r.h);
     }
-    out.push({ id: prefix + L.id, layer: L.layer, node: L.node, props: L.props, opacity, box, ...(text ? { text: String(L.props.text ?? ''), textSize } : {}) });
-    place(ev, comp, t, L.children, m, opacity, out, perspective, prefix, depth);
     // a nested composition, its frame centred on the layer's origin
     const inner = L.node.type === 'comp' && typeof L.props.comp === 'string' && depth < 8 ? doc.compositions[L.props.comp] : undefined;
+    // its background paints its whole frame: a plate over what is under it
+    const plate = inner && inner.background && inner.background !== 'transparent' ? boxOf(m, { x: -inner.width / 2, y: -inner.height / 2, w: inner.width, h: inner.height }) : undefined;
+    out.push({ id: prefix + L.id, layer: L.layer, node: L.node, props: L.props, opacity, box, ...(text ? { text: String(L.props.text ?? ''), textSize } : {}), ...(plate ? { plate } : {}) });
+    place(ev, comp, t, L.children, m, opacity, out, perspective, prefix, depth);
     if (inner) {
       const lt = nestedTime(L.props as unknown as NestedTiming, t, L.layer.in ?? 0, inner.duration);
       if (lt >= 0 && lt < inner.duration) {
@@ -153,7 +166,8 @@ function place(ev: Evaluator, comp: Composition, t: number, layers: EvaluatedLay
           const a = (one.rotation * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
           const at = matMul(m, [c, s, -s, c, one.at[0], one.at[1]]);
           const lti = instanceTime(lt, one, inner.duration);
-          place(ev, inner, lti, ev.frame(lti, L.props.comp as string, one.instance).layers, matMul(at, [1, 0, 0, 1, -inner.width / 2, -inner.height / 2]), opacity, out, perspective, `${prefix}${L.id}${many ? `#${k}` : ''}/`, depth + 1);
+          const fi = ev.frame(lti, L.props.comp as string, one.instance);
+          place(ev, inner, lti, fi.layers, matMul(at, [1, 0, 0, 1, -inner.width / 2, -inner.height / 2]), opacity, out, fi.camera?.perspective ?? perspective, `${prefix}${L.id}${many ? `#${k}` : ''}/`, depth + 1, fi.camera);
         }
       }
     }
@@ -163,7 +177,7 @@ function place(ev: Evaluator, comp: Composition, t: number, layers: EvaluatedLay
 /** the composition at one instant, its layers placed */
 export function sampleAt(evaluator: Evaluator, compId: string, t: number): Sample {
   const comp = evaluator.comp(compId), f = evaluator.frame(t, compId), layers: PlacedLayer[] = [];
-  place(evaluator, comp, t, f.layers, [1, 0, 0, 1, 0, 0], 1, layers, f.camera?.perspective ?? DEFAULT_PERSPECTIVE);
+  place(evaluator, comp, t, f.layers, [1, 0, 0, 1, 0, 0], 1, layers, f.camera?.perspective ?? DEFAULT_PERSPECTIVE, '', 0, f.camera);
   return { t: +t.toFixed(4), layers };
 }
 
@@ -305,11 +319,19 @@ export const isSubjects = (x: unknown): x is Subjects => !!x && typeof x === 'ob
 /** the time in its file a media layer shows at composition time t: the video node's clock (a picture: 0) */
 const fileTime = (p: PlacedLayer, t: number): number => (p.node.type === 'video' ? mediaTime(p.props, t, p.layer.in ?? 0) : 0);
 
-/** the picture of a media layer in its frame, as the node draws it (cover crops around its focus, contain fits, fill stretches) */
-const pictureOf = (p: PlacedLayer, f: Rect, picW: number, picH: number): Rect =>
-  pictureRect(String(p.props.fit ?? 'cover'), f.w, f.h, picW, picH, Array.isArray(p.props.focus) ? p.props.focus as number[] : undefined);
 
 /** the people of a media layer at one instant, in composition space: their box and their head (the top quarter) */
+/**
+ * Where the head sits in a person's box, from its height (the box's width moves
+ * with the arms: a speaker gesturing fills the frame's width, not their head):
+ * the top 45 % of a shot from the waist or closer, the top 15 % of a whole body
+ * (a box more than twice as tall as wide), as wide as it is high, centred.
+ */
+export function headOf(box: Rect): Rect {
+  const h = box.h * (box.h > 2 * box.w ? 0.15 : 0.45), w = Math.min(box.w, h * 0.85);
+  return { x: box.x + (box.w - w) / 2, y: box.y, w, h };
+}
+
 export function subjectsOn(p: PlacedLayer, t: number, data: (id: string) => unknown): { box: Rect; head: Rect }[] {
   if ((p.node.type !== 'video' && p.node.type !== 'image') || !p.box) return [];
   const asset = String(p.props[p.node.type] ?? ''), s = data(`subjects-${asset}`.slice(0, 64));
@@ -321,7 +343,7 @@ export function subjectsOn(p: PlacedLayer, t: number, data: (id: string) => unkn
   const sx = r.w, sy = r.h, ox = f.x + f.w / 2 + r.x, oy = f.y + f.h / 2 + r.y;
   return frame.boxes.filter((b) => b.label === 'person').map((b) => {
     const box = { x: ox + b.x * sx, y: oy + b.y * sy, w: b.w * sx, h: b.h * sy };
-    return { box, head: { x: box.x + box.w * 0.15, y: box.y, w: box.w * 0.7, h: Math.min(box.h, box.w * 1.1) * 0.9 } };
+    return { box, head: headOf(box) };
   });
 }
 
@@ -496,11 +518,46 @@ const textContrast: CheckType = {
 
 /** a stretch of this many seconds (or more) with only the speaker on screen is worth a note, twice as much a warning */
 const BARE_NOTE = 12, BARE_WARNING = 20;
+/** the speaker hidden under the dressing this long (s) is worth a note, then a warning; seen less than this share of the video, a warning */
+const HIDDEN_NOTE = 15, HIDDEN_WARNING = 25, SEEN_LEAST = 0.4;
+
+/** whether someone is filmed in a layer's picture at t: what the subjects analysis of its file found there, yes when the file has none (an edited video cuts to its own inserts, where the speaker is not) */
+function personFilmed(p: PlacedLayer, t: number, data: (id: string) => unknown): boolean {
+  const asset = String(p.props[p.node.type] ?? '');
+  return !isSubjects(data(`subjects-${asset}`.slice(0, 64))) || subjectsOn(p, t, data).length > 0;
+}
+
+/** whether a part of the frame is hidden by what is drawn over layer i (before layer `until`): most of it under one opaque picture, plate or video, texts and passes left out */
+function coveredAbove(s: Sample, i: number, r: Rect, until = s.layers.length, skip: (q: PlacedLayer) => boolean = () => false): boolean {
+  const size = r.w * r.h;
+  if (size <= 0) return true;
+  return s.layers.slice(i + 1, until).some((q) => {
+    if (q.opacity <= 0.8 || skip(q) || (q.layer.blend && q.layer.blend !== 'normal')) return false;
+    // a nested composition with a background, or one opaque picture, plate or video
+    const over = q.plate ?? (q.box && !q.node.container && q.node.composes !== 'adjust' && q.textSize === undefined && !['audio', 'captions', 'comp', 'shader', 'text'].includes(q.node.type) ? q.box : null);
+    return !!over && overlapArea(r, over) >= 0.7 * size;
+  });
+}
+
+/**
+ * The speaker in a sample: seen (on screen, its picture not covered by an opaque
+ * layer drawn over it: most of it under one picture, plate or video), hidden
+ * (off screen, or covered), or away (the footage itself shows no one there: an
+ * edited video at one of its own inserts, which the dressing did not decide).
+ */
+function speakerState(s: Sample, speaker: NonNullable<ReturnType<typeof speakerIn>>, comp: Composition, data: (id: string) => unknown): 'seen' | 'hidden' | 'away' {
+  const i = s.layers.findIndex((p) => speaker.is(p) && p.opacity > 0.3 && !!p.box);
+  if (i < 0) return 'hidden';
+  if (!personFilmed(s.layers[i], s.t, data)) return 'away';
+  const b = s.layers[i].box!, x = Math.max(0, b.x), y = Math.max(0, b.y);
+  const seen = { x, y, w: Math.min(comp.width, b.x + b.w) - x, h: Math.min(comp.height, b.y + b.h) - y };
+  return coveredAbove(s, i, seen, s.layers.length, speaker.is) ? 'hidden' : 'seen';
+}
 
 const coverage: CheckType = {
-  name: 'coverage', title: 'Coverage', description: 'a stretch of a talking video with nothing on screen but the speaker',
-  texts: ['Only the speaker is on screen from {from} s to {to} s ({len} s)'],
-  run({ comp, samples, doc }) {
+  name: 'coverage', title: 'Coverage', description: 'a talking video with nothing on screen but the speaker for a long stretch, or the speaker hidden under the inserts too long',
+  texts: ['Only the speaker is on screen from {from} s to {to} s ({len} s)', 'The speaker is hidden from {from} s to {to} s ({len} s)', 'The speaker is seen {share} % of the video'],
+  run({ comp, samples, doc, data }) {
     // the speaker: the media that fills the frame in most of the samples, however it was cut
     const speaker = speakerIn(samples, doc, comp);
     if (!speaker) return [];
@@ -517,11 +574,36 @@ const coverage: CheckType = {
     };
     for (const s of samples) {
       // bare: the speaker is there and nothing else is (a screen without the speaker is no stretch of the speaker)
-      const bare = s.layers.some((p) => speaker.is(p) && p.opacity > 0.3) && !s.layers.some(speaker.dresses);
+      const bare = s.layers.some((p) => speaker.is(p) && p.opacity > 0.3 && personFilmed(p, s.t, data)) && !s.layers.some(speaker.dresses);
       if (bare && from < 0) from = s.t;
       else if (!bare && from >= 0) { close(s.t); from = -1; }
     }
     if (from >= 0) close(comp.duration);
+    // the other way: the speaker under the dressing so long the video stops being theirs
+    const states = samples.map((s) => speakerState(s, speaker, comp, data));
+    let gone = -1;
+    const hidden = (to: number) => {
+      const len = s2(to - gone);
+      if (len < HIDDEN_NOTE) return;
+      out.push({
+        check: 'coverage', severity: len >= HIDDEN_WARNING ? 'warning' : 'info', t: s2(gone), rank: len / 10,
+        message: `The speaker is hidden from ${s2(gone)} s to ${s2(to)} s (${len} s): come back to the face between inserts, as an editor does every few seconds.`,
+        say: { text: 'The speaker is hidden from {from} s to {to} s ({len} s)', params: { from: s2(gone), to: s2(to), len } },
+      });
+    };
+    states.forEach((v, k) => {
+      if (v === 'hidden' && gone < 0) gone = samples[k].t;
+      else if (v !== 'hidden' && gone >= 0) { hidden(samples[k].t); gone = -1; }
+    });
+    if (gone >= 0) hidden(comp.duration);
+    // the share of the time the dressing decides (the footage's own cut-aways left out)
+    const seen = states.filter((v) => v === 'seen').length, decided = states.filter((v) => v !== 'away').length;
+    const share = seen / (decided || 1);
+    if (decided && share < SEEN_LEAST) out.push({
+      check: 'coverage', severity: 'warning', t: 0, rank: SEEN_LEAST / Math.max(0.05, share),
+      message: `The speaker is seen ${Math.round(share * 100)} % of the video: the inserts cover the face most of the time. A talking video lives on the face: keep it on screen at least ${SEEN_LEAST * 100} % of the time, the inserts on the moments that need them.`,
+      say: { text: 'The speaker is seen {share} % of the video', params: { share: Math.round(share * 100) } },
+    });
     return out;
   },
 };
@@ -532,13 +614,14 @@ const overSubject: CheckType = {
   run({ samples, data }) {
     const out = new Map<string, QualityIssue>();
     for (const s of samples) {
-      const people = s.layers.flatMap((p) => subjectsOn(p, s.t, data));
+      // each person with the rank of the picture it is in: a plate drawn over that picture, under the text, hides them from it
+      const people = s.layers.flatMap((p, i) => subjectsOn(p, s.t, data).map((x) => ({ ...x, i })));
       if (!people.length) continue;
-      for (const p of s.layers) {
+      for (const [m, p] of s.layers.entries()) {
         if (!p.box || p.textSize === undefined || p.opacity < 0.5 || !p.text?.trim() || out.has(p.id)) continue;
-        const area = p.box.w * p.box.h;
-        const face = people.find((x) => overlapArea(p.box!, x.head) > 0.12 * Math.min(area, x.head.w * x.head.h));
-        const body = !face && people.find((x) => overlapArea(p.box!, x.box) > 0.35 * area);
+        const area = p.box.w * p.box.h, shown = people.filter((x) => x.i < m && !coveredAbove(s, x.i, x.head, m));
+        const face = shown.find((x) => overlapArea(p.box!, x.head) > 0.12 * Math.min(area, x.head.w * x.head.h));
+        const body = !face && shown.find((x) => overlapArea(p.box!, x.box) > 0.35 * area);
         if (!face && !body) continue;
         out.set(p.id, {
           check: 'text-over-subject', severity: face ? 'warning' : 'info', t: s.t, layers: [p.id],
@@ -881,7 +964,7 @@ const repeated: CheckType = {
   },
 };
 
-export const BUILTIN_CHECKS: CheckType[] = [textSize, textTime, safeZone, overlap, crossing, overSubject, overDetail, textContrast, coverage, crowd, stillness, linearTravel, springSettle, twinMotion, abruptEntrance, straightTravel, uniformStagger, repeated, sequenceCheck, ...TALKING_CHECKS];
+export const BUILTIN_CHECKS: CheckType[] = [textSize, textTime, safeZone, overlap, crossing, overSubject, overDetail, textContrast, coverage, crowd, stillness, linearTravel, springSettle, twinMotion, abruptEntrance, straightTravel, uniformStagger, repeated, sequenceCheck, ...TALKING_CHECKS, ...PICTURE_CHECKS];
 
 /** every check of the registry on one composition, the failures of a check reported as issues */
 export async function runChecks(doc: TrammeDoc, registry: Registry, compId = doc.root, { step = 0.25, only, data = () => undefined, allowExpressions }: { step?: number; only?: string[]; data?: (assetId: string) => unknown; allowExpressions?: boolean } = {}): Promise<QualityIssue[]> {

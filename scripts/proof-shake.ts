@@ -1,4 +1,4 @@
-// How much a clip shakes, for the stabilisation proof (docs/proofs-roadmap.md):
+// How much a clip shakes, for the stabilisation proof (apps/site/proofs/README.md):
 //   node scripts/proof-shake.ts <video> [--seconds 8] [--start 0]
 // The clip decoded small (320 px wide, grey), the picture's shift from each
 // frame to the next found by block matching over its middle, the shifts
