@@ -10,7 +10,7 @@ describe('an HDR export on the command line', () => {
     expect(after(args, '-color_primaries')).toBe('bt2020');
     expect(after(args, '-color_trc')).toBe('smpte2084');
     expect(after(args, '-colorspace')).toBe('bt2020nc');
-    expect(after(args, '-vf')).toBe('scale=out_color_matrix=bt2020nc:out_range=tv');
+    expect(after(args, '-vf')).toBe('scale=out_color_matrix=bt2020:out_range=tv');
     const x265 = after(args, '-x265-params');
     expect(x265).toContain('hdr10=1');
     expect(x265).toContain('master-display=');

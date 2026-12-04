@@ -84,7 +84,8 @@ export function encoderArgs({ format, W, H, fps, frames, out, audio, crf, startN
   const withAudio = !!audio && (format === 'mp4' || format === 'mov' || format === 'webm');
   if (withAudio) args.push('-i', audio, '-map', '0:v', '-map', '1:a');
   else if (format !== 'gif') args.push('-map', '0:v');
-  const toTv = ['-vf', `scale=out_color_matrix=${hdr ? 'bt2020nc' : 'bt709'}:out_range=tv`];
+  // swscale names the BT.2020 non-constant-luminance matrix bt2020 (bt2020nc is unknown before ffmpeg 7)
+  const toTv = ['-vf', `scale=out_color_matrix=${hdr ? 'bt2020' : 'bt709'}:out_range=tv`];
   switch (format) {
     case 'mp4':
       // 10 bits: H.265 Main 10, tagged hvc1 (QuickTime, Safari)
@@ -122,15 +123,20 @@ export class EncoderError extends Error {}
 export function encoder(job: EncoderJob) {
   const args = encoderArgs(job);
   fs.mkdirSync(job.format === 'png' ? job.out : path.dirname(job.out), { recursive: true });
-  const ff = spawn(FFMPEG, args, { stdio: ['pipe', 'inherit', 'inherit'] });
+  const ff = spawn(FFMPEG, args, { stdio: ['pipe', 'inherit', 'pipe'] });
+  // ffmpeg's last words, still shown as it says them: a failure names its cause, not the broken pipe it leaves behind
+  let said = '';
+  ff.stderr.on('data', (chunk: Buffer) => { process.stderr.write(chunk); said = (said + chunk.toString()).slice(-2000); });
   let failure: EncoderError | undefined;
   let closed = false;
   const remember = (message: string) => failure ??= new EncoderError(`ffmpeg failed (${message})`);
+  const cause = (fallback: string) => said.trim().split(/\r?\n/).filter(Boolean).join('; ') || fallback;
   ff.on('error', (e) => remember(e.message));
-  ff.stdin.on('error', (e) => remember(e.message));
+  // a write into an ffmpeg that has quit: its exit says why
+  ff.stdin.on('error', () => {});
   const done = new Promise<void>((resolve) => ff.once('close', (code) => {
     closed = true;
-    if (code !== 0) remember(`code ${code}`);
+    if (code !== 0) remember(cause(`code ${code}`));
     resolve();
   }));
   return {
@@ -138,7 +144,10 @@ export function encoder(job: EncoderJob) {
     write: (buf: Buffer) => new Promise<void>((resolve, reject) => {
       if (failure) { reject(failure); return; }
       if (closed) { reject(remember('closed before all frames arrived')); return; }
-      ff.stdin.write(buf, (e) => { if (e) reject(remember(e.message)); else resolve(); });
+      ff.stdin.write(buf, (e) => {
+        if (!e) { resolve(); return; }
+        void done.then(() => reject(remember(cause(e.message))));
+      });
     }),
     async end() {
       ff.stdin.end();
