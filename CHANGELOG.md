@@ -8,6 +8,8 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-04
+
 ### Added
 
 - The same brief asked in two projects gives two films: each project draws three starting points from a pool of angles on a subject (one object followed, the figures made physical, seen from above, a day of the person it serves…), and the assistant starts its directions from them, replacing one that does not suit the subject.
@@ -36,6 +38,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - When the assistant's account reaches its limit while it builds a film scene by scene, it stops there and says how many scenes are left, instead of failing each one and assembling a film with holes; asked to go on later, it builds them.
 - Importing or opening a project that carries code no longer fails on a busy computer: its sandbox gets 30 seconds to start and each plugin 30 seconds to load.
 - An installed plugin asks for each thing it reaches the first time it uses it, saying what will happen: sending to an address, using your account with a provider (which may cost money), writing a place in the project. A yes is kept for that plugin and that one thing. Settings, Plugins, lists them under each plugin, to take one back or give it in advance. Plugins installed before ask at their first use too.
+- An export the encoder refuses says the encoder's own reason.
 
 ## [0.37.0] - 2026-11-25
 
@@ -1180,7 +1183,8 @@ First public release.
 
 - Cloudflare Worker serving the editor and the API, projects stored in R2, access protected by Cloudflare Access.
 
-[Unreleased]: ../../compare/v0.37.0...HEAD
+[Unreleased]: ../../compare/v0.38.0...HEAD
+[0.38.0]: ../../compare/v0.37.0...v0.38.0
 [0.37.0]: ../../compare/v0.36.1...v0.37.0
 [0.36.1]: ../../compare/v0.36.0...v0.36.1
 [0.36.0]: ../../compare/v0.35.1...v0.36.0
