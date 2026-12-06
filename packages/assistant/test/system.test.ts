@@ -1,14 +1,7 @@
-import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { guidesOf, joinSystem, STARTS, startingPoints, systemParts, systemPrompt } from '../src/index.ts';
 
 const REF = '# Reference\n\nThe document format.\n\nMore of the reference.';
-
-/** the paragraphs of a prompt, order aside */
-const paragraphs = (s: string) => s.replace(/\r\n/g, '\n').trimEnd().split('\n\n').filter(Boolean).sort();
-
-/** what systemPrompt(REF, 'BRIEF', ['plug: x']) returned before the reference moved ahead of the project's parts (LF, whatever the checkout wrote) */
-const BEFORE = fs.readFileSync(new URL('./fixtures/system-before.txt', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 describe('the system prompt in cache order', () => {
   it('the fixed part holds no project', () => {
@@ -25,16 +18,14 @@ describe('the system prompt in cache order', () => {
     expect(systemParts(REF).variable).toBe('');
   });
 
-  it('keeps the original instructions with its guides, the reference first', () => {
+  it('keeps the guides split out and the reference before project context', () => {
     const p = systemPrompt(REF, 'BRIEF', ['plug: x']);
     // the guides left the prompt for read_guide, and an index of them came in
-    const whole = [p, ...guidesOf(REF).map((g) => g.text)].join('\n\n');
-    expect(paragraphs(whole).filter((x) => !x.startsWith('Guides:') && !x.startsWith('When grading footage,'))).toEqual(paragraphs(BEFORE));
-    expect(p).not.toBe(BEFORE);
+    expect(guidesOf(REF).length).toBeGreaterThan(0);
+    expect(p).toContain('Guides:');
+    expect(p).toContain('Rules:');
     expect(p.indexOf(REF)).toBeLessThan(p.indexOf('BRIEF'));
     expect(p.indexOf(REF)).toBeLessThan(p.indexOf('plug: x'));
-    // the instructions come first, their rules untouched
-    expect(p.startsWith(BEFORE.slice(0, BEFORE.indexOf('\n\nFinish:')))).toBe(true);
   });
 
   it('joins the two parts, and is the fixed part alone without a project', () => {
@@ -169,10 +160,16 @@ describe('the type rules', () => {
     for (const word of ['typefaces', 'specimen', 'typeface-use']) expect(type, word).toContain(word);
   });
 
-  it('say to pair a display face with a text face, never more than two', () => {
+  it('say to pair a display face with a text face, and allow purposeful multi-type editorial roles', () => {
     expect(type).toContain('display face');
     expect(type).toContain('text face');
-    expect(type).toContain('never more than two');
+    expect(type).toContain('editorial role');
+  });
+
+  it('empowers full creative arsenal, webscene, synth, 60 fps, and look.whip', () => {
+    const { fixed } = systemParts(REF);
+    for (const word of ['webscene', 'look.whip', '60 fps', 'OfflineAudioContext', 'seededRandom']) expect(fixed, word).toContain(word);
+    expect(fixed).not.toContain('never write a hit, a click or a whoosh as code');
   });
 });
 

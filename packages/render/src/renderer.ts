@@ -268,9 +268,10 @@ export class Renderer {
     const { width: W, height: H } = this.comp;
     const { width: w, height: h } = renderSize(W, H, this.scale);
     this.sx = w / W; this.sy = h / H;
-    if (this.scene.width === w && this.scene.height === h && this.compositor) return;
+    if (this.scene.width === w && this.scene.height === h && this.compositor && !this.compositor.lost) return;
     this.scene.width = w; this.scene.height = h;
     this.out.width = w; this.out.height = h;
+    if (this.compositor?.lost) { this.compositor.dispose(); this.compositor = undefined!; }
     if (this.compositor) this.compositor.resize(w, h);
     else this.compositor = new Compositor(this.out, w, h, { preserve: this.preserve, deep: this.deep });
   }
@@ -522,7 +523,10 @@ export class Renderer {
     const times = motion ? [t] : subTimes(t, n, shutter, this.comp);
     let i = 0;
     return () => {
-      if (i === 0) { this.compositor.begin(); this.pending = []; this.errors.clear(); this.assets.beginFrame(); }
+      if (i === 0) {
+        if (this.compositor.lost) this.resize();
+        this.compositor.begin(); this.pending = []; this.errors.clear(); this.assets.beginFrame();
+      }
       if (i < times.length) {
         const ts = times[i++];
         const e1 = performance.now();

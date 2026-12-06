@@ -1338,7 +1338,7 @@
     "resume": "Reprendre après une coupure réseau",
     "resumeHint": "Une tâche coupée par le réseau ou un serveur surchargé repart seule, en attendant un peu plus à chaque fois (de 2 s à 1 min, 6 essais). Jamais après un quota épuisé ou une clé refusée.",
     "scenesApart": "Scènes construites à part",
-    "scenesApartHint": "Un film de trois scènes ou plus est construit scène par scène, chacune dans un contexte neuf qui ne garde que le plan et le document, puis assemblé. Le coût d’une scène reste stable dans un long film.",
+    "scenesApartHint": "Un film long (plus de 30 s ou plus de 6 scènes) est construit scène par scène, chacune dans un contexte neuf qui ne garde que le plan et le document, puis assemblé. Les films courts restent dans un seul contexte pour une meilleure continuité.",
     "scenesApartAuto": "Automatique",
     "scenesApartOff": "Jamais",
     "criticRounds": "Tours du critique",

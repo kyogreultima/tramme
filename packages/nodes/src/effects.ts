@@ -285,6 +285,29 @@ export const chromatic: EffectType<{ amount: number }> = {
   },
 };
 
+/** directional optical motion blur across the whole frame: whip pans, fast cuts, kinetic speed peaks */
+export const whip: EffectType<{ amount: number; angle: number }> = {
+  type: 'look.whip', title: 'Whip blur', category: 'Finishing', stage: 'finish',
+  description: 'directional optical motion blur across the whole frame: animate on fast cuts, whip pans and camera punches',
+  props: {
+    amount: { type: 'number', default: 0, min: 0, max: 120, step: 0.5, unit: 'px', label: 'Amount' },
+    angle: { type: 'number', default: 0, min: -180, max: 180, step: 1, unit: 'deg', label: 'Angle' },
+  },
+  gl: {
+    code: `vec4 effect(vec2 uv) {
+  if (u_amount <= 0.01) return texture(uImage, uv);
+  float a = radians(u_angle);
+  vec2 dir = vec2(cos(a), sin(a)) * (u_amount * uScale / uRes);
+  vec4 sum = vec4(0.0);
+  for (int i = -6; i <= 6; i++) {
+    float k = float(i) / 6.0;
+    sum += texture(uImage, clamp(uv + dir * k, 0.0, 1.0));
+  }
+  return sum / 13.0;
+}`,
+  },
+};
+
 /** a colour grade in linear light: exposure of the shadows and highlights, saturation, temperature */
 export const grade: EffectType<{ lift: number; gain: number; saturation: number; temperature: number }> = {
   type: 'look.grade', title: 'Colour grade', category: 'Finishing', stage: 'finish',

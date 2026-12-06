@@ -630,7 +630,10 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
       const planned = await readPlan();
       if (!current()) return;
       // the plan must be this turn's: an old plan does not start a run on an unrelated message
-      if (planned && Date.parse(planned.updated) >= started && todoScenes(planned, runner.liveDoc()).run.length >= 3) {
+      // keep short films (<= 30 s and <= 6 scenes) in one coherent context; split long films apart
+      const todo = planned ? todoScenes(planned, runner.liveDoc()).run : [];
+      const totalSeconds = planned ? planned.scenes.reduce((sum, sc) => sum + (sc.seconds || 0), 0) : 0;
+      if (planned && Date.parse(planned.updated) >= started && todo.length >= 3 && (todo.length > 6 || totalSeconds > 30)) {
         // the brief and the plan as the director left them: each scene reads them with its first message, under the same system prompt as every turn
         const briefNow = (await readBrief()) ?? brief;
         if (!current()) return;
