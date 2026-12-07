@@ -8,6 +8,12 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 
 ## [Unreleased]
 
+## [0.39.1] - 2026-12-07
+
+### Fixed
+
+- Aligned the isolated scene-form review check test with the relaxed film-plan rules allowing consecutive scenes of the same kind.
+
 ## [0.39.0] - 2026-12-07
 
 ### Added
@@ -1205,7 +1211,8 @@ First public release.
 
 - Cloudflare Worker serving the editor and the API, projects stored in R2, access protected by Cloudflare Access.
 
-[Unreleased]: ../../compare/v0.39.0...HEAD
+[Unreleased]: ../../compare/v0.39.1...HEAD
+[0.39.1]: ../../compare/v0.39.0...v0.39.1
 [0.39.0]: ../../compare/v0.38.0...v0.39.0
 [0.38.0]: ../../compare/v0.37.0...v0.38.0
 [0.37.0]: ../../compare/v0.36.1...v0.37.0
