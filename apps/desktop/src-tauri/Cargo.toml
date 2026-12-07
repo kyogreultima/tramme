@@ -1,6 +1,6 @@
 [package]
 name = "tramme-desktop"
-version = "0.38.0"
+version = "0.39.0"
 description = "the Tramme editor as a native app"
 edition = "2021"
 default-run = "tramme-desktop"

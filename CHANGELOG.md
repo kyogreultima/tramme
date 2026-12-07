@@ -8,6 +8,28 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-07
+
+### Added
+
+- Interactive moodboard exploration before building: `extract-moodboard` samples colour DNA and preview frames from reference images and videos, and `moodboard` presents 1 to 3 distinct visual directions (swatches, typography, materials, motion) for user validation in the chat or dialog, saving `assets/moodboard.json` and updating palette tokens.
+- Studio Kit helpers in `/vendor/scene-runtime.js` for deterministic seekable web scenes (`clamp`, `lerp`, `invLerp`, `remap`, `smoothstep`, `cubicBezier`, `ease`, `spring`, `beatGrid`, `seededRandom`, `fitCanvas`, `createShaderPass`) along with the Web scenes and Moodboard reference guides.
+- Directional optical whip blur finishing effect (`look.whip`, with `amount` and `angle`).
+
+### Changed
+
+- Relaxed creative guardrails across the assistant prompt, critic, film plan, scene form checks and typeface tools: bespoke Canvas2D/WebGL2/GLSL web scenes, custom shaders, 3 to 4 editorial typefaces, consecutive scenes of the same kind, rapid beat-synced montages (0.25 to 0.5 s cuts), Web Audio procedural sound and deliberate micro-editorial framing are no longer artificially blocked.
+- Short films (up to 30 s and 6 scenes) stay in one coherent assistant context instead of splitting scene by scene; long films (> 30 s or > 6 scenes) still build apart, falling back to composition durations when scene lengths are omitted from the plan.
+- Kept prescriptive UI/walkthrough widget packs (`interface.js`, `walkthrough.js`) out of the assistant's default prompt so interfaces are designed originally from the validated moodboard unless explicitly searched.
+- Nested web scene snapshots now use direct canvas compositing for Canvas2D/WebGL2 scenes and Blob-backed SVG decoding for DOM scenes (removing the 2 MB data URL failure), capture at preview scale during live preview (keeping full resolution for exports and stills), drain paused motion-blur sub-frames in one refine pass, keep up to 24 frames in cache and retry transient snapshot errors after 2 s.
+- Reduced main-thread overhead in the web editor by reading `uiTime` in `Viewport`, isolating the timecode component from `Transport`, and enabling esbuild code splitting in development builds.
+
+### Fixed
+
+- Centered the Studio "At work" card within the viewport inset so it no longer overflows below the 16:9 canvas frame.
+- Clamped oversized equirectangular HDRI environment maps to GPU texture limits and recovered automatically from `webglcontextlost` in the compositor and renderer.
+- Accepted `webscene` layers as valid closing frames in the completion critic.
+
 ## [0.38.0] - 2026-12-04
 
 ### Added
@@ -1183,7 +1205,8 @@ First public release.
 
 - Cloudflare Worker serving the editor and the API, projects stored in R2, access protected by Cloudflare Access.
 
-[Unreleased]: ../../compare/v0.38.0...HEAD
+[Unreleased]: ../../compare/v0.39.0...HEAD
+[0.39.0]: ../../compare/v0.38.0...v0.39.0
 [0.38.0]: ../../compare/v0.37.0...v0.38.0
 [0.37.0]: ../../compare/v0.36.1...v0.37.0
 [0.36.1]: ../../compare/v0.36.0...v0.36.1
