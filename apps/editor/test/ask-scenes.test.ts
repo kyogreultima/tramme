@@ -17,7 +17,7 @@ for (const c of ['c1', 'c2', 'c3']) project.doc.compositions[c] = { name: c, wid
 load(project.doc, project.manifest, '', '');
 
 let store: FilmPlan | null = null;
-const written = (): FilmPlan => ({ version: 1, kind: 'film-plan', updated: new Date().toISOString(), idea: 'x', kinds: ['type', 'object'], directions: [], scenes: ['c1', 'c2', 'c3'].map((c, i) => ({ id: `s${i + 1}`, name: `S${i + 1}`, kind: 'type' as const, idea: 'i', comp: c, status: 'todo' as const })) });
+const written = (seconds = 12): FilmPlan => ({ version: 1, kind: 'film-plan', updated: new Date().toISOString(), idea: 'x', kinds: ['type', 'object'], directions: [], scenes: ['c1', 'c2', 'c3'].map((c, i) => ({ id: `s${i + 1}`, name: `S${i + 1}`, kind: 'type' as const, idea: 'i', seconds, comp: c, status: 'todo' as const })) });
 const calls: { prompt: string; system: unknown }[] = [];
 
 async function ask(text = 'make a film') {
@@ -26,13 +26,13 @@ async function ask(text = 'make a film') {
   return items;
 }
 /** the director's turn writes the plan (unless it is told not to); each scene's turn marks its scene built */
-function mockTurns(director: boolean) {
+function mockTurns(director: boolean, seconds = 12) {
   let n = 0;
   vi.spyOn(ServerSession.prototype, 'turn').mockImplementation(async function* (prompt: string, _m: string, system: unknown, runner: { calls: number }) {
     calls.push({ prompt, system });
     // a scene's turn runs two tools, the director's and the assembly's one each
     if (/\(id s\d\)/.test(prompt)) runner.calls += 2; else runner.calls += 1;
-    if (n++ === 0 && director) store = written();
+    if (n++ === 0 && director) store = written(seconds);
     else if (store) { const id = /\(id (s\d)\)/.exec(prompt)?.[1]; if (id) store = setStatus(store, id, 'built'); }
     yield { type: 'usage', usage: { ...NO_USAGE, requests: 1, input: 10 } } as AiEvent;
   } as never);
@@ -66,6 +66,12 @@ describe('a film built scene by scene, in ask()', () => {
     expect(items.at(-1)?.usage?.scene).toBeUndefined();
     expect(items.at(-1)?.usage?.requests).toBe(2);
     expect(store!.scenes.map((s) => s.status)).toEqual(['built', 'built', 'built']);
+  });
+
+  it('keeps short films (<= 30 s and <= 6 scenes) in one context', async () => {
+    mockTurns(true, 4);
+    await ask();
+    expect(calls).toHaveLength(1);
   });
 
   it('runs no scene when the director did not write the plan this turn', async () => {

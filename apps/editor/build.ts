@@ -170,7 +170,7 @@ const options: esbuild.BuildOptions = {
   outdir: path.join(DIST, 'assets'),
   // in dev, stable names: files are rewritten in place under the running `wrangler dev`
   entryNames: dev ? '[name]' : '[name]-[hash]', assetNames: '[name]-[hash]',
-  bundle: true, splitting: !dev, chunkNames: 'chunk-[hash]', format: 'esm', platform: 'browser', target: 'chrome120',
+  bundle: true, splitting: true, chunkNames: 'chunk-[hash]', format: 'esm', platform: 'browser', target: 'chrome120',
   minify: !dev && !process.env.TRAMME_NOMINIFY, sourcemap: 'linked', metafile: true, logLevel: 'warning',
   jsx: 'automatic', jsxImportSource: 'preact',
   // MediaPipe's WebAssembly is fetched from a CDN (faces.ts): the version of the package bundled with it

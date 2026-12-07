@@ -29,6 +29,7 @@ const REFERENCE_GUIDES: Record<string, Part> = {
   'Scene builders': { name: 'builders', line: 'before the first scene builder (assets/builds/*.js, build_scene): the kit, what it owns, an example' },
   'The library of references': { name: 'references', line: 'the library of the craft\'s references and the films kept' },
   'Start from a reference': { name: 'remake', line: 'a video made the same way as a reference the user gives (/remake): its reading, the outline, the plan that follows it and the checks' },
+  'Moodboard and creative exploration': { name: 'moodboard', line: 'before directing a new film or reading visual references: extract-moodboard (from images/videos) and moodboard (explore 2-3 directions and validate with the user before building)' },
   'Web scenes': { name: 'webscene', line: 'before writing a web scene (write_scene, edit_scene, check_scene): Canvas2D/WebGL2/GLSL scenes, Studio Kit helpers from /vendor/scene-runtime.js, and editable parameters' },
 };
 

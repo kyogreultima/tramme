@@ -1759,6 +1759,19 @@
   "brief": {
     "written": "Brief du projet écrit (assets/brief.json)."
   },
+  "moodboard": {
+    "title": "Moodboard & directions visuelles",
+    "pickText": "Choisissez la direction créative à valider avant de construire, ou ajoutez une note pour explorer un autre univers.",
+    "typeLabel": "Typo",
+    "materialsLabel": "Matières",
+    "motionLabel": "Mouvement",
+    "notesPlaceholder": "Notes optionnelles (palette, ambiance, rythme, mélange de directions…)",
+    "exploreOther": "Explorer d’autres directions",
+    "validate": "Valider cette direction",
+    "validated": "Moodboard validé : {name}",
+    "declined": "Retours enregistrés : exploration d’autres directions.",
+    "extracted": "ADN visuel extrait de {count} référence(s)"
+  },
   "reading": {
     "label": "Lecture de {name}",
     "done": "Référence lue : {scenes} scène(s). Le film peut maintenant être fait de la même façon avec votre contenu.",
@@ -2312,6 +2325,9 @@
     "center": "centre",
     "Check the composition": "Vérifier la composition",
     "checks the key moments and fixes what is wrong": "contrôle les moments clés et corrige ce qui ne va pas",
+    "Angle": "Angle",
+    "directional optical motion blur across the whole frame: animate on fast cuts, whip pans and camera punches": "flou de mouvement directionnel sur toute l'image : à animer sur les coupes rapides, filés et coups de caméra",
+    "Whip blur": "Flou de filé",
     "Chromatic aberration": "Aberration chromatique",
     "circle": "cercle",
     "Color": "Couleur",

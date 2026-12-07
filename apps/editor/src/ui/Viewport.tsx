@@ -136,7 +136,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   const [box, setBox] = useState({ w: 800, h: 600 });
   const [hover, setHover] = useState<string | null>(null);
   const [spaceDown, setSpace] = useState(false);
-  const c = comp.value, doc = viewDoc.value, now = S.time.value, compId = S.compId.value;
+  const c = comp.value, doc = viewDoc.value, now = uiTime.value, playing = S.playing.value, compId = S.compId.value;
   const projectId = S.project.value?.id, docUrl = S.docUrl.value;
   const reg = S.registry.value;
   const isolated = prefs.value.sandboxPreview || sandboxedDoc(doc), ready = previewReady.value;
@@ -144,8 +144,8 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   const [remote, setRemote] = useState<{ doc: TrammeDoc; projectId: string; docUrl: string; compId: string; t: number; layers: Map<string, EvaluatedLayer>; error?: string } | null>(null);
   const currentRemote = remote?.doc === doc && remote.projectId === projectId && remote.docUrl === docUrl && remote.compId === compId && remote.t === now ? remote : null;
   useEffect(() => {
-    // the preview still loading: the reading waits for it (ready changes) and says nothing
-    if (!isolated || !ready) return;
+    // the preview still loading or playing: the reading waits for it (ready/playing changes) and says nothing
+    if (!isolated || !ready || playing) return;
     const ids = flatTree(c).map((item) => item.id);
     if (!ids.length) return;
     const project = fileProject();
@@ -176,7 +176,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
       }
     })(); }, 40);
     return () => { live = false; clearTimeout(timer); };
-  }, [doc, compId, now, isolated, ready, projectId, docUrl, reg]);
+  }, [doc, compId, now, isolated, ready, playing, projectId, docUrl, reg]);
   const layerAt = (id: string): EvaluatedLayer | null => {
     if (isolated) return currentRemote?.layers.get(id) ?? null;
     return ev.layerAt(id, now, compId);

@@ -54,7 +54,7 @@ async function keepFrame(ctx: ToolContext, plan: FilmPlan, scene: string, d: Dir
   const palette = paletteOf(g, 96, 96);
   return {
     ops: [planOp(ctx.doc), ...paletteOps(palette, path)], label: t('styleFrames.kept', { path }),
-    text: `Style frame kept at ${path} (direction "${d.name}", scene "${scene}"): the film's target, with its record beside it. It is a target, never placed in the film. The palette tokens are set from it: plate ${palette.plate}, ink ${palette.ink}, accent ${palette.accent}. Next, in order: retype every word you read in the frame as text layers (the words of a picture never ship); match its lettering in the catalogue (typefaces with compare: "${path}"); make its plates, textures and objects again without words (generate-image with reference: "${path}" and a change that removes every word and every interface element, remove-bg for an object); rebuild the scene in layers to match the frame; then animate it.`,
+    text: `Style frame kept at ${path} (direction "${d.name}", scene "${scene}"): the film's visual moodboard anchor, with its record beside it. It is a creative north star, never placed verbatim in the film. The palette tokens are set from it: plate ${palette.plate}, ink ${palette.ink}, accent ${palette.accent}. Build each scene using whichever technique delivers the strongest original craft (custom WebGL2/Canvas2D webscenes with editable parameters, custom shaders, native typography/shapes, or generated assets without baked text).`,
     images: [{ url: (await takeSheet([made], 768))[0], caption: `${d.name} · ${made.provider}` }],
     notice: t('styleFrames.kept', { path }),
   };

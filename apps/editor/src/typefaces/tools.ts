@@ -43,8 +43,8 @@ const typefaces: ToolType<{ query: string; text?: string; category?: string; cou
     required: ['query'],
   },
   ai: {
-    when: 'when a film has no typeface yet, or the user asks for a style of lettering, before the first title is built; look at the sheet, then bring the one or two families chosen in with typeface-use',
-    avoid: 'choosing a family by its name alone; leaving the system font; more than two families in one film',
+    when: 'when a film has no typeface yet, or the user asks for a style of lettering, before the first title is built; look at the sheet, then bring the chosen families in with typeface-use',
+    avoid: 'choosing a family by its name alone; leaving the system font; mixing two near-identical grotesques by accident',
   },
   async run(a, ctx) {
     const catalogue = await loadCatalogue();
@@ -96,8 +96,8 @@ const typefaceUse: ToolType<{ family: string; role: 'display' | 'text'; weights?
     required: ['family', 'role'],
   },
   ai: {
-    when: 'after looking at the specimen sheet, for the one or two families chosen: a display face for the titles and a text face for the rest, never more than two',
-    avoid: 'bringing a family in without having looked at it; a third family',
+    when: 'after looking at the specimen sheet, for the families chosen (typically one or two, or three to four when each has a distinct editorial role such as an italic serif or a technical mono)',
+    avoid: 'bringing a family in without having looked at it; mixing two near-identical grotesques by accident',
   },
   async run(a, ctx) {
     const catalogue = await loadCatalogue();

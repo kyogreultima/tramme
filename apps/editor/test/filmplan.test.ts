@@ -27,42 +27,19 @@ const ctxOf = (d: TrammeDoc, written: Map<string, string> = new Map(), read: Map
   } as unknown as ToolContext);
 
 describe('the variety of a film plan', () => {
-  it('names two consecutive scenes of one kind', () => {
-    const lines = issues(['interface', 'type', 'data', 'object'], ['interface', 'interface', 'type', 'data', 'object']);
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('Scene 1');
-    expect(lines[0]).toContain('Scene 2');
-    expect(lines[0]).toContain('interface');
-  });
-
-  it('asks for at least 3 kinds in a long film, and for no more than the scene count allows', () => {
-    const lines = issues(['interface', 'type'], ['interface', 'type', 'interface', 'type', 'interface', 'type']);
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/at least 3 kinds/);
-    expect(issues(['interface', 'type'], ['interface', 'type'])).toEqual([]);
-    expect(issues(['interface', 'type'], ['interface'])).toEqual([]);
-  });
-
-  it('says when a kind covers more than half the scenes', () => {
-    const lines = issues(['type', 'interface', 'data'], ['type', 'interface', 'type', 'type']);
-    expect(lines.filter((l) => /more than half/.test(l))).toHaveLength(1);
-  });
-
-  it('names a scene whose kind the plan does not list, and a list of kinds out of range', () => {
-    expect(issues(['interface', 'type'], ['interface', 'data'])).toHaveLength(1);
-    expect(issues(['interface'], ['interface', 'interface']).some((l) => /Name 2 to 5/.test(l))).toBe(true);
-    const six: PictureKind[] = ['interface', 'type', 'data', 'object', 'diagram', 'photo'];
-    expect(issues(six, ['interface', 'type'])).toHaveLength(1);
-  });
-
-  it('limits the example\'s kind to a third of the scenes', () => {
+  it('allows consecutive scenes of one kind, focused single-kind films, and user examples without artificial caps', () => {
+    expect(issues(['interface', 'type', 'data', 'object'], ['interface', 'interface', 'type', 'data', 'object'])).toEqual([]);
+    expect(issues(['interface', 'type'], ['interface', 'type', 'interface', 'type', 'interface', 'type'])).toEqual([]);
+    expect(issues(['type', 'interface', 'data'], ['type', 'interface', 'type', 'type'])).toEqual([]);
+    expect(issues(['interface'], ['interface', 'interface'])).toEqual([]);
     const kinds: PictureKind[] = ['interface', 'type', 'data', 'object'];
     const nine: PictureKind[] = ['interface', 'type', 'interface', 'data', 'interface', 'object', 'interface', 'type', 'data'];
-    const lines = issues(kinds, nine, { kind: 'interface', what: 'the essaie animation' });
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('one kind among the others');
-    expect(lines[0]).toContain('3');
-    expect(issues(kinds, nine)).toEqual([]);
+    expect(issues(kinds, nine, { kind: 'interface', what: 'the essaie animation' })).toEqual([]);
+  });
+
+  it('names a scene whose kind the plan does not list, or an empty kinds list', () => {
+    expect(issues(['interface', 'type'], ['interface', 'data'])).toHaveLength(1);
+    expect(issues([], ['interface']).some((l) => /at least 1 kind/.test(l))).toBe(true);
   });
 });
 
@@ -94,7 +71,7 @@ describe('the film-plan tool', () => {
 
   it('puts the issues under To fix, and still writes the plan', async () => {
     const written = new Map<string, string>();
-    const out = await run({ ...input, scenes: [input.scenes[0], { ...input.scenes[0], name: 'Again' }, input.scenes[2]] }, ctxOf(doc(), written));
+    const out = await run({ ...input, scenes: [input.scenes[0], { ...input.scenes[0], name: 'Again', kind: 'photo' as PictureKind }, input.scenes[2]] }, ctxOf(doc(), written));
     expect(written.has(FILM_PLAN_PATH)).toBe(true);
     expect(out.text).toContain('To fix:');
     expect(out.text).toContain('Again');

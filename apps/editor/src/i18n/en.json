@@ -1759,6 +1759,19 @@
   "brief": {
     "written": "Brief of the project written (assets/brief.json)."
   },
+  "moodboard": {
+    "title": "Moodboard & visual directions",
+    "pickText": "Choose the creative direction to validate before building, or add notes to explore another universe.",
+    "typeLabel": "Type",
+    "materialsLabel": "Materials",
+    "motionLabel": "Motion",
+    "notesPlaceholder": "Optional notes (palette tweak, mood, pacing, mix of directions…)",
+    "exploreOther": "Explore other directions",
+    "validate": "Validate direction",
+    "validated": "Moodboard validated: {name}",
+    "declined": "Moodboard feedback saved: exploring other directions.",
+    "extracted": "Reference DNA extracted ({count})"
+  },
   "reading": {
     "label": "Reading of {name}",
     "done": "Reference read: {scenes} scene(s). The film can now be made the same way with your content.",

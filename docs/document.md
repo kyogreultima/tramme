@@ -543,3 +543,10 @@ A `webscene` layer renders a self-contained folder `scenes/<id>/` (with `scene.j
   controller.install(window);
   ```
 - Inspect with `check_scene` before placing in `main`, and make revisions as takes (`<id>-v2`) or targeted edits (`edit_scene`).
+
+## Moodboard and creative exploration
+
+Before building a film, explore distinct visual universes with the user rather than jumping straight into a single default look:
+
+- **From references (`extract-moodboard`)**: pass 1–6 reference image or video asset IDs (or project paths like `assets/frames/...` or `assets/chat/...`). Tramme samples representative frames, extracts their dominant colour roles (`plate`, `ink`, `accent` + dominant hexes), and returns preview images directly to you so you can read the user's aesthetic DNA (lighting, contrast, typography feel, pacing, texture).
+- **Interactive moodboard validation (`moodboard`)**: synthesize 2–3 genuinely distinct directions (`name`, `mood`, `palette` swatches, `typography`, `materials`, `motion`, optional `references`) and call `use_tool "moodboard"`. When the user is present, Tramme shows an interactive Moodboard card in the chat where they can inspect swatches and specs, add feedback notes, validate one direction (which saves `assets/moodboard.json` and writes `@plate`, `@ink`, `@accent`, and swatch tokens), or ask to explore other directions. When running unattended (`alone()`), Tramme saves the recommended direction automatically so headless runs never stall.

@@ -155,6 +155,12 @@ describe('what done means, measured', () => {
     expect(ids(doc)).not.toContain('material');
   });
 
+  it('ending: accepts a webscene closing scene without extra text layers', () => {
+    const doc = good();
+    doc.compositions.s2.layers = { ws: { type: 'webscene', props: { folder: 'scenes/end', fps: 60, size: [1920, 1080] } } } as never;
+    expect(ids(doc)).not.toContain('ending');
+  });
+
   it('hierarchy: texts all in one size, and a scene of three texts in one size', () => {
     const doc = good();
     for (const c of ['s1', 's2']) for (const t of ['title', 'sub', 'note']) (doc.compositions[c].layers[t].props as Record<string, unknown>).size = 50;

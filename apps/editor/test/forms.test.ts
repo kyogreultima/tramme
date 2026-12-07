@@ -73,13 +73,9 @@ describe('the forms of a film, in the check', () => {
   const plan = (o: Partial<FilmPlan> = {}): FilmPlan => ({ version: 1, kind: 'film-plan', updated: '', idea: 'x', kinds: ['interface', 'type', 'object'], scenes: [], directions: [], ...o });
   const planned = (...kinds: PictureKind[]) => kinds.map((kind, i) => ({ id: `scene-${i + 1}`, name: `Scene ${i + 1}`, kind, idea: 'i' }));
 
-  it('names the scenes built one form after another, and points at the film plan', () => {
+  it('allows consecutive scenes of the same kind without artificial variety warnings', () => {
     const lines = formLines(film(['ui', 'ui', 'ui', 'type']), 'main', null, registry);
-    expect(lines).toHaveLength(1);
-    for (const n of ['Scene 1', 'Scene 2', 'Scene 3']) expect(lines[0]).toContain(n);
-    expect(lines[0]).not.toContain('Scene 4');
-    expect(lines[0]).toContain('interface (ui.device)');
-    expect(lines[0]).toContain('film plan');
+    expect(lines).toEqual([]);
   });
 
   it('says when a scene is planned in one kind and built in another', () => {
@@ -88,8 +84,8 @@ describe('the forms of a film, in the check', () => {
   });
 
   it('repeats the issues of the plan', () => {
-    const lines = formLines(film(['ui', 'type']), 'main', plan({ kinds: ['interface'], scenes: planned('interface', 'interface') }), registry);
-    expect(lines.some((l) => l.includes('Scene 1') && l.includes('Scene 2') && l.includes('both interface'))).toBe(true);
+    const lines = formLines(film(['ui', 'type']), 'main', plan({ kinds: ['interface'], scenes: planned('interface', 'type') }), registry);
+    expect(lines.some((l) => l.includes('Film plan:') && l.includes('Scene 2') && l.includes('type'))).toBe(true);
   });
 
   it('gives no line for a single scene or for scenes in different forms', () => {

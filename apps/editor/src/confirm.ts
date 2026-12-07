@@ -7,6 +7,7 @@
 
 import { signal } from '@preact/signals';
 import type { Reading } from '@tramme/core';
+import type { MoodboardDirection, MoodboardReference } from './moodboard.ts';
 import { prefs } from './settings.ts';
 
 export interface Question {
@@ -23,6 +24,10 @@ export interface Question {
   outline?: { reading: Reading; stills: string[]; assets: { id: string; name: string }[] };
   /** the outline as the user leaves it, accepted */
   keep?: (reading: Reading) => void;
+  /** moodboard directions presented to the user before building */
+  moodboard?: { directions: MoodboardDirection[]; sourceReferences?: MoodboardReference[] };
+  /** the validated moodboard direction (or null to explore others) plus optional user notes */
+  pickMoodboard?: (result: { chosen: string | null; notes: string }) => void;
 }
 
 /** the question shown, if any */
@@ -86,6 +91,23 @@ export function askReading(reading: Reading, stills: string[], assets: { id: str
       title: '', text: '', yes: '', inChat: !!turn, outline: { reading, stills, assets },
       resolve: () => resolve(null),
       keep: (r) => { question.value = null; resolve(r); },
+    };
+  });
+}
+
+/**
+ * Presents 1-3 moodboard directions to the user for interactive validation
+ * before building. Returns null when the assistant runs unattended (`alone()`).
+ */
+export function askMoodboard(directions: MoodboardDirection[], sourceReferences?: MoodboardReference[]): Promise<{ chosen: string | null; notes: string } | null> {
+  if (turn?.auto) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    question.peek()?.resolve(false);
+    question.value = {
+      title: '', text: '', yes: '', inChat: !!turn,
+      moodboard: { directions, ...(sourceReferences?.length ? { sourceReferences } : {}) },
+      resolve: () => resolve(null),
+      pickMoodboard: (result) => { question.value = null; resolve(result); },
     };
   });
 }

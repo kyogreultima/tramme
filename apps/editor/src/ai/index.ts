@@ -21,6 +21,7 @@ import { harvestNote, realNote, toolSignatures } from './answers.ts';
 import { realWanted } from '../stock.ts';
 import { ToolRunner } from './tools.ts';
 import { BRIEF_PATH } from '../brief.ts';
+import { MOODBOARD_PATH, moodboardText, parseMoodboard } from '../moodboard.ts';
 import { criticModel, freshTurn, type Via } from './consult.ts';
 import { assemblyNote, runScenes } from './scenes-run.ts';
 import { todoScenes, type PlanScene } from '../filmplan.ts';
@@ -36,7 +37,7 @@ import { describe, imageBlocks, type Attachment } from '../attachments.ts';
 import { locale, t } from '../i18n/index.ts';
 import { personal } from '../mode.ts';
 import { fileProject, sameFileProject } from '../files.ts';
-import { packLines, shippedPacks } from '../packs.ts';
+import { assistantPackLines, shippedPacks } from '../packs.ts';
 import { held, queue, type Queued } from './queue.ts';
 
 export interface AiSettings {
@@ -582,6 +583,12 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
   const readBrief = async () => (await api.readText(project.id, BRIEF_PATH).catch(() => null))?.text ?? undefined;
   const brief = await readBrief();
   if (!current()) return;
+  // the moodboard, when explored/validated, guides visual direction and palette
+  const readMoodboard = async () => {
+    try { const parsed = parseMoodboard((await api.readText(project.id, MOODBOARD_PATH))?.text); return parsed ? moodboardText(parsed) : undefined; } catch { return undefined; }
+  };
+  const moodboard = await readMoodboard();
+  if (!current()) return;
   // the film plan rides beside it: the kinds of picture, the scenes and the direction the assistant follows
   let plan: string | undefined;
   try { const parsed = parsePlan((await api.readText(project.id, FILM_PLAN_PATH))?.text); plan = parsed ? planText(parsed) : undefined; } catch { plan = undefined; }
@@ -594,7 +601,7 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
   // the inputs of the editor's own tools the prompt names: the same for every project, they ride in the cached part
   const signatures = toolSignatures(S.registry.peek(), namedTools(reference));
   // the system prompt is the part that is the same for every project and every turn; the project's part goes with the message, when it changed
-  const parts = systemParts(reference, brief, mine, packLines(packs), plan, signatures, startingPoints(project.id)), system = { fixed: parts.fixed, variable: '' };
+  const parts = systemParts(reference, brief, mine, assistantPackLines(packs), plan, signatures, startingPoints(project.id), moodboard), system = { fixed: parts.fixed, variable: '' };
   const told = fresh || session.given !== parts.variable ? parts.variable : '';
   session.given = parts.variable;
   const prompt = withProject(p.queued ? queuedPrompt(p.queued.map((m) => ({ text: m.text, ctx: m.context })), notes) : userPrompt(p.text, p.context, notes), told);
@@ -631,13 +638,15 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
       if (!current()) return;
       // the plan must be this turn's: an old plan does not start a run on an unrelated message
       // keep short films (<= 30 s and <= 6 scenes) in one coherent context; split long films apart
-      const todo = planned ? todoScenes(planned, runner.liveDoc()).run : [];
-      const totalSeconds = planned ? planned.scenes.reduce((sum, sc) => sum + (sc.seconds || 0), 0) : 0;
+      const liveDoc = runner.liveDoc();
+      const todo = planned ? todoScenes(planned, liveDoc).run : [];
+      const totalSeconds = planned ? planned.scenes.reduce((sum, sc) => sum + (sc.seconds || (sc.comp ? liveDoc.compositions[sc.comp]?.duration : 0) || 0), 0) : 0;
       if (planned && Date.parse(planned.updated) >= started && todo.length >= 3 && (todo.length > 6 || totalSeconds > 30)) {
         // the brief and the plan as the director left them: each scene reads them with its first message, under the same system prompt as every turn
         const briefNow = (await readBrief()) ?? brief;
+        const moodboardNow = (await readMoodboard()) ?? moodboard;
         if (!current()) return;
-        const sceneParts = systemParts(reference, briefNow, mine, packLines(packs), planText(planned, { scene: true }), signatures);
+        const sceneParts = systemParts(reference, briefNow, mine, assistantPackLines(packs), planText(planned, { scene: true }), signatures, undefined, moodboardNow);
         const via = viaFor(route, model);
         // what each scene's turn used, for its own line and to leave out of the director's
         const sceneUse = new Map<string, { tools: number; images: number }>();
@@ -671,7 +680,7 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
         if (!signal.aborted && result.stopped) yield { type: 'item', item: { id: uid(), role: 'assistant', text: t('studio.scenesStopped', { n: result.skipped.filter((s) => s.why.startsWith('not built')).length }) } };
         else if (!signal.aborted) {
           // the director assembles with the plan as the scenes left it, told only when it moved
-          const after = systemParts(reference, briefNow, mine, packLines(packs), planText((await readPlan()) ?? planned), signatures).variable;
+          const after = systemParts(reference, briefNow, mine, assistantPackLines(packs), planText((await readPlan()) ?? planned), signatures, undefined, moodboardNow).variable;
           if (!current()) return;
           const changed = after !== session.given ? after : '';
           session.given = after;

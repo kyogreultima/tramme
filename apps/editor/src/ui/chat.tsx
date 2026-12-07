@@ -16,6 +16,7 @@ import { S, toast } from '../state.ts';
 import { answer, chatShown, choose, question, type Question } from '../confirm.ts';
 import { attachmentUrl, type Attachment } from '../attachments.ts';
 import { Icon } from './icons.tsx';
+import { MoodboardCard } from './MoodboardCard.tsx';
 import { ReadingOutline } from './ReadingOutline.tsx';
 import { TranscribeButton } from './Transcribe.tsx';
 import { locale, t } from '../i18n/index.ts';
@@ -87,6 +88,12 @@ export function QuestionCard() {
     <div class="proposal question">
       <div class="proposal-head"><Icon name="film" /><span class="ptitle">{t('reading.title')}</span></div>
       <ReadingOutline q={q} />
+    </div>
+  );
+  if (q.moodboard) return (
+    <div class="proposal question">
+      <div class="proposal-head"><Icon name="palette" /><span class="ptitle">{t('moodboard.title')}</span></div>
+      <MoodboardCard q={q} />
     </div>
   );
   return (

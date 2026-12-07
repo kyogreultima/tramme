@@ -64,14 +64,15 @@ describe('the direction rules', () => {
   const { fixed } = systemParts(REF);
   const direction = fixed.slice(fixed.indexOf('Direction:'), fixed.indexOf('Whole films:'));
 
-  it('sit before the rules of whole films and name the plan, the frames and the target', () => {
+  it('sit before the rules of whole films and name moodboard exploration, reference extraction, plan, and target', () => {
     expect(fixed.indexOf('Direction:')).toBeGreaterThan(-1);
     expect(fixed.indexOf('Direction:')).toBeLessThan(fixed.indexOf('Whole films:'));
-    for (const word of ['film-plan', 'kinds of picture', 'style-frames', 'target', 'never placed', 'retyped', 'use_tool "compare"']) expect(direction, word).toContain(word);
+    for (const word of ['extract-moodboard', 'moodboard', 'film-plan', 'style-frames', 'target', 'use_tool "compare"']) expect(direction, word).toContain(word);
   });
 
-  it('keep the example as one kind among the others, and name the style frames where the directions are proposed', () => {
-    expect(direction).toContain('one kind among the others');
+  it('removes artificial kind-repetition and example caps, while keeping references and variety', () => {
+    expect(direction).not.toContain('No kind twice in a row');
+    expect(direction).not.toContain('third of the scenes at most');
     expect(guidesOf(REF).find((g) => g.name === 'sources')?.text).toContain('style-frames');
   });
 });
@@ -80,9 +81,10 @@ describe('the depth and camera rules', () => {
   const { fixed } = systemParts(REF);
   const depth = fixed.slice(fixed.indexOf('Depth and camera:'), fixed.indexOf('Repetition:'));
 
-  it('sit after the motion rules and name the tilts, the pin, the push, the screens of pieces and the solids', () => {
+  it('sit after the motion rules and empower bespoke webscene/shader UI and 3D over pre-built widget packs', () => {
     expect(fixed.indexOf('Depth and camera:')).toBeGreaterThan(fixed.indexOf('Motion:'));
-    for (const word of ['rotationX', 'rotationY', 'pin', 'push-in', 'device-screen', 'screen', 'solid.3d']) expect(depth, word).toContain(word);
+    for (const word of ['rotationX', 'rotationY', 'pin', 'push-in', 'webscene', 'solid.3d', 'moodboard']) expect(depth, word).toContain(word);
+    expect(depth).not.toContain('Never rectangles and texts drawn by hand');
   });
 });
 
@@ -126,10 +128,10 @@ describe('the finish rules', () => {
   const { fixed } = systemParts(REF);
   const finish = fixed.slice(fixed.indexOf('Finish:'), fixed.indexOf('Motion:'));
 
-  it('say to search the vocabulary before writing a plugin', () => {
-    expect(finish).toContain('search the vocabulary');
-    expect(finish).toContain('two or three words');
-    expect(finish).toContain('what you searched');
+  it('empowers bespoke webscenes, shaders, and node plugins without discouraging walls', () => {
+    expect(finish).toContain('list_nodes');
+    expect(finish).toContain('webscenes');
+    expect(finish).not.toContain('Write a plugin only when nothing fits');
   });
 
   it('say a warning is fixed or raised, never dismissed', () => {
@@ -220,5 +222,13 @@ describe('the starting points of a film', () => {
     for (const x of starts) expect(before.variable).toContain(x);
     expect(before.fixed).toBe(systemParts(REF).fixed);
     expect(systemParts(REF, 'BRIEF', [], [], 'PLAN TEXT', [], starts).variable).not.toContain('Starting points');
+  });
+
+  it('rides moodboard in the variable part without changing fixed cache', () => {
+    const { fixed, variable } = systemParts(REF, 'BRIEF', [], [], 'PLAN', [], [], 'MOODBOARD TEXT');
+    expect(variable).toContain('assets/moodboard.json');
+    expect(variable).toContain('MOODBOARD TEXT');
+    expect(fixed).not.toContain('MOODBOARD TEXT');
+    expect(fixed).toBe(systemParts(REF).fixed);
   });
 });

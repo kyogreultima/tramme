@@ -207,7 +207,7 @@ export function Studio() {
       <TopBar />
       <div class="studio-body" style={{ '--side-w': `${sideW}px` }}>
         <main class="studio-main">
-          <section class={`studio-stage${busy ? ' working' : ''}${pending ? ' has-take' : ''}${studio.pinning.value ? ' pinning' : ''}${empty ? ' is-empty' : ''}`} data-tour="stage">
+          <section class={`studio-stage${busy ? ' working' : ''}${pending ? ' has-take' : ''}${studio.pinning.value ? ' pinning' : ''}${empty ? ' is-empty' : ''}`} style={{ '--stage-top': `${narrow ? 76 : 84}px`, '--stage-bottom': `${narrow ? 14 : footH + 22}px` }} data-tour="stage">
             <Viewport bare inset={narrow ? [76, 12, 14, 12] : [84, 32, footH + 22, 32]} overlay={<Marks />} intercept={press} />
             {empty && <Invitation />}
             <div class="stage-top">{busy ? <WorkPill /> : pending ? <TakePill /> : null}</div>

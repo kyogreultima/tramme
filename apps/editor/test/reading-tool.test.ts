@@ -170,10 +170,11 @@ describe('the film plan from a reading', () => {
     await expect(plan.run({ reference: readingId('ref'), idea: 'x' } as never, ctx)).rejects.toThrow(/not accepted/);
   });
 
-  it('checks only the kinds of a plan made from a reference, not its variety', () => {
+  it('checks that every scene uses a kind listed in the plan (with or without a reference)', () => {
     const scenes = [{ id: 'a', name: 'A', kind: 'type' as const, idea: '' }, { id: 'b', name: 'B', kind: 'type' as const, idea: '' }];
     expect(planIssues({ kinds: ['type'], scenes, reference: 'r' })).toEqual([]);
-    expect(planIssues({ kinds: ['type'], scenes }).length).toBeGreaterThan(0);
+    expect(planIssues({ kinds: ['type'], scenes })).toEqual([]);
+    expect(planIssues({ kinds: ['photo'], scenes }).length).toBeGreaterThan(0);
   });
 });
 
