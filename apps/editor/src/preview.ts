@@ -106,6 +106,11 @@ class Preview {
   constructor() {
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'picture';
+    // the graphics card taken back (a computer asleep, a driver reset), then given back: the passages drawn
+    // ahead may hold emptied pictures, they go; the picture is drawn again
+    const back = () => { this.prep.reset(); this.invalidate(); };
+    this.canvas.addEventListener('webglcontextrestored', back);
+    this.canvas.addEventListener('contextrestored', back);
   }
 
   async start() {

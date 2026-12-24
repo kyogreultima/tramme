@@ -295,6 +295,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
       return { blob: await encode('prefer-software'), ext, warnings: [...audioWarn, ...deepWarn, t('export.softwareEncoder', { s: ENCODE_LIMIT / 1000 })] };
     }
   } finally {
-    r.dispose();
+    // the graphics card given back at once: a page holds only so many contexts, and the preview needs its own
+    r.dispose(true);
   }
 }

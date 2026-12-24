@@ -70,6 +70,8 @@ function make(): Shrinker | null {
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.uniform1i(gl.getUniformLocation(p, 'tex'), 0);
+  // a context given back holds none of this: made again at the next frame
+  canvas.addEventListener('webglcontextlost', () => { shrinker = undefined; });
   return { canvas, gl, tex, u: { texel: gl.getUniformLocation(p, 'texel'), foot: gl.getUniformLocation(p, 'foot'), taps: gl.getUniformLocation(p, 'taps') } };
 }
 

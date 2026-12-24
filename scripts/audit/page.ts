@@ -1,8 +1,10 @@
 // The page of the audit scripts: a Renderer opened with chosen options, its frames read back.
 import { builtinRegistry } from '@tramme/nodes';
 import { Renderer } from '@tramme/render';
+import { liveContexts } from '../../packages/render/src/gpu.ts';
+import { shaderContext } from '../../packages/nodes/src/shader.ts';
 
-let r: Renderer | null = null;
+let r: Renderer | null = null, lostNow: WEBGL_lose_context[] = [];
 const bad = new Set<string>(), P = CanvasRenderingContext2D.prototype as any;
 // what a canvas ignores without a word: numbers that are not finite, colours that are not colours
 for (const n of ['fillRect', 'strokeRect', 'moveTo', 'lineTo', 'arc', 'arcTo', 'ellipse', 'rect', 'roundRect', 'bezierCurveTo', 'quadraticCurveTo', 'fillText', 'strokeText', 'translate', 'rotate', 'scale', 'transform', 'drawImage']) {
@@ -20,6 +22,23 @@ for (const n of ['fillStyle', 'strokeStyle', 'font']) {
     const c = document.createElement('canvas'); document.body.replaceChildren(c);
     r = await Renderer.open(doc, builtinRegistry(), new URL(base, location.href).href, c, { compId: doc.root, isolate: true, ...opts });
   },
+  /** the graphics card taken back from every context (the picture's, the effects', the nodes'), then given back after `ms` (never when negative) */
+  async lose(ms = 50) {
+    const out = (document.querySelector('canvas') as HTMLCanvasElement | null)?.getContext('webgl2');
+    const all = [...new Set([out, ...liveContexts(), shaderContext()].filter((x): x is WebGL2RenderingContext => !!x && !x.isContextLost()))];
+    lostNow = all.map((gl) => gl.getExtension('WEBGL_lose_context')!);
+    lostNow.forEach((e) => e.loseContext());
+    if (ms >= 0) { await new Promise((ok) => setTimeout(ok, ms)); await this.restore(); }
+    return all.length;
+  },
+  /** the contexts lost by lose(-1), given back */
+  async restore() {
+    lostNow.forEach((e) => e.restoreContext());
+    lostNow = [];
+    await new Promise((ok) => setTimeout(ok, 50));
+  },
+  /** the document changed, on the same renderer (an edit) */
+  async update(doc: any) { await r!.setDoc(doc); },
   async still(t: number, opts: any = {}) {
     await r!.renderComplete(t, opts);
     const said = [...(r!.errors ?? [])].map((e: any) => String(e[1] ?? e)), ignored = [...bad]; bad.clear();

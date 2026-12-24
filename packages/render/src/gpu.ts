@@ -67,13 +67,19 @@ function glCanvas(): OffscreenCanvas | HTMLCanvasElement | null {
   return null;
 }
 
+/** a context given back after a loss holds none of its programs and textures: it is forgotten, the next use makes another */
+export function forgetWhenLost(canvas: OffscreenCanvas | HTMLCanvasElement, forget: () => void) {
+  (canvas as Partial<EventTarget>).addEventListener?.('webglcontextlost', forget);
+}
+
 function context(): GL {
   if (shared && !shared.gl.isContextLost()) return shared;
   const canvas = glCanvas();
   const gl = canvas?.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' }) as WebGL2RenderingContext | null;
   if (!canvas || !gl) throw new Error('WebGL2 unavailable for GPU effects');
-  shared = { canvas, gl, programs: new Map(), vao: gl.createVertexArray()!, textures: [] };
-  return shared;
+  const made: GL = shared = { canvas, gl, programs: new Map(), vao: gl.createVertexArray()!, textures: [] };
+  forgetWhenLost(canvas, () => { if (shared === made) shared = null; });
+  return made;
 }
 
 /** a compiled program, or the compile error (kept, so a broken effect is not compiled each frame) */
@@ -272,6 +278,7 @@ export function nodeContext(key: string): import('@tramme/core').NodeGL {
   if (!canvas || !gl) throw new Error('WebGL2 unavailable for this node');
   const state: GLState = { canvas, gl, width: 1, height: 1, programs: new Map(), program: (frag, vert) => program(state, frag, vert), texture: (src) => texture(gl, src) };
   nodes.set(key, state);
+  forgetWhenLost(canvas, () => { if (nodes.get(key) === state) nodes.delete(key); });
   return state;
 }
 
@@ -377,4 +384,9 @@ export function glChain(ctx: CanvasRenderingContext2D, steps: GlStep[], t: numbe
   } finally {
     for (const tex of made) gl.deleteTexture(tex);
   }
+}
+
+/** the graphics contexts this module holds now (its effects', each node's): what a loss of the graphics card takes, for its checks */
+export function liveContexts(): WebGL2RenderingContext[] {
+  return [...(shared ? [shared.gl] : []), ...[...nodes.values()].map((n) => n.gl)];
 }

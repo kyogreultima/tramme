@@ -251,6 +251,8 @@ export class Compositor {
   /** where an ImageBitmap is drawn before its upload, made the first time one comes */
   private bitmapPad: OffscreenCanvasRenderingContext2D | null = null;
   private onLost: (() => void) | null = null;
+  /** the context was lost: given back, it holds none of this compositor's programs and textures */
+  private dead = false;
 
   /**
    * preserve: keep the picture after it is shown (reading the canvas later);
@@ -263,11 +265,12 @@ export class Compositor {
       antialias: false, alpha: true, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: preserve, powerPreference: 'high-performance',
     }) as WebGL2RenderingContext | null;
     if (!gl) throw new Error('WebGL2 unavailable');
+    if (gl.isContextLost()) throw new Error('graphics context lost');
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('EXT_color_buffer_float unavailable');
     gl.getExtension('OES_texture_float_linear');
     this.gl = gl;
     if (typeof (canvas as EventTarget).addEventListener === 'function') {
-      const prevent = (e: Event) => { e.preventDefault(); };
+      const prevent = (e: Event) => { e.preventDefault(); this.dead = true; };
       (canvas as EventTarget).addEventListener('webglcontextlost', prevent);
       this.onLost = () => (canvas as EventTarget).removeEventListener('webglcontextlost', prevent);
     }
@@ -280,7 +283,7 @@ export class Compositor {
     this.allocate(w, h);
   }
 
-  get lost(): boolean { return this.gl.isContextLost(); }
+  get lost(): boolean { return this.dead || this.gl.isContextLost(); }
 
   /** another size: new textures, same programs (no shader compiled again) */
   resize(w: number, h: number) {
@@ -312,15 +315,20 @@ export class Compositor {
     gl.deleteTexture(this.srcTex); gl.deleteTexture(this.hudTex);
   }
 
-  /** free the GPU resources */
-  dispose() {
-    this.onLost?.();
-    this.onLost = null;
+  /**
+   * free the GPU resources; `giveBack`: the context itself too, at once, rather than when the
+   * garbage collector gets to it (an export ends: a page holds only so many contexts)
+   */
+  dispose(giveBack = false) {
     const gl = this.gl;
+    // lost a moment ago: its event is still to come, and only a listener that prevents it has the context given back
+    if (!gl.isContextLost()) this.onLost?.();
+    this.onLost = null;
     this.release();
     for (const p of Object.values(this.p)) gl.deleteProgram(p);
     for (const p of this.custom.values()) if (!(p instanceof Error)) gl.deleteProgram(p);
     gl.deleteVertexArray(this.vao);
+    if (giveBack && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
   private tex(w: number, h: number, internal: number): WebGLTexture {

@@ -33,12 +33,14 @@ interface GL { canvas: OffscreenCanvas | HTMLCanvasElement; gl: WebGL2RenderingC
 let shared: GL | null = null;
 
 function context(): GL {
-  if (shared) return shared;
+  if (shared && !shared.gl.isContextLost()) return shared;
   const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(4, 4) : document.createElement('canvas');
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' }) as WebGL2RenderingContext | null;
   if (!gl) throw new Error('WebGL2 unavailable for shaders');
-  shared = { canvas, gl, programs: new Map(), vao: gl.createVertexArray()! };
-  return shared;
+  const made: GL = shared = { canvas, gl, programs: new Map(), vao: gl.createVertexArray()! };
+  // a context given back holds none of its programs: made again at the next use
+  (canvas as Partial<EventTarget>).addEventListener?.('webglcontextlost', () => { if (shared === made) shared = null; });
+  return made;
 }
 
 function program(g: GL, code: string): WebGLProgram {
@@ -108,3 +110,6 @@ export const shader: NodeType<ShaderProps> = {
     },
   },
 };
+
+/** the graphics context of the code shaders, when one is made (a loss of the graphics card takes it, for its checks) */
+export const shaderContext = (): WebGL2RenderingContext | null => shared?.gl ?? null;

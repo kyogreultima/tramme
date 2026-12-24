@@ -269,7 +269,8 @@ export class Renderer {
   }
 
   /** free the GPU resources (an export's renderer, once done) */
-  dispose() { this.compositor?.dispose(); }
+  /** free the graphics card's resources; `giveBack` (an export, whose canvas is not drawn on again): its context too, at once */
+  dispose(giveBack = false) { this.compositor?.dispose(giveBack); }
 
   /** canvases and compositor at the render size (width multiple of 8, even height) */
   private resize() {
@@ -537,7 +538,7 @@ export class Renderer {
     let i = 0;
     return () => {
       if (i === 0) {
-        if (this.compositor.lost) this.resize();
+        if (!this.compositor || this.compositor.lost) this.resize();
         this.compositor.begin(); this.pending = []; this.errors.clear(); this.assets.beginFrame();
       }
       if (i < times.length) {
