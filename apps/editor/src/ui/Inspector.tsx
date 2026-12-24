@@ -776,17 +776,17 @@ function LayerInspector({ ctx, id }: { ctx: Ctx; id: string }) {
         </div>
       </div>
       <Section id="layer" title={t('inspector.layer')}>
-        <div class="prop"><span /><span class="plabel static">{t('common.in')}</span><div class="pvalue">
+        <div class="prop"><span /><span class="plabel static" title={t('common.in')}>{t('common.in')}</span><div class="pvalue">
           <NumberField value={layer.in ?? 0} step={1 / ctx.fps} min={0} unit="s" onCommit={(v) => setField('in', +snap(v, ctx.fps).toFixed(4), t('common.inPoint'))} />
         </div><span /></div>
-        <div class="prop"><span /><span class="plabel static">{t('common.out')}</span><div class="pvalue">
+        <div class="prop"><span /><span class="plabel static" title={t('common.out')}>{t('common.out')}</span><div class="pvalue">
           <NumberField value={layer.out ?? c.duration} step={1 / ctx.fps} min={0} unit="s" onCommit={(v) => setField('out', +snap(v, ctx.fps).toFixed(4), t('common.outPoint'))} />
         </div><span /></div>
-        <div class="prop"><span /><span class="plabel static">{t('inspector.visible')}</span><div class="pvalue"><div style={{ display: 'flex' }}><Toggle on={layer.visible !== false} onChange={(v) => setField('visible', v ? undefined : false, v ? t('common.show') : t('common.hide'))} /></div></div><span /></div>
-        <div class="prop"><span /><span class="plabel static">{t('inspector.blend')}</span><div class="pvalue">
+        <div class="prop"><span /><span class="plabel static" title={t('inspector.visible')}>{t('inspector.visible')}</span><div class="pvalue"><div style={{ display: 'flex' }}><Toggle on={layer.visible !== false} onChange={(v) => setField('visible', v ? undefined : false, v ? t('common.show') : t('common.hide'))} /></div></div><span /></div>
+        <div class="prop"><span /><span class="plabel static" title={t('inspector.blend')}>{t('inspector.blend')}</span><div class="pvalue">
           <Select value={layer.blend ?? 'normal'} options={['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'add'].map((b) => [b, t(ENUM_LABEL[b])])} onChange={(v) => setField('blend', v === 'normal' ? undefined : v, t('inspector.blendMode'))} />
         </div><span /></div>
-        <div class="prop"><span /><span class="plabel static">{t('inspector.clip')}</span><div class="pvalue">
+        <div class="prop"><span /><span class="plabel static" title={t('inspector.clip')}>{t('inspector.clip')}</span><div class="pvalue">
           <Select value={layer.clip ?? ''} options={[['', t('inspector.none')], ...clipCandidates.map(([lid, l]) => [lid, l.name || lid] as [string, string])]} onChange={(v) => setField('clip', v || undefined, t('inspector.clip'))} />
         </div><span /></div>
       </Section>
@@ -1017,12 +1017,12 @@ function CompInspector({ ctx }: { ctx: Ctx }) {
         </div>
       </div>
       <Section id="comp" title={t('common.composition')}>
-        <div class="prop"><span /><span class="plabel static">{t('inspector.size')}</span><div class="pvalue">
+        <div class="prop"><span /><span class="plabel static" title={t('inspector.size')}>{t('inspector.size')}</span><div class="pvalue">
           <NumberField axis={t('inspector.w')} value={c.width} step={8} min={8} onCommit={(v) => setComp('width', Math.max(8, Math.round(v / 8) * 8), t('inspector.width'))} />
           <NumberField axis={t('inspector.h')} value={c.height} step={2} min={2} onCommit={(v) => setComp('height', Math.max(2, Math.round(v / 2) * 2), t('inspector.height'))} />
         </div><span /></div>
-        <div class="prop"><span /><span class="plabel static">{t('common.frameRate')}</span><div class="pvalue"><Select value={String(c.fps)} options={['24', '25', '30', '50', '60'].map((f) => [f, t('common.nFps', { n: f })])} onChange={(v) => setComp('fps', Number(v), t('common.frameRate'))} /></div><span /></div>
-        <div class="prop"><span /><span class="plabel static">{t('common.duration')}</span><div class="pvalue"><NumberField value={c.duration} step={1 / c.fps} min={1 / c.fps} unit="s" onCommit={(v) => setComp('duration', +v.toFixed(4), t('common.duration'))} /></div><span /></div>
+        <div class="prop"><span /><span class="plabel static" title={t('common.frameRate')}>{t('common.frameRate')}</span><div class="pvalue"><Select value={String(c.fps)} options={['24', '25', '30', '50', '60'].map((f) => [f, t('common.nFps', { n: f })])} onChange={(v) => setComp('fps', Number(v), t('common.frameRate'))} /></div><span /></div>
+        <div class="prop"><span /><span class="plabel static" title={t('common.duration')}>{t('common.duration')}</span><div class="pvalue"><NumberField value={c.duration} step={1 / c.fps} min={1 / c.fps} unit="s" onCommit={(v) => setComp('duration', +v.toFixed(4), t('common.duration'))} /></div><span /></div>
         <PropRow ctx={ctx} label={t('inspector.background')} def={{ type: 'color', default: null, nullable: true }} path={`${cp}/background`} address="$comp.background" />
       </Section>
       <ParamsSection ctx={ctx} />

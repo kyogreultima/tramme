@@ -84,7 +84,8 @@
    material visible there. Darker labels keep the thinner glass readable. */
 :root:is([data-theme="frost"], [data-theme="liquid-glass"]) .export-pop {
   --text-2: #303036; --text-3: #34343a;
-  background: var(--glass-sheen), var(--glass-popover-fill);
+  /* a form read closely: the glass stays, but what lies behind no longer reads through it (plan C18) */
+  background: var(--glass-sheen), color-mix(in srgb, var(--glass-popover-fill), #f4f4f7 82%);
 }
 :root:is([data-theme="frost"], [data-theme="liquid-glass"]) .toast.error { box-shadow: var(--shadow-2), inset 0 0 0 1px var(--danger); }
 :root:is([data-theme="frost"], [data-theme="liquid-glass"]) .modal-back { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }

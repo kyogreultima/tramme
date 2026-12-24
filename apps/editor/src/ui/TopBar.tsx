@@ -393,7 +393,7 @@ export function TopBar() {
       <a class="brand" href="/" title={t('topbar.allProjects')} onClick={leave}><Brand /></a>
       <span class="sep" />
       <div class="project" data-tour="project">
-        <input class="title" value={project.name} spellcheck={false} aria-label={t('topbar.projectName')}
+        <input class="title" value={project.name} title={project.name} spellcheck={false} aria-label={t('topbar.projectName')}
           style={{ width: `${Math.max(6, project.name.length + 1)}ch` }}
           onChange={(e) => rename((e.target as HTMLInputElement).value)}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />

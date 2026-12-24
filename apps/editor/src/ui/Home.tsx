@@ -187,6 +187,8 @@ function Card({ m, onMenu }: { m: Manifest; onMenu: (e: MouseEvent | { clientX: 
   // every thumb sits in the same 16/10 box, whatever the film's format: the grid keeps
   // one row height (a vertical film fills it, cropped); the placeholder keeps the shape
   const vertical = (m.height ?? 9) > (m.width ?? 16);
+  // where it is, its size, when it changed: shortened on a narrow card, whole in the tooltip
+  const sub = [twoPlaces ? place : '', dims(m), ago(m.modified)].filter(Boolean).join(' · ');
   return (
     <div class="card interactive" role="button" tabIndex={0} onClick={() => open(m.id)} onKeyDown={(e) => e.key === 'Enter' && open(m.id)}
       onPointerDown={(e) => longPress(e, onMenu)} onContextMenu={(e) => { e.preventDefault(); onMenu(e); }}>
@@ -200,7 +202,7 @@ function Card({ m, onMenu }: { m: Manifest; onMenu: (e: MouseEvent | { clientX: 
         : inCloud && <span class="card-cloud" title={t('home.inYourAccount')} role="img" aria-label={t('home.inYourAccount')}><Icon name="cloud" /></span>}
       <div class="card-meta">
         <div class="card-name" title={m.name}>{m.name}</div>
-        <div class="card-sub">{[twoPlaces ? place : '', dims(m), ago(m.modified)].filter(Boolean).join(' · ')}</div>
+        <div class="card-sub" title={sub}>{sub}</div>
       </div>
       <button class="icon-btn sm card-more" title={t('home.actions')} onClick={(e) => { e.stopPropagation(); onMenu(e); }}><Icon name="more" /></button>
     </div>

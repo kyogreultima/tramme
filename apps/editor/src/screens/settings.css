@@ -30,7 +30,10 @@
 .set-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 20px; align-items: center; padding: 14px 16px; }
 .set-row + .set-row { box-shadow: 0 -1px 0 var(--line); }
 .set-label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.set-label > span:first-child { font: 500 var(--fs-md)/1.3 var(--ui); color: var(--text); }
+.set-label > span:first-child { font: 500 var(--fs-md)/1.3 var(--ui); color: var(--text); overflow-wrap: anywhere; hyphens: auto; }
+.set-label .faint { overflow-wrap: anywhere; }
+/* a control as wide as the row: it goes under its name rather than squeezing it (plan C18) */
+.set-control { min-width: 0; max-width: 100%; }
 .set-label .faint { font-size: var(--fs-sm); line-height: 1.45; color: var(--text-3); }
 .set-control { display: flex; justify-content: flex-end; }
 /* a line of a card that is not a setting: its empty state, an action under its rows */

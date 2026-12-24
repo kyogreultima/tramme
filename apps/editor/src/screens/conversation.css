@@ -215,6 +215,8 @@
 .send.stop { background: var(--text); color: var(--bg); }
 /* the suggestions above the bar */
 .suggest { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+/* a long suggestion takes two lines rather than running past the panel (plan C18) */
+.suggest .chip { max-width: 100%; height: auto; min-height: var(--h-md); padding-block: 6px; white-space: normal; line-height: 1.3; text-align: center; }
 
 /* the joined files, around the message */
 .pending-files, .msg-files { display: flex; flex-wrap: wrap; gap: 6px; }

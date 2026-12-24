@@ -8,11 +8,11 @@
 // only when it applies, and is skipped when its place is not on screen (a
 // panel hidden on a phone, for instance).
 
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { driver, type Driver, type DriveStep } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import { addModuleMessages, t } from '../i18n/index.ts';
-import { prefs } from '../settings.ts';
+import { prefs, settingsOpen } from '../settings.ts';
 
 export type TourPage = 'home' | 'editor';
 
@@ -111,6 +111,8 @@ export function press(name: string) {
 
 // ── playing ──────────────────────────────────────────────────
 let current: Driver | null = null;
+// the Settings open over the page: a tour, drawn above everything, would cover them, so it ends (plan C18)
+effect(() => { if (settingsOpen.value) current?.destroy(); });
 export const tourActive = signal<string | null>(null);
 
 const resolve = (target: TourStep['target']): Element | undefined => {
