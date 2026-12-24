@@ -26,6 +26,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A very small donut chart no longer fails the whole frame.
 - Cloth, rope and flock layers look the same in the preview and in the export: the picture no longer depended on the frames drawn before it.
 - A counter whose value starts with an emoji no longer writes "NaN".
+- An animated corner pin that passes through a flat state no longer fails the whole frame: the layer simply disappears for that instant.
 
 ## [0.39.1] - 2026-12-07
 

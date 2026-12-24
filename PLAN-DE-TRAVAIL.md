@@ -277,11 +277,12 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **Test à écrire** : sur 20 lettres, les décalages de départ occupent les quatre quadrants.
   - **Fait** : correctif du patch ; test : sur 20 lettres, les décalages de départ occupent les quatre quadrants (`packs.test.ts`).
 
-- [ ] **A11 · Un « corner pin » animé qui passe à plat fait échouer toute l'image** `bug` `mesuré` `S`
+- [x] **A11 · Un « corner pin » animé qui passe à plat fait échouer toute l'image** `bug` `mesuré` `S`
   - **Où** : `packages/core/src/perspective.ts:87` lève une erreur, appelée par `warpQuad` (`packages/render/src/gpu.ts:220`).
   - **Correctif** (dans le patch) : un quadrilatère vu par la tranche ne dessine rien.
   - **Test à écrire** : `packages/render/test/warp.test.ts`, animation dont l'état du milieu a trois coins alignés : les images d'avant et d'après sont dessinées, celle du milieu est vide, aucune erreur.
   - **À compléter** : même protection pour `rotationX`/`rotationY` à 90°.
+  - **Fait** : correctif du patch ; test dans Chrome (`packages/cli/test/render-warp.test.ts` plutôt que `packages/render/test/warp.test.ts`, qui n'a pas de carte graphique) : épinglage animé dont l'état du milieu a trois coins alignés, images d'avant et d'après dessinées, celle du milieu vide, sans erreur. La rotation `rotationY` à 90° était déjà protégée (le même test la couvre, il passe sans le correctif).
 
 - [ ] **A12 · « Terrain », « Keys » et « Riffle » échouent toujours sans pointeur existant** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/figures.ts:41` (`ensurePointer`) : le pointeur est créé mais jamais mis dans l'ordre des calques, donc le document est refusé.

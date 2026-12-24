@@ -220,7 +220,9 @@ void main() {
 export function warpQuad(ctx: CanvasRenderingContext2D, source: CanvasImageSource, from: Quad, to: Quad, scale = 1): void {
   const g = context(), { gl } = g, { width: w, height: h } = ctx.canvas;
   const sc = (q: Quad) => q.map((p) => [p[0] * scale, p[1] * scale]) as Quad;
-  const hom = homography(sc(from), sc(to));
+  // three corners on a line (a pin animated through a flat state): seen edge-on, nothing to draw
+  let hom: number[];
+  try { hom = homography(sc(from), sc(to)); } catch { return; }
   // where the whole picture lands: only that box is drawn
   const lands = ([[0, 0], [w, 0], [w, h], [0, h]] as [number, number][]).map((p) => applyHomography(hom, p)) as Quad;
   const finite = lands.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
