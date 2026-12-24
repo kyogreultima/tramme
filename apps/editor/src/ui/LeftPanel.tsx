@@ -3,7 +3,7 @@
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { addLayer, applyOps, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType } from '@tramme/core';
+import { addLayer, applyOps, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
 import { fitCompOps, flatTree, freshId, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
 import { ColorField, longPress, menuMatches, openMenu, phoneLayout, Seg, Swatch, useFit, TextInput, resolveColor, type MenuEntry, type MenuItem } from './controls.tsx';
@@ -19,7 +19,7 @@ import { preview } from '../preview.ts';
 import { mediaDuration } from '../perception.ts';
 import { manifestOf } from '@tramme/project';
 import { copiesIn } from '../installed.ts';
-import { packBySrc, packIdOf, packUpdates, shippedPacks, type PackEntry, type PackUpdate } from '../packs.ts';
+import { packBySrc, packContext, packFilesFor, packIdOf, packUpdates, shippedPacks, type PackEntry, type PackUpdate } from '../packs.ts';
 import { stackOps } from '../presets.ts';
 import { api } from '../api.ts';
 import { fromLottie } from '@tramme/interop';
@@ -57,7 +57,7 @@ function applyStack(p: PresetType) {
 }
 
 /** add a layer above the selection (same parent), or at the top of the root; extra: what changes with it, in the same undo step */
-export function insertLayer(layer: Layer, base?: string, extra: Op[] = []) {
+export function insertLayer(layer: Layer, base?: string, extra: Op[] = [], first: Op[] = []) {
   const doc = S.doc.peek(), compId = S.compId.peek(), c = doc.compositions[compId];
   const id = freshId(c.layers, base ?? layer.type.split('.').pop()!);
   const sel = S.selection.peek()[0];
@@ -70,7 +70,22 @@ export function insertLayer(layer: Layer, base?: string, extra: Op[] = []) {
       place = { parent, index: arr.indexOf(sel) + 1 };
     }
   }
-  if (commit(t('panel.newLayerName', { name: layer.name ?? id }), [...addLayer(doc, compId, id, layer, place), ...extra])) select([id]);
+  if (commit(t('panel.newLayerName', { name: layer.name ?? id }), [...first, ...addLayer(doc, compId, id, layer, place), ...extra])) select([id]);
+}
+
+/** a layer of a node added from the menu: its example (newLayer), and the data files a shipped pack's node reads copied into the project first (plan C6) */
+async function addNodeLayer(n: NodeType) {
+  const doc = S.doc.peek(), layer = newLayer(doc, S.compId.peek(), n);
+  const projectId = S.project.peek()?.id;
+  if (!projectId || !Object.values(n.props).some((d) => d.packFile)) { insertLayer(layer); return; }
+  try {
+    const { props, ops } = await packFilesFor(doc, n, await shippedPacks(), (pack, file) => packContext(pack, {} as ToolContext).packFile!(file),
+      async (path, text) => { await api.write(projectId, path, new Blob([text], { type: 'application/json' }), { type: 'application/json' }); return path; });
+    insertLayer({ ...layer, props: { ...layer.props, ...props } }, undefined, [], ops);
+  } catch (e) {
+    toast(t('panel.packFileFailed', { error: (e as Error).message }));
+    insertLayer(layer);
+  }
 }
 
 /**
@@ -112,7 +127,7 @@ export function layerChoices(): { section: string; entries: MenuEntry[] }[] {
   // one section per name: a category of layers and one of ready-made layers that share a name (Print) are one
   const sections = new Map<string, MenuEntry[]>();
   const into = (cat: string, entry: MenuEntry) => { const name = t(cat); if (!sections.has(name)) sections.set(name, []); sections.get(name)!.push(entry); };
-  for (const [cat, nodes] of groups) for (const n of nodes) into(cat, { label: t(n.title), icon: kindIcon(n.type), onClick: () => insertLayer(newLayer(S.doc.peek(), S.compId.peek(), n)) });
+  for (const [cat, nodes] of groups) for (const n of nodes) into(cat, { label: t(n.title), icon: kindIcon(n.type), onClick: () => { void addNodeLayer(n); } });
   // ready-made layers: the editor's and the project's plugins'
   const presets = reg.listPresets().filter(({ preset }) => (preset.layer ? reg.hasNode(preset.layer.type) : !!preset.effects?.length));
   for (const { preset } of presets) {

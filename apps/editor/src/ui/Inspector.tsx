@@ -138,9 +138,18 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
   const cls = hasExpr ? ' expr' : kind === 'keyframes' ? ' keyed' : kind === 'link' ? ' linked' : '';
   const editable = kind === 'static' || kind === 'keyframes';
   const scrubLabel = def.type === 'number' && editable;
+  // the viewport's « Choose » button leads here: the row brought into view, its control focused (plan C6)
+  const rowRef = useRef<HTMLDivElement>(null), wanted = S.focusProp.value === address;
+  useEffect(() => {
+    if (!wanted || !rowRef.current) return;
+    rowRef.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    rowRef.current.querySelector<HTMLElement>('.pvalue button, .pvalue select, .pvalue input')?.focus({ preventScroll: true });
+    rowRef.current.classList.add('flash');
+    S.focusProp.value = null;
+  }, [wanted]);
 
   return (
-    <div class={`prop${cls}`}>
+    <div class={`prop${cls}`} ref={rowRef}>
       {animatable ? (
         <button class={`kbtn${keys ? ' has' : ''}${here >= 0 ? ' here' : ''}`} disabled={pendingValue} title={keys ? (here >= 0 ? t('common.deleteKeyframe') : t('inspector.addAKeyframeHere')) : t('inspector.animate')} onClick={toggleKey}>
           <svg viewBox="0 0 10 10"><path d="M5 .8 9.2 5 5 9.2.8 5z" fill={keys ? 'none' : 'none'} stroke="currentColor" stroke-width="1.3" /></svg>

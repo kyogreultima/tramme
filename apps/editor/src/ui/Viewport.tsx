@@ -620,6 +620,17 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
             </g>;
           })()}
         </svg>
+        {/* a layer that waits for a setting (a transcript, an event list): a button that leads to it in the inspector (plan C6) */}
+        {!bare && [...S.waiting.value].map(([id, prop]) => {
+          const g = geometry(layerAt, c, id, now), L = g?.layer ?? layerAt(id);
+          if (!L) return null;
+          const own = g && !(g.bounds.w === c.width && g.bounds.h === c.height && !L.node.bounds);
+          const [x, y] = own ? apply(g.matrix, [g.bounds.x + g.bounds.w / 2, g.bounds.y + g.bounds.h * 0.78]) : apply(g?.matrix ?? new DOMMatrix([1, 0, 0, 1, L.transform.position[0], L.transform.position[1]]), [0, 70]);
+          return <button key={id} class="btn sm choose-setting" style={{ left: `${(x / c.width) * 100}%`, top: `${(y / c.height) * 100}%` }}
+            onPointerDown={(e) => e.stopPropagation()} onClick={() => { select([id]); S.focusProp.value = `${id}.${prop}`; }}>
+            {t('viewport.chooseNamed', { name: t(L.node.props[prop]?.label ?? prop) })}
+          </button>;
+        })}
         {overlay}
       </div>
       {!preview.renderer && !S.renderError.value && <div class="loading" role="status" style={{ left, top, width: sw, height: sh }}><Loader /><span>{t('viewport.loadingAssets')}</span></div>}

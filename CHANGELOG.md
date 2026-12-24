@@ -20,6 +20,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - GLSL effects now know their layer's box, the frame number, the layer's duration, the composition's aspect and a stable per-layer seed, so a sweep or a gleam can follow the layer.
 - Plugins can size text like the recipes do: `ctx.fitText` and `ctx.safeArea` in tools, `host.fitText` in nodes.
 - Plugin tools can ask for a colour that reads on the background: `ctx.readableColor`.
+- Plugin nodes can give an example for the menu (`added`), name the data file beside a pack an asset setting holds (`packFile`), and say which setting they wait for (`prop` on a `choose` error).
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -72,6 +73,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The section title's bar no longer cuts through descenders (g, j, p, q, y): it sits under the last line, as deep as the font's descenders go.
 - Diagram labels are centred in their boxes, and diagram lines, boxes and labels stay readable on a dark background.
 - Captions never go past their width: a word too long shrinks the whole group, lines are balanced, French « ! ? : ; » never start a line, Arabic and Hebrew read right to left, Japanese and Chinese break between characters, and uppercase follows the transcript's language.
+- A layer added from the menu never shows an empty picture: it waits with a « Choose: Transcript » hint and a button to that setting, brings the data file it needs (formula, map), or starts with an example.
 
 ## [0.39.1] - 2026-12-07
 

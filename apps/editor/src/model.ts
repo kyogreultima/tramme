@@ -419,6 +419,8 @@ export function newLayer(doc: TrammeDoc, compId: string, node: NodeType, extra: 
     case 'video': { const v = firstAsset(doc, 'video'); Object.assign(props, { size: [c.width, c.height], fit: 'cover', ...(v ? { video: v } : {}) }); break; }
     case 'model.3d': { const m3 = firstAsset(doc, 'model'); Object.assign(props, { height: Math.round(u * 0.6), ...(m3 ? { source: m3 } : {}) }); break; }
   }
+  // the node's own example, where its defaults draw nothing (plan C6): a copy, so layers never share it
+  if (node.added && typeof node.added === 'object') Object.assign(props, structuredClone(node.added));
   const positioned = node.type !== 'group' && node.type !== 'code' && node.type !== 'audio';
   return {
     type: node.type, name: t(node.title),

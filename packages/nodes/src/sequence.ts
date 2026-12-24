@@ -2,7 +2,7 @@
 // other, timed by an exposure sheet or a hold ("on twos"). Each drawing sits in
 // a frame centred on the layer origin, like the image node.
 
-import { drawingAt, localFrame, type NodeType, type SequenceLoop, type Vec2 } from '@tramme/core';
+import { NothingChosen, drawingAt, localFrame, type NodeType, type SequenceLoop, type Vec2 } from '@tramme/core';
 
 type Img = CanvasImageSource & { width: number; height: number; naturalWidth?: number; naturalHeight?: number };
 
@@ -33,6 +33,7 @@ export const sequence: NodeType<SequenceProps> = {
   bounds: ({ size: [w, h] }) => ({ x: -w / 2, y: -h / 2, w, h }),
   render: {
     canvas2d(ctx, p, host) {
+      if (!p.frames.length) throw new NothingChosen('file', 'frames');
       const d = drawingAt({ ...p, count: p.frames.length }, localFrame(host.t, host.layerIn ?? 0, host.fps));
       if (d < 0) return;
       const img = host.asset<Img>(p.frames[d]);

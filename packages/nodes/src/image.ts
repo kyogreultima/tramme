@@ -4,7 +4,7 @@
 // the box kept at the frame centre. In 'cover' the picture never shows past
 // its own edges, whatever the zoom and offset.
 
-import type { NodeType, Vec2 } from '@tramme/core';
+import { NothingChosen, type NodeType, type Vec2 } from '@tramme/core';
 
 type Img = CanvasImageSource & { width: number; height: number; naturalWidth?: number; naturalHeight?: number };
 
@@ -36,7 +36,7 @@ export const image: NodeType<ImageProps> = {
   bounds: ({ size: [w, h] }) => ({ x: -w / 2, y: -h / 2, w, h }),
   render: {
     canvas2d(ctx, p, host) {
-      if (!p.image) return;
+      if (!p.image) throw new NothingChosen('file', 'image');
       const [w, h] = p.size;
       if (w <= 0 || h <= 0) return;
       const img = host.asset<Img>(p.image);

@@ -9,7 +9,7 @@
 // in the editor: its tools read it at authoring time with ctx.packFile, and
 // only what they used is written into the project.
 
-import type { ToolContext, TrammeDoc } from '@tramme/core';
+import type { NodeType, Op, ToolContext, TrammeDoc } from '@tramme/core';
 import { compareVersions, manifestOf } from '@tramme/project';
 import type { Command } from './ai/commands.ts';
 import { addMessages } from './i18n/index.ts';
@@ -145,4 +145,32 @@ export async function packAsInstalled(pack: PackEntry): Promise<Installed> {
     files: new Map(), // the data stays beside the pack in the editor, never copied into a project
     enabled: true,
   };
+}
+
+/**
+ * The data files a shipped pack's node reads (its asset settings that name a `packFile`), for a layer
+ * added from the menu (plan C6): each copied into the project as assets/<pack>/<file>, where the pack's
+ * own tool puts it, or the asset already there reused. Answers the settings to set on the layer and the
+ * operations that add the new assets; nothing for a node of no shipped pack.
+ */
+export async function packFilesFor(doc: TrammeDoc, node: NodeType, packs: PackEntry[], read: (pack: PackEntry, file: string) => Promise<string>, write: (path: string, text: string) => Promise<string>): Promise<{ props: Record<string, string>; ops: Op[] }> {
+  const wants = Object.entries(node.props).filter(([, d]) => d.type === 'asset' && typeof d.packFile === 'string');
+  const pack = wants.length ? packs.find((p) => p.entries?.some((e) => e.kind === 'node' && e.name === node.type)) : undefined;
+  const props: Record<string, string> = {}, ops: Op[] = [];
+  if (!pack) return { props, ops };
+  const stem = packStem(pack.file), taken = new Set(Object.keys(doc.assets));
+  for (const [key, def] of wants) {
+    const file = def.packFile!, path = `assets/${stem}/${file}`;
+    let id = Object.entries(doc.assets).find(([, a]) => a.src === path)?.[0];
+    if (!id) {
+      const src = await write(path, await read(pack, file));
+      const base = `${stem}-${file.replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '-')}`;
+      id = base;
+      for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+      taken.add(id);
+      ops.push({ op: 'add', path: `/assets/${id}`, value: { type: def.assetType ?? 'json', src, name: `${pack.name} ${file}` } } as Op);
+    }
+    props[key] = id;
+  }
+  return { props, ops };
 }

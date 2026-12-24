@@ -55,6 +55,10 @@ export const S = {
   save: signal<'saved' | 'dirty' | 'saving' | 'error'>('saved'),
   version: signal(0),
   renderError: signal<string | null>(null),
+  /** the preview's layers that wait for a setting to be chosen, with its name (plan C6) */
+  waiting: signal<Map<string, string>>(new Map()),
+  /** a setting of the selected layer the inspector brings into view and focuses, once (the viewport's « Choose » button) */
+  focusProp: signal<string | null>(null),
   toasts: signal<Toast[]>([]),
   bottomTab: signal<'timeline' | 'graph' | 'mixer'>('timeline'),
   mobileTab: signal<'viewport' | 'layers' | 'timeline' | 'inspector' | 'effects' | 'ai'>('viewport'),

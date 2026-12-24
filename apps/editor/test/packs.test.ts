@@ -2352,3 +2352,24 @@ describe('the packs keep the engine\'s contracts', () => {
     }
   });
 });
+
+describe('a pack node added from the menu', () => {
+  it('brings the data files it reads, once, where the pack\'s tool puts them', async () => {
+    const { packFilesFor } = await import('../src/packs.ts');
+    const { doc } = newProject({ name: 'P', width: 1920, height: 1080, fps: 30, duration: 4 });
+    const node = { type: 'math.formula', props: { glyphs: { type: 'asset', default: null, packFile: 'glyphs.json', assetType: 'json' } } };
+    const packs = [{ file: 'math.js', name: 'math', entries: [{ name: 'math.formula', kind: 'node' as const, line: '' }] }];
+    const wrote: string[] = [];
+    const first = await packFilesFor(doc, node as never, packs, async () => '{"glyphs":{}}', async (path) => { wrote.push(path); return path; });
+    expect(wrote).toEqual(['assets/math/glyphs.json']);
+    expect(first.props).toEqual({ glyphs: 'math-glyphs' });
+    expect(first.ops).toEqual([{ op: 'add', path: '/assets/math-glyphs', value: { type: 'json', src: 'assets/math/glyphs.json', name: 'math glyphs.json' } }]);
+    // the table already in the project (the formula tool wrote it): reused, nothing written
+    doc.assets.mine = { type: 'json', src: 'assets/math/glyphs.json' };
+    const again = await packFilesFor(doc, node as never, packs, async () => '{}', async (path) => { wrote.push(path); return path; });
+    expect(again).toEqual({ props: { glyphs: 'mine' }, ops: [] });
+    expect(wrote).toHaveLength(1);
+    // a node of no shipped pack: nothing
+    expect(await packFilesFor(doc, { type: 'own', props: { data: { type: 'asset', default: null, packFile: 'x.json' } } } as never, packs, async () => '', async (p) => p)).toEqual({ props: {}, ops: [] });
+  });
+});

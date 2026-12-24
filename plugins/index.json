@@ -488,7 +488,7 @@
       "regions-50m.json",
       "places.json"
     ],
-    "version": "1.0.1",
+    "version": "1.0.2",
     "commands": [
       {
         "name": "map",
@@ -549,7 +549,7 @@
     "data": [
       "glyphs.json"
     ],
-    "version": "1.0.0",
+    "version": "1.0.1",
     "commands": [
       {
         "name": "formula",
@@ -578,7 +578,7 @@
     "file": "matter.js",
     "name": "Matter",
     "description": "Morphs, liquids and paper: one shape becoming another without twisting, seeded blobs, a torn sheet crossing the frame",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "commands": [],
     "fr": {},
     "entries": [

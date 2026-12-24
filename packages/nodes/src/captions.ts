@@ -6,7 +6,7 @@
 // layer, the words keep that layer's file time instead: its start, its loop
 // and its speed curve.
 
-import { captionGroups, estimateLineWidth, isTranscript, mediaTime, type CaptionGroup, type Host, type NodeType, type Paint, type Transcript, type Vec2 } from '@tramme/core';
+import { NothingChosen, captionGroups, estimateLineWidth, isTranscript, mediaTime, type CaptionGroup, type Host, type NodeType, type Paint, type Transcript, type Vec2 } from '@tramme/core';
 import { canvasPaint, roundRect } from './paint.ts';
 import { measureCtx } from './text.ts';
 
@@ -206,7 +206,7 @@ export const captions: NodeType<CaptionProps> = {
   },
   render: {
     canvas2d(ctx, p, host) {
-      if (!p.transcript) return;
+      if (!p.transcript) throw new NothingChosen('file', 'transcript');
       const t = host.asset<unknown>(p.transcript);
       if (!isTranscript(t)) return;
       const T = transcriptTime(p, host);

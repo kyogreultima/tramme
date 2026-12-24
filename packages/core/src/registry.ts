@@ -42,6 +42,12 @@ export interface PropDef {
   options?: readonly string[];
   /** asset props: accepted asset type */
   assetType?: string;
+  /**
+   * asset props of a shipped pack's node: the data file beside the pack (plugins/<pack>/<file>) this
+   * asset is when the layer is added from the menu, copied into the project as assets/<pack>/<file>,
+   * as the pack's own tool does (plan C6)
+   */
+  packFile?: string;
   /** true: kept in the document but not offered as a row of the inspector (a property another section edits) */
   hidden?: boolean;
   /** false: static only (no keyframes, expression or link) */
@@ -186,6 +192,8 @@ export interface NodeType<P = any> {
   props: PropSchema;
   /** accepts children (rendered in the node's local space) */
   container?: boolean;
+  /** props set when the layer is added from a menu: an example that shows what it does (a written formula, the paper on its way), where the defaults draw nothing (plan C6) */
+  added?: Partial<P>;
   /** composes the layers drawn under it instead of drawing (an adjustment layer: its effects apply to what is below) */
   composes?: 'adjust';
   /**

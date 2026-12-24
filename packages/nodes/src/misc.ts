@@ -1,6 +1,6 @@
 // Structure and escape hatches: groups, free code, audio.
 
-import type { Host, NodeType } from '@tramme/core';
+import { NothingChosen, type Host, type NodeType } from '@tramme/core';
 import { MIX_PROPS, RATE_PROP, SOUND_PROPS } from './sound.ts';
 
 export const group: NodeType = {
@@ -42,7 +42,10 @@ export const code: NodeType<CodeProps> = {
   },
   async load(p, host) { await entryOf(p, host)?.init?.(p.params, host); },
   render: {
-    canvas2d(ctx, p, host) { entryOf(p, host)?.render(ctx, host.t, p.params, host); },
+    canvas2d(ctx, p, host) {
+      if (!p.module) throw new NothingChosen('file', 'module');
+      entryOf(p, host)?.render(ctx, host.t, p.params, host);
+    },
   },
 };
 

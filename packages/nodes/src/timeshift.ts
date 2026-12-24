@@ -10,7 +10,7 @@
 // are kept at a reduced size within a budget) and isolated: nothing else
 // reads the ring.
 
-import type { NodeGL, NodeType } from '@tramme/core';
+import { NothingChosen, type NodeGL, type NodeType } from '@tramme/core';
 
 interface TimeShiftProps { comp: string | null; depth: number; slices: number; map: 'left' | 'right' | 'top' | 'bottom' | 'centre' | 'edges' | 'noise'; scale: number; smooth: boolean }
 
@@ -92,7 +92,8 @@ export const timeShift: NodeType<TimeShiftProps> = {
     gl(g, p, host) {
       const { gl } = g;
       const size = p.comp ? host.compositionSize?.(p.comp) : null;
-      if (!p.comp || !size || !host.drawComposition) { gl.viewport(0, 0, g.width, g.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); return; }
+      if (!p.comp) throw new NothingChosen('file', 'comp');
+      if (!size || !host.drawComposition) { gl.viewport(0, 0, g.width, g.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); return; }
       const lt = Math.max(0, host.t - (host.layerIn ?? 0));
       const frames = sliceFrames(lt, host.fps, p.depth, p.slices), n = frames.length;
       const [w, h] = sliceSize(g.width, g.height, n);

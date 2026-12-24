@@ -4,7 +4,7 @@
 // changes. (Running totals on screen are text.counter layers driven by
 // events() in expressions.)
 
-import { clamp, cubicBezier, eventsReader, isEventList, type EventList, type EventsReader, type Host, type NodeType, type Paint, type TimedEvent, type Vec2 } from '@tramme/core';
+import { NothingChosen, clamp, cubicBezier, eventsReader, isEventList, type EventList, type EventsReader, type Host, type NodeType, type Paint, type TimedEvent, type Vec2 } from '@tramme/core';
 import { canvasPaint } from './paint.ts';
 import { alignX, CAP, chipHeight, chipOf, drawChip, measureCtx, runWidth, setType, TYPE, type TypeProps } from './text.ts';
 
@@ -79,6 +79,7 @@ export const tag: NodeType<TagProps> = {
   },
   render: {
     canvas2d(ctx, p, host) {
+      if (!p.events) throw new NothingChosen('file', 'events');
       const list = listOf(p.events, host), on = list && tagAt(list, p.key, host.t, p.hold);
       if (!on) return;
       const m = tagMotion(p.animation, on.age, on.left, on.cut);
@@ -187,6 +188,7 @@ export const receipt: NodeType<ReceiptProps> = {
   },
   render: {
     canvas2d(ctx, p, host) {
+      if (!p.events) throw new NothingChosen('file', 'events');
       const list = listOf(p.events, host), T = host.t - (host.layerIn ?? 0);
       if (!list || T < 0) return;
       setType(ctx, p, host);

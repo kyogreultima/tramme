@@ -14,7 +14,7 @@ import { sandboxedDoc } from '../installed.ts';
 import type { Renderer } from '@tramme/render';
 import { fetchAssetFiles } from '@tramme/interop';
 import { approvedProjectResource, type PluginHost } from './host.ts';
-import { videoKey, type VectorAnswer, type VectorFormat, type FrameAnswer, type FramePayload, type PluginDecl, type SandboxDoc, type SchemaModifier, type SchemaNode, type VideoNeed } from './protocol.ts';
+import { videoKey, type DrawResult, type VectorAnswer, type VectorFormat, type FrameAnswer, type FramePayload, type PluginDecl, type SandboxDoc, type SchemaModifier, type SchemaNode, type VideoNeed } from './protocol.ts';
 
 /** what the wrapper needs from the editor: the document and its loaded assets */
 export interface SandboxContext {
@@ -59,7 +59,7 @@ export function sandboxNode(node: NodeType): NodeType {
   return out;
 }
 
-interface Picture { frame: number; bitmap?: CanvasImageSource; area?: Rect; pathData?: string; handlesData?: unknown[]; err?: string }
+interface Picture { frame: number; bitmap?: CanvasImageSource; area?: Rect; pathData?: string; handlesData?: unknown[]; err?: string; failure?: DrawResult['failure'] }
 /** the last picture of a layer (drawn again while the fresh one is in flight) */
 const ready = new Map<string, Picture>();
 /** the draws in flight, by layer and frame */
@@ -124,6 +124,7 @@ export function declarationsModule(decl: PluginDecl, id: string): PluginModule {
     return {
       type: n.type, title: n.title, category: n.category, description: n.description, ai: n.ai, props: n.props,
       ...(n.container ? { container: true } : {}),
+      ...(n.added ? { added: n.added } : {}),
       render: { canvas2d: (ctx, props, host) => drawSandboxed(ctx, host, stub, props) },
       ...(n.hasPath ? { path: (_props: unknown, host: Host) => pathOf(host) } : {}),
       ...(n.hasHandles ? { handles: (props: unknown) => handlesFor(n.type, props) } : {}),
@@ -146,7 +147,8 @@ const FALLING: Rect = { x: -60, y: -60, w: 120, h: 120 };
 function drawSandboxed(ctx: CanvasRenderingContext2D, host: Host, node: NodeType, props: unknown) {
   const entry = ready.get(host.layerId);
   if (entry && entry.frame === host.frame) {
-    if (entry.err || !entry.bitmap || !entry.area) throw new Error(entry.err ?? `${node.type} drew nothing`);
+    // a state of the layer (nothing chosen, a file on its way) is thrown as one: the preview draws it, not an error (plan C6)
+    if (entry.err || !entry.bitmap || !entry.area) throw Object.assign(new Error(entry.err ?? `${node.type} drew nothing`), entry.failure ? { failure: entry.failure.kind, what: entry.failure.what, prop: entry.failure.prop, file: entry.failure.file } : {});
     ctx.drawImage(entry.bitmap, entry.area.x, entry.area.y, entry.area.w, entry.area.h);
     return;
   }
@@ -191,6 +193,7 @@ async function request(host: Host, type: string, props: unknown, previousFrame?:
     pathData: r.path,
     handlesData: r.handles,
     err: r.ok ? undefined : r.err,
+    ...(r.failure ? { failure: r.failure } : {}),
     frame: host.frame,
   };
 }

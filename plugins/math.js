@@ -335,7 +335,7 @@ const formula = {
   props: {
     tex: { type: 'string', default: 'a^2 + b^2 = c^2', label: 'TeX', animatable: false, description: 'the subset the pack parses: \\frac{}{}, \\sqrt{}, ^, _, \\sum, \\int, \\begin{pmatrix}, \\text{}, \\color{accent}{}, \\mathbb{R}, the Greek letters, \\cdot \\times \\le \\ge \\ne \\infty \\to' },
     to: { type: 'string', default: '', label: 'Changes into', animatable: false, description: 'the formula it becomes: the symbols both share move, the others leave and arrive, over the progress' },
-    glyphs: { type: 'asset', assetType: 'json', default: null, nullable: true, label: 'Glyphs', animatable: false, description: 'the font\'s glyph table, copied into the project by the formula tool' },
+    glyphs: { type: 'asset', assetType: 'json', default: null, nullable: true, packFile: 'glyphs.json', label: 'Glyphs', animatable: false, description: 'the font\'s glyph table, copied into the project by the formula tool' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'the writing on, or the change' },
     size: { type: 'number', default: 64, min: 12, unit: 'px', label: 'Size' },
     colours: { type: 'json', default: {}, label: 'Colours', animatable: false, description: '{ "a": "@accent", "c": "#C2503C" }: the symbols named, coloured' },
@@ -354,6 +354,8 @@ const formula = {
   },
   render: {
     canvas2d(ctx, p, host) {
+      // no glyph table yet: the preview asks for it (the engine's NothingChosen, which a pack cannot import; plan C6)
+      if (!p.glyphs) throw Object.assign(new Error('no glyph table chosen'), { failure: 'choose', what: 'file', prop: 'glyphs' });
       let glyphs = null;
       try { glyphs = p.glyphs ? host.asset(p.glyphs) : null; } catch { glyphs = null; }
       if (!glyphs?.glyphs) return;
@@ -514,7 +516,7 @@ const formulaLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/math', name: 'math', version: '1.0.0', description: 'Formulas: a TeX subset laid out glyph by glyph in STIX Two Math, written on or changing like a proof on a board', api: 1 };
+export const meta = { id: 'tramme/math', name: 'math', version: '1.0.1', description: 'Formulas: a TeX subset laid out glyph by glyph in STIX Two Math, written on or changing like a proof on a board', api: 1 };
 export const nodes = [formula];
 export const tools = [formulaTool];
 export const checks = [formulaLegibility];

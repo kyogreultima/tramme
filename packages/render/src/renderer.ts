@@ -239,6 +239,8 @@ export class Renderer {
   private sandboxDeclarations?: RendererOptions['sandboxDeclarations'];
   /** what failed in the last frame drawn (isolate mode): layer id -> message */
   readonly errors = new Map<string, string>();
+  /** the preview's layers that wait for a setting to be chosen, with its name, at the last frame drawn (plan C6) */
+  readonly waiting = new Map<string, string>();
   /** the layers that failed to evaluate for the frame being rendered (the preview) */
   private evalErrors = new Map<string, string>();
   /** every simulation state frozen (RendererOptions.freezeStates) */
@@ -451,7 +453,7 @@ export class Renderer {
       ...(this.canvasFilters !== undefined ? { canvasFilters: this.canvasFilters } : {}),
       ...(this.failureLabels ? { failureLabels: this.failureLabels } : {}),
       layerAt: (id) => this.layerOf(id, frame.t, compId, frame.instance),
-      ...(this.isolate ? { onError: (id: string, e: Error) => { this.errors.set(id, e.message); } } : {}),
+      ...(this.isolate ? { onError: (id: string, e: Error) => { this.errors.set(id, e.message); }, onWaiting: (id: string, prop: string) => { this.waiting.set(id, prop); } } : {}),
     };
   }
 
@@ -658,7 +660,7 @@ export class Renderer {
     return () => {
       if (i === 0) {
         if (!this.compositor || this.compositor.lost) this.resize();
-        this.compositor.begin(); this.pending = []; this.errors.clear(); this.assets.beginFrame();
+        this.compositor.begin(); this.pending = []; this.errors.clear(); this.waiting.clear(); this.assets.beginFrame();
         // what failed to evaluate for this frame stays listed
         for (const [id, m] of this.evalErrors) this.errors.set(id, m);
       }

@@ -399,6 +399,8 @@ export function sheetOf(w, h, u, seed = 1, rough = 16) {
 
 const paperNode = {
   type: 'matter.paper', title: 'Paper', category: 'Matter',
+  // added from the menu: the sheet partway across, so it shows (0 is off screen; plan C6)
+  added: { progress: 0.4 },
   description: 'a torn sheet crossing the frame: its edges torn by seeded noise, its fibres and its shadow, covering the frame at the cut and revealing what is under as it passes',
   ai: { when: 'a transition with a hand-made feel: a sheet sweeping across between two scenes, torn edge leading, the cut hidden at the middle of its sweep; the seed keeps it the same in every render', avoid: 'more than one sheet at a time, a sweep faster than 0.5 s, a paper colour fighting the scenes it covers' },
   props: {
@@ -445,7 +447,7 @@ const paperNode = {
   },
 };
 
-export const meta = { id: 'tramme/matter', name: 'matter', version: '1.0.1', description: 'Morphs, liquids and paper: one shape becoming another without twisting, seeded blobs, a torn sheet crossing the frame', api: 1 };
+export const meta = { id: 'tramme/matter', name: 'matter', version: '1.0.2', description: 'Morphs, liquids and paper: one shape becoming another without twisting, seeded blobs, a torn sheet crossing the frame', api: 1 };
 export const nodes = [morphNode, liquidNode, paperNode];
 export const messages = {
   fr: {

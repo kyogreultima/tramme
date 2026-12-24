@@ -5,7 +5,7 @@
 // when that layer moves or is cut otherwise. Drawn in the space the video
 // layer sits in: keep it beside its video, its own transform at rest.
 
-import { clamp, cubicBezier, isTrack, mediaTime, trackReader, type Host, type NodeType, type Paint, type Rect, type TrackReader, type Vec2 } from '@tramme/core';
+import { NothingChosen, clamp, cubicBezier, isTrack, mediaTime, trackReader, type Host, type NodeType, type Paint, type Rect, type TrackReader, type Vec2 } from '@tramme/core';
 import { chipOf, drawChip, measureCtx, setType, TYPE, type TypeProps } from './text.ts';
 
 const OUT = cubicBezier(0.16, 1, 0.3, 1);
@@ -100,6 +100,9 @@ export const callout: NodeType<CalloutProps> = {
   },
   render: {
     canvas2d(ctx, p, host) {
+      // the video and the track the object is followed in, until both are chosen (plan C6)
+      if (!p.source) throw new NothingChosen('file', 'source');
+      if (!p.track) throw new NothingChosen('file', 'track');
       const r = objectAt(p, host);
       if (!r) return;
       const age = host.t - (host.layerIn ?? 0), k = OUT(clamp(age / 0.35)), alpha = r.found * clamp(age / 0.12);

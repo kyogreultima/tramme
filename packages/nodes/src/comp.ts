@@ -3,7 +3,7 @@
 // optionally looping; `remap` (often an expression) gives the local time
 // directly.
 
-import { instanceTime, nestedTime, type Instance, type NestedTiming, type NodeType, type Placement } from '@tramme/core';
+import { NothingChosen, instanceTime, nestedTime, type Instance, type NestedTiming, type NodeType, type Placement } from '@tramme/core';
 
 /**
  * Set by the Evaluator: $instance, how this layer reads the composition when
@@ -54,7 +54,8 @@ export const comp: NodeType<CompProps> = {
   },
   render: {
     canvas2d(ctx, p, host) {
-      if (!p.comp || !host.drawComposition || !host.compositionSize) return;
+      if (!p.comp) throw new NothingChosen('file', 'comp');
+      if (!host.drawComposition || !host.compositionSize) return;
       const s = host.compositionSize(p.comp);
       if (!s) return;
       const lt = localTime(p, host.t, host.layerIn ?? 0, s.duration);

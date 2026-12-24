@@ -14,7 +14,7 @@
 // back. The page ships the document (setDoc) and each video asset's current
 // frame (their decoding still happens there, for now).
 
-import { Evaluator, fitText, LayerError, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc } from '@tramme/core';
+import { Evaluator, failureOf, fitText, LayerError, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc } from '@tramme/core';
 import { quadAt } from '../quad.ts';
 import { builtinRegistry, setWebSceneState } from '@tramme/nodes';
 import { CanvasPool, Compositor, drawComposed, drawFrame, drawLayers, finishPasses, frameLook, subTimes, velocityOf } from '@tramme/render/src/index.ts';
@@ -468,7 +468,9 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
           }
           return { id: item.id, ok: false, err: `${item.type} draws nothing` };
         } catch (e) {
-          return { id: item.id, ok: false, err: (e as Error).message };
+          // a state (nothing chosen, a file on its way) crosses as one, so the preview shows it as such
+          const failure = failureOf(e);
+          return { id: item.id, ok: false, err: (e as Error).message, ...(failure ? { failure } : {}) };
         }
       }));
       const transfer: Transferable[] = results.flatMap((r) => (r.ok && r.bitmap ? [r.bitmap as Transferable] : []));

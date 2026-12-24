@@ -143,7 +143,7 @@ class Preview {
       const sandboxed = sandboxedDoc(doc0);
       // the sandbox's declarations are needed before the renderer opens: it registers from them, and the modules never load on the page
       const refused = sandboxed ? await ensureDeclared(pluginHost(new URL(S.docUrl.peek(), location.href).href), moduleItemsOf(doc0, new URL(S.docUrl.peek(), location.href).href)) : [];
-      this.renderer = await Renderer.open(doc0, editorRegistry(), new URL(S.docUrl.peek(), location.href).href, this.canvas, { ...editorRenderer(sandboxed, compIdOf(doc0)), scale: S.previewScale.peek(), preserve: false, isolate: true, proxies: prefs.peek().proxies, failureLabels: { chooseFile: t('viewport.chooseFile'), chooseFolder: t('viewport.chooseFolder') } });
+      this.renderer = await Renderer.open(doc0, editorRegistry(), new URL(S.docUrl.peek(), location.href).href, this.canvas, { ...editorRenderer(sandboxed, compIdOf(doc0)), scale: S.previewScale.peek(), preserve: false, isolate: true, proxies: prefs.peek().proxies, failureLabels: { chooseFile: t('viewport.chooseFile'), chooseFolder: t('viewport.chooseFolder'), choose: (label) => t('viewport.chooseNamed', { name: t(label) }) } });
       this.applied = doc0;
       // a plugin the sandbox refused leaves the others: said once, its layers fail where they draw
       if (refused.length) toast(t('editor.pluginSandbox', { error: refused.join('; ') }), 'error', 9000);
@@ -505,6 +505,9 @@ class Preview {
         // a video frame still decoding: drawn again as soon as it is there
         if (r.incomplete) r.settle().then((waited) => { if (waited && !S.playing.peek()) this.invalidate(); });
         // a layer or effect that failed is drawn as a red frame: say which and why
+        // the layers that wait for a setting (a transcript, an event list): the viewport offers a button to it (plan C6)
+        const waiting = [...r.waiting].map(([id, prop]) => `${id}\u0000${prop}`).sort().join('\u0001');
+        if (waiting !== [...S.waiting.peek()].map(([id, prop]) => `${id}\u0000${prop}`).sort().join('\u0001')) S.waiting.value = new Map(r.waiting);
         if (r.errors.size) S.renderError.value = `render: ${[...r.errors].map(([id, m]) => `${id}: ${m}`).join(' · ')}`;
         else if (S.renderError.peek()?.startsWith('render')) S.renderError.value = null;
         // still for a moment: the sharp picture, with its motion blur, at the still size

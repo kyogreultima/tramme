@@ -233,7 +233,7 @@ const mapView = {
   description: 'a map of the shapes the tool saved: countries filled from the tokens, the chosen ones in the accent, pins with their labels, routes as great circles drawn on',
   ai: { when: 'places in the world: offices on a map, a journey drawn as a great circle, one country highlighted; the tool saves the shapes the map shows, so the project stays small', avoid: 'a map nobody reads at a glance (too many pins), a flight faster than the eye follows (the check says so), labels on every pin' },
   props: {
-    shapes: { type: 'asset', assetType: 'json', default: null, nullable: true, label: 'Shapes', animatable: false, description: 'the asset the tool writes: the countries this map shows' },
+    shapes: { type: 'asset', assetType: 'json', default: null, nullable: true, packFile: 'countries-110m.json', label: 'Shapes', animatable: false, description: 'the asset the tool writes: the countries this map shows' },
     projection: { type: 'enum', default: 'naturalEarth', options: ['equirect', 'naturalEarth', 'mercator', 'ortho'], label: 'Projection', animatable: false },
     centerX: { type: 'number', default: 0, min: -180, max: 180, unit: '°', label: 'Centre lon' },
     centerY: { type: 'number', default: 20, min: -90, max: 90, unit: '°', label: 'Centre lat' },
@@ -253,6 +253,8 @@ const mapView = {
   render: {
     canvas2d(ctx, p, host) {
       const w = host.width, h = host.height;
+      // no shapes yet: the preview asks for them (the engine's NothingChosen, which a pack cannot import; plan C6)
+      if (!p.shapes) throw Object.assign(new Error('no shapes chosen'), { failure: 'choose', what: 'file', prop: 'shapes' });
       let shapes = null;
       try { shapes = p.shapes ? host.asset(p.shapes) : null; } catch { shapes = null; }
       const family = p.font ? (() => { try { return `"${host.asset(p.font)}", `; } catch { return ''; } })() : '';
@@ -502,7 +504,7 @@ const mapLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/maps', name: 'maps', version: '1.0.1', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
+export const meta = { id: 'tramme/maps', name: 'maps', version: '1.0.2', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
 export const nodes = [mapView];
 export const tools = [map];
 export const checks = [mapLegibility];

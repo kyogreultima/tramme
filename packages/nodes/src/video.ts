@@ -5,7 +5,7 @@
 // speeds it up or slows it down (the pitch of its sound with it); looping,
 // the section from `start` to `loopEnd` starts over as long as the layer runs.
 
-import { correctionAt, isStabilization, mediaTime, pictureRect, type Host, type NodeType, type Vec2, type VideoAsset } from '@tramme/core';
+import { NothingChosen, correctionAt, isStabilization, mediaTime, pictureRect, type Host, type NodeType, type Vec2, type VideoAsset } from '@tramme/core';
 import { RATE_PROP, SOUND_PROPS } from './sound.ts';
 
 interface VideoProps {
@@ -72,7 +72,7 @@ export const video: NodeType<VideoProps> = {
   },
   render: {
     canvas2d(ctx, p, host) {
-      if (!p.video) return;
+      if (!p.video) throw new NothingChosen('file', 'video');
       const [w, h] = p.size;
       if (w <= 0 || h <= 0) return;
       const { src, t } = source({ ...p, video: p.video }, host);

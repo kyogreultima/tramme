@@ -21,11 +21,16 @@ export class FileMissing extends Error {
   constructor(file: string, why = '') { super(`${file} is missing${why ? `: ${why}` : ''}`); this.name = 'FileMissing'; this.file = file; }
 }
 
-/** no file (or folder) is set yet: the layer waits for one; an export leaves it empty */
+/**
+ * No file (or folder) is set yet: the layer waits for one; an export leaves it empty. `prop` names
+ * the setting it waits for (a transcript, an event list, a video layer): the preview says it and
+ * offers a button that leads to it (plan C6).
+ */
 export class NothingChosen extends Error {
   readonly failure = 'choose' as const;
   readonly what: 'file' | 'folder';
-  constructor(what: 'file' | 'folder') { super(`no ${what} chosen`); this.name = 'NothingChosen'; this.what = what; }
+  readonly prop?: string;
+  constructor(what: 'file' | 'folder', prop?: string) { super(`no ${prop ?? what} chosen`); this.name = 'NothingChosen'; this.what = what; if (prop) this.prop = prop; }
 }
 
 let losses = 0;
@@ -35,9 +40,9 @@ export function noteGpuLoss() { losses++; }
 export function gpuLosses(): number { return losses; }
 
 /** which state an error stands for, or null for a real error (by its `failure` word, so a plugin's errors count too) */
-export function failureOf(e: unknown): { kind: LayerFailure; file?: string; what?: 'file' | 'folder' } | null {
+export function failureOf(e: unknown): { kind: LayerFailure; file?: string; what?: 'file' | 'folder'; prop?: string } | null {
   const f = (e as { failure?: unknown } | null)?.failure;
   if (f !== 'loading' && f !== 'missing' && f !== 'choose') return null;
-  const { file, what } = e as { file?: unknown; what?: unknown };
-  return { kind: f, ...(typeof file === 'string' ? { file } : {}), ...(what === 'file' || what === 'folder' ? { what } : {}) };
+  const { file, what, prop } = e as { file?: unknown; what?: unknown; prop?: unknown };
+  return { kind: f, ...(typeof file === 'string' ? { file } : {}), ...(what === 'file' || what === 'folder' ? { what } : {}), ...(typeof prop === 'string' && prop ? { prop } : {}) };
 }

@@ -83,6 +83,8 @@ export interface DrawEnv {
   scale?: [number, number];
   /** set: a layer that fails is drawn as a red frame and reported here instead of failing the frame */
   onError?: (layerId: string, error: Error) => void;
+  /** the preview: a layer waits for a setting to be chosen (a transcript, an event list), by its name (plan C6) */
+  onWaiting?: (layerId: string, prop: string) => void;
   /** a layer of the composition evaluated at this instant, even hidden (layer inputs of effects) */
   layerAt?: (layerId: string) => EvaluatedLayer | null;
   /** the composition time of the frame (GLSL effects' uTime) */
@@ -102,7 +104,11 @@ export interface DrawEnv {
 }
 
 /** the words a layer's state is drawn with in the preview (the editor's language; English elsewhere) */
-export interface FailureLabels { chooseFile: string; chooseFolder: string }
+export interface FailureLabels {
+  chooseFile: string; chooseFolder: string;
+  /** the hint for a setting named by its label (« Choose: Transcript »), in the editor's language */
+  choose?: (label: string) => string;
+}
 const ENGLISH_LABELS: FailureLabels = { chooseFile: 'Choose a file', chooseFolder: 'Choose a folder' };
 
 /**
@@ -113,8 +119,9 @@ const ENGLISH_LABELS: FailureLabels = { chooseFile: 'Choose a file', chooseFolde
 function drawFailure(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv, error: unknown) {
   let b: { x: number; y: number; w: number; h: number } | null = null;
   try { b = L.node.bounds?.(L.props, env.host(L.id)) ?? null; } catch { b = null; }
-  b ??= { x: -60, y: -60, w: 120, h: 120 };
   const state = failureOf(error);
+  // a box to hold the hint when the layer has no size of its own yet
+  b ??= state?.kind === 'choose' ? { x: -200, y: -90, w: 400, h: 180 } : { x: -60, y: -60, w: 120, h: 120 };
   // a pixel of the output, in the layer's space: the outline stays as thin at any zoom
   const m = ctx.getTransform(), px = 1 / Math.max(1e-6, Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)));
   ctx.save();
@@ -130,7 +137,10 @@ function drawFailure(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: Draw
     ctx.fillRect(b.x, b.y, b.w, b.h);
     ctx.strokeRect(b.x, b.y, b.w, b.h);
     const labels = env.failureLabels ?? ENGLISH_LABELS;
-    const label = state.kind === 'missing' ? (state.file ?? '').split(/[\\/]/).pop() || L.id : state.what === 'folder' ? labels.chooseFolder : labels.chooseFile;
+    const named = state.prop ? L.node.props[state.prop]?.label ?? state.prop : null;
+    const label = state.kind === 'missing' ? (state.file ?? '').split(/[\\/]/).pop() || L.id
+      : named ? (labels.choose ?? ENGLISH_LABELS.choose ?? ((x: string) => `Choose: ${x}`))(named)
+        : state.what === 'folder' ? labels.chooseFolder : labels.chooseFile;
     const u = Math.min(b.w, b.h, 48 * px * 4) / 4, cx = b.x + b.w / 2, cy = b.y + b.h / 2 - u * 0.35;
     ctx.lineWidth = Math.max(1.5 * px, u / 14); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(230,230,230,0.95)';
     ctx.beginPath();
@@ -175,6 +185,7 @@ function nodeFailed(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
   const state = failureOf(e);
   if (!env.onError) { if (state?.kind === 'choose') return; throw e; }
   drawFailure(ctx, L, env, e);
+  if (state?.kind === 'choose' && state.prop) env.onWaiting?.(L.id, state.prop);
   if (state?.kind !== 'loading' && state?.kind !== 'choose') env.onError(L.id, e as Error);
 }
 
