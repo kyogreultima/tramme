@@ -160,13 +160,14 @@ export const counter: NodeType<CounterProps> = {
       const widths = cells(ctx, p.to, p.progress), cw = Math.max(...widths, 0);
       let x = alignX(p.align, widths.reduce((s, w) => s + w, 0));
       const top = -p.size * p.ascent, h = p.size * p.lineHeight, pr = p.progress;
-      for (let i = 0; i < p.to.length; i++) {
-        const a = p.from[i] ?? '', b = p.to[i], cx = x + widths[i] / 2;
+      const from = [...p.from], to = [...p.to]; // characters, as cells measures them
+      for (let i = 0; i < to.length; i++) {
+        const a = from[i] ?? '', b = to[i], cx = x + widths[i] / 2;
         x += widths[i];
         if (!/\d/.test(a) || !/\d/.test(b) || pr >= 1 || pr <= 0) { ctx.fillText(pr <= 0 ? a : b, cx, 0); continue; }
         // rolling back: the digits go down through the window, the next one comes from above
         const da = Number(a), db = Number(b), dir = p.direction === 'down' ? -1 : 1;
-        const n = ((dir * (db - da) + 10) % 10) + 10 * p.turns * (i === p.to.length - 1 ? 1 : 0);
+        const n = ((dir * (db - da) + 10) % 10) + 10 * p.turns * (i === to.length - 1 ? 1 : 0);
         const pos = n * pr, k = Math.floor(pos), f = pos - k, digit = (d: number) => String(((d % 10) + 10) % 10);
         ctx.save();
         ctx.beginPath(); ctx.rect(cx - cw, top, cw * 2, h); ctx.clip();

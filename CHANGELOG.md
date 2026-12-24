@@ -25,6 +25,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Kinetic text "scatter" brings the letters in from every side instead of a single corner.
 - A very small donut chart no longer fails the whole frame.
 - Cloth, rope and flock layers look the same in the preview and in the export: the picture no longer depended on the frames drawn before it.
+- A counter whose value starts with an emoji no longer writes "NaN".
 
 ## [0.39.1] - 2026-12-07
 

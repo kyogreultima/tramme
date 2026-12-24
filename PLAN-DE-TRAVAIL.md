@@ -266,10 +266,11 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **À compléter** : le même test pour les packs (`physics.js`), et un mode de développement où le moteur gèle l'état (`Object.freeze` profond) pour qu'un plugin fautif le sache tout de suite.
   - **Fait** : correctif et test du patch (`sims.test.ts`, états gelés) ; les packs ont le même test (commit des packs, A4) ; et l'option `freezeStates` du moteur gèle chaque état (gel profond) : une simulation qui modifie l'état reçu échoue tout de suite avec le nœud nommé. L'éditeur l'active quand il est servi depuis la machine (`pnpm dev`, `pnpm dev:local`) ; test dans Chrome avec un plugin fautif (`render-packs.test.ts`). Les tableaux typés ne se gèlent pas : un état qui en contient n'est protégé qu'en surface.
 
-- [ ] **A9 · Le compteur écrit « NaN » avec un emoji** `bug` `mesuré` `S`
+- [x] **A9 · Le compteur écrit « NaN » avec un emoji** `bug` `mesuré` `S`
   - **Où** : `packages/nodes/src/text.ts` (`counter`) : la boucle avance par unité UTF‑16, `cells` par caractère.
   - **Test à écrire** : `from: '👍 09'`, `to: '👍 12'` à `progress` 0,5 : aucun `fillText` avec `NaN`, autant de cellules que de caractères.
   - Voir aussi C10 (nombres qui n'ont pas la même longueur).
+  - **Fait** : correctif du patch ; test dans `packages/nodes/test/text.test.ts` (« 👍 09 » vers « 👍 12 » à mi-course : aucun `NaN`, quatre cellules). Les emojis composés de plusieurs points de code (peau, ZWJ) comptent encore pour plusieurs cellules : à voir avec C10 et E10.
 
 - [x] **A10 · Texte cinétique « dispersion » : toutes les lettres viennent du même coin** `bug` `mesuré` `S`
   - **Où** : `plugins/kinetic.js:19`, `Math.abs` autour d'une valeur qui devait être signée.

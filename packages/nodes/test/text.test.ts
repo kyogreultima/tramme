@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cells } from '../src/text.ts';
+import { cells, counter } from '../src/text.ts';
 
 /** a context whose glyphs have the widths given (8 for any other) */
 const ctx = (widths: Record<string, number>) => ({ measureText: (ch: string) => ({ width: widths[ch] ?? 8 }) }) as unknown as CanvasRenderingContext2D;
@@ -20,4 +20,18 @@ describe('counter', () => {
     expect(mid).toBeGreaterThan(10);
     expect(mid).toBeLessThan(14);
   });
+
+  it('rolls a value that starts with an emoji: as many cells as characters, no number that is not one', () => {
+    const drawn: string[] = [];
+    const c = new Proxy({ measureText: (ch: string) => ({ width: ch === '👍' ? 20 : 8 }), fillText: (s: string) => { drawn.push(String(s)); } } as Record<string, unknown>, {
+      get: (t, k: string) => (k in t ? t[k] : () => {}),
+      set: () => true,
+    }) as unknown as CanvasRenderingContext2D;
+    const defaults = Object.fromEntries(Object.entries(counter.props).map(([k, d]) => [k, d.default]));
+    counter.render.canvas2d!(c, { ...defaults, from: '👍 09', to: '👍 12', progress: 0.5 } as never, { asset: () => 'sans-serif' } as never);
+    expect(drawn.some((s) => s.includes('NaN'))).toBe(false);
+    expect(drawn).toContain('👍');
+    expect(cells(c, '👍 12', 0.5)).toHaveLength(4);
+  });
 });
+
