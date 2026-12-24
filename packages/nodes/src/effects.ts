@@ -6,8 +6,13 @@ import { WHEEL_GLSL } from './grading.ts';
 
 export const vignette: EffectType = {
   type: 'look.vignette', title: 'Vignette', category: 'Finishing', stage: 'finish',
-  description: 'darkens the edges of the background (the composition\'s color plate, not the layers)',
-  props: { amount: { type: 'number', default: 0.18, label: 'Intensity', min: 0, max: 1, step: 0.01 } },
+  description: 'darkens the edges of the frame: of the background colour only, or of the whole picture, layers and footage too',
+  props: {
+    amount: { type: 'number', default: 0.18, label: 'Intensity', min: 0, max: 1, step: 0.01 },
+    over: { type: 'enum', default: 'background', options: ['background', 'picture'], label: 'Darkens', animatable: false, description: 'background: the composition\'s colour plate only, under the layers (as documents made before had it); picture: the whole frame, a full-frame video included' },
+  },
+  // added from the menu, it darkens the whole picture: what a vignette is expected to do
+  added: { over: 'picture' },
 };
 
 export const grain: EffectType = {

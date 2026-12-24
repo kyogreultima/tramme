@@ -1644,8 +1644,8 @@
     "histogram": "Histogramme",
     "sceneLive": "Aperçu en direct de la scène web {folder}",
     "sceneProblem": "Scène web {folder} : {problem}",
-    "chooseFile": "Choisis un fichier",
-    "chooseFolder": "Choisis un dossier",
+    "chooseFile": "Choisissez un fichier",
+    "chooseFolder": "Choisissez un dossier",
     "isolatedUnavailable": "La sélection isolée n'a pas pu être calculée : {error}",
     "waveform": "Forme d'onde",
     "vectorscope": "Vectorscope",
@@ -1901,6 +1901,9 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "darkens the edges of the frame: of the background colour only, or of the whole picture, layers and footage too": "assombrit les bords de l’image : de la couleur de fond seulement, ou de toute l’image, calques et vidéos compris",
+    "Darkens": "Assombrit",
+    "background: the composition's colour plate only, under the layers (as documents made before had it); picture: the whole frame, a full-frame video included": "background : la seule plaque de couleur de la composition, sous les calques (comme dans les documents faits avant) ; picture : toute l’image, une vidéo plein cadre comprise",
     "0: none; each step adds a shadow over the ones before it": "0 : aucune ; chaque cran ajoute une ombre par-dessus les précédentes",
     "Blend as one": "Fondre d’un bloc",
     "its layers are put together first, then the group takes its opacity and blend mode as one picture: two shapes overlapping in a group at 50 % no longer show through each other": "ses calques sont réunis d’abord, puis le groupe prend son opacité et son mode de fusion comme une seule image : deux formes superposées dans un groupe à 50 % ne se voient plus l’une à travers l’autre",
@@ -2359,7 +2362,6 @@
     "Cut (s)": "Coupe (s)",
     "cuts, captions, titles and keywords on a video where someone speaks": "coupes, sous-titres, titres et mots clés sur une vidéo où quelqu'un parle",
     "Damping": "Amortissement",
-    "darkens the edges of the background (the composition's color plate, not the layers)": "assombrit les bords du fond (la plaque de couleur de la composition, pas les calques)",
     "Data": "Données",
     "Decay": "Retombée",
     "Depth": "Profondeur",

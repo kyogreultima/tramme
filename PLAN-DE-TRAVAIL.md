@@ -461,9 +461,10 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **Fini quand** : une image rendue à moitié taille est proche de l'image entière réduite (écart moyen < 2 sur 255) pour les 29 effets et ceux des packs.
   - **Fait** : Mesuré pour les 29 effets intégrés et les 5 des packs (`packages/cli/test/render-scale-match.test.ts`) : image à mi-taille contre l'image entière réduite en lumière linéaire, réglages visibles pour les effets inertes par défaut ; tous sous 2/255 (base 0,42). Deux fautes trouvées : le demi-ton (`print.halftone`) dessinait des points à bord dur, qui crénelaient à petite taille (9,95) ; ses points couvrent maintenant le pixel (4 × 4 points, bord adouci) : 0,98. Le bloom faisait toujours 6 réductions de l'image dessinée, donc une portée moitié moindre en aperçu réduit (4,91) ; ses niveaux suivent l'échelle, le plus fin compte pour ceux que l'image ne peut pas tenir : 1,79. Les autres utilisaient déjà `uScale`. Pack print 1.0.1 ; références du demi-ton et de « newsprint » acceptées (moiré parti).
 
-- [ ] **B21 · La finition « Vignette » n'assombrit que la couleur de fond** `bug` `mesuré` `S`
+- [x] **B21 · La finition « Vignette » n'assombrit que la couleur de fond** `bug` `mesuré` `S`
   - **Où** : `compositor.ts` (étape 3) et `renderer.ts:93`. Sur une vidéo plein cadre, l'effet ne fait rien.
   - **À faire** : une option `over` (« le fond » par défaut pour les documents existants, « toute l'image » pour ceux qu'on ajoute depuis le menu), et un nom qui le dit.
+  - **Fait** : Option `over` (« Assombrit ») sur `look.vignette` : `background` par défaut (les documents existants ne changent pas), `picture` assombrit toute l'image dans la passe finale (calques, vidéo plein cadre, fond, bloom). Nouveau champ de contrat `EffectType.added` : les réglages posés quand on ajoute l'effet depuis le menu ; la vignette y met `over: 'picture'`. Textes français ; libellés B19 passés au vouvoiement de l'interface. Test : `packages/cli/test/render-vignette.test.ts`.
 
 - [ ] **B22 · Déplacement, matte et parallaxe lisent une image coupée au cadre** `bug` `lu` `M`
   - **Où** : `layerPicture` (`canvas2d.ts:130`) dessine le calque source dans un canvas de la taille de l'image. Quand le calque traité est lui-même déplacé, incliné ou agrandi, la source ne le suit pas.

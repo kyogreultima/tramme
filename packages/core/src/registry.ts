@@ -288,6 +288,8 @@ export interface EffectType<P = any> {
   props: PropSchema;
   /** 'finish': applied once to the whole composed frame (compositor); 'layer': to one layer */
   stage: 'finish' | 'layer';
+  /** props set when the effect is added from a menu, where they differ from the defaults that documents made before keep */
+  added?: Partial<P>;
   /**
    * Layer effects on Canvas2D: the layer is drawn alone on a transparent
    * canvas of the frame's size; apply() may change those pixels, then the

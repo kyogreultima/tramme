@@ -2,7 +2,7 @@
 // so a document renders exactly like the code it replaces).
 //  1. accumulates N sub-frames in premultiplied linear light (motion blur, real alpha)
 //  2. dual-Kawase bloom
-//  3. background plate (vignette on the plate only) under the layers, or none (alpha)
+//  3. background plate (its vignette on the plate only) under the layers, or none (alpha); a vignette over the picture darkens all of it
 //  4. grain on colour only, never on alpha; triangular dither
 //  5. packs BT.709 YUV 4:2:0 on the GPU, or straight RGBA
 // Output is straight alpha, divided back from the premultiplied sum.
@@ -71,14 +71,16 @@ const FS_FINAL = HEAD + `
 uniform sampler2D uScene, uBloom, uHud;
 uniform vec2 uRes;
 uniform vec3 uBg;
-uniform float uBgOn, uBloomStr, uVignette, uGrain, uSeed, uExposure, uHudOn, uChecker, uDither;
+uniform float uBgOn, uBloomStr, uVignette, uVignetteAll, uGrain, uSeed, uExposure, uHudOn, uChecker, uDither;
 void main(){
   vec2 uv = vUv;
   vec4 fg = texture(uScene, uv);                 // premultiplied, linear
   fg.rgb *= uExposure;
   vec3 bl = uBloomStr > 0. ? texture(uBloom, uv).rgb*uBloomStr : vec3(0.);
   vec2 cc = (uv - 0.5)*uRes/min(uRes.x, uRes.y);
-  float vig = mix(1., smoothstep(1.35, 0.25, length(cc)), uVignette);
+  float edge = smoothstep(1.35, 0.25, length(cc));
+  float vig = mix(1., edge, uVignette), all = mix(1., edge, uVignetteAll);
+  fg.rgb *= all; bl *= all;
   // bloom is emissive: it adds light and extends coverage by its own strength
   vec3 col = fg.rgb + bl;
   float a = clamp(fg.a + (1. - fg.a)*clamp(max(bl.r, max(bl.g, bl.b)), 0., 1.), 0., 1.);
@@ -87,7 +89,7 @@ void main(){
   vec3 s = toSRGB(clamp(st, 0., 1.));
   // the layers go over the plate in sRGB, as a browser or an editing suite
   // composites an alpha render: static edges match the vector reference
-  if (uBgOn > 0.5) { s = s*a + toSRGB(uBg*vig)*(1. - a); a = 1.; }
+  if (uBgOn > 0.5) { s = s*a + toSRGB(uBg*vig*all)*(1. - a); a = 1.; }
   if (uGrain > 0. && a > 0.) {
     float L = dot(s, vec3(0.2126, 0.7152, 0.0722));
     float g = h12(gl_FragCoord.xy + fract(uSeed*0.618)*917.) + h12(gl_FragCoord.xy*1.13 + fract(uSeed*0.371)*533.) - 1.;
@@ -209,6 +211,8 @@ export interface Finish {
   bloom: number;
   bloomThreshold: number;
   vignette: number;
+  /** a vignette over the whole picture, layers included (look.vignette over 'picture'), 0 when none */
+  vignetteAll?: number;
   grain: number;
   exposure: number;
 }
@@ -463,6 +467,7 @@ export class Compositor {
     gl.uniform1f(p.u('uBgOn'), look.bg ? 1 : 0);
     gl.uniform1f(p.u('uBloomStr'), fx.bloom * bloomGain);
     gl.uniform1f(p.u('uVignette'), look.bg ? fx.vignette : 0);
+    gl.uniform1f(p.u('uVignetteAll'), fx.vignetteAll ?? 0);
     gl.uniform1f(p.u('uGrain'), fx.grain);
     gl.uniform1f(p.u('uSeed'), seed);
     gl.uniform1f(p.u('uExposure'), fx.exposure);

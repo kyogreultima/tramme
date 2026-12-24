@@ -108,7 +108,7 @@ export function finishOf(effects: EvaluatedEffect[], frame: number): { fx: Finis
   let seed = frame + 1;
   for (const e of effects) {
     const p = e.props as Record<string, number>;
-    if (e.type === 'look.vignette') fx.vignette = p.amount;
+    if (e.type === 'look.vignette') { if ((e.props as { over?: string }).over === 'picture') fx.vignetteAll = p.amount; else fx.vignette = p.amount; }
     else if (e.type === 'look.grain') { fx.grain = p.amount; seed = p.seed; }
     else if (e.type === 'look.bloom') { fx.bloom = p.amount; fx.bloomThreshold = p.threshold; }
     else if (e.type === 'look.exposure') fx.exposure = p.value;

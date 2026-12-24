@@ -959,7 +959,7 @@ function EffectsSection({ ctx, base, address, effects, stage, title }: { ctx: Ct
         label: tr(fx.title), icon: 'effects' as const,
         onClick: () => {
           const id = freshId(Object.fromEntries(effects.map((x) => [x.id, 1])), fx.type.split('.').pop()!);
-          const value = { id, type: fx.type, props: {} };
+          const value = { id, type: fx.type, props: structuredClone(fx.added ?? {}) };
           commit(t('inspector.addName', { name: tr(fx.title) }), effects.length ? [{ op: 'add', path: `${base}/effects/-`, value }] : [{ op: 'add', path: `${base}/effects`, value: [value] }]);
         },
       });
