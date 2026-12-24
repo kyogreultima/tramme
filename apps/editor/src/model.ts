@@ -1,7 +1,7 @@
 // Pure helpers over the document for the editor: tree order, parents,
 // keyframes, time formatting, and the ops of common edits.
 
-import { animatedProps, backdropOf, carriedStart, colourOf, contrastRatio, luminance, readableColor, type NodeType, getAt, keysOf, parentOf, pointer, propPath, rawProp, setKeyframe, setProp, shiftLayerOps, snap, splitLayerOps, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
+import { animatedProps, backdropOf, carriedStart, colourOf, contrastRatio, luminance, readableColor, type NodeType, getAt, keysOf, parentOf, pointer, propPath, rawProp, setKeyframe, setProp, shiftLayerOps, snap, splitLayerOps, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type Registry, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
 import { locale, t } from './i18n/index.ts';
 import { chainText } from './effect-chain.ts';
 
@@ -462,4 +462,53 @@ export function newLayer(doc: TrammeDoc, compId: string, node: NodeType, extra: 
     ...(Object.keys(props).length ? { props } : {}),
     ...extra,
   };
+}
+
+/**
+ * Every selected layer copied at once (plan C12): each top layer of the selection with what it holds,
+ * its copy just above it in the same stack, the stacking order kept; the links between the layers
+ * copied follow the copies (a clip, a matte or another layer setting, a transition's `from`, a
+ * distribution's points, a video and its sound linked again to each other), links to a layer left
+ * behind stay. One set of operations, so one step to undo; answers the copies of the top layers.
+ */
+export function duplicateOps(doc: TrammeDoc, compId: string, ids: string[], reg: Pick<Registry, 'hasNode' | 'node' | 'hasEffect' | 'effect'>, copyName: (name: string) => string): { ops: Op[]; copies: string[] } {
+  const c = doc.compositions[compId];
+  const tops = topLayers(c, ids);
+  const taken: Record<string, unknown> = { ...c.layers };
+  const mapping = new Map<string, string>();
+  for (const top of tops) for (const lid of subtree(c, top)) { const nid = freshId(taken, lid); taken[nid] = 1; mapping.set(lid, nid); }
+  const links = new Map<string, string>(), takenLinks = new Set(Object.values(c.layers).map((l) => l.link).filter(Boolean));
+  const linkOf = (link: string) => {
+    if (!links.has(link)) { let n = 2; while (takenLinks.has(`${link}-${n}`)) n++; takenLinks.add(`${link}-${n}`); links.set(link, `${link}-${n}`); }
+    return links.get(link)!;
+  };
+  // a link is copied only when every layer that shares it is copied too
+  const copiedLink = (link: string) => Object.entries(c.layers).every(([id, l]) => l.link !== link || mapping.has(id));
+  const remap = (v: unknown) => (typeof v === 'string' && mapping.has(v) ? mapping.get(v) : v);
+  const layerProps = (schema: Record<string, { type: string }> | undefined, props: Record<string, unknown> | undefined) => {
+    if (!schema || !props) return;
+    for (const [k, d] of Object.entries(schema)) if (d.type === 'layer' && k in props) props[k] = remap(props[k]);
+  };
+  const ops: Op[] = [];
+  for (const [lid, nid] of mapping) {
+    const l = structuredClone(c.layers[lid]);
+    if (l.children) l.children = l.children.map((ch) => mapping.get(ch)!);
+    if (l.clip) l.clip = remap(l.clip) as string;
+    if (l.link) { if (copiedLink(l.link)) l.link = linkOf(l.link); else delete l.link; }
+    if (l.distribute?.layout?.type === 'points') l.distribute.layout.layer = remap(l.distribute.layout.layer) as string;
+    if (reg.hasNode(l.type)) layerProps(reg.node(l.type).props, l.props as Record<string, unknown>);
+    for (const fx of l.effects ?? []) if (reg.hasEffect(fx.type)) layerProps(reg.effect(fx.type).props, fx.props as Record<string, unknown>);
+    if (tops.includes(lid)) l.name = copyName(layerName(lid, c.layers[lid]));
+    ops.push({ op: 'add', path: pointer('compositions', compId, 'layers', nid), value: l });
+  }
+  // each copy just above its layer: the stacks as they become, so the indices stay right
+  const stacks = new Map<string, string[]>();
+  const stackOf = (parent: string | undefined) => { const key = parent ?? ''; if (!stacks.has(key)) stacks.set(key, [...(parent ? c.layers[parent].children! : c.order)]); return stacks.get(key)!; };
+  for (const top of tops) {
+    const parent = parentOf(c, top) ?? undefined, arr = stackOf(parent), at = arr.indexOf(top) + 1;
+    arr.splice(at, 0, mapping.get(top)!);
+    const container = parent ? pointer('compositions', compId, 'layers', parent, 'children') : pointer('compositions', compId, 'order');
+    ops.push({ op: 'add', path: `${container}/${at}`, value: mapping.get(top)! });
+  }
+  return { ops, copies: tops.map((id) => mapping.get(id)!) };
 }

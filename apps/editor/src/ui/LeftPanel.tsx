@@ -5,7 +5,7 @@ import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { addLayer, applyOps, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
-import { fitCompOps, fitOnAdd, flatTree, freshId, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
+import { duplicateOps, fitCompOps, fitOnAdd, flatTree, freshId, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
 import { ColorField, longPress, menuMatches, openMenu, phoneLayout, Seg, Swatch, useFit, TextInput, resolveColor, type MenuEntry, type MenuItem } from './controls.tsx';
 import { Icon, kindColor, kindIcon } from './icons.tsx';
 import { ASSET_MIME, chosenAsset, COMP_MIME, sourceOpen } from './timeline/assets-drag.ts';
@@ -169,26 +169,13 @@ export function deleteSelection() {
   if (commit(roots.length > 1 ? t('panel.deleteNLayers', { n: roots.length }) : t('panel.deleteName', { name: layerName(roots[0], c.layers[roots[0]]) }), ops)) select([]);
 }
 
+/** the whole selection copied in one step, the copies selected (plan C12; duplicateOps) */
 export function duplicateSelection() {
-  const doc = S.doc.peek(), compId = S.compId.peek(), c = doc.compositions[compId];
-  const id = S.selection.peek()[0];
-  if (!id || !c.layers[id]) return;
-  const taken: Record<string, unknown> = { ...c.layers };
-  const mapping = new Map<string, string>();
-  for (const lid of subtree(c, id)) { const nid = freshId(taken, lid); taken[nid] = 1; mapping.set(lid, nid); }
-  const parent = parentOf(c, id) ?? undefined;
-  const arr = parent ? c.layers[parent].children! : c.order;
-  const ops: Op[] = [];
-  for (const [lid, nid] of mapping) {
-    const l = structuredClone(c.layers[lid]);
-    if (l.children) l.children = l.children.map((ch) => mapping.get(ch)!);
-    if (l.clip && mapping.has(l.clip)) l.clip = mapping.get(l.clip);
-    if (lid === id) l.name = t('panel.nameCopy', { name: layerName(lid, c.layers[lid]) });
-    ops.push({ op: 'add', path: pointer('compositions', compId, 'layers', nid), value: l });
-  }
-  const container = parent ? pointer('compositions', compId, 'layers', parent, 'children') : pointer('compositions', compId, 'order');
-  ops.push({ op: 'add', path: `${container}/${arr.indexOf(id) + 1}`, value: mapping.get(id)! });
-  if (commit(t('common.duplicate'), ops)) select([mapping.get(id)!]);
+  const doc = S.doc.peek(), compId = S.compId.peek();
+  const ids = S.selection.peek().filter((id) => doc.compositions[compId].layers[id]);
+  if (!ids.length) return;
+  const { ops, copies } = duplicateOps(doc, compId, ids, S.registry.peek(), (name) => t('panel.nameCopy', { name }));
+  if (commit(t('common.duplicate'), ops)) select(copies);
 }
 
 /** the sounds at the root of the stack go into the Sound group, made at the bottom when there is none */
