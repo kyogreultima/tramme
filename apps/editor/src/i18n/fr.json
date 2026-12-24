@@ -1950,6 +1950,13 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "two to six pictures or videos at once: side by side, in bands, in a grid, or one in a corner of another; their panels sliding in one after the other with a gap between them": "de deux à six images ou vidéos à la fois : côte à côte, en bandes, en grille ou l’une dans un coin de l’autre ; leurs panneaux glissent l’un après l’autre avec un écart entre eux",
+    "two to six assets, all used; picked from the selection or the project otherwise": "de deux à six médias, tous utilisés ; pris dans la sélection ou dans le projet sinon",
+    "auto: by how many there are and the shape of the film; pip: the second in a corner of the first": "auto : selon leur nombre et la forme du film ; incrustation : le second dans un coin du premier",
+    "columns": "colonnes",
+    "rows": "bandes",
+    "grid": "grille",
+    "pip": "incrustation",
     "Progress bar": "Barre de progression",
     "a thin bar at the bottom that draws itself over the composition (default: its whole length)": "une fine barre en bas qui se dessine au fil de la composition (par défaut : sur toute sa durée)",
     "End card": "Carton de fin",
@@ -2290,8 +2297,6 @@
     "half": "moitié",
     "thirds": "tiers",
     "Gap (px)": "Écart (px)",
-    "two or three assets; picked from the selection or the project otherwise": "deux ou trois assets ; pris dans la sélection ou dans le projet sinon",
-    "two or three pictures or videos side by side, their panels sliding in one after the other with a gap between them": "deux ou trois images ou vidéos côte à côte, leurs panneaux glissant l'un après l'autre avec un écart entre eux",
     "Map journey": "Itinéraire sur carte",
     "Stops": "Étapes",
     "\"x,y\" pairs as fractions of the frame, in order, e.g. \"0.18,0.32 0.5,0.62 0.82,0.38\"": "paires \"x,y\" en fractions du cadre, dans l'ordre, ex. \"0.18,0.32 0.5,0.62 0.82,0.38\"",

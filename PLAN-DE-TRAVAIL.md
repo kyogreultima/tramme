@@ -618,8 +618,9 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - `progress` et `end-card` (`apps/editor/src/templates.ts`) ne servent qu'à l'assistant et aux courts : les ajouter à `EDITOR_TOOLS` (`vocabulary.ts`), donc au menu `/`, et à la galerie (F1).
   - **Fait** : `progress` et `end-card` ajoutés à `EDITOR_TOOLS` (`apps/editor/src/vocabulary.ts`, même `templateTool` que le titre et le bas de cadre), donc au menu « / » ; titres et descriptions traduits ; ajoutés aussi à l'audit des outils (`scripts/audit/editor.ts`). La galerie n'existe pas encore : F1 les reprendra dans « Modèles » depuis le même registre. Tests : `apps/editor/test/template-tools.test.ts`, liste du menu dans `commands.test.ts`.
 
-- [ ] **C21 · Écran partagé : trois médias donnés, deux utilisés** `bug` `lu` `S`
+- [x] **C21 · Écran partagé : trois médias donnés, deux utilisés** `bug` `lu` `S`
   - **Où** : recette `split-screen`. Choisir la disposition d'après le nombre de médias (2, 3, 4, 6), accepter grille, bandes, et image dans l'image ; dire quand un média est laissé de côté.
+  - **Fait** : Recette `split-screen` (`apps/editor/src/recipes.ts`) : tous les médias donnés ou sélectionnés sont utilisés, jusqu'à six ; disposition `auto` selon le nombre et la forme du film (2 ou 3 côte à côte en paysage, en bandes en portrait, grille dès 4, la dernière rangée centrée) ou demandée : `columns`, `rows`, `grid`, `pip` (le second dans un coin du premier, ombré, qui apparaît en grandissant) ; `half` et `thirds` restent compris. Chaque panneau entre par le bord le plus proche. Le compte rendu dit les médias laissés de côté et pourquoi. `splitCells` calcule les panneaux (testé dans toutes les formes). Test : `apps/editor/test/split-screen.test.ts`.
 
 - [ ] **C22 · Construire l'éditeur depuis un autre dossier donne une page cassée sans erreur** `bug` `mesuré` `S`
   - **Où** : `apps/editor/build.ts` : lancé depuis `apps/editor`, il écrit `src="/undefined"` et annonce « editor built ».
