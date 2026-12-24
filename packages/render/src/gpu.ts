@@ -198,6 +198,12 @@ function texture(gl: WebGL2RenderingContext, src: TexImageSource): WebGLTexture 
 
 // ── a picture warped onto a quad ─────────────────────────────
 
+/** the largest texture side the graphics card takes (a layer drawn flat at its own size stays under it) */
+export function maxTextureSize(): number {
+  const { gl } = context();
+  return gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+}
+
 /** the pixels a quad covers, whole ones (`scale`: canvas pixels per unit of the quad) */
 export function warpBox(to: Quad, scale: number): { x: number; y: number; w: number; h: number } {
   const xs = to.map((p) => p[0] * scale), ys = to.map((p) => p[1] * scale);
@@ -208,20 +214,23 @@ export function warpBox(to: Quad, scale: number): { x: number; y: number; w: num
 const WARP = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 fragColor;
-uniform sampler2D uImage; uniform vec2 uRes; uniform mat3 uInv;
+uniform sampler2D uImage; uniform vec2 uRes; uniform vec2 uSrc; uniform mat3 uInv; uniform float uSide;
 void main() {
   vec3 s = uInv * vec3(gl_FragCoord.x, uRes.y - gl_FragCoord.y, 1.0);
-  if (s.z <= 0.0) { fragColor = vec4(0.0); return; }
-  vec2 uv = vec2(s.x / s.z / uRes.x, 1.0 - s.y / s.z / uRes.y);
+  // behind the horizon: the inverse's own sign says which side is in front (its scale may flip it)
+  if (s.z * uSide <= 0.0) { fragColor = vec4(0.0); return; }
+  vec2 uv = vec2(s.x / s.z / uSrc.x, 1.0 - s.y / s.z / uSrc.y);
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { fragColor = vec4(0.0); return; }
   fragColor = texture(uImage, uv);
 }`;
 
 /**
- * A picture (a canvas of the frame's size) drawn through the projective map
- * of `from` onto `to`, both quads in canvas pixels times `scale`: one pass on
- * the shared WebGL2 canvas, bilinear, premultiplied. It is drawn into `ctx`
- * with the alpha, the blend and the filter `ctx` holds.
+ * A picture drawn through the projective map of `from` (in the picture's
+ * pixels) onto `to` (in `ctx`'s), both times `scale`: one pass on the shared
+ * WebGL2 canvas, premultiplied, read through mipmaps and anisotropic
+ * filtering where the card has it, so a floor seen at a grazing angle stays
+ * clean. The picture may be any size (a layer drawn flat at its own size).
+ * It is drawn into `ctx` with the alpha, the blend and the filter `ctx` holds.
  */
 export function warpQuad(ctx: CanvasRenderingContext2D, source: CanvasImageSource, from: Quad, to: Quad, scale = 1): void {
   const g = context(), { gl } = g, { width: w, height: h } = ctx.canvas;
@@ -229,15 +238,23 @@ export function warpQuad(ctx: CanvasRenderingContext2D, source: CanvasImageSourc
   // three corners on a line (a pin animated through a flat state): seen edge-on, nothing to draw
   let hom: number[];
   try { hom = homography(sc(from), sc(to)); } catch { return; }
+  const sw = (source as { width?: number }).width || w, sh = (source as { height?: number }).height || h;
   // where the whole picture lands: only that box is drawn
-  const lands = ([[0, 0], [w, 0], [w, h], [0, h]] as [number, number][]).map((p) => applyHomography(hom, p)) as Quad;
-  const finite = lands.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  const src = [[0, 0], [sw, 0], [sw, sh], [0, sh]] as [number, number][];
+  const lands = src.map((p) => applyHomography(hom, p)) as Quad;
+  // a corner of the picture past the horizon (the margin around a floor seen at a grazing angle) lands nowhere: the whole frame may show it
+  const w0 = (p: number[]) => hom[6] * p[0] + hom[7] * p[1] + hom[8], side = Math.sign(w0(sc(from)[0]));
+  const finite = src.every((p) => Math.sign(w0(p)) === side) && lands.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
   const box = finite ? warpBox(lands, 1) : { x: 0, y: 0, w, h };
   const x0 = Math.max(0, box.x), y0 = Math.max(0, box.y), x1 = Math.min(w, box.x + box.w), y1 = Math.min(h, box.y + box.h);
   if (x1 <= x0 || y1 <= y0) return;
   if (g.canvas.width !== w || g.canvas.height !== h) { g.canvas.width = w; g.canvas.height = h; }
   const p = program(g, WARP);
   const image = texture(gl, source as TexImageSource);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   try {
     const inv = invertHomography(hom);
     gl.viewport(0, 0, w, h);
@@ -246,6 +263,9 @@ export function warpQuad(ctx: CanvasRenderingContext2D, source: CanvasImageSourc
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, image);
     gl.uniform1i(gl.getUniformLocation(p, 'uImage'), 0);
     gl.uniform2f(gl.getUniformLocation(p, 'uRes'), w, h);
+    gl.uniform2f(gl.getUniformLocation(p, 'uSrc'), sw, sh);
+    const t0 = sc(to)[0];
+    gl.uniform1f(gl.getUniformLocation(p, 'uSide'), Math.sign(inv[6] * t0[0] + inv[7] * t0[1] + inv[8]) || 1);
     // column-major
     gl.uniformMatrix3fv(gl.getUniformLocation(p, 'uInv'), false, [inv[0], inv[3], inv[6], inv[1], inv[4], inv[7], inv[2], inv[5], inv[8]]);
     gl.bindVertexArray(g.vao);

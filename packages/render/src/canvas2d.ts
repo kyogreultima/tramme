@@ -11,7 +11,7 @@
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
 import { applyMat, DEFAULT_PERSPECTIVE, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
-import { glChain, nodeContext, resizeNode, warpQuad } from './gpu.ts';
+import { glChain, maxTextureSize, nodeContext, resizeNode, warpQuad } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
   normal: 'source-over', multiply: 'multiply', screen: 'screen', overlay: 'overlay',
@@ -273,6 +273,80 @@ function warpOf(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, parent: DOMMatri
   return { from, to: to as Quad };
 }
 
+/** the largest side of a layer drawn flat at its own size (B8): its picture is never larger, a huge layer drawn coarser */
+const FLAT_MAX = 4096;
+
+/**
+ * How a warped layer (turned around x or y, or pinned) is drawn flat at its
+ * own size before it is carried onto its quad: its box in its own space
+ * (what it holds, the ink past its bounds, its effects' reach), the pixels
+ * per unit of that space (the largest magnification of the quad it lands
+ * on, so its nearest edge stays sharp; bounded by FLAT_MAX and the card's
+ * texture limit), and the corners of its content box flat and where they
+ * land. Null when it fits in the frame drawn flat: it is drawn there, as
+ * before, to the pixel. 'hidden': a corner behind the eye.
+ */
+interface FlatPlan { box: Box; r: number; W: number; H: number; from: Quad; to: Quad; scaleAt: number }
+function flatPlan(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, parent: DOMMatrix, fx: LayerFx): FlatPlan | 'hidden' | null {
+  if (L.node.simulate) return null;
+  const b = contentBox(L, env);
+  if (!b || !(b.w > 0 && b.h > 0) || ![b.x, b.y, b.w, b.h].every(Number.isFinite)) return null;
+  const { width: w, height: h } = ctx.canvas;
+  const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
+  let reach = 0;
+  for (const { e, type } of fx) if (type?.canvas2d?.reach) reach += type.canvas2d.reach(e.props, k);
+  const scaleAt = Math.sqrt(Math.abs(at.a * at.d - at.b * at.c)) || 1;
+  const margin = INK + 0.05 * Math.max(b.w, b.h) + (Number.isFinite(reach) ? reach / scaleAt : 0);
+  const box: Box = { x: b.x - margin, y: b.y - margin, w: b.w + 2 * margin, h: b.h + 2 * margin };
+  const corners = (q: Box): [number, number][] => [[q.x, q.y], [q.x + q.w, q.y], [q.x + q.w, q.y + q.h], [q.x, q.y + q.h]];
+  // drawn flat in the frame, it stays inside: nothing changes
+  if (corners(box).every(([x, y]) => { const p = at.transformPoint({ x, y }); return p.x >= 0 && p.y >= 0 && p.x <= w && p.y <= h; })) return null;
+  const local = corners(b);
+  let to: Quad | null = pinOf(L, env);
+  if (!to) {
+    const up: Mat2D = [parent.a, parent.b, parent.c, parent.d, parent.e, parent.f], perspective = env.perspective ?? DEFAULT_PERSPECTIVE;
+    const pts: [number, number][] = [];
+    for (const p of local) { const q = tiltPoint(p, L.transform, up, perspective); if (!q) return 'hidden'; pts.push(q); }
+    to = pts as Quad;
+  }
+  // the largest magnification of an edge: the nearest part of a floor keeps its detail
+  let r = 0;
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4, flat = Math.hypot(local[j][0] - local[i][0], local[j][1] - local[i][1]);
+    if (flat > 0) r = Math.max(r, Math.hypot(to[j][0] - to[i][0], to[j][1] - to[i][1]) / flat);
+  }
+  const side = Math.min(FLAT_MAX, maxTextureSize());
+  r = Math.min(Math.max(r, 1e-3), side / box.w, side / box.h);
+  const W = Math.max(1, Math.ceil(box.w * r)), H = Math.max(1, Math.ceil(box.h * r));
+  const from = local.map(([x, y]) => [(x - box.x) * r, (y - box.y) * r]) as Quad;
+  return { box, r, W, H, from, to, scaleAt };
+}
+
+/** a warped layer drawn flat at its own size (flatPlan), its masks and effects there, then carried onto its quad */
+function drawFlat(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv, plan: FlatPlan, fx: LayerFx, masks: NonNullable<EvaluatedLayer['masks']>, depth: number) {
+  const { box, r, W, H } = plan;
+  const off = env.pool.get(W, H);
+  off.setTransform(r, 0, 0, r, -box.x * r, -box.y * r);
+  drawContent(off, L, env);
+  if (masks.length) applyMasks(off, masks, off.getTransform(), env);
+  // effect sizes are in composition pixels: here a unit of the layer's space is r pixels, not the frame's
+  const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
+  runEffects(off, fx, L, env, (k * r) / plan.scaleAt);
+  const filter = fx.map(({ e, type }) => type!.canvas2d?.filter?.(e.props, k) ?? '').filter(Boolean).join(' ');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha *= L.transform.opacity;
+  if (L.layer.blend && L.layer.blend !== 'normal') ctx.globalCompositeOperation = BLEND[L.layer.blend];
+  if (filter) ctx.filter = filter;
+  if (depth) {
+    const { width: w, height: h } = ctx.canvas, seen = env.pool.get(w, h);
+    warpQuad(seen, off.canvas, plan.from, plan.to);
+    glChain(seen, blurSteps(depth), env.t ?? 0, k);
+    ctx.drawImage(seen.canvas, 0, 0);
+    env.pool.release(seen);
+  } else warpQuad(ctx, off.canvas, plan.from, plan.to);
+  env.pool.release(off);
+}
+
 /**
  * A move across the shutter as the shader follows it: about a pivot (the
  * layer's position on the canvas, in the picture's pixels, y down), on each
@@ -280,7 +354,6 @@ function warpOf(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, parent: DOMMatri
  * of the way at each tap, so a turn follows its arc.
  */
 type Move = { move: [number, number]; turn: number; size: [number, number]; shear: number };
-const STILL: Move = { move: [0, 0], turn: 0, size: [1, 1], shear: 0 };
 function moveOf(r: DOMMatrix, pivot: DOMPoint): Move {
   const sx = Math.hypot(r.a, r.b) || 1e-6, turn = Math.atan2(r.b, r.a);
   const p = r.transformPoint(pivot);
@@ -361,6 +434,11 @@ function drawLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEn
   // a layer turned around x or y, or pinned, is drawn alone as it would be flat, then carried onto its quad
   const warped = isTilted(L.transform) || !!pinOf(L, env);
   const motion = warped ? undefined : env.motion?.(L);
+  // a warped layer that reaches past the frame when drawn flat is drawn at its own size instead
+  if (warped) {
+    const parent = ctx.getTransform(), plan = flatPlan(ctx, L, env, parent.multiply(m), parent, fx);
+    if (plan) { if (plan !== 'hidden') drawFlat(ctx, L, env, plan, fx, masks, depth); ctx.restore(); return; }
+  }
   if (motion && 'frames' in motion) { drawFrames(ctx, L, motion.frames, env, depth); ctx.restore(); return; }
   const parent = motion || fx.length || masks.length || warped || depth ? ctx.getTransform() : null;
   // the moves on the canvas: the parent-space transforms carried into canvas pixels, about the layer's position
