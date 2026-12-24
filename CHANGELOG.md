@@ -45,6 +45,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The safe-zone check uses the real safe area: 10% from the edges, or clear of the platforms' interface in a vertical frame.
 - Settings that held JSON are now edited as tables (paste from a spreadsheet, import a CSV), lists, colour swatches, fields or numbers side by side; the raw JSON is still there under Advanced, and a mistake in it is shown at its line instead of silently refused.
 - Animated GIFs are made scene by scene in a background thread: still areas no longer flicker, files are about 40 % lighter, and you can choose the dithering, how many times it plays and a maximum weight; the export panel suggests an MP4 when a GIF is a poor choice
+- A failed export says why (missing file, file the browser cannot decode, or the layer's own error), with Go to this moment, Export without this layer, and Copy the report (no project content in it).
 
 ### Fixed
 

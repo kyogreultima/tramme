@@ -8,7 +8,7 @@ import { api } from '../api.ts';
 import { confirmWith } from '../confirm.ts';
 import { canPickSaveFile, copyImage, pickSaveFile, saveBlob, saveLabel } from '../download.ts';
 import { fileProject, requireFileProject, sameFileProject, safeName, takenPaths, upload, type FileProject } from '../files.ts';
-import { canRedo, canUndo, comp, commit, redo, redoLabel, S, saveHeld, saveNow, toast, undo, undoLabel } from '../state.ts';
+import { canRedo, canUndo, comp, commit, redo, redoLabel, S, saveHeld, saveNow, setTime, toast, undo, undoLabel } from '../state.ts';
 import { ago, contentEnd, fmtSeconds, snap } from '../model.ts';
 import { shortsOf } from '../shorts.ts';
 import { openMenu, Popover, Select, Toggle, type MenuItem } from './controls.tsx';
@@ -23,6 +23,8 @@ import { exportQueue, panelJob, panelOpen, queueProgress, queueVersion, restoreU
 import type { QueuedJob } from '../exports.ts';
 import { stageText, type ExportDetails } from '../export-progress.ts';
 import { allowNotifications } from '../notify.ts';
+import { APP_VERSION } from '../version.ts';
+import { explainExportError, exportReport, type ExportProblem } from '../export-error.ts';
 import { exportProject, requireExportProject, sameExportProject, type ExportProject } from '../export-project.ts';
 import { exportRangeOf } from '../exportspan.ts';
 import { VIDEO, WEB_FORMATS, type WebFormat } from '../formats.ts';
@@ -151,7 +153,7 @@ function VersionsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
   );
 }
 type FailedLayer = import('../webexport.ts').FailedLayer;
-type ExpState = { waiting: true; ahead: number } | { done: number; total: number; paused?: boolean; details?: ExportDetails } | Done | { error: string; layer?: FailedLayer; skip?: FailedLayer[] };
+type ExpState = { waiting: true; ahead: number } | { done: number; total: number; paused?: boolean; details?: ExportDetails } | Done | { error: string; problem: ExportProblem; skip?: FailedLayer[]; choices: Record<string, unknown> };
 
 // the export is the queue's (export-queue.ts, plan D11): closing the popover neither stops
 // it nor loses the finished file — opening the popover again shows it as it stands
@@ -173,8 +175,15 @@ function panelState(): ExpState | null {
   if (job.status === 'waiting') return { waiting: true, ahead: exportQueue.jobs.filter((j) => j.status === 'running' || j.status === 'waiting').findIndex((j) => j.id === job.id) };
   if (job.status === 'running') { const d = job.details as ExportDetails | undefined; return { done: d?.done ?? 0, total: d?.total ?? 0, paused: job.paused, details: d }; }
   if (job.status === 'done' && job.result) return { ...job.result, project: job.where, jobId: job.id, saved: keptPaths.value[job.id] };
-  if (job.status === 'error') return { error: job.error ?? '', layer: (job.failure as { layer?: FailedLayer } | undefined)?.layer, skip: job.skip };
+  if (job.status === 'error') return { error: job.error ?? '', problem: explainExportError(job.failure ?? new Error(job.error ?? ''), job.doc), skip: job.skip, choices: { format: job.format, depth: job.depth, samples: job.samples, scale: job.scale, fps: job.fps, ...job.encode } };
   return null;
+}
+/** the editor at the moment and on the layer an export stopped on */
+function goToProblem(problem: ExportProblem) {
+  const layer = problem.layer;
+  if (layer && S.doc.peek().compositions[layer.compId]) S.compId.value = layer.compId;
+  if (problem.time !== undefined) setTime(problem.time);
+  if (layer && comp.peek().layers[layer.id]) S.selection.value = [layer.id];
 }
 const running = () => { const j = panelExport(); return !!j && (j.status === 'waiting' || j.status === 'running'); };
 
@@ -332,8 +341,15 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
             : <button class="btn sm" onClick={() => keep(state)}><Icon name="folder" />{t('topbar.keepInTheProject')}</button>}
         </div>
       </div>}
-      {state && 'error' in state && <div class="prop-note err">{state.error}</div>}
-      {state && 'error' in state && state.layer && <button class="btn" disabled={running()} onClick={() => run([...(state.skip ?? []), state.layer!])}>{t('export.withoutLayer')}</button>}
+      {/* why it stopped and the way out (plan D12): go to that moment, export without that layer, a report for help */}
+      {state && 'error' in state && <div class="export-problem">
+        <div class="prop-note err">{state.problem.text}</div>
+        <div class="export-saves">
+          {state.problem.time !== undefined && <button class="btn sm" onClick={() => goToProblem(state.problem)}><Icon name="target" />{t('export.goToMoment')}</button>}
+          {state.problem.layer && <button class="btn sm" disabled={running()} onClick={() => run([...(state.skip ?? []), state.problem.layer!])}>{t('export.withoutLayer')}</button>}
+          <button class="btn sm ghost" onClick={() => { void navigator.clipboard?.writeText(exportReport(state.problem, state.choices, { version: APP_VERSION, userAgent: navigator.userAgent, language: navigator.language })).then(() => toast(t('export.reportCopied'), 'info', 1500), () => toast(t('export.reportCopyFailed'), 'error')); }}><Icon name="copy" />{t('export.copyReport')}</button>
+        </div>
+      </div>}
       {gallery && gallery !== 'ready' && <div class="faint export-gallery">{t(GALLERY_NEEDS[gallery])}</div>}
       {serverRender.value && <CloudRender disabled={running()} />}
       <ExportQueueList />

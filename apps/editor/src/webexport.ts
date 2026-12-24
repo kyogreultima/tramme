@@ -110,7 +110,9 @@ export interface WebExportResult {
 export interface ExportWeight { bytes: number; estimate: number }
 
 /** the layer that stopped an export: which, in which composition, when, and why */
-export interface FailedLayer { id: string; name?: string; compId: string; t: number; reason: string }
+export interface FailedLayer { id: string; name?: string; compId: string; t: number; reason: string;
+  /** the file that stopped it (plan D12): every layer using it is left out, and the file with them */
+  asset?: string }
 
 /** an export stopped by one layer: its message says which, when and why; the dialog can export again without it */
 export class LayerExportError extends Error {
@@ -122,8 +124,24 @@ export class LayerExportError extends Error {
   }
 }
 
+/** the document without a file that cannot be read: the layers using it hidden, their mention of it emptied, the file left out (a copy) */
+function withoutAsset(doc: TrammeDoc, assetId: string): TrammeDoc {
+  const copy = structuredClone(doc);
+  const empty = (v: unknown): unknown => (v === assetId ? null : Array.isArray(v) ? v.map(empty) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, empty(x)])) : v);
+  for (const comp of Object.values(copy.compositions)) {
+    for (const l of Object.values(comp.layers)) {
+      if (!JSON.stringify(l.props ?? {}).includes(`"${assetId}"`)) continue;
+      l.visible = false;
+      l.props = empty(l.props) as typeof l.props;
+    }
+  }
+  delete copy.assets[assetId];
+  return copy;
+}
+
 /** the document with one layer hidden, for an export made without it (the document itself is left as it is) */
-export function withoutLayer(doc: TrammeDoc, layer: { id: string; compId: string }, fallbackComp: string): TrammeDoc {
+export function withoutLayer(doc: TrammeDoc, layer: { id: string; compId: string; asset?: string }, fallbackComp: string): TrammeDoc {
+  if (layer.asset) return withoutAsset(doc, layer.asset);
   // a failure while drawing does not know its composition: the one being exported, else the first that has the layer
   const compId = doc.compositions[layer.compId]?.layers[layer.id] ? layer.compId
     : doc.compositions[fallbackComp]?.layers[layer.id] ? fallbackComp

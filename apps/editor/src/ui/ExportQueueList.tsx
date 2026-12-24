@@ -8,6 +8,7 @@ import { stageText, type ExportDetails } from '../export-progress.ts';
 import { saveBlob, saveLabel } from '../download.ts';
 import { t } from '../i18n/index.ts';
 import { plainRenderMessage } from '../render-message.ts';
+import { explainExportError } from '../export-error.ts';
 import { Icon } from './icons.tsx';
 
 export function ExportQueueList() {
@@ -38,7 +39,7 @@ export function ExportQueueList() {
             {(j.status === 'waiting' || j.status === 'running') && <button class="icon-btn xs" title={t('topbar.cancelExport')} onClick={() => exportQueue.cancel(j.id)}><Icon name="x" /></button>}
             {j.status === 'running' && details && <div class="why faint">{stageText(details)}</div>}
             {/* why it failed, in a sentence under its name; the engine's own words stay in the tooltip */}
-            {j.status === 'error' && j.error && <div class="why" title={j.error}>{plainRenderMessage(j.error)}</div>}
+            {j.status === 'error' && j.error && <div class="why" title={j.error}>{kept ? j.error : plainRenderMessage(explainExportError(j.failure ?? new Error(j.error), (j as unknown as QueuedExport).doc).text)}</div>}
           </div>
         );
       })}

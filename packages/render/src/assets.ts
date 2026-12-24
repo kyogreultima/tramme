@@ -309,7 +309,11 @@ export class AssetStore {
         try {
           const img = new Image();
           img.src = source;
-          await img.decode();
+          // a picture that does not decode may be one that is not there: said so (an export tells a missing file from a bad one)
+          await img.decode().catch(async (e) => {
+            const head = source === url ? await fetch(url, { method: 'HEAD' }).catch(() => null) : null;
+            throw head && !head.ok ? new Error(`HTTP ${head.status}`) : e;
+          });
           const w = img.naturalWidth, h = img.naturalHeight;
           if (this.sandboxModules && (!w || !h)) throw new Error('the picture has no size');
           // kept no larger than the frames can show (and, isolated, than the sandbox takes): brought down as it is decoded

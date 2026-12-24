@@ -30,4 +30,17 @@ describe('an export without the layer that stopped it', () => {
     expect(e.message).toMatch(/Badge.*1\.50.*nowhere is not defined/);
     expect(e.layer.id).toBe('badge');
   });
+
+  it('leaves out a file that cannot be read, with every layer that uses it (plan D12)', () => {
+    const d = doc();
+    d.assets.pic = { type: 'image', src: 'assets/gone.png' } as never;
+    d.compositions.main.layers.a = { type: 'image', props: { image: 'pic' }, transform: {} } as never;
+    d.compositions.inner.layers.b = { type: 'image', props: { image: 'pic' }, transform: {} } as never;
+    const out = withoutLayer(d, { id: 'a', compId: 'main', asset: 'pic' }, 'main');
+    expect(out.assets.pic).toBeUndefined();
+    expect([out.compositions.main.layers.a.visible, out.compositions.inner.layers.b.visible]).toEqual([false, false]);
+    expect(out.compositions.main.layers.a.props).toEqual({ image: null });
+    expect(out.compositions.main.layers.badge.visible).toBeUndefined();
+    expect(d.assets.pic).toBeDefined();
+  });
 });
