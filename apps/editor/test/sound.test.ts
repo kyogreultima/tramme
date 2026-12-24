@@ -284,6 +284,17 @@ describe('moments of a video', () => {
 });
 
 describe('the sfx tool', () => {
+  it('answers at once by words, in French too, and only offers the meaning model, its weight said (plan C14)', async () => {
+    const { ctx } = context();
+    const fetched = vi.fn();
+    const out = await tool('sfx').run({ query: 'choc métallique lourd' }, { ...ctx, progress: fetched }) as { text: string };
+    expect(out.text).toMatch(/impact-impact-metal-heavy-000/);
+    expect(out.text).toMatch(/found by their words/);
+    expect(out.text).toMatch(/CLAP model \(200 MB/);
+    // nothing downloaded, nothing reported as downloading
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
   it('lists what a search finds, with when each lands and how loud it is', async () => {
     const { ctx } = context();
     const out = await tool('sfx').run({ query: 'metal hit heavy' }, ctx) as { text: string; ops?: unknown };

@@ -135,6 +135,7 @@
     "figure": { "perTen": "hits per ten seconds", "gapMedian": "median gap", "gapMax": "longest gap", "spreadDb": "hit level spread", "lowShare": "bass share", "floorDb": "quiet level", "digitalSilence": "digital silence" },
     "nothingFound": "No sound found for this search.",
     "foundN": "{n} sound(s) found.",
+    "fetchingModel": "Downloading the sound meaning model ({mb} MB, once)",
     "placed": "{name}: placed {n} time(s).",
     "written": "Sound \"{name}\" written.",
     "made": "Sound \"{name}\" made by {provider} ({model}).",

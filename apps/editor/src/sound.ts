@@ -8,7 +8,7 @@
 // the exports.
 
 import { licenceOf, openverse } from './openverse.ts';
-import { audioVector, catalogVectors, cosine, packVector, textVector, unpackVector } from './clap.ts';
+import { audioVector, catalogVectors, clapEntry, clapReady, cosine, fetchClap, packVector, textVector, unpackVector } from './clap.ts';
 import { analyseAudio, audioClips, banKey, isAudioAnalysis, keyOf, pitchOf, pointer, scaleOf, searchSounds, soundCues, soundFigures, soundFlaws, staticValue, variantsOf, volumeBlockKeys, type Layer, type MusicKey, type Op, type SoundCue, type SoundEntry, type SoundFigures, type SoundRole, type SoundVisual, type ToolContext, type ToolType } from '@tramme/core';
 import { editorEvaluator } from './evaluator.ts';
 import { sampleLayerClock } from './isolated-clock.ts';
@@ -413,12 +413,13 @@ export function musicKeyAt(ctx: ToolContext, time: number, read: (id: string) =>
   return null;
 }
 
-const sfx: ToolType<{ query?: string; sound?: string; at?: unknown; on?: string; layers?: unknown; gain?: number; rate?: number; vary?: boolean; tune?: boolean; align?: 'peak' | 'start'; weight?: 'hero' | 'support'; stop?: boolean; build?: boolean }> = {
+const sfx: ToolType<{ query?: string; meaning?: boolean; sound?: string; at?: unknown; on?: string; layers?: unknown; gain?: number; rate?: number; vary?: boolean; tune?: boolean; align?: 'peak' | 'start'; weight?: 'hero' | 'support'; stop?: boolean; build?: boolean }> = {
   name: 'sfx', title: 'Sound effects', description: 'searches the sound library (recorded sounds, sounds written as code, your own) and places a sound on moments of the video, its hit on the frame; a hero stacks sounds and makes the bed stop before it',
   input: {
     type: 'object',
     properties: {
-      query: { type: 'string', title: 'Search', description: 'what it should sound like: "metal hit heavy", "whoosh", "riser", "click", "glitch", "logo sting"' },
+      query: { type: 'string', title: 'Search', description: 'what it should sound like, in English or French: "metal hit heavy", "whoosh", "riser", "click", "glitch", "logo sting", « choc métallique »' },
+      meaning: { type: 'boolean', title: 'By meaning', description: 'also search by what the sound means (closer to a description), with the CLAP model: downloaded once, its weight told and its progress shown, only when this is asked; used anyway once it is in the cache' },
       sound: { type: 'string', title: 'Sound', description: 'id of a sound found by a search, to place it; several joined with + play together, peaks aligned, each 4 dB under the one before (a hero: "boom-id+hit-id", a soft one: "thump-id+tap-id")' },
       ...PLACING,
       rate: { type: 'number', minimum: 0.25, maximum: 4, title: 'Speed', description: 'under 1 lower and longer, over 1 higher and shorter' },
@@ -433,10 +434,13 @@ const sfx: ToolType<{ query?: string; sound?: string; at?: unknown; on?: string;
     when: 'to give the video its sound. Read the cues first (cues tool), then sound the cuts with a whoosh or transition, the lands with a thump or tap, the appears with a pop or click, the moves with a swish; the heroes with a stack (sound "a+b") and stop. Search (query): the list says when each lands and how loud, the sheet shows each waveform and spectrogram: reject a clip with two events in it, a steady noise, clicks inside a whoosh, clean sine lines on a physical sound. Then place one (sound, with at or on)',
     avoid: 'a hit, a click or a whoosh written as code when a recording exists; meme sounds; a sound on every element; two hits at the same instant; sounds louder than the voice. After placing, balance them (mix) and check',
   },
-  async run({ query, sound, at, on, layers, gain = prefs.peek().effectsDb, rate, vary = prefs.peek().varySounds, tune = true, align, weight, stop, build }, ctx) {
+  async run({ query, meaning, sound, at, on, layers, gain = prefs.peek().effectsDb, rate, vary = prefs.peek().varySounds, tune = true, align, weight, stop, build }, ctx) {
     const all = await soundLibrary();
     if (!sound) {
-      const words = query ?? '', text = words ? await textVector(words) : null;
+      // the words first, at once (in English or French); the meaning only when its model is here, or asked for and fetched with its progress (plan C14)
+      const words = query ?? '', ready = await clapReady('text');
+      if (words && meaning && !ready) await fetchClap((loaded, total) => ctx.progress?.(loaded, total, t('sound.fetchingModel', { mb: clapEntry().mb })));
+      const text = words && (ready || meaning) ? await textVector(words, { download: !!meaning }) : null;
       const catalog = text ? await catalogVectors() : new Map<string, Float32Array>();
       const hits = searchSounds(all, words, { limit: 15, banned: new Set(prefs.peek().bannedSounds),
         ...(text ? { meaning: (e: SoundEntry) => {
@@ -445,10 +449,10 @@ const sfx: ToolType<{ query?: string; sound?: string; at?: unknown; on?: string;
       });
       // recordings first for what code makes cheap, unless code is asked for
       const found = /synth|code/i.test(query ?? '') ? hits : [...hits.filter((e) => !(e.code && RECORDED_FIRST.has(e.kind))), ...hits.filter((e) => e.code && RECORDED_FIRST.has(e.kind))];
-      if (!found.length) return { text: `No sound for "${query}". Kinds in the library: ${[...new Set(all.map((e) => e.kind))].join(', ')}. Or find recordings (sound-find), write one with the synth tool, or have one made with generate-sound.`, notice: t('sound.nothingFound') };
+      if (!found.length) return { text: `No sound for "${query}"${!text ? ` by its words (a search by meaning needs the ${clapEntry().mb} MB CLAP model: offer it, then search with meaning: true)` : ''}. Kinds in the library: ${[...new Set(all.map((e) => e.kind))].join(', ')}. Or find recordings (sound-find), write one with the synth tool, or have one made with generate-sound.`, notice: t('sound.nothingFound') };
       const sheet = await soundSheet(ctx, found.slice(0, 6)).catch(() => null);
       return {
-        text: [`Sounds for "${query ?? ''}" (${all.length} in the library):`, ...found.map((e) => line(e, all)), 'Place one: sfx with sound (its id, or ids joined with + for a stack) and at (times) or on (cues, heroes, cuts, moves, lands, appears, entrances, exits, markers, beats, bars, now). Its variants alternate on repeated moments.', ...(query && found.length < 3 ? ['Few sounds here: find recordings (sound-find) before writing one.'] : [])].join('\n'),
+        text: [`Sounds for "${query ?? ''}" (${all.length} in the library), found by ${text ? 'their words and their meaning' : 'their words (name, kind, tags)'}:`, ...found.map((e) => line(e, all)), 'Place one: sfx with sound (its id, or ids joined with + for a stack) and at (times) or on (cues, heroes, cuts, moves, lands, appears, entrances, exits, markers, beats, bars, now). Its variants alternate on repeated moments.', ...(query && found.length < 3 ? ['Few sounds here: find recordings (sound-find) before writing one.'] : []), ...(query && !text ? [`A search by meaning finds sounds by what they mean rather than their words; it needs the CLAP model (${clapEntry().mb} MB, downloaded once into this browser): offer it to the user and, if they agree, search again with meaning: true.`] : [])].join('\n'),
         ...(sheet ? { images: [{ url: sheet, caption: t('sound.sheet') }] } : {}),
         notice: t('sound.foundN', { n: found.length }),
       };
@@ -807,7 +811,7 @@ const cues: ToolType<{ layers?: unknown }> = {
 /** the free recordings of Openverse (Freesound, CC0 or CC BY): found, judged, the good ones kept with their credit. */
 export const MATCH_MIN = 0.2;
 export const soundMatch = (query: Float32Array | null, audio: Float32Array | null): boolean => !query || !audio || cosine(query, audio) >= MATCH_MIN;
-const soundFind: ToolType<{ query: string; kind?: string; count?: number }> = {
+const soundFind: ToolType<{ query: string; kind?: string; count?: number; meaning?: boolean }> = {
   name: 'sound-find', title: 'Find recordings', description: 'searches free recordings (CC0 or CC BY from Freesound, through Openverse) for what the library lacks, judges each one (two events in one clip, a steady noise, clicks, a clipped take) and keeps the good ones in your library with their credit',
   input: {
     type: 'object',
@@ -815,6 +819,7 @@ const soundFind: ToolType<{ query: string; kind?: string; count?: number }> = {
       query: { type: 'string', title: 'Search', description: 'what it sounds like, as a sound designer would tag it: "wood tap", "paper swish", "deep boom"' },
       kind: { type: 'string', title: 'Kind', description: 'impact, whoosh, riser, click, tap, pop, thump, boom, chime, ambience…: how it is judged and found later' },
       count: { type: 'integer', minimum: 1, maximum: 8, title: 'How many', description: '4 by default' },
+      meaning: { type: 'boolean', title: 'By meaning', description: 'judge each recording by what it sounds like with the CLAP model: downloaded once, its weight told and its progress shown, only when this is asked; used anyway once it is in the cache' },
     },
     required: ['query'],
   },
@@ -822,18 +827,21 @@ const soundFind: ToolType<{ query: string; kind?: string; count?: number }> = {
     when: 'when the library has no good recording for a cue (a material, a texture, a real whoosh): find some, look at the sheet, then place one with sfx (its id starts with mine-)',
     avoid: 'writing a hit or a whoosh as code instead; meme sounds',
   },
-  async run({ query, kind = 'sfx', count = 4 }, ctx) {
+  async run({ query, kind = 'sfx', count = 4, meaning }, ctx) {
     const found = await openverse('audio', { q: query, license: 'cc0,by', source: 'freesound', page_size: '20' }, ctx.signal) as { id: string; title: string; url: string; license?: string; license_version?: string; duration?: number; creator?: string; foreign_landing_url?: string; tags?: { name: string }[] }[];
     // short sounds only: a motion effect, not a recording session
     const short = found.filter((x) => x.url && (x.duration ?? 0) > 0 && (x.duration ?? 0) <= 12000);
     const kept: SoundEntry[] = [], refused: string[] = [];
-    const text = await textVector(query);
+    // the model that hears the recordings: when it is here, or fetched now because it was asked (plan C14)
+    if (meaning && !(await clapReady('text') && await clapReady('audio'))) await fetchClap((loaded, total) => ctx.progress?.(loaded, total, t('sound.fetchingModel', { mb: clapEntry().mb })));
+    const text = await textVector(query, { download: !!meaning });
     const candidates: { title: string; blob: Blob; figures: SoundFigures; license: string; author?: string; url?: string; tags: string[]; similarity: number }[] = [];
-    for (const x of short) {
+    for (const [i, x] of short.entries()) {
       if (!text && candidates.length >= count) break;
       const license = licenceOf(x);
       if (!license) { refused.push(`${x.title} (licence)`); continue; }
-      ctx.progress?.(candidates.length, count, x.title);
+      // the recordings listened to out of those to listen to, never past the total (plan C14)
+      if (text) ctx.progress?.(i, short.length, x.title); else ctx.progress?.(Math.min(candidates.length, count), count, x.title);
       const res = await fetch(x.url, { signal: ctx.signal }).catch(() => null);
       if (!res?.ok) continue;
       const blob = await res.blob();
@@ -841,7 +849,7 @@ const soundFind: ToolType<{ query: string; kind?: string; count?: number }> = {
       if (!sound) continue;
       const flaws = soundFlaws(channelsOf(sound.buffer), sound.buffer.sampleRate, kind);
       if (flaws.length) { refused.push(`${x.title} (${flaws.join(', ')})`); continue; }
-      const vector = text ? await audioVector(sound.buffer) : null;
+      const vector = text ? await audioVector(sound.buffer, { download: !!meaning }) : null;
       if (!soundMatch(text, vector)) { refused.push(`${x.title} (does not sound like "${query}")`); continue; }
       const title = x.title.replace(/\.(wav|mp3|ogg|flac|m4a|aiff?)$/i, '').slice(0, 60);
       const tags = [...new Set([...query.toLowerCase().split(/\s+/), ...(x.tags ?? []).map((g) => g.name.toLowerCase())])].slice(0, 12);

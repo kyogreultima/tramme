@@ -1,4 +1,9 @@
-// Text and audio in one shared space: a missing browser model leaves word search intact.
+// Text and audio in one shared space: a missing browser model leaves word search intact. The model
+// is never downloaded behind the user's back (plan C14): it is used when its files are already in the
+// cache, and fetched only when asked, its weight said and its progress shown.
+
+import { cachedFiles, downloadModel, type DownloadProgress } from './model-cache.ts';
+import { MODELS } from './models.ts';
 
 export const CLAP_MODEL = 'Xenova/clap-htsat-unfused';
 export const CLAP_REVISION = 'c28f2883575e590e04d3146ff0713c2448d691ba';
@@ -36,6 +41,22 @@ export function unpackVector(s: string): Float32Array {
   return Float32Array.from(new Int8Array(raw.buffer, 4), (x) => x * scale);
 }
 
+/** the model's entry in the catalogue: its weight, its revision */
+export const clapEntry = () => MODELS.find((m) => m.id === 'clap-htsat-unfused')!;
+
+/** true when the model's files for `part` are in this browser's cache (or already loaded): using it downloads nothing */
+export async function clapReady(part: 'text' | 'audio' = 'text'): Promise<boolean> {
+  if (part === 'text' && textModel) return true;
+  if (part === 'audio' && audioModel) return true;
+  const prefix = `https://huggingface.co/${CLAP_MODEL}/resolve/`;
+  return (await cachedFiles().catch(() => [])).some((f) => f.url.startsWith(prefix) && f.url.includes(`${part}_model`));
+}
+
+/** the model fetched into the cache, at the user's request, its progress in bytes (plan C14) */
+export async function fetchClap(progress?: DownloadProgress): Promise<void> {
+  await downloadModel(clapEntry(), progress);
+}
+
 let textModel: Promise<{ tokenizer: any; model: any }> | null = null;
 let audioModel: Promise<{ processor: any; model: any }> | null = null;
 
@@ -63,7 +84,9 @@ async function audioEngine() {
   return audioModel.catch(() => null);
 }
 
-export async function textVector(text: string): Promise<Float32Array | null> {
+/** the meaning of a text, when the model is here (`download`: fetch it first if it is not, the caller having said so) */
+export async function textVector(text: string, { download = false }: { download?: boolean } = {}): Promise<Float32Array | null> {
+  if (!download && !(await clapReady('text'))) return null;
   const engine = await textEngine();
   if (!engine) return null;
   try {
@@ -73,7 +96,9 @@ export async function textVector(text: string): Promise<Float32Array | null> {
   } catch { return null; }
 }
 
-export async function audioVector(buffer: AudioBuffer): Promise<Float32Array | null> {
+/** the meaning of a sound, when the model is here (`download`: fetch it first if it is not, the caller having said so) */
+export async function audioVector(buffer: AudioBuffer, { download = false }: { download?: boolean } = {}): Promise<Float32Array | null> {
+  if (!download && !(await clapReady('audio'))) return null;
   const engine = await audioEngine();
   if (!engine) return null;
   try {

@@ -81,6 +81,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Kinetic text no longer breaks emoji, Arabic, Hindi or accented letters: joined scripts move by word in their reading direction, the landed line looks exactly like a Text layer, and a line too wide for the frame is fitted.
 - Duplicating several selected layers copies all of them in one step, in order, with the links between them, and selects the copies.
 - Dragging one layer of a multiple selection in the viewer moves all the selected layers together and keeps the selection.
+- Searching for a sound answers at once from names and tags, in English or French; the 200 MB model that searches by meaning is only downloaded when you ask for it, with its progress, and the recordings search no longer shows a progress past its total.
 
 ## [0.39.1] - 2026-12-07
 

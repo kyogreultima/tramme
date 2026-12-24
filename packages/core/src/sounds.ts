@@ -56,6 +56,36 @@ const ALIASES: Record<string, string[]> = {
   pop: ['bubble', 'blip', 'appear'],
 };
 
+/**
+ * French words of a request and the library's English words for them (plan C14): the tags are in
+ * English, a request in French finds them all the same. Without accents, as the search reads them.
+ */
+const FRENCH: Record<string, string[]> = {
+  coup: ['hit', 'impact'], frappe: ['hit', 'impact'], choc: ['impact', 'hit'], percussion: ['impact', 'drums'], claque: ['slam', 'hit'], cogner: ['knock'], toc: ['knock', 'tap'],
+  souffle: ['whoosh'], passage: ['whoosh', 'pass'], balayage: ['swoosh', 'swipe'], glisse: ['swish'], vent: ['air', 'whoosh'], air: ['air'],
+  montee: ['riser', 'rise', 'build', 'up'], monte: ['riser', 'up'], tension: ['tension'], suspense: ['tension', 'riser'], descente: ['fall', 'down'], chute: ['fall', 'drop'], tomber: ['fall', 'drop'], tombe: ['fall'],
+  explosion: ['explosion', 'boom'], grondement: ['boom', 'low'], basse: ['bass', 'sub', 'low'], grave: ['low', 'deep'], profond: ['deep'],
+  clic: ['click'], clics: ['click'], cliquer: ['click'], bouton: ['button'], interrupteur: ['switch'], bascule: ['toggle'], touche: ['keys', 'button'], tic: ['tick'],
+  carillon: ['chime'], clochette: ['chime', 'bell'], cloche: ['bell'], sonnette: ['bell'], notification: ['notification', 'alert'], alerte: ['alert'], verre: ['glass'], scintillement: ['sparkle'],
+  generique: ['sting', 'logo'], fin: ['outro', 'ending'], logo: ['logo'], fanfare: ['fanfare', 'jingle'],
+  numerique: ['digital'], erreur: ['error'], echec: ['fail'], faux: ['wrong'], bruit: ['noise'], parasite: ['glitch', 'noise'], bug: ['glitch'],
+  laser: ['laser'], electrique: ['electric', 'zap'], tir: ['shot', 'laser'], rayon: ['beam', 'laser'],
+  bulle: ['bubble', 'pop'], apparition: ['appear', 'pop'], apparait: ['appear'], disparition: ['disappear'], disparait: ['disappear'],
+  interface: ['ui', 'interface'], jeu: ['game'], retro: ['retro'], espace: ['space'], spatial: ['space'], science: ['sci'], fiction: ['fi'], technologie: ['tech'], tech: ['tech'], synthe: ['synth'], bruitage: ['foley'],
+  lourd: ['heavy'], leger: ['light'], doux: ['soft'], dur: ['hard'], fort: ['loud', 'heavy'], petit: ['small'], grand: ['large', 'big'], gros: ['big'], moyen: ['medium'], intense: ['intense'], cinematique: ['cinematic'],
+  positif: ['positive', 'success'], negatif: ['negative'], succes: ['success'], reussi: ['success'], termine: ['done'], confirmation: ['confirmation'], question: ['question'],
+  metal: ['metal', 'metallic'], metallique: ['metal', 'metallic'], acier: ['steel'], bois: ['wood'], planche: ['plank'], papier: ['paper'], papiers: ['papers', 'paper'], tissu: ['fabric', 'cloth'], vetement: ['clothing', 'clothes'], vetements: ['clothing', 'clothes'], veste: ['jacket'], beton: ['concrete'], pierre: ['stone'], eau: ['water'],
+  porte: ['door'], ouvrir: ['open'], ouverture: ['open'], fermer: ['close'], fermeture: ['close'], casse: ['break'], cassure: ['break'], fracas: ['crash'], craquement: ['crunch'], dechirure: ['tear'], dechirer: ['tear'], froissement: ['rustle', 'rustling'], bruissement: ['rustle'],
+  pas: ['footstep', 'steps', 'footsteps'], marche: ['walk', 'steps'], escalier: ['stairs'], escaliers: ['stairs'], saut: ['jump'], sauter: ['jump'], corbeille: ['trash'], poubelle: ['trash'],
+  clavier: ['keyboard', 'typing'], taper: ['typing'], frappe_clavier: ['typing'], souris: ['mouse'], ordinateur: ['computer'], defiler: ['scroll'], survol: ['hover', 'rollover'], agrandir: ['maximize'], reduire: ['minimize'], choisir: ['select'], selection: ['select'],
+  poing: ['punch'], combat: ['fight'], bagarre: ['fight'], corps: ['body'], coussin: ['cushion'], echo: ['echo'], aigu: ['high'], pince: ['pluck', 'pizzicato'], cordes: ['strings'], orchestre: ['orchestra'], batterie: ['drums'], tambour: ['drums'],
+  effrayant: ['scary', 'horror'], peur: ['scary'], horreur: ['horror'], mecanique: ['mechanical'], energie: ['energy'], champ: ['field'], force: ['force'], visqueux: ['slime'], gluant: ['slime'], avion: ['plane'], billet: ['ticket'], battement: ['flapping'], aleatoire: ['random'],
+  ambiance: ['ambience'], musique: ['music'], voix: ['voice'],
+};
+
+/** the words of a request with the library's English words for its French ones */
+const withEnglish = (q: string[]) => [...new Set(q.flatMap((w) => [w, ...(FRENCH[w] ?? [])]))];
+
 export const banKey = (e: SoundEntry): string => e.family ?? e.id;
 const SOURCE_ORDER: Record<SoundSource, number> = { library: 0, 'built-in': 1, preset: 2 };
 export const MEANING_WEIGHT = 4;
@@ -67,7 +97,7 @@ export const MEANING_ONLY_MIN = 0.5;
  * family count, the aliases of a kind too. With no words, the first of each kind.
  */
 export function searchSounds(entries: SoundEntry[], query = '', opts: { kind?: string; limit?: number; banned?: ReadonlySet<string>; meaning?: (e: SoundEntry) => number | null } = {}): SoundEntry[] {
-  const q = words(query), limit = opts.limit ?? 12;
+  const q = withEnglish(words(query)), limit = opts.limit ?? 12;
   const pool = entries.filter((e) => (!opts.kind || e.kind === opts.kind) && !opts.banned?.has(banKey(e)));
   if (!q.length) {
     const seen = new Set<string>();
