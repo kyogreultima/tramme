@@ -219,12 +219,13 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **À faire** : extrais-le et applique-le avec les commandes données en tête de l'annexe 1 ; si `develop` a bougé, `git apply --3way`. Relance ensuite `node scripts/packs/index.ts` (les versions des packs corrigés ont changé). Fais un commit par sujet, en ajoutant les fichiers d'après le tableau de l'annexe 1 (`git add <fichiers>` ; `git add -p` est interactif et ne marche pas dans une session sans terminal). Les cases qui partagent un fichier vont dans le même commit. Coche ensuite A2 à A19 une par une, quand leurs tests sont écrits.
   - **Fini quand** : `pnpm typecheck`, `node scripts/packs/index.ts --check` et les tests de `packages/core`, `packages/nodes`, `packages/render`, `apps/editor` passent.
 
-- [ ] **A2 · Les couleurs par défaut écrites en jeton (`@text`, `@accent`) sont dessinées telles quelles** `bug` `mesuré` `S`
+- [x] **A2 · Les couleurs par défaut écrites en jeton (`@text`, `@accent`) sont dessinées telles quelles** `bug` `mesuré` `S`
   - **Où** : `packages/core/src/evaluate.ts:599` (`computeRaw`) rend `def.default` brut ; 24 propriétés dans 13 types de calques de packs (graphiques, chat, code, terminal, formule, matière, croquis, audiogramme, carte, physique, impression).
   - **Constat** : le canvas reçoit `"@text"` comme couleur, l'ignore, et dessine avec la couleur précédente (souvent noir sur noir : le calque semble absent).
   - **Correctif** (dans le patch) : `resolveDefault` dans `packages/core/src/props.ts`. **Piège** : se contenter de résoudre le jeton fait échouer l'image entière (`unknown token: @text`) dans un document qui ne définit pas `text` ou `accent`, ce qui est le cas de 3 des 4 exemples du dépôt et de tout import Lottie. D'où les couleurs de repli d'un projet neuf.
   - **Test à écrire** : `packages/core/test/evaluate.test.ts`, une propriété `paint` et une `color` au défaut `@accent`, dans un document avec, puis sans le jeton ; et un jeton qui en désigne un autre.
   - **Fini quand** : ajouter chaque pack dans un projet neuf et dans `examples/anime` l'affiche lisiblement.
+  - **Fait** : `resolveDefault` (patch de l'annexe 1) ; aussi pour la valeur que lit une expression posée sur la propriété (`value`), qui recevait encore le jeton brut. Tests dans `packages/core/test/evaluate.test.ts` : document avec les jetons, sans, jeton qui en désigne un autre, expression. La planche ne signale plus aucune couleur `@text`/`@accent` (voir A1).
 
 - [ ] **A3 · Un rectangle, une ellipse ou un tracé ajouté est invisible** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/ui/LeftPanel.tsx:52` (`newLayer`).

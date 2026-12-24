@@ -13,7 +13,7 @@ import { integrate, mediaClockOf, mediaMoments, mediaTime, trackId, trackReader,
 import { trackOff } from './montage.ts';
 import { compileExpr, type ExprScope } from './expr.ts';
 import { fieldOf, modifierParams, seedOf, type ModifierContext, type ModifierType, type TimeField } from './modifiers.ts';
-import { asExpr, asKeyframed, asLink, easeFn, modsOf, propKind, resolveTokens, sampleKeyframes, staticValue, tokenValue } from './props.ts';
+import { asExpr, asKeyframed, asLink, easeFn, modsOf, propKind, resolveDefault, resolveTokens, sampleKeyframes, staticValue, tokenValue } from './props.ts';
 import { CAMERA_SCHEMA, MASK_SCHEMA, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type NodeType, type PathValue, type PropDef, type Registry } from './registry.ts';
 import type { Composition, TrammeDoc, KeyframedProp, Layer, Marker, ModifierSpec, Prop, Vec2 } from './types.ts';
 
@@ -596,7 +596,7 @@ export class Evaluator {
 
   private computeRaw(ctx: FrameCtx, address: string, prop: Prop | undefined, def: PropDef): unknown {
     const tokens = this.doc.tokens;
-    if (prop === undefined) return def.default;
+    if (prop === undefined) return resolveDefault(def, tokens);
     switch (propKind(prop)) {
       case 'static':
         return resolveTokens(def.type, staticValue(prop), tokens);
@@ -606,7 +606,7 @@ export class Evaluator {
         return kp.$expr === undefined ? base : this.runExpr(ctx, address, kp.$expr, base, def);
       }
       case 'expression':
-        return this.runExpr(ctx, address, asExpr(prop).$expr, def.default, def);
+        return this.runExpr(ctx, address, asExpr(prop).$expr, resolveDefault(def, tokens), def);
       case 'link': {
         const target = asLink(prop).$link;
         if (target.startsWith('@')) return resolveTokens(def.type, tokenValue(tokens, target), tokens);

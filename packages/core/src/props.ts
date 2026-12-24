@@ -56,6 +56,17 @@ export function resolveTokens(type: PropType, v: unknown, tokens: Tokens): unkno
   return v;
 }
 
+/** what a default's colour token stands for in a document that does not define it: a new project's own colours */
+const DEFAULT_COLORS: Tokens = {
+  background: { type: 'color', value: '#0E0F12' },
+  text: { type: 'color', value: '#F4F5F7' },
+  accent: { type: 'color', value: '#2EC4B6' },
+};
+
+/** a schema's default with its tokens resolved: the document's, else a new project's (a default never fails a frame) */
+export const resolveDefault = (def: { type: PropType; default: unknown }, tokens: Tokens): unknown =>
+  resolveTokens(def.type, def.default, typeof def.default === 'string' && def.default.startsWith('@') && !tokens[def.default.slice(1)] ? { ...DEFAULT_COLORS, ...tokens } : tokens);
+
 // ── eases ────────────────────────────────────────────────────
 const bezierCache = new Map<string, EaseFn>();
 /** by the curve's array itself first: a keyframe's ease is found again without a key built */

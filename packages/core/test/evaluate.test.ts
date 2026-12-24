@@ -111,3 +111,31 @@ describe('evaluation', () => {
     expect(strip(a)).toBe(strip(b));
   });
 });
+
+describe('a default written as a colour token', () => {
+  // a pack's node whose colours default to the document's text and accent
+  const tinted = { type: 'tinted', title: 'Tinted', category: 'test', props: { fill: { type: 'paint' as const, default: '@accent' }, ink: { type: 'color' as const, default: '@text' } }, render: { canvas2d() {} } };
+  const doc = (tokens: TrammeDoc['tokens']): TrammeDoc => ({
+    schema: 'tramme/1', meta: { title: 't' }, tokens, assets: {}, root: 'main',
+    compositions: { main: { name: 'Main', width: 100, height: 100, fps: 30, duration: 1, layers: { a: { type: 'tinted' } }, order: ['a'] } },
+  });
+  const props = (d: TrammeDoc) => new Evaluator(d, registry().register(tinted)).frame(0).layers[0].props;
+
+  it('is the document\'s colour when it defines the token', () => {
+    expect(props(doc({ accent: { type: 'color', value: '#FF0000' }, text: { type: 'color', value: '#00FF00' } }))).toMatchObject({ fill: '#FF0000', ink: '#00FF00' });
+  });
+
+  it('is a new project\'s colour when the document does not define it, never a frame that fails', () => {
+    expect(props(doc({}))).toMatchObject({ fill: '#2EC4B6', ink: '#F4F5F7' });
+  });
+
+  it('is what an expression reads as its value', () => {
+    const d = doc({});
+    (d.compositions.main.layers.a as any).props = { ink: { $expr: 'value' } };
+    expect(props(d)).toMatchObject({ ink: '#F4F5F7' });
+  });
+
+  it('follows a token that names another', () => {
+    expect(props(doc({ brand: { type: 'color', value: '#123456' }, accent: { type: 'color', value: '@brand' } }))).toMatchObject({ fill: '#123456', ink: '#F4F5F7' });
+  });
+});

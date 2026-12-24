@@ -13,6 +13,9 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - `pnpm dev:local` runs the editor and its local server with no Cloudflare account: everything stays on your machine, and transcription by Workers AI says it is not available there.
 - Audit commands for contributors (`pnpm audit:sheet`, `audit:fuzz`, `audit:rules`, `audit:tools`, `audit:list`): the whole catalogue drawn on a contact sheet, every setting tried at its ends, the editor's tools tried in the real editor.
 - Reference pictures of the whole catalogue, drawn again by the test suite: a default colour, a typeface or a margin changed by accident now fails a test that names the element.
+### Fixed
+
+- Layers from the packs (charts, chat, code, terminal, formula, matter, sketch, audiogram, map, physics, print) no longer draw in the colour of the background when their default colour comes from the project's text or accent colour, even in a project that does not define them.
 
 ## [0.39.1] - 2026-12-07
 
