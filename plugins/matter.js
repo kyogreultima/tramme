@@ -312,7 +312,7 @@ const morphNode = {
     a: { type: 'json', default: { v: [[-120, -120], [120, -120], [120, 120], [-120, 120]], closed: true }, label: 'From', animatable: false, description: 'a PathValue { v: [[x, y], …], i?, o?, closed } or a list of them' },
     b: { type: 'json', default: { v: [[0, -150], [142, 46], [-88, 46], [88, 46], [-142, 46]], closed: true }, label: 'To', animatable: false },
     progress: { type: 'number', default: 0, min: 0, max: 1, step: 0.001, label: 'Progress', description: '0: the first shape; key it to travel' },
-    points: { type: 'integer', default: 96, min: 8, max: 512, label: 'Points', animatable: false },
+    points: { type: 'number', default: 96, step: 1, min: 8, max: 512, label: 'Points', animatable: false },
     fill: { type: 'paint', default: '@accent', label: 'Fill' },
     stroke: { type: 'paint', default: null, nullable: true, label: 'Stroke' },
     strokeWidth: { type: 'number', default: 0, min: 0, unit: 'px', label: 'Stroke width' },
@@ -350,8 +350,8 @@ const liquidNode = {
   description: 'seeded blobs that merge and part, traced by marching squares; as a transition, a flood that crosses the frame and drains',
   ai: { when: 'a transition between two scenes (mode flood: key the progress 0 to 1 over the cut to cover, 1 to 0 to drain) or a backing shape that breathes behind a title (mode blobs); the seed makes it yours, the same every render', avoid: 'a liquid over text (it eats it), blobs drifting faster than lava, more than nine blobs' },
   props: {
-    seed: { type: 'integer', default: 1, min: 0, label: 'Seed', description: 'another seed, another liquid' },
-    blobs: { type: 'integer', default: 6, min: 2, max: 12, label: 'Blobs', animatable: false },
+    seed: { type: 'number', default: 1, step: 1, min: 0, label: 'Seed', description: 'another seed, another liquid' },
+    blobs: { type: 'number', default: 6, step: 1, min: 2, max: 12, label: 'Blobs', animatable: false },
     mode: { type: 'enum', default: 'blobs', options: ['blobs', 'flood'], label: 'Mode', animatable: false, description: 'blobs: the shapes alone; flood: a front crossing the frame from the left' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'blobs: 1 settled on screen, key 0 to 1 to grow them in; flood: 0 nothing, 1 the frame covered' },
     speed: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: 'Drift', animatable: false, description: 'how fast the blobs drift (1: lava)' },
@@ -365,7 +365,7 @@ const liquidNode = {
     canvas2d(ctx, p, host) {
       const [w, h] = p.size;
       if (w <= 0 || h <= 0) return;
-      const blobs = liquidField(p.seed ?? 1, host.t - (host.layerIn ?? 0), p.blobs ?? 6, p.speed ?? 1);
+      const blobs = liquidField(Math.round(p.seed ?? 1), host.t - (host.layerIn ?? 0), Math.round(p.blobs ?? 6), p.speed ?? 1);
       const field = fieldOf(blobs, w / h);
       const u = Math.min(1, Math.max(0, p.progress));
       // the contour traced a cell outside the frame on every side, so a covered frame closes its loop past the edges
@@ -404,7 +404,7 @@ const paperNode = {
   props: {
     progress: { type: 'number', default: 0, min: 0, max: 1, step: 0.001, label: 'Progress', description: '0: off screen left; 0.5: the frame covered (put the cut there); 1: gone right' },
     angle: { type: 'number', default: -6, min: -45, max: 45, unit: '°', label: 'Angle', animatable: false },
-    seed: { type: 'integer', default: 1, min: 0, label: 'Seed' },
+    seed: { type: 'number', default: 1, step: 1, min: 0, label: 'Seed' },
     rough: { type: 'number', default: 16, min: 2, unit: 'px', label: 'Roughness' },
     paper: { type: 'paint', default: '#F6F1E6', label: 'Paper' },
     shadow: { type: 'bool', default: true, label: 'Shadow', animatable: false },
@@ -445,7 +445,7 @@ const paperNode = {
   },
 };
 
-export const meta = { id: 'tramme/matter', name: 'matter', version: '1.0.0', description: 'Morphs, liquids and paper: one shape becoming another without twisting, seeded blobs, a torn sheet crossing the frame', api: 1 };
+export const meta = { id: 'tramme/matter', name: 'matter', version: '1.0.1', description: 'Morphs, liquids and paper: one shape becoming another without twisting, seeded blobs, a torn sheet crossing the frame', api: 1 };
 export const nodes = [morphNode, liquidNode, paperNode];
 export const messages = {
   fr: {

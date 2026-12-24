@@ -1216,6 +1216,12 @@ describe('kinetic type', () => {
     expect(charState('scatter', 1, 3, 0)).toEqual({ a: 1, dx: 0, dy: 0, rot: 0 });
   });
 
+  it('the scatter brings the letters from every side, not from one corner', () => {
+    const quadrants = new Set<string>();
+    for (let i = 0; i < 20; i++) { const { dx, dy } = charState('scatter', 0, i, 0); quadrants.add(`${Math.sign(dx)},${Math.sign(dy)}`); }
+    expect([...quadrants].sort()).toEqual(['-1,-1', '-1,1', '1,-1', '1,1']);
+  });
+
   it('the drop bounces and settles at the baseline', () => {
     expect(bounce(0)).toBe(0);
     expect(bounce(1)).toBeCloseTo(1);
@@ -2278,5 +2284,71 @@ describe('the icons data', () => {
     const data = JSON.parse(readFileSync(new URL('../../../plugins/icons/lucide.json', import.meta.url), 'utf8')) as { icons: Record<string, { d: unknown[] }> };
     expect(data.icons['circle-alert'].d).toHaveLength(3);
     expect(data.icons['circle-check'].d).toHaveLength(2);
+  });
+});
+
+describe('the packs keep the engine\'s contracts', () => {
+  const ALL = PACKS as unknown as import('@tramme/core').PluginModule[];
+  const host = (t: number, size = [1920, 1080]) => ({
+    layerId: 'sim', layerIn: 0, t, frame: Math.round(t * 30), fps: 30, width: size[0], height: size[1], duration: 4,
+    asset: () => null, assetInfo: () => ({}), assetUrl: () => '', layer: () => null, value: () => undefined,
+  }) as never;
+  const defaults = (props: Record<string, { default: unknown }>) => Object.fromEntries(Object.entries(props).map(([k, d]) => [k, d.default]));
+  const freeze = (x: unknown): unknown => { if (x && typeof x === 'object' && !Object.isFrozen(x)) { Object.freeze(x); Object.values(x).forEach(freeze); } return x; };
+
+  it('every setting of every pack has a type the engine knows, written as the engine names it', async () => {
+    const { PROP_TYPES } = await import('@tramme/core');
+    for (const mod of ALL) {
+      const schemas: [string, Record<string, { type: string }>][] = [
+        ...(mod.nodes ?? []).map((n) => [`node ${n.type}`, n.props] as [string, never]),
+        ...(mod.effects ?? []).map((e) => [`effect ${e.type}`, e.props ?? {}] as [string, never]),
+        ...(mod.modifiers ?? []).map((m) => [`modifier ${m.type}`, m.params ?? {}] as [string, never]),
+      ];
+      for (const [where, props] of schemas) for (const [k, d] of Object.entries(props)) expect(PROP_TYPES, `${mod.meta?.name}, ${where}: ${k} is "${d.type}"`).toContain(d.type);
+    }
+  });
+
+  it('every simulated node starts and steps without error, never changing the state it is given', () => {
+    let sims = 0;
+    for (const mod of ALL) {
+      for (const node of mod.nodes ?? []) {
+        if (!node.simulate) continue;
+        sims++;
+        const p = defaults(node.props as never), sim = node.simulate;
+        let s = freeze(sim.init(p as never, host(0)));
+        for (let f = 1; f <= 5; f++) s = freeze(sim.step(s, p as never, 1 / 30, host(f / 30)));
+        expect(JSON.stringify(s), `${node.type}`).not.toMatch(/NaN/);
+      }
+    }
+    expect(sims).toBeGreaterThanOrEqual(5);
+  });
+
+  it('every node draws at a size of nothing, almost nothing or below, without a negative radius or a number that is not one', () => {
+    const strict = () => {
+      const ctx = recorder() as unknown as Record<string, unknown>;
+      const bad = (name: string, ...a: unknown[]) => { throw new Error(`${name}(${a.map(String).join(', ')})`); };
+      return new Proxy(ctx, {
+        get: (t, k: string) => {
+          const v = (t as Record<string, unknown>)[k];
+          if (k === 'arc') return (...a: number[]) => (a[2] < 0 || a.some((x) => typeof x === 'number' && !Number.isFinite(x)) ? bad(k, ...a) : (v as (...x: unknown[]) => void)(...a));
+          if (k === 'ellipse') return (...a: number[]) => (a[2] < 0 || a[3] < 0 || a.some((x) => typeof x === 'number' && !Number.isFinite(x)) ? bad(k, ...a) : (v as (...x: unknown[]) => void)(...a));
+          return v;
+        },
+        set: (t, k: string, v) => { (t as Record<string, unknown>)[k] = v; return true; },
+      }) as never;
+    };
+    for (const mod of ALL) {
+      for (const node of mod.nodes ?? []) {
+        if (!node.render?.canvas2d || node.simulate) continue;
+        const props = defaults(node.props as never) as Record<string, unknown>;
+        for (const size of [[0, 0], [2, 2], [12, 8], [-50, -30]]) {
+          const p = { ...props, ...('size' in props ? { size } : {}), ...('width' in props && typeof props.width === 'number' ? { width: size[0] } : {}) };
+          for (const t of [0.1, 1.5]) {
+            try { node.render.canvas2d(strict(), p as never, host(t, size)); }
+            catch (e) { if (/^(arc|ellipse)\(/.test((e as Error).message)) throw new Error(`${mod.meta?.name}, ${node.type} at ${size.join('×')}: ${(e as Error).message}`); }
+          }
+        }
+      }
+    }
   });
 });

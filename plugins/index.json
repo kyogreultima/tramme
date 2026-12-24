@@ -3,7 +3,7 @@
     "file": "motion-loops.js",
     "name": "Motion loops",
     "description": "Editable seamless orbits, ribbons and grids in the project palette",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "commands": [
       {
         "name": "motion-loop",
@@ -43,7 +43,7 @@
       "Add a chart": "Ajouter un graphique",
       "a bar, line, donut, race, scatter or function chart from a JSON data set of the project or from a CSV (separators, quotes and decimal commas read), sized and placed in the composition, with an optional title above it": "un histogramme, une courbe, un anneau, une course, un nuage ou une fonction depuis un jeu de données JSON du projet ou depuis un CSV (séparateurs, guillemets et virgules décimales lus), dimensionné et placé dans la composition, avec un titre optionnel au-dessus"
     },
-    "version": "1.2.0",
+    "version": "1.2.1",
     "entries": [
       {
         "name": "chart.bar",
@@ -98,7 +98,7 @@
     "description": "Text that moves letter by letter: typewriter, wave, scatter, drop, mask",
     "commands": [],
     "fr": {},
-    "version": "1.1.0",
+    "version": "1.1.1",
     "entries": [
       {
         "name": "text.kinetic",
@@ -113,7 +113,7 @@
     "description": "Confetti, bouncing balls, a rope, and letters that drop and settle — deterministic simulations",
     "commands": [],
     "fr": {},
-    "version": "1.1.0",
+    "version": "1.1.1",
     "entries": [
       {
         "name": "phys.confetti",
@@ -317,7 +317,7 @@
     "file": "codeview.js",
     "name": "Code view",
     "description": "Code and a terminal on screen: a lexer's colours, typing at a human rhythm, a change between two versions, a session that runs",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "commands": [
       {
         "name": "code-screen",
@@ -387,7 +387,7 @@
     "data": [
       "Caveat-Medium.woff2"
     ],
-    "version": "1.0.0",
+    "version": "1.0.1",
     "commands": [
       {
         "name": "annotate",
@@ -421,7 +421,7 @@
     "file": "chat.js",
     "name": "Chat",
     "description": "Conversations for short videos: a script timed by reading, bubbles entering, typing indicators, the thread scrolling; notifications for the cold open",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "commands": [
       {
         "name": "chat",
@@ -488,7 +488,7 @@
       "regions-50m.json",
       "places.json"
     ],
-    "version": "1.0.0",
+    "version": "1.0.1",
     "commands": [
       {
         "name": "map",
@@ -517,7 +517,7 @@
     "file": "audiogram.js",
     "name": "Audiogram",
     "description": "Audiograms: the wave of a sound moving with the voice, a cover, a name, a progress bar — a clip for the feeds",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "commands": [
       {
         "name": "audiogram",
@@ -578,7 +578,7 @@
     "file": "matter.js",
     "name": "Matter",
     "description": "Morphs, liquids and paper: one shape becoming another without twisting, seeded blobs, a torn sheet crossing the frame",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "commands": [],
     "fr": {},
     "entries": [
@@ -633,7 +633,7 @@
     "file": "qr.js",
     "name": "QR codes",
     "description": "QR codes written in the pack's own code: square, rounded or dotted modules, a logo in the middle, revealed module by module, a check for what a phone cannot scan",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "commands": [],
     "fr": {},
     "entries": [

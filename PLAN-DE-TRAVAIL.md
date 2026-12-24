@@ -234,10 +234,11 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **Test à écrire** : pour les 4 exemples et un projet neuf, chaque type de calque du menu a une couleur qui se distingue du fond.
   - **Fini quand** : aucun calque ajouté au clic n'est de la couleur du fond, clair ou sombre.
 
-- [ ] **A4 · « Balles rebondissantes » échoue toujours** `bug` `mesuré` `S`
+- [x] **A4 · « Balles rebondissantes » échoue toujours** `bug` `mesuré` `S`
   - **Où** : `plugins/physics.js:121`, appel à `rngStateOf`, qui n'existe nulle part.
   - **Test à écrire** : pour chaque nœud à simulation de chaque pack, `init` puis 5 `step` sans erreur (voir aussi A8).
   - **Fini quand** : les deux entrées du menu (nœud et preset) s'affichent.
+  - **Fait** : le correctif du patch, et le test qui démarre puis fait avancer de 5 pas **chaque** nœud à simulation de chaque pack, état gelé à chaque pas (`apps/editor/test/packs.test.ts`, « the packs keep the engine's contracts »). Balles rebondissantes (nœud et preset) dessinées sur la planche.
 
 - [ ] **A5 · Les coches d'une liste et le trajet d'une carte sont remplis en blanc** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/recipes.ts:417` et `:559`. Un tracé sans `fill` prend le blanc par défaut.
@@ -250,12 +251,13 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **Test à écrire** : un test qui échoue si l'export ouvre un moteur sans `raster: 'gpu'` ; et une comparaison `cpu` / `gpu` image par image sur les 4 exemples (PSNR minimal 40 dB, rangée avec E1).
   - **Fini quand** : l'export et l'aperçu ouvrent le moteur avec les mêmes options, écrites **à un seul endroit** partagé par `preview.ts`, `frames.ts` et `webexport.ts`.
 
-- [ ] **A7 · Les types de réglage `integer` et `array` n'existent pas dans le moteur** `bug` `mesuré` `M`
+- [x] **A7 · Les types de réglage `integer` et `array` n'existent pas dans le moteur** `bug` `mesuré` `M`
   - **Où** : 13 propriétés `integer` et 3 `array` dans 10 packs ; `PropType` (`packages/core/src/registry.ts:13`) ne les connaît pas.
   - **Constat** : `fx.boil` ne se compile jamais (son shader ne reçoit pas `u_every` ni `u_seed`) ; ces réglages ne s'animent pas (la valeur saute), ne peuvent pas devenir des paramètres de composant, et s'affichent en JSON brut dans l'inspecteur.
   - **Correctif** (dans le patch) : `number` avec `step: 1` et `json` dans les packs, avec l'arrondi à l'usage ; et une conversion à l'enregistrement (`Registry.known`) pour les plugins déjà publiés.
   - **À compléter** : `Registry.use` refuse un type inconnu avec un message clair (« plugin X : réglage Y, type Z inconnu ») ; même contrôle dans `packages/plugin` (types) et dans la vérification à l'envoi vers la place de marché.
   - **Test à écrire** : tous les réglages de tous les packs ont un type connu ; `fx.boil` change bien l'image d'une image à l'autre.
+  - **Fait** : types `integer`/`array` remplacés dans les packs, versions augmentées, lecture des anciens noms dans `Registry.use` ; en plus : tout autre type inconnu est refusé avec le plugin, le nœud, l'effet ou le modificateur et le réglage nommés (`PROP_TYPES` exporté par le cœur, test `packages/core/test/plugin-types.test.ts`) ; le bac à sable refuse de charger un tel plugin (`worker-side.ts`, test dans `plugin-sandbox.test.ts`) et la publication vers la place de marché le charge d'abord dans un bac à sable à part, sans rien envoyer s'il est refusé (`market.ts`) ; les types de `packages/plugin` reprennent déjà `PropDef` du cœur. Tests : tous les réglages de tous les packs ont un type connu ; `fx.boil` tient deux images puis bouge, et une autre graine donne un autre tremblé (`packages/cli/test/render-packs.test.ts`, avec Chrome). Au passage, le shader du tremblé calcule son pas sur le numéro d'image arrondi : sur le temps flottant, une image tombait parfois d'un côté ou de l'autre de la tenue. `docs/document.md` le dit.
 
 - [ ] **A8 · Tissu, corde et nuée changent selon l'ordre des images** `bug` `mesuré` `S`
   - **Où** : `simulate.step` de `packages/nodes/src/cloth.ts`, `rope.ts`, `flock.ts` : l'état reçu est modifié, alors que le contrat de `NodeType.simulate` l'interdit (les états passés servent de points de reprise tous les 10 images, `packages/render/src/renderer.ts:322`).
@@ -268,9 +270,10 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **Test à écrire** : `from: '👍 09'`, `to: '👍 12'` à `progress` 0,5 : aucun `fillText` avec `NaN`, autant de cellules que de caractères.
   - Voir aussi C10 (nombres qui n'ont pas la même longueur).
 
-- [ ] **A10 · Texte cinétique « dispersion » : toutes les lettres viennent du même coin** `bug` `mesuré` `S`
+- [x] **A10 · Texte cinétique « dispersion » : toutes les lettres viennent du même coin** `bug` `mesuré` `S`
   - **Où** : `plugins/kinetic.js:19`, `Math.abs` autour d'une valeur qui devait être signée.
   - **Test à écrire** : sur 20 lettres, les décalages de départ occupent les quatre quadrants.
+  - **Fait** : correctif du patch ; test : sur 20 lettres, les décalages de départ occupent les quatre quadrants (`packs.test.ts`).
 
 - [ ] **A11 · Un « corner pin » animé qui passe à plat fait échouer toute l'image** `bug` `mesuré` `S`
   - **Où** : `packages/core/src/perspective.ts:87` lève une erreur, appelée par `warpQuad` (`packages/render/src/gpu.ts:220`).
@@ -282,9 +285,10 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **Où** : `apps/editor/src/figures.ts:41` (`ensurePointer`) : le pointeur est créé mais jamais mis dans l'ordre des calques, donc le document est refusé.
   - **Test à écrire** : `apps/editor/test/figures.test.ts`, chaque figure dans un projet vide donne un document que `validate` accepte.
 
-- [ ] **A13 · L'anneau (donut) échoue quand il est très petit** `bug` `mesuré` `S`
+- [x] **A13 · L'anneau (donut) échoue quand il est très petit** `bug` `mesuré` `S`
   - **Où** : `plugins/charts.js` (`donutNode`), rayon négatif passé à `arc`.
   - **À compléter** : même garde dans les autres graphiques, la jauge et l'anneau de `plugins/interface.js`.
+  - **Fait** : correctif du patch ; test sur **tous** les nœuds de tous les packs dessinés à une taille nulle, presque nulle et négative (le cas du fuzz) avec un contexte qui refuse un rayon négatif ou un nombre non fini : seul l'anneau échouait, la jauge et l'anneau de `interface.js` et les autres graphiques passent déjà (`packs.test.ts`).
 
 - [ ] **A14 · Une pile d'effets est refusée sur un calque qui a déjà des effets ; les presets d'impression sont toujours refusés** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/ui/LeftPanel.tsx:87` (`applyStack`) : tout le tableau est ajouté comme un seul effet ; et les effets de l'étape « finition » sont posés sur un calque.

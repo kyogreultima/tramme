@@ -13,9 +13,17 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - `pnpm dev:local` runs the editor and its local server with no Cloudflare account: everything stays on your machine, and transcription by Workers AI says it is not available there.
 - Audit commands for contributors (`pnpm audit:sheet`, `audit:fuzz`, `audit:rules`, `audit:tools`, `audit:list`): the whole catalogue drawn on a contact sheet, every setting tried at its ends, the editor's tools tried in the real editor.
 - Reference pictures of the whole catalogue, drawn again by the test suite: a default colour, a typeface or a margin changed by accident now fails a test that names the element.
+### Changed
+
+- A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
+
 ### Fixed
 
 - Layers from the packs (charts, chat, code, terminal, formula, matter, sketch, audiogram, map, physics, print) no longer draw in the colour of the background when their default colour comes from the project's text or accent colour, even in a project that does not define them.
+- "Bouncing balls" from the physics pack draws again, as a layer and as a preset.
+- The sketchbook boil effect works: it was never drawn, its whole-number settings did not reach it. Whole-number and list settings of the packs (seeds, counts, holds) can be keyed, used as component parameters and edited as numbers instead of raw JSON.
+- Kinetic text "scatter" brings the letters in from every side instead of a single corner.
+- A very small donut chart no longer fails the whole frame.
 
 ## [0.39.1] - 2026-12-07
 

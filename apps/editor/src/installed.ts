@@ -254,7 +254,7 @@ export function setEnabled(p: Installed, on: boolean): void {
 
 /** the blob url of each installed plugin's text, kept while its text is the same (the sandbox imports a url once) */
 const urls = new Map<string, { code: string; url: string }>();
-function urlOf(p: Installed): string {
+export function urlOf(p: Installed): string {
   const had = urls.get(p.file);
   if (had?.code === p.code) return had.url;
   if (had) URL.revokeObjectURL(had.url);

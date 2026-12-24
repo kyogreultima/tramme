@@ -1067,3 +1067,12 @@ describe("a project's file read from the sandbox", () => {
     host.dispose();
   });
 });
+
+describe('a plugin the engine refuses', () => {
+  it('fails to load in the sandbox, saying which setting has a type the engine does not know', async () => {
+    const bad: PluginModule = { meta: { name: 'odd', api: 1 }, nodes: [{ type: 'odd.dot', title: 'Dot', category: 'Shapes', props: { size: { type: 'length' as never, default: 4 } }, render: { canvas2d: () => {} } }] };
+    const { host } = pair(new Map([['blob:odd', bad]]));
+    await expect(host.ensure([{ id: 'odd', url: 'blob:odd' }])).rejects.toThrow(/node odd\.dot: setting size, type "length" unknown/);
+    host.dispose();
+  });
+});

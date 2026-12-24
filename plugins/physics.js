@@ -118,7 +118,7 @@ const bounce = {
           color: p.colors[Math.floor(r() * p.colors.length)] ?? '#FFFFFF',
         });
       }
-      return { parts, r: rngStateOf(String(seedOf(host.layerId))) };
+      return { parts };
     },
     step(state, p, dt) {
       const [w, h] = p.size, parts = state.parts.map((q) => ({ ...q }));
@@ -142,7 +142,7 @@ const bounce = {
         a.vx += (bv - av) * nx; a.vy += (bv - av) * ny;
         b.vx += (av - bv) * nx; b.vy += (av - bv) * ny;
       }
-      return { parts, r: state.r };
+      return { parts };
     },
   },
   render: {
@@ -532,7 +532,7 @@ function dropWorld(p, widths) {
   return { gravity: [0, 2600], bodies };
 }
 
-export const meta = { id: 'tramme/physics', name: 'physics', version: '1.1.0', description: 'Confetti, bouncing balls, a rope, letters that drop and bodies that pile up: five simulated nodes', api: 1 };
+export const meta = { id: 'tramme/physics', name: 'physics', version: '1.1.1', description: 'Confetti, bouncing balls, a rope, letters that drop and bodies that pile up: five simulated nodes', api: 1 };
 export const nodes = [confetti, bounce, rope, textDrop, bodiesNode];
 export const presets = [
   { name: 'phys-confetti', title: 'Confetti burst', category: 'Physics', description: '120 pieces falling with wind', layer: { type: 'phys.confetti', name: 'Confetti', props: { size: [1200, 800] } } },

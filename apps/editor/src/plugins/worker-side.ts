@@ -183,8 +183,11 @@ export function startWorkerSide({ post, importModule, sandbox: makeSandbox }: Wo
           const loaded: PluginDecl[] = [], urls: string[] = [];
           for (const { id, url } of m.plugins) {
             try {
-              modules.set(id, await importModule(url));
-              loaded.push(declare(id, modules.get(id)!));
+              const mod = await importModule(url);
+              // what the engine would refuse (a setting of an unknown type) is refused here, with where
+              schemaRegistryOf([mod]);
+              modules.set(id, mod);
+              loaded.push(declare(id, mod));
               urls.push(url);
             } catch (e) { post({ kind: 'loadFailed', id, url, message: (e as Error).message }); }
           }

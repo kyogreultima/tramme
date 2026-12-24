@@ -23,6 +23,9 @@ export type PropType =
   | 'layer'        // id of another layer of the composition (mattes, displacement)
   | 'json';        // free value, not interpolated
 
+/** every property type the engine knows, as a list (a plugin's settings are checked against it) */
+export const PROP_TYPES: readonly PropType[] = ['number', 'vec2', 'bool', 'color', 'paint', 'enum', 'string', 'text', 'ease', 'path', 'asset', 'assets', 'comp', 'layer', 'json'];
+
 export interface PropDef {
   type: PropType;
   default: unknown;
@@ -445,18 +448,35 @@ export class Registry {
     for (const [k, p] of this.presets) r.presets.set(k, p);
     return r;
   }
+  /**
+   * property types plugins write that the engine names otherwise: a whole number is a number of step 1, a list free JSON
+   * (plugins published before the engine refused them); any other type unknown refuses the plugin, saying where
+   */
+  private static known(schema: PropSchema, where: string): PropSchema {
+    const alias = (d: PropDef): PropDef => ((d.type as string) === 'integer' ? { ...d, type: 'number', step: d.step ?? 1 } : (d.type as string) === 'array' ? { ...d, type: 'json' } : d);
+    for (const [k, d] of Object.entries(schema ?? {})) {
+      const type = alias(d)?.type;
+      if (!PROP_TYPES.includes(type)) throw new Error(`${where}: setting ${k}, type ${JSON.stringify(d?.type)} unknown (known: ${PROP_TYPES.join(', ')})`);
+    }
+    return Object.values(schema).some((d) => alias(d) !== d) ? Object.fromEntries(Object.entries(schema).map(([k, d]) => [k, alias(d)])) : schema;
+  }
   /** register what a plugin module exports (`nodes`, `effects`, `modifiers`, `tools`, `prompts`, `checks`, `kits`, `presets`); a plugin may replace its own earlier version */
   use(mod: PluginModule, from: string): this {
     const api = mod.meta?.api ?? 1;
     if (typeof api !== 'number' || api > PLUGIN_API) throw new Error(`plugin ${from}${mod.meta?.name ? ` (${mod.meta.name})` : ''} needs the plugin API ${api}; this Tramme has ${PLUGIN_API}: update Tramme`);
     for (const n of mod.nodes || []) {
       if (!n || typeof n.type !== 'string' || !n.props || !n.render) throw new Error(`plugin ${from}: malformed node`);
-      this.nodes.set(n.type, n);
+      const props = Registry.known(n.props, `plugin ${from}, node ${n.type}`);
+      this.nodes.set(n.type, props === n.props ? n : { ...n, props });
     }
-    for (const e of mod.effects || []) this.effects.set(e.type, e);
+    for (const e of mod.effects || []) {
+      const props = Registry.known(e.props ?? {}, `plugin ${from}, effect ${e.type}`);
+      this.effects.set(e.type, props === e.props ? e : { ...e, props });
+    }
     for (const m of mod.modifiers || []) {
       if (!m || typeof m.apply !== 'function') throw new Error(`plugin ${from}: malformed modifier`);
-      this.modifiers.set(m.type, m);
+      const params = Registry.known(m.params ?? {}, `plugin ${from}, modifier ${m.type}`);
+      this.modifiers.set(m.type, params === m.params ? m : { ...m, params });
     }
     for (const t of mod.tools || []) {
       if (!t || typeof t.name !== 'string' || !TOOL_NAME.test(t.name) || typeof t.run !== 'function' || typeof t.description !== 'string') throw new Error(`plugin ${from}: malformed tool${t && typeof t.name === 'string' ? ` "${t.name}"` : ''}`);

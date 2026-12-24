@@ -144,9 +144,9 @@ const boil = {
   ai: { when: 'a film in the sketchbook look: on the layers that draw (shapes, strokes, annotations), so the lines tremble like pencil; a little goes a long way', avoid: 'on text or on footage (it reads as a bad projector), an amount over 3 px, and on more than the hero layers of a scene' },
   props: {
     amount: { type: 'number', default: 1.5, min: 0, max: 6, step: 0.1, unit: 'px', label: 'Amount' },
-    every: { type: 'integer', default: 2, min: 1, max: 6, label: 'Every', description: 'the redraw holds for this many frames, then moves' },
+    every: { type: 'number', default: 2, step: 1, min: 1, max: 6, label: 'Every', description: 'the redraw holds for this many frames, then moves' },
     fps: { type: 'number', default: 30, min: 1, label: 'Frame rate', description: 'the composition\'s, to hold the boil to whole frames' },
-    seed: { type: 'integer', default: 0, min: 0, label: 'Seed' },
+    seed: { type: 'number', default: 0, step: 1, min: 0, label: 'Seed' },
   },
   gl: {
     code: `
@@ -157,8 +157,8 @@ const boil = {
         return mix(mix(bhash(i), bhash(i + vec2(1.0, 0.0)), u.x), mix(bhash(i + vec2(0.0, 1.0)), bhash(i + vec2(1.0, 1.0)), u.x), u.y);
       }
       vec4 effect(vec2 uv) {
-        float hold = u_every / max(1.0, u_fps);
-        float tick = floor(uTime / max(0.001, hold));
+        // the frame's own number, rounded: a time that falls a hair before a frame keeps its hold
+        float tick = floor((floor(uTime * max(1.0, u_fps) + 0.5) + 0.001) / max(1.0, floor(u_every + 0.5)));
         vec2 amp = u_amount * uScale / uRes;
         vec2 off = vec2(bnoise(vec2(tick * 3.71, u_seed + 1.0)), bnoise(vec2(u_seed + 9.13, tick * 3.71))) - 0.5;
         return texture(uImage, clamp(uv + off * 2.0 * amp, vec2(0.0), vec2(1.0)));
@@ -172,7 +172,7 @@ const twos = {
   type: 'twos', title: 'Twos', description: 'any value held for n frames, a small seeded jitter at each change: stop motion and cut-out paper',
   ai: { when: 'a stop-motion or paper feel: on the positions of a cut-out, on a bounce, on anything that should move the way hand-drawn animation moves', avoid: 'on type (it shivers instead of settling), on slow drifts (the holds read as stalls), over n of 3' },
   params: {
-    n: { type: 'integer', default: 2, min: 1, max: 6, label: 'Hold' },
+    n: { type: 'number', default: 2, step: 1, min: 1, max: 6, label: 'Hold' },
     jitter: { type: 'number', default: 0.6, min: 0, max: 8, step: 0.1, unit: 'px', label: 'Jitter' },
   },
   apply(value, p, ctx) {
@@ -221,7 +221,7 @@ const sketchShape = {
     fill: { type: 'enum', default: 'none', options: ['none', 'hachure'], label: 'Fill', animatable: false },
     angle: { type: 'number', default: -41, min: -180, max: 180, unit: '°', label: 'Hachure angle' },
     gap: { type: 'number', default: 8, min: 2, unit: 'px', label: 'Hachure gap' },
-    seed: { type: 'integer', default: 1, min: 0, label: 'Seed', description: 'another seed, another hand' },
+    seed: { type: 'number', default: 1, step: 1, min: 0, label: 'Seed', description: 'another seed, another hand' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'the marks draw themselves on' },
     stroke: { type: 'paint', default: '@text', label: 'Stroke' },
     strokeWidth: { type: 'number', default: 4, min: 0.5, unit: 'px', label: 'Stroke width' },
@@ -370,7 +370,7 @@ const annotate = {
 
 // ── the module ───────────────────────────────────────────────
 
-export const meta = { id: 'tramme/handmade', name: 'handmade', version: '1.0.0', description: 'Made by hand: strokes that boil, motion on twos, rough sketches and annotations drawn around what matters', api: 1 };
+export const meta = { id: 'tramme/handmade', name: 'handmade', version: '1.0.1', description: 'Made by hand: strokes that boil, motion on twos, rough sketches and annotations drawn around what matters', api: 1 };
 export const effects = [boil];
 export const modifiers = [twos];
 export const nodes = [sketchShape];

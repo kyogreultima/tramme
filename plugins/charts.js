@@ -229,7 +229,7 @@ const donutNode = {
       const u = Math.min(w, h);
       const t = host.t - (host.layerIn ?? 0);
       const arcs = donutArcs(data.map((d) => d.value));
-      const r = Math.min(w, h) / 2 - u * 0.06, thickness = r * p.thickness;
+      const r = Math.max(0, Math.min(w, h) / 2 - u * 0.06), thickness = r * Math.max(0, Math.min(2, p.thickness));
       const stagger = 0.18;
       ctx.lineCap = 'butt';
       data.forEach((d, i) => {
@@ -483,7 +483,7 @@ const raceNode = {
   props: {
     table: { type: 'json', default: [{ period: '2000', values: { Alpha: 30, Beta: 24, Gamma: 18 } }, { period: '2001', values: { Alpha: 34, Beta: 31, Gamma: 22, Delta: 12 } }, { period: '2002', values: { Alpha: 39, Beta: 38, Gamma: 27, Delta: 20 } }], label: 'Table', animatable: false, description: '[{ period, values: { name: value } }, …] — the chart tool builds it from a CSV' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: '0: the first period; key it to run the race' },
-    entries: { type: 'integer', default: 10, min: 3, max: 20, label: 'Entries', description: 'how many race at once (12 at most in 9:16)' },
+    entries: { type: 'number', default: 10, step: 1, min: 3, max: 20, label: 'Entries', description: 'how many race at once (12 at most in 9:16)' },
     fill: { type: 'paint', default: '#2EC4B6', label: 'Bars' },
     ink: { type: 'paint', default: '@text', label: 'Text colour' },
     size: { type: 'vec2', default: [900, 560], label: 'Size', unit: 'px' },
@@ -501,7 +501,7 @@ const raceNode = {
       const ranks = ranksOver(table);
       const names = [...new Set(table.flatMap(({ values }) => Object.keys(values ?? {})))];
       const best = new Map(names.map((n) => [n, Math.max(0, ...table.map(({ values }) => Number(values?.[n]) || 0))]));
-      const shown = names.sort((a, b) => (best.get(b) ?? 0) - (best.get(a) ?? 0)).slice(0, Math.max(3, p.entries ?? 10));
+      const shown = names.sort((a, b) => (best.get(b) ?? 0) - (best.get(a) ?? 0)).slice(0, Math.max(3, Math.round(p.entries ?? 10)));
       const max = niceMax(Math.max(1, ...table.flatMap(({ values }) => Object.values(values ?? {}).map(Number))));
       const fu = Math.min(1, Math.max(0, p.progress)) * (table.length - 1);
       const k = Math.min(table.length - 2, Math.floor(fu)), blend = table.length < 2 ? 0 : fu - k;
@@ -853,7 +853,7 @@ const priceNode = {
   },
 };
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.2.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.2.1', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
 export const nodes = [barNode, lineNode, donutNode, raceNode, scatterNode, functionNode, candlesNode, priceNode];
 export const tools = [chartTool];
 export const checks = [chartCheck];

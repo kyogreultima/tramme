@@ -238,7 +238,7 @@ const mapView = {
     centerX: { type: 'number', default: 0, min: -180, max: 180, unit: '°', label: 'Centre lon' },
     centerY: { type: 'number', default: 20, min: -90, max: 90, unit: '°', label: 'Centre lat' },
     zoom: { type: 'number', default: 1, min: 0.5, max: 64, step: 0.01, unit: 'x', label: 'Zoom', description: '1: the whole world fits the frame' },
-    highlight: { type: 'array', default: [], items: { type: 'string' }, label: 'Highlight', animatable: false, description: 'the countries filled in the accent' },
+    highlight: { type: 'json', default: [], label: 'Highlight', animatable: false, description: 'the countries filled in the accent' },
     pins: { type: 'json', default: [], label: 'Pins', animatable: false, description: '[{ name, lon, lat }]' },
     routes: { type: 'json', default: [], label: 'Routes', animatable: false, description: '[{ from: [lon, lat], to: [lon, lat] }], drawn on with the progress' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'the routes draw themselves on, one after the other' },
@@ -502,7 +502,7 @@ const mapLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/maps', name: 'maps', version: '1.0.0', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
+export const meta = { id: 'tramme/maps', name: 'maps', version: '1.0.1', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
 export const nodes = [mapView];
 export const tools = [map];
 export const checks = [mapLegibility];

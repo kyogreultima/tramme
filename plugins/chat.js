@@ -257,7 +257,7 @@ const chatNotice = {
   description: 'notifications that drop in and stack: a sender, a line, a time — the cold open of a story',
   ai: { when: 'a story that opens on what the phone says: two or three notifications, the hook among them, dropping in one after the other', avoid: 'a real app\'s look or name, more than three, a notification on screen for less than its reading time' },
   props: {
-    items: { type: 'array', default: [{ who: 'Zoé', text: 'tu as vu ?' }], label: 'Notifications', description: 'a list of { who, text }', items: { type: 'object' } },
+    items: { type: 'json', default: [{ who: 'Zoé', text: 'tu as vu ?' }], label: 'Notifications', description: 'a list of { who, text }' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: '1: all shown; key it to drop them in' },
     size: { type: 'number', default: 30, min: 10, unit: 'px', label: 'Type size' },
     ink: { type: 'paint', default: '@text', label: 'Text' },
@@ -400,7 +400,7 @@ const chatReading = {
   },
 };
 
-export const meta = { id: 'tramme/chat', name: 'chat', version: '1.0.0', description: 'Conversations for short videos: a script timed by reading, bubbles entering, typing indicators, the thread scrolling; notifications for the cold open', api: 1 };
+export const meta = { id: 'tramme/chat', name: 'chat', version: '1.0.1', description: 'Conversations for short videos: a script timed by reading, bubbles entering, typing indicators, the thread scrolling; notifications for the cold open', api: 1 };
 export const nodes = [chatThread, chatNotice];
 export const tools = [chat];
 export const checks = [chatReading];

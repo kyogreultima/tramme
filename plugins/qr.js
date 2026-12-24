@@ -366,7 +366,7 @@ const qrNode = {
     level: { type: 'enum', default: 'M', options: ['L', 'M', 'Q', 'H'], label: 'Correction', animatable: false, description: 'L 7 %, M 15 %, Q 25 %, H 30 %: H is used whenever a picture sits in the middle' },
     style: { type: 'enum', default: 'square', options: ['square', 'rounded', 'dots'], label: 'Style', animatable: false },
     size: { type: 'number', default: 520, min: 40, unit: 'px', label: 'Size', description: 'the whole code, its quiet zone included' },
-    quiet: { type: 'integer', default: 4, min: 0, max: 10, label: 'Quiet zone', animatable: false, description: 'the light modules around the code: four or more for a phone to find it' },
+    quiet: { type: 'number', default: 4, step: 1, min: 0, max: 10, label: 'Quiet zone', animatable: false, description: 'the light modules around the code: four or more for a phone to find it' },
     picture: { type: 'asset', assetType: 'image', default: null, nullable: true, label: 'Picture', animatable: false, description: 'a logo in the centre, on a plate of its own; the code goes to level H to stand it' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: '1: the whole code; key it to reveal the modules' },
     reveal: { type: 'enum', default: 'scan', options: ['scan', 'random', 'none'], label: 'Reveal', animatable: false, description: 'how the modules appear with the progress: a sweep, a seeded scatter, or all at once' },
@@ -485,7 +485,7 @@ const qrScannable = {
   },
 };
 
-export const meta = { id: 'tramme/qr', name: 'qr', version: '1.0.0', description: 'QR codes written in the pack\'s own code: versions 1 to 20, four levels, the mask by its penalty, square, rounded or dotted modules, a logo in the middle', api: 1 };
+export const meta = { id: 'tramme/qr', name: 'qr', version: '1.0.1', description: 'QR codes written in the pack\'s own code: versions 1 to 20, four levels, the mask by its penalty, square, rounded or dotted modules, a logo in the middle', api: 1 };
 export const nodes = [qrNode];
 export const checks = [qrScannable];
 export const messages = {

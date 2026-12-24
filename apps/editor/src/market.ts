@@ -7,7 +7,7 @@
 import { signal } from '@preact/signals';
 import type { PluginManifest } from '@tramme/project';
 import { t } from './i18n/index.ts';
-import { installed, setEnabled, type Installed } from './installed.ts';
+import { installed, setEnabled, urlOf, type Installed } from './installed.ts';
 import { toast } from './state.ts';
 import { queryWords } from './words.ts';
 
@@ -59,6 +59,12 @@ export function newer(a: string, b: string): boolean {
 
 /** an installed plugin published in the marketplace, as its author: its package made from what is installed */
 export async function publishPlugin(p: Installed): Promise<{ state: 'listed' | 'pending' }> {
+  // loaded once in a sandbox of its own first: a plugin the engine refuses (a setting of an unknown type…) is not sent
+  const { browserHost } = await import('./plugins/index.ts');
+  const host = browserHost('');
+  try { await host.ensure([{ id: `publish:${p.file}`, url: urlOf(p) }]); }
+  catch (e) { throw new Error(t('market.publishFailed', { error: (e as Error).message })); }
+  finally { host.dispose(); }
   const { writePluginPackage } = await import('@tramme/project');
   const r = await fetch('/api/market/publish', { method: 'POST', body: writePluginPackage({ module: p.code, files: p.files }) as BodyInit });
   if (!r.ok) {

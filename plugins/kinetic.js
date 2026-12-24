@@ -17,7 +17,7 @@ export function charState(mode, q, i, t) {
       return { a: Math.min(1, q * 2), dx: 0, dy: dy * 0.055, rot: 0, rel: true };
     }
     case 'scatter': {
-      const h1 = Math.abs(hash2(i * 7 + 1) - 0.5) * 2, h2 = Math.abs(hash2(i * 13 + 5) - 0.5) * 2;
+      const h1 = (hash2(i * 7 + 1) - 0.5) * 2, h2 = (hash2(i * 13 + 5) - 0.5) * 2;
       const k = 1 - e;
       return { a: Math.min(1, q * 2.5), dx: h1 * 0.9 * k, dy: h2 * 0.6 * k, rot: (hash2(i * 29 + 3) - 0.5) * 100 * k };
     }
@@ -150,7 +150,7 @@ const node = {
     stagger: { type: 'number', default: 0.045, min: 0, step: 0.005, unit: 's', label: 'Per letter', animatable: false, description: 'the delay between two characters' },
     duration: { type: 'number', default: 0.4, min: 0.05, step: 0.05, unit: 's', label: 'Per-letter move', animatable: false },
     font: { type: 'asset', assetType: 'font', default: null, nullable: true, label: 'Font', animatable: false },
-    seed: { type: 'integer', default: 1, min: 0, label: 'Seed', animatable: false, description: 'scramble: another seed, other characters on the way' },
+    seed: { type: 'number', default: 1, step: 1, min: 0, label: 'Seed', animatable: false, description: 'scramble: another seed, other characters on the way' },
     plate: { type: 'paint', default: '#15181D', label: 'Flaps', description: 'flap: the colour of the flaps' },
   },
   bounds(p) {
@@ -228,7 +228,7 @@ const node = {
   },
 };
 
-export const meta = { id: 'tramme/kinetic', name: 'kinetic', version: '1.1.0', description: 'Text that moves letter by letter: typewriter, wave, scatter, drop, mask, scramble, a split-flap board', api: 1 };
+export const meta = { id: 'tramme/kinetic', name: 'kinetic', version: '1.1.1', description: 'Text that moves letter by letter: typewriter, wave, scatter, drop, mask, scramble, a split-flap board', api: 1 };
 export const nodes = [node];
 export const presets = [
   { name: 'kinetic-scatter', title: 'Kinetic text · scatter', category: 'Text', description: 'a line gathering from a scatter', layer: { type: 'text.kinetic', name: 'Kinetic text', props: { text: 'Make it move', mode: 'scatter' } } },

@@ -58,7 +58,7 @@ const wave = {
   props: {
     analysis: { type: 'asset', assetType: 'json', default: null, nullable: true, label: 'Analysis', animatable: false, description: 'the analysis of the sound (the beats tool writes it, bands included)' },
     style: { type: 'enum', default: 'mirror', options: ['bars', 'mirror', 'line', 'ring'], label: 'Style', animatable: false },
-    count: { type: 'integer', default: 48, min: 8, max: 96, label: 'Bars', animatable: false },
+    count: { type: 'number', default: 48, step: 1, min: 8, max: 96, label: 'Bars', animatable: false },
     fill: { type: 'paint', default: '@accent', label: 'Wave' },
     ink: { type: 'paint', default: '@text', label: 'Playhead' },
     from: { type: 'number', default: 0, min: 0, step: 0.01, unit: 's', label: 'From', animatable: false, description: 'the extract\'s start in the sound' },
@@ -76,7 +76,7 @@ const wave = {
       const bands = analysis?.bands, rate = analysis?.bandsRate ?? (analysis?.rate ?? 50) / 4;
       const duration = analysis?.duration ?? 1;
       const u = Math.min(w, h);
-      const n = p.count ?? 48;
+      const n = Math.round(p.count ?? 48);
       const bars = bands ? meterAt(bands, rate, soundTime(p, duration), n) : new Array(n).fill(0);
       const progress = Math.min(1, Math.max(0, p.progress ?? 1));
       ctx.fillStyle = p.fill;
@@ -233,7 +233,7 @@ const audiogram = {
   },
 };
 
-export const meta = { id: 'tramme/audiogram', name: 'audiogram', version: '1.0.0', description: 'Audiograms: the wave of a sound moving with the voice, a cover, a name, the words said, a progress bar — a clip for the feeds', api: 1 };
+export const meta = { id: 'tramme/audiogram', name: 'audiogram', version: '1.0.1', description: 'Audiograms: the wave of a sound moving with the voice, a cover, a name, the words said, a progress bar — a clip for the feeds', api: 1 };
 export const nodes = [wave];
 export const tools = [audiogram];
 export const messages = {

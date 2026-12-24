@@ -12,7 +12,7 @@ const loop = {
     kind: { type: 'enum', default: 'ribbons', options: ['orbit', 'ribbons', 'grid'], label: 'Pattern', animatable: false },
     size: { type: 'vec2', default: [1920, 1080], label: 'Size', unit: 'px' },
     period: { type: 'number', default: 6, min: 0.1, max: 120, label: 'Period', unit: 's', animatable: false },
-    count: { type: 'integer', default: 8, min: 2, max: 32, label: 'Count', animatable: false },
+    count: { type: 'number', default: 8, step: 1, min: 2, max: 32, label: 'Count', animatable: false },
     background: { type: 'color', default: '#101923', label: 'Background' },
     color: { type: 'color', default: '#24394B', label: 'Pattern color' },
     accent: { type: 'color', default: '#F19A67', label: 'Accent' },
@@ -82,7 +82,7 @@ const addLoop = {
   },
 };
 
-export const meta = { id: 'tramme/motion-loops', name: 'motion-loops', version: '1.0.0', api: 1, description: 'Editable periodic motion: orbit, ribbons and travelling grids' };
+export const meta = { id: 'tramme/motion-loops', name: 'motion-loops', version: '1.0.1', api: 1, description: 'Editable periodic motion: orbit, ribbons and travelling grids' };
 export const nodes = [loop];
 export const tools = [addLoop];
 export const messages = { fr: {
