@@ -2,7 +2,8 @@
 // already tuned. Effect stacks, below, apply several effects at once to the
 // selected layers. Plugins add theirs (`presets` export) the same way.
 
-import type { PresetType } from '@tramme/core';
+import { pointer, type Op, type PresetType, type Registry, type TrammeDoc } from '@tramme/core';
+import { freshId } from './model.ts';
 import { m } from './i18n/index.ts';
 
 export const EDITOR_PRESETS: PresetType[] = [
@@ -87,3 +88,29 @@ export const EDITOR_PRESETS: PresetType[] = [
       [{ type: 'fx.grade', props: { saturation: -1, contrast: 0.25, clarity: 0.15 } }]],
   ] as [string, string, string, { type: string; props: Record<string, unknown> }[]][]).map(([name, title, description, effects]): PresetType => ({ name, title, description, category: m('panel.colourLooks'), effects })),
 ];
+
+/**
+ * An effect-stack preset as operations: its layer effects pushed onto each selected layer, one
+ * operation per effect after those it already has; its finishing effects (grain, vignette, the
+ * print looks) onto the composition, since they treat the whole frame, whatever is selected.
+ * 'needs-selection' when it has layer effects and nothing is selected.
+ */
+export function stackOps(doc: TrammeDoc, compId: string, selection: readonly string[], reg: Registry, p: PresetType): { ops: Op[]; onLayers: number; onFrame: number } | 'needs-selection' {
+  const c = doc.compositions[compId];
+  const finishing = (type: string) => reg.hasEffect(type) && reg.effect(type).stage === 'finish';
+  const onLayer = (p.effects ?? []).filter((e) => !finishing(e.type)), onFrame = (p.effects ?? []).filter((e) => finishing(e.type));
+  const sel = selection.filter((id) => c.layers[id]);
+  if (onLayer.length && !sel.length) return 'needs-selection';
+  const push = (at: string, had: readonly { id: string }[], list: NonNullable<PresetType['effects']>): Op[] => {
+    const taken: Record<string, 1> = Object.fromEntries(had.map((x) => [x.id, 1 as const]));
+    const stack = list.map((e, i) => {
+      const id = freshId(taken, `${e.type.split('.').pop()}-${i + 1}`);
+      taken[id] = 1;
+      return { id, type: e.type, ...(e.props ? { props: structuredClone(e.props) } : {}) };
+    });
+    if (!stack.length) return [];
+    return had.length ? stack.map((value) => ({ op: 'add' as const, path: `${at}/effects/-`, value })) : [{ op: 'add' as const, path: `${at}/effects`, value: stack }];
+  };
+  const ops = [...sel.flatMap((id) => push(pointer('compositions', compId, 'layers', id), c.layers[id].effects ?? [], onLayer)), ...push(pointer('compositions', compId), c.effects ?? [], onFrame)];
+  return { ops, onLayers: onLayer.length ? sel.length : 0, onFrame: onFrame.length };
+}

@@ -18,7 +18,7 @@ import { contentHash } from './hash.ts';
 import { BRIEF_PATH } from './brief.ts';
 import { applyKit, briefOfKit, FONT_FILE, KIT_PATH, namesOf, readKit, relink, type Kit } from './kit.ts';
 import { kindOf, SOURCES_DIR } from './sources.ts';
-import { freshId, slug } from './model.ts';
+import { freshId, mediaLayer, slug } from './model.ts';
 import { t } from './i18n/index.ts';
 
 export class ImportError extends Error {
@@ -226,7 +226,7 @@ export async function importVideo(file: File, progress?: Progress, opts: { promp
     const asset = safeName(name).replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'video';
     doc.assets[asset] = { type: 'video', src: path, name, hash: await contentHash(file) };
     const c = doc.compositions[doc.root];
-    c.layers.video = { type: 'video', name, in: 0, out: duration, transform: { position: [width / 2, height / 2] }, props: { video: asset, size: [width, height], fit: 'cover' } } as never;
+    c.layers.video = mediaLayer(c, 'video', asset, { name, in: 0, out: duration });
     c.order = ['video'];
     const issues = validate(doc, builtinRegistry());
     if (issues.length) throw new ImportError(t('importer.invalidVideoProject'), issues);

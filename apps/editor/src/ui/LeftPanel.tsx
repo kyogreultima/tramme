@@ -3,9 +3,9 @@
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { addLayer, applyOps, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type TokenType } from '@tramme/core';
+import { addLayer, applyOps, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
-import { fitCompOps, flatTree, freshId, layerName, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
+import { fitCompOps, flatTree, freshId, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
 import { ColorField, longPress, menuMatches, openMenu, phoneLayout, Seg, Swatch, useFit, TextInput, resolveColor, type MenuEntry, type MenuItem } from './controls.tsx';
 import { Icon, kindColor, kindIcon } from './icons.tsx';
 import { ASSET_MIME, chosenAsset, COMP_MIME, sourceOpen } from './timeline/assets-drag.ts';
@@ -20,6 +20,7 @@ import { mediaDuration } from '../perception.ts';
 import { manifestOf } from '@tramme/project';
 import { copiesIn } from '../installed.ts';
 import { packBySrc, packIdOf, packUpdates, shippedPacks, type PackEntry, type PackUpdate } from '../packs.ts';
+import { stackOps } from '../presets.ts';
 import { api } from '../api.ts';
 import { fromLottie } from '@tramme/interop';
 import { mediaOf, TranscribeButton, transcribeItem } from './Transcribe.tsx';
@@ -36,45 +37,7 @@ import { runCommand } from '../ai/conversation.ts';
 const tab = signal<'layers' | 'assets' | 'tokens'>('layers');
 
 // ── new layers ───────────────────────────────────────────────
-function firstToken(doc: TrammeDoc, type: TokenType) {
-  const e = Object.entries(doc.tokens).find(([, t]) => t.type === type);
-  return e ? `@${e[0]}` : null;
-}
-function firstAsset(doc: TrammeDoc, type: string) {
-  return Object.entries(doc.assets).find(([, a]) => a.type === type)?.[0] ?? null;
-}
-
-/** a new layer of a node type, centred, with sensible defaults */
-export function newLayer(doc: TrammeDoc, compId: string, node: NodeType, extra: Partial<Layer> = {}): Layer {
-  const c = doc.compositions[compId];
-  const center: [number, number] = [c.width / 2, c.height / 2];
-  const u = Math.min(c.width, c.height);
-  const color = firstToken(doc, 'color') ?? '#2EC4B6';
-  const props: Record<string, unknown> = {};
-  switch (node.type) {
-    case 'shape.rect': Object.assign(props, { size: [Math.round(u * 0.4), Math.round(u * 0.4)], fill: color }); break;
-    case 'shape.ellipse': Object.assign(props, { size: [Math.round(u * 0.4), Math.round(u * 0.4)], fill: color }); break;
-    case 'shape.path': Object.assign(props, { fill: color }); break;
-    case 'text': case 'text.counter': {
-      const font = firstAsset(doc, 'font');
-      Object.assign(props, { size: Math.round(u * 0.09), weight: 700, align: 'center', color: '#FFFFFF', ...(font ? { font } : {}) });
-      if (node.type === 'text') props.text = t('panel.text');
-      break;
-    }
-    case 'image': { const img = firstAsset(doc, 'image'); Object.assign(props, { size: [Math.round(u * 0.6), Math.round(u * 0.6)], fit: 'contain', ...(img ? { image: img } : {}) }); break; }
-    case 'audio': { const a = firstAsset(doc, 'audio'); if (a) props.audio = a; break; }
-    case 'video': { const v = firstAsset(doc, 'video'); Object.assign(props, { size: [c.width, c.height], fit: 'cover', ...(v ? { video: v } : {}) }); break; }
-    case 'model.3d': { const m3 = firstAsset(doc, 'model'); Object.assign(props, { height: Math.round(u * 0.6), ...(m3 ? { source: m3 } : {}) }); break; }
-  }
-  const positioned = node.type !== 'group' && node.type !== 'code' && node.type !== 'audio';
-  return {
-    type: node.type, name: t(node.title),
-    ...(positioned ? { transform: { position: center } } : {}),
-    ...(node.container ? { children: [] } : {}),
-    ...(Object.keys(props).length ? { props } : {}),
-    ...extra,
-  };
-}
+// newLayer and mediaLayer live in model.ts (tested without the interface)
 
 /** a preset as a layer of the open composition: centred when it has no position */
 function presetLayer(p: PresetType): Layer {
@@ -85,17 +48,12 @@ function presetLayer(p: PresetType): Layer {
 
 /** an effect-stack preset: its effects pushed onto every selected layer at once */
 function applyStack(p: PresetType) {
-  const doc = S.doc.peek(), compId = S.compId.peek(), c = doc.compositions[compId];
-  const sel = S.selection.peek().filter((id) => c.layers[id]);
-  if (!sel.length) { toast(t('panel.stackNeedsSelection')); return; }
-  const ops = sel.flatMap((id) => {
-    const effects = c.layers[id].effects ?? [];
-    const stack = p.effects!.map((e, i) => ({ id: freshId(Object.fromEntries(effects.map((x) => [x.id, 1])), `${e.type.split('.').pop()}-${i + 1}`), type: e.type, ...(e.props ? { props: structuredClone(e.props) } : {}) }));
-    return effects.length
-      ? [{ op: 'add' as const, path: `${pointer('compositions', compId, 'layers', id)}/effects/-`, value: stack }]
-      : [{ op: 'add' as const, path: `${pointer('compositions', compId, 'layers', id)}/effects`, value: stack }];
-  });
-  commit(t('panel.stackApplied', { name: tr(p.title ?? p.name) }), ops);
+  const out = stackOps(S.doc.peek(), S.compId.peek(), S.selection.peek(), S.registry.peek(), p);
+  if (out === 'needs-selection') { toast(t('panel.stackNeedsSelection')); return; }
+  const name = tr(p.title ?? p.name);
+  commit(out.onLayers ? t('panel.stackApplied', { name }) : t('panel.stackOnFrame', { name }), out.ops);
+  // a finishing effect is found again on the composition, not on a layer: said where
+  if (out.onLayers && out.onFrame) toast(t('panel.stackFinishOnFrame', { name }));
 }
 
 /** add a layer above the selection (same parent), or at the top of the root; extra: what changes with it, in the same undo step */
@@ -131,17 +89,16 @@ export async function assetLayer(id: string, a: Asset): Promise<{ layer: Layer; 
   const project = fileProject(), doc = S.doc.peek(), compId = S.compId.peek(), reg = S.registry.peek();
   // a sub-clip plays its media from the start of its range, as long as the range: nothing to read in the file
   if (a.of !== undefined && a.range && (a.type === 'video' || a.type === 'audio')) {
-    const l = newLayer(doc, compId, reg.node(a.type), { name: a.name || id });
-    const layer = clipFromRange({ ...l, props: { ...l.props, [a.type]: a.of } }, a.range[0], a.range[1]);
+    const l = a.type === 'video' ? mediaLayer(doc.compositions[compId], 'video', a.of, { name: a.name || id }) : newLayer(doc, compId, reg.node('audio'), { name: a.name || id, props: { audio: a.of } });
+    const layer = clipFromRange(l, a.range[0], a.range[1]);
     return { layer, ops: fitCompOps(doc, compId, layer.out!) };
   }
-  if (a.type === 'image') return { layer: newLayer(doc, compId, reg.node('image'), { name: a.name || id, props: { image: id, size: [600, 600], fit: 'contain' } }), ops: [] };
+  if (a.type === 'image') return { layer: mediaLayer(doc.compositions[compId], 'image', id, { name: a.name || id }), ops: [] };
   if (a.type === 'audio') return { layer: newLayer(doc, compId, reg.node('audio'), { name: a.name || id, props: { audio: id } }), ops: [] };
   if (a.type === 'video') {
     const length = await mediaDuration(projectAssetUrl(a.src, project.docUrl));
     if (!sameFileProject(project) || S.compId.peek() !== compId) return null;
-    const l = newLayer(doc, compId, reg.node('video'), { name: a.name || id });
-    return wholeFile(doc, compId, { ...l, props: { ...l.props, video: id } }, length);
+    return wholeFile(doc, compId, mediaLayer(doc.compositions[compId], 'video', id, { name: a.name || id }), length);
   }
   if (a.type === 'model' && reg.hasNode('model.3d')) { const l = newLayer(doc, compId, reg.node('model.3d'), { name: a.name || id }); return { layer: { ...l, props: { ...l.props, source: id } }, ops: [] }; }
   return null;

@@ -4,7 +4,7 @@
 // differ.
 
 import { pointer, type Op, type ToolContext } from '@tramme/core';
-import { freshId } from './model.ts';
+import { freshId, mediaLayer } from './model.ts';
 
 export type MediaKind = 'image' | 'video';
 
@@ -65,7 +65,7 @@ export function placeMedia(ctx: ToolContext, kind: MediaKind, asset: string, nam
   const id = freshId({ ...c.layers }, asset.replace(new RegExp(`^${PREFIX[kind]}`), LAYER_PREFIX[kind]));
   const at = Math.max(0, o.at), out = Math.min(c.duration, Math.max(at, o.out));
   const ops: Op[] = [
-    { op: 'add', path: pointer('compositions', ctx.compId, 'layers', id), value: { type: kind, name, in: +at.toFixed(3), out: +out.toFixed(3), transform: { position: [c.width / 2, c.height / 2] }, props: { [kind]: asset, size: o.size ?? [c.width, c.height], fit: o.fit } } },
+    { op: 'add', path: pointer('compositions', ctx.compId, 'layers', id), value: mediaLayer(c, kind, asset, { name, in: +at.toFixed(3), out: +out.toFixed(3), size: o.size, fit: o.fit }) },
     { op: 'add', path: pointer('compositions', ctx.compId, 'order', o.background ? '0' : '-'), value: id },
   ];
   return { ops, layer: id };

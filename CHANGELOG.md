@@ -30,6 +30,9 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - "Terrain", "Keys" and "Riffle" work in a project that has no pointer yet.
 - The ticks of a list and the route of a map journey are drawn as lines, no longer filled in white.
 - Exporting a video in the browser draws the layers on the graphics card, as the preview does: a 1080p export no longer takes minutes with the page frozen.
+- A rectangle, ellipse, path or text added from the menu always shows on the background: it takes the project's accent or text colour when they read, otherwise another colour of the project or white or black, never the colour of the background.
+- An effect stack can be applied to a layer that already has effects, or twice; print looks and other finishing effects go to the whole picture and say so, with no selection needed.
+- "Insert a clip" places a picture or a video centred, at the size of the frame, like every other way of adding a picture or a video.
 
 ## [0.39.1] - 2026-12-07
 

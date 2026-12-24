@@ -85,3 +85,11 @@ describe('the editing tools of the assistant', () => {
     await expect(run('publish', { preset: 'nope' }, ctx(c))).rejects.toThrow(/unknown format/);
   });
 });
+
+describe('a clip inserted', () => {
+  it('a picture lands centred and at the size of the frame, not in its corner', async () => {
+    const c = seq(), r = await run('insert_clip', { asset: 'pic', at: 2 }, ctx(c));
+    const added = (r.ops as { op: string; path: string; value: { type?: string } }[]).find((o) => o.op === 'add' && o.value?.type === 'image')!;
+    expect(added.value).toMatchObject({ transform: { position: [320, 180] }, props: { image: 'pic', size: [640, 360], fit: 'contain' } });
+  });
+});

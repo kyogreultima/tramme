@@ -1147,6 +1147,8 @@
     "effectStacks": "Piles d'effets",
     "stackApplied": "{name} appliqué à la sélection",
     "stackNeedsSelection": "Sélectionnez d'abord un ou plusieurs calques : une pile s'applique à eux.",
+    "stackOnFrame": "{name} appliqué à toute l'image (les effets de la composition)",
+    "stackFinishOnFrame": "Une partie de {name} traite toute l'image : elle est sur la composition, pas sur les calques",
     "addPack": "Ajouter un pack",
     "noPacks": "Aucun pack livré avec cette version",
     "packAdded": "Pack « {name} » ajouté",

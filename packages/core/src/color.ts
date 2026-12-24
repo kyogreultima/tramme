@@ -54,3 +54,16 @@ export function mixColor(a: string, b: string, t: number): string {
   const A = parseColor(a), B = parseColor(b);
   return toCss([lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t), lerp(A[3], B[3], t)]);
 }
+
+/** the relative luminance of a colour, 0 (black) to 1 (white), as WCAG reads it */
+export function luminance(css: string): number {
+  const [r, g, b] = parseColor(css);
+  const lin = (v: number) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** how far apart two colours read, 1 (the same) to 21 (black on white), as WCAG measures it: 3 for large shapes, 4.5 for text */
+export function contrastRatio(a: string, b: string): number {
+  const la = luminance(a), lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}

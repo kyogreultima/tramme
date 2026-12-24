@@ -227,12 +227,13 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **Fini quand** : ajouter chaque pack dans un projet neuf et dans `examples/anime` l'affiche lisiblement.
   - **Fait** : `resolveDefault` (patch de l'annexe 1) ; aussi pour la valeur que lit une expression posée sur la propriété (`value`), qui recevait encore le jeton brut. Tests dans `packages/core/test/evaluate.test.ts` : document avec les jetons, sans, jeton qui en désigne un autre, expression. La planche ne signale plus aucune couleur `@text`/`@accent` (voir A1).
 
-- [ ] **A3 · Un rectangle, une ellipse ou un tracé ajouté est invisible** `bug` `mesuré` `S`
+- [x] **A3 · Un rectangle, une ellipse ou un tracé ajouté est invisible** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/ui/LeftPanel.tsx:52` (`newLayer`).
   - **Constat** : la couleur prise est celle du **premier** jeton du document, qui est `background` dans un projet neuf (`packages/project/src/format.ts:233`) : la forme a la couleur du fond.
   - **Correctif** (dans le patch) : le jeton `accent` s'il existe, sinon la couleur de repli. **À compléter** : quand le document n'a pas `accent` mais d'autres couleurs, prends la première dont le contraste avec le fond de la composition dépasse 3:1. Le mesureur de contraste existe dans `plugins/a11y.js` ; mets la fonction dans `packages/core/src/color.ts` pour que les deux s'en servent. Fais de même pour le texte (`text`, sinon noir ou blanc selon le fond).
   - **Test à écrire** : pour les 4 exemples et un projet neuf, chaque type de calque du menu a une couleur qui se distingue du fond.
   - **Fini quand** : aucun calque ajouté au clic n'est de la couleur du fond, clair ou sombre.
+  - **Fait** : le patch prenait `@accent` ou la couleur de repli ; complété : `luminance` et `contrastRatio` (WCAG) dans `packages/core/src/color.ts`, et `layerColors` dans `apps/editor/src/model.ts` choisit l'accent, sinon la première couleur du projet à 3:1 du fond, sinon la couleur de repli si elle se voit, sinon blanc ou presque noir ; même règle pour le texte à 4,5:1 (`text`, sinon une autre couleur, sinon blanc ou presque noir). `newLayer` passe dans `model.ts` pour être testé sans l'interface. Test (`model.test.ts`) : chaque type de calque du menu, dans les 4 exemples, un projet neuf et un projet clair sans accent. `plugins/a11y.js` garde son propre calcul : un pack n'importe rien du moteur.
 
 - [x] **A4 · « Balles rebondissantes » échoue toujours** `bug` `mesuré` `S`
   - **Où** : `plugins/physics.js:121`, appel à `rngStateOf`, qui n'existe nulle part.
@@ -296,16 +297,18 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **À compléter** : même garde dans les autres graphiques, la jauge et l'anneau de `plugins/interface.js`.
   - **Fait** : correctif du patch ; test sur **tous** les nœuds de tous les packs dessinés à une taille nulle, presque nulle et négative (le cas du fuzz) avec un contexte qui refuse un rayon négatif ou un nombre non fini : seul l'anneau échouait, la jauge et l'anneau de `interface.js` et les autres graphiques passent déjà (`packs.test.ts`).
 
-- [ ] **A14 · Une pile d'effets est refusée sur un calque qui a déjà des effets ; les presets d'impression sont toujours refusés** `bug` `mesuré` `S`
+- [x] **A14 · Une pile d'effets est refusée sur un calque qui a déjà des effets ; les presets d'impression sont toujours refusés** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/ui/LeftPanel.tsx:87` (`applyStack`) : tout le tableau est ajouté comme un seul effet ; et les effets de l'étape « finition » sont posés sur un calque.
   - **Correctif** (dans le patch) : une opération par effet, et les effets de finition vont à la composition, sans sélection nécessaire.
   - **Test à écrire** : `apps/editor/test/presets.test.ts`, chaque pile appliquée deux fois de suite, seule puis après une autre.
   - **À compléter** : un message quand un effet de finition est ajouté (« appliqué à toute l'image »), pour qu'on sache où le retrouver.
+  - **Fait** : le patch, sorti de l'interface dans une fonction pure `stackOps` (`apps/editor/src/presets.ts`), que `applyStack` appelle ; message quand une pile ne pose que des finitions (« appliqué à toute l'image ») ou en pose en plus de ses effets de calque (« elle est sur la composition »), en anglais et en français. Tests (`presets.test.ts`) : chaque pile appliquée deux fois, seule puis après une autre, document valide, identifiants uniques ; une finition ne va jamais sur un calque ; une pile de finitions sans sélection passe, une pile d'effets de calque la demande.
 
-- [ ] **A15 · « Insérer un clip » pose la vidéo dans le coin, coupée aux trois quarts** `bug` `mesuré` `S`
+- [x] **A15 · « Insérer un clip » pose la vidéo dans le coin, coupée aux trois quarts** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/montage-tools.ts:44` (`layerOf`) : pas de position ni de taille.
   - **Correctif** (dans le patch) : centré, à la taille de la composition.
   - **À compléter** : `LeftPanel.tsx` (`newLayer`, `assetLayer`), `montage-tools.ts` (`layerOf`), `stock.ts`, `images.ts`, `videos.ts` et `shorts.ts` construisent chacun leur calque à leur façon. Mets une seule fonction `mediaLayer(doc, compId, asset)` dans `apps/editor/src/model.ts`, utilisée partout, avec un test par origine.
+  - **Fait** : le patch, puis une seule fonction `mediaLayer` dans `apps/editor/src/model.ts`, utilisée par la bibliothèque (`assetLayer`), l'insertion de clip (`montage-tools.ts`), `placeMedia` (photos et vidéos de stock, images et clips générés : `stock.ts`, `images.ts`, `videos.ts` passent par elle), l'import d'une vidéo (`importer.ts`) et les courts (`shorts.ts`). Une image de la bibliothèque prend désormais la taille du cadre (contenue) au lieu de 600 × 600. Tests : `mediaLayer`, `placeMedia` (`model.test.ts`) et l'insertion d'une image (`montage-tools.test.ts`) ; la bibliothèque et l'import passent par l'interface et l'API, couverts par la fonction commune.
 
 - [ ] **A16 · Un menu ouvert au clavier s'affiche en haut à gauche de l'écran** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/ui/controls.tsx:55` (`openMenu`).

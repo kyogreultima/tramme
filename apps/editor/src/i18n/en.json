@@ -1147,6 +1147,8 @@
     "effectStacks": "Effect stacks",
     "stackApplied": "{name} applied to the selection",
     "stackNeedsSelection": "Select one or more layers first: a stack applies to them.",
+    "stackOnFrame": "{name} applied to the whole picture (the composition's effects)",
+    "stackFinishOnFrame": "Part of {name} treats the whole picture: it is on the composition, not on the layers",
     "addPack": "Add a pack",
     "noPacks": "No packs shipped with this build",
     "packAdded": "Pack \"{name}\" added",

@@ -9,7 +9,7 @@ import { applyOps, isAudioAnalysis, isSubjects, isTranscript, pointer, remapTran
 import { qualityChecksOf } from './isolated-checks.ts';
 import { TEMPLATES } from './templates.ts';
 import { sheetOf } from './review.ts';
-import { clip, freshId, slug } from './model.ts';
+import { clip, freshId, mediaLayer, slug } from './model.ts';
 import { t } from './i18n/index.ts';
 
 const FORMATS = { vertical: [1080, 1920], square: [1080, 1080], horizontal: [1920, 1080] } as const;
@@ -348,10 +348,11 @@ async function build(ctx: ToolContext, assetId: string, plan: PlanItem[], format
     // a person small in the frame: a gentle push-in that settles over most of the short
     const zoom = subjects ? pushIn(subjects, lo, hi) : null;
     const card = brand ? 2.5 : 0;
+    const base = mediaLayer({ width: w, height: h }, 'video', assetId, { name, in: 0, out: +dur.toFixed(3) });
     const video: Layer = {
-      type: 'video', name, in: 0, out: +dur.toFixed(3),
-      transform: { position: [w / 2, h / 2], ...(zoom ? { scale: { $k: [{ t: 0, v: [1, 1], ease: [0.42, 0, 0.58, 1] }, { t: +(dur * 0.8).toFixed(3), v: [zoom, zoom] }] } } : {}) },
-      props: { video: assetId, start: +lo.toFixed(3), size: [w, h], fit: 'cover', ...(track.length ? { focus: { $k: track.map(({ t, v }) => ({ t: +(t - lo).toFixed(3), v })) } } : {}) },
+      ...base,
+      transform: { ...base.transform, ...(zoom ? { scale: { $k: [{ t: 0, v: [1, 1], ease: [0.42, 0, 0.58, 1] }, { t: +(dur * 0.8).toFixed(3), v: [zoom, zoom] }] } } : {}) },
+      props: { ...base.props, start: +lo.toFixed(3), ...(track.length ? { focus: { $k: track.map(({ t, v }) => ({ t: +(t - lo).toFixed(3), v })) } } : {}) },
     };
     const comp: Composition = { name, width: w, height: h, fps, duration: +(dur + card).toFixed(3), layers: { [vid]: video }, order: [vid] };
     ops.push({ op: 'add', path: pointer('compositions', cid), value: comp });

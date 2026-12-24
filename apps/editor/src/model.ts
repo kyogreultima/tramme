@@ -1,7 +1,7 @@
 // Pure helpers over the document for the editor: tree order, parents,
 // keyframes, time formatting, and the ops of common edits.
 
-import { animatedProps, carriedStart, getAt, keysOf, parentOf, pointer, propPath, rawProp, setKeyframe, setProp, shiftLayerOps, snap, splitLayerOps, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
+import { animatedProps, carriedStart, contrastRatio, isColor, tokenValue, type NodeType, getAt, keysOf, parentOf, pointer, propPath, rawProp, setKeyframe, setProp, shiftLayerOps, snap, splitLayerOps, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
 import { locale, t } from './i18n/index.ts';
 import { chainText } from './effect-chain.ts';
 
@@ -49,6 +49,19 @@ export function contentEnd(comp: Composition): number {
 export function fitCompOps(doc: TrammeDoc, compId: string, end: number): Op[] {
   if (!(Number.isFinite(end) && end > doc.compositions[compId].duration)) return [];
   return [{ op: 'replace', path: pointer('compositions', compId, 'duration'), value: +end.toFixed(4) }];
+}
+
+/**
+ * A layer showing a picture or a video of the project, the same from wherever it comes (the
+ * library, a clip inserted, a stock or generated picture, an imported video, a short): centred in
+ * the frame and of its size unless told, a picture contained, a video covering the frame.
+ */
+export function mediaLayer(frame: { width: number; height: number }, kind: 'image' | 'video', asset: string, o: { name?: string; in?: number; out?: number; size?: [number, number]; fit?: 'cover' | 'contain' } = {}): Layer {
+  return {
+    type: kind, ...(o.name !== undefined ? { name: o.name } : {}), ...(o.in !== undefined ? { in: o.in } : {}), ...(o.out !== undefined ? { out: o.out } : {}),
+    transform: { position: [frame.width / 2, frame.height / 2] },
+    props: { [kind]: asset, size: o.size ?? [frame.width, frame.height], fit: o.fit ?? (kind === 'image' ? 'contain' : 'cover') },
+  };
 }
 
 /** a media layer as long as its file from where it starts, and the composition lengthened to hold it; a file of unknown length leaves both as they are */
@@ -365,4 +378,73 @@ export function imagesIn(doc: TrammeDoc, folder: string): string[] {
 export function commonStem(names: string[]): string | null {
   const stems = names.map((n) => n.replace(/\.[^.]+$/, '').replace(/[-_ .]*\d+$/, '').toLowerCase());
   return stems.length > 1 && stems[0] && stems.every((s) => s === stems[0]) ? stems[0] : null;
+}
+
+// ── new layers ───────────────────────────────────────────────
+
+function firstAsset(doc: TrammeDoc, type: string) {
+  return Object.entries(doc.assets).find(([, a]) => a.type === type)?.[0] ?? null;
+}
+
+/** a colour of the document, its token resolved, or null when it reads as none */
+function colourOf(doc: TrammeDoc, v: unknown): string | null {
+  try {
+    const c = typeof v === 'string' && v.startsWith('@') ? tokenValue(doc.tokens, v) : v;
+    return typeof c === 'string' && isColor(c) ? c : null;
+  } catch { return null; }
+}
+
+/** what a composition is seen on: its background, black without one (an export without a background is transparent, played on black) */
+export function backdropOf(doc: TrammeDoc, compId: string): string {
+  return colourOf(doc, doc.compositions[compId]?.background) ?? '#000000';
+}
+
+/**
+ * The colours a new layer takes so that it shows on the composition's background: the
+ * project's accent (a fill) and text colour (type), else the first colour of the project that
+ * stands out (3:1 for a shape, 4.5:1 for type), else white or near-black, whichever reads.
+ */
+export function layerColors(doc: TrammeDoc, compId: string): { fill: string; ink: string } {
+  const back = backdropOf(doc, compId);
+  const reads = (c: string | null, ratio: number) => !!c && contrastRatio(c, back) >= ratio;
+  const plain = contrastRatio('#FFFFFF', back) >= contrastRatio('#111111', back) ? '#FFFFFF' : '#111111';
+  const tokens = Object.entries(doc.tokens).filter(([, k]) => k.type === 'color');
+  const pick = (first: string, ratio: number, fallback: string) => {
+    if (doc.tokens[first]?.type === 'color' && reads(colourOf(doc, `@${first}`), ratio)) return `@${first}`;
+    const other = tokens.find(([name]) => reads(colourOf(doc, `@${name}`), ratio));
+    return other ? `@${other[0]}` : reads(fallback, ratio) ? fallback : plain;
+  };
+  return { fill: pick('accent', 3, '#2EC4B6'), ink: pick('text', 4.5, plain) };
+}
+
+/** a new layer of a node type, centred, with sensible defaults, in colours that show on the background */
+export function newLayer(doc: TrammeDoc, compId: string, node: NodeType, extra: Partial<Layer> = {}): Layer {
+  const c = doc.compositions[compId];
+  const center: [number, number] = [c.width / 2, c.height / 2];
+  const u = Math.min(c.width, c.height);
+  const { fill: color, ink } = layerColors(doc, compId);
+  const props: Record<string, unknown> = {};
+  switch (node.type) {
+    case 'shape.rect': Object.assign(props, { size: [Math.round(u * 0.4), Math.round(u * 0.4)], fill: color }); break;
+    case 'shape.ellipse': Object.assign(props, { size: [Math.round(u * 0.4), Math.round(u * 0.4)], fill: color }); break;
+    case 'shape.path': Object.assign(props, { fill: color }); break;
+    case 'text': case 'text.counter': {
+      const font = firstAsset(doc, 'font');
+      Object.assign(props, { size: Math.round(u * 0.09), weight: 700, align: 'center', color: ink, ...(font ? { font } : {}) });
+      if (node.type === 'text') props.text = t('panel.text');
+      break;
+    }
+    case 'image': { const img = firstAsset(doc, 'image'); Object.assign(props, { size: [Math.round(u * 0.6), Math.round(u * 0.6)], fit: 'contain', ...(img ? { image: img } : {}) }); break; }
+    case 'audio': { const a = firstAsset(doc, 'audio'); if (a) props.audio = a; break; }
+    case 'video': { const v = firstAsset(doc, 'video'); Object.assign(props, { size: [c.width, c.height], fit: 'cover', ...(v ? { video: v } : {}) }); break; }
+    case 'model.3d': { const m3 = firstAsset(doc, 'model'); Object.assign(props, { height: Math.round(u * 0.6), ...(m3 ? { source: m3 } : {}) }); break; }
+  }
+  const positioned = node.type !== 'group' && node.type !== 'code' && node.type !== 'audio';
+  return {
+    type: node.type, name: t(node.title),
+    ...(positioned ? { transform: { position: center } } : {}),
+    ...(node.container ? { children: [] } : {}),
+    ...(Object.keys(props).length ? { props } : {}),
+    ...extra,
+  };
 }

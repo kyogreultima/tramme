@@ -230,3 +230,53 @@ describe('a passage of a file replaced', () => {
     expect(() => replaceOnce('a', '', 'b', 'plugins/x.js')).toThrow('find is the text to replace');
   });
 });
+
+describe('new layers show on the background', () => {
+  it('every layer of the menu takes colours that stand out, in the examples and in a new project, light or dark', async () => {
+    const fs = await import('node:fs');
+    const { contrastRatio, tokenValue } = await import('@tramme/core');
+    const { newProject } = await import('@tramme/project');
+    const { newLayer, backdropOf } = await import('../src/model.ts');
+    const { editorRegistry } = await import('../src/vocabulary.ts');
+    const reg = editorRegistry();
+    const docs: [string, any][] = [['a new project', newProject({ name: 'N', width: 1080, height: 1080, fps: 30, duration: 4 }).doc]];
+    for (const ex of fs.readdirSync(new URL('../../../examples', import.meta.url))) {
+      const f = new URL(`../../../examples/${ex}/document.tramme.json`, import.meta.url);
+      if (fs.existsSync(f)) docs.push([ex, JSON.parse(fs.readFileSync(f, 'utf8'))]);
+    }
+    // a light project with no accent: its first colour is the background itself
+    const light = newProject({ name: 'L', width: 1080, height: 1080, fps: 30, duration: 4 }).doc;
+    light.tokens = { paper: { type: 'color', value: '#F5F0E8' }, ink: { type: 'color', value: '#1C1917' } };
+    light.compositions[light.root].background = '@paper';
+    docs.push(['a light project without accent', light]);
+    for (const [name, doc] of docs) {
+      const back = backdropOf(doc, doc.root);
+      for (const node of reg.listNodes()) {
+        const l = newLayer(doc, doc.root, node), props = (l.props ?? {}) as Record<string, unknown>;
+        for (const [k, min] of [['fill', 3], ['color', 4.5]] as const) {
+          const v = props[k];
+          if (typeof v !== 'string') continue;
+          const c = v.startsWith('@') ? (tokenValue(doc.tokens, v) as string) : v;
+          expect(contrastRatio(c, back), `${name}: ${node.type}.${k} ${v} on ${back}`).toBeGreaterThanOrEqual(min);
+        }
+      }
+    }
+  });
+});
+
+describe('a media layer', () => {
+  it('is the same from wherever it comes: centred, at the frame\'s size, a picture contained, a video covering', async () => {
+    const { mediaLayer } = await import('../src/model.ts');
+    expect(mediaLayer({ width: 1920, height: 1080 }, 'image', 'pic', { name: 'Pic' })).toEqual({ type: 'image', name: 'Pic', transform: { position: [960, 540] }, props: { image: 'pic', size: [1920, 1080], fit: 'contain' } });
+    expect(mediaLayer({ width: 1080, height: 1920 }, 'video', 'clip', { in: 1, out: 4 })).toEqual({ type: 'video', in: 1, out: 4, transform: { position: [540, 960] }, props: { video: 'clip', size: [1080, 1920], fit: 'cover' } });
+    expect(mediaLayer({ width: 100, height: 100 }, 'image', 'logo', { size: [50, 50], fit: 'cover' }).props).toEqual({ image: 'logo', size: [50, 50], fit: 'cover' });
+  });
+
+  it('a stock or generated picture is placed with it (placeMedia)', async () => {
+    const { placeMedia } = await import('../src/media.ts');
+    const { newProject } = await import('@tramme/project');
+    const doc = newProject({ name: 'M', width: 1280, height: 720, fps: 30, duration: 6 }).doc;
+    const out = placeMedia({ doc, compId: doc.root } as never, 'image', 'image-sea', 'Sea', { fit: 'cover', at: 1, out: 3, background: true });
+    expect((out.ops[0] as { value: unknown }).value).toMatchObject({ type: 'image', name: 'Sea', in: 1, out: 3, transform: { position: [640, 360] }, props: { image: 'image-sea', size: [1280, 720], fit: 'cover' } });
+  });
+});

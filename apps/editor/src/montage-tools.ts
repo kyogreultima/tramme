@@ -6,6 +6,7 @@
 import { addAdjustmentOps, addTrackOps, applyOps, detachAudioOps, insertOps, isLocked, linkOps, overwriteOps, rippleDeleteOps, rippleTrimOps, rollOps, slideOps, slipOps, toSequenceOps, unlinkOps, type Layer, type Op, type ToolContext, type ToolOutput, type ToolType } from '@tramme/core';
 import { hasSound, mediaDuration } from './perception.ts';
 import { clipFromRange } from './subclips.ts';
+import { mediaLayer } from './model.ts';
 import { defaultTrackOf } from './ui/timeline/tracks.ts';
 import { placeClipOps, STILL_LENGTH } from './ui/timeline/place-ops.ts';
 import { fixOps, presetIssues, PUBLISH_PRESETS } from './publish.ts';
@@ -45,11 +46,13 @@ async function layerOf(ctx: ToolContext, assetId: string, from?: number, to?: nu
   const doc = ctx.doc, a = doc.assets[assetId];
   if (!a) return null;
   const media = a.of ?? assetId, file = doc.assets[media];
-  if (file.type === 'image') return { layer: { type: 'image', name: a.name ?? assetId, in: 0, out: STILL_LENGTH, props: { image: media, size: [doc.compositions[ctx.compId].width, doc.compositions[ctx.compId].height], fit: 'contain' } }, sound: false };
+  // centred, at the frame's size, like a layer made from the library
+  const frame = doc.compositions[ctx.compId];
+  if (file.type === 'image') return { layer: mediaLayer(frame, 'image', media, { name: a.name ?? assetId, in: 0, out: STILL_LENGTH }), sound: false };
   if (file.type !== 'video' && file.type !== 'audio') return null;
   const range: [number, number] = a.range ?? [from ?? 0, to ?? (await mediaDuration(ctx.assetUrl(media)))];
   if (!(range[1] > range[0])) throw new Error(`${assetId}: the range ${range[0]}–${range[1]} s is empty (the file may be too short, or unreadable)`);
-  const base: Layer = { type: file.type, name: a.name ?? assetId, props: { [file.type]: media } };
+  const base: Layer = file.type === 'video' ? mediaLayer(frame, 'video', media, { name: a.name ?? assetId }) : { type: 'audio', name: a.name ?? assetId, props: { audio: media } };
   return { layer: clipFromRange(base, range[0], range[1]), sound: file.type === 'video' && await hasSound(ctx.assetUrl(media)) };
 }
 
