@@ -36,6 +36,11 @@ export function parseColor(css: string): RGBA {
   return out;
 }
 
+/** an sRGB channel (0 to 1) in linear light */
+export const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+/** a linear channel (0 to 1) back in sRGB, clamped */
+export const linearToSrgb = (c: number): number => { const x = Math.min(1, Math.max(0, c)); return x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055; };
+
 export function isColor(v: unknown): v is string {
   if (typeof v !== 'string') return false;
   try { parseColor(v); return true; } catch { return false; }

@@ -14,10 +14,10 @@
 // back. The page ships the document (setDoc) and each video asset's current
 // frame (their decoding still happens there, for now).
 
-import { Evaluator, layerClock, motionReport as coreMotionReport, parseColor, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc } from '@tramme/core';
+import { Evaluator, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc } from '@tramme/core';
 import { quadAt } from '../quad.ts';
 import { builtinRegistry, setWebScenePlaceholder } from '@tramme/nodes';
-import { CanvasPool, Compositor, drawComposed, drawFrame, drawLayers, finishOf, subTimes, velocityOf } from '@tramme/render/src/index.ts';
+import { CanvasPool, Compositor, drawComposed, drawFrame, drawLayers, frameLook, subTimes, velocityOf } from '@tramme/render/src/index.ts';
 import { nodeContext, resizeNode } from '@tramme/render/src/gpu.ts';
 import { toLottie, toSvg } from '@tramme/interop';
 import { RecordingPath2D } from './recording-path.ts';
@@ -104,7 +104,6 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
     drawLayer: () => { throw new Error('host.drawLayer does not cross the sandbox'); },
   });
 
-  const toLin = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 
   // ── the evaluator's move: a whole frame, evaluated and drawn here ──
 
@@ -255,6 +254,7 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
       // a request lowers the composition's samples (a fast preview), never raises them: a film without motion blur stays sharp
       const samples = Math.max(1, Math.min(frame0.motionBlur.samples, p.samples ?? frame0.motionBlur.samples));
       const shutter = p.shutter ?? frame0.motionBlur.shutter;
+      const { fx, seed, look, plate } = frameLook(frame0);
       const motion = p.motionBlur === 'velocity' && samples > 1 && shutter > 0 ? velocityOf(evaluator, frame0, shutter, samples) : undefined;
       const times = motion ? [p.t] : subTimes(p.t, samples, shutter, comp);
       compositor.begin();
@@ -262,20 +262,18 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
         const frame = ts === p.t ? frame0 : evaluator.frame(ts, p.compId);
         const scratch = pool.get(w, h);
         blur = motion ? { span: shutter / comp.fps, samples } : null;
-        try { drawFrame(scratch, frame, { ...envOf({ t: ts }, p.compId), motion }); } finally { blur = null; }
+        try { drawFrame(scratch, frame, { ...envOf({ t: ts }, p.compId), motion, ...(plate ? { plate } : {}) }); } finally { blur = null; }
         compositor.add(scratch.canvas as unknown as OffscreenCanvas, 1 / times.length);
         pool.release(scratch);
       }
       const frame = frame0;
-      const { fx, seed } = finishOf(frame.effects, frame.frame);
-      const bg = frame.background ? parseColor(frame.background) : null;
       const passes = frame.effects.flatMap((e) => {
         const type = reg.hasEffect(e.type) ? reg.effect(e.type) : null;
         return type?.stage === 'finish' && type.gl ? [{ code: type.gl.code, schema: type.props, props: e.props }] : [];
       });
       // video frames missing: the page decodes them and asks for this frame again
       if (need.size) return { need: [...need.values()].slice(0, 512) };
-      compositor.finish(fx, { bg: bg ? [toLin(bg[0] / 255), toLin(bg[1] / 255), toLin(bg[2] / 255)] : null, checker: false }, seed, { passes, t: frame.t, scale: (scaleX + scaleY) / 2, onError: (e: Error) => { throw e; } });
+      compositor.finish(fx, look, seed, { passes, t: frame.t, scale: (scaleX + scaleY) / 2, onError: (e: Error) => { throw e; } });
       const bitmap = await createImageBitmap(output);
       return { bitmap, drew: [...drew.values()].slice(0, 512), transfer: [bitmap as unknown as Transferable] };
     } catch (e) {

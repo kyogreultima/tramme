@@ -3,9 +3,9 @@
 // with the Canvas2D backend, accumulate in linear light, then finish
 // (background plate, finishing effects, grain) in the compositor.
 
-import { assertValid, DocSchema, Evaluator, invertMat, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
+import { assertValid, DocSchema, Evaluator, invertMat, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
 import { AssetStore } from './assets.ts';
-import { cameraPlace, CanvasPool, canvasOptions, drawComposed, drawFrame, drawLayers, type DrawEnv, type HostFactory } from './canvas2d.ts';
+import { cameraPlace, CanvasPool, canvasOptions, scenePlate, drawComposed, drawFrame, drawLayers, type DrawEnv, type HostFactory } from './canvas2d.ts';
 import { Compositor, type Finish, type FinishPass, type Look } from './compositor.ts';
 import { noParts, type FrameParts } from './timing.ts';
 
@@ -115,7 +115,18 @@ export function finishOf(effects: EvaluatedEffect[], frame: number): { fx: Finis
   return { fx, seed };
 }
 
-const toLin = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+/**
+ * What the compositor and the scene take from a frame's background and
+ * finishing effects: the finish, the grain's seed, the plate the compositor
+ * lays under the layers, or the background painted in the scene instead
+ * when a layer blends (scenePlate; the compositor then lays none).
+ */
+export function frameLook(frame: EvaluatedFrame, checker = false): { fx: Finish; seed: number; look: Look; plate: string[] | null } {
+  const { fx, seed } = finishOf(frame.effects, frame.frame);
+  const bg = frame.background ? parseColor(frame.background) : null;
+  const plate = scenePlate(frame, bg ? [bg[0], bg[1], bg[2]] : null, fx.vignette);
+  return { fx, seed, plate, look: { bg: bg && !plate ? [srgbToLinear(bg[0] / 255), srgbToLinear(bg[1] / 255), srgbToLinear(bg[2] / 255)] : null, checker } };
+}
 
 /** the size a composition renders at for a scale: width a multiple of 8, even height (the encoders' and compositor's rule) */
 export function renderSize(width: number, height: number, scale: number): { width: number; height: number } {
@@ -417,8 +428,8 @@ export class Renderer {
   }
 
   /** draw the layers of one instant on the scene canvas (no motion blur, no finish) */
-  drawScene(frame: EvaluatedFrame, motion?: DrawEnv['motion']) {
-    drawFrame(this.sctx, frame, { ...this.env(frame), motion });
+  drawScene(frame: EvaluatedFrame, motion?: DrawEnv['motion'], plate?: string[] | null) {
+    drawFrame(this.sctx, frame, { ...this.env(frame), motion, ...(plate ? { plate } : {}) });
   }
 
   /** the images the layers show between `from` and `to` (a nested composition: all of its own), by id */
@@ -562,6 +573,7 @@ export class Renderer {
     const times = motion ? [t] : subTimes(t, n, shutter, this.comp);
     // seconds the shutter stays open, for the compositions nested in this one
     const blur = motion ? { span: shutter / frame.comp.fps, samples: n } : null;
+    const { plate } = frameLook(frame);
     let i = 0;
     return () => {
       if (i === 0) {
@@ -577,7 +589,7 @@ export class Renderer {
         // footage holds the frame's own picture across the shutter (Host.shutter)
         this.shutterOffset = ts - t;
         this.blur = blur;
-        try { this.drawScene(sub, motion); } finally { this.shutterOffset = 0; this.blur = null; }
+        try { this.drawScene(sub, motion, plate); } finally { this.shutterOffset = 0; this.blur = null; }
         this.compositor.add(this.scene, 1 / times.length);
         this.times.draw += performance.now() - d0;
         if (i < times.length) return null;
@@ -590,9 +602,7 @@ export class Renderer {
   }
 
   private finishFrame(frame: EvaluatedFrame, opts: RenderOptions): EvaluatedFrame {
-    const { fx, seed } = finishOf(frame.effects, frame.frame);
-    const bg = frame.background ? parseColor(frame.background) : null;
-    const look: Look = { bg: bg ? [toLin(bg[0] / 255), toLin(bg[1] / 255), toLin(bg[2] / 255)] : null, checker: opts.checker };
+    const { fx, seed, look } = frameLook(frame, opts.checker);
     // finishing effects of plugins written in GLSL
     const passes: FinishPass[] = frame.effects.flatMap((e) => {
       const type = this.registry.hasEffect(e.type) ? this.registry.effect(e.type) : null;

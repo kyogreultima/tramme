@@ -10,7 +10,7 @@
 // When the environment isolates errors (the editor's preview), a layer that
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
-import { applyMat, DEFAULT_PERSPECTIVE, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
+import { applyMat, DEFAULT_PERSPECTIVE, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
 import { glChain, maxTextureSize, nodeContext, resizeNode, warpQuad } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
@@ -93,6 +93,8 @@ export interface DrawEnv {
   motion?: (layer: EvaluatedLayer) => LayerMotion | undefined;
   /** the camera's depth of field on the root layer being drawn: a gaussian of this deviation, canvas pixels, over its finished picture */
   depthBlur?: number;
+  /** drawFrame paints the composition's background under the layers (sRGB colours from the middle out, its vignette in them): a layer's blend mode then has something to blend with (scenePlate) */
+  plate?: string[];
 }
 
 /** a layer that failed: its outline in red, hatched, so the problem shows where it is */
@@ -750,13 +752,44 @@ export function drawComposed(ctx: CanvasRenderingContext2D, frame: EvaluatedFram
   else drawLayers(ctx, frame.layers, env);
 }
 
-/** clear the canvas and draw the frame's layers (the background plate is the compositor's job) */
+/** how far the background's vignette darkens, in the frame's shorter side from its middle (the compositor's smoothstep(1.35, 0.25, d)) */
+const VIGNETTE_REACH = 1.35;
+
+/** whether a layer of the frame (or a child of a group, drawn straight into it) has a blend mode */
+const blends = (layers: EvaluatedLayer[]): boolean => layers.some((L) => L.layer.visible !== false && ((L.layer.blend && L.layer.blend !== 'normal') || blends(L.children)));
+
+/**
+ * The background painted in the scene, when the frame has one and a visible
+ * layer blends ("add", "screen"…): over the transparent scene it would have
+ * nothing to blend with, and over the compositor's plate it comes too late.
+ * The colours of a radial gradient from the middle out, its vignette in
+ * them (the compositor's own curve, in linear light); null when the
+ * compositor lays the plate as before.
+ */
+export function scenePlate(frame: EvaluatedFrame, bg: [number, number, number] | null, vignette: number): string[] | null {
+  if (!bg || !blends(frame.layers)) return null;
+  const smooth = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  const n = vignette > 0 ? 24 : 2;
+  return Array.from({ length: n }, (_, i) => {
+    const v = 1 + (smooth(VIGNETTE_REACH, 0.25, (i / (n - 1)) * VIGNETTE_REACH) - 1) * vignette;
+    const [r, g, b] = bg.map((c) => Math.round(255 * linearToSrgb(srgbToLinear(c / 255) * v)));
+    return `rgb(${r},${g},${b})`;
+  });
+}
+
+/** clear the canvas and draw the frame's layers (the background plate is the compositor's job, unless env.plate puts it in the scene) */
 export function drawFrame(ctx: CanvasRenderingContext2D, frame: EvaluatedFrame, env: DrawEnv) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.filter = 'none';
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  if (env.plate?.length) {
+    const { width: w, height: h } = ctx.canvas, g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, VIGNETTE_REACH * Math.min(w, h));
+    env.plate.forEach((c, i) => g.addColorStop(i / (env.plate!.length - 1), c));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }
   if (env.scale) ctx.setTransform(env.scale[0], 0, 0, env.scale[1], 0, 0);
   drawComposed(ctx, frame, env);
 }
