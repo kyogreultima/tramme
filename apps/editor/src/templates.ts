@@ -4,7 +4,8 @@
 // out for the composition's format. The assistant uses them so the result is
 // clean and consistent; the user can edit every layer afterwards.
 
-import { pointer, type ComponentParam, type Layer, type Op, type TrammeDoc } from '@tramme/core';
+import { pointer, safeArea, type ComponentParam, type Layer, type Op, type TrammeDoc } from '@tramme/core';
+import { fit } from './fit.ts';
 import { freshId, slug } from './model.ts';
 import { locale, t } from './i18n/index.ts';
 
@@ -88,17 +89,26 @@ export const TEMPLATES: Record<string, Template> = {
     build(doc, compId, a) {
       const { c, add, done } = adder(doc, compId);
       const { accent, font } = look(doc);
-      const u = Math.min(c.width, c.height), end = a.at + (a.duration ?? 3);
-      const y = a.place === 'bottom' ? c.height * 0.72 : a.place === 'top' ? c.height * 0.2 : c.height * 0.45;
-      const size = Math.round(u * 0.085);
-      const lift = (dy: number) => ({ $k: [{ t: a.at, v: [c.width / 2, Math.round(y + dy + size * 0.4)], ease: OUT }, { t: a.at + 0.6, v: [c.width / 2, Math.round(y + dy)] }] });
-      add('title', { type: 'text', name: t('templates.title'), in: a.at, out: end, transform: { position: lift(0), opacity: fade(a.at, end) }, props: { text: a.text ?? t('templates.title'), size, weight: 800, align: 'center', color: '#FFFFFF', tracking: -0.01, ...(font ? { font } : {}) } });
+      const u = Math.min(c.width, c.height), end = a.at + (a.duration ?? 3), area = safeArea(c.width, c.height);
+      // the title on two balanced lines at most, smaller when it must be; the line under it on two as well
+      const head = fit(doc, a.text ?? t('templates.title'), { width: area.w, lines: 2, max: Math.round(u * 0.085), min: Math.round(u * 0.045), weight: 800, font, tracking: -0.01 });
+      const size = Math.round(head.size), lh = 1.2, rise = size * 0.4;
+      const sub = a.subtitle ? fit(doc, a.subtitle, { width: area.w, lines: 2, max: Math.round(size * 0.42), min: Math.round(u * 0.03), weight: 500, font }) : null;
+      const below = (head.lines.length - 1) * size * lh, subAt = below + size * 1.1, subSize = sub ? Math.round(sub.size) : 0;
+      // the block from the first line's cap to the last line under it, kept inside the safe area (the entrance's rise included)
+      const top = size * 0.8, bottom = sub ? subAt + subSize * (0.2 + (sub.lines.length - 1) * lh) + rise : below + size * 0.42 + rise;
+      const want = a.place === 'bottom' ? c.height * 0.72 : a.place === 'top' ? c.height * 0.2 : c.height * 0.45;
+      const y = Math.min(Math.max(want, area.y + top), area.y + area.h - bottom);
+      // centred on the safe area, which a vertical frame shifts left of the platforms' buttons
+      const cx = Math.round(area.x + area.w / 2);
+      const lift = (dy: number) => ({ $k: [{ t: a.at, v: [cx, Math.round(y + dy + rise)], ease: OUT }, { t: a.at + 0.6, v: [cx, Math.round(y + dy)] }] });
+      add('title', { type: 'text', name: t('templates.title'), in: a.at, out: end, transform: { position: lift(0), opacity: fade(a.at, end) }, props: { text: head.text, size, weight: 800, align: 'center', color: '#FFFFFF', tracking: -0.01, ...(font ? { font } : {}) } });
       add('bar', {
         type: 'shape.rect', name: t('templates.bar'), in: a.at, out: end,
-        transform: { position: [c.width / 2, Math.round(y + size * 0.42)], opacity: fade(a.at, end) },
+        transform: { position: [cx, Math.round(y + below + size * 0.42)], opacity: fade(a.at, end) },
         props: { size: { $k: [{ t: a.at + 0.15, v: [0, Math.round(u * 0.008)], ease: OUT }, { t: a.at + 0.85, v: [Math.round(u * 0.16), Math.round(u * 0.008)] }] }, radius: Math.round(u * 0.004), fill: accent },
       });
-      if (a.subtitle) add('subtitle', { type: 'text', name: t('templates.subtitle'), in: a.at + 0.2, out: end, transform: { position: lift(size * 1.1), opacity: fade(a.at + 0.2, end) }, props: { text: a.subtitle, size: Math.round(size * 0.42), weight: 500, align: 'center', color: 'rgba(255,255,255,0.82)', ...(font ? { font } : {}) } });
+      if (sub) add('subtitle', { type: 'text', name: t('templates.subtitle'), in: a.at + 0.2, out: end, transform: { position: lift(subAt), opacity: fade(a.at + 0.2, end) }, props: { text: sub.text, size: subSize, weight: 500, align: 'center', color: 'rgba(255,255,255,0.82)', ...(font ? { font } : {}) } });
       return { label: t('templates.titleText', { text: a.text ?? '' }), ops: done() };
     },
   },
@@ -109,17 +119,21 @@ export const TEMPLATES: Record<string, Template> = {
     build(doc, compId, a) {
       const { c, add, done } = adder(doc, compId);
       const { accent, font } = look(doc);
-      const u = Math.min(c.width, c.height), end = a.at + (a.duration ?? 1.6);
-      const y = a.place === 'top' ? c.height * 0.24 : a.place === 'bottom' ? c.height * 0.66 : c.height * 0.42;
+      const u = Math.min(c.width, c.height), end = a.at + (a.duration ?? 1.6), area = safeArea(c.width, c.height);
+      // big, on two lines at most; a little narrower than the area for its sway (a turn of 0.8°)
+      const word = fit(doc, (a.text ?? t('templates.word')).toLocaleUpperCase(locale), { width: area.w * 0.96, lines: 2, max: Math.round(u * 0.13), min: Math.round(u * 0.05), weight: 900, font, tracking: -0.02 });
+      const size = Math.round(word.size), below = (word.lines.length - 1) * size * 1.2;
+      const want = a.place === 'top' ? c.height * 0.24 : a.place === 'bottom' ? c.height * 0.66 : c.height * 0.42;
+      const y = Math.min(Math.max(want, area.y + size * 0.85), area.y + area.h - below - size * 0.25);
       add('keyword', {
         type: 'text', name: `${t('templates.keyword')} · ${a.text ?? ''}`, in: a.at, out: end,
         transform: {
-          position: [c.width / 2, Math.round(y)],
+          position: [Math.round(area.x + area.w / 2), Math.round(y)],
           scale: { $k: [{ t: a.at, v: [0.6, 0.6], ease: [0.34, 1.56, 0.64, 1] }, { t: a.at + 0.32, v: [1, 1] }] },
           opacity: fade(a.at, end),
           rotation: { $v: 0, $mod: [{ type: 'wiggle', freq: 0.8, amp: 0.8 }] },
         },
-        props: { text: (a.text ?? t('templates.word')).toLocaleUpperCase(locale), size: Math.round(u * 0.13), weight: 900, align: 'center', color: accent, tracking: -0.02, ...(font ? { font } : {}) },
+        props: { text: word.text, size, weight: 900, align: 'center', color: accent, tracking: -0.02, ...(font ? { font } : {}) },
         effects: [{ id: 'shadow', type: 'fx.shadow', props: { color: 'rgba(0,0,0,0.45)', blur: Math.round(u * 0.03), offset: [0, Math.round(u * 0.01)] } }],
       });
       return { label: t('templates.keywordText', { text: a.text ?? '' }), ops: done() };
@@ -132,14 +146,24 @@ export const TEMPLATES: Record<string, Template> = {
     build(doc, compId, a) {
       const { c, add, done } = adder(doc, compId);
       const { accent, font } = look(doc);
-      const u = Math.min(c.width, c.height), end = a.at + (a.duration ?? 4);
-      const x = Math.round(c.width * 0.07), y = Math.round(c.height * (c.height > c.width ? 0.78 : 0.8));
-      const size = Math.round(u * 0.05), w = Math.round(Math.max((a.text ?? '').length, (a.subtitle ?? '').length * 0.5) * size * 0.6 + size * 1.6);
-      const slide = (dx: number, t0: number) => ({ $k: [{ t: t0, v: [x - size * 2 + dx, y], ease: OUT }, { t: t0 + 0.55, v: [x + dx, y] }, { t: end - 0.35, v: [x + dx, y], ease: IN }, { t: end, v: [x - size * 2 + dx, y] }] });
-      add('lower-third-band', { type: 'shape.rect', name: t('templates.lowerThird'), in: a.at, out: end, transform: { anchor: [-w / 2, 0], position: slide(0, a.at), opacity: fade(a.at, end) }, props: { size: [w, Math.round(size * (a.subtitle ? 2.5 : 1.6))], radius: Math.round(size * 0.2), fill: 'rgba(11,15,18,0.78)' } });
-      add('lower-third-bar', { type: 'shape.rect', name: t('templates.lowerThirdBar'), in: a.at, out: end, transform: { anchor: [-Math.round(size * 0.08), 0], position: slide(0, a.at), opacity: fade(a.at, end) }, props: { size: [Math.round(size * 0.16), Math.round(size * (a.subtitle ? 2.5 : 1.6))], fill: accent } });
-      add('lower-third-name', { type: 'text', name: t('templates.lowerThirdName'), in: a.at + 0.1, out: end, transform: { position: slide(size * 0.6, a.at + 0.1), opacity: fade(a.at + 0.1, end) }, props: { text: a.text ?? t('common.name'), size, weight: 700, color: '#FFFFFF', baseline: a.subtitle ? 'bottom' : 'middle', ...(font ? { font } : {}) } });
-      if (a.subtitle) add('lower-third-role', { type: 'text', name: t('templates.lowerThirdRole'), in: a.at + 0.2, out: end, transform: { position: slide(size * 0.6, a.at + 0.2), opacity: fade(a.at + 0.2, end) }, props: { text: a.subtitle, size: Math.round(size * 0.62), weight: 500, color: 'rgba(255,255,255,0.78)', baseline: 'top', ...(font ? { font } : {}) } });
+      const u = Math.min(c.width, c.height), end = a.at + (a.duration ?? 4), area = safeArea(c.width, c.height);
+      // the name and the role measured, each on two lines at most within 70 % of the frame (and the safe area); the band follows them (plan C2)
+      const room = Math.min(c.width * 0.7, area.w) - u * 0.05 * 1.6;
+      const name = fit(doc, a.text ?? t('common.name'), { width: room, lines: 2, max: Math.round(u * 0.05), min: Math.round(u * 0.032), weight: 700, font });
+      const size = Math.round(name.size);
+      const role = a.subtitle ? fit(doc, a.subtitle, { width: room, lines: 2, max: Math.round(size * 0.62), min: Math.round(u * 0.024), weight: 500, font }) : null;
+      const roleSize = role ? Math.round(role.size) : 0, lh = 1.2;
+      const nameH = size * (1 + (name.lines.length - 1) * lh), roleH = role ? roleSize * (1 + (role.lines.length - 1) * lh) : 0;
+      const pad = size * 0.4, bandH = Math.round(nameH + (role ? roleH + size * 0.2 : 0) + pad * 2);
+      const w = Math.round(Math.max(name.width, role?.width ?? 0) + size * 1.6);
+      // at the bottom left of the safe area; it slides in from half a size to the left, never past the area's edge
+      const x = Math.round(area.x + size * 0.5), y = Math.round(Math.min(c.height * (c.height > c.width ? 0.78 : 0.8), area.y + area.h - bandH / 2));
+      const top = y - bandH / 2 + pad;
+      const slide = (dx: number, dy: number, t0: number) => ({ $k: [{ t: t0, v: [x - size * 0.5 + dx, y + dy], ease: OUT }, { t: t0 + 0.55, v: [x + dx, y + dy] }, { t: end - 0.35, v: [x + dx, y + dy], ease: IN }, { t: end, v: [x - size * 0.5 + dx, y + dy] }] });
+      add('lower-third-band', { type: 'shape.rect', name: t('templates.lowerThird'), in: a.at, out: end, transform: { anchor: [-w / 2, 0], position: slide(0, 0, a.at), opacity: fade(a.at, end) }, props: { size: [w, bandH], radius: Math.round(size * 0.2), fill: 'rgba(11,15,18,0.78)' } });
+      add('lower-third-bar', { type: 'shape.rect', name: t('templates.lowerThirdBar'), in: a.at, out: end, transform: { anchor: [-Math.round(size * 0.08), 0], position: slide(0, 0, a.at), opacity: fade(a.at, end) }, props: { size: [Math.round(size * 0.16), bandH], fill: accent } });
+      add('lower-third-name', { type: 'text', name: t('templates.lowerThirdName'), in: a.at + 0.1, out: end, transform: { position: slide(size * 0.6, top - y, a.at + 0.1), opacity: fade(a.at + 0.1, end) }, props: { text: name.text, size, weight: 700, color: '#FFFFFF', baseline: 'top', ...(font ? { font } : {}) } });
+      if (role) add('lower-third-role', { type: 'text', name: t('templates.lowerThirdRole'), in: a.at + 0.2, out: end, transform: { position: slide(size * 0.6, top + nameH + size * 0.2 - y, a.at + 0.2), opacity: fade(a.at + 0.2, end) }, props: { text: role.text, size: roleSize, weight: 500, color: 'rgba(255,255,255,0.78)', baseline: 'top', ...(font ? { font } : {}) } });
       return { label: t('templates.lowerThirdText', { text: a.text ?? '' }), ops: done() };
     },
   },
@@ -169,14 +193,16 @@ export const TEMPLATES: Record<string, Template> = {
       const { accent, font } = look(doc);
       const token = (name: string, fallback: string) => (doc.tokens?.[name]?.type === 'color' ? `@${name}` : fallback);
       const plate = token('plate', '#0B0F12'), ink = token('ink', '#FFFFFF');
-      const u = Math.min(c.width, c.height), end = a.at + (a.duration ?? 2.5), size = Math.round(u * 0.075);
+      const u = Math.min(c.width, c.height), end = a.at + (a.duration ?? 2.5), area = safeArea(c.width, c.height);
+      const line = fit(doc, a.text ?? t('templates.title'), { width: area.w, lines: 3, max: Math.round(u * 0.075), min: Math.round(u * 0.04), weight: 800, font, tracking: -0.01 });
+      const size = Math.round(line.size), below = (line.lines.length - 1) * size * 1.2;
       add('end-card-plate', { type: 'shape.rect', name: t('templates.endCard'), in: a.at, out: end, transform: { position: [c.width / 2, c.height / 2] }, props: { size: [c.width, c.height], fill: plate } });
       add('end-card-bar', {
         type: 'shape.rect', name: t('templates.bar'), in: a.at + 0.1, out: end,
-        transform: { position: [c.width / 2, Math.round(c.height / 2 - size * 0.9)], opacity: fade(a.at + 0.1, end) },
+        transform: { position: [Math.round(area.x + area.w / 2), Math.round(c.height / 2 - below / 2 - size * 0.9)], opacity: fade(a.at + 0.1, end) },
         props: { size: { $k: [{ t: a.at + 0.1, v: [0, Math.round(u * 0.008)], ease: OUT }, { t: a.at + 0.7, v: [Math.round(u * 0.14), Math.round(u * 0.008)] }] }, radius: Math.round(u * 0.004), fill: accent },
       });
-      add('end-card-text', { type: 'text', name: `${t('templates.endCard')} · ${a.text ?? ''}`, in: a.at + 0.15, out: end, transform: { position: [c.width / 2, Math.round(c.height / 2 + size * 0.1)], opacity: fade(a.at + 0.15, end) }, props: { text: a.text ?? t('templates.title'), size, weight: 800, align: 'center', color: ink, tracking: -0.01, ...(font ? { font } : {}) } });
+      add('end-card-text', { type: 'text', name: `${t('templates.endCard')} · ${a.text ?? ''}`, in: a.at + 0.15, out: end, transform: { position: [Math.round(area.x + area.w / 2), Math.round(c.height / 2 - below / 2 + size * 0.1)], opacity: fade(a.at + 0.15, end) }, props: { text: line.text, size, weight: 800, align: 'center', color: ink, tracking: -0.01, ...(font ? { font } : {}) } });
       return { label: t('templates.endCardText', { text: a.text ?? '' }), ops: done() };
     },
   },

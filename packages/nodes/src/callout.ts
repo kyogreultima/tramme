@@ -54,15 +54,15 @@ export function calloutLayout(box: Rect, chip: { w: number; h: number }, side: S
   return { side: s, chip: { x, y, w: chip.w, h: chip.h }, anchor, end };
 }
 
-/** the label and its detail on a chip, measured with the type set on ctx */
-function labelOf(ctx: CanvasRenderingContext2D, p: CalloutProps) {
+/** the label and its detail on a chip, measured with the type set on ctx; no wider than 45 % of the frame, shortened with an ellipsis */
+function labelOf(ctx: CanvasRenderingContext2D, p: CalloutProps, host: Host) {
   const up = (s: string) => (p.uppercase ? s.toUpperCase() : s);
-  return chipOf(ctx, p, up(p.label), up(p.detail), [0.5, 0.3], 0.8);
+  return chipOf(ctx, p, up(p.label), up(p.detail), [0.5, 0.3], 0.8, host.width * 0.45);
 }
 
 /** the object's box with its padding, and the label laid out beside it */
 function placed(ctx: CanvasRenderingContext2D, p: CalloutProps, host: Host, r: TrackReader) {
-  const t = labelOf(ctx, p), pad = p.padding, box = { x: r.box[0] - pad, y: r.box[1] - pad, w: r.box[2] + 2 * pad, h: r.box[3] + 2 * pad };
+  const t = labelOf(ctx, p, host), pad = p.padding, box = { x: r.box[0] - pad, y: r.box[1] - pad, w: r.box[2] + 2 * pad, h: r.box[3] + 2 * pad };
   return { t, box, L: calloutLayout(box, t, p.side, host, p.line, p.size * 0.5) };
 }
 

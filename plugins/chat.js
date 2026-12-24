@@ -117,9 +117,14 @@ function widthOf(ctx, text, map, size) {
   return runsOf(text, map).reduce((w, r) => w + (r.emoji ? size * 1.15 : ctx.measureText(r.text).width), 0);
 }
 
-function wrapText(ctx, text, maxW, map, size) {
+function wrapText(ctx, text, maxW, map, size, host) {
   const out = [];
   for (const para of String(text).split('\n')) {
+    // a word wider than the bubble (a link, a long name): the host's fitText breaks it where it must (plan C1)
+    if (host?.fitText && para.split(/\s+/).some((w) => widthOf(ctx, w, map, size) > maxW)) {
+      out.push(...host.fitText(para, { width: maxW, lines: 1000, max: size, min: size, measure: (s) => widthOf(ctx, s, map, size) }).lines);
+      continue;
+    }
     let line = '';
     for (const word of para.split(/\s+/).filter(Boolean)) {
       const next = line ? `${line} ${word}` : word;
@@ -179,7 +184,7 @@ const chatThread = {
       const maxW = w * 0.68, pad = size * 0.7, gap = size * 0.4, nameH = p.sender ? size * 1.05 : 0;
       // the bubbles measured as drawn, so the scroll keeps the real last one in view
       const laid = tl.items.map((it) => {
-        const rows = wrapText(ctx, it.text, maxW - pad * 2, map, size);
+        const rows = wrapText(ctx, it.text, maxW - pad * 2, map, size, host);
         const bw = Math.max(size * 2, Math.min(maxW, Math.max(...rows.map((r) => widthOf(ctx, r, map, size))) + pad * 2));
         const bh = rows.length * lineH + pad * 1.4;
         const head = p.sender && !it.mine ? nameH : 0;
@@ -400,7 +405,7 @@ const chatReading = {
   },
 };
 
-export const meta = { id: 'tramme/chat', name: 'chat', version: '1.0.1', description: 'Conversations for short videos: a script timed by reading, bubbles entering, typing indicators, the thread scrolling; notifications for the cold open', api: 1 };
+export const meta = { id: 'tramme/chat', name: 'chat', version: '1.0.2', description: 'Conversations for short videos: a script timed by reading, bubbles entering, typing indicators, the thread scrolling; notifications for the cold open', api: 1 };
 export const nodes = [chatThread, chatNotice];
 export const tools = [chat];
 export const checks = [chatReading];

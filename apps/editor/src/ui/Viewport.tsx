@@ -6,7 +6,7 @@
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { DEFAULT_PERSPECTIVE, Evaluator, getAt, isTilted, staticValue, tiltQuad, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
+import { actionArea, DEFAULT_PERSPECTIVE, Evaluator, safeArea, getAt, isTilted, staticValue, tiltQuad, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
 import { localMatrix } from '@tramme/render';
 import { comp, commit, draft, cancelDraft, S, select, viewDoc, previewDoc, toast, uiTime } from '../state.ts';
@@ -74,17 +74,11 @@ function inside(g: Geo, p: Vec2): boolean {
   return q.x >= b.x && q.x <= b.x + b.w && q.y >= b.y && q.y <= b.y + b.h;
 }
 
-/** safe zones for the frame's shape: social vertical, or broadcast action and title safe */
+/** safe zones for the frame's shape: social vertical, or broadcast action and title safe (the areas from the core, which the checks and the recipes keep text in) */
 function safeZones(c: Composition): { label: string; rect: Rect }[] {
   const { width: W, height: H } = c;
-  if (H / W > 1.6) {
-    const x = W * 0.06, y = H * 0.14, r = W - (140 * W) / 1080;
-    return [{ label: t('viewport.socialSafeZoneReels'), rect: { x, y, w: r - x, h: H * 0.65 - y } }];
-  }
-  return [
-    { label: t('viewport.action'), rect: { x: W * 0.05, y: H * 0.05, w: W * 0.9, h: H * 0.9 } },
-    { label: t('viewport.titles'), rect: { x: W * 0.1, y: H * 0.1, w: W * 0.8, h: H * 0.8 } },
-  ];
+  if (H / W > 1.6) return [{ label: t('viewport.socialSafeZoneReels'), rect: safeArea(W, H) }];
+  return [{ label: t('viewport.action'), rect: actionArea(W, H) }, { label: t('viewport.titles'), rect: safeArea(W, H) }];
 }
 
 const MOTION_LABEL = { auto: m('common.automatic'), full: m('common.full'), half: m('common.half'), quarter: m('common.quarter') } as const;

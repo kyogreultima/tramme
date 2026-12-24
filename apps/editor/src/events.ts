@@ -6,12 +6,12 @@
 // everything that tells the story. All of it is a tool of the editor's
 // vocabulary: the assistant runs it (use_tool), the user too (/ menu).
 
-import { eventsReader, isColor, isEventList, parseFormatted, pointer, type Composition, type EventList, type EventsReader, type TimedEvent, type ToolContext, type ToolType, type TotalSpec } from '@tramme/core';
+import { eventsReader, isColor, isEventList, parseFormatted, pointer, safeArea, type Composition, type EventList, type EventsReader, type TimedEvent, type ToolContext, type ToolType, type TotalSpec } from '@tramme/core';
 import { CAP, receiptRows, rowStarts } from '@tramme/nodes';
 import { t } from './i18n/index.ts';
 import { parseTime, slug } from './model.ts';
 import { readJson } from './perception.ts';
-import { compOf, counterWidth, measure, r, style } from './recipes.ts';
+import { compOf, counterWidth, fit, measure, r, style } from './recipes.ts';
 import { adder } from './templates.ts';
 
 // ── writing a list ───────────────────────────────────────────
@@ -188,7 +188,9 @@ function hud(c: Composition, corner: Corner) {
   const size = Math.round(Math.min(c.width, c.height) * 0.032);
   const padX = Math.round(size * 0.45), padY = Math.round(size * 0.3), h = Math.round(size * 0.72 + padY * 2), gap = Math.round(size * 0.35);
   const right = corner.endsWith('right'), bottom = corner.startsWith('bottom');
-  return { size, padX, padY, h, gap, right, bottom, x: r(c.width * (right ? 0.935 : 0.065)), y: r(bottom ? c.height * 0.925 - h / 2 : c.height * 0.075 + h / 2) };
+  // in the corner of the safe area (plan C1): clear of the edges, and of the platforms' interface in a vertical frame
+  const area = safeArea(c.width, c.height);
+  return { size, padX, padY, h, gap, right, bottom, x: r(right ? area.x + area.w : area.x), y: r(bottom ? area.y + area.h - h / 2 : area.y + h / 2) };
 }
 
 /** the counters made by event-counter in a composition, where they sit */
@@ -226,8 +228,11 @@ const counters: ToolType<CounterArgs> = {
     const items = keys.map((key) => {
       const values = moments.map((at) => eventsReader(list, at).total(key));
       const digits = a.digits ?? Math.max(2, ...values.map((v) => String(Math.floor(Math.abs(v))).length));
-      const label = end.label(key).toUpperCase(), lw = measure(doc, label, H.size, weight, s.font) + TRACK * H.size * (label.length - 1);
       const vw = Math.max(...values.map((v) => counterWidth(doc, end.format(v, key, { digits }), H.size, weight, s.font)));
+      // the chips side by side within the safe area's width: a label too long for its share ends in an ellipsis (plan C1)
+      const share = safeArea(c.width, c.height).w / keys.length - H.gap - (H.padX * 2 + H.gap + vw);
+      const label = fit(doc, end.label(key).toUpperCase(), { width: Math.max(share, H.size * 2), lines: 1, max: H.size, min: H.size, weight, font: s.font, tracking: TRACK }).text;
+      const lw = measure(doc, label, H.size, weight, s.font) + TRACK * H.size * ([...label].length - 1);
       return { key, digits, label, lw, w: H.padX * 2 + lw + H.gap + vw };
     });
     const { add, done } = adder(doc, ctx.compId);

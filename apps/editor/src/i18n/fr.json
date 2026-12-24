@@ -1907,6 +1907,8 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "text outside the safe area: 10 % from the edges, or clear of the platforms' interface in a vertical frame": "texte hors de la zone de sécurité : à 10 % des bords, ou à l’écart de l’interface des plateformes dans une image verticale",
+    "\"{name}\" goes past the safe zone at {t} s": "« {name} » sort de la zone de sécurité à {t} s",
     "frame: the source stays where it is in the frame; layer: it moves, turns, scales and tilts with this layer, as if placed inside it (its own position then counts from this layer's)": "frame : la source reste à sa place dans l’image ; layer : elle bouge, tourne, grandit et s’incline avec ce calque, comme placée dedans (sa position compte alors depuis celle de ce calque)",
     "darkens the edges of the frame: of the background colour only, or of the whole picture, layers and footage too": "assombrit les bords de l’image : de la couleur de fond seulement, ou de toute l’image, calques et vidéos compris",
     "Darkens": "Assombrit",
@@ -2172,7 +2174,6 @@
     "\"{a}\" and \"{b}\" overlap at {t} s": "« {a} » et « {b} » se chevauchent à {t} s",
     "\"{name}\" covers a face at {t} s": "« {name} » couvre un visage à {t} s",
     "\"{name}\" covers someone at {t} s": "« {name} » couvre quelqu'un à {t} s",
-    "\"{name}\" goes past the safe zone (5 % from the edges) at {t} s": "« {name} » sort de la zone de sécurité (5 % des bords) à {t} s",
     "\"{name}\" is about {px} px high: too small to read on a phone (at least {min} px)": "« {name} » fait environ {px} px de haut : trop petit pour un téléphone (au moins {min} px)",
     "\"{name}\" is readable for {time} s: {need} s are needed for {words} word(s)": "« {name} » reste lisible {time} s : il faut {need} s pour {words} mot(s)",
     "\"{name}\" passes over \"{other}\" around {t} s: check that it stays readable": "« {name} » passe sur « {other} » vers {t} s : vérifiez qu'il reste lisible",
@@ -2803,7 +2804,6 @@
     "text landing where the picture is busy (after the space tool)": "texte qui se pose là où l'image est chargée (après l'outil de l'espace libre)",
     "text passing over another element, which may hurt its reading": "texte qui passe sur un autre élément, ce qui peut gêner sa lecture",
     "Text size": "Taille du texte",
-    "text too close to the edges of the frame": "texte trop près des bords de l'image",
     "text too small to read on a phone": "texte trop petit pour être lu sur un téléphone",
     "the camera moves from the centre of the composition": "la caméra se déplace depuis le centre de la composition",
     "the composition takes the kit's plate": "la composition prend le fond du kit",

@@ -14,7 +14,7 @@
 // back. The page ships the document (setDoc) and each video asset's current
 // frame (their decoding still happens there, for now).
 
-import { Evaluator, LayerError, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc } from '@tramme/core';
+import { Evaluator, fitText, LayerError, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc } from '@tramme/core';
 import { quadAt } from '../quad.ts';
 import { builtinRegistry, setWebSceneState } from '@tramme/nodes';
 import { CanvasPool, Compositor, drawComposed, drawFrame, drawLayers, finishPasses, frameLook, subTimes, velocityOf } from '@tramme/render/src/index.ts';
@@ -96,6 +96,7 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
       throw new Error(`host.asset: the asset "${id}" (${String(a.type)}) is not in the sandbox`);
     }) as Host['asset'],
     assetInfo: (id) => assetInfo(id) as never,
+    fitText,
     assetUrl: (id) => new URL(String(assetInfo(id).src), side.docUrl).href,
     state: (() => item.state) as Host['state'],
     layer: ((id: string) => payload.layers.find((l) => l.id === id) ?? null) as Host['layer'],
@@ -186,6 +187,7 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
       duration: comp.duration,
       asset: ((id: string) => sandboxAsset(id, videos, need, drew, sizes)) as Host['asset'],
       assetInfo: (id) => assetInfo(id) as never,
+      fitText,
       assetUrl: (id) => new URL(String(assetInfo(id).src), side.docUrl).href,
       compositionSize: (cid2: string) => { const c = doc.compositions[cid2]; return c ? { width: c.width, height: c.height, duration: c.duration } : null; },
       drawComposition: (ctx: CanvasRenderingContext2D, cid2: string, t2: number, inst?: Instance, edges?: [number, number]) => {

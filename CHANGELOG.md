@@ -18,6 +18,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Matte, displacement, parallax and depth blur can now take their source layer as following the treated layer (moving, turning, scaling and tilting with it) instead of staying in place; a source that stays in place is now read at the right spot under a tilted layer.
 - Gradients and colour animations can mix their colours in OKLab or OKLCh, so blue to yellow stays bright and coloured in the middle instead of going through grey; new gradients use OKLab, existing documents keep their look.
 - GLSL effects now know their layer's box, the frame number, the layer's duration, the composition's aspect and a stable per-layer seed, so a sweep or a gleam can follow the layer.
+- Plugins can size text like the recipes do: `ctx.fitText` and `ctx.safeArea` in tools, `host.fitText` in nodes.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -27,6 +28,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The camera's depth of field uses the canvas's own blur where the browser has one, over each layer's box only, so camera scenes render fast without a graphics card.
 - The preview now tells apart a layer whose file is loading (a discreet outline), a missing file (its name), a layer with no file or folder chosen yet (a hint to choose one) and a real error (the red frame); a 3D model with a missing file no longer stops the whole preview, and exports draw none of these.
 - The finishing vignette can now darken the whole picture, including full-frame video, not only the background colour; one added from the menu does so, and existing documents keep their look.
+- The safe-zone check uses the real safe area: 10% from the edges, or clear of the platforms' interface in a vertical frame.
 
 ### Fixed
 
@@ -64,6 +66,8 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A layer that fails no longer breaks the whole frame: the preview shows the rest and marks that layer, and an export stops with a message naming the layer, the time and the cause, with an option to export without that layer.
 - Halftone dots and bloom now look the same in the reduced preview as in the full-size export; halftone dots no longer shimmer or form a moiré at small sizes.
 - An export no longer fails when the graphics card is briefly taken back (sleep, driver reset, too many tabs): it waits for the card and redoes the frame, and stops with a clear message only if the card does not come back within 10 seconds.
+- Recipes, templates and the diagram, charts, interface, chat and walkthrough packs fit long text: balanced lines, then a smaller size, then an ellipsis, always inside the safe area (clear of TikTok and Reels buttons in vertical frames).
+- The lower third's band now follows the measured name and role, on two lines at most.
 
 ## [0.39.1] - 2026-12-07
 

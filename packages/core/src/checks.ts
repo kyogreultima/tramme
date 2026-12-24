@@ -15,6 +15,7 @@ import { mediaTime } from './track.ts';
 import type { Host, NodeType, Rect, Registry } from './registry.ts';
 import { compositionOf, s2 } from './check-report.ts';
 import { sequenceCheck } from './montage-checks.ts';
+import { estimateLineWidth, fitText, safeArea } from './text-fit.ts';
 import { speakerIn, TALKING_CHECKS } from './talking-checks.ts';
 import { PICTURE_CHECKS, pictureOf } from './picture-checks.ts';
 import type { Composition, Layer, TrammeDoc, Vec2 } from './types.ts';
@@ -91,31 +92,16 @@ function measureHost(doc: TrammeDoc, comp: Composition, t: number, layerId: stri
     layerId, t, frame: Math.round(t * comp.fps), fps: comp.fps, width: comp.width, height: comp.height, duration: comp.duration,
     asset: <T>(id: string) => (doc.assets[id]?.type === 'font' ? (doc.assets[id].family || id) : null) as T,
     assetInfo: (id: string) => doc.assets[id],
+    fitText,
     assetUrl: (id: string) => doc.assets[id]?.src ?? '',
   };
-}
-
-/** a glyph's width in ems in a common sans: capitals wider, narrow letters and spaces thinner */
-function glyphWidth(ch: string): number {
-  if (ch === ' ') return 0.27;
-  if (/[iljtfrI.,:;'!|]/.test(ch)) return 0.3;
-  if (/[MW]/.test(ch)) return 0.86;
-  if (/[mw]/.test(ch)) return 0.8;
-  if (/[A-Z]/.test(ch)) return 0.66;
-  return 0.54;
-}
-
-/** a line's width without a canvas: its glyphs, wider in a heavy weight, plus the tracking (in ems) */
-function lineWidth(line: string, size: number, weight: number, tracking: number): number {
-  const chars = [...line], bold = 1 + Math.max(0, weight - 400) / 500 * 0.12;
-  return size * (chars.reduce((w, c) => w + glyphWidth(c), 0) * bold + tracking * Math.max(0, chars.length - 1));
 }
 
 /** a text's box without a canvas to measure it (command line, tests): estimated glyph widths */
 function estimateText(p: Record<string, unknown>): Rect {
   const size = Number(p.size) || 64, lines = String(p.text ?? '').split('\n');
   const weight = Number(p.weight) || 400, tracking = Number(p.tracking) || 0;
-  const w = Math.max(...lines.map((l) => lineWidth(l, size, weight, tracking))), h = size * (1 + (lines.length - 1) * (Number(p.lineHeight) || 1.2));
+  const w = Math.max(...lines.map((l) => estimateLineWidth(l, size, weight, tracking))), h = size * (1 + (lines.length - 1) * (Number(p.lineHeight) || 1.2));
   const x = p.align === 'center' ? -w / 2 : p.align === 'right' ? -w : 0;
   const y = p.baseline === 'top' ? 0 : p.baseline === 'middle' ? -size / 2 : p.baseline === 'bottom' ? -size : -size * 0.8;
   return { x, y, w, h };
@@ -237,18 +223,19 @@ const textTime: CheckType = {
 };
 
 const safeZone: CheckType = {
-  name: 'safe-zone', title: 'Safe zone', description: 'text too close to the edges of the frame',
-  texts: ['"{name}" goes past the safe zone (5 % from the edges) at {t} s'],
+  name: 'safe-zone', title: 'Safe zone', description: 'text outside the safe area: 10 % from the edges, or clear of the platforms\' interface in a vertical frame',
+  texts: ['"{name}" goes past the safe zone at {t} s'],
   run({ comp, samples }) {
-    const mx = comp.width * 0.05, my = comp.height * 0.05, out = new Map<string, QualityIssue>();
+    // where text is safe (safeArea): title safe, or in a vertical frame clear of the social platforms' buttons and captions
+    const area = safeArea(comp.width, comp.height), out = new Map<string, QualityIssue>();
     for (const s of samples) for (const p of s.layers) {
-      if (!p.box || p.textSize === undefined || p.node.type === 'captions' || p.opacity < 0.5 || out.has(p.id)) continue;
-      const b = p.box;
-      if (b.x >= mx && b.y >= my && b.x + b.w <= comp.width - mx && b.y + b.h <= comp.height - my) continue;
+      if (!p.box || p.textSize === undefined || p.node.type === 'captions' || p.opacity < 0.5 || out.has(p.id) || !p.text?.trim()) continue;
+      const b = p.box, e = 0.5;
+      if (b.x >= area.x - e && b.y >= area.y - e && b.x + b.w <= area.x + area.w + e && b.y + b.h <= area.y + area.h + e) continue;
       out.set(p.id, {
         check: 'safe-zone', severity: 'warning', t: s.t, layers: [p.id],
-        message: `"${name(p)}" goes past the safe zone (5 % from the edges) at ${s2(s.t)} s: box x ${Math.round(b.x)}..${Math.round(b.x + b.w)}, y ${Math.round(b.y)}..${Math.round(b.y + b.h)} in a ${comp.width}x${comp.height} frame.`,
-        say: { text: '"{name}" goes past the safe zone (5 % from the edges) at {t} s', params: { name: name(p), t: s2(s.t) } },
+        message: `"${name(p)}" goes past the safe zone at ${s2(s.t)} s: box x ${Math.round(b.x)}..${Math.round(b.x + b.w)}, y ${Math.round(b.y)}..${Math.round(b.y + b.h)}; the safe area is x ${Math.round(area.x)}..${Math.round(area.x + area.w)}, y ${Math.round(area.y)}..${Math.round(area.y + area.h)} in a ${comp.width}x${comp.height} frame.`,
+        say: { text: '"{name}" goes past the safe zone at {t} s', params: { name: name(p), t: s2(s.t) } },
       });
     }
     return [...out.values()];

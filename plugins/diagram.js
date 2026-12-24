@@ -136,7 +136,7 @@ export function wrapLabel(label, maxChars) {
  *
  * @returns {{ placed: Record<string, { id: string, label: string, shape: string, lines: string[], x: number, y: number, w: number, h: number, cx: number, cy: number }>, routes: { from: string, to: string, kind: string, pts: { x: number, y: number }[], mid: { x: number, y: number } }[], groups: { id: string, title: string, nodeIds: string[], x: number, y: number, w: number, h: number }[], order: string[], w: number, h: number, direction: string, kind: string }}
  */
-export function layoutDiagram(dia, { wide = true, typeSize = 22 } = {}) {
+export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null } = {}) {
   const dirs = { LR: 'h', RL: 'h', TB: 'v', BT: 'v' };
   // the text's direction when it says one; otherwise the format's
   const dirKey = dirs[dia.direction] ? dia.direction : wide ? 'LR' : 'TB';
@@ -144,9 +144,11 @@ export function layoutDiagram(dia, { wide = true, typeSize = 22 } = {}) {
   const forward = dirKey === 'LR' || dirKey === 'TB';
   const charW = typeSize * 0.6, lineH = typeSize * 1.25;
   const of = Object.fromEntries(dia.nodes.map((n) => {
-    const lines = wrapLabel(n.label, 24);
-    const longest = Math.max(...lines.map((l) => l.length), 4);
-    const w = Math.round(longest * charW + typeSize * 1.8);
+    // measured and broken by the host's fitText where it offers one (balanced lines, the type's own widths), else by letter counts
+    const fitted = fitLabel ? fitLabel(n.label) : null;
+    const lines = fitted ? fitted.lines : wrapLabel(n.label, 24);
+    const longest = fitted ? Math.max(fitted.width, 4 * charW) : Math.max(...lines.map((l) => l.length), 4) * charW;
+    const w = Math.round(longest + typeSize * 1.8);
     const h = Math.round(lines.length * lineH + typeSize * 0.9);
     return [n.id, { ...n, lines, w, h }];
   }));
@@ -329,10 +331,17 @@ const diagramTool = {
     const wide = c.width >= c.height;
     const dia = parseDiagram(a.text);
     const typeSize = a.typeSize > 0 ? a.typeSize : Math.round(Math.min(c.width, c.height) * 0.026);
-    const layout = layoutDiagram(dia, { wide, typeSize });
+    // labels on three balanced lines at most within 24 letters' width, measured with the host's fitText (plan C1)
+    const fitLabel = ctx.fitText ? (label) => ctx.fitText(String(label ?? ''), { width: typeSize * 0.6 * 24, lines: 3, max: typeSize, min: typeSize, weight: 600 }) : null;
+    const layout = layoutDiagram(dia, { wide, typeSize, fitLabel });
     const at = a.at ?? ctx.time ?? 0;
     const fit = a.fit > 0 && a.fit <= 1 ? a.fit : 0.8;
-    const k = Math.min((c.width * fit) / Math.max(1, layout.w), (c.height * fit) / Math.max(1, layout.h));
+    // within the frame's safe area where the host says it, inside `fit` of the frame either way
+    const sa = ctx.safeArea ? ctx.safeArea() : null;
+    const area = sa ? { x: Math.max(sa.x, c.width * (1 - fit) / 2), y: Math.max(sa.y, c.height * (1 - fit) / 2) } : { x: c.width * (1 - fit) / 2, y: c.height * (1 - fit) / 2 };
+    area.w = sa ? Math.min(sa.x + sa.w, c.width * (1 + fit) / 2) - area.x : c.width * fit;
+    area.h = sa ? Math.min(sa.y + sa.h, c.height * (1 + fit) / 2) - area.y : c.height * fit;
+    const k = Math.min(area.w / Math.max(1, layout.w), area.h / Math.max(1, layout.h));
     // the type on screen: the layout was measured at typeSize, then scaled by k with the boxes
     const ts = typeSize * k;
     const tokens = doc.tokens ?? {};
@@ -374,7 +383,7 @@ const diagramTool = {
     const dim = a.highlight && lift.size ? 0.35 : 1;
     const taken = new Set(Object.keys(doc.compositions?.[ctx.compId]?.layers ?? {}));
     const take = (base) => { let id = base, n = 1; while (taken.has(id)) { n++; id = `${base}-${n}`; } taken.add(id); return id; };
-    const ox = (c.width - layout.w * k) / 2, oy = (c.height - layout.h * k) / 2;
+    const ox = area.x + (area.w - layout.w * k) / 2, oy = area.y + (area.h - layout.h * k) / 2;
     const world = (x, y) => [r2(ox + x * k), r2(oy + y * k)];
     const ops = [];
     const children = [];
@@ -503,7 +512,7 @@ const diagramCheck = {
   },
 };
 
-export const meta = { id: 'tramme/diagram', name: 'diagram', version: '1.0.0', description: 'Flows, architectures, cycles and trees from flowchart text, laid out layered, ring or hub, drawn as editable boxes and self-drawing edges', api: 1 };
+export const meta = { id: 'tramme/diagram', name: 'diagram', version: '1.0.1', description: 'Flows, architectures, cycles and trees from flowchart text, laid out layered, ring or hub, drawn as editable boxes and self-drawing edges', api: 1 };
 export const tools = [diagramTool];
 export const checks = [diagramCheck];
 export const messages = {

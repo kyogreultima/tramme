@@ -42,9 +42,10 @@ export function tagMotion(animation: TagProps['animation'], age: number, left: n
 }
 
 /** the tag of an event measured with the type set on ctx: its chip and where it starts */
-function tagBox(ctx: CanvasRenderingContext2D, p: TagProps, r: EventsReader, e: TimedEvent) {
+function tagBox(ctx: CanvasRenderingContext2D, p: TagProps, r: EventsReader, e: TimedEvent, maxW = Infinity) {
   const label = upper(p.uppercase, String(e.label ?? '')), value = p.show === 'change' ? r.changes(e, p.key) : p.show === 'total' ? r.after(e, p.key) : '';
-  const chip = chipOf(ctx, p, label, value, p.padding, p.gap);
+  // no wider than the frame allows (plan C1): a long label ends in an ellipsis rather than leave the frame
+  const chip = chipOf(ctx, p, label, value, p.padding, p.gap, maxW);
   return { ...chip, x: alignX(p.align, chip.w) };
 }
 
@@ -72,7 +73,7 @@ export const tag: NodeType<TagProps> = {
     const ctx = measureCtx();
     setType(ctx, p, host);
     const list = listOf(p.events, host), r = eventsReader(list, Infinity);
-    const widths = r.list.filter((e) => !p.key || r.changes(e, p.key)).map((e) => tagBox(ctx, p, r, e).w);
+    const widths = r.list.filter((e) => !p.key || r.changes(e, p.key)).map((e) => tagBox(ctx, p, r, e, host.width * 0.8).w);
     const w = Math.max(p.size * 4, ...widths), h = chipHeight(p.size, p.padding[1]);
     return { x: alignX(p.align, w), y: -h / 2, w, h };
   },
@@ -83,7 +84,7 @@ export const tag: NodeType<TagProps> = {
       const m = tagMotion(p.animation, on.age, on.left, on.cut);
       if (m.alpha <= 0) return;
       setType(ctx, p, host);
-      const b = tagBox(ctx, p, eventsReader(list, host.t), on.event), mid = b.x + b.w / 2;
+      const b = tagBox(ctx, p, eventsReader(list, host.t), on.event, host.width * 0.8), mid = b.x + b.w / 2;
       ctx.save();
       ctx.globalAlpha *= m.alpha;
       // it pops around its middle

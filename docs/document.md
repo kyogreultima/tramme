@@ -300,6 +300,8 @@ Property types: `number`, `vec2`, `bool`, `color`, `paint`, `enum` (`options`), 
 
 A node that lays a single coat of paint (a picture, a fill alone, a stroke alone) says so with `flat: true`, or `flat(props)` when it depends on its props: at a partial opacity it is drawn straight onto the frame. Any other node is drawn whole first, then laid down at its opacity and blend mode, so a fill and its stroke do not show through each other during a fade.
 
+A node that lays out text at draw time can call `host.fitText(text, { width, lines, max, min, measure })` (the same as the tools' `fitText`; give `measure` from the canvas being drawn on) to size, break and shorten it as the recipes do.
+
 A node that draws past its `bounds` (a thick stroke, a mitred corner, particles flying off) gives the box of everything it draws with `inkBounds(props, host)`, in its local space, or null when it may draw anywhere: effects run over that box. Without it, the renderer takes `bounds` grown by half of a `strokeWidth` prop and a margin for glyphs and antialiasing.
 
 A node that cannot draw says why by what it throws: `FileLoading` (its file is on its way), `FileMissing` (the file could not be read) or `NothingChosen` (no file or folder is set yet), from `@tramme/core`; a plugin, which cannot import them, sets `failure` on its error to `'loading'`, `'missing'` or `'choose'` (with `file`, or `what: 'file' | 'folder'`). The preview shows each in its own way: a discreet outline while the file comes, the file's name when it is missing, a hint to choose one, and the red hatched frame only for any other error. Only a missing file and a real error are listed as errors. An export draws none of these: a layer with nothing chosen is left empty, anything else stops it with the layer named.
@@ -353,6 +355,8 @@ export const tools = [{
     //   transcript(assetId, { ask }?): the transcript of a sound or video asset (the user is asked to make it when missing)
     //   signal: aborted when the user stops the turn; progress(done, total, step?): how far a long tool is
     //   packFile(path): a data file beside a shipped pack (plugins/<pack>/), for the packs only
+    //   fitText?(text, { width, lines?, max, min, weight?, tracking?, font? }): the text sized and broken to the width as the recipes do it: balanced lines, then smaller down to min, then an ellipsis ({ size, lines, text, width, cut })
+    //   safeArea?(width?, height?): where text is safe in the composition (or a frame of that size): title safe, or clear of the platforms' interface in a vertical frame
     //   fetch(url, init): an installed plugin's declared requests (meta.permissions), a Response
     const ops = [/* JSON Patch operations on ctx.doc */];
     return { text: `${count} stars`, ops, label: 'Star field' };

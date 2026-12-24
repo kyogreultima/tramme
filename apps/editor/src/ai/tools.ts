@@ -5,7 +5,7 @@
 // only changes through proposals the user applies.
 
 import { copiesFor, copyId, installedTypes, sandboxedDoc } from '../installed.ts';
-import { applyOps, getAt, isTranscript, pointer, remapTranscript, silences, repairToolInput, toolInputIssues, toolOutput, validate, type TrammeDoc, type Op, type Registry, type ToolContext, type Transcript } from '@tramme/core';
+import { applyOps, getAt, isTranscript, pointer, remapTranscript, safeArea, silences, repairToolInput, toolInputIssues, toolOutput, validate, type TrammeDoc, type Op, type Registry, type ToolContext, type Transcript } from '@tramme/core';
 import { editorEvaluator } from '../evaluator.ts';
 import { DOCUMENT, isChatPath, MANIFEST, pathIssue, srcPath } from '@tramme/project';
 import { VideoFrames } from '@tramme/render';
@@ -18,6 +18,7 @@ import { isSceneTextPath } from '../scene-tools.ts';
 import { bumpScene } from '../webscene-preview.ts';
 import { api, type AiEvent } from '../api.ts';
 import { describeOp, fitLongest, freshId, replaceOnce } from '../model.ts';
+import { fit } from '../fit.ts';
 import { analyses, jpegOf, loadImage } from '../perception.ts';
 import { fileProject, requireFileProject, sameFileProject, safeName } from '../files.ts';
 import { transcriptFor, transcriptIdOf } from '../speech.ts';
@@ -504,6 +505,9 @@ ${r.content[0].type === 'text' ? r.content[0].text : ''}`);
       doc, compId, registry,
       time: S.time.peek(),
       selection: S.selection.peek().filter((id) => doc.compositions[compId].layers[id]),
+      // text fitted as the recipes fit it, measured with the document's font here (plan C1)
+      fitText: (text, o) => fit(doc, text, { ...o, weight: o.weight ?? 400, font: o.font ?? null }),
+      safeArea: (w, h) => safeArea(w ?? doc.compositions[compId].width, h ?? doc.compositions[compId].height),
       assetUrl: (id) => { current(); const a = doc.assets[id]; if (!a) throw new Error(`unknown asset: ${id}`); const url = urlOf(a.src); assetPath(a.src); return url; },
       readText: async (path) => { const value = await readProjectText(projectId, isSceneTextPath(path) ? projectPath(path) : assetPath(path)); current(); return value; },
       readFile: async (path) => {

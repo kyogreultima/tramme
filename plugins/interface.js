@@ -412,7 +412,7 @@ const table = piece('ui.table', 'Table',
     });
   });
 
-export const meta = { id: 'tramme/interface', name: 'interface', version: '1.0.0', description: 'Interface pieces (rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons, tables) in a light or a dark palette, and a tool that fills a device screen with them', api: 1 };
+export const meta = { id: 'tramme/interface', name: 'interface', version: '1.0.1', description: 'Interface pieces (rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons, tables) in a light or a dark palette, and a tool that fills a device screen with them', api: 1 };
 export const nodes = [row, plan, cart, ring, bar, badge, toast, toggle, button, table];
 
 // ── laying a screen ──────────────────────────────────────────
@@ -505,7 +505,11 @@ const screenTool = {
     const width = Math.round(W) - 2 * inset, between = gap ?? Math.round(inset / 2);
     const accent = ctx.doc.tokens?.accent?.type === 'color';
     const merged = pieces.map((it) => ({ ...it, props: { theme, width, ...(accent ? { accent: '@accent' } : {}), ...(font ? { font } : {}), ...(it.props ?? {}) } }));
-    const heading = title ? Math.round(width * 0.075) : 0, headingH = heading ? Math.round(heading * 1.25) + between : 0;
+    // the screen's title within its width, on two balanced lines at most, smaller when it must be (the host's fitText; plan C1)
+    const heading0 = title ? Math.round(width * 0.075) : 0;
+    const titled = title && ctx.fitText ? ctx.fitText(String(title), { width, lines: 2, max: heading0, min: Math.round(heading0 * 0.6), weight: 800, font }) : null;
+    const heading = titled ? Math.round(titled.size) : heading0, headingLines = titled ? titled.lines.length : 1;
+    const headingH = heading ? Math.round(heading * 1.25 * headingLines) + between : 0;
     const placed = layoutPieces(merged, width, between);
     const bottom = (k) => headingH + placed[k].y + placed[k].h;
     let kept = placed.findIndex((_, k) => bottom(k) > room);
@@ -535,7 +539,7 @@ const screenTool = {
       const lid = fresh('screen-title');
       const e = enter(0, top0, undefined);
       e.transform.position = { $k: [{ t: e.in, v: [-width / 2, top0 + lift], ease }, { t: r3(e.in + ENTER), v: [-width / 2, top0] }] };
-      ops.push({ op: 'add', path: `/compositions/${cid}/layers/${lid}`, value: { type: 'text', name: 'Screen title', ...e, props: { text: String(title), size: heading, weight: 800, align: 'left', baseline: 'top', color: PALETTE[theme]?.text ?? PALETTE.light.text, ...(font ? { font } : {}) } } });
+      ops.push({ op: 'add', path: `/compositions/${cid}/layers/${lid}`, value: { type: 'text', name: 'Screen title', ...e, props: { text: titled ? titled.text : String(title), size: heading, weight: 800, align: 'left', baseline: 'top', color: PALETTE[theme]?.text ?? PALETTE.light.text, ...(font ? { font } : {}) } } });
       ids.push(lid);
     }
     for (let k = 0; k < kept; k++) {

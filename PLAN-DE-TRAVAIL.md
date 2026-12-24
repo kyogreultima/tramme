@@ -499,16 +499,18 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
 
 ## C. Bugs des éléments prêts à l'emploi et de l'éditeur
 
-- [ ] **C1 · Les recettes et modèles débordent avec un texte long** `bug` `mesuré` `L`
+- [x] **C1 · Les recettes et modèles débordent avec un texte long** `bug` `mesuré` `L`
   - **Où** : `apps/editor/src/recipes.ts` et `templates.ts`. `kinetic-title` et `quote` coupent bien leurs lignes (`wrapWords`) ; les autres non.
   - **Constat** : `title` sort de l'image en 16:9 et en 9:16 ; `list`, `stat` et `keyword` en sortent en 9:16 (`keyword` touche les bords en 16:9) ; dans `timeline` les étiquettes se chevauchent en 9:16 ; dans `bar-chart` les noms de catégories se chevauchent dans les deux formats.
   - **À faire** : une fonction unique `fitText(doc, texte, { largeur, lignes, tailleMin, tailleMax, graisse, police })` qui rend la taille et les lignes : d'abord couper en lignes équilibrées, puis réduire jusqu'à la taille minimale, puis tronquer avec « … ». Mesurée quand un canvas existe, estimée sinon (comme `measure`). L'utiliser dans **toutes** les recettes, tous les modèles, les packs `diagram`, `charts`, `interface`, `chat`, `walkthrough`, et dans les outils `callout` et `event-*`. Les marges viennent des zones de sécurité (`safeZones` dans `Viewport.tsx`, à déplacer dans `packages/core`), interface de TikTok et Reels comprise en vertical.
   - **Fini quand** : un test passe chaque recette et chaque modèle avec quatre textes (1 mot, 12 mots, un mot de 40 lettres, trois lignes), en 16:9, 1:1, 4:5 et 9:16 : aucune boîte de texte ne sort de la zone de sécurité et aucune n'en chevauche une autre. Le contrôle existe déjà en partie (`packages/core/src/checks.ts`) : complète-le s'il laisse passer ces cas.
   - Dépend de I1 pour la largeur de bloc ; commence par la fonction, elle servira aux deux.
+  - **Fait** : `fitText` et `safeArea` dans `packages/core/src/text-fit.ts` (zones de sécurité déplacées depuis `Viewport.tsx`, interface TikTok/Reels en vertical) ; `fit` côté éditeur mesure au canvas ou estime. Utilisées dans toutes les recettes, tous les modèles, les packs diagram, charts, interface, chat, walkthrough, et les outils `callout` et `event-*` ; offertes aux outils (`ctx.fitText`, `ctx.safeArea`) et aux nœuds (`host.fitText`). Le contrôle `safe-zone` suit la vraie zone. Test : `apps/editor/test/fit-dressings.test.ts` (4 textes × 4 formats, recettes et modèles).
 
-- [ ] **C2 · Bandeau de nom (« lower third ») trop long** `bug` `mesuré` `S`
+- [x] **C2 · Bandeau de nom (« lower third ») trop long** `bug` `mesuré` `S`
   - **Où** : `templates.ts:137` : la largeur du bandeau est estimée à 0,6 × taille par lettre.
   - **À faire** : `measure`, puis `fitText` à 70 % de la largeur, sur deux lignes au plus ; le bandeau suit.
+  - **Fait** : Fait dans C1 : nom et rôle mesurés puis ajustés à 70 % de la largeur (et dans la zone de sécurité), deux lignes au plus ; le bandeau suit leur largeur mesurée. Couvert par `fit-dressings.test.ts`.
 
 - [ ] **C3 · Le trait sous un titre de section coupe les jambages (g, j, p, q, y)** `bug` `mesuré` `S`
   - **Où** : `templates.ts:98`, trait posé à `y + size × 0,42`.

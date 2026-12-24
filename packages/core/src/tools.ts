@@ -6,7 +6,8 @@
 // (validated, previewed, undoable).
 
 import type { Op } from './ops.ts';
-import type { Registry } from './registry.ts';
+import type { Rect, Registry } from './registry.ts';
+import type { Fitted } from './text-fit.ts';
 import type { Transcript } from './transcript.ts';
 import type { Token, TrammeDoc } from './types.ts';
 
@@ -52,6 +53,14 @@ export interface ToolContext {
    * command line. The data is never copied into the project.
    */
   packFile?(path: string): Promise<string>;
+  /**
+   * A text sized and broken to a width (plan C1): balanced lines, then smaller down to `min`, then an
+   * ellipsis; measured as the engine draws text where the host can, estimated otherwise. Absent in
+   * older hosts: a tool then keeps its own estimate.
+   */
+  fitText?(text: string, o: { width: number; lines?: number; max: number; min: number; weight?: number; tracking?: number; font?: string | null }): Fitted;
+  /** where text is safe in the composition the tool works on, or in a frame of the size given (title safe, or clear of the platforms' interface in a vertical frame) */
+  safeArea?(width?: number, height?: number): Rect;
   /** the files of the project (path, bytes), the ones the document does not reference included (documents brought in) */
   files(): Promise<{ path: string; size: number }[]>;
   /** the files of a web scene's folder (scenes/<id>), whatever their type; absent in the command line */

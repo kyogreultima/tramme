@@ -2,7 +2,7 @@
 // (the tracking added after the last glyph is not counted). Weight is a
 // number so variable fonts animate continuously.
 
-import type { Host, NodeType, Paint, PropSchema, Vec2 } from '@tramme/core';
+import { fitText, type Host, type NodeType, type Paint, type PropSchema, type Vec2 } from '@tramme/core';
 import { canvasPaint, roundRect } from './paint.ts';
 
 export const TYPE: PropSchema = {
@@ -55,8 +55,16 @@ export interface Chip { label: string; value: string; pad: number; lw: number; g
 export const chipHeight = (size: number, padY: number) => size * (2 * CAP + padY * 2);
 
 /** a chip measured with the type set on ctx: padding and gap in em */
-export function chipOf(ctx: CanvasRenderingContext2D, p: { tracking: number; size: number }, label: string, value: string, padding: Vec2, gap: number): Chip {
-  const pad = p.size * padding[0], g = label && value ? gap * p.size : 0, lw = runWidth(ctx, label, p);
+export function chipOf(ctx: CanvasRenderingContext2D, p: { tracking: number; size: number }, label: string, value: string, padding: Vec2, gap: number, maxW = Infinity): Chip {
+  const pad = p.size * padding[0], g = label && value ? gap * p.size : 0;
+  // wider than it may be (plan C1): what follows the label shortened first, then the label, each ending in an ellipsis (fitText)
+  const room = maxW - pad * 2 - g, measure = (s: string) => runWidth(ctx, s, p);
+  const cut = (s: string, w: number) => (s && measure(s) > w ? fitText(s, { width: Math.max(w, p.size), lines: 1, max: p.size, min: p.size, measure: (x) => measure(x) }).text : s);
+  if (Number.isFinite(room) && measure(label) + measure(value) > room) {
+    value = cut(value, Math.max(room - measure(label), room * 0.4));
+    label = cut(label, room - measure(value));
+  }
+  const lw = runWidth(ctx, label, p);
   return { label, value, pad, lw, gap: g, w: pad * 2 + lw + g + runWidth(ctx, value, p), h: chipHeight(p.size, padding[1]) };
 }
 

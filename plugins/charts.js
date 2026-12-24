@@ -96,6 +96,8 @@ const barNode = {
       ctx.translate(-w / 2, -h / 2);
       ctx.font = FONT(p, host, labelSize);
       ctx.textBaseline = 'alphabetic';
+      // a label no wider than its room, ending in an ellipsis, measured as drawn (the host's fitText; plan C1)
+      const clip = (text, room) => (host.fitText && ctx.measureText(text).width > room ? host.fitText(text, { width: Math.max(room, labelSize), lines: 1, max: labelSize, min: labelSize, measure: (s2) => ctx.measureText(s2).width }).text : text);
 
       if (p.orientation === 'horizontal') {
         const labelW = Math.min(w * 0.32, Math.max(...data.map((d) => d.label.length), 3) * labelSize * 0.62);
@@ -107,7 +109,7 @@ const barNode = {
         data.forEach((d, i) => {
           const y = i * row + (row - barH) / 2;
           ctx.fillStyle = 'rgba(128,128,128,0.9)', ctx.textAlign = 'right';
-          ctx.fillText(d.label, labelW - u * 0.015, y + barH / 2 + labelSize * 0.35);
+          ctx.fillText(clip(d.label, labelW - u * 0.015), labelW - u * 0.015, y + barH / 2 + labelSize * 0.35);
           const bw = (Math.max(0, d.value) / max) * plotW * barProgress(t, i, stagger);
           ctx.fillStyle = p.fill;
           ctx.beginPath(); ctx.roundRect(labelW, y, Math.max(1, bw), barH, Math.min(barH / 2, u * 0.012)); ctx.fill();
@@ -128,7 +130,7 @@ const barNode = {
         ctx.fillStyle = p.fill;
         ctx.beginPath(); ctx.roundRect(bx, baseline - bh, barW, Math.max(1, bh), Math.min(barW / 2, u * 0.012)); ctx.fill();
         if (p.showValues && barProgress(t, i, stagger) > 0.55) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.textAlign = 'center'; ctx.fillText(fmt(d.value), bx + barW / 2, baseline - bh - u * 0.02); }
-        if (i % every === 0) { ctx.fillStyle = 'rgba(128,128,128,0.9)'; ctx.textAlign = 'center'; ctx.fillText(d.label, bx + barW / 2, baseline + labelSize); }
+        if (i % every === 0) { ctx.fillStyle = 'rgba(128,128,128,0.9)'; ctx.textAlign = 'center'; ctx.fillText(clip(d.label, slot * every * 0.94), bx + barW / 2, baseline + labelSize); }
       });
       ctx.restore();
     },

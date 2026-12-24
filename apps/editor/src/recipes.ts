@@ -5,8 +5,11 @@
 // language; the kit tool applies a kit. All of it is a tool of the editor's
 // vocabulary: the assistant runs it (use_tool), the user too (/ menu).
 
-import type { EaseSpec, KitType, Op, ToolContext, ToolType, TrammeDoc, Vec2 } from '@tramme/core';
-import { pointer, spokenTimes } from '@tramme/core';
+import type { EaseSpec, Fitted, KitType, Op, ToolContext, ToolType, TrammeDoc, Vec2 } from '@tramme/core';
+import { pointer, safeArea, spokenTimes } from '@tramme/core';
+import { fit, measure } from './fit.ts';
+
+export { fit, measure };
 import { adder } from './templates.ts';
 import { clip, isToolAsset, mediaAssetsOf } from './model.ts';
 import { slugOf } from './typefaces/files.ts';
@@ -42,16 +45,6 @@ export function style(doc: TrammeDoc) {
     /** the face of headlines: the font asset named "(display)" when the film has one, else the text face */
     display: named('display') ?? font,
   };
-}
-
-/** the width of a text, measured with the document's font when a canvas is there, estimated otherwise */
-export function measure(doc: TrammeDoc, text: string, size: number, weight: number, font: string | null): number {
-  try {
-    const g = document.createElement('canvas').getContext('2d')!;
-    const family = font ? doc.assets[font]?.family || font : 'sans-serif';
-    g.font = `${weight} ${size}px "${family}", sans-serif`;
-    return g.measureText(text).width;
-  } catch { return text.length * size * (weight >= 700 ? 0.64 : 0.56); }
 }
 
 /** the width of a counter: digits in equal cells (the widest digit), other signs at their own width, as the node draws it */
@@ -105,26 +98,28 @@ const kineticTitle: ToolType<TitleArgs> = {
   },
 };
 
+const kindOf = (a: TitleArgs) => a.style ?? 'rise';
+
 /** the kinetic title's layers; `times`: when each word enters (with the voice), else one after the other from the start */
 function kineticOf(a: TitleArgs, ctx: ToolContext, times?: number[]) {
   const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 3));
-  const u = Math.min(c.width, c.height), size = a.size ?? Math.round(u * (c.height > c.width ? 0.1 : 0.085)), weight = 800;
-  const words = a.text.split(/\s+/).filter(Boolean);
-  if (!words.length) throw new Error('kinetic-title: text is empty');
-  // lines within 84 % of the width
-  const space = measure(doc, ' ', size, weight, s.display), max = c.width * 0.84;
-  const lines: { word: string; w: number; i: number }[][] = [[]];
-  let lineW = 0;
-  words.forEach((word, i) => {
-    const w = measure(doc, word, size, weight, s.display);
-    if (lines.at(-1)!.length && lineW + space + w > max) { lines.push([]); lineW = 0; }
-    lineW += (lines.at(-1)!.length ? space : 0) + w;
-    lines.at(-1)!.push({ word, w, i });
-  });
-  const lh = size * 1.12, y = a.place === 'top' ? c.height * 0.22 : a.place === 'bottom' ? c.height * 0.74 : c.height * 0.48;
+  const u = Math.min(c.width, c.height), weight = 800, area = safeArea(c.width, c.height);
+  if (!a.text.trim()) throw new Error('kinetic-title: text is empty');
+  // balanced lines in the safe area, smaller when the title is long (plan C1); a size asked for is where it starts
+  const want = a.size ?? Math.round(u * (c.height > c.width ? 0.1 : 0.085));
+  // a word is laid alone (its own layer): a little room for what a line measured whole and a row of words differ by
+  const fitted = fit(doc, a.text, { width: area.w * 0.97, lines: 4, max: want, min: Math.min(want, Math.round(u * 0.045)), weight, font: s.display, tracking: -0.01 });
+  const size = Math.round(fitted.size), space = measure(doc, ' ', size, weight, s.display);
+  let rank = 0;
+  const lines = fitted.lines.map((line) => line.split(' ').filter(Boolean).map((word) => ({ word, w: measure(doc, word, size, weight, s.display) - 0.01 * size * Math.max(0, [...word].length - 1), i: rank++ })));
+  const words = lines.flat().map((x) => x.word);
+  // the block, its entrance's rise below it included, kept in the safe area
+  const lh = size * 1.12, half = ((lines.length - 1) * lh) / 2, rise = kindOf(a) === 'rise' ? size * 0.55 : 0;
+  const placed = a.place === 'top' ? c.height * 0.22 : a.place === 'bottom' ? c.height * 0.74 : c.height * 0.48;
+  const y = Math.min(Math.max(placed, area.y + half + size * 0.5), area.y + area.h - half - size * 0.5 - rise);
   const { add, done } = adder(doc, ctx.compId);
   const children: string[] = [];
-  const kind = a.style ?? 'rise';
+  const kind = kindOf(a);
   lines.forEach((line, li) => {
     const total = line.reduce((t, x, k) => t + x.w + (k ? space : 0), 0);
     let x = -total / 2;
@@ -151,7 +146,7 @@ function kineticOf(a: TitleArgs, ctx: ToolContext, times?: number[]) {
   // the whole title leaves together
   add('kinetic-title', {
     type: 'group', props: { isolate: true }, name: clip(a.text, 39), in: at, out: end,
-    transform: { position: [r(c.width / 2), r(y)], opacity: { $k: [{ t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } },
+    transform: { position: [r(area.x + area.w / 2), r(y)], opacity: { $k: [{ t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } },
     children,
   });
   return { ops: done(), label: `Kinetic title "${a.text}"`, text: `Kinetic title (${kind}), ${words.length} word(s) on ${lines.length} line(s), from ${at} to ${end} s${times ? `, each word as it is said (${times.map((x) => `${x} s`).join(', ')})` : ''}.` };
@@ -187,22 +182,36 @@ const barChart: ToolType<ChartArgs> = {
     if (rows.length < 1) throw new Error('bar-chart: no value in data (expected "Label: 12, Other: 30")');
     if (rows.length > 12) throw new Error('bar-chart: 12 bars at most');
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 5));
-    const u = Math.min(c.width, c.height), top = Math.max(...rows.map((x) => x.value), 1e-9);
-    const boxW = c.width * 0.8, boxH = c.height * (c.height > c.width ? 0.36 : 0.46), base = r(c.height * (a.title ? 0.74 : 0.7));
-    const slot = boxW / rows.length, bw = r(slot * 0.62), labelSize = Math.round(u * 0.034), valueSize = Math.round(u * 0.052);
+    const u = Math.min(c.width, c.height), top = Math.max(...rows.map((x) => x.value), 1e-9), area = safeArea(c.width, c.height);
+    // everything inside the safe area (plan C1): the title on top, the labels under the axis, the bars and their values between
+    const boxW = area.w, slot = boxW / rows.length, bw = r(slot * 0.62), cx = area.x + area.w / 2;
+    const title = a.title ? fit(doc, a.title, { width: area.w, lines: 2, max: Math.round(u * 0.055), min: Math.round(u * 0.035), weight: 800, font: s.display }) : null;
+    const titleSize = title ? Math.round(title.size) : 0, titleH = title ? titleSize * (1 + (title.lines.length - 1) * 1.2) : 0;
+    // the labels at one size, each on two lines at most within its slot
+    const labelFits = rows.map((row) => fit(doc, row.label, { width: slot * 0.92, lines: 2, max: Math.round(u * 0.034), min: Math.round(u * 0.018), weight: 500, font: s.font }));
+    const labelSize = Math.round(Math.min(...labelFits.map((f) => f.size)));
+    const labels = rows.map((row) => fit(doc, row.label, { width: slot * 0.92, lines: 2, max: labelSize, min: labelSize, weight: 500, font: s.font }));
+    const labelLines = Math.max(...labels.map((f) => f.lines.length)), labelH = labelSize * (1 + (labelLines - 1) * 1.2);
+    // the values as wide as their slot at most
+    const shownOf = (v: number) => `${Number.isInteger(v) ? v : v.toFixed(1)}`;
+    const widest = Math.max(...rows.map((row) => counterWidth(doc, shownOf(row.value), 100, 800, s.font) / 100 + (a.unit ? measure(doc, a.unit, 70, 600, s.font) / 100 + 0.08 : 0)));
+    const valueSize = Math.max(8, Math.round(Math.min(u * 0.052, (slot * 0.94) / Math.max(widest, 1e-6))));
+    const base = r(area.y + area.h - labelH - labelSize * 0.6);
+    const boxH = Math.max(u * 0.05, base - (area.y + (title ? titleH + u * 0.03 : 0) + valueSize * 1.3));
     const { add, done } = adder(doc, ctx.compId);
     const fadeOut = { $k: [{ t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] };
-    if (a.title) add('chart-title', { type: 'text', name: a.title, in: at, out: end, transform: { position: { $k: [{ t: at, v: [r(c.width / 2), r(base - boxH - u * 0.1 + u * 0.03)], ease: s.enter }, { t: r(at + s.pace), v: [r(c.width / 2), r(base - boxH - u * 0.1)] }] }, opacity: { $k: [{ t: at, v: 0, ease: s.enter }, { t: r(at + s.pace), v: 1 }, { t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, props: { text: a.title, size: Math.round(u * 0.055), weight: 800, align: 'center', baseline: 'middle', color: s.ink, ...(s.display ? { font: s.display } : {}) } });
-    add('chart-axis', { type: 'shape.rect', name: 'Axis', in: at, out: end, transform: { position: [r(c.width / 2), base], scale: { $k: [{ t: at, v: [0, 1], ease: s.enter }, { t: r(at + s.pace), v: [1, 1] }] }, opacity: fadeOut }, props: { size: [r(boxW), Math.max(2, Math.round(u * 0.004))], fill: s.ink } });
+    const titleY = r(area.y + titleSize * 0.56);
+    if (title) add('chart-title', { type: 'text', name: a.title, in: at, out: end, transform: { position: { $k: [{ t: at, v: [r(cx), r(titleY + u * 0.03)], ease: s.enter }, { t: r(at + s.pace), v: [r(cx), titleY] }] }, opacity: { $k: [{ t: at, v: 0, ease: s.enter }, { t: r(at + s.pace), v: 1 }, { t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, props: { text: title.text, size: titleSize, weight: 800, align: 'center', baseline: 'middle', color: s.ink, ...(s.display ? { font: s.display } : {}) } });
+    add('chart-axis', { type: 'shape.rect', name: 'Axis', in: at, out: end, transform: { position: [r(cx), base], scale: { $k: [{ t: at, v: [0, 1], ease: s.enter }, { t: r(at + s.pace), v: [1, 1] }] }, opacity: fadeOut }, props: { size: [r(boxW), Math.max(2, Math.round(u * 0.004))], fill: s.ink } });
     const best = rows.reduce((b, x, i) => (x.value > rows[b].value ? i : b), 0);
     rows.forEach((row, i) => {
-      const x = r(c.width / 2 - boxW / 2 + slot * (i + 0.5)), h = r(Math.max(2, (Math.max(0, row.value) / top) * boxH));
+      const x = r(area.x + slot * (i + 0.5)), h = r(Math.max(2, (Math.max(0, row.value) / top) * boxH));
       const t0 = r(at + 0.2 + i * Math.max(s.stagger, 0.08)), t1 = r(t0 + s.pace * 1.6);
       add(`bar-${i + 1}`, { type: 'shape.rect', name: `${row.label} · bar`, in: at, out: end, transform: { anchor: [0, r(h / 2)], position: [x, base], scale: { $k: [{ t: t0, v: [1, 0], ease: s.enter }, { t: t1, v: [1, 1] }] }, opacity: fadeOut }, props: { size: [bw, h], radius: Math.round(bw * 0.08), fill: i === best ? s.accent : s.ink } });
-      const shown = `${Number.isInteger(row.value) ? row.value : row.value.toFixed(1)}`;
+      const shown = shownOf(row.value);
       add(`bar-value-${i + 1}`, { type: 'text.counter', name: `${row.label} · value`, in: t0, out: end, transform: { position: { $k: [{ t: t0, v: [x, r(base - u * 0.02)], ease: s.enter }, { t: t1, v: [x, r(base - h - u * 0.025)] }] }, opacity: { $k: [{ t: t0, v: 0, ease: s.enter }, { t: r(t0 + 0.2), v: 1 }, { t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, props: { from: shown.replace(/\d/g, '0'), to: shown, progress: { $k: [{ t: t0, v: 0, ease: s.enter }, { t: t1, v: 1 }] }, turns: 0, size: valueSize, weight: 800, align: 'center', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
       if (a.unit) add(`bar-unit-${i + 1}`, { type: 'text', name: `${row.label} · unit`, in: t1, out: end, transform: { position: [r(x + counterWidth(doc, shown, valueSize, 800, s.font) / 2 + valueSize * 0.08), r(base - h - u * 0.025)], opacity: { $k: [{ t: t1, v: 0, ease: s.enter }, { t: r(t1 + 0.25), v: 1 }, { t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, props: { text: a.unit, size: Math.round(valueSize * 0.7), weight: 600, align: 'left', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
-      add(`bar-label-${i + 1}`, { type: 'text', name: `${row.label} · label`, in: at, out: end, transform: { position: [x, r(base + labelSize * 1.4)], opacity: { $k: [{ t: t0, v: 0, ease: s.enter }, { t: r(t0 + s.pace), v: 1 }, { t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, props: { text: row.label, size: labelSize, weight: 500, align: 'center', baseline: 'middle', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
+      add(`bar-label-${i + 1}`, { type: 'text', name: `${row.label} · label`, in: at, out: end, transform: { position: [x, r(base + labelSize * 0.5)], opacity: { $k: [{ t: t0, v: 0, ease: s.enter }, { t: r(t0 + s.pace), v: 1 }, { t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, props: { text: labels[i].text, size: labelSize, weight: 500, align: 'center', baseline: 'top', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
     });
     return { ops: done(), label: `Bar chart${a.title ? ` "${a.title}"` : ''}`, text: `Bar chart of ${rows.length} value(s) (highest: ${rows[best].label}, in the accent colour), from ${at} to ${end} s.` };
   },
@@ -228,12 +237,18 @@ const stat: ToolType<StatArgs> = {
   run(a, ctx) {
     if (!/\d/.test(a.value)) throw new Error('stat: the value needs digits');
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 3));
-    const u = Math.min(c.width, c.height), size = Math.round(u * 0.22), y = a.place === 'top' ? c.height * 0.3 : a.place === 'bottom' ? c.height * 0.66 : c.height * 0.46;
+    const u = Math.min(c.width, c.height), area = safeArea(c.width, c.height), cx = r(area.x + area.w / 2);
+    // the figure as wide as the safe area at most, its line under it on two lines at most (plan C1)
+    const size = Math.round(Math.min(u * 0.22, area.w / Math.max(1e-6, counterWidth(doc, a.value, 100, 900, s.display) / 100)));
+    const label = a.label ? fit(doc, a.label, { width: area.w, lines: 2, max: Math.round(u * 0.05), min: Math.round(u * 0.03), weight: 600, font: s.font }) : null;
+    const labelH = label ? label.size * (1 + (label.lines.length - 1) * 1.2) + size * 0.42 : size * 0.2;
+    const want = a.place === 'top' ? c.height * 0.3 : a.place === 'bottom' ? c.height * 0.66 : c.height * 0.46;
+    const y = Math.min(Math.max(want, area.y + size * 0.8), area.y + area.h - labelH - size * 0.15);
     const roll = r(Math.max(0.9, s.pace * 2.2));
     const { add, done } = adder(doc, ctx.compId);
     const fade = (t0: number) => enterThenOut(s, t0, t0 + s.pace * 0.6, end);
-    add('stat-value', { type: 'text.counter', name: a.value, in: at, out: end, transform: { position: { $k: [{ t: at, v: [r(c.width / 2), r(y + size * 0.15)], ease: s.enter }, { t: r(at + s.pace), v: [r(c.width / 2), r(y)] }] }, opacity: fade(at) }, props: { from: a.value.replace(/\d/g, '0'), to: a.value, progress: { $k: [{ t: at, v: 0, ease: s.enter }, { t: r(at + roll), v: 1 }] }, turns: 1, size, weight: 900, align: 'center', color: s.accent, ...(s.display ? { font: s.display } : {}) } });
-    if (a.label) add('stat-label', { type: 'text', name: a.label, in: at, out: end, transform: { position: { $k: [{ t: r(at + roll * 0.6), v: [r(c.width / 2), r(y + size * 0.42)], ease: s.enter }, { t: r(at + roll * 0.6 + s.pace), v: [r(c.width / 2), r(y + size * 0.36)] }] }, opacity: fade(r(at + roll * 0.6)) }, props: { text: a.label, size: Math.round(u * 0.05), weight: 600, align: 'center', baseline: 'top', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
+    add('stat-value', { type: 'text.counter', name: a.value, in: at, out: end, transform: { position: { $k: [{ t: at, v: [cx, r(y + size * 0.15)], ease: s.enter }, { t: r(at + s.pace), v: [cx, r(y)] }] }, opacity: fade(at) }, props: { from: a.value.replace(/\d/g, '0'), to: a.value, progress: { $k: [{ t: at, v: 0, ease: s.enter }, { t: r(at + roll), v: 1 }] }, turns: 1, size, weight: 900, align: 'center', color: s.accent, ...(s.display ? { font: s.display } : {}) } });
+    if (label) add('stat-label', { type: 'text', name: a.label, in: at, out: end, transform: { position: { $k: [{ t: r(at + roll * 0.6), v: [cx, r(y + size * 0.42)], ease: s.enter }, { t: r(at + roll * 0.6 + s.pace), v: [cx, r(y + size * 0.36)] }] }, opacity: fade(r(at + roll * 0.6)) }, props: { text: label.text, size: Math.round(label.size), weight: 600, align: 'center', baseline: 'top', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
     return { ops: done(), label: `Key figure ${a.value}`, text: `Key figure ${a.value} rolling up from ${at} s for ${roll} s, on screen until ${end} s.` };
   },
 };
@@ -276,21 +291,6 @@ const transition: ToolType<TransitionArgs> = {
 };
 
 // ── a quote, word by word ────────────────────────────────────
-/** the words of a text wrapped into lines no wider than maxFrac of the frame */
-export function wrapWords(doc: TrammeDoc, text: string, size: number, weight: number, font: string | null, maxFrac: number, width: number): string[][] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const space = measure(doc, ' ', size, weight, font), max = width * maxFrac;
-  const lines: string[][] = [[]];
-  let lineW = 0;
-  for (const word of words) {
-    const w = measure(doc, word, size, weight, font);
-    if (lines.at(-1)!.length && lineW + space + w > max) { lines.push([]); lineW = 0; }
-    lineW += (lines.at(-1)!.length ? space : 0) + w;
-    lines.at(-1)!.push(word);
-  }
-  return lines;
-}
-
 const quote: ToolType<{ text: string; author?: string; at?: number; duration?: number; place?: 'top' | 'center' | 'bottom'; emphasis?: number }> = {
   name: 'quote', title: 'Word-by-word quote', description: 'a quotation that appears word by word, quietly, with its author line and one word in the accent colour',
   input: {
@@ -308,11 +308,17 @@ const quote: ToolType<{ text: string; author?: string; at?: number; duration?: n
   ai: { when: 'a said or written sentence worth dwelling on: testimonial, epigraph, interview pull', avoid: 'more than 25 words, or quotes that need two voices' },
   run(a, ctx) {
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 5));
-    const u = Math.min(c.width, c.height), size = a.text.length > 120 ? Math.round(u * 0.062) : Math.round(u * 0.075), weight = 500;
-    const lines = wrapWords(doc, a.text, size, weight, s.display, 0.74, c.width);
-    const words = lines.flat();
-    if (!words.length) throw new Error('quote: text is empty');
-    const lh = size * 1.34, y = a.place === 'top' ? c.height * 0.26 : a.place === 'bottom' ? c.height * 0.62 : c.height * 0.42;
+    const u = Math.min(c.width, c.height), weight = 500, area = safeArea(c.width, c.height);
+    if (!a.text.trim()) throw new Error('quote: text is empty');
+    // balanced lines in the safe area, smaller for a long quote (plan C1); each word its own layer, so a little room
+    const fitted = fit(doc, a.text, { width: area.w * 0.97, lines: 6, max: a.text.length > 120 ? Math.round(u * 0.062) : Math.round(u * 0.075), min: Math.round(u * 0.035), weight, font: s.display });
+    const size = Math.round(fitted.size), lines = fitted.lines.map((l) => l.split(' ').filter(Boolean)), words = lines.flat();
+    const author = a.author ? fit(doc, `— ${a.author}`, { width: area.w, lines: 1, max: Math.round(size * 0.42), min: Math.round(u * 0.022), weight: 600, font: s.font, tracking: 0.04 }) : null;
+    const lh = size * 1.34;
+    // the block from the quote mark's top to the author line's foot, kept in the safe area
+    const above = (lines.length * lh) / 2 + size * 0.28 + size * 2.4 * 0.8, below = author ? (lines.length * lh) / 2 + size * 0.6 + author.size : ((lines.length - 1) * lh) / 2 + size;
+    const want = a.place === 'top' ? c.height * 0.26 : a.place === 'bottom' ? c.height * 0.62 : c.height * 0.42;
+    const y = Math.min(Math.max(want, area.y + above), area.y + area.h - below);
     const { add, done } = adder(doc, ctx.compId);
     const children: string[] = [];
     children.push(add('quote-mark', { type: 'text', name: 'Quote mark', transform: { position: [0, r(-(lines.length * lh) / 2 - size * 0.28)], opacity: { $k: [{ t: at, v: 0, ease: s.enter }, { t: r(at + s.pace), v: 1 }] } }, props: { text: '“', size: Math.round(size * 2.4), weight: 900, align: 'left', baseline: 'alphabetic', color: s.accent, ...(s.display ? { font: s.display } : {}) } }, false));
@@ -328,8 +334,8 @@ const quote: ToolType<{ text: string; author?: string; at?: number; duration?: n
         rank++;
       }
     });
-    if (a.author) children.push(add('quote-author', { type: 'text', name: a.author, transform: { position: [0, r((lines.length * lh) / 2 + size * 0.6)], opacity: { $k: [{ t: r(at + 0.25 + rank * s.stagger * 1.6 + s.pace * 0.4), v: 0, ease: s.enter }, { t: r(at + 0.25 + rank * s.stagger * 1.6 + s.pace * 1.2), v: 1 }] } }, props: { text: `— ${a.author}`, size: Math.round(size * 0.42), weight: 600, align: 'center', baseline: 'top', tracking: 0.04, color: s.ink, ...(s.font ? { font: s.font } : {}) } }, false));
-    add('quote', { type: 'group', props: { isolate: true }, name: clip(a.text, 39), in: at, out: end, transform: { position: [r(c.width / 2), r(y)], opacity: { $k: [{ t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, children });
+    if (author) children.push(add('quote-author', { type: 'text', name: a.author, transform: { position: [0, r((lines.length * lh) / 2 + size * 0.6)], opacity: { $k: [{ t: r(at + 0.25 + rank * s.stagger * 1.6 + s.pace * 0.4), v: 0, ease: s.enter }, { t: r(at + 0.25 + rank * s.stagger * 1.6 + s.pace * 1.2), v: 1 }] } }, props: { text: author.text, size: Math.round(author.size), weight: 600, align: 'center', baseline: 'top', tracking: 0.04, color: s.ink, ...(s.font ? { font: s.font } : {}) } }, false));
+    add('quote', { type: 'group', props: { isolate: true }, name: clip(a.text, 39), in: at, out: end, transform: { position: [r(area.x + area.w / 2), r(y)], opacity: { $k: [{ t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, children });
     return { ops: done(), label: `Quote${a.author ? ` — ${a.author}` : ''}`, text: `Quote of ${words.length} word(s) on ${lines.length} line(s), one word every ${r(s.stagger * 1.6)} s from ${at} s, on screen until ${end} s.` };
   },
 };
@@ -355,23 +361,27 @@ const logoReveal: ToolType<{ logo?: string; name?: string; style?: 'iris' | 'wip
     const id = a.logo ?? mediaAssetsOf(doc, ctx.compId, ctx.selection, ['image'])[0] ?? images.filter(([aid, x]) => !isToolAsset(aid, x)).at(-1)?.[0];
     if (!id) throw new Error('logo-reveal: the project has no picture for the logo: join one to a message and run again');
     const { add, done } = adder(doc, ctx.compId);
-    const box = u * 0.34, y = a.name ? c.height * 0.44 : c.height * 0.48, kind = a.style ?? 'iris';
+    // the logo and its name on the safe area's middle, the name on two lines at most within it (plan C1)
+    const area = safeArea(c.width, c.height), cxa = area.x + area.w / 2;
+    const nameFit = a.name ? fit(doc, a.name, { width: area.w, lines: 2, max: Math.round(u * 0.035), min: Math.round(u * 0.02), weight: 600, font: s.font, tracking: 0.18 }) : null;
+    const box = u * 0.34, kind = a.style ?? 'iris';
+    const y = nameFit ? Math.min(c.height * 0.44, area.y + area.h - box * 0.72 - nameFit.size * (1 + (nameFit.lines.length - 1) * 1.2)) : c.height * 0.48;
     const hold = { $k: [{ t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] };
-    const transform: Record<string, unknown> = { position: [r(c.width / 2), r(y)], opacity: hold };
+    const transform: Record<string, unknown> = { position: [r(cxa), r(y)], opacity: hold };
     const effects: unknown[] = [];
     if (kind === 'iris') {
-      const mask = add('logo-mask', { type: 'shape.ellipse', name: 'Logo · iris', visible: false, in: at, out: end, transform: { position: [r(c.width / 2), r(y)], scale: { $k: [{ t: at, v: [0, 0], ease: s.emphasized }, { t: r(at + s.pace * 1.6), v: [1, 1] }] } }, props: { size: [r(box * 1.6), r(box * 1.6)], fill: '#FFFFFF' } });
+      const mask = add('logo-mask', { type: 'shape.ellipse', name: 'Logo · iris', visible: false, in: at, out: end, transform: { position: [r(cxa), r(y)], scale: { $k: [{ t: at, v: [0, 0], ease: s.emphasized }, { t: r(at + s.pace * 1.6), v: [1, 1] }] } }, props: { size: [r(box * 1.6), r(box * 1.6)], fill: '#FFFFFF' } });
       effects.push({ id: 'reveal', type: 'fx.matte', props: { source: mask, mode: 'alpha' } });
     } else if (kind === 'wipe') {
       // the rect is drawn centred on its origin: the anchor sits on its left edge, so the wipe grows from there
-      const mask = add('logo-mask', { type: 'shape.rect', name: 'Logo · wipe', visible: false, in: at, out: end, transform: { anchor: [-r(box / 2), 0], position: [r(c.width / 2 - box / 2), r(y)], scale: { $k: [{ t: at, v: [0, 1], ease: s.emphasized }, { t: r(at + s.pace * 1.6), v: [1, 1] }] } }, props: { size: [r(box), r(box)], fill: '#FFFFFF' } });
+      const mask = add('logo-mask', { type: 'shape.rect', name: 'Logo · wipe', visible: false, in: at, out: end, transform: { anchor: [-r(box / 2), 0], position: [r(cxa - box / 2), r(y)], scale: { $k: [{ t: at, v: [0, 1], ease: s.emphasized }, { t: r(at + s.pace * 1.6), v: [1, 1] }] } }, props: { size: [r(box), r(box)], fill: '#FFFFFF' } });
       effects.push({ id: 'reveal', type: 'fx.matte', props: { source: mask, mode: 'alpha' } });
     } else {
-      transform.position = { $k: [{ t: at, v: [r(c.width / 2), r(y + u * 0.05)], ease: s.enter }, { t: r(at + s.pace * 1.4), v: [r(c.width / 2), r(y)] }] };
+      transform.position = { $k: [{ t: at, v: [r(cxa), r(y + u * 0.05)], ease: s.enter }, { t: r(at + s.pace * 1.4), v: [r(cxa), r(y)] }] };
       transform.opacity = enterThenOut(s, at, at + s.pace, end);
     }
     add('logo', { type: 'image', name: doc.assets[id]?.name ?? id, in: at, out: end, ...(effects.length ? { effects } : {}), transform, props: { image: id, size: [r(box), r(box)], fit: 'contain' } });
-    if (a.name) add('logo-name', { type: 'text', name: a.name, in: at, out: end, transform: { position: [r(c.width / 2), r(y + box * 0.72)], opacity: enterThenOut(s, at + s.pace * 0.8, at + s.pace * 1.5, end) }, props: { text: a.name, size: Math.round(u * 0.035), weight: 600, align: 'center', baseline: 'top', tracking: 0.18, color: s.ink, ...(s.font ? { font: s.font } : {}) } });
+    if (a.name) add('logo-name', { type: 'text', name: a.name, in: at, out: end, transform: { position: [r(cxa), r(y + box * 0.72)], opacity: enterThenOut(s, at + s.pace * 0.8, at + s.pace * 1.5, end) }, props: { text: nameFit!.text, size: Math.round(nameFit!.size), weight: 600, align: 'center', baseline: 'top', tracking: 0.18, color: s.ink, ...(s.font ? { font: s.font } : {}) } });
     return { ops: done(), label: `Logo reveal (${kind})`, text: `Logo "${id}" revealed with an ${kind === 'iris' ? 'iris' : kind} from ${at} s, holding until ${end} s${a.name ? `, with the name under it` : ''}.` };
   },
 };
@@ -396,18 +406,32 @@ const listRecipe: ToolType<{ items: string; title?: string; marker?: 'check' | '
     if (!items.length) throw new Error('list: no item in items');
     if (items.length > 8) throw new Error('list: 8 items at most');
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 5));
-    const u = Math.min(c.width, c.height), size = Math.round(u * 0.05), lh = size * 2.2, marker = a.marker ?? 'check';
-    const mw = size * 1.05, step = Math.max(s.stagger * 2, 0.14);
+    const u = Math.min(c.width, c.height), marker = a.marker ?? 'check', area = safeArea(c.width, c.height), step = Math.max(s.stagger * 2, 0.14);
     // the numbers sit on dots of the accent: the plate's colour reads there, the ink (often the accent's neighbour in light) does not
     const onAccent = s.plate ?? '#0B0F12';
-    const maxText = Math.max(...items.map((item) => measure(doc, item, size, 600, s.font)));
-    const blockW = mw * 1.9 + maxText, top = c.height * (a.title ? 0.4 : 0.44) - ((items.length - 1) * lh) / 2;
+    // the title on two lines at most; the items at one size, each on two lines at most, the whole block in the safe area (plan C1)
+    const title = a.title ? fit(doc, a.title, { width: area.w, lines: 2, max: Math.round(u * 0.06), min: Math.round(u * 0.035), weight: 800, font: s.display }) : null;
+    const titleH = title ? title.size * (1 + (title.lines.length - 1) * 1.2) + title.size * 0.9 : 0;
+    const layout = (size: number) => {
+      const mw = size * 1.05, room = area.w - mw * 1.9;
+      const rows = items.map((item) => fit(doc, item, { width: room, lines: 2, max: size, min: size, weight: 600, font: s.font }));
+      const heights = rows.map((f) => size * (1 + (f.lines.length - 1) * 1.2) + size * 1.2);
+      return { size, mw, rows, heights, total: heights.reduce((x, h) => x + h, 0), cut: rows.some((f) => f.cut) };
+    };
+    let L = layout(Math.round(u * 0.05));
+    for (let k = Math.round(u * 0.05); k >= Math.round(u * 0.028) && (L.cut || L.total + titleH > area.h); k = Math.floor(k * 0.94)) L = layout(k);
+    const { size, mw, rows, heights } = L;
+    const blockW = mw * 1.9 + Math.max(...rows.map((f) => f.width)), want = c.height * (a.title ? 0.4 : 0.44) - L.total / 2;
+    const top = Math.min(Math.max(want, area.y + titleH), area.y + area.h - L.total), cx = area.x + area.w / 2;
     const { add, done } = adder(doc, ctx.compId);
     const fadeOut = { $k: [{ t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] };
-    if (a.title) add('list-title', { type: 'text', name: a.title, in: at, out: end, transform: { position: [r(c.width / 2), r(top - lh * 0.9)], opacity: enterThenOut(s, at, at + s.pace, end) }, props: { text: a.title, size: Math.round(u * 0.06), weight: 800, align: 'center', baseline: 'middle', color: s.ink, ...(s.display ? { font: s.display } : {}) } });
+    if (title) add('list-title', { type: 'text', name: a.title, in: at, out: end, transform: { position: [r(cx), r(top - titleH + title.size * 0.5)], opacity: enterThenOut(s, at, at + s.pace, end) }, props: { text: title.text, size: Math.round(title.size), weight: 800, align: 'center', baseline: 'middle', color: s.ink, ...(s.display ? { font: s.display } : {}) } });
     const children: string[] = [];
+    let rowTop = 0;
     items.forEach((item, i) => {
-      const t0 = r(at + 0.2 + i * step), y = r(i * lh), x0 = -blockW / 2;
+      // the marker on the item's first line
+      const t0 = r(at + 0.2 + i * step), y = r(rowTop + size * 1.1), x0 = -blockW / 2, textTop = r(rowTop + size * 0.6);
+      rowTop += heights[i];
       if (marker === 'number') {
         children.push(add(`list-dot-${i + 1}`, { type: 'shape.ellipse', name: `Dot ${i + 1}`, transform: { position: [r(x0 + mw / 2), y], scale: { $k: [{ t: t0, v: [0, 0], ease: POP }, { t: r(t0 + s.pace * 0.6), v: [1, 1] }] } }, props: { size: [r(mw), r(mw)], fill: s.accent } }, false));
         children.push(add(`list-num-${i + 1}`, { type: 'text', name: String(i + 1), transform: { position: [r(x0 + mw / 2), y], opacity: { $k: [{ t: r(t0 + s.pace * 0.3), v: 0, ease: s.enter }, { t: r(t0 + s.pace * 0.7), v: 1 }] } }, props: { text: String(i + 1), size: Math.round(mw * 0.62), weight: 800, align: 'center', baseline: 'middle', color: onAccent, ...(s.font ? { font: s.font } : {}) } }, false));
@@ -416,9 +440,9 @@ const listRecipe: ToolType<{ items: string; title?: string; marker?: 'check' | '
       } else {
         children.push(add(`list-tick-${i + 1}`, { type: 'shape.path', name: `Tick ${i + 1}`, transform: { position: [r(x0 + mw / 2), y], scale: { $k: [{ t: t0, v: [0, 0], ease: POP }, { t: r(t0 + s.pace * 0.6), v: [1, 1] }] } }, props: { path: { v: [[-mw * 0.32, 0], [-mw * 0.08, mw * 0.26], [mw * 0.34, -mw * 0.24]], closed: false }, fill: null, stroke: s.accent, strokeWidth: r(Math.max(2.5, size * 0.11)), lineCap: 'round', lineJoin: 'round' } }, false));
       }
-      children.push(add(`list-text-${i + 1}`, { type: 'text', name: item, transform: { anchor: [0, 0], position: [r(x0 + mw * 1.9), y], opacity: { $k: [{ t: r(t0 + s.pace * 0.25), v: 0, ease: s.enter }, { t: r(t0 + s.pace * 0.9), v: 1 }] } }, props: { text: item, size, weight: 600, align: 'left', baseline: 'middle', color: s.ink, ...(s.font ? { font: s.font } : {}) } }, false));
+      children.push(add(`list-text-${i + 1}`, { type: 'text', name: item, transform: { anchor: [0, 0], position: [r(x0 + mw * 1.9), textTop], opacity: { $k: [{ t: r(t0 + s.pace * 0.25), v: 0, ease: s.enter }, { t: r(t0 + s.pace * 0.9), v: 1 }] } }, props: { text: rows[i].text, size, weight: 600, align: 'left', baseline: 'top', color: s.ink, ...(s.font ? { font: s.font } : {}) } }, false));
     });
-    add('list', { type: 'group', props: { isolate: true }, name: clip(a.title ?? 'List', 39), in: at, out: end, transform: { position: [r(c.width / 2), r(top)], opacity: fadeOut }, children });
+    add('list', { type: 'group', props: { isolate: true }, name: clip(a.title ?? 'List', 39), in: at, out: end, transform: { position: [r(cx), r(top)], opacity: fadeOut }, children });
     return { ops: done(), label: `List of ${items.length} item(s)`, text: `List of ${items.length} item(s) (${marker} markers), one every ${r(step)} s from ${at} s, on screen until ${end} s.` };
   },
 };
@@ -450,18 +474,41 @@ const timeline: ToolType<{ data: string; title?: string; at?: number; duration?:
     if (events.length < 2) throw new Error('timeline: two events at least (expected "2020: Launch, 2022: Series B")');
     if (events.length > 8) throw new Error('timeline: 8 events at most');
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 5));
-    const u = Math.min(c.width, c.height), lineY = c.height * (a.title ? 0.5 : 0.48), span = c.width * 0.78;
-    const labelSize = Math.round(u * 0.036), textSize = Math.round(u * 0.03);
+    const u = Math.min(c.width, c.height), area = safeArea(c.width, c.height), span = area.w, n = events.length, slot = span / n;
+    // each event's words within its reach (two slots, as its neighbours sit on the other side, and never past the safe area), at one size for all (plan C1)
+    const xs = events.map((_, i) => area.x + slot * (i + 0.5));
+    const reach = xs.map((x) => Math.min(2 * slot, 2 * (x - area.x), 2 * (area.x + area.w - x)) * 0.94);
+    const sized = (k: number) => {
+      const labelSize = Math.round(u * 0.036 * k), textSize = Math.round(u * 0.03 * k);
+      const labels = events.map((ev, i) => fit(doc, ev.label, { width: reach[i], lines: 2, max: labelSize, min: labelSize, weight: 800, font: s.font }));
+      const texts = events.map((ev, i) => (ev.text ? fit(doc, ev.text, { width: reach[i], lines: 3, max: textSize, min: textSize, weight: 500, font: s.font }) : null));
+      const hOf = (f: Fitted | null, sz: number) => (f ? sz * (1 + (f.lines.length - 1) * 1.2) : 0);
+      const stack = events.map((_, i) => u * 0.05 + hOf(labels[i], labelSize) + (texts[i] ? labelSize * 0.35 + hOf(texts[i], textSize) : 0));
+      return { labelSize, textSize, labels, texts, hOf, stack, cut: [...labels, ...texts].some((f) => f?.cut) };
+    };
+    let L = sized(1);
+    const title = a.title ? fit(doc, a.title, { width: area.w, lines: 2, max: Math.round(u * 0.06), min: Math.round(u * 0.035), weight: 800, font: s.display }) : null;
+    const titleH = title ? title.size * (1 + (title.lines.length - 1) * 1.2) + u * 0.04 : 0;
+    const heightOf = (x: typeof L) => titleH + Math.max(0, ...x.stack.filter((_, i) => i % 2 === 0)) + Math.max(0, ...x.stack.filter((_, i) => i % 2 === 1));
+    for (let k = 0.94; k > 0.5 && (L.cut || heightOf(L) > area.h); k *= 0.94) L = sized(k);
+    const { labelSize, textSize, labels, texts, hOf, stack } = L;
+    const up = Math.max(0, ...stack.filter((_, i) => i % 2 === 0)), down = Math.max(0, ...stack.filter((_, i) => i % 2 === 1));
+    // the line where it was, moved so the title, the events above it and those below stay in the safe area
+    const lineY = Math.min(Math.max(c.height * (a.title ? 0.5 : 0.48), area.y + titleH + up), area.y + area.h - down);
     const { add, done } = adder(doc, ctx.compId);
     const fadeOut = { $k: [{ t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] };
-    if (a.title) add('timeline-title', { type: 'text', name: a.title, in: at, out: end, transform: { position: [r(c.width / 2), r(lineY - u * 0.22)], opacity: enterThenOut(s, at, at + s.pace, end) }, props: { text: a.title, size: Math.round(u * 0.06), weight: 800, align: 'center', baseline: 'middle', color: s.ink, ...(s.display ? { font: s.display } : {}) } });
-    // the rect is drawn centred on its origin: the anchor sits on the middle of its left edge, so the line grows from x 0.11 toward 0.89, centred on the dots
-    add('timeline-line', { type: 'shape.rect', name: 'Line', in: at, out: end, transform: { anchor: [-r(span / 2), 0], position: [r(c.width * 0.11), r(lineY)], scale: { $k: [{ t: at, v: [0, 1], ease: s.enter }, { t: r(at + s.pace * 2), v: [1, 1] }] }, opacity: fadeOut }, props: { size: [r(span), r(Math.max(2, u * 0.004))], fill: s.ink } });
+    if (title) add('timeline-title', { type: 'text', name: a.title, in: at, out: end, transform: { position: [r(area.x + area.w / 2), r(lineY - up - titleH + title.size * 0.8)], opacity: enterThenOut(s, at, at + s.pace, end) }, props: { text: title.text, size: Math.round(title.size), weight: 800, align: 'center', color: s.ink, ...(s.display ? { font: s.display } : {}) } });
+    // the rect is drawn centred on its origin: the anchor sits on the middle of its left edge, so the line grows from the safe area's left toward its right, centred on the dots
+    add('timeline-line', { type: 'shape.rect', name: 'Line', in: at, out: end, transform: { anchor: [-r(span / 2), 0], position: [r(area.x), r(lineY)], scale: { $k: [{ t: at, v: [0, 1], ease: s.enter }, { t: r(at + s.pace * 2), v: [1, 1] }] }, opacity: fadeOut }, props: { size: [r(span), r(Math.max(2, u * 0.004))], fill: s.ink } });
     events.forEach((ev, i) => {
-      const t0 = r(at + 0.25 + (i * s.pace * 1.6)), x = r(c.width * 0.11 + (span * (i + 0.5)) / events.length), above = i % 2 === 0;
+      const t0 = r(at + 0.25 + (i * s.pace * 1.6)), x = r(xs[i]), above = i % 2 === 0;
+      const labelH = hOf(labels[i], labelSize), textH = hOf(texts[i], textSize);
+      // tops of the label and the fact: above the line the fact over the label, below it under the label
+      const labelTop = above ? lineY - u * 0.05 - labelH : lineY + u * 0.05;
+      const textTop = above ? labelTop - labelSize * 0.35 - textH : labelTop + labelH + labelSize * 0.35;
       add(`timeline-dot-${i + 1}`, { type: 'shape.ellipse', name: ev.label, in: at, out: end, transform: { position: [x, r(lineY)], scale: { $k: [{ t: t0, v: [0, 0], ease: POP }, { t: r(t0 + s.pace * 0.6), v: [1, 1] }] }, opacity: fadeOut }, props: { size: [r(u * 0.03), r(u * 0.03)], fill: i === events.length - 1 ? s.accent : s.ink } });
-      add(`timeline-label-${i + 1}`, { type: 'text', name: `${ev.label} · label`, in: at, out: end, transform: { position: [x, r(lineY + (above ? -u * 0.05 : u * 0.05))], opacity: enterThenOut(s, t0, t0 + s.pace * 0.7, end) }, props: { text: ev.label, size: labelSize, weight: 800, align: 'center', baseline: above ? 'bottom' : 'top', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
-      if (ev.text) add(`timeline-text-${i + 1}`, { type: 'text', name: ev.text, in: at, out: end, transform: { position: [x, r(lineY + (above ? -u * 0.05 - labelSize * 1.35 : u * 0.05 + labelSize * 1.35))], opacity: enterThenOut(s, t0 + s.pace * 0.3, t0 + s.pace * 0.9, end) }, props: { text: ev.text, size: textSize, weight: 500, align: 'center', baseline: above ? 'bottom' : 'top', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
+      add(`timeline-label-${i + 1}`, { type: 'text', name: `${ev.label} · label`, in: at, out: end, transform: { position: [x, r(labelTop)], opacity: enterThenOut(s, t0, t0 + s.pace * 0.7, end) }, props: { text: labels[i].text, size: labelSize, weight: 800, align: 'center', baseline: 'top', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
+      if (texts[i]) add(`timeline-text-${i + 1}`, { type: 'text', name: ev.text, in: at, out: end, transform: { position: [x, r(textTop)], opacity: enterThenOut(s, t0 + s.pace * 0.3, t0 + s.pace * 0.9, end) }, props: { text: texts[i]!.text, size: textSize, weight: 500, align: 'center', baseline: 'top', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
     });
     return { ops: done(), label: `Timeline of ${events.length} event(s)`, text: `Timeline of ${events.length} event(s), the line drawn from ${at} to ${r(at + s.pace * 2)} s, one dot every ${r(s.pace * 1.6)} s, on screen until ${end} s.` };
   },

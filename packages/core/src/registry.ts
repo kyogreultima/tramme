@@ -6,6 +6,7 @@
 
 import type { Asset, ColorSpace, Layer, Vec2 } from './types.ts';
 import { BUILTIN_MODIFIERS, type ModifierType } from './modifiers.ts';
+import type { fitText } from './text-fit.ts';
 import { TOOL_NAME, type AiNotes, type KitType, type PromptType, type ToolType } from './tools.ts';
 import type { CheckType } from './checks.ts';
 import type { Instance } from './components.ts';
@@ -108,6 +109,8 @@ export interface VideoAsset {
 /** what a node sees while it loads or draws */
 export interface Host {
   layerId: string;
+  /** a text sized and broken to a width, as the recipes do it (fitText, plan C1): give `measure` from the canvas being drawn on */
+  fitText?: typeof fitText;
   /** in point of the layer (composition time, s) */
   layerIn?: number;
   /** composition time (s), frame index at the composition rate */

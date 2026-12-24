@@ -182,7 +182,12 @@ const walkthrough = {
       order.push(id);
       if (captions?.[i]) {
         const tid = fresh(`step-${i + 1}`);
-        layers[tid] = { type: 'text', name: `Step ${i + 1}`, in: from + 0.15, out: to, transform: { position: [w / 2, Math.round(h * (device === 'phone' ? 0.88 : 0.9))] }, props: { text: String(captions[i]), size: Math.round(Math.min(w, h) * 0.045), weight: 700, align: 'center', color: '#FFFFFF' } };
+        // the caption within the frame's safe area, on two balanced lines at most, where the host fits text (plan C1)
+        const area = ctx.safeArea?.(w, h), size0 = Math.round(Math.min(w, h) * 0.045);
+        const fitted = ctx.fitText?.(String(captions[i]), { width: area ? area.w : w * 0.9, lines: 2, max: size0, min: Math.round(size0 * 0.6), weight: 700 });
+        const size = fitted ? Math.round(fitted.size) : size0, rows = fitted ? fitted.lines.length : 1;
+        const y = Math.round(Math.min(h * (device === 'phone' ? 0.88 : 0.9), area ? area.y + area.h - size * (0.2 + (rows - 1) * 1.2) : h));
+        layers[tid] = { type: 'text', name: `Step ${i + 1}`, in: from + 0.15, out: to, transform: { position: [area ? Math.round(area.x + area.w / 2) : w / 2, y] }, props: { text: fitted ? fitted.text : String(captions[i]), size, weight: 700, align: 'center', color: '#FFFFFF' } };
         order.push(tid);
       }
     });
@@ -246,7 +251,7 @@ const deviceScreen = {
   },
 };
 
-export const meta = { id: 'tramme/walkthrough', name: 'walkthrough', version: '1.2.0', description: 'A phone, browser or window frame for screenshots or for an interface built in layers, a clicking cursor, and tools that lay out the walkthrough and the frame', api: 1 };
+export const meta = { id: 'tramme/walkthrough', name: 'walkthrough', version: '1.2.1', description: 'A phone, browser or window frame for screenshots or for an interface built in layers, a clicking cursor, and tools that lay out the walkthrough and the frame', api: 1 };
 export const nodes = [device, cursor];
 export const tools = [walkthrough, deviceScreen];
 export const presets = [
