@@ -27,6 +27,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Cloth, rope and flock layers look the same in the preview and in the export: the picture no longer depended on the frames drawn before it.
 - A counter whose value starts with an emoji no longer writes "NaN".
 - An animated corner pin that passes through a flat state no longer fails the whole frame: the layer simply disappears for that instant.
+- "Terrain", "Keys" and "Riffle" work in a project that has no pointer yet.
 
 ## [0.39.1] - 2026-12-07
 

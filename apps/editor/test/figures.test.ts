@@ -13,6 +13,17 @@ function use(doc: TrammeDoc, name: string, input: Record<string, unknown> = {}, 
 }
 
 describe('pointer figures', () => {
+  it('each figure alone, in a project with no pointer yet, lays one that validates', () => {
+    for (const [name, input] of [['terrain', { n: 4 }], ['keys', { keys: 4 }], ['riffle', { cards: 3 }]] as const) {
+      const doc = use(project(), name, input);
+      expect(validate(doc, reg), name).toEqual([]);
+      const comp = doc.compositions.main;
+      const pointer = Object.entries(comp.layers).find(([, l]) => l.name === 'Pointer');
+      expect(pointer, `${name} made its pointer`).toBeDefined();
+      expect(comp.order, `${name}'s pointer is in the stack`).toContain(pointer![0]);
+    }
+  });
+
   it('lay a pointer, a terrain, keys and a riffle that all validate, sharing the one pointer', () => {
     let doc = project();
     doc = use(doc, 'kit', { kit: 'hairline', font: false });

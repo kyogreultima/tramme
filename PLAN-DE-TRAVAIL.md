@@ -284,9 +284,10 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **À compléter** : même protection pour `rotationX`/`rotationY` à 90°.
   - **Fait** : correctif du patch ; test dans Chrome (`packages/cli/test/render-warp.test.ts` plutôt que `packages/render/test/warp.test.ts`, qui n'a pas de carte graphique) : épinglage animé dont l'état du milieu a trois coins alignés, images d'avant et d'après dessinées, celle du milieu vide, sans erreur. La rotation `rotationY` à 90° était déjà protégée (le même test la couvre, il passe sans le correctif).
 
-- [ ] **A12 · « Terrain », « Keys » et « Riffle » échouent toujours sans pointeur existant** `bug` `mesuré` `S`
+- [x] **A12 · « Terrain », « Keys » et « Riffle » échouent toujours sans pointeur existant** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/figures.ts:41` (`ensurePointer`) : le pointeur est créé mais jamais mis dans l'ordre des calques, donc le document est refusé.
   - **Test à écrire** : `apps/editor/test/figures.test.ts`, chaque figure dans un projet vide donne un document que `validate` accepte.
+  - **Fait** : correctif du patch ; test dans `apps/editor/test/figures.test.ts` : terrain, touches et cartes, chacun seul dans un projet vide, donnent un document valide dont le pointeur est dans l'ordre des calques.
 
 - [x] **A13 · L'anneau (donut) échoue quand il est très petit** `bug` `mesuré` `S`
   - **Où** : `plugins/charts.js` (`donutNode`), rayon négatif passé à `arc`.

@@ -56,7 +56,7 @@ function ensurePointer(ctx: ToolContext, name: string | undefined, a: PointerArg
       ...(a.show === false ? { opacity: 0 } : {}),
     },
     props: { size: [Math.round(Math.min(c.width, c.height) * 0.02), Math.round(Math.min(c.width, c.height) * 0.02)], fill: style(doc).accent },
-  }, false);
+  });
 }
 
 // ── pointer ──────────────────────────────────────────────────
