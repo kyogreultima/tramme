@@ -10,7 +10,7 @@
 // When the environment isolates errors (the editor's preview), a layer that
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
-import { applyMat, DEFAULT_PERSPECTIVE, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
+import { applyMat, DEFAULT_PERSPECTIVE, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
 import { effectSteps, glChain, maxTextureSize, nodeContext, resizeNode, warpQuad } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
@@ -435,7 +435,23 @@ function blurPicture(pic: CanvasRenderingContext2D, sigma: number, env: DrawEnv,
 
 const blurSteps = (sigma: number) => [[1, 0], [0, 1]].map((dir) => ({ code: BLUR_SHADER, schema: BLUR_SCHEMA, props: { sigma, dir } }));
 
+/**
+ * A layer drawn, its failure kept to it: in the preview (env.onError) it is
+ * reported and the frame goes on; elsewhere (an export) the frame stops with
+ * a LayerError that names the layer, the instant and the cause.
+ */
 function drawLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv) {
+  try { paintLayer(ctx, L, env); }
+  catch (e) {
+    const err = e instanceof LayerError ? e : new LayerError(L.id, L.layer.name, '', env.t ?? 0, e instanceof Error ? e : new Error(String(e)));
+    if (!env.onError) throw err;
+    // what the layer saved and could not give back
+    ctx.restore();
+    env.onError(L.id, err.reason);
+  }
+}
+
+function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv) {
   if (L.transform.opacity <= 0) return;
   // the depth blur is the root layer's, once, over its finished picture: its children are drawn sharp inside it
   const depth = (env.depthBlur ?? 0) > 0.25 ? env.depthBlur! : 0;

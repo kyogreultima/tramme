@@ -8,7 +8,7 @@ import { frameSpan } from './exportspan.ts';
 import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSource, canEncodeAudio, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat } from 'mediabunny';
 import { applyPalette, GIFEncoder, quantize } from 'gifenc';
 import { zipSync } from 'fflate';
-import type { TrammeDoc, Registry } from '@tramme/core';
+import { LayerError, type TrammeDoc, type Registry } from '@tramme/core';
 import { fetchAssetReader, toLottie, toSvg } from '@tramme/interop';
 import { deepCodec, encodeWav, ExportAudioError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type RenderProfileName } from '@tramme/render';
 
@@ -47,6 +47,31 @@ export interface WebExportOptions {
 }
 
 export interface WebExportResult { blob: Blob; ext: string; warnings: string[] }
+
+/** the layer that stopped an export: which, in which composition, when, and why */
+export interface FailedLayer { id: string; name?: string; compId: string; t: number; reason: string }
+
+/** an export stopped by one layer: its message says which, when and why; the dialog can export again without it */
+export class LayerExportError extends Error {
+  readonly layer: FailedLayer;
+  constructor(layer: FailedLayer) {
+    super(t('export.layerFailed', { layer: layer.name || layer.id, time: layer.t.toFixed(2), cause: layer.reason }));
+    this.name = 'LayerExportError';
+    this.layer = layer;
+  }
+}
+
+/** the document with one layer hidden, for an export made without it (the document itself is left as it is) */
+export function withoutLayer(doc: TrammeDoc, layer: { id: string; compId: string }, fallbackComp: string): TrammeDoc {
+  // a failure while drawing does not know its composition: the one being exported, else the first that has the layer
+  const compId = doc.compositions[layer.compId]?.layers[layer.id] ? layer.compId
+    : doc.compositions[fallbackComp]?.layers[layer.id] ? fallbackComp
+      : Object.keys(doc.compositions).find((c) => doc.compositions[c].layers[layer.id]);
+  if (!compId) return doc;
+  const copy = structuredClone(doc);
+  copy.compositions[compId].layers[layer.id].visible = false;
+  return copy;
+}
 
 const mixAudio = async (r: Renderer, span?: { from: number; to: number }) => {
   try { return await mixExportAudio(r, span); }
@@ -154,7 +179,8 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     const readCtx = readBack.getContext('2d', { willReadFrequently: true })!;
     // every video frame exact before reading it; a frame whose pictures never come stops the export rather than hang it
     const complete = async (f: number, toFbo: boolean) => {
-      await r.renderComplete(f / fps, { ...profileFrameOptions(opts.profile, opts.samples), toFbo, signal: opts.signal });
+      try { await r.renderComplete(f / fps, { ...profileFrameOptions(opts.profile, opts.samples), toFbo, signal: opts.signal }); }
+      catch (e) { throw e instanceof LayerError ? new LayerExportError({ id: e.layerId, name: e.layerName, compId: e.compId, t: e.t, reason: e.reason.message }) : e; }
       if (r.late) throw new Error(t('export.frameNeverReady', { frame: f, time: (f / fps).toFixed(2), s: SETTLE_LIMIT / 1000 }));
     };
     /** the sandbox's frame f: videos decoded here, then one renderFrame, read as pixels */
@@ -165,7 +191,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
       ensureSandboxDoc(sandboxHost(), { doc, docUrl: base, loaded: (id) => { try { return r.assets.get(id); } catch { return null; } } });
       const c = doc.compositions[r.compId];
       const pic = await renderSandboxFrame(sandboxHost(), r, { compId: r.compId, t: time, scale: 1, width: c.width, height: c.height, ...profileFrameOptions(opts.profile, opts.samples) }, { export: true });
-      if (pic.err) throw new Error(pic.err);
+      if (pic.err) throw pic.layer ? new LayerExportError(pic.layer) : new Error(pic.err);
       if (!pic.bitmap) throw new Error(t('export.frameNeverReady', { frame: f, time: time.toFixed(2), s: SETTLE_LIMIT / 1000 }));
       return pic.bitmap as ImageBitmap;
     };

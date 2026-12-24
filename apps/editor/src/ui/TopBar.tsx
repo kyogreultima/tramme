@@ -144,7 +144,7 @@ function VersionsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
     </Popover>
   );
 }
-type ExpState = { done: number; total: number } | Done | { error: string };
+type ExpState = { done: number; total: number } | Done | { error: string; layer?: import('../webexport.ts').FailedLayer };
 
 // the export lives outside the popover: closing it (a click beside, the button
 // again) neither stops the export nor loses the finished file — opening the
@@ -158,6 +158,8 @@ const expRange = signal(true);
 const expDeep = signal(false);
 const expBatch = signal<{ i: number; n: number; name: string } | null>(null);
 const expAbort: { current: AbortController | null } = { current: null };
+/** the layers the last export stopped on, for an export made without them */
+const lastSkip: { current: import('../webexport.ts').FailedLayer[] } = { current: [] };
 const expStop = { current: false };
 const running = () => (expState.value !== null && 'total' in expState.value) || expBatch.value !== null;
 
@@ -183,10 +185,13 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   // time left empty after the last layer: the composition can be brought back to its content before the export
   const end = snap(contentEnd(c), c.fps), empty = format !== 'svg' && end > 0 && end < c.duration - 0.5 / c.fps;
   const trim = () => commit(t('topbar.trimToContent'), [{ op: 'replace', path: pointer('compositions', S.compId.peek(), 'duration'), value: end }]);
-  const run = async () => {
+  // `skip`: layers left out of this export only (one that stopped the last one), the document left as it is
+  const run = async (skip: import('../webexport.ts').FailedLayer[] = []) => {
     const t0 = performance.now(), at = S.time.peek();
-    const project = exportProject(), doc = S.doc.peek(), base = new URL(project.docUrl, location.href).href;
+    const project = exportProject(), base = new URL(project.docUrl, location.href).href;
     const compId = S.compId.peek(), registry = S.registry.peek(), format = expFormat.value;
+    const { withoutLayer } = await import('../webexport.ts');
+    const doc = skip.reduce((d, l) => withoutLayer(d, l, compId), S.doc.peek());
     expAbort.current = new AbortController();
     expState.value = { done: 0, total: VIDEO.has(expFormat.value) ? frameSpan(c.fps, c.duration, range).f1 - frameSpan(c.fps, c.duration, range).f0 : 1 };
     try {
@@ -203,7 +208,9 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
       const name = format === 'svg' ? `${stem}_${at.toFixed(2)}.svg` : `${stem}.${r.ext}`;
       expState.value = { blob: r.blob, name, seconds: (performance.now() - t0) / 1000, warnings: r.warnings, project };
     } catch (e) {
-      expState.value = (e as Error).name === 'AbortError' ? null : { error: (e as Error).message };
+      const failed = (e as { layer?: import('../webexport.ts').FailedLayer }).layer;
+      expState.value = (e as Error).name === 'AbortError' ? null : { error: (e as Error).message, ...(failed ? { layer: failed } : {}) };
+      lastSkip.current = failed ? [...skip, failed] : [];
     } finally { expAbort.current = null; }
   };
   // all the shorts, one after another for the memory's sake, each named after its title
@@ -303,6 +310,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
         </div>
       </div>}
       {state && 'error' in state && <div class="prop-note err">{state.error}</div>}
+      {state && 'error' in state && state.layer && <button class="btn" disabled={running()} onClick={() => run(lastSkip.current)}>{t('export.withoutLayer')}</button>}
       {gallery && gallery !== 'ready' && <div class="faint export-gallery">{t(GALLERY_NEEDS[gallery])}</div>}
       {serverRender.value && <CloudRender disabled={running()} />}
       <ExportQueueList />
@@ -311,7 +319,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
         ? <button class="btn" onClick={() => expAbort.current?.abort()}><Icon name="stop" />{t('topbar.cancelExport')}</button>
         : <div class="export-go">
             <button class="btn outline" title={t('topbar.addToQueue')} onClick={enqueue}><Icon name="plus" />{t('topbar.addToQueue')}</button>
-            <button class="btn primary" onClick={run}><Icon name="download" />{t('common.export')}</button>
+            <button class="btn primary" onClick={() => run()}><Icon name="download" />{t('common.export')}</button>
           </div>}
     </Popover>
   );

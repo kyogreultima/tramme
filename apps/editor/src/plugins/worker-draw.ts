@@ -14,7 +14,7 @@
 // back. The page ships the document (setDoc) and each video asset's current
 // frame (their decoding still happens there, for now).
 
-import { Evaluator, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc } from '@tramme/core';
+import { Evaluator, LayerError, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc } from '@tramme/core';
 import { quadAt } from '../quad.ts';
 import { builtinRegistry, setWebScenePlaceholder } from '@tramme/nodes';
 import { CanvasPool, Compositor, drawComposed, drawFrame, drawLayers, finishPasses, frameLook, subTimes, velocityOf } from '@tramme/render/src/index.ts';
@@ -275,7 +275,7 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
       const bitmap = await createImageBitmap(output);
       return { bitmap, drew: [...drew.values()].slice(0, 512), transfer: [bitmap as unknown as Transferable] };
     } catch (e) {
-      return { err: (e as Error).message };
+      return { err: (e as Error).message, ...(e instanceof LayerError ? { layer: { id: e.layerId, name: e.layerName, compId: e.compId, t: e.t, reason: e.reason.message } } : {}) };
     }
   };
 

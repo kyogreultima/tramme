@@ -445,9 +445,10 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **Fini quand** : le profil d'un bord avec `expansion: 20, feather: 20` monte sans bosse.
   - **Fait** : `applyMasks` dessine la forme étendue ou réduite nette, puis la floute une seule fois (`blurPicture` : filtre du canvas, ou GLSL sans filtre). Test : `packages/cli/test/render-mask-edge.test.ts` (extension 20 et −15, contour progressif 20 : le bord monte sans bosse ni palier, processeur et carte graphique).
 
-- [ ] **B18 · Un calque en échec fait échouer toute l'image** `bug` `lu` `M`
+- [x] **B18 · Un calque en échec fait échouer toute l'image** `bug` `lu` `M`
   - **Constat** : hors du mode `isolate`, une erreur dans `evaluate`, `bounds` ou un effet arrête l'image entière et l'export.
   - **À faire** : l'erreur d'un calque reste au calque partout : évaluation, boîte, masques, effets, déformation. L'aperçu montre le calque fautif ; l'export s'arrête par défaut avec un message qui **nomme** le calque, l'instant et la cause, et propose « exporter sans ce calque ».
+  - **Fait** : `LayerError` (core) nomme le calque, sa composition, l'instant et la cause. Avec `onLayerError` (l'aperçu), l'évaluateur garde le calque fautif à sa place, marqué (`$failed`, dessiné comme échoué) et évalue le reste ; sans lui, l'image s'arrête sur une `LayerError`. Au dessin, `drawLayer` garde l'échec au calque (aperçu) ou le nomme (export) : boîte, masques, effets, déformation compris. L'export du navigateur (et le bac à sable) s'arrête avec « le calque … a échoué à … s : … » et la fenêtre d'export propose « Exporter sans ce calque » (calque masqué dans une copie). La ligne de commande reçoit le même message. Tests : `packages/core/test/layer-error.test.ts`, `packages/cli/test/render-layer-error.test.ts`, `apps/editor/test/export-without-layer.test.ts`.
 
 - [ ] **B19 · Le même cadre rouge hachuré pour « en chargement », « fichier manquant » et « en erreur »** `amélioration` `mesuré` `S`
   - **Où** : `canvas2d.ts:79` (`drawFailure`).

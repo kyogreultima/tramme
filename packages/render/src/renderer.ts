@@ -3,7 +3,7 @@
 // with the Canvas2D backend, accumulate in linear light, then finish
 // (background plate, finishing effects, grain) in the compositor.
 
-import { assertValid, DocSchema, Evaluator, invertMat, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
+import { assertValid, DocSchema, Evaluator, invertMat, type LayerError, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
 import { AssetStore } from './assets.ts';
 import { cameraPlace, CanvasPool, canvasOptions, scenePlate, drawComposed, drawFrame, drawLayers, type DrawEnv, type HostFactory } from './canvas2d.ts';
 import { Compositor, type Finish, type FinishPass, type Look } from './compositor.ts';
@@ -221,6 +221,8 @@ export class Renderer {
   private sandboxDeclarations?: RendererOptions['sandboxDeclarations'];
   /** what failed in the last frame drawn (isolate mode): layer id -> message */
   readonly errors = new Map<string, string>();
+  /** the layers that failed to evaluate for the frame being rendered (the preview) */
+  private evalErrors = new Map<string, string>();
   /** every simulation state frozen (RendererOptions.freezeStates) */
   private freezeStates = false;
   /** simulations: a state every CHECKPOINT frames from the in point, and the last one computed */
@@ -282,7 +284,11 @@ export class Renderer {
     this.doc = doc;
     this.registry = registry;
     // analyses (JSON assets) reach the expressions and modifiers that follow the music
-    this.evaluator = new Evaluator(doc, registry, { data: (id) => (this.assets.has(id) ? this.assets.get(id) : undefined), allowExpressions: !this.sandboxModules });
+    this.evaluator = new Evaluator(doc, registry, {
+      data: (id) => (this.assets.has(id) ? this.assets.get(id) : undefined), allowExpressions: !this.sandboxModules,
+      // the preview: a layer that fails to evaluate is drawn as failed and listed, the rest of the frame evaluates
+      ...(this.isolate ? { onLayerError: (e: LayerError) => { this.evalErrors.set(e.layerId, e.reason.message); this.errors.set(e.layerId, e.reason.message); } } : {}),
+    });
     this.compId = compId ?? (doc.compositions[this.compId] ? this.compId : doc.root);
     const comp = this.evaluator.comp(this.compId);
     const resized = !this.comp || comp.width !== this.comp.width || comp.height !== this.comp.height;
@@ -572,6 +578,7 @@ export class Renderer {
    */
   renderSteps(t: number, opts: RenderOptions = {}): () => EvaluatedFrame | null {
     const e0 = performance.now();
+    this.evalErrors.clear();
     const frame = this.evaluator.frame(t, this.compId);
     const n = opts.samples ?? frame.motionBlur.samples;
     const shutter = opts.shutter ?? frame.motionBlur.shutter;
@@ -586,6 +593,8 @@ export class Renderer {
       if (i === 0) {
         if (!this.compositor || this.compositor.lost) this.resize();
         this.compositor.begin(); this.pending = []; this.errors.clear(); this.assets.beginFrame();
+        // what failed to evaluate for this frame stays listed
+        for (const [id, m] of this.evalErrors) this.errors.set(id, m);
       }
       if (i < times.length) {
         const ts = times[i++];

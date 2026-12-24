@@ -163,7 +163,7 @@ export interface FramePayload {
 export interface VideoNeed { id: string; t: number; w?: number; h?: number }
 
 /** what a sandbox frame gives back: its picture and the video frames it drew, or the video frames it still lacks */
-export interface FrameAnswer { bitmap?: unknown; err?: string; need?: VideoNeed[]; drew?: VideoNeed[] }
+export interface FrameAnswer { bitmap?: unknown; err?: string; need?: VideoNeed[]; drew?: VideoNeed[]; /** the layer that failed, when the error is one layer's */ layer?: { id: string; name?: string; compId: string; t: number; reason: string } }
 
 /** a whole SVG still or Lottie file converted in the sandbox, where the document's expressions may run */
 export type VectorFormat = 'svg' | 'lottie';

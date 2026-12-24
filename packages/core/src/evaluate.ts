@@ -74,6 +74,27 @@ export class EvalError extends Error {
   }
 }
 
+/**
+ * A layer that failed, to evaluate or to draw: which (its id, its name, its
+ * composition), when, and why. An export stops on it with a message that
+ * says all three; the preview draws the layer as failed and goes on.
+ */
+export class LayerError extends Error {
+  readonly layerId: string;
+  readonly layerName?: string;
+  readonly compId: string;
+  readonly t: number;
+  readonly reason: Error;
+  constructor(layerId: string, layerName: string | undefined, compId: string, t: number, reason: Error) {
+    super(`layer "${layerName || layerId}" at ${t.toFixed(2)} s: ${reason.message}`, { cause: reason });
+    this.name = 'LayerError';
+    this.layerId = layerId; this.layerName = layerName; this.compId = compId; this.t = t; this.reason = reason;
+  }
+}
+
+/** what stands for a layer that failed to evaluate: it draws nothing but its failure */
+const failedNode = (reason: Error): NodeType => ({ type: '$failed', title: 'Failed', category: 'Structure', props: {}, render: { canvas2d() { throw reason; } } });
+
 /** a property slot: where its value lives in the document and how to read it */
 interface Slot { prop: Prop | undefined; def: PropDef; /** set by the instance read: never cached across instances */ inst?: boolean }
 
@@ -115,6 +136,8 @@ export interface EvaluatorOptions {
   data?(assetId: string): unknown;
   /** false on a trusted page that mirrors an isolated project's values */
   allowExpressions?: boolean;
+  /** set (the editor's preview): a layer that fails to evaluate is reported here and stands in the frame as failed, the rest evaluates; without it the frame fails with a LayerError */
+  onLayerError?(error: LayerError): void;
 }
 
 /** whether an evaluator built here runs expressions when its options do not say */
@@ -132,6 +155,7 @@ export class Evaluator {
   readonly registry: Registry;
   private data?: (assetId: string) => unknown;
   private allowExpressions: boolean;
+  private onLayerError?: (error: LayerError) => void;
   /** address -> addresses it read, from the last evaluations */
   readonly deps = new Map<string, Set<string>>();
   /** fixed values, by composition then address */
@@ -142,6 +166,7 @@ export class Evaluator {
     this.registry = registry;
     this.data = opts.data;
     this.allowExpressions = opts.allowExpressions ?? expressionsHere;
+    this.onLayerError = opts.onLayerError;
   }
 
   /**
@@ -257,9 +282,24 @@ export class Evaluator {
     for (const id of ids) {
       const layer = ctx.comp.layers[id];
       if (!layer || layer.visible === false || trackOff(ctx.comp, layer, 'hidden') || !layerActive(layer, ctx.comp, ctx.t)) continue;
-      out.push(this.layer(ctx, id));
+      try { out.push(this.layer(ctx, id)); }
+      catch (e) {
+        // the innermost layer named: a child's failure is the child's, not its group's
+        const err = e instanceof LayerError ? e : new LayerError(id, layer.name, ctx.compId, ctx.t, e instanceof Error ? e : new Error(String(e)));
+        if (!this.onLayerError) throw err;
+        this.onLayerError(err);
+        out.push(this.failed(ctx, id, err));
+      }
     }
     return out;
+  }
+
+  /** a layer that failed to evaluate, where it would be: its transform if that much evaluates, drawn as failed */
+  private failed(ctx: FrameCtx, id: string, err: LayerError): EvaluatedLayer {
+    let transform: EvaluatedTransform;
+    try { transform = this.evalSchema(ctx, `${id}.transform`, TRANSFORM_SCHEMA) as unknown as EvaluatedTransform; }
+    catch { transform = Object.fromEntries(Object.entries(TRANSFORM_SCHEMA).map(([k, d]) => [k, d.default])) as unknown as EvaluatedTransform; }
+    return { id, layer: ctx.comp.layers[id], node: failedNode(err.reason), props: {}, transform, effects: [], masks: [], children: [], clip: null };
   }
 
   private layer(ctx: FrameCtx, id: string): EvaluatedLayer {
