@@ -4,7 +4,7 @@
 // and the evaluator fills in their defaults. Effects follow the same shape.
 // Plugins may also bring authoring tools for the assistant (tools.ts).
 
-import type { Asset, Layer, Vec2 } from './types.ts';
+import type { Asset, ColorSpace, Layer, Vec2 } from './types.ts';
 import { BUILTIN_MODIFIERS, type ModifierType } from './modifiers.ts';
 import { TOOL_NAME, type AiNotes, type KitType, type PromptType, type ToolType } from './tools.ts';
 import type { CheckType } from './checks.ts';
@@ -62,8 +62,8 @@ export type PropSchema = Record<string, PropDef>;
 
 export type Paint =
   | string
-  | { type: 'linear'; from: Vec2; to: Vec2; stops: [number, string][] }
-  | { type: 'radial'; center: Vec2; radius: number; stops: [number, string][] }
+  | { type: 'linear'; from: Vec2; to: Vec2; stops: [number, string][]; space?: ColorSpace }
+  | { type: 'radial'; center: Vec2; radius: number; stops: [number, string][]; space?: ColorSpace }
   | null;
 
 /** a path as in Lottie: vertices, in and out tangents relative to each vertex (optional: straight lines) */

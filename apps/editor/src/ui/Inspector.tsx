@@ -3,7 +3,7 @@
 // shown by colour and switched from its menu.
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Evaluator, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue } from '@tramme/core';
+import { Evaluator, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue } from '@tramme/core';
 import { comp, commit, draft, cancelDraft, S, viewDoc, select, toast, uiTime } from '../state.ts';
 import { assetData, previewReady } from '../preview.ts';
 import { readyRenderer } from '../render-message.ts';
@@ -666,8 +666,9 @@ function PaintField({ value, ctx, onCommit, onDraft }: { value: Paint; ctx: Ctx;
     const base = typeof value === 'string' ? value : value && typeof value === 'object' ? value.stops[0]?.[1] ?? '#FFFFFF' : '#FFFFFF';
     if (k === 'none') onCommit(null);
     else if (k === 'color') onCommit(base);
-    else if (k === 'linear') onCommit({ type: 'linear', from: [-100, 0], to: [100, 0], stops: [[0, base], [1, '#000000']] });
-    else onCommit({ type: 'radial', center: [0, 0], radius: 100, stops: [[0, base], [1, '#000000']] });
+    // a new gradient mixes in OKLab: no grey in the middle (plan B23); one already there keeps how it mixed
+    else if (k === 'linear') onCommit({ type: 'linear', from: [-100, 0], to: [100, 0], stops: [[0, base], [1, '#000000']], space: 'oklab' });
+    else onCommit({ type: 'radial', center: [0, 0], radius: 100, stops: [[0, base], [1, '#000000']], space: 'oklab' });
   };
   const menu = (e: MouseEvent) => openMenu(e, [
     { label: t('inspector.none'), onClick: () => switchTo('none') }, { label: t('inspector.color'), onClick: () => switchTo('color') },
@@ -676,13 +677,21 @@ function PaintField({ value, ctx, onCommit, onDraft }: { value: Paint; ctx: Ctx;
   if (kind === 'none') return <button class="btn sm ghost" style={{ justifyContent: 'flex-start' }} onClick={menu}>{t('inspector.none')}<Icon name="chevronDown" /></button>;
   if (kind === 'color') return <><ColorField value={value as string} tokens={ctx.tokens} onDraft={onDraft} onCommit={onCommit} /><button class="icon-btn sm" style={{ flex: 'none' }} title={t('inspector.fillType')} onClick={menu}><Icon name="chevronDown" /></button></>;
   const g = value as Exclude<Paint, string | null>;
-  const css = `linear-gradient(90deg, ${g.stops.map(([o, c]) => `${c.startsWith('@') ? (ctx.tokens[c.slice(1)]?.value as string) : c} ${o * 100}%`).join(', ')})`;
+  const css = `linear-gradient(${g.space && g.space !== 'srgb' ? `in ${g.space} ` : ''}90deg, ${g.stops.map(([o, c]) => `${c.startsWith('@') ? (ctx.tokens[c.slice(1)]?.value as string) : c} ${o * 100}%`).join(', ')})`;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
         <div style={{ flex: 1, height: 18, borderRadius: 4, background: css, boxShadow: 'inset 0 0 0 1px var(--line-strong)' }} />
         <button class="icon-btn sm" title={t('inspector.fillType')} onClick={menu}><Icon name="chevronDown" /></button>
       </div>
+      <label class="field" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+        <span class="faint">{t('inspector.colorMix')}</span>
+        <select value={g.space ?? 'srgb'} aria-label={t('inspector.colorMix')} onChange={(e) => onCommit({ ...g, space: (e.currentTarget as HTMLSelectElement).value as ColorSpace })}>
+          <option value="oklab">{t('inspector.mixOklab')}</option>
+          <option value="oklch">{t('inspector.mixOklch')}</option>
+          <option value="srgb">{t('inspector.mixSrgb')}</option>
+        </select>
+      </label>
       {g.stops.map(([o, c], i) => (
         <div key={i} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           <div style={{ width: 64, flex: 'none' }}><NumberField value={o} step={0.01} min={0} max={1} onCommit={(v) => onCommit({ ...g, stops: g.stops.map((s, j) => (j === i ? [v, s[1]] : s)) })} /></div>

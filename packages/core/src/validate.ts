@@ -3,14 +3,14 @@
 // values against the node schemas, keyframes, expressions that compile.
 // Errors carry the JSON Pointer of the faulty value, the same paths as ops.
 
-import { parseColor } from './color.ts';
+import { COLOR_SPACES, parseColor } from './color.ts';
 import { compileExpr } from './expr.ts';
 import { pointer } from './ops.ts';
 import { asExpr, asKeyframed, asLink, propKind, staticValue } from './props.ts';
 import { CAMERA_SCHEMA, MASK_SCHEMA, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type PropDef, type PropSchema, type Registry } from './registry.ts';
 import { addressDef, componentOf, PARAM_TYPES, paramDef, paramFits, sceneParamDef, sceneParams } from './components.ts';
 import { DocSchema } from './schema.ts';
-import type { Composition, TrammeDoc } from './types.ts';
+import type { ColorSpace, Composition, TrammeDoc } from './types.ts';
 
 export interface Issue { path: string; message: string }
 
@@ -331,6 +331,7 @@ class Checker {
           const bad = this.valueIssue(def, k.v);
           if (bad) this.err(kpth + '/v', bad);
           if (k.ease !== undefined) { const be = this.easeIssue(k.ease); if (be) this.err(kpth + '/ease', be); }
+          if (k.space !== undefined && !COLOR_SPACES.includes(k.space as ColorSpace)) this.err(kpth + '/space', "space: 'srgb', 'oklab' or 'oklch'");
         });
         if (kp.$expr !== undefined) this.expr(path + '/$expr', kp.$expr);
         break;
@@ -448,6 +449,7 @@ class Checker {
         if (v.type === 'linear' && !(isVec2(v.from) && isVec2(v.to))) return 'linear gradient: from and to [x, y]';
         if (v.type === 'radial' && !(isVec2(v.center) && isNum(v.radius))) return 'radial gradient: center [x, y] and radius';
         if (v.type !== 'linear' && v.type !== 'radial') return "gradient: type 'linear' or 'radial'";
+        if (v.space !== undefined && !COLOR_SPACES.includes(v.space as ColorSpace)) return "gradient: space 'srgb', 'oklab' or 'oklch'";
         for (const s of v.stops) {
           if (!Array.isArray(s) || !isNum(s[0])) return 'stops [position, color] expected';
           const c = this.colorIssue(s[1]);

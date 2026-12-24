@@ -16,6 +16,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Groups have a "Blend as one" option: their layers are put together first, then the group fades or blends as one picture. Groups made by recipes, by detaching a component or by decomposing a composition have it on.
 - Plugin effects can run in several GLSL passes, some at half or quarter size, reading the effect's input as uSource, and include a shared GLSL library (blur, noise, colour spaces, signed distances) by name.
 - Matte, displacement, parallax and depth blur can now take their source layer as following the treated layer (moving, turning, scaling and tilting with it) instead of staying in place; a source that stays in place is now read at the right spot under a tilted layer.
+- Gradients and colour animations can mix their colours in OKLab or OKLCh, so blue to yellow stays bright and coloured in the middle instead of going through grey; new gradients use OKLab, existing documents keep their look.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

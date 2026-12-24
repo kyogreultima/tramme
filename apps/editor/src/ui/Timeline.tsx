@@ -6,7 +6,7 @@
 
 import { signal } from '@preact/signals';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { chapterList, chaptersOf, cutsOf, isLocked, layerActive, pointer, rippleTrimOps, rollOps, slideOps, slipOps, staticValue, toSequenceOps, type Composition, type Keyframe, type Layer, type Op, type SequenceTrack } from '@tramme/core';
+import { chapterList, chaptersOf, cutsOf, isLocked, layerActive, pointer, rippleTrimOps, rollOps, slideOps, slipOps, staticValue, toSequenceOps, type ColorSpace, type Composition, type Keyframe, type Layer, type Op, type SequenceTrack } from '@tramme/core';
 import { clickSelect, comp, commit, draft, cancelDraft, S, select, selectAll, setTime, frameStep, toast, toggleFold, uiTime, viewDoc } from '../state.ts';
 import { animatedProps, contentEnd, crossfadeOps, flatTree, freshId, keysOf, layerName, parentOf, parseTime, propPath, rawProp, rulerLabel, shiftLayerOps, snap, splitLayerOps, subtree, timecode, topLayers, trimInOps, type TreeItem } from '../model.ts';
 import { bandOf, longPress, noBrowserMenu, openMenu, Popover, Seg, useFit, useSize } from './controls.tsx';
@@ -330,10 +330,15 @@ export function Timeline() {
     const eases: [string, unknown][] = [[t('common.linear'), 'linear'], [t('common.hold'), 'hold'],
       ...Object.entries(doc.tokens).filter(([, tk]) => tk.type === 'ease').map(([n]) => [n, `@${n}`] as [string, unknown])];
     const at = keysOf(rawProp(doc, compId, id, name))?.[i]?.t;
+    // a colour's keys also say how it mixes towards the next (plan B23)
+    const type = doc.compositions[compId]?.layers[id]?.type, reg = S.registry.peek();
+    const def = !name.startsWith('transform.') && type && reg.hasNode(type) ? reg.node(type).props[name] : undefined;
+    const spaces: [string, ColorSpace][] = [[t('inspector.mixOklab'), 'oklab'], [t('inspector.mixOklch'), 'oklch'], [t('inspector.mixSrgb'), 'srgb']];
     openMenu(e, [
       ...(at !== undefined ? [{ label: t('timeline.goToKey'), icon: 'target' as const, onClick: () => setTime(at) }, 'sep' as const] : []),
       { section: t('timeline.curveToTheNext') },
       ...eases.map(([label, v]) => ({ label: String(label), onClick: () => commit(t('common.curve'), easeOps(S.doc.peek(), compId, chosen, v)) })),
+      ...(def?.type === 'color' || def?.type === 'paint' ? [{ section: t('timeline.colourToTheNext') }, ...spaces.map(([label, v]) => ({ label, onClick: () => commit(t('inspector.colorMix'), spaceOps(S.doc.peek(), compId, chosen, v)) }))] : []),
       'sep',
       { label: t('common.delete'), icon: 'trash', hint: t('common.del'), onClick: () => deleteKeys() },
     ]);
@@ -784,6 +789,21 @@ function easeOps(doc: import('@tramme/core').TrammeDoc, compId: string, ids: str
     for (const i of idx) {
       const { ease: _, ...rest } = keys[i];
       ops.push({ op: 'replace', path: `${propPath(compId, id, name)}/$k/${i}`, value: ease === 'linear' ? rest : { ...rest, ease } });
+    }
+  }
+  return ops;
+}
+
+/** how the chosen keys mix a colour towards the next: 'srgb' leaves the key as documents made before had it */
+function spaceOps(doc: import('@tramme/core').TrammeDoc, compId: string, ids: string[], space: ColorSpace): Op[] {
+  const ops: Op[] = [];
+  for (const [key, idx] of groupKeys(ids)) {
+    const [id, name] = key.split('|');
+    const keys = keysOf(rawProp(doc, compId, id, name));
+    if (!keys) continue;
+    for (const i of idx) {
+      const { space: _, ...rest } = keys[i];
+      ops.push({ op: 'replace', path: `${propPath(compId, id, name)}/$k/${i}`, value: space === 'srgb' ? rest : { ...rest, space } });
     }
   }
   return ops;

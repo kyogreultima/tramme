@@ -123,6 +123,8 @@ Wherever a color is expected (gradient stops included), `"@name"` refers to the 
 { "type": "radial", "center": [0, 0], "radius": 300, "stops": [[0, "#FFFFFF"], [1, "#00000000"]] }
 ```
 
+A gradient's `space` says where its colours are mixed between stops: `srgb` (the default, as documents made before had it; blue to yellow goes through grey), `oklab` (the lightness even; what the editor sets on a new gradient) or `oklch` (the colour kept too, the hue around the shorter way). A colour keyframe takes `space` the same way for the segment it starts (`{ "t": 0, "v": "#0000FF", "space": "oklch" }`), as `ease` does.
+
 ### Expressions
 
 A single expression (`value + 10`) or a body with `return`. Available names: `t` (= `time`), `frame`, `fps`, `value`, `comp` (`width`, `height`, `duration`, `fps`), `prop('layer.prop')`, `token('name')`, `marker('id|kind|label')` (`{ t, frame }`), `ease(spec, x)`, `clamp`, `lerp`, `prog(t, a, b)`, `smoothstep`, `linear(t, t0, t1, v0, v1)`, `random(seed)`, `noise(x, y, z)`, `add`, `sub`, `mul`, `Math` (without `Math.random`), `audio(source)`, `events(source)` and `track(layer, name?, at?)` (below), `index` and `count` (the layer's rank among its siblings, bottom first, and their number; inside an instance of a distribution, the instance's), `row` (inside an instance of a distribution over data, its row), and the modifiers below. An expression must stay a pure function of `t`: no state, no unseeded randomness, no access to the browser.

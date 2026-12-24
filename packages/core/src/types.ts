@@ -6,6 +6,9 @@
 
 import type { AudioEffect } from './audio-effects.ts';
 
+/** where two colours are mixed: straight sRGB (the default, as documents made before had it), OKLab, or OKLCh (the hue around the shorter way) */
+export type ColorSpace = 'srgb' | 'oklab' | 'oklch';
+
 export const SCHEMA_VERSION = 'tramme/1';
 /** the same format under the tool's former names (trame, before that emotion); read, then saved as tramme/1 */
 export const LEGACY_SCHEMA_VERSIONS = ['trame/1', 'emotion/1'];
@@ -30,6 +33,8 @@ export interface Keyframe<T = unknown> {
   v: T;
   /** ease towards the next keyframe (default linear) */
   ease?: EaseSpec;
+  /** where a colour is mixed towards the next keyframe: 'srgb' (default), 'oklab' or 'oklch' (plan B23) */
+  space?: ColorSpace;
 }
 
 /** One editable gain dip, relative to the track fader. */

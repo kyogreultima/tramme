@@ -2,8 +2,31 @@
 // layer's local space (pixels), and Lottie-style paths.
 
 import type { Paint, PathValue } from '@tramme/core';
-import { pathD, trimRuns } from '@tramme/core';
+import { mixColor, parseColor, pathD, trimRuns, type ColorSpace } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
+
+/** how many stops at most between two of a gradient's, mixed in its colour space: the canvas then only joins near colours in sRGB (plan B23) */
+const BETWEEN = 8;
+
+/**
+ * A gradient's stops as the canvas lays them: as they are in sRGB (the canvas mixes there); in OKLab
+ * or OKLCh, up to eight more between each two, mixed in that space, so blue to yellow stays coloured in the
+ * middle instead of going through grey.
+ */
+export function gradientStops(stops: [number, string][], space: ColorSpace = 'srgb'): [number, string][] {
+  if (space === 'srgb' || stops.length < 2) return stops;
+  const sorted = [...stops].sort((x, y) => x[0] - y[0]), out: [number, string][] = [];
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const [o0, c0] = sorted[i], [o1, c1] = sorted[i + 1];
+    // the canvas keeps a stop's colour in whole steps and dithers between stops: each part between two
+    // stops spans two steps at least, or near colours would sit flat between equal stops (bands)
+    const A = parseColor(c0), B = parseColor(c1), steps = Math.max(...[0, 1, 2].map((j) => Math.abs(A[j] - B[j])), Math.abs(A[3] - B[3]) * 255);
+    const n = Math.max(0, Math.min(BETWEEN, Math.floor(steps / 2) - 1));
+    for (let k = 0; k < n + 1; k++) out.push([o0 + ((o1 - o0) * k) / (n + 1), mixColor(c0, c1, k / (n + 1), space, true)]);
+  }
+  out.push(sorted[sorted.length - 1]);
+  return out;
+}
 
 export function canvasPaint(ctx: CanvasRenderingContext2D, paint: Paint): string | CanvasGradient | null {
   if (paint === null || paint === undefined) return null;
@@ -11,7 +34,7 @@ export function canvasPaint(ctx: CanvasRenderingContext2D, paint: Paint): string
   const g = paint.type === 'linear'
     ? ctx.createLinearGradient(paint.from[0], paint.from[1], paint.to[0], paint.to[1])
     : ctx.createRadialGradient(paint.center[0], paint.center[1], 0, paint.center[0], paint.center[1], paint.radius);
-  for (const [offset, color] of paint.stops) g.addColorStop(Math.min(1, Math.max(0, offset)), color);
+  for (const [offset, color] of gradientStops(paint.stops, paint.space)) g.addColorStop(Math.min(1, Math.max(0, offset)), color);
   return g;
 }
 

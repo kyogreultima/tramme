@@ -5,7 +5,7 @@
 import { mixColor } from './color.ts';
 import { cubicBezier, lerp, linear, type EaseFn } from './math.ts';
 import type { Paint, PathValue, PropType } from './registry.ts';
-import type { EaseSpec, ExprProp, Keyframe, KeyframedProp, LinkProp, ModifierSpec, Token, Vec2 } from './types.ts';
+import type { ColorSpace, EaseSpec, ExprProp, Keyframe, KeyframedProp, LinkProp, ModifierSpec, Token, Vec2 } from './types.ts';
 
 export type PropKind = 'static' | 'keyframes' | 'expression' | 'link';
 
@@ -89,12 +89,14 @@ export function easeFn(spec: EaseSpec | undefined, tokens: Tokens): EaseFn | 'ho
 // ── interpolation ────────────────────────────────────────────
 const lerpVec = (a: number[], b: number[], p: number) => a.map((x, i) => lerp(x, b[i], p));
 
-function lerpPaint(a: Paint, b: Paint, p: number): Paint {
-  if (typeof a === 'string' && typeof b === 'string') return mixColor(a, b, p);
+function lerpPaint(a: Paint, b: Paint, p: number, space: ColorSpace): Paint {
+  if (typeof a === 'string' && typeof b === 'string') return mixColor(a, b, p, space);
   if (isPlainObject(a) && isPlainObject(b) && a.type === b.type && a.stops.length === b.stops.length) {
-    const stops = a.stops.map(([o, c], i) => [lerp(o, b.stops[i][0], p), mixColor(c, b.stops[i][1], p)] as [number, string]);
-    if (a.type === 'linear' && b.type === 'linear') return { type: 'linear', from: lerpVec(a.from, b.from, p) as Vec2, to: lerpVec(a.to, b.to, p) as Vec2, stops };
-    if (a.type === 'radial' && b.type === 'radial') return { type: 'radial', center: lerpVec(a.center, b.center, p) as Vec2, radius: lerp(a.radius, b.radius, p), stops };
+    const stops = a.stops.map(([o, c], i) => [lerp(o, b.stops[i][0], p), mixColor(c, b.stops[i][1], p, space)] as [number, string]);
+    // the gradient keeps how it mixes its own stops
+    const mixes = (p < 0.5 ? a.space : b.space) ? { space: (p < 0.5 ? a.space : b.space)! } : {};
+    if (a.type === 'linear' && b.type === 'linear') return { type: 'linear', from: lerpVec(a.from, b.from, p) as Vec2, to: lerpVec(a.to, b.to, p) as Vec2, stops, ...mixes };
+    if (a.type === 'radial' && b.type === 'radial') return { type: 'radial', center: lerpVec(a.center, b.center, p) as Vec2, radius: lerp(a.radius, b.radius, p), stops, ...mixes };
   }
   return p < 1 ? a : b;
 }
@@ -105,13 +107,13 @@ function lerpPath(a: PathValue, b: PathValue, p: number): PathValue {
   return { v: a.v.map((v, k) => lerpVec(v, b.v[k], p) as Vec2), i: mix(a.i, b.i), o: mix(a.o, b.o), closed: a.closed };
 }
 
-/** value between a and b at eased progress p; types that do not interpolate hold a until the next key */
-export function interpolate(type: PropType, a: unknown, b: unknown, p: number): unknown {
+/** value between a and b at eased progress p (colours mixed in `space`); types that do not interpolate hold a until the next key */
+export function interpolate(type: PropType, a: unknown, b: unknown, p: number, space: ColorSpace = 'srgb'): unknown {
   switch (type) {
     case 'number': return lerp(a as number, b as number, p);
     case 'vec2': return lerpVec(a as number[], b as number[], p);
-    case 'color': return mixColor(a as string, b as string, p);
-    case 'paint': return lerpPaint(a as Paint, b as Paint, p);
+    case 'color': return mixColor(a as string, b as string, p, space);
+    case 'paint': return lerpPaint(a as Paint, b as Paint, p, space);
     case 'path': return lerpPath(a as PathValue, b as PathValue, p);
     default: return p < 1 ? a : b;
   }
@@ -135,5 +137,5 @@ export function sampleKeyframes(type: PropType, keys: Keyframe[], t: number, tok
   const va = resolveTokens(type, a.v, tokens);
   const ease = easeFn(a.ease, tokens);
   if (ease === 'hold') return va;
-  return interpolate(type, va, resolveTokens(type, b.v, tokens), ease((t - a.t) / (b.t - a.t)));
+  return interpolate(type, va, resolveTokens(type, b.v, tokens), ease((t - a.t) / (b.t - a.t)), a.space);
 }
