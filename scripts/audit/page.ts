@@ -14,10 +14,11 @@ for (const n of ['fillStyle', 'strokeStyle', 'font']) {
   Object.defineProperty(P, n, { configurable: true, get() { return d.get!.call(this); }, set(v) { if (v == null || (typeof v === 'string' && /^@|NaN|undefined|null/.test(v))) bad.add(`${n} = ${String(v).slice(0, 40)}`); d.set!.call(this, v); } });
 }
 (window as any).AUDIT = {
-  async open(doc: any, opts: any = {}) {
+  // base: where the document lives, for its files (an example's folder under /examples/)
+  async open(doc: any, { base = '/project/film.tramme.json', ...opts }: any = {}) {
     r?.dispose(); r = null; bad.clear();
     const c = document.createElement('canvas'); document.body.replaceChildren(c);
-    r = await Renderer.open(doc, builtinRegistry(), new URL('/project/film.tramme.json', location.href).href, c, { compId: doc.root, isolate: true, ...opts });
+    r = await Renderer.open(doc, builtinRegistry(), new URL(base, location.href).href, c, { compId: doc.root, isolate: true, ...opts });
   },
   async still(t: number, opts: any = {}) {
     await r!.renderComplete(t, opts);

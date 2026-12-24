@@ -27,6 +27,15 @@ jobs:
       # the packs' index (commands, French, the Packs docs page) is generated: a pack changed without it is stale
       - run: node scripts/packs/index.ts --check
       - run: pnpm test
+        env:
+          TRAMME_REFERENCE_OUT: ${{ runner.temp }}/references-failed
+      # a reference picture that no longer matches: the picture drawn, the one expected and their difference
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: references-failed
+          path: ${{ runner.temp }}/references-failed
+          if-no-files-found: ignore
 
   site:
     name: Site build

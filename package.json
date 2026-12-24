@@ -39,7 +39,8 @@
     "audit:fuzz": "node scripts/audit/catalogue.ts fuzz",
     "audit:rules": "node scripts/audit/catalogue.ts rules",
     "audit:tools": "node scripts/audit/editor.ts",
-    "audit:list": "node scripts/audit/inventory.ts"
+    "audit:list": "node scripts/audit/inventory.ts",
+    "audit:accept": "node scripts/audit/references.ts accept"
   },
   "engines": {
     "node": ">=24"

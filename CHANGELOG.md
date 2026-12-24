@@ -12,6 +12,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 
 - `pnpm dev:local` runs the editor and its local server with no Cloudflare account: everything stays on your machine, and transcription by Workers AI says it is not available there.
 - Audit commands for contributors (`pnpm audit:sheet`, `audit:fuzz`, `audit:rules`, `audit:tools`, `audit:list`): the whole catalogue drawn on a contact sheet, every setting tried at its ends, the editor's tools tried in the real editor.
+- Reference pictures of the whole catalogue, drawn again by the test suite: a default colour, a typeface or a margin changed by accident now fails a test that names the element.
 
 ## [0.39.1] - 2026-12-07
 

@@ -48,6 +48,39 @@ export function pictureDiff(a: Pixels, b: Pixels, { threshold = 16, diff = false
   return { psnr: mse === 0 ? Infinity : 10 * Math.log10((255 * 255) / mse), mean: sum / (n * 3), max, over: over / n, threshold, ...(image ? { image } : {}) };
 }
 
+/**
+ * The structural likeness of two pictures of one size (SSIM, on the luma, in
+ * windows of 8 px every 4 px): 1 for the same picture, lower as the shapes,
+ * edges and contrasts differ. Less sensitive than PSNR to the last bits two
+ * graphics engines disagree on, more to an edge moved or a shape gone.
+ */
+export function pictureSsim(a: Pixels, b: Pixels): number {
+  if (a.width !== b.width || a.height !== b.height) throw new Error(`different sizes: ${a.width}x${a.height} and ${b.width}x${b.height}`);
+  const { width: w, height: h } = a, la = new Float64Array(w * h), lb = new Float64Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    la[i] = 0.2126 * a.data[i * 4] + 0.7152 * a.data[i * 4 + 1] + 0.0722 * a.data[i * 4 + 2];
+    lb[i] = 0.2126 * b.data[i * 4] + 0.7152 * b.data[i * 4 + 1] + 0.0722 * b.data[i * 4 + 2];
+  }
+  const C1 = (0.01 * 255) ** 2, C2 = (0.03 * 255) ** 2, win = Math.min(8, w, h), step = Math.max(1, win >> 1);
+  let total = 0, windows = 0;
+  for (let y = 0; y + win <= h; y += step) {
+    for (let x = 0; x + win <= w; x += step) {
+      let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+      for (let j = 0; j < win; j++) {
+        for (let i = 0; i < win; i++) {
+          const k = (y + j) * w + x + i, p = la[k], q = lb[k];
+          sa += p; sb += q; saa += p * p; sbb += q * q; sab += p * q;
+        }
+      }
+      const n = win * win, ma = sa / n, mb = sb / n;
+      const va = saa / n - ma * ma, vb = sbb / n - mb * mb, cov = sab / n - ma * mb;
+      total += ((2 * ma * mb + C1) * (2 * cov + C2)) / ((ma * ma + mb * mb + C1) * (va + vb + C2));
+      windows++;
+    }
+  }
+  return windows ? total / windows : 1;
+}
+
 // ── colour ───────────────────────────────────────────────────
 
 type RGB = [number, number, number];

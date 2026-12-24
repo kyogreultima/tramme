@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { busyGrid, deltaE, dominant, likeness, pictureDiff, toLab, type Pixels } from '../src/picture.ts';
+import { busyGrid, deltaE, dominant, likeness, pictureDiff, pictureSsim, toLab, type Pixels } from '../src/picture.ts';
 
 /** a picture drawn pixel by pixel */
 function draw(width: number, height: number, f: (x: number, y: number) => [number, number, number]): Pixels {
@@ -98,5 +98,21 @@ describe('likeness', () => {
   it('compares pictures of other sizes on a common grid', () => {
     const small = draw(80, 45, (x, y) => (x > 5 && x < 25 && y > 10 && y < 30 ? [240, 200, 40] : y > 37 ? [90, 90, 110] : [20, 24, 36]));
     expect(likeness(scene(), small).score).toBeGreaterThan(85);
+  });
+});
+
+describe('pictureSsim', () => {
+  it('is 1 for the same picture, near 1 for the last bits off, low for a shape moved or gone', () => {
+    const a = scene();
+    expect(pictureSsim(a, a)).toBe(1);
+    expect(pictureSsim(a, map(a, ([r, g, b]) => [r + 1, g - 1, b + 1]))).toBeGreaterThan(0.995);
+    const moved = draw(160, 90, (x, y) => (x > 30 && x < 70 && y > 20 && y < 60 ? [240, 200, 40] : y > 75 ? [90, 90, 110] : [20, 24, 36]));
+    expect(pictureSsim(a, moved)).toBeLessThan(0.9);
+    const gone = draw(160, 90, (_x, y) => (y > 75 ? [90, 90, 110] : [20, 24, 36]));
+    expect(pictureSsim(a, gone)).toBeLessThan(0.9);
+  });
+
+  it('refuses two sizes', () => {
+    expect(() => pictureSsim(scene(), draw(80, 45, () => [0, 0, 0]))).toThrow(/different sizes/);
   });
 });

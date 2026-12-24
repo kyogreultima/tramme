@@ -33,7 +33,10 @@ pnpm audit:fuzz --part 0/6                     # every setting at its ends: numb
 pnpm audit:rules --part 0/5                    # the same frame alone and after others, at half size, on the processor
 pnpm audit:tools --url http://127.0.0.1:8787   # the tools of the / menu in the real editor, each in a new project, photographed
 pnpm audit:list > /tmp/inventory.md            # everything that exists, packs included
+pnpm audit:accept                              # draw the reference pictures again and keep them, with a before/after sheet
 ```
+
+The reference pictures (`packages/cli/test/references/`, 320 × 180, lossless WebP) are every layer, effect and preset that draws something, each transition at its middle and three frames of each example. `packages/cli/test/references.test.ts` draws them again and compares (structure and colours: SSIM above 0.985, under 0.5 % of pixels off by more than 24 levels, since a graphics card and the processor's engine disagree on the last bits). A failure names the element and leaves the picture drawn, the one expected and their difference in `TRAMME_REFERENCE_OUT` (the CI keeps them). When a change is meant to show, run `pnpm audit:accept`, look at the sheet it prints, and commit the pictures with the change.
 
 "nothing to see" is not a fault by itself: it is what a layer that needs a file, or an effect at neutral settings, draws. Look at the sheets yourself whenever a change touches rendering, and keep the one from before to compare.
 
