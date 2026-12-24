@@ -28,6 +28,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The export panel has a quality (Light, Normal, High, Maximum) and a size (4K to 480p, or a percentage), with the estimated weight and length, and an Advanced part for the codec, a bitrate or a maximum weight, the frame rate, the sound's bitrate and the key frame interval; the choice is remembered for each project and the default stays the quality of before
 - The command line takes --quality light|normal|high|max, --size and --fps for tramme render, and --quality for cloud-export; online renders use the quality chosen in the export panel
 - The export panel can save the picture shown as PNG, JPEG, WebP or AVIF at ×1, ×2 or ×3, copy it to the clipboard, or make a contact sheet of frames across the film with their times
+- Sound exports offer WAV at 16, 24 or 32-bit float and 44.1 or 48 kHz, M4A and MP3 where the browser can write them, and stems: the mix plus one file per kind of sound, all the same length, for mixing elsewhere
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

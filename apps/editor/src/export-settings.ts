@@ -8,7 +8,7 @@ import { audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, exp
 import type { VideoCodec } from 'mediabunny';
 import type { WebFormat } from './formats.ts';
 import type { GifDither } from './gif/encoder.ts';
-import type { ImageType } from './webexport.ts';
+import type { ImageType, SoundContainer } from './webexport.ts';
 
 /** how the bitrate is chosen: by the quality, in Mb/s, or by a weight not to pass */
 export type RateBy = 'quality' | 'bitrate' | 'weight';
@@ -35,6 +35,11 @@ export interface ExportSettings {
   imageScale?: number;
   imageQuality?: number;
   sheet?: number;
+  /** Sound alone (plan D7): the file's kind, its depth (WAV), its rate, the stems beside the mix */
+  soundContainer?: SoundContainer;
+  soundBits?: 16 | 24 | 32;
+  soundRate?: 44100 | 48000;
+  stems?: boolean;
 }
 
 export const DEFAULT_EXPORT_SETTINGS: ExportSettings = { level: DEFAULT_EXPORT_LEVEL, size: 'own', rateBy: 'quality' };
@@ -67,6 +72,7 @@ export function loadExportSettings(projectId: string): ExportSettings {
       mbps: num(v.mbps, 0.1, 500), maxMb: num(v.maxMb, 0.1, 100_000), fps: num(v.fps, 1, 240), audioKbps: num(v.audioKbps, 32, 512), keyInterval: num(v.keyInterval, 0.1, 60),
       gifDither: v.gifDither === 'bayer' || v.gifDither === 'diffusion' ? v.gifDither : undefined, gifLoop: num(v.gifLoop, 0, 100), gifMaxMb: num(v.gifMaxMb, 0.1, 1000),
       imageType: v.imageType === 'jpeg' || v.imageType === 'webp' || v.imageType === 'avif' ? v.imageType : undefined, imageScale: num(v.imageScale, 1, 3), imageQuality: num(v.imageQuality, 0.3, 1), sheet: num(v.sheet, 0, 64),
+      soundContainer: v.soundContainer === 'm4a' || v.soundContainer === 'mp3' ? v.soundContainer : undefined, soundBits: v.soundBits === 24 || v.soundBits === 32 ? v.soundBits : undefined, soundRate: v.soundRate === 44100 ? 44100 : undefined, stems: v.stems === true ? true : undefined,
     };
   } catch { return DEFAULT_EXPORT_SETTINGS; }
 }
@@ -91,6 +97,7 @@ export function exportOptionsOf(s: ExportSettings, c: Composition, target?: { sc
     maxBytes: format === 'gif' ? (s.gifMaxMb ? Math.round(s.gifMaxMb * 1e6) : undefined) : s.rateBy === 'weight' && s.maxMb ? Math.round(s.maxMb * 1e6) : undefined,
     dither: s.gifDither, loop: s.gifLoop,
     image: { type: s.imageType ?? 'png', quality: s.imageQuality, sheet: s.sheet },
+    sound: { container: s.soundContainer ?? 'wav', bits: s.soundBits, rate: s.soundRate, stems: s.stems },
   };
 }
 

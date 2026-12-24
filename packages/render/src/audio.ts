@@ -349,12 +349,15 @@ export class ExportAudioError extends Error {
 export function mixExportAudio(
   r: Pick<import('./renderer.ts').Renderer, 'doc' | 'compId' | 'assets'>,
   span?: { from: number; to: number },
+  /** a stem (plan D7): these clips only, and the sum as it is (unmastered) */
+  stem?: { only: (clip: AudioClip) => boolean },
 ): Promise<AudioBuffer | null> {
   return mixComposition(r.doc, r.compId, (id) => r.assets.url(id), {
     ...span,
     strict: true,
-    only: ({ asset }) => r.doc.assets[asset]?.type !== 'video' || !r.assets.has(asset)
-      || r.assets.get<{ hasAudio?: boolean }>(asset).hasAudio !== false,
+    ...(stem ? { master: false } : {}),
+    only: (clip) => (!stem || stem.only(clip)) && (r.doc.assets[clip.asset]?.type !== 'video' || !r.assets.has(clip.asset)
+      || r.assets.get<{ hasAudio?: boolean }>(clip.asset).hasAudio !== false),
   });
 }
 
@@ -412,16 +415,38 @@ export async function masterGainDb(doc: TrammeDoc, compId: string, url: (asset: 
 }
 
 /** 16-bit PCM WAV of a buffer */
-export function encodeWav(buf: AudioBuffer): Uint8Array {
-  const ch = buf.numberOfChannels, n = buf.length, out = new DataView(new ArrayBuffer(44 + n * ch * 2));
+/**
+ * A sound as a WAV file: 16 or 24-bit integers, or 32-bit floats (plan D7); 16 bits by default.
+ */
+export function encodeWav(buf: AudioBuffer, bits: 16 | 24 | 32 = 16): Uint8Array {
+  const ch = buf.numberOfChannels, n = buf.length, bytes = bits / 8, size = n * ch * bytes;
+  const out = new DataView(new ArrayBuffer(44 + size));
   const str = (o: number, s: string) => { for (let i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i)); };
-  str(0, 'RIFF'); out.setUint32(4, 36 + n * ch * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
-  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, ch, true); out.setUint32(24, buf.sampleRate, true);
-  out.setUint32(28, buf.sampleRate * ch * 2, true); out.setUint16(32, ch * 2, true); out.setUint16(34, 16, true);
-  str(36, 'data'); out.setUint32(40, n * ch * 2, true);
+  str(0, 'RIFF'); out.setUint32(4, 36 + size, true); str(8, 'WAVE'); str(12, 'fmt ');
+  // format 1: integers; 3: IEEE floats
+  out.setUint32(16, 16, true); out.setUint16(20, bits === 32 ? 3 : 1, true); out.setUint16(22, ch, true); out.setUint32(24, buf.sampleRate, true);
+  out.setUint32(28, buf.sampleRate * ch * bytes, true); out.setUint16(32, ch * bytes, true); out.setUint16(34, bits, true);
+  str(36, 'data'); out.setUint32(40, size, true);
   const data = Array.from({ length: ch }, (_, c) => buf.getChannelData(c));
-  for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < ch; c++, o += 2) out.setInt16(o, Math.max(-1, Math.min(1, data[c][i])) * 0x7fff, true);
+  const clip = (v: number) => Math.max(-1, Math.min(1, v));
+  for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < ch; c++, o += bytes) {
+    const v = data[c][i];
+    if (bits === 32) out.setFloat32(o, v, true);
+    else if (bits === 24) { const s = Math.round(clip(v) * 0x7fffff); out.setUint8(o, s & 255); out.setUint8(o + 1, (s >> 8) & 255); out.setUint8(o + 2, (s >> 16) & 255); }
+    else out.setInt16(o, clip(v) * 0x7fff, true);
+  }
   return new Uint8Array(out.buffer);
+}
+
+/** a sound at another sample rate (44.1 kHz for a CD, plan D7), resampled by the browser */
+export async function resampleAudio(buf: AudioBuffer, rate: number): Promise<AudioBuffer> {
+  if (buf.sampleRate === rate) return buf;
+  const ctx = new OfflineAudioContext(buf.numberOfChannels, Math.max(1, Math.round((buf.length * rate) / buf.sampleRate)), rate);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  src.start();
+  return ctx.startRendering();
 }
 
 // ── synthesis: a sound written as code ───────────────────────

@@ -7,11 +7,11 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { EXPORT_LEVELS, type Composition } from '@tramme/core';
 import { CODEC_CHOICES, estimateOf, exportOptionsOf, exportSettings, FPS_CHOICES, saveExportSettings, SIZE_CHOICES, type ExportSettings as Settings, type RateBy } from '../export-settings.ts';
-import { encodableVideo } from '../encoders.ts';
+import { encodableAudio, encodableVideo } from '../encoders.ts';
 import { fmtSeconds } from '../model.ts';
 import { m, t } from '../i18n/index.ts';
 import type { WebFormat } from '../formats.ts';
-import { NumberField, Seg, Select } from './controls.tsx';
+import { NumberField, Seg, Select, Toggle } from './controls.tsx';
 
 const LEVEL_TEXT = { light: m('export.level.light'), normal: m('export.level.normal'), high: m('export.level.high'), max: m('export.level.max') };
 const mb = (bytes: number) => t('topbar.nMb', { n: bytes >= 1e7 ? Math.round(bytes / 1e6) : (bytes / 1e6).toFixed(1) });
@@ -38,6 +38,16 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
       .then((found) => { if (live) setCodecs(offered.filter((_, i) => found[i])); });
     return () => { live = false; };
   }, [format, o.width, o.height]);
+  // M4A (AAC) and MP3 where this browser writes them (Chromium alone writes no AAC; few write MP3)
+  const [m4a, setM4a] = useState(false), [mp3, setMp3] = useState(false);
+  useEffect(() => {
+    if (format !== 'wav' || typeof AudioEncoder === 'undefined') return;
+    let live = true;
+    const cfg = { numberOfChannels: 2, sampleRate: 48000 };
+    encodableAudio('aac', cfg).then((ok) => { if (live) setM4a(ok); }, () => {});
+    encodableAudio('mp3', cfg).then((ok) => { if (live) setMp3(ok); }, () => {});
+    return () => { live = false; };
+  }, [format]);
   const sizeLabel = (v: string) => (v === 'own' ? t('export.size.own', { size: `${Math.round(c.width * (target?.scale ?? 1))}×${Math.round(c.height * (target?.scale ?? 1))}` }) : v.endsWith('p') ? (v === '2160p' ? '4K · 2160p' : v) : v);
   return (
     <div class="export-settings">
@@ -47,6 +57,20 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
       {format !== 'wav' && format !== 'lottie' && format !== 'svg' && <div class="row"><span class="muted">{t('export.size')}</span>
         <Select value={s.size} options={SIZE_CHOICES.map((v) => [v, sizeLabel(v)] as [string, string])} onChange={(v) => set({ size: v })} title={t('export.size')} />
       </div>}
+      {format === 'wav' && <>
+        <div class="row"><span class="muted">{t('export.soundKind')}</span>
+          <Seg size="sm" value={s.soundContainer ?? 'wav'} options={[['wav', 'WAV'], ...(m4a ? [['m4a', 'M4A'] as [string, string]] : []), ...(mp3 ? [['mp3', 'MP3'] as [string, string]] : [])]} onChange={(v) => set({ soundContainer: v === 'wav' ? undefined : v as Settings['soundContainer'] })} ariaLabel={t('export.soundKind')} />
+        </div>
+        {(s.soundContainer ?? 'wav') === 'wav' && <div class="row"><span class="muted">{t('export.soundBits')}</span>
+          <Seg size="sm" value={String(s.soundBits ?? 16)} options={[['16', t('export.bitsN', { n: 16 })], ['24', t('export.bitsN', { n: 24 })], ['32', t('export.bitsFloat')]]} onChange={(v) => set({ soundBits: Number(v) === 16 ? undefined : Number(v) as 24 | 32 })} ariaLabel={t('export.soundBits')} />
+        </div>}
+        <div class="row"><span class="muted">{t('export.soundRate')}</span>
+          <Seg size="sm" value={String(s.soundRate ?? 48000)} options={[['48000', '48 kHz'], ['44100', '44.1 kHz']]} onChange={(v) => set({ soundRate: Number(v) === 44100 ? 44100 : undefined })} ariaLabel={t('export.soundRate')} />
+        </div>
+        <label class="row"><span class="muted">{t('export.stems')}</span><Toggle on={!!s.stems} onChange={(v) => set({ stems: v || undefined })} /></label>
+        {s.stems && <div class="faint export-estimate">{t('export.stemsHint')}</div>}
+        {!mp3 && m4a && <div class="faint export-estimate">{t('export.noMp3')}</div>}
+      </>}
       {format === 'image' && <>
         <div class="row"><span class="muted">{t('export.sheet')}</span>
           <Select value={String(s.sheet ?? 0)} options={[['0', t('export.sheetOff')], ...[6, 9, 12, 16, 24].map((n) => [String(n), t('export.sheetN', { n })] as [string, string])]} onChange={(v) => set({ sheet: Number(v) || undefined })} title={t('export.sheet')} />

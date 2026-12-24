@@ -5,12 +5,12 @@
 // SVG come from @tramme/interop.
 
 import { frameSpan } from './exportspan.ts';
-import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSource, StreamTarget, Input, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSource, Mp3OutputFormat, StreamTarget, Input, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
 import { encodableAudio, encodableDeep, encodableVideo, encoderKnown, videoCodecsOf } from './encoders.ts';
-import { audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, videoBitrate, type ExportLevel } from '@tramme/core';
+import { SOUND_ROLES, audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, videoBitrate, type ExportLevel } from '@tramme/core';
 import { LayerError, type TrammeDoc, type Registry } from '@tramme/core';
 import { fetchAssetReader, toLottie, toSvg } from '@tramme/interop';
-import { encodeWav, ExportAudioError, GpuLostError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type RenderProfileName } from '@tramme/render';
+import { encodeWav, ExportAudioError, resampleAudio, GpuLostError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type RenderProfileName } from '@tramme/render';
 
 import { AVC_FROM_STREAM } from './avc.ts';
 import { deviceTarget, keepAwake } from './device.ts';
@@ -64,6 +64,8 @@ export interface WebExportOptions {
   audioBitrate?: number;
   /** seconds between key frames (2 by default) */
   keyInterval?: number;
+  /** Sound alone (plan D7): WAV at 16, 24 or 32 bits (floats), M4A (AAC) or MP3 where the browser writes it, at 44.1 or 48 kHz; with stems, a file for each kind of sound (voice, music, effects, ambience) beside the mix, all the same length, unmastered */
+  sound?: { container: SoundContainer; bits?: 16 | 24 | 32; rate?: 44100 | 48000; stems?: boolean };
   /** Image (plan D6): its type and quality (JPEG, WebP, AVIF), or a contact sheet of this many frames across the film */
   image?: { type: ImageType; quality?: number; sheet?: number };
   /** GIF: the dithering (plan D5) */
@@ -127,7 +129,37 @@ async function verifySound(blob: Blob, codec: 'aac' | 'opus') {
   throw new Error(t('export.soundVerificationFailed'));
 }
 
-const wav = (buf: AudioBuffer) => new Blob([encodeWav(buf) as BlobPart], { type: 'audio/wav' });
+export type SoundContainer = 'wav' | 'm4a' | 'mp3';
+
+/** a sound in a file of its kind: WAV at its depth, or AAC in an M4A, or MP3 (plan D7) */
+async function soundFile(buf: AudioBuffer, container: SoundContainer, bits: 16 | 24 | 32): Promise<Blob> {
+  if (container === 'wav') return new Blob([encodeWav(buf, bits) as BlobPart], { type: 'audio/wav' });
+  const codec = container === 'mp3' ? 'mp3' : 'aac';
+  if (!(await encodableAudio(codec, { numberOfChannels: buf.numberOfChannels, sampleRate: buf.sampleRate }))) throw new Error(t('export.soundCodecMissing', { format: container.toUpperCase() }));
+  const target = new BufferTarget();
+  const output = new Output({ format: container === 'mp3' ? new Mp3OutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
+  const audio = new AudioBufferSource({ codec, quality: new Quality({ bitrate: container === 'mp3' ? 256_000 : 192_000 }) });
+  output.addAudioTrack(audio);
+  await output.start();
+  await audio.add(buf);
+  await output.finalize();
+  return new Blob([target.buffer!], { type: container === 'mp3' ? 'audio/mpeg' : 'audio/mp4' });
+}
+
+/** the sound alone: the mix, or the mix and its stems in a ZIP */
+async function soundExport(r: Renderer, opts: WebExportOptions, span?: { from: number; to: number }): Promise<WebExportResult> {
+  const o = opts.sound ?? { container: 'wav' as const }, bits = o.bits ?? 16, rate = o.rate ?? 48000, ext = o.container;
+  const mix = await mixAudio(r, span);
+  if (!mix) throw new Error(t('export.noSoundLayerIn'));
+  if (!o.stems) return { blob: await soundFile(await resampleAudio(mix, rate), o.container, bits), ext, warnings: [] };
+  const zip = zipStream(null);
+  await zip.add(`mix.${ext}`, new Uint8Array(await (await soundFile(await resampleAudio(mix, rate), o.container, bits)).arrayBuffer()));
+  for (const role of SOUND_ROLES) {
+    const stem = await mixExportAudio(r, span, { only: (c) => c.role === role });
+    if (stem) await zip.add(`${role}.${ext}`, new Uint8Array(await (await soundFile(await resampleAudio(stem, rate), o.container, bits)).arrayBuffer()));
+  }
+  return { blob: await zip.end(), ext: `stems.${ext}.zip`, warnings: [] };
+}
 
 const cancelled = () => new DOMException(t('export.exportCancelled'), 'AbortError');
 const aborted = (signal?: AbortSignal) => { if (signal?.aborted) throw cancelled(); };
@@ -207,11 +239,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     const span = frameSpan(fps, duration, opts.range), f0 = span.f0;
     // the render size (the width is rounded to a multiple of 8)
     const W = canvas.width, H = canvas.height;
-    if (format === 'wav') {
-      const sound = await mixAudio(r, opts.range && span);
-      if (!sound) throw new Error(t('export.noSoundLayerIn'));
-      return { blob: wav(sound), ext: 'wav', warnings: [] };
-    }
+    if (format === 'wav') return await soundExport(r, opts, opts.range && span ? { from: span.from, to: span.to } : undefined);
     // the watermark: drawn at the frame's size for each frame's time (the logo opens now and then), laid over it by the renderer
     if (opts.watermark ?? await (await import('./watermark.ts')).watermarkForExport()) r.stamp = await watermarkStamp(W, H);
     const frames = span.f1 - span.f0;

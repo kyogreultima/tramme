@@ -213,8 +213,8 @@
     "vectorAnimationForApps": "animation vectorielle pour les apps",
     "svgOfTheCurrent": "SVG de l'image courante",
     "vectorImage": "image vectorielle",
-    "soundWav": "Son (WAV)",
-    "theMixOfThe": "le mixage des calques son"
+    "soundWav": "Son",
+    "theMixOfThe": "le mixage (WAV, M4A), ou un fichier par type de son"
   },
   "importer": {
     "pluginIdNotFound": "plugin « {id} » introuvable dans l'archive",
@@ -1789,6 +1789,15 @@
     "fromFpsBroughtDown": "{from} i/s ramenés à {to} i/s (limite du GIF)",
     "webcodecsUnavailableInThis": "WebCodecs indisponible dans ce navigateur",
     "preparingEncoder": "Préparation de l’encodeur…",
+    "soundKind": "Fichier",
+    "soundBits": "Profondeur",
+    "bitsN": "{n} bits",
+    "bitsFloat": "32 bits, flottants",
+    "soundRate": "Fréquence",
+    "stems": "Un fichier par type de son",
+    "stemsHint": "Dans un ZIP : le mixage, puis la voix, la musique, les effets et l’ambiance chacun dans son fichier, tous de la même durée, sans le mastering, pour mixer ailleurs",
+    "noMp3": "Ce navigateur n’écrit pas le MP3 : le M4A se lit partout où le MP3 se lit",
+    "soundCodecMissing": "Ce navigateur n’écrit pas le {format}",
     "imageTypeMissing": "Ce navigateur n’écrit pas le {type} : l’image est un PNG",
     "imageType": "Type",
     "imageScale": "Échelle",
