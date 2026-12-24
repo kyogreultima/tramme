@@ -20,11 +20,12 @@ const mulberry32 = (a) => () => {
  * the same rhythm), uneven like a person typing, a pause at each line's end.
  * `cps` is the average pace, 18 characters a second by default.
  */
-export function typingTimes(text, seed = 1, cps = 18) {
+export function typingTimes(text, seed = 1, cps = 18, letters = (s) => [...s]) {
   const rnd = mulberry32(seed >>> 0);
   const out = [];
   let t = 0;
-  for (const ch of String(text)) {
+  // one key per letter as a reader counts them (the host's graphemes: an emoji, an accented letter; plan C11)
+  for (const ch of letters(String(text))) {
     out.push(t);
     let step = (0.55 + rnd() * 0.9) / cps;
     if (ch === '\n') step += 6 / cps;
@@ -394,11 +395,12 @@ const codeNode = {
         if (caretAt && Math.floor(host.frame ?? 0) % 30 < 18) { ctx.fillStyle = pal.accent; ctx.fillRect(caretAt.x, caretAt.y + size * 0.1, Math.max(2, size * 0.09), size); }
       } else if (p.progress < 0.999) {
         // the typing: characters at the seeded rhythm, the caret after the last one
-        const times = once(`T\u0000${target}\u0000${p.lang}`, () => typingTimes(target, 7, 18));
+        const letters = host.graphemes ? (s) => host.graphemes(s) : (s) => [...s];
+        const times = once(`T\u0000${target}\u0000${p.lang}`, () => typingTimes(target, 7, 18, letters));
         const total = (times[times.length - 1] ?? 0) + 0.6;
         const now = p.progress * total;
         const lines = layoutLines(target, p.lang, ctx, size);
-        // characters shown, counted in code points along the whole text, its line breaks included
+        // letters shown, counted as a reader counts them along the whole text, its line breaks included
         let shownChars = 0;
         for (const t of times) if (t <= now) shownChars++;
         let walked = 0, caret = null;
@@ -407,7 +409,7 @@ const codeNode = {
           if (n > 0) walked++; // the line break before this line
           let x = 0;
           for (const seg of lines[n]) {
-            const chars = [...seg.text];
+            const chars = letters(seg.text);
             const remain = shownChars - walked;
             walked += chars.length;
             if (!inView(n)) { if (remain < chars.length) break outer; continue; }
@@ -441,9 +443,10 @@ const codeNode = {
       const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       let shown = String(p.code ?? '');
       if (p.progress < 0.999) {
-        const times = typingTimes(shown, 7, 18), total = (times[times.length - 1] ?? 0) + 0.6;
+        const letters = host.graphemes ? (s) => host.graphemes(s) : (s) => [...s];
+        const times = typingTimes(shown, 7, 18, letters), total = (times[times.length - 1] ?? 0) + 0.6;
         let n = 0; for (const t of times) if (t <= p.progress * total) n++;
-        shown = [...shown].slice(0, n).join('');
+        shown = letters(shown).slice(0, n).join('');
       }
       const lines = lex(shown, p.lang);
       const rows = [];

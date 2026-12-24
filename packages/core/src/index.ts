@@ -9,6 +9,7 @@ export * from './failures.ts';
 export * from './text-fit.ts';
 export * from './readable.ts';
 export * from './read-numbers.ts';
+export * from './graphemes.ts';
 export * from './bounded.ts';
 export * from './ops.ts';
 export * from './edit.ts';

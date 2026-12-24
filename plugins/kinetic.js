@@ -153,9 +153,10 @@ const node = {
     seed: { type: 'number', default: 1, step: 1, min: 0, label: 'Seed', animatable: false, description: 'scramble: another seed, other characters on the way' },
     plate: { type: 'paint', default: '#15181D', label: 'Flaps', description: 'flap: the colour of the flaps' },
   },
-  bounds(p) {
+  bounds(p, host) {
     const lines = String(p.text ?? '').split('\n');
-    const chars = Math.max(...lines.map((l) => [...l].length), 1);
+    const letters = (l) => (host?.graphemes ? host.graphemes(l) : [...l]);
+    const chars = Math.max(...lines.map((l) => letters(l).length), 1);
     if (p.mode === 'flap') {
       const c = flapCell(p.size), w = chars * (c.w + c.gap) - c.gap, h = lines.length * (c.h + c.gap) - c.gap;
       return { x: -w / 2, y: -h / 2, w, h };
@@ -167,22 +168,25 @@ const node = {
     canvas2d(ctx, p, host) {
       const text = String(p.text ?? '');
       if (!text) return;
-      const lines = text.split('\n');
-      let family = '';
-      if (p.font) { try { family = `"${host.asset(p.font)}", `; } catch { family = ''; } }
-      ctx.font = `${p.weight} ${p.size}px ${family}system-ui, sans-serif`;
+      let lines = text.split('\n');
+      // the Text layer's type, so that the line that lands is the Text layer's line (plan C11)
+      let family = 'sans-serif';
+      if (p.font) { try { family = host.asset(p.font); } catch { family = 'sans-serif'; } }
+      const fontAt = (size) => `${p.weight} ${size.toFixed(2)}px "${family}", sans-serif`;
+      let size = p.size;
+      ctx.font = fontAt(size);
       ctx.fillStyle = p.color;
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
-      const lh = p.size * p.lineHeight, tracking = p.tracking * p.size;
+      const letters = (l) => (host.graphemes ? host.graphemes(l) : [...l]);
       const t = host.t - (host.layerIn ?? 0);
       if (p.mode === 'flap') {
         // a board of cells, one per character, each flipping from its start
-        const c = flapCell(p.size), widest = Math.max(...lines.map((l) => [...l].length), 1);
+        const c = flapCell(p.size), widest = Math.max(...lines.map((l) => letters(l).length), 1);
         const W = widest * (c.w + c.gap) - c.gap, H = lines.length * (c.h + c.gap) - c.gap;
         let gi = 0;
         lines.forEach((line, row) => {
-          const chars = [...line], used = chars.length * (c.w + c.gap) - c.gap;
+          const chars = letters(line), used = chars.length * (c.w + c.gap) - c.gap;
           const x0 = -W / 2 + (p.align === 'left' ? 0 : p.align === 'right' ? W - used : (W - used) / 2);
           chars.forEach((ch, k) => {
             drawFlap(ctx, flapAt(ch, t, gi * p.stagger), x0 + k * (c.w + c.gap), -H / 2 + row * (c.h + c.gap), c, p.size, p.color, p.plate);
@@ -191,21 +195,41 @@ const node = {
         });
         return;
       }
-      // each line: its characters' widths, then its start in the widest line's box
-      const measure = (l) => { const ws = [...l].map((ch) => ctx.measureText(ch).width); return { ws, w: ws.reduce((a, b) => a + b, 0) + tracking * Math.max(0, ws.length - 1) }; };
-      const widest = Math.max(...lines.map(measure).map((m) => m.w), 1);
-      let y = (-lines.length * lh) / 2 + p.size * 0.82;
+      // too wide for the frame: the lines broken and the type made smaller as the recipes do it (plan C1, C11)
+      ctx.letterSpacing = `${p.tracking * size}px`;
+      const runOf = (l, sz) => ctx.measureText(l).width - p.tracking * sz;
+      const room = host.width * 0.9;
+      if (host.fitText && Math.max(...lines.map((l) => runOf(l, size))) > room) {
+        const fitted = host.fitText(lines.join(' '), { width: room, lines: Math.max(lines.length, 3), max: size, min: Math.max(4, size * 0.4), measure: (s, sz) => { ctx.font = fontAt(sz); ctx.letterSpacing = `${p.tracking * sz}px`; return runOf(s, sz); } });
+        size = fitted.size;
+        lines = fitted.lines;
+        ctx.font = fontAt(size);
+        ctx.letterSpacing = `${p.tracking * size}px`;
+      }
+      const lh = size * p.lineHeight, tracking = p.tracking * size;
+      // each line in the widest line's box; its pieces (letters, or words where letters join) where the whole line puts them
+      const widest = Math.max(...lines.map((l) => runOf(l, size)), 1);
+      let y = (-lines.length * lh) / 2 + size * 0.82;
       let gi = 0;
-      for (const line of lines) {
-        const { ws } = measure(line);
-        let x = lineStart(ws, tracking, p.align, widest) - widest / 2;
-        for (const ch of [...line]) {
-          const w = ctx.measureText(ch).width;
+      const pieces = lines.map((l) => (host.textUnits ? host.textUnits(l) : { units: [...l], rtl: false }));
+      const count = pieces.reduce((n, q) => n + q.units.length, 0);
+      // every piece landed (the wave keeps breathing): the lines drawn whole, as the Text layer draws them
+      const landed = p.mode !== 'wave' && t >= (count - 1) * p.stagger + p.duration;
+      lines.forEach((line, li) => {
+        const w = runOf(line, size);
+        const x0 = (p.align === 'left' ? 0 : p.align === 'right' ? widest - w : (widest - w) / 2) - widest / 2;
+        if (landed) { ctx.fillText(line, x0, y); y += lh; return; }
+        const { units, rtl } = pieces[li];
+        let before = '';
+        for (const unit of units) {
+          const at = before ? ctx.measureText(before).width : 0, uw = Math.max(0, ctx.measureText(unit).width - tracking);
+          before += unit;
+          // a right-to-left line: its first word at the right
+          const x = rtl ? x0 + w - at - uw : x0 + at;
           if (p.mode === 'scramble') {
-            // every character scrambles from the start, settling left to right on its own beat
-            const shown = scrambleAt(ch, gi, t, 0, gi * p.stagger + p.duration, p.seed ?? 1);
-            if (shown !== null) ctx.fillText(shown, x + (w - ctx.measureText(shown).width) / 2, y);
-            x += w + tracking;
+            // every piece scrambles from the start, settling in reading order on its own beat
+            const shown = scrambleAt(unit, gi, t, 0, gi * p.stagger + p.duration, p.seed ?? 1);
+            if (shown !== null) ctx.fillText(shown, x + (uw - (ctx.measureText(shown).width - tracking)) / 2, y);
             gi++;
             continue;
           }
@@ -214,21 +238,20 @@ const node = {
           if (s.a > 0) {
             ctx.save();
             ctx.globalAlpha *= Math.max(0, Math.min(1, s.a));
-            ctx.translate(x + w / 2 + s.dx * p.size, y + s.dy * p.size);
+            ctx.translate(x + uw / 2 + s.dx * size, y + s.dy * size);
             if (s.rot) ctx.rotate((s.rot * Math.PI) / 180);
-            ctx.fillText(ch, -w / 2, 0);
+            ctx.fillText(unit, -uw / 2, 0);
             ctx.restore();
           }
-          x += w + tracking;
           gi++;
         }
         y += lh;
-      }
+      });
     },
   },
 };
 
-export const meta = { id: 'tramme/kinetic', name: 'kinetic', version: '1.1.1', description: 'Text that moves letter by letter: typewriter, wave, scatter, drop, mask, scramble, a split-flap board', api: 1 };
+export const meta = { id: 'tramme/kinetic', name: 'kinetic', version: '1.1.2', description: 'Text that moves letter by letter: typewriter, wave, scatter, drop, mask, scramble, a split-flap board', api: 1 };
 export const nodes = [node];
 export const presets = [
   { name: 'kinetic-scatter', title: 'Kinetic text · scatter', category: 'Text', description: 'a line gathering from a scatter', layer: { type: 'text.kinetic', name: 'Kinetic text', props: { text: 'Make it move', mode: 'scatter' } } },

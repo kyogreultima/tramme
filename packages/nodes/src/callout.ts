@@ -5,7 +5,7 @@
 // when that layer moves or is cut otherwise. Drawn in the space the video
 // layer sits in: keep it beside its video, its own transform at rest.
 
-import { NothingChosen, clamp, cubicBezier, isTrack, mediaTime, trackReader, type Host, type NodeType, type Paint, type Rect, type TrackReader, type Vec2 } from '@tramme/core';
+import { NothingChosen, clamp, cubicBezier, isTrack, mediaTime, trackReader, type Host, type NodeType, type Paint, type Rect, type TrackReader, type Vec2, graphemes } from '@tramme/core';
 import { chipOf, drawChip, measureCtx, setType, TYPE, type TypeProps } from './text.ts';
 
 const OUT = cubicBezier(0.16, 1, 0.3, 1);
@@ -130,7 +130,7 @@ export const callout: NodeType<CalloutProps> = {
         ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + (ex - ax) * k, ay + (ey - ay) * k); ctx.stroke();
       }
       // the label, typed in once the brackets are there, its detail lighter
-      const n = Math.floor(clamp((age - 0.15) / 0.4) * (t.label.length + 1 + t.value.length) + 1e-6);
+      const n = Math.floor(clamp((age - 0.15) / 0.4) * (graphemes(t.label).length + 1 + graphemes(t.value).length) + 1e-6);
       if (n > 0) drawChip(ctx, t, L.chip.x, L.chip.y, p, { letters: n, soft: 0.62 });
       ctx.restore();
     },

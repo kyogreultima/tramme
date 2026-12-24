@@ -3,6 +3,7 @@
 // every recipe, dressing and pack shares. Measured with the caller's canvas when it has one,
 // estimated otherwise (the command line, tests), with the same estimate the checks use.
 
+import { graphemes } from './graphemes.ts';
 import type { Rect } from './registry.ts';
 
 /** a glyph's width in ems in a common sans: capitals wider, narrow letters and spaces thinner */
@@ -17,7 +18,7 @@ export function glyphWidth(ch: string): number {
 
 /** a line's width without a canvas: its glyphs, wider in a heavy weight, plus the tracking (in ems) */
 export function estimateLineWidth(line: string, size: number, weight = 400, tracking = 0): number {
-  const chars = [...line], bold = 1 + Math.max(0, weight - 400) / 500 * 0.12;
+  const chars = graphemes(line), bold = 1 + Math.max(0, weight - 400) / 500 * 0.12;
   return size * (chars.reduce((w, c) => w + glyphWidth(c), 0) * bold + tracking * Math.max(0, chars.length - 1));
 }
 
@@ -139,7 +140,7 @@ function breakWord(word: string, size: number, width: number, measure: (s: strin
 
 /** a line shortened until it fits, ending in an ellipsis */
 function shorten(line: string, size: number, width: number, measure: (s: string, size: number) => number): string {
-  let chars = [...line.replace(new RegExp(`${ELLIPSIS}$`), '')];
+  let chars = graphemes(line.replace(new RegExp(`${ELLIPSIS}$`), ''));
   while (chars.length > 1 && measure(chars.join('').trimEnd() + ELLIPSIS, size) > width) chars = chars.slice(0, -1);
   return chars.join('').trimEnd() + ELLIPSIS;
 }

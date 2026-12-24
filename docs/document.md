@@ -300,7 +300,7 @@ Property types: `number`, `vec2`, `bool`, `color`, `paint`, `enum` (`options`), 
 
 A node that lays a single coat of paint (a picture, a fill alone, a stroke alone) says so with `flat: true`, or `flat(props)` when it depends on its props: at a partial opacity it is drawn straight onto the frame. Any other node is drawn whole first, then laid down at its opacity and blend mode, so a fill and its stroke do not show through each other during a fade.
 
-A node that lays out text at draw time can call `host.fitText(text, { width, lines, max, min, measure })` (the same as the tools' `fitText`; give `measure` from the canvas being drawn on) to size, break and shorten it as the recipes do.
+A node that lays out text at draw time can call `host.fitText(text, { width, lines, max, min, measure })` (the same as the tools' `fitText`; give `measure` from the canvas being drawn on) to size, break and shorten it as the recipes do. To animate or type text letter by letter, cut it with `host.graphemes(text)` (an emoji family or an accented letter stays one letter) or `host.textUnits(line)`, which answers words where letters join (Arabic, Devanagari, Thai) and whether the line reads right to left.
 
 A node that draws past its `bounds` (a thick stroke, a mitred corner, particles flying off) gives the box of everything it draws with `inkBounds(props, host)`, in its local space, or null when it may draw anywhere: effects run over that box. Without it, the renderer takes `bounds` grown by half of a `strokeWidth` prop and a margin for glyphs and antialiasing.
 

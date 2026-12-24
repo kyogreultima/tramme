@@ -2,7 +2,7 @@
 // (the tracking added after the last glyph is not counted). Weight is a
 // number so variable fonts animate continuously.
 
-import { fitText, type Host, type NodeType, type Paint, type PropSchema, type Vec2 } from '@tramme/core';
+import { fitText, type Host, type NodeType, type Paint, type PropSchema, type Vec2, graphemes } from '@tramme/core';
 import { canvasPaint, roundRect } from './paint.ts';
 
 export const TYPE: PropSchema = {
@@ -81,11 +81,13 @@ export function drawChip(ctx: CanvasRenderingContext2D, c: Chip, x: number, y: n
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   const x0 = x + c.pad, base = y + c.h / 2 + p.size * CAP;
-  if (c.label) ctx.fillText(c.label.slice(0, letters), x0, base);
-  if (c.value && letters > c.label.length + 1) {
+  // letters as a reader counts them: an emoji or an accented letter types in whole (plan C11)
+  const label = graphemes(c.label), value = graphemes(c.value);
+  if (c.label) ctx.fillText(label.slice(0, letters).join(''), x0, base);
+  if (c.value && letters > label.length + 1) {
     const alpha = ctx.globalAlpha;
     ctx.globalAlpha = alpha * soft;
-    ctx.fillText(c.value.slice(0, letters - c.label.length - 1), x0 + c.lw + c.gap, base);
+    ctx.fillText(value.slice(0, letters - label.length - 1).join(''), x0 + c.lw + c.gap, base);
     ctx.globalAlpha = alpha;
   }
 }

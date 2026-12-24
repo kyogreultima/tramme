@@ -78,6 +78,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Layers added on a dark project no longer come in near-black: the flock, the plain stick figure and interface pieces take colours and a theme that show on the background, and badges, cursors and device frames are sized for the frame.
 - Data typed as text reads numbers the French way too (« 12,5 », « 1 200 », « −3 », « 12 % », « 3,2 M€ »), says what it could not read, and negative bars hang under the axis; journey names can be separated by semicolons.
 - A counter that gains or loses a digit (99 → 100) keeps its units under its units, the new digit rolling in from nothing.
+- Kinetic text no longer breaks emoji, Arabic, Hindi or accented letters: joined scripts move by word in their reading direction, the landed line looks exactly like a Text layer, and a line too wide for the frame is fitted.
 
 ## [0.39.1] - 2026-12-07
 

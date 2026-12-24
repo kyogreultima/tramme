@@ -16,6 +16,7 @@ import type { Host, NodeType, Rect, Registry } from './registry.ts';
 import { compositionOf, s2 } from './check-report.ts';
 import { sequenceCheck } from './montage-checks.ts';
 import { estimateLineWidth, fitText, safeArea } from './text-fit.ts';
+import { graphemes, textUnits } from './graphemes.ts';
 import { speakerIn, TALKING_CHECKS } from './talking-checks.ts';
 import { PICTURE_CHECKS, pictureOf } from './picture-checks.ts';
 import type { Composition, Layer, TrammeDoc, Vec2 } from './types.ts';
@@ -92,7 +93,7 @@ function measureHost(doc: TrammeDoc, comp: Composition, t: number, layerId: stri
     layerId, t, frame: Math.round(t * comp.fps), fps: comp.fps, width: comp.width, height: comp.height, duration: comp.duration,
     asset: <T>(id: string) => (doc.assets[id]?.type === 'font' ? (doc.assets[id].family || id) : null) as T,
     assetInfo: (id: string) => doc.assets[id],
-    fitText,
+    fitText, graphemes, textUnits,
     assetUrl: (id: string) => doc.assets[id]?.src ?? '',
   };
 }
