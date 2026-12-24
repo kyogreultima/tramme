@@ -74,11 +74,7 @@ export const flock: NodeType<FlockProps> = {
         vx = (vx / l) * p.speed; vy = (vy / l) * p.speed;
         out[i] = [vx, vy];
       }
-      for (let i = 0; i < n; i++) {
-        s.pos[i] = [s.pos[i][0] + out[i][0] * dt, s.pos[i][1] + out[i][1] * dt];
-        s.vel[i] = out[i];
-      }
-      return s;
+      return { pos: s.pos.map(([x, y], i) => [x + out[i][0] * dt, y + out[i][1] * dt] as Vec2), vel: out } satisfies FlockState;
     },
   },
   bounds: (_p, host) => ({ x: 0, y: 0, w: host.width, h: host.height }),

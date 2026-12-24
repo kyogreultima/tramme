@@ -141,6 +141,11 @@ export interface RendererOptions {
    * them, so no step of the picture is rounded to 8 bits before the encoder (canvasOptions)
    */
   deep?: boolean;
+  /**
+   * true (the editor served from this machine, the tests): every simulation state is frozen, so a node or a plugin
+   * whose step changes the state it is given (forbidden: earlier states are kept as checkpoints) fails at once, named
+   */
+  freezeStates?: boolean;
 }
 
 export class Renderer {
@@ -184,6 +189,8 @@ export class Renderer {
   private sandboxDeclarations?: RendererOptions['sandboxDeclarations'];
   /** what failed in the last frame drawn (isolate mode): layer id -> message */
   readonly errors = new Map<string, string>();
+  /** every simulation state frozen (RendererOptions.freezeStates) */
+  private freezeStates = false;
   /** simulations: a state every CHECKPOINT frames from the in point, and the last one computed */
   private sims = new Map<string, { checkpoints: Map<number, unknown>; last: { frame: number; state: unknown } | null }>();
 
@@ -209,6 +216,7 @@ export class Renderer {
     r.pluginModule = opts.pluginModule;
     r.sandboxModules = opts.sandboxModules ?? false;
     r.sandboxDeclarations = opts.sandboxDeclarations;
+    r.freezeStates = opts.freezeStates ?? false;
     r.assets.sandboxModules = r.sandboxModules;
     r.assets.useProxies = opts.proxies ?? false;
     await r.setDoc(doc, { compId: opts.compId });
@@ -342,14 +350,19 @@ export class Renderer {
       // checkpoints are made in order: the highest one may lie before an older last frame
       if (c.last && c.last.frame < target && c.last.frame > frame) ({ frame, state } = c.last);
     }
+    const kept = (x: unknown) => (this.freezeStates ? deepFreeze(x) : x);
     if (frame < 0) {
       const { props, host } = at(0);
-      frame = 0; state = sim.init(props, host);
+      frame = 0; state = kept(sim.init(props, host));
       c.checkpoints.set(0, state);
     }
     while (frame < target) {
       const { props, host } = at(frame + 1);
-      state = sim.step(state, props, 1 / fps, host);
+      try { state = kept(sim.step(state, props, 1 / fps, host)); }
+      catch (e) {
+        if (this.freezeStates && e instanceof TypeError && /read.only|frozen|not extensible|Cannot (assign|add|delete)/i.test(e.message)) throw new Error(`${layer.type}: its simulation changed the state it was given, which earlier frames keep (${e.message})`);
+        throw e;
+      }
       frame++;
       if (frame % CHECKPOINT === 0) c.checkpoints.set(frame, state);
     }
@@ -561,4 +574,13 @@ export class Renderer {
     this.lastSeed = seed;
     return frame;
   }
+}
+
+/** a value and everything in it frozen (simulation states, RendererOptions.freezeStates) */
+function deepFreeze<T>(x: T): T {
+  if (x && typeof x === 'object' && !Object.isFrozen(x) && !ArrayBuffer.isView(x)) {
+    Object.freeze(x);
+    for (const v of Object.values(x)) deepFreeze(v);
+  }
+  return x;
 }

@@ -38,7 +38,7 @@ export const cloth: NodeType<ClothProps> = {
       const local = host.t - (host.layerIn ?? 0);
       // the sway is a period: the wind breathes once every p.sway seconds
       const gust = p.wind * (0.75 + 0.25 * Math.sin((local / p.sway) * Math.PI * 2));
-      const { cols, rows, pts, prev } = s;
+      const { cols, rows } = s, pts = s.pts.slice(), prev = s.prev.slice();
       for (let i = cols; i < pts.length; i++) { // the pinned top row stays
         const [x, y] = pts[i], [px, py] = prev[i];
         prev[i] = [x, y];
@@ -53,7 +53,7 @@ export const cloth: NodeType<ClothProps> = {
           if (i + cols < pts.length) relax(pts, i, i + cols, dy, cols);
         }
       }
-      return s;
+      return { pts, prev, cols, rows } satisfies ClothState;
     },
   },
   bounds: (p) => ({ x: -p.width, y: -p.height, w: p.width * 2, h: p.height * 2.5 }),

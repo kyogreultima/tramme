@@ -24,6 +24,15 @@ describe('the simulated nodes', () => {
     }
   });
 
+  it('never change the state they are given (earlier states are kept as checkpoints)', () => {
+    const freeze = (x: unknown): unknown => { if (x && typeof x === 'object' && !Object.isFrozen(x)) { Object.freeze(x); Object.values(x).forEach(freeze); } return x; };
+    for (const node of [follow, rope, cloth, flock]) {
+      const sim = node.simulate!, p = defaults(node);
+      let s = freeze(sim.init(p as never, host(0)));
+      for (let f = 1; f <= 5; f++) s = freeze(sim.step(s, p as never, 1 / 30, host(f / 30)));
+    }
+  });
+
   it('keep the rope tied to the origin and of its length, and the cloth pinned along its top', () => {
     const rp = { ...defaults(rope), length: 400 };
     let s = rope.simulate!.init(rp as never, host(0)) as { pts: number[][] };
@@ -35,8 +44,8 @@ describe('the simulated nodes', () => {
     expect(s.pts.every(([x, y]: number[]) => Number.isFinite(x) && Number.isFinite(y))).toBe(true);
 
     const cp = { ...defaults(cloth) };
-    const c = cloth.simulate!.init(cp as never, host(0)) as { pts: number[][]; cols: number; rows: number };
-    for (let f = 1; f <= 60; f++) cloth.simulate!.step(c, cp as never, 1 / 30, host(f / 30));
+    let c = cloth.simulate!.init(cp as never, host(0)) as { pts: number[][]; cols: number; rows: number };
+    for (let f = 1; f <= 60; f++) c = cloth.simulate!.step(c, cp as never, 1 / 30, host(f / 30)) as typeof c;
     for (let i = 0; i < c.cols; i++) expect(c.pts[i][1]).toBe(-180); // the top row never moved
     expect(c.pts[(c.rows - 1) * c.cols][1]).toBeGreaterThan(-170); // the body fell
   });

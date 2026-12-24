@@ -68,6 +68,8 @@ export function transitionDoc(kind: string) {
 
 // ── the page ─────────────────────────────────────────────────
 export interface AuditPage {
+  /** the folder served as /project/: a document's own files (a test's plugin) go there */
+  dir: string;
   /** a function of the page (page.ts), with a time limit */
   call(name: string, ...a: unknown[]): Promise<any>;
   /** a picture the page gave, as RGB pixels at the size asked */
@@ -86,6 +88,7 @@ export async function openAuditPage(): Promise<AuditPage> {
   await page.goto(`http://127.0.0.1:${server.port}/audit`);
   await page.waitForFunction('window.AUDIT');
   return {
+    dir,
     call: (name, ...a) => Promise.race([page.evaluate((n, a) => (window as any).AUDIT[n](...a), name, a), new Promise((_, no) => setTimeout(() => no(new Error('no answer in 60 s')), 60_000))]),
     pixels: async (url, w = W, h = H) => sharp(Buffer.from(url.split(',')[1], 'base64')).removeAlpha().resize(w, h, { fit: 'fill' }).raw().toBuffer(),
     close: async () => { await browser.close(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); },

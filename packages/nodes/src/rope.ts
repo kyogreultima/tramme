@@ -41,7 +41,8 @@ export const rope: NodeType<RopeProps> = {
       // the length the rope starts with is kept: 0 means "this", not "whatever the target does now"
       return { pts, prev, rest: L / (n - 1) } satisfies RopeState;
     },
-    step(s: RopeState, p, dt, host) {
+    step(from: RopeState, p, dt, host) {
+      const s: RopeState = { pts: from.pts.slice(), prev: from.prev.slice(), rest: from.rest };
       const mine = host.layer?.(host.layerId)?.transform.position ?? [0, 0];
       const raw = p.target && host.layer?.(p.target)?.transform.position;
       const to: Vec2 | null = raw ? [raw[0] - mine[0], raw[1] - mine[1]] : null;

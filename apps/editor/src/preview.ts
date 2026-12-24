@@ -35,6 +35,9 @@ import { clockTime, scrubWindow, step, Runs, type Clock } from './playclock.ts';
 import { packAsInstalled, packBySrc, packContext, shippedPacks } from './packs.ts';
 import { syncPluginTours } from './tours/index.ts';
 import { Preparer } from './prepare-run.ts';
+
+/** the editor served from this machine (pnpm dev): a simulation that changes the state it is given fails at once, named (RendererOptions.freezeStates) */
+const LOCAL = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 // a stopped sandbox leaves the saved project and the open edits as they were; the next call starts a fresh one
 onSandboxStopped((reason) => toast(t('editor.pluginStopped', { reason }), 'error', 9000));
 setWebScenePlaceholder((folder) => (liveScenes.has(folder) ? null : t('viewport.websceneCaptured', { folder })));
@@ -135,7 +138,7 @@ class Preview {
       const sandboxed = sandboxedDoc(doc0);
       // the sandbox's declarations are needed before the renderer opens: it registers from them, and the modules never load on the page
       const refused = sandboxed ? await ensureDeclared(pluginHost(new URL(S.docUrl.peek(), location.href).href), moduleItemsOf(doc0, new URL(S.docUrl.peek(), location.href).href)) : [];
-      this.renderer = await Renderer.open(doc0, editorRegistry(), new URL(S.docUrl.peek(), location.href).href, this.canvas, { compId: compIdOf(doc0), raster: 'gpu', scale: S.previewScale.peek(), preserve: false, isolate: true, proxies: prefs.peek().proxies, pluginModule: filterModule, sandboxModules: sandboxed, sandboxDeclarations: declaredModule });
+      this.renderer = await Renderer.open(doc0, editorRegistry(), new URL(S.docUrl.peek(), location.href).href, this.canvas, { compId: compIdOf(doc0), raster: 'gpu', scale: S.previewScale.peek(), preserve: false, isolate: true, proxies: prefs.peek().proxies, pluginModule: filterModule, sandboxModules: sandboxed, sandboxDeclarations: declaredModule, freezeStates: LOCAL });
       this.applied = doc0;
       // a plugin the sandbox refused leaves the others: said once, its layers fail where they draw
       if (refused.length) toast(t('editor.pluginSandbox', { error: refused.join('; ') }), 'error', 9000);

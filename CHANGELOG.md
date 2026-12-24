@@ -24,6 +24,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The sketchbook boil effect works: it was never drawn, its whole-number settings did not reach it. Whole-number and list settings of the packs (seeds, counts, holds) can be keyed, used as component parameters and edited as numbers instead of raw JSON.
 - Kinetic text "scatter" brings the letters in from every side instead of a single corner.
 - A very small donut chart no longer fails the whole frame.
+- Cloth, rope and flock layers look the same in the preview and in the export: the picture no longer depended on the frames drawn before it.
 
 ## [0.39.1] - 2026-12-07
 
