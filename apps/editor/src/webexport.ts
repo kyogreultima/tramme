@@ -16,13 +16,14 @@ import { AVC_FROM_STREAM } from './avc.ts';
 import { deviceTarget, keepAwake } from './device.ts';
 import { platform, tauri } from './tauri.ts';
 import type { WebFormat } from './formats.ts';
-import { filterModule, pluginHost } from './plugins/index.ts';
-import { blitSandboxFrame, declaredModule, ensureDeclared, ensureSandboxDoc, moduleItemsOf, primeSandboxExports, renderSandboxFrame, sandboxVector } from './plugins/sandbox-draw.ts';
+import { pluginHost } from './plugins/index.ts';
+import { blitSandboxFrame, ensureDeclared, ensureSandboxDoc, moduleItemsOf, primeSandboxExports, renderSandboxFrame, sandboxVector } from './plugins/sandbox-draw.ts';
 import { prefs } from './settings.ts';
 import { sandboxedDoc } from './installed.ts';
 import { t } from './i18n/index.ts';
 import { watermarkStamp } from './watermark-draw.ts';
 import { withSceneCapture } from './webscene-snapshot.ts';
+import { editorRenderer } from './render-options.ts';
 
 export interface WebExportOptions {
   compId: string;
@@ -127,7 +128,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
   // under the flag the sandbox owns the plugins' modules: its declarations feed the registry, nothing loads on the page
   if (sandboxed) await ensureDeclared(pluginHost(base), moduleItemsOf(doc, base));
   // plugin tools and checks stay where the editor put them (the sandbox); an export runs render-time code only
-  const r = await Renderer.open(doc, opts.registry, base, canvas, { compId: opts.compId, pluginModule: sandboxed ? undefined : filterModule, sandboxModules: sandboxed, sandboxDeclarations: sandboxed ? declaredModule : undefined });
+  const r = await Renderer.open(doc, opts.registry, base, canvas, editorRenderer(sandboxed, opts.compId));
   const sandboxHost = () => pluginHost(base);
   try {
     const { fps, duration } = r.comp;

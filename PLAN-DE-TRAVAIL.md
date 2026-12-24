@@ -246,11 +246,12 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **Fini quand** : aucune recette ni aucun outil ne crée de tracé ouvert rempli par accident (test qui passe toutes les recettes).
   - **Fait** : correctif du patch ; les autres créations de `shape.path` (import SVG, icônes, diagrammes) donnent déjà leur remplissage, `null` pour un trait ; le défaut du nœud n'est pas changé (documents existants). Test dans `apps/editor/test/recipes.test.ts` : toutes les recettes (et les trois marqueurs de la liste) ne posent aucun tracé ouvert sans `fill: null`.
 
-- [ ] **A6 · L'export dans le navigateur dessine chaque calque sur le processeur** `bug` `mesuré` `S`
+- [x] **A6 · L'export dans le navigateur dessine chaque calque sur le processeur** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/webexport.ts:130`, `Renderer.open(...)` sans `raster: 'gpu'`, alors que l'aperçu et les vignettes le passent.
   - **Constat** : film `anime` en 1080p, 283,6 s avec l'interface figée 276,9 s ; 12,2 s et jamais figée avec l'option. Même image : PSNR moyen 48,3 dB, SSIM 0,991.
   - **Test à écrire** : un test qui échoue si l'export ouvre un moteur sans `raster: 'gpu'` ; et une comparaison `cpu` / `gpu` image par image sur les 4 exemples (PSNR minimal 40 dB, rangée avec E1).
   - **Fini quand** : l'export et l'aperçu ouvrent le moteur avec les mêmes options, écrites **à un seul endroit** partagé par `preview.ts`, `frames.ts` et `webexport.ts`.
+  - **Fait** : les options du moteur sont écrites une fois dans `apps/editor/src/render-options.ts` (`editorRenderer`), qu'ouvrent l'aperçu, les images (`frames.ts`) et l'export ; tests : `apps/editor/test/render-options.test.ts` (les trois fichiers ouvrent le moteur avec elles, `raster: 'gpu'`) et, dans Chrome, `packages/cli/test/render-raster.test.ts` (deux images de chacun des 4 exemples, processeur contre carte graphique, plus de 40 dB). Le temps d'export n'a pas été remesuré ici : la machine n'a pas de carte graphique (0.5).
 
 - [x] **A7 · Les types de réglage `integer` et `array` n'existent pas dans le moteur** `bug` `mesuré` `M`
   - **Où** : 13 propriétés `integer` et 3 `array` dans 10 packs ; `PropType` (`packages/core/src/registry.ts:13`) ne les connaît pas.
