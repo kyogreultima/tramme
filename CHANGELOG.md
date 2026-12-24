@@ -30,6 +30,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The export panel can save the picture shown as PNG, JPEG, WebP or AVIF at ×1, ×2 or ×3, copy it to the clipboard, or make a contact sheet of frames across the film with their times
 - Sound exports offer WAV at 16, 24 or 32-bit float and 44.1 or 48 kHz, M4A and MP3 where the browser can write them, and stems: the mix plus one file per kind of sound, all the same length, for mixing elsewhere
 - More publishing destinations (YouTube 1440p and 4K, Shorts, TikTok, Instagram Reels, Story and 4:5 post, Facebook, LinkedIn, X, WhatsApp, Discord, e-mail, website loops and a transparent banner), several at once with Ctrl or Cmd, and destinations of your own
+- Animated pictures in the export: animated WebP, animated AVIF (with transparency), APNG and sprite sheets (PNG and JSON). HEVC with transparency for Safari comes from `tramme render --format mov --alpha hevc` on a Mac.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

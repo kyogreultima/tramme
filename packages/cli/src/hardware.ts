@@ -14,7 +14,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FFMPEG } from './media.ts';
+import { FFMPEG, HEVC_ALPHA } from './media.ts';
 
 /** a hardware encoder: its ffmpeg name, its settings at a quality close to the fast software one, the pixels it takes */
 export interface HardwareEncoder { name: string; args: string[]; pixFmt: string; inputArgs?: string[] }
@@ -45,6 +45,18 @@ function works(enc: HardwareEncoder): Promise<boolean> {
     ff.on('error', () => { clearTimeout(timer); resolve(false); });
     ff.on('close', (code) => { clearTimeout(timer); resolve(code === 0); });
   });
+}
+
+/**
+ * HEVC with transparency (plan D9): the Mac's VideoToolbox encoder, the one that writes HEVC with an
+ * alpha layer Safari and QuickTime play. Tried once on a short clip; elsewhere there is none.
+ */
+let hevcAlpha: Promise<boolean> | null = null;
+/** whether this machine encodes HEVC with transparency */
+export function hevcAlphaWorks(platform = process.platform): Promise<boolean> {
+  if (platform !== 'darwin') return Promise.resolve(false);
+  hevcAlpha ??= works(HEVC_ALPHA);
+  return hevcAlpha;
 }
 
 const CACHE = path.join(os.tmpdir(), 'tramme-hardware-encoder-v2.json');

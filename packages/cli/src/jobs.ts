@@ -9,8 +9,8 @@ import type { RenderOptions } from '@tramme/render';
 import { profileFrameOptions, type RenderProfileName } from '@tramme/render/src/profiles.ts';
 import type { FrameParts } from '@tramme/render/src/timing.ts';
 import { openDoc, type DocInfo } from './browser.ts';
-import { forgetHardware, hardwareH264, type HardwareEncoder } from './hardware.ts';
-import { addChapters, encoder, EncoderError, frameKind, joinSegments, type ExportQuality, type HdrSignal, type VideoFormat } from './media.ts';
+import { forgetHardware, hardwareH264, hevcAlphaWorks, type HardwareEncoder } from './hardware.ts';
+import { addChapters, encoder, EncoderError, frameKind, joinSegments, type AlphaCodec, type ExportQuality, type HdrSignal, type VideoFormat } from './media.ts';
 import type { Server } from './server.ts';
 import { mediaReport, verifyMedia } from './verify-media.ts';
 
@@ -43,6 +43,8 @@ export interface VideoJob {
   fps?: number;
   /** a quality, as the editor names them: a bitrate (media.ts); the CRF of before when omitted */
   level?: ExportLevel;
+  /** mov: ProRes 4444 (default) or HEVC with alpha, which needs a Mac (plan D9) */
+  alphaCodec?: AlphaCodec;
 }
 
 /** the scale a job's --size asks of its composition (1 when none), an error for a size that is not one */
@@ -98,7 +100,16 @@ export function captureOptions(job: Pick<VideoJob, 'profile' | 'samples'>): Rend
   return profileFrameOptions(job.profile, job.samples);
 }
 
+/** HEVC with transparency: a mov at 8 bits, on a machine whose encoder writes it (a Mac) */
+export async function checkAlphaCodec(job: Pick<VideoJob, 'format' | 'alphaCodec' | 'depth'>, works = hevcAlphaWorks): Promise<void> {
+  if (job.alphaCodec !== 'hevc') return;
+  if ((job.format ?? 'mp4') !== 'mov') throw new Error('--alpha hevc goes with --format mov');
+  if ((job.depth ?? 8) !== 8) throw new Error('HEVC with transparency is written at 8 bits');
+  if (!(await works())) throw new Error('HEVC with transparency needs a Mac: its VideoToolbox encoder writes the alpha layer that Safari plays. Here, use ProRes 4444 (--format mov) or VP9 with alpha (--format webm).');
+}
+
 export async function renderVideo(server: Server, page: Page, job: VideoJob, onProgress?: (done: number, total: number) => void) {
+  await checkAlphaCodec(job);
   const hardware = await hardwareFor(job);
   let r: Awaited<ReturnType<typeof renderFilm>>;
   try { r = await renderFilm(server, page, job, hardware, onProgress); }
@@ -112,7 +123,7 @@ export async function renderVideo(server: Server, page: Page, job: VideoJob, onP
   const from = (job.from ?? 0), seconds = r.frames / r.info.fps;
   const format = job.format ?? 'mp4';
   await addChapters(format, job.out, chaptersOf(r.info.markers, from, from + seconds), seconds);
-  const audioCodec = format === 'mp4' ? 'aac' : format === 'webm' ? 'opus' : format === 'mov' ? 'pcm_s24le' : undefined;
+  const audioCodec = format === 'mp4' ? 'aac' : format === 'webm' ? 'opus' : format === 'mov' ? (job.alphaCodec === 'hevc' ? 'aac' : 'pcm_s24le') : undefined;
   const verification = ['mp4', 'mov', 'webm'].includes(format)
     ? await verifyMedia(job.out, {
       width: r.info.width, height: r.info.height, fps: r.info.fps, frames: r.frames, duration: seconds,
@@ -135,7 +146,7 @@ async function renderFilm(server: Server, page: Page, job: VideoJob, hardware: H
     try { return await renderSegments(server, page, job, info, format, f0, f1, n, audio, hardware, onProgress); }
     finally { if (audio) fs.rmSync(mix, { force: true }); }
   }
-  const enc = encoder({ format, W: info.width, H: info.height, fps: info.fps, frames: f1 - f0, out: job.out, audio, crf: job.crf, depth: job.depth, hdr: job.hdr, quality: job.quality, level: job.level, hardware });
+  const enc = encoder({ format, W: info.width, H: info.height, fps: info.fps, frames: f1 - f0, out: job.out, audio, crf: job.crf, depth: job.depth, hdr: job.hdr, quality: job.quality, level: job.level, hardware, alphaCodec: job.alphaCodec });
   server.sink = enc.write;
   const progress = onProgress && await page.exposeFunction('__trammeProgress', onProgress).then(() => true, () => false);
   const t0 = Date.now();
@@ -178,7 +189,7 @@ async function renderSegments(server: Server, first: Page, job: VideoJob, info: 
     const settled = await Promise.allSettled(spans.map(async ([a, b], i) => {
       const p = pages[i], name = `segment-${process.pid}-${i}`;
       const out = format === 'png' ? job.out : path.join(tmp, `${String(i).padStart(3, '0')}.${format}`);
-      const enc = encoder({ format, W: info.width, H: info.height, fps: info.fps, frames: b - a, out, crf: job.crf, startNumber: a - f0, depth: job.depth, hdr: job.hdr, quality: job.quality, level: job.level, hardware });
+      const enc = encoder({ format, W: info.width, H: info.height, fps: info.fps, frames: b - a, out, crf: job.crf, startNumber: a - f0, depth: job.depth, hdr: job.hdr, quality: job.quality, level: job.level, hardware, alphaCodec: job.alphaCodec });
       active.add(enc);
       server.sinks.set(name, enc.write);
       const progress = onProgress && await p.exposeFunction('__trammeProgress', (d: number) => { done[i] = d; onProgress(done.reduce((x, y) => x + y, 0), f1 - f0); }).then(() => true, () => false);

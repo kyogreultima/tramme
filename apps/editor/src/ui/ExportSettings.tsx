@@ -9,11 +9,14 @@ import { EXPORT_LEVELS, type Composition } from '@tramme/core';
 import { CODEC_CHOICES, estimateOf, exportOptionsOf, exportSettings, FPS_CHOICES, saveExportSettings, SIZE_CHOICES, type ExportSettings as Settings, type RateBy } from '../export-settings.ts';
 import { encodableAudio, encodableVideo } from '../encoders.ts';
 import { fmtSeconds } from '../model.ts';
+import { animatedSupported, type AnimatedType } from '../webexport.ts';
 import { m, t } from '../i18n/index.ts';
 import type { WebFormat } from '../formats.ts';
 import { NumberField, Seg, Select, Toggle } from './controls.tsx';
 
 const LEVEL_TEXT = { light: m('export.level.light'), normal: m('export.level.normal'), high: m('export.level.high'), max: m('export.level.max') };
+const ANIMATED_LABEL: Record<AnimatedType, string> = { webp: 'WebP', avif: 'AVIF', apng: 'APNG', sprites: 'Sprites' };
+const ANIMATED_HINT: Record<AnimatedType, string> = { webp: m('export.animatedTypeHint.webp'), avif: m('export.animatedTypeHint.avif'), apng: m('export.animatedTypeHint.apng'), sprites: m('export.animatedTypeHint.sprites') };
 const mb = (bytes: number) => t('topbar.nMb', { n: bytes >= 1e7 ? Math.round(bytes / 1e6) : (bytes / 1e6).toFixed(1) });
 
 export function ExportSettings({ c, format, projectId, target, seconds, sound, filmed, onFormat, at, disabled, children }: {
@@ -48,6 +51,16 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
     encodableAudio('mp3', cfg).then((ok) => { if (live) setMp3(ok); }, () => {});
     return () => { live = false; };
   }, [format]);
+  // the animated pictures this browser writes at this size (AVIF needs an AV1 encoder, WebP a canvas that writes it)
+  const [kinds, setKinds] = useState<AnimatedType[]>(['apng', 'sprites']);
+  useEffect(() => {
+    if (format !== 'animated') return;
+    let live = true;
+    const all: AnimatedType[] = ['webp', 'avif', 'apng', 'sprites'];
+    Promise.all(all.map((k) => animatedSupported(k, o.width, o.height).catch(() => false))).then((ok) => { if (live) setKinds(all.filter((_, i) => ok[i])); });
+    return () => { live = false; };
+  }, [format, o.width, o.height]);
+  const kind: AnimatedType = s.animatedType && kinds.includes(s.animatedType) ? s.animatedType : kinds[0] ?? 'apng';
   const sizeLabel = (v: string) => (v === 'own' ? t('export.size.own', { size: `${Math.round(c.width * (target?.scale ?? 1))}×${Math.round(c.height * (target?.scale ?? 1))}` }) : v.endsWith('p') ? (v === '2160p' ? '4K · 2160p' : v) : v);
   return (
     <div class="export-settings">
@@ -86,8 +99,27 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
         </div>}
         <div class="faint export-estimate">{s.sheet ? `${t('export.sheetN', { n: s.sheet })}` : `${t('export.imageAt', { time: fmtSeconds(at ?? 0) })} · ${o.width}×${o.height}`}</div>
       </>}
+      {format === 'animated' && <>
+        <div class="row"><span class="muted">{t('export.animatedType')}</span>
+          <Seg size="sm" value={kind} options={kinds.map((k) => [k, ANIMATED_LABEL[k]] as [string, string])} onChange={(v) => set({ animatedType: v === 'webp' ? undefined : v as AnimatedType })} ariaLabel={t('export.animatedType')} />
+        </div>
+        <div class="faint export-estimate">{t(ANIMATED_HINT[kind])}</div>
+        {kind === 'webp' && <div class="row"><span class="muted">{t('export.animatedQuality')}</span>
+          <NumberField value={Math.round((s.animatedQuality ?? 0.85) * 100)} step={1} min={30} max={100} unit="%" disabled={disabled} onCommit={(v) => set({ animatedQuality: Math.round(v) / 100 })} />
+        </div>}
+        {kind === 'avif' && <div class="row"><span class="muted">{t('export.quality')}</span>
+          <Seg size="sm" value={s.level} options={EXPORT_LEVELS.map((l) => [l, t(LEVEL_TEXT[l])] as [string, string])} onChange={(v) => set({ level: v as Settings['level'] })} ariaLabel={t('export.quality')} />
+        </div>}
+        {kind !== 'sprites' && kind !== 'avif' && <div class="row"><span class="muted">{t('export.gifLoop')}</span>
+          <Select value={String(s.animatedLoop ?? 0)} options={[['0', t('export.gifLoop.forever')], ['1', t('export.gifLoop.once')], ...[2, 3, 5].map((n) => [String(n), t('export.gifLoop.times', { n })] as [string, string])]} onChange={(v) => set({ animatedLoop: Number(v) || undefined })} title={t('export.gifLoop')} />
+        </div>}
+        <div class="faint export-estimate">{t('export.animatedHevcHint')}</div>
+      </>}
       {format === 'gif' && <>
-        {(seconds > 15 || filmed) && <div class="export-trim"><span>{t('export.gifNotRight')}</span>{onFormat && <button class="btn sm" disabled={disabled} onClick={() => onFormat('mp4')}>{t('export.gifUseMp4')}</button>}</div>}
+        {(seconds > 15 || filmed) && <div class="export-trim"><span>{t('export.gifNotRight')}</span>{onFormat && <>
+          <button class="btn sm" disabled={disabled} onClick={() => { set({ animatedType: undefined }); onFormat('animated'); }}>{t('export.gifUseWebp')}</button>
+          <button class="btn sm" disabled={disabled} onClick={() => onFormat('mp4')}>{t('export.gifUseMp4')}</button>
+        </>}</div>}
         <div class="row"><span class="muted">{t('export.gifDither')}</span>
           <Seg size="sm" value={s.gifDither ?? 'none'} options={[['none', t('export.gifDither.none')], ['bayer', t('export.gifDither.bayer')], ['diffusion', t('export.gifDither.diffusion')]]} onChange={(v) => set({ gifDither: v === 'none' ? undefined : v as Settings['gifDither'] })} ariaLabel={t('export.gifDither')} />
         </div>

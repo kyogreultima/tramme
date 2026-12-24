@@ -3,11 +3,12 @@
 //   tramme check    <doc> [--comp id] [--isolate]                      the picture checks, issues folded by cause
 //   tramme still    <doc> --t 0.5,1.2 [--out dir] [--samples n] [--comp id]
 //   tramme cloud-export <doc|project.tramme> [--app url] [--token tr_…] [--out film.mp4] [--comp id] [--master] [--fast] [--quality light|normal|high|max]   rendered in the cloud of an account (cloud-export.ts)
-//   tramme render   <doc> [--format mp4|mov|webm|gif|png] [--out file] [--samples n] [--from s] [--to s] [--crf n] [--mute] [--comp id] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--fast] [--isolate] [--quality light|normal|high|max] [--size 720p|50%] [--fps n]
+//   tramme render   <doc> [--format mp4|mov|webm|gif|png] [--out file] [--samples n] [--from s] [--to s] [--crf n] [--mute] [--comp id] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--fast] [--isolate] [--quality light|normal|high|max] [--size 720p|50%] [--fps n] [--alpha prores|hevc]
 //                   --hdr: an HDR signal at 10 bits (mp4, mov, webm), the film's white at the reference white of HDR (203 cd/m²)
 //                   --master: the encoder's slow settings, the best picture for its size (default: fast, for the web)
 //                   --quality light|normal|high|max: a bitrate, named as in the editor (4, 8, 14, 26 Mb/s in 1080p30); the weight expected is printed
 //                   --size 720p|1080p|4k|50%: the film's size (its short side, or a percentage); --fps n: its rate. The document is not changed
+//                   --alpha hevc (with --format mov, on a Mac): HEVC with transparency for Safari, in place of ProRes 4444
 //                   --fast: the fast render profile, one picture a frame blurred along each layer's move (default: the composition's sub-frames, as the editor's export)
 //                   --isolate: a project with code drawn in its sandbox, not on the render page (slower)
 //   tramme export   <doc> --format lottie|svg|wav [--t s] [--comp id] [--out file]
@@ -35,7 +36,7 @@ import { isolateProjects, launch, openDoc } from './browser.ts';
 import { compareFiles } from './compare.ts';
 import { formatParts } from '@tramme/render/src/timing.ts';
 import { defaultPages, renderAudio, renderVideo, vectorInSandbox } from './jobs.ts';
-import { VIDEO_FORMATS, type VideoFormat } from './media.ts';
+import { VIDEO_FORMATS, type AlphaCodec, type VideoFormat } from './media.ts';
 import { docRegistry, filesRegistry } from './plugins.ts';
 import { plainError } from './plain-error.ts';
 import { readConfig, resolveMountedPath, Server } from './server.ts';
@@ -74,6 +75,12 @@ const hdrOf = (v: string | undefined): 'pq' | 'hlg' | undefined => {
 const levelOf = (v: string | undefined): ExportLevel | undefined => {
   if (v === undefined) return undefined;
   if (!isExportLevel(v)) throw new Error(`--quality takes ${EXPORT_LEVELS.join(', ')}, not ${v}`);
+  return v;
+};
+/** --alpha: what carries a mov's transparency, ProRes 4444 or HEVC with alpha (a Mac's encoder, plan D9) */
+const alphaOf = (v: string | undefined): AlphaCodec | undefined => {
+  if (v === undefined) return undefined;
+  if (v !== 'prores' && v !== 'hevc') throw new Error(`--alpha takes prores or hevc, not ${v}`);
   return v;
 };
 // a project's code runs on the render page unless asked otherwise (browser.ts)
@@ -170,7 +177,7 @@ async function cmdRender(file: string) {
     console.log(`rendering ${stem(file)} (${format}): ${width}x${height} at ${fps} fps${level ? `, ${level} quality` : ''}${pages > 1 ? `, up to ${pages} pages at once` : ''}`);
     const r = await renderVideo(s.server, s.page, {
       docUrl: s.docUrl, doc, compId: str('comp'), format, samples: num('samples'), from: num('from'), to: num('to'), crf: num('crf'), quality: flags.master ? 'master' : 'fast', ...(flags.fast ? { profile: 'fast' as const } : {}), mute: !!flags.mute, out, pages, depth: num('depth') === 10 || str('hdr') ? 10 : 8, hdr: hdrOf(str('hdr')),
-      size: str('size'), fps: num('fps'), level: levelOf(str('quality')),
+      size: str('size'), fps: num('fps'), level: levelOf(str('quality')), alphaCodec: alphaOf(str('alpha')),
     });
     console.log(`${r.frames} frames in ${r.seconds.toFixed(1)} s (${r.msPerFrame.toFixed(0)} ms/frame${'pages' in r ? `, ${r.pages} pages` : ''})${r.audio ? ', with sound' : ''} -> ${path.relative(process.cwd(), out)}`);
     console.log(`  per frame: ${formatParts(r.parts)}`);

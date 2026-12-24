@@ -26,5 +26,10 @@ describe('the export settings', () => {
     expect(loadExportSettings('p2')).toEqual(DEFAULT_EXPORT_SETTINGS);
     localStorage.setItem('tramme.export.p3', JSON.stringify({ level: 'huge', size: '9000p', fps: -1 }));
     expect(loadExportSettings('p3')).toMatchObject({ level: 'max', size: 'own', fps: undefined });
+    // an animated picture's kind, quality and loop (plan D9)
+    saveExportSettings('p4', { ...DEFAULT_EXPORT_SETTINGS, animatedType: 'avif', animatedQuality: 0.7, animatedLoop: 2 });
+    expect(exportOptionsOf(loadExportSettings('p4'), comp, null, 'animated').animated).toEqual({ type: 'avif', quality: 0.7, loop: 2 });
+    localStorage.setItem('tramme.export.p5', JSON.stringify({ animatedType: 'hevc', animatedQuality: 4 }));
+    expect(exportOptionsOf(loadExportSettings('p5'), comp, null, 'animated').animated).toEqual({ type: 'webp', quality: undefined, loop: undefined });
   });
 });

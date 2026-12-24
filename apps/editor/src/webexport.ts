@@ -66,6 +66,8 @@ export interface WebExportOptions {
   keyInterval?: number;
   /** Sound alone (plan D7): WAV at 16, 24 or 32 bits (floats), M4A (AAC) or MP3 where the browser writes it, at 44.1 or 48 kHz; with stems, a file for each kind of sound (voice, music, effects, ambience) beside the mix, all the same length, unmastered */
   sound?: { container: SoundContainer; bits?: 16 | 24 | 32; rate?: 44100 | 48000; stems?: boolean };
+  /** Animated picture (plan D9): an animated WebP or AVIF, an APNG, a sprite sheet (PNG and JSON); the quality of the lossy ones, the times it plays */
+  animated?: { type: AnimatedType; quality?: number; loop?: number };
   /** Image (plan D6): its type and quality (JPEG, WebP, AVIF), or a contact sheet of this many frames across the film */
   image?: { type: ImageType; quality?: number; sheet?: number };
   /** the film without its sound (a website's background, plan D8) */
@@ -169,6 +171,94 @@ const aborted = (signal?: AbortSignal) => { if (signal?.aborted) throw cancelled
 /** how long one step of the encoder (a frame, the end of the file) may take before it is taken as stalled */
 const ENCODE_LIMIT = 60_000;
 export type ImageType = 'png' | 'jpeg' | 'webp' | 'avif';
+export type AnimatedType = 'webp' | 'apng' | 'avif' | 'sprites';
+
+/** frames a second at most for an animated picture (a WebP or APNG delay counts in milliseconds; past 30 a picture only grows) */
+const ANIMATED_FPS = 30;
+
+/** an animated picture from the film's frames (plan D9) */
+async function animatedExport(a: { frames: number; f0: number; fps: number; W: number; H: number; readFrame: (f: number) => Promise<Uint8Array>; opts: WebExportOptions; comp: { background?: unknown } }): Promise<WebExportResult> {
+  const { frames, f0, fps, W, H, readFrame, opts } = a, kind = opts.animated?.type ?? 'webp', loop = opts.animated?.loop ?? 0;
+  if (kind === 'avif') return animatedAvif(a);
+  const step = Math.max(1, Math.round(fps / ANIMATED_FPS)), delay = (1000 * step) / fps, total = Math.ceil(frames / step);
+  const { animatedWebp, apng, spriteSheetJson } = await import('./anim/containers.ts');
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d')!;
+  const warnings = step > 1 ? [t('export.animatedFpsDown', { from: fps, to: Math.round(fps / step) })] : [];
+  if (kind === 'sprites') {
+    // a grid as square as the count allows, at most 8192 px a side (what GPUs load): the frames made smaller if needed
+    const cols = Math.ceil(Math.sqrt(total)), rows = Math.ceil(total / cols);
+    const k = Math.min(1, 8192 / (cols * W), 8192 / (rows * H)), w = Math.floor(W * k), h = Math.floor(H * k);
+    canvas.width = cols * w; canvas.height = rows * h;
+    const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H;
+    for (let i = 0, f = f0; i < total; i++, f += step) {
+      aborted(opts.signal);
+      tmp.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(await readFrame(f)), W, H), 0, 0);
+      ctx.drawImage(tmp, (i % cols) * w, Math.floor(i / cols) * h, w, h);
+      opts.onProgress?.(i + 1, total);
+    }
+    const png = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/png'));
+    if (!png) throw new Error(t('export.pngFailed'));
+    const zip = zipStream(null);
+    await zip.add('sprites.png', new Uint8Array(await png.arrayBuffer()));
+    await zip.add('sprites.json', new TextEncoder().encode(JSON.stringify(spriteSheetJson('sprites', total, cols, w, h, delay, { width: canvas.width, height: canvas.height }), null, 1)));
+    if (k < 1) warnings.push(t('export.spritesSmaller', { size: `${w}×${h}` }));
+    return { blob: await zip.end(), ext: 'sprites.zip', warnings };
+  }
+  canvas.width = W; canvas.height = H;
+  const mime = kind === 'webp' ? 'image/webp' : 'image/png', parts: Uint8Array[] = [];
+  for (let i = 0, f = f0; i < total; i++, f += step) {
+    aborted(opts.signal);
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(await readFrame(f)), W, H), 0, 0);
+    const b = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, mime, kind === 'webp' ? opts.animated?.quality ?? 0.85 : undefined));
+    if (!b || b.type !== mime) throw new Error(t('export.animatedTypeMissing', { type: kind === 'webp' ? 'WebP' : 'PNG' }));
+    parts.push(new Uint8Array(await b.arrayBuffer()));
+    opts.onProgress?.(i + 1, total, { bytes: parts.reduce((n, p) => n + p.length, 0), estimate: Math.round((parts.reduce((n, p) => n + p.length, 0) / (i + 1)) * total) });
+  }
+  const bytes = kind === 'webp' ? animatedWebp(parts, W, H, delay, loop) : apng(parts, delay, loop);
+  return { blob: new Blob([bytes as BlobPart], { type: mime }), ext: kind === 'webp' ? 'webp' : 'png', warnings };
+}
+
+/**
+ * An animated AVIF, where the browser encodes AV1: the frames as one AV1 film and, when any pixel is
+ * not opaque, their transparency as a second (the alpha as grey), joined into an AVIF image sequence.
+ */
+async function animatedAvif(a: { frames: number; f0: number; fps: number; W: number; H: number; readFrame: (f: number) => Promise<Uint8Array>; opts: WebExportOptions }): Promise<WebExportResult> {
+  const { frames, f0, fps, W, H, readFrame, opts } = a;
+  if (!(await animatedSupported('avif', W, H))) throw new Error(t('export.animatedMissing', { type: 'AVIF' }));
+  const bitrate = opts.bitrate ?? videoBitrate(opts.level ?? DEFAULT_EXPORT_LEVEL, W, H, fps, 'av1');
+  const film = async (b: number) => {
+    const target = new BufferTarget(), output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
+    const source = new VideoSampleSource({ codec: 'av1', quality: new Quality({ bitrate: b }), keyFrameInterval: 2, alpha: 'discard' });
+    output.addVideoTrack(source, { frameRate: fps });
+    await output.start();
+    return { add: async (rgba: Uint8Array, k: number) => { const sample = new VideoSample(rgba, { format: 'RGBA', codedWidth: W, codedHeight: H, timestamp: k / fps, duration: 1 / fps }); await source.add(sample); sample.close(); },
+      done: async () => { await output.finalize(); return new Uint8Array(target.buffer!); } };
+  };
+  // the transparency takes a fifth of the picture's bitrate: a grey picture with few edges
+  const colour = await film(bitrate), alpha = await film(Math.max(100_000, Math.round(bitrate / 5)));
+  let transparent = false;
+  const grey = new Uint8Array(W * H * 4);
+  for (let k = 0; k < frames; k++) {
+    aborted(opts.signal);
+    const rgba = await readFrame(f0 + k);
+    for (let i = 0; i < rgba.length; i += 4) { const al = rgba[i + 3]; if (al < 255) transparent = true; grey[i] = grey[i + 1] = grey[i + 2] = al; grey[i + 3] = 255; }
+    await colour.add(rgba, k);
+    await alpha.add(grey, k);
+    opts.onProgress?.(k + 1, frames);
+  }
+  const { avifSequence } = await import('./anim/containers.ts');
+  const bytes = avifSequence(await colour.done(), transparent ? await alpha.done() : undefined);
+  return { blob: new Blob([bytes as BlobPart], { type: 'image/avif' }), ext: 'avif', warnings: [] };
+}
+
+/** whether this browser makes this kind of animated picture at this size (AVIF needs an AV1 encoder) */
+export async function animatedSupported(kind: AnimatedType, width: number, height: number): Promise<boolean> {
+  // a WebP from the canvas (Safari writes a PNG in its place)
+  if (kind === 'webp') { const c = document.createElement('canvas'); c.width = c.height = 1; return c.toDataURL('image/webp').startsWith('data:image/webp'); }
+  if (kind !== 'avif') return true;
+  if (typeof VideoEncoder === 'undefined') return false;
+  try { return !!(await VideoEncoder.isConfigSupported({ codec: 'av01.0.08M.08', width, height, bitrate: 2e6 })).supported; } catch { return false; }
+}
 const IMAGE_MIME: Record<ImageType, string> = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif' };
 /** a time under a contact sheet's frame: 1:05.20 */
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
@@ -286,6 +376,8 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
       }
       return complete(f, true, () => r.compositor.readRGBA(rgba, r.lastSeed));
     };
+
+    if (format === 'animated') return await animatedExport({ frames, f0, fps, W, H, readFrame, opts, comp: r.comp });
 
     if (format === 'image') {
       const kind = opts.image?.type ?? 'png', mime = IMAGE_MIME[kind];

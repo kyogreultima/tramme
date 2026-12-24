@@ -4,7 +4,8 @@
 // encoder's quick preset) and master (the slow preset, the smallest file for
 // the best picture, for a film that is edited or archived further).
 //   mp4   H.264 High, BT.709, AAC-LC 320 kb/s (frames in YUV 4:2:0)
-//   mov   ProRes 4444 with alpha, PCM audio (frames in straight RGBA)
+//   mov   ProRes 4444 with alpha, PCM audio (frames in straight RGBA); with alphaCodec hevc, HEVC with
+//         alpha from the Mac's VideoToolbox (Safari, QuickTime), AAC audio
 //   webm  VP9 with alpha, Opus audio
 //   gif   two-pass palette, no audio
 //   png   numbered PNG sequence with alpha, no audio
@@ -64,7 +65,12 @@ export interface EncoderJob {
   hdr?: HdrSignal;
   /** a quality as the editor names it (plan D3): the video and the sound at its bitrates, in place of the CRF */
   level?: ExportLevel;
+  /** mov: the codec carrying the transparency, ProRes 4444 (default) or HEVC with alpha (a Mac's encoder, plan D9) */
+  alphaCodec?: AlphaCodec;
 }
+export type AlphaCodec = 'prores' | 'hevc';
+/** HEVC with transparency: the Mac's VideoToolbox encoder (hardware.ts tries it) */
+export const HEVC_ALPHA: HardwareEncoder = { name: 'hevc_videotoolbox', args: ['-alpha_quality', '0.75', '-q:v', '65', '-tag:v', 'hvc1'], pixFmt: 'bgra' };
 
 /** the sound's codec in each container */
 const AUDIO_CODEC: Partial<Record<VideoFormat, string[]>> = {
@@ -74,7 +80,7 @@ const AUDIO_CODEC: Partial<Record<VideoFormat, string[]>> = {
 };
 
 /** ffmpeg's arguments to encode raw frames read on stdin */
-export function encoderArgs({ format, W, H, fps, frames, out, audio, crf, startNumber = 0, depth = 8, quality = 'fast', hardware, hdr, level }: EncoderJob): string[] {
+export function encoderArgs({ format, W, H, fps, frames, out, audio, crf, startNumber = 0, depth = 8, quality = 'fast', hardware, hdr, level, alphaCodec }: EncoderJob): string[] {
   if (depth === 10 && !DEEP_FORMATS.includes(format)) throw new Error(`${format} has no 10-bit form (${DEEP_FORMATS.join(', ')})`);
   if (hdr && (depth !== 10 || !HDR_FORMATS.includes(format))) throw new Error(`HDR is written at 10 bits in ${HDR_FORMATS.join(', ')}`);
   const color = hdr ? hdrColor(hdr) : COLOR;
@@ -104,6 +110,13 @@ export function encoderArgs({ format, W, H, fps, frames, out, audio, crf, startN
         ...(withAudio ? sound('mp4') : []), '-t', dur, '-movflags', '+faststart', out);
       break;
     case 'mov':
+      // HEVC with alpha: what Safari plays with its transparency, 8 bits, the sound in AAC
+      if (alphaCodec === 'hevc') {
+        if (deep) throw new Error('HEVC with transparency is written at 8 bits');
+        args.push('-c:v', HEVC_ALPHA.name, ...HEVC_ALPHA.args, '-pix_fmt', HEVC_ALPHA.pixFmt, ...COLOR, '-g', String(fps * 2),
+          ...(withAudio ? sound('mp4') : []), '-t', dur, '-movflags', '+faststart', out);
+        break;
+      }
       args.push(...toTv, '-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', '-alpha_bits', '16', '-vendor', 'apl0', ...color,
         ...(withAudio ? AUDIO_CODEC.mov! : []), '-t', dur, out);
       break;
