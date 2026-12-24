@@ -51,4 +51,44 @@ describe('particles', () => {
     expect(particles.bounds!(defaults, {} as never)).toEqual({ x: -40, y: -40, w: 80, h: 80 });
     expect(particles.inkBounds!(defaults, {} as never)!.h).toBeGreaterThan(200);
   });
+
+  /** a still emitter along a line: particle i stays where it is born (speed 0), so its place names it */
+  const still = (rate: (t: number) => number, t: number) => {
+    const defaults = Object.fromEntries(Object.entries(particles.props).map(([k, d]) => [k, d.default]));
+    const p = { ...defaults, emitter: 'line', emitterSize: [1000, 0], speed: 0, gravity: [0, 0], drag: 0, life: 5, lifeVar: 0, fadeIn: 0, fadeOut: 0, size: 4, sizeVar: 0, sizeEnd: 4 } as Record<string, unknown>;
+    // its count emitted, the rate integrated finely, as the evaluator does
+    let n = 0;
+    for (let k = 0; k < 2000; k++) n += rate(((k + 0.5) / 2000) * t) * (t / 2000);
+    p.rate = rate(t); p.rateElapsed = n;
+    const host = { t, layerIn: 0, fps: 30, valueAt: (prop: string, at: number) => (prop === 'rate' ? rate(Math.max(0, at)) : p[prop]) };
+    const { ctx, marks } = recorder();
+    particles.render.canvas2d!(ctx, p as never, host as never);
+    return new Set(marks.map((m) => m.x.toFixed(6)));
+  };
+
+  it('do not move when the rate is animated', () => {
+    // 20 per second, then 200 from t = 1 (a ramp over one frame)
+    const rate = (t: number) => (t < 1 ? 20 : t < 1 + 1 / 30 ? 20 + 180 * (t - 1) * 30 : 200);
+    for (const t of [1.0, 1.02, 1.1, 1.5]) {
+      const before = still(rate, t), after = still(rate, t + 1 / 30);
+      for (const x of before) expect(after.has(x), `a particle moved between ${t} and ${t + 1 / 30} s`).toBe(true);
+      expect(after.size).toBeGreaterThanOrEqual(before.size);
+    }
+    // and falling: 200 a second, then 20 (they used to vanish by the hundred)
+    const falling = (t: number) => (t < 1 ? 200 : 20);
+    for (const t of [0.98, 1.2]) {
+      const before = still(falling, t), after = still(falling, t + 1 / 30);
+      for (const x of before) expect(after.has(x), `a particle went between ${t} and ${t + 1 / 30} s`).toBe(true);
+    }
+  });
+
+  it('take a burst: 0, then 500 a second for three frames, then 0', () => {
+    const rate = (t: number) => (t >= 1 && t < 1.1 ? 500 : 0);
+    expect(still(rate, 0.9).size).toBe(0);
+    const after = still(rate, 1.2);
+    expect(after.size).toBeGreaterThan(40);
+    expect(after.size).toBeLessThan(60);
+    // and they stay, each where it was
+    for (const x of after) expect(still(rate, 1.5).has(x)).toBe(true);
+  });
 });

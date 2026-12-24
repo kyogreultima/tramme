@@ -162,6 +162,8 @@ export interface Host {
   layer?(layerId: string): { props: Record<string, unknown>; transform: { anchor: Vec2; position: Vec2; scale: Vec2; rotation: number; opacity: number }; in: number; out: number } | null;
   /** the state of this layer's simulation at this frame (nodes with `simulate`) */
   state?<T = unknown>(): T;
+  /** one of this layer's own props at another composition time (an emitter reading its rate, and its particles' settings at their birth) */
+  valueAt?(prop: string, t: number): unknown;
 }
 
 /** what a node's SVG export reads besides its props: the composition's size, the content of a JSON asset (null when it is not there) */

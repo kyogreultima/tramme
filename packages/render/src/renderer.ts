@@ -349,6 +349,7 @@ export class Renderer {
       drawLayer: (ctx: CanvasRenderingContext2D, id: string) => { const L = this.layerOf(id, f.t, compId, f.instance); if (L) drawLayers(ctx, [{ ...L, layer: { ...L.layer, visible: true } }], this.env(f, compId)); },
       layer: (id: string) => { const L = this.layerOf(id, f.t, compId, f.instance); return L ? { props: L.props, transform: L.transform, in: L.layer.in ?? 0, out: L.layer.out ?? comp.duration } : null; },
       state: <T>() => this.simState(compId, layerId, f.t, f.instance) as T,
+      valueAt: (prop: string, t: number) => { try { return this.evaluator.value(`${layerId}.${prop}`, t, compId, f.instance); } catch { return undefined; } },
       defer: (p: Promise<unknown>) => { this.pending.push(p); },
     });
   }

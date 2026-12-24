@@ -199,6 +199,7 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
       drawLayer: (ctx: CanvasRenderingContext2D, lid: string) => { const L = layerOf(lid, f.t, cid); if (L) drawLayers(ctx, [{ ...L, layer: { ...L.layer, visible: true } }], envOf({ t: f.t }, cid)); },
       layer: (lid: string) => { const L = layerOf(lid, f.t, cid); return L ? { props: L.props, transform: L.transform, in: L.layer.in ?? 0, out: L.layer.out ?? comp.duration } : null; },
       state: (() => simsOf(cid, layerId, f.t, f)) as Host['state'],
+      valueAt: (prop: string, t: number) => { try { return evaluator.value(`${layerId}.${prop}`, t, cid); } catch { return undefined; } },
       defer: () => {},
     });
     const envOf = (frame: { t: number }, cid: string) => ({

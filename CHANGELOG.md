@@ -50,6 +50,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A curved path no longer loses its top or sides when it has a shadow, glow or blur, and its selection box fits the curve.
 - Thick strokes (wider than about 96 px) are no longer cut when the layer has an effect.
 - Particles are no longer cut when the layer has an effect such as a glow.
+- Particles no longer jump or vanish when their rate is animated, bursts work, and each particle keeps the speed, size and colour it was born with.
 
 ## [0.39.1] - 2026-12-07
 

@@ -14,6 +14,96 @@ interface ParticleProps {
   shape: 'circle' | 'square' | 'streak';
   color: string; colorEnd: string | null; opacity: number; fadeIn: number; fadeOut: number;
   spin: number; seed: number; max: number;
+  /** particles emitted since the in point when the rate moves (its integral, PropDef.integral) */
+  rateElapsed?: number;
+}
+
+/** what a particle takes from the emitter at its birth */
+const AT_BIRTH = ['life', 'lifeVar', 'direction', 'spread', 'speed', 'speedVar', 'size', 'sizeEnd', 'sizeVar', 'opacity', 'spin'] as const;
+type Birth = Pick<ParticleProps, (typeof AT_BIRTH)[number] | 'color' | 'colorEnd'>;
+/** the most samples of the emitter's history read for one frame */
+const MAX_SAMPLES = 400;
+
+/**
+ * The particles alive at layer time `now`, each with its index (its
+ * randomness), its birth time and the emitter's settings at that moment.
+ * Particle i is born when the count emitted reaches i: the integral of the
+ * rate, so animating the rate never moves a particle already in flight; and
+ * it keeps the speed, size, colour and direction it was born with. The
+ * emitter is read back over the longest life (Host.valueAt); without that
+ * the settings are the present ones and particle i is born at i / rate.
+ */
+function alive(p: ParticleProps, host: { t: number; layerIn?: number; fps?: number; valueAt?(prop: string, t: number): unknown }, now: number): { i: number; born: number; b: Birth }[] {
+  const out: { i: number; born: number; b: Birth }[] = [];
+  const present: Birth = Object.fromEntries([...AT_BIRTH, 'color', 'colorEnd'].map((k) => [k, p[k as keyof ParticleProps]])) as Birth;
+  const valueAt = host.valueAt;
+  if (!valueAt) {
+    if (p.rate <= 0) return out;
+    const maxLife = p.life * (1 + p.lifeVar);
+    const last = Math.floor(Math.min(now, p.duration > 0 ? p.duration : Infinity) * p.rate);
+    for (let i = Math.max(0, Math.floor((now - maxLife) * p.rate)); i <= last && out.length < p.max * 2; i++) out.push({ i, born: i / p.rate, b: present });
+    return out;
+  }
+  const layerIn = host.layerIn ?? 0, comp = (tau: number) => tau - p.preroll + layerIn, fps = host.fps || 30;
+  const num = (prop: string, tau: number, fallback: number) => { const v = Number(valueAt(prop, comp(tau))); return Number.isFinite(v) ? v : fallback; };
+  const birthAt = (tau: number): Birth => {
+    const b = { ...present } as Record<string, unknown>;
+    for (const k of AT_BIRTH) b[k] = num(k, tau, p[k]);
+    const c = valueAt('color', comp(tau)), e = valueAt('colorEnd', comp(tau));
+    if (typeof c === 'string') b.color = c;
+    b.colorEnd = typeof e === 'string' ? e : e === null ? null : p.colorEnd;
+    return b as Birth;
+  };
+  // The count emitted by layer time τ, N(τ). The rate is read on a grid fixed in the layer's time (not
+  // from now), so every frame counts the same births at the same times: a particle keeps its index.
+  const moving = typeof p.rateElapsed === 'number';
+  const step = 1 / (fps * 4);
+  const rateAt = (tau: number) => Math.max(0, moving ? num('rate', Math.max(p.preroll, tau), p.rate) : p.rate);
+  let N: (tau: number) => number, birthTime: (i: number, from: number, to: number) => number;
+  if (!moving) {
+    N = (tau) => p.rate * tau;
+    birthTime = (i) => i / p.rate;
+  } else {
+    const k1 = Math.min(Math.floor(now / step), 200_000), counts = [0];
+    let prev = rateAt(0);
+    for (let k = 1; k <= k1; k++) { const r = rateAt(k * step); counts.push(counts[k - 1] + ((prev + r) / 2) * step); prev = r; }
+    N = (tau) => {
+      if (tau <= 0) return rateAt(0) * tau;
+      const k = Math.min(k1, Math.floor(tau / step)), f = tau - k * step;
+      return counts[k] + ((rateAt(k * step) + rateAt(tau)) / 2) * f;
+    };
+    birthTime = (i, from, to) => {
+      // the count rises with time: the first instant it reaches i, by halving [from, to]
+      let a = from, b = to;
+      for (let n = 0; n < 40; n++) { const m = (a + b) / 2; if (N(m) >= i) b = m; else a = m; }
+      return b;
+    };
+  }
+  // the emitter's settings, read on a grid fixed in the layer's time, over the longest life it gives
+  let span = p.life * (1 + p.lifeVar);
+  const grid = (sp: number) => { let st = 1 / (fps * 2); while (sp / st > MAX_SAMPLES) st *= 2; return st; };
+  const settings = new Map<number, Birth>();
+  const settingsAt = (tau: number, st: number): Birth => {
+    const k = Math.floor(tau / st), f = tau / st - k;
+    const get = (j: number) => { let b = settings.get(j); if (!b) { b = birthAt(j * st); settings.set(j, b); } return b; };
+    const A = get(k), B = f > 1e-9 ? get(k + 1) : A;
+    if (A === B) return A;
+    const b = { ...A } as Record<string, unknown>;
+    for (const key of AT_BIRTH) b[key] = A[key] + (B[key] - A[key]) * f;
+    if (A.color !== B.color) b.color = mixColor(A.color, B.color, f);
+    return b as Birth;
+  };
+  const longest = birthAt(now);
+  span = Math.max(span, longest.life * (1 + longest.lifeVar));
+  const st = grid(span);
+  const end = p.duration > 0 ? Math.min(now, p.duration) : now, start = now - span;
+  // a still rate (particle i at i / rate) counts the particle born right now; a moving one counts those the count has passed, so a rate held at 0 emits none
+  const first = Math.max(0, Math.ceil(N(start) - 1e-9)), last = moving ? Math.ceil(N(end) - 1e-9) - 1 : Math.floor(N(end) + 1e-9);
+  for (let i = first; i <= last && out.length < p.max * 2; i++) {
+    const born = birthTime(i, start, end);
+    out.push({ i, born, b: settingsAt(born, st) });
+  }
+  return out;
 }
 
 const DEG = Math.PI / 180;
@@ -68,7 +158,7 @@ export const particles: NodeType<ParticleProps> = {
   type: 'particles', title: 'Particles', category: 'Generative',
   description: 'deterministic emitter: each frame is a pure function of time',
   props: {
-    rate: { type: 'number', default: 40, min: 0, step: 1, label: 'Rate (per s)', group: 'Emission' },
+    rate: { type: 'number', default: 40, min: 0, step: 1, label: 'Rate (per s)', group: 'Emission', integral: 'rateElapsed' },
     life: { type: 'number', default: 1.6, min: 0.01, step: 0.05, unit: 's', label: 'Lifetime', group: 'Emission' },
     lifeVar: { type: 'number', default: 0.3, min: 0, max: 1, step: 0.05, label: 'Life variation', group: 'Emission' },
     duration: { type: 'number', default: 0, min: 0, step: 0.1, unit: 's', label: "Emission duration", description: '0: endless', group: 'Emission' },
@@ -99,18 +189,14 @@ export const particles: NodeType<ParticleProps> = {
   inkBounds: (p) => particleReach(p),
   render: {
     canvas2d(ctx, p, host) {
-      if (p.rate <= 0) return;
       const now = host.t - (host.layerIn ?? 0) + p.preroll;
       if (now < 0) return;
-      const maxLife = p.life * (1 + p.lifeVar);
-      const last = Math.floor(Math.min(now, p.duration > 0 ? p.duration : Infinity) * p.rate);
-      const first = Math.max(0, Math.floor((now - maxLife) * p.rate));
       const seed = (p.seed | 0) * 7919;
       const rnd = (i: number, k: number) => hash(i * 97 + k * 7 + seed);
       let drawn = 0;
-      for (let i = first; i <= last && drawn < p.max; i++) {
-        const born = i / p.rate;
-        const life = p.life * (1 + p.lifeVar * (rnd(i, 1) * 2 - 1));
+      for (const { i, born, b } of alive(p, host, now)) {
+        if (drawn >= p.max) break;
+        const life = b.life * (1 + b.lifeVar * (rnd(i, 1) * 2 - 1));
         const tau = now - born;
         if (tau < 0 || tau >= life) continue;
         const k = tau / life;
@@ -120,21 +206,21 @@ export const particles: NodeType<ParticleProps> = {
         if (p.emitter === 'line') ox = (rnd(i, 2) - 0.5) * ew;
         else if (p.emitter === 'rect') { ox = (rnd(i, 2) - 0.5) * ew; oy = (rnd(i, 3) - 0.5) * eh; }
         else if (p.emitter === 'circle') { const a = rnd(i, 2) * Math.PI * 2, r = Math.sqrt(rnd(i, 3)); ox = Math.cos(a) * r * ew / 2; oy = Math.sin(a) * r * eh / 2; }
-        const dir = (p.direction + (rnd(i, 4) - 0.5) * p.spread) * DEG;
-        const sp = p.speed * (1 + p.speedVar * (rnd(i, 5) * 2 - 1));
+        const dir = (b.direction + (rnd(i, 4) - 0.5) * b.spread) * DEG;
+        const sp = b.speed * (1 + b.speedVar * (rnd(i, 5) * 2 - 1));
         const vx = Math.cos(dir) * sp, vy = Math.sin(dir) * sp;
         const x = travel(ox, vx, p.gravity[0], p.drag, tau), y = travel(oy, vy, p.gravity[1], p.drag, tau);
-        const s = (p.size + (p.sizeEnd - p.size) * k) * (1 + p.sizeVar * (rnd(i, 6) * 2 - 1));
+        const s = (b.size + (b.sizeEnd - b.size) * k) * (1 + b.sizeVar * (rnd(i, 6) * 2 - 1));
         if (s <= 0.05) continue;
-        let a = p.opacity;
+        let a = b.opacity;
         if (p.fadeIn > 0) a *= Math.min(1, tau / p.fadeIn);
         if (p.fadeOut > 0 && k > 1 - p.fadeOut) a *= (1 - k) / p.fadeOut;
         if (a <= 0.002) continue;
         ctx.globalAlpha = a;
-        ctx.fillStyle = p.colorEnd ? mixColor(p.color, p.colorEnd, k) : p.color;
+        ctx.fillStyle = b.colorEnd ? mixColor(b.color, b.colorEnd, k) : b.color;
         if (p.shape === 'circle') { ctx.beginPath(); ctx.arc(x, y, s / 2, 0, Math.PI * 2); ctx.fill(); }
         else if (p.shape === 'square') {
-          const rot = (p.spin * tau + rnd(i, 7) * 360) * DEG;
+          const rot = (b.spin * tau + rnd(i, 7) * 360) * DEG;
           ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.fillRect(-s / 2, -s / 2, s, s); ctx.restore();
         } else {
           // a streak along the velocity, as long as a twentieth of a second of travel
