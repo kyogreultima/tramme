@@ -73,6 +73,8 @@ export interface DrawEnv {
   perspective?: number;
   /** layer translation at the two edges of the shutter, relative to its current position */
   motion?: (layer: EvaluatedLayer) => [[number, number], [number, number]] | undefined;
+  /** the camera's depth of field on the root layer being drawn: a gaussian of this deviation, canvas pixels, over its finished picture */
+  depthBlur?: number;
 }
 
 /** a layer that failed: its outline in red, hatched, so the problem shows where it is */
@@ -265,8 +267,30 @@ vec4 effect(vec2 uv) {
 }
 `;
 
+/** a gaussian blur of `sigma` canvas pixels, in two passes (across, then down), on the graphics card: Safari's canvas has no filter */
+const BLUR_SHADER = `
+vec4 effect(vec2 uv) {
+  float s = max(u_sigma, 0.001);
+  vec4 sum = vec4(0.0);
+  float total = 0.0;
+  for (int i = -24; i <= 24; ++i) {
+    float x = float(i) * s / 8.0;
+    float w = exp(-0.5 * float(i * i) / 64.0);
+    vec2 p = uv + u_dir * x / uRes;
+    total += w;
+    if (all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0)))) sum += texture(uImage, p) * w;
+  }
+  return sum / total;
+}
+`;
+const BLUR_SCHEMA = { sigma: { type: 'number', default: 0 }, dir: { type: 'vec2', default: [1, 0] } } as const;
+const blurSteps = (sigma: number) => [[1, 0], [0, 1]].map((dir) => ({ code: BLUR_SHADER, schema: BLUR_SCHEMA, props: { sigma, dir } }));
+
 function drawLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv) {
   if (L.transform.opacity <= 0) return;
+  // the depth blur is the root layer's, once, over its finished picture: its children are drawn sharp inside it
+  const depth = (env.depthBlur ?? 0) > 0.25 ? env.depthBlur! : 0;
+  if (env.depthBlur !== undefined) env = { ...env, depthBlur: undefined };
   if (!L.node.render.canvas2d && !L.node.render.gl && !L.children.length) return;
   ctx.save();
   if (L.clip?.node.path) {
@@ -285,15 +309,15 @@ function drawLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEn
   // a layer turned around x or y, or pinned, is drawn alone as it would be flat, then carried onto its quad
   const warped = isTilted(L.transform) || !!pinOf(L, env);
   const offsets = warped ? undefined : env.motion?.(L);
-  const parent = offsets || fx.length || masks.length || warped ? ctx.getTransform() : null;
+  const parent = offsets || fx.length || masks.length || warped || depth ? ctx.getTransform() : null;
   const motion = offsets?.map(([x, y]) => [parent!.a * x + parent!.c * y, -(parent!.b * x + parent!.d * y)]);
   const moving = motion?.some(([x, y]) => Math.hypot(x, y) > 0.25);
-  if (fx.length || masks.length || warped || moving) {
+  if (fx.length || masks.length || warped || moving || depth) {
     const { width: w, height: h } = ctx.canvas;
     const at = parent!.multiply(m);
     // Keep the texture small for simple, bounded layers. Effects, masks and
     // children can read or draw outside those bounds and use the full canvas.
-    const crop = moving && motion && !fx.length && !masks.length && !L.children.length
+    const crop = moving && motion && !fx.length && !masks.length && !L.children.length && !depth
       ? motionBox(L, env, at, motion, w, h) : null;
     if (crop && (crop.w <= 0 || crop.h <= 0)) { ctx.restore(); return; }
     const x = crop?.x ?? 0, y = crop?.y ?? 0;
@@ -308,13 +332,14 @@ function drawLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEn
     if (moving && motion) {
       glChain(off, [{ code: MOTION_SHADER, schema: MOTION_SCHEMA, props: { start: motion[0], end: motion[1] } }], env.t ?? 0, k);
     }
+    if (depth) glChain(off, blurSteps(depth), env.t ?? 0, k);
     const filter = fx.map(({ e, type }) => type!.canvas2d?.filter?.(e.props, k) ?? '').filter(Boolean).join(' ');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha *= L.transform.opacity;
     if (L.layer.blend && L.layer.blend !== 'normal') ctx.globalCompositeOperation = BLEND[L.layer.blend];
     if (filter) ctx.filter = filter;
     // a filter runs over what it is given: the layer's box grown by the filters' reach, not the whole frame (outside it the layer is empty)
-    const box = filter && !moving ? filterBox(L, env, at, fx, k, w, h) : null;
+    const box = (filter || depth) && !moving ? filterBox(L, env, at, fx, k, w, h, 3 * depth) : null;
     const warp = warped ? warpOf(L, env, at, parent!) : 'flat';
     if (warp === null) { /* a corner behind the eye: not drawn */ }
     else if (warp !== 'flat') warpQuad(ctx, off.canvas, warp.from, warp.to);
@@ -381,8 +406,8 @@ function motionBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, motion: numbe
  * when it falls outside); null for the whole frame, when a filter does not
  * say how far it reaches or an effect draws by code.
  */
-export function filterBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, fx: { e: { props: Record<string, unknown> }; type: { canvas2d?: { filter?: unknown; reach?: (p: any, k: number) => number; apply?: unknown }; gl?: unknown } | null }[], k: number, w: number, h: number): Box | null {
-  let reach = 0;
+export function filterBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, fx: { e: { props: Record<string, unknown> }; type: { canvas2d?: { filter?: unknown; reach?: (p: any, k: number) => number; apply?: unknown }; gl?: unknown } | null }[], k: number, w: number, h: number, more = 0): Box | null {
+  let reach = more;
   for (const { e, type } of fx) {
     if (type!.gl || type!.canvas2d?.apply || !type!.canvas2d?.reach) return null;
     reach += type!.canvas2d.reach(e.props, k);
@@ -542,12 +567,10 @@ function drawThroughCamera(ctx: CanvasRenderingContext2D, frame: EvaluatedFrame,
     if (!placed) continue;
     const d = L.transform.depth ?? 0;
     const blur = cam.blur > 0 ? (cam.blur * Math.abs(d - cam.focus)) / 1000 : 0;
-    ctx.filter = blur > 0.25 ? `blur(${blur * k}px)` : 'none';
     // an adjustment treats what is already drawn, where it is: the camera does not move it
-    if (L.node.composes === 'adjust') { ctx.filter = 'none'; adjustOver(ctx, L, env); }
-    else drawLayer(ctx, placed, seen);
+    if (L.node.composes === 'adjust') adjustOver(ctx, L, env);
+    else drawLayer(ctx, placed, blur > 0.25 ? { ...seen, depthBlur: blur * k } : seen);
   }
-  ctx.filter = 'none';
 }
 
 /** the layers of a frame over what the context holds, through its composition's camera when it has one (nested compositions too) */

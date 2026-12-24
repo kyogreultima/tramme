@@ -362,10 +362,11 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **Fini quand** : un ajustement « noir et blanc » masqué sur la moitié gauche laisse la droite en couleur ; dans un groupe, le reste de l'image n'est pas touché.
   - **Fait** : les masques de l'ajustement (avec sa transformation) limitent la zone traitée ; un groupe qui contient un ajustement est dessiné à part, l'ajustement ne traitant que les calques du groupe sous lui. Tests : moitié gauche masquée, ajustement dans un groupe.
 
-- [ ] **B4 · La profondeur de champ de la caméra ne floute presque jamais** `bug` `mesuré` `M`
+- [x] **B4 · La profondeur de champ de la caméra ne floute presque jamais** `bug` `mesuré` `M`
   - **Où** : `drawThroughCamera` pose `ctx.filter = blur(...)` avant `drawLayer`, qui l'écrase dès que le calque a un effet, et chaque enfant d'un groupe est flouté séparément.
   - **À faire** : passer le flou de profondeur comme un filtre supplémentaire du calque, appliqué une fois à son image finie (après ses effets et ses masques), avec sa portée (3 sigma) ajoutée à `filterBox`. Le faire sur la carte graphique (`glChain`) et non avec `ctx.filter`, que Safari ne connaît pas (voir B25).
   - **Fini quand** : un groupe de deux formes, un texte avec ombre et une image à `depth: 1000` ont le même flou ; un calque au point est net au pixel près.
+  - **Fait** : le flou de profondeur passe au calque racine (`depthBlur`), appliqué une fois à son image finie (après effets, masques, flou de mouvement) par un flou gaussien en deux passes sur la carte graphique (`glChain`), sa portée de 3 sigma ajoutée à `filterBox`. Test : `packages/cli/test/render-depth.test.ts` (groupe, calque avec effet et calque simple ont le même flou ; au point, image identique sans caméra).
 
 - [ ] **B5 · Le flou de mouvement rapide ignore la rotation, l'échelle, la caméra et la taille** `bug` `mesuré` `L`
   - **Où** : `renderer.ts:51` (`velocityOf`) ne suit que la position. Le flou rapide (`motionBlur: 'velocity'`) est celui de la ligne de commande et du rendu en ligne : le même film n'a donc pas le même aspect selon l'endroit où il est exporté.
