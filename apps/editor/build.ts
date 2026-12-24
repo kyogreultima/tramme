@@ -93,6 +93,8 @@ const HEADERS = `/assets/*
   Cache-Control: no-cache
 /scene-runtime.js
   Cache-Control: no-cache
+/gif-worker.js
+  Cache-Control: no-cache
 /plugin-worker.js
   Cache-Control: no-cache
   Content-Security-Policy: default-src 'none'; script-src 'self' blob: 'unsafe-eval'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'unsafe-inline'
@@ -206,9 +208,9 @@ const workerOptions = (shell: string[], build: string): esbuild.BuildOptions => 
 function shellOf(meta: esbuild.Metafile): { shell: string[]; build: string } {
   const bundles = Object.keys(meta.outputs).map((p) => `/${path.relative(DIST, path.resolve(ROOT, p)).split(path.sep).join('/')}`).filter((p) => !/\.(map|txt)$/.test(p) && !p.startsWith('/assets/vault-'));
   const icons = fs.readdirSync(ICONS).map((f) => `/icons/${f}`);
-  const shell = ['/', '/manifest.webmanifest', '/icon.svg', '/plugin-worker.js', '/scene-runtime.js', '/project-sandbox.html', ...icons, ...bundles.sort()];
+  const shell = ['/', '/manifest.webmanifest', '/icon.svg', '/plugin-worker.js', '/gif-worker.js', '/scene-runtime.js', '/project-sandbox.html', ...icons, ...bundles.sort()];
   // the bundles' names carry their hash; the sandbox's file does not: its bytes are counted in
-  const hash = createHash('sha256').update(shell.join('\n')).update(fs.readFileSync(path.join(DIST, 'plugin-worker.js'))).update(fs.readFileSync(path.join(DIST, 'scene-runtime.js'))).digest('hex').slice(0, 12);
+  const hash = createHash('sha256').update(shell.join('\n')).update(fs.readFileSync(path.join(DIST, 'plugin-worker.js'))).update(fs.readFileSync(path.join(DIST, 'scene-runtime.js'))).update(fs.readFileSync(path.join(DIST, 'gif-worker.js'))).digest('hex').slice(0, 12);
   return { shell, build: hash };
 }
 
@@ -239,6 +241,13 @@ const sandboxOptions: esbuild.BuildOptions = {
   entryPoints: [path.join(HERE, 'src/plugins/worker.ts')], outfile: path.join(DIST, 'plugin-worker.js'),
   bundle: true, format: 'esm', platform: 'browser', target: 'chrome120',
   minify: true, sourcemap: 'linked', logLevel: 'warning', legalComments: 'none', plugins: [sandboxSize],
+};
+
+/** the GIF encoder's own thread (gif/worker.ts, plan D5) */
+const gifWorkerOptions: esbuild.BuildOptions = {
+  absWorkingDir: ROOT,
+  entryPoints: [path.join(HERE, 'src/gif/worker.ts')], outfile: path.join(DIST, 'gif-worker.js'),
+  bundle: true, format: 'esm', platform: 'browser', target: 'chrome120', minify: !dev && !process.env.TRAMME_NOMINIFY, logLevel: 'warning', legalComments: 'none',
 };
 
 /** the seek runtime web scenes import, a file of its own: the live preview puts it in each scene's document */
@@ -330,13 +339,13 @@ function devConfig(name: string, change: (config: any) => void): string {
 
 if (!dev) {
   const t0 = performance.now();
-  const [r] = await Promise.all([esbuild.build(options), esbuild.build(sandboxOptions), esbuild.build(sceneRuntimeOptions)]);
+  const [r] = await Promise.all([esbuild.build(options), esbuild.build(sandboxOptions), esbuild.build(sceneRuntimeOptions), esbuild.build(gifWorkerOptions)]);
   writePage(r.metafile!);
   // the service worker last: it names the files just written
   const { shell, build } = shellOf(r.metafile!);
   await esbuild.build(workerOptions(shell, build));
   // every file the Worker serves is there, or the build fails rather than announcing a broken page
-  const missing = ['index.html', 'vault.html', 'sw.js', 'plugin-worker.js', 'scene-runtime.js'].filter((f) => !fs.existsSync(path.join(DIST, f)));
+  const missing = ['index.html', 'vault.html', 'sw.js', 'plugin-worker.js', 'gif-worker.js', 'scene-runtime.js'].filter((f) => !fs.existsSync(path.join(DIST, f)));
   if (missing.length) throw new Error(`build: missing in ${DIST}: ${missing.join(', ')}`);
   const size = Object.values(r.metafile!.outputs).reduce((n, o) => n + o.bytes, 0);
   console.log(`editor built in ${path.relative(process.cwd(), DIST)} in ${((performance.now() - t0) / 1000).toFixed(1)} s (${(size / 1e6).toFixed(1)} MB with source maps, ${examples} example(s))`);
@@ -349,8 +358,9 @@ if (!dev) {
   const sw = await esbuild.context(workerOptions([], 'dev'));
   const sandbox = await esbuild.context(sandboxOptions);
   const sceneRuntime = await esbuild.context(sceneRuntimeOptions);
-  await Promise.all([ctx.rebuild(), sw.rebuild(), sandbox.rebuild(), sceneRuntime.rebuild()]);
-  await Promise.all([ctx.watch(), sw.watch(), sandbox.watch(), sceneRuntime.watch()]);
+  const gifWorker = await esbuild.context(gifWorkerOptions);
+  await Promise.all([ctx.rebuild(), sw.rebuild(), sandbox.rebuild(), sceneRuntime.rebuild(), gifWorker.rebuild()]);
+  await Promise.all([ctx.watch(), sw.watch(), sandbox.watch(), sceneRuntime.watch(), gifWorker.watch()]);
   const port = process.env.PORT ?? '8787';
   // TRAMME_STATE: projects stored elsewhere (trials beside a running `pnpm dev`)
   const state = process.env.TRAMME_STATE ?? '.wrangler/state';

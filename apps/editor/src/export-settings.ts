@@ -7,6 +7,7 @@ import { signal } from '@preact/signals';
 import { audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, exportSizeOf, isExportLevel, videoBitrate, type Composition, type ExportLevel } from '@tramme/core';
 import type { VideoCodec } from 'mediabunny';
 import type { WebFormat } from './formats.ts';
+import type { GifDither } from './gif/encoder.ts';
 
 /** how the bitrate is chosen: by the quality, in Mb/s, or by a weight not to pass */
 export type RateBy = 'quality' | 'bitrate' | 'weight';
@@ -24,6 +25,10 @@ export interface ExportSettings {
   audioKbps?: number;
   /** seconds between key frames */
   keyInterval?: number;
+  /** GIF (plan D5): the dithering, the times it plays (0 forever), a weight not to pass in MB */
+  gifDither?: GifDither;
+  gifLoop?: number;
+  gifMaxMb?: number;
 }
 
 export const DEFAULT_EXPORT_SETTINGS: ExportSettings = { level: DEFAULT_EXPORT_LEVEL, size: 'own', rateBy: 'quality' };
@@ -54,6 +59,7 @@ export function loadExportSettings(projectId: string): ExportSettings {
       codec: CODEC_CHOICES.some((c) => c.codec === v.codec) ? v.codec : undefined,
       rateBy: v.rateBy === 'bitrate' || v.rateBy === 'weight' ? v.rateBy : 'quality',
       mbps: num(v.mbps, 0.1, 500), maxMb: num(v.maxMb, 0.1, 100_000), fps: num(v.fps, 1, 240), audioKbps: num(v.audioKbps, 32, 512), keyInterval: num(v.keyInterval, 0.1, 60),
+      gifDither: v.gifDither === 'bayer' || v.gifDither === 'diffusion' ? v.gifDither : undefined, gifLoop: num(v.gifLoop, 0, 100), gifMaxMb: num(v.gifMaxMb, 0.1, 1000),
     };
   } catch { return DEFAULT_EXPORT_SETTINGS; }
 }
@@ -64,7 +70,7 @@ export function saveExportSettings(projectId: string, s: ExportSettings) {
 }
 
 /** the export's options from the settings, for a composition (and a destination's size and rate, plan D1) */
-export function exportOptionsOf(s: ExportSettings, c: Composition, target?: { scale: number; fps: number } | null) {
+export function exportOptionsOf(s: ExportSettings, c: Composition, target?: { scale: number; fps: number } | null, format?: WebFormat) {
   const sized = s.size === 'own' ? null : exportSizeOf(c.width, c.height, s.size);
   const scale = sized?.scale ?? target?.scale ?? 1;
   return {
@@ -74,7 +80,8 @@ export function exportOptionsOf(s: ExportSettings, c: Composition, target?: { sc
     level: s.level, codec: s.codec, keyInterval: s.keyInterval,
     audioBitrate: s.audioKbps ? s.audioKbps * 1000 : undefined,
     bitrate: s.rateBy === 'bitrate' && s.mbps ? Math.round(s.mbps * 1e6) : undefined,
-    maxBytes: s.rateBy === 'weight' && s.maxMb ? Math.round(s.maxMb * 1e6) : undefined,
+    maxBytes: format === 'gif' ? (s.gifMaxMb ? Math.round(s.gifMaxMb * 1e6) : undefined) : s.rateBy === 'weight' && s.maxMb ? Math.round(s.maxMb * 1e6) : undefined,
+    dither: s.gifDither, loop: s.gifLoop,
   };
 }
 

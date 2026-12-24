@@ -6,6 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { build } from 'esbuild';
+import sharp from 'sharp';
 import { expect, it } from 'vitest';
 import { newProject } from '@tramme/project';
 import { CHROME, launch } from '../../../packages/cli/src/browser.ts';
@@ -46,6 +47,13 @@ it.skipIf(!CHROME)('a 1080p film in 720p at the light quality: its size, its wei
             return { onDisk: r.blob instanceof File, width: v.displayWidth, height: v.displayHeight, bytes: r.blob.size, estimate: r.estimate, corrected: weight && weight.estimate, after: JSON.stringify(doc) };
           } finally { input.dispose(); }
         };
+        // a GIF under a weight (plan D5): made in the page here (no GIF thread on this test page), lighter by steps
+        globalThis.runGif = async (doc, maxBytes) => {
+          const r = await exportInBrowser(doc, location.href, 'gif', { compId: doc.root, registry: builtinRegistry(), watermark: false, scale: 1 / 6, fps: 10, maxBytes, dither: 'bayer' });
+          const b = new Uint8Array(await r.blob.arrayBuffer());
+          let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+          return { base64: btoa(s), warnings: r.warnings };
+        };
       ` },
       bundle: true, write: false, format: 'iife',
       loader: { '.svg': 'text', '.md': 'text', '.css': 'empty' },
@@ -71,6 +79,15 @@ it.skipIf(!CHROME)('a 1080p film in 720p at the light quality: its size, its wei
     expect(Math.abs(r.bytes - r.estimate) / r.estimate).toBeLessThan(0.25);
     expect(JSON.parse(r.after)).toEqual(before);
     expect(doc).toEqual(before);
+    const free = await launched.page.evaluate((d) => (globalThis as unknown as { runGif: (d: unknown, m?: number) => Promise<{ base64: string; warnings: string[] }> }).runGif(d), doc);
+    const freeBytes = Buffer.from(free.base64, 'base64');
+    const meta = await sharp(freeBytes, { pages: -1 }).metadata();
+    expect([meta.width, meta.pageHeight]).toEqual([320, 180]);
+    const max = Math.round(freeBytes.length * 0.6);
+    const light = await launched.page.evaluate((a) => (globalThis as unknown as { runGif: (d: unknown, m?: number) => Promise<{ base64: string; warnings: string[] }> }).runGif(a.d, a.m), { d: doc, m: max });
+    console.log(`GIF: ${freeBytes.length} bytes free, ${Buffer.from(light.base64, 'base64').length} under ${max}: ${light.warnings.join(' | ')}`);
+    expect(Buffer.from(light.base64, 'base64').length).toBeLessThanOrEqual(max);
+    expect(light.warnings.some((w) => /colours|couleurs/.test(w))).toBe(true);
   } finally {
     await browser?.close();
     server.close();

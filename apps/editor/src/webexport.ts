@@ -8,7 +8,6 @@ import { frameSpan } from './exportspan.ts';
 import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSource, StreamTarget, Input, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
 import { encodableAudio, encodableDeep, encodableVideo, encoderKnown, videoCodecsOf } from './encoders.ts';
 import { audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, videoBitrate, type ExportLevel } from '@tramme/core';
-import { applyPalette, GIFEncoder, quantize } from 'gifenc';
 import { LayerError, type TrammeDoc, type Registry } from '@tramme/core';
 import { fetchAssetReader, toLottie, toSvg } from '@tramme/interop';
 import { encodeWav, ExportAudioError, GpuLostError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type RenderProfileName } from '@tramme/render';
@@ -16,6 +15,7 @@ import { encodeWav, ExportAudioError, GpuLostError, i420p10, mixExportAudio, pro
 import { AVC_FROM_STREAM } from './avc.ts';
 import { deviceTarget, keepAwake } from './device.ts';
 import { exportSink, zipStream } from './export-sink.ts';
+import type { GifDither } from './gif/encoder.ts';
 import { platform, tauri } from './tauri.ts';
 import type { WebFormat } from './formats.ts';
 import { pluginHost } from './plugins/index.ts';
@@ -64,6 +64,10 @@ export interface WebExportOptions {
   audioBitrate?: number;
   /** seconds between key frames (2 by default) */
   keyInterval?: number;
+  /** GIF: the dithering (plan D5) */
+  dither?: GifDither;
+  /** GIF: times the film plays, 0 forever */
+  loop?: number;
   /** the file the person chose at the click (the system's dialog): written as the export goes (plan D4) */
   picked?: FileSystemFileHandle | null;
 }
@@ -267,23 +271,36 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
 
     if (format === 'gif') {
       // GIF delays are in hundredths of a second: at most 50 frames a second
-      const step = Math.ceil(fps / 50), delay = Math.round((1000 * step) / fps);
-      const gif = GIFEncoder();
-      const total = Math.ceil(frames / step);
-      for (let k = 0, i = 0; k < frames; k += step, i++) {
-        const f = f0 + k;
-        aborted(opts.signal);
-        const px = await readFrame(f);
-        const palette = quantize(px, 256, { format: 'rgba4444', oneBitAlpha: true });
-        const index = applyPalette(px, palette, 'rgba4444');
-        const transparentIndex = palette.findIndex((p) => p[3] === 0);
-        gif.writeFrame(index, W, H, { palette, delay, transparent: transparentIndex >= 0, transparentIndex: Math.max(0, transparentIndex) });
-        opts.onProgress?.(i + 1, total);
-        if (i % 4 === 3) await new Promise((res) => setTimeout(res));
+      const base = Math.ceil(fps / 50);
+      // made scene by scene in its own thread (plan D5); under a weight, lighter by steps (colours, frames, size), the frames drawn again
+      const { gifWriter } = await import('./gif/client.ts');
+      const { GIF_LIGHTER, shrinkFrame } = await import('./gif/encoder.ts');
+      const ladder = opts.maxBytes ? GIF_LIGHTER : GIF_LIGHTER.slice(0, 1);
+      let bytes: Uint8Array | null = null, used: (typeof GIF_LIGHTER)[number] = ladder[0];
+      for (const rung of ladder) {
+        used = rung;
+        const step = base * rung.step, delay = Math.round((1000 * step) / fps), total = Math.ceil(frames / step);
+        const w = Math.max(2, Math.round(W * rung.shrink)), h = Math.max(2, Math.round(H * rung.shrink));
+        const gif = await gifWriter({ width: w, height: h, delay, dither: opts.dither ?? 'none', loop: opts.loop ?? 0, colors: rung.colors });
+        let over = false;
+        try {
+          for (let k = 0, i = 0; k < frames; k += step, i++) {
+            aborted(opts.signal);
+            await gif.add(shrinkFrame(await readFrame(f0 + k), W, H, w, h));
+            opts.onProgress?.(i + 1, total, { bytes: gif.bytes, estimate: i > 4 ? Math.round((gif.bytes / (i + 1)) * total) : gif.bytes });
+            // past the weight already: the next step, without finishing this one
+            if (opts.maxBytes && rung !== ladder[ladder.length - 1] && gif.bytes > opts.maxBytes) { over = true; break; }
+          }
+        } catch (e) { gif.close(); throw e; }
+        if (over) { gif.close(); continue; }
+        bytes = await gif.finish();
+        if (!opts.maxBytes || bytes.length <= opts.maxBytes) break;
       }
-      gif.finish();
-      const warnings = step > 1 ? [t('export.fromFpsBroughtDown', { from: fps, to: Math.round(fps / step) })] : [];
-      return { blob: new Blob([gif.bytes() as BlobPart], { type: 'image/gif' }), ext: 'gif', warnings };
+      const warnings: string[] = [];
+      if (base > 1) warnings.push(t('export.fromFpsBroughtDown', { from: fps, to: Math.round(fps / base) }));
+      if (opts.maxBytes && used !== ladder[0]) warnings.push(t('export.gifLighter', { colors: used.colors, size: `${Math.round(W * used.shrink)}×${Math.round(H * used.shrink)}`, fps: +(fps / (base * used.step)).toFixed(1) }));
+      if (opts.maxBytes && bytes!.length > opts.maxBytes) warnings.push(t('export.gifStillHeavy', { mb: (bytes!.length / 1e6).toFixed(1), max: (opts.maxBytes / 1e6).toFixed(1) }));
+      return { blob: new Blob([bytes as BlobPart], { type: 'image/gif' }), ext: 'gif', warnings };
     }
 
     if (typeof VideoEncoder === 'undefined') throw new Error(t('export.webcodecsUnavailableInThis'));

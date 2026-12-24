@@ -16,13 +16,15 @@ import { NumberField, Seg, Select } from './controls.tsx';
 const LEVEL_TEXT = { light: m('export.level.light'), normal: m('export.level.normal'), high: m('export.level.high'), max: m('export.level.max') };
 const mb = (bytes: number) => t('topbar.nMb', { n: bytes >= 1e7 ? Math.round(bytes / 1e6) : (bytes / 1e6).toFixed(1) });
 
-export function ExportSettings({ c, format, projectId, target, seconds, sound, disabled, children }: {
-  c: Composition; format: WebFormat; projectId: string; target: { scale: number; fps: number } | null; seconds: number; sound: boolean; disabled: boolean; children?: ComponentChildren;
+export function ExportSettings({ c, format, projectId, target, seconds, sound, filmed, onFormat, disabled, children }: {
+  c: Composition; format: WebFormat; projectId: string; target: { scale: number; fps: number } | null; seconds: number; sound: boolean;
+  /** the film holds footage from a camera: a GIF is the wrong choice for it (plan D5) */
+  filmed?: boolean; onFormat?: (f: WebFormat) => void; disabled: boolean; children?: ComponentChildren;
 }) {
   const s = exportSettings.value;
   const set = (p: Partial<Settings>) => saveExportSettings(projectId, { ...exportSettings.peek(), ...p });
   const bitrated = format === 'mp4' || format === 'webm';
-  const o = exportOptionsOf(s, c, target), fps = o.fps ?? c.fps;
+  const o = exportOptionsOf(s, c, target, format), fps = o.fps ?? c.fps;
   const estimate = estimateOf(format, o, fps, seconds, sound);
   // the codecs this browser encodes in this container at this size
   const [codecs, setCodecs] = useState<typeof CODEC_CHOICES>([]);
@@ -43,6 +45,21 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, d
       {format !== 'wav' && format !== 'lottie' && format !== 'svg' && <div class="row"><span class="muted">{t('export.size')}</span>
         <Select value={s.size} options={SIZE_CHOICES.map((v) => [v, sizeLabel(v)] as [string, string])} onChange={(v) => set({ size: v })} title={t('export.size')} />
       </div>}
+      {format === 'gif' && <>
+        {(seconds > 15 || filmed) && <div class="export-trim"><span>{t('export.gifNotRight')}</span>{onFormat && <button class="btn sm" disabled={disabled} onClick={() => onFormat('mp4')}>{t('export.gifUseMp4')}</button>}</div>}
+        <div class="row"><span class="muted">{t('export.gifDither')}</span>
+          <Seg size="sm" value={s.gifDither ?? 'none'} options={[['none', t('export.gifDither.none')], ['bayer', t('export.gifDither.bayer')], ['diffusion', t('export.gifDither.diffusion')]]} onChange={(v) => set({ gifDither: v === 'none' ? undefined : v as Settings['gifDither'] })} ariaLabel={t('export.gifDither')} />
+        </div>
+        <div class="row"><span class="muted">{t('export.gifLoop')}</span>
+          <Select value={String(s.gifLoop ?? 0)} options={[['0', t('export.gifLoop.forever')], ['1', t('export.gifLoop.once')], ...[2, 3, 5].map((n) => [String(n), t('export.gifLoop.times', { n })] as [string, string])]} onChange={(v) => set({ gifLoop: Number(v) || undefined })} title={t('export.gifLoop')} />
+        </div>
+        <div class="row"><span class="muted">{t('export.gifMax')}</span>
+          <Select value={String(s.gifMaxMb ?? 'none')} options={[['none', t('export.gifMaxNone')], ...[2, 5, 8, 15, 25].map((n) => [String(n), t('topbar.nMb', { n })] as [string, string])]} onChange={(v) => set({ gifMaxMb: v === 'none' ? undefined : Number(v) })} title={t('export.gifMax')} />
+        </div>
+        <div class="row"><span class="muted">{t('common.frameRate')}</span>
+          <Select value={String(s.fps ?? 'own')} options={[['own', t('export.fps.own', { n: target?.fps ?? c.fps })], ...[10, 12, 15, 24, 25, 30].map((f) => [String(f), t('common.nFps', { n: f })] as [string, string])]} onChange={(v) => set({ fps: v === 'own' ? undefined : Number(v) })} title={t('common.frameRate')} />
+        </div>
+      </>}
       {estimate !== null && <div class="faint export-estimate">{t('export.estimate', { size: `${o.width}×${o.height}`, fps, weight: mb(estimate), length: fmtSeconds(seconds) })}</div>}
       {bitrated && (
         <details class="export-advanced">
