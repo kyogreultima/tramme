@@ -22,9 +22,11 @@ export interface ExportSink {
 const DIR = 'tramme-exports';
 /** a file left by an export started more than this long ago is no longer read or written (another tab's export is younger) */
 const STALE_MS = 6 * 3600_000;
+/** an export that can be taken up again (export-resume.ts) is kept this long */
+const RESUMABLE_MS = 7 * 24 * 3600_000;
 
 /** the folder of the browser's private storage the exports are written to, or null where there is none (or it cannot be written from here) */
-async function privateFolder(): Promise<FileSystemDirectoryHandle | null> {
+export async function privateFolder(): Promise<FileSystemDirectoryHandle | null> {
   try {
     if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory) return null;
     if (typeof FileSystemFileHandle === 'undefined' || !('createWritable' in FileSystemFileHandle.prototype)) return null;
@@ -38,7 +40,12 @@ export async function clearExportLeftovers(now = Date.now(), all = false): Promi
   if (!dir) return 0;
   let removed = 0;
   for await (const [name, handle] of (dir as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) {
-    if (handle.kind !== 'file') continue;
+    // the segments of an export that can be taken up again (job-<started>-…): kept a week
+    if (handle.kind !== 'file') {
+      const started = Number(name.split('-')[1]);
+      if (name.startsWith('job-') && (all || !Number.isFinite(started) || now - started > RESUMABLE_MS)) await dir.removeEntry(name, { recursive: true }).then(() => { removed++; }, () => {});
+      continue;
+    }
     const at = Number(name.split('-')[0]);
     if (!all && Number.isFinite(at) && now - at < STALE_MS) continue;
     await dir.removeEntry(name).then(() => { removed++; }, () => {});

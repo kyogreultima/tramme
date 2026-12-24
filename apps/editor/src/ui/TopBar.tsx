@@ -19,9 +19,12 @@ import { galleryNeeds } from '../gallery.ts';
 import { account } from '../accounts.ts';
 import { hdrCapability } from '../hdr.ts';
 import { ExportQueueList } from './ExportQueueList.tsx';
-import { exportQueue } from '../export-queue.ts';
-import { exportProject, requireExportProject, sameExportProject, waitExportProject, type ExportProject } from '../export-project.ts';
-import { exportRangeOf, frameSpan } from '../exportspan.ts';
+import { exportQueue, panelJob, panelOpen, queueProgress, queueVersion, restoreUnfinished, type Exported, type QueuedExport } from '../export-queue.ts';
+import type { QueuedJob } from '../exports.ts';
+import { stageText, type ExportDetails } from '../export-progress.ts';
+import { allowNotifications } from '../notify.ts';
+import { exportProject, requireExportProject, sameExportProject, type ExportProject } from '../export-project.ts';
+import { exportRangeOf } from '../exportspan.ts';
 import { VIDEO, WEB_FORMATS, type WebFormat } from '../formats.ts';
 import { Icon } from './icons.tsx';
 import { Brand } from './Logo.tsx';
@@ -44,7 +47,7 @@ const FORMATS: [string, string, number, number][] = [
   ['4k', '16:9 · 3840×2160', 3840, 2160],
 ];
 
-interface Done { blob: Blob; name: string; seconds: number; warnings: string[]; project: ExportProject; saved?: string; savedAs?: string; check?: import('../verify-export.ts').ExportCheck }
+interface Done { blob: Blob; name: string; seconds: number; warnings: string[]; project: ExportProject; jobId: string; saved?: string; savedAs?: string; check?: import('../verify-export.ts').ExportCheck }
 
 /** a film just exported, on its way to the gallery (accounts in the cloud only): its dialog outlives the export popover */
 const galleryVideo = signal<Blob | null>(null);
@@ -147,12 +150,11 @@ function VersionsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
     </Popover>
   );
 }
-type ExpState = { done: number; total: number; preparing?: boolean; verifying?: boolean; weight?: import('../webexport.ts').ExportWeight } | Done | { error: string; layer?: import('../webexport.ts').FailedLayer };
+type FailedLayer = import('../webexport.ts').FailedLayer;
+type ExpState = { waiting: true; ahead: number } | { done: number; total: number; paused?: boolean; details?: ExportDetails } | Done | { error: string; layer?: FailedLayer; skip?: FailedLayer[] };
 
-// the export lives outside the popover: closing it (a click beside, the button
-// again) neither stops the export nor loses the finished file — opening the
-// popover again shows the progress or the result as it stands
-const expState = signal<ExpState | null>(null);
+// the export is the queue's (export-queue.ts, plan D11): closing the popover neither stops
+// it nor loses the finished file — opening the popover again shows it as it stands
 /** the formats whose file is written as it is made (plan D4) */
 const STREAMED = new Set<WebFormat>(['mp4', 'webm', 'png']);
 const expFormat = signal<WebFormat>('mp4');
@@ -161,17 +163,27 @@ const expSamples = signal('doc');
 const expRange = signal(true);
 /** 10 bits a channel (MP4, WebM), when this browser encodes it */
 const expDeep = signal(false);
-const expBatch = signal<{ i: number; n: number; name: string } | null>(null);
-const expAbort: { current: AbortController | null } = { current: null };
-/** the layers the last export stopped on, for an export made without them */
-const lastSkip: { current: import('../webexport.ts').FailedLayer[] } = { current: [] };
-const expStop = { current: false };
-const running = () => (expState.value !== null && 'total' in expState.value) || expBatch.value !== null;
+/** the copies kept in the project's renders/ folder, by export */
+const keptPaths = signal<Record<string, string>>({});
+const panelExport = () => { void queueVersion.value; const id = panelJob.value; return id ? exportQueue.find(id) as (QueuedJob<Exported> & QueuedExport) | undefined : undefined; };
+/** what the panel shows of the export it follows, in this project */
+function panelState(): ExpState | null {
+  const job = panelExport();
+  if (!job || job.where?.id !== S.project.value.id) return null;
+  if (job.status === 'waiting') return { waiting: true, ahead: exportQueue.jobs.filter((j) => j.status === 'running' || j.status === 'waiting').findIndex((j) => j.id === job.id) };
+  if (job.status === 'running') { const d = job.details as ExportDetails | undefined; return { done: d?.done ?? 0, total: d?.total ?? 0, paused: job.paused, details: d }; }
+  if (job.status === 'done' && job.result) return { ...job.result, project: job.where, jobId: job.id, saved: keptPaths.value[job.id] };
+  if (job.status === 'error') return { error: job.error ?? '', layer: (job.failure as { layer?: FailedLayer } | undefined)?.layer, skip: job.skip };
+  return null;
+}
+const running = () => { const j = panelExport(); return !!j && (j.status === 'waiting' || j.status === 'running'); };
 
 function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
   const c = comp.value;
-  const format = expFormat.value, samples = expSamples.value, state = expState.value, batch = expBatch.value;
-  const setFormat = (id: WebFormat) => { expFormat.value = id; expState.value = null; };
+  const format = expFormat.value, samples = expSamples.value, state = panelState();
+  // another format: the panel lets go of a finished export (it stays in the list)
+  const setFormat = (id: WebFormat) => { expFormat.value = id; if (!running()) panelJob.value = null; };
+  useEffect(() => { panelOpen.value = true; return () => { panelOpen.value = false; }; }, []);
   // the place's size and rate, for the composition it was chosen on
   const target = expTarget.value?.compId === S.compId.value ? expTarget.value : null;
   // the quality, size and rate chosen for this project (plan D3), over the destination's
@@ -201,11 +213,21 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   // time left empty after the last layer: the composition can be brought back to its content before the export
   const end = snap(contentEnd(c), c.fps), empty = format !== 'svg' && end > 0 && end < c.duration - 0.5 / c.fps;
   const trim = () => commit(t('topbar.trimToContent'), [{ op: 'replace', path: pointer('compositions', S.compId.peek(), 'duration'), value: end }]);
-  // `skip`: layers left out of this export only (one that stopped the last one), the document left as it is
-  const run = async (skip: import('../webexport.ts').FailedLayer[] = [], software = false) => {
-    const t0 = performance.now(), at = S.time.peek();
-    const project = exportProject(), base = new URL(project.docUrl, location.href).href;
-    const compId = S.compId.peek(), registry = S.registry.peek(), format = expFormat.value;
+  // the film as it is now, as an export of the queue; `skip`: layers left out of it only (one that stopped the last one), the document left as it is
+  const jobOf = (extra: Partial<QueuedExport> = {}, skip: FailedLayer[] = []): QueuedExport => {
+    const compId = S.compId.peek(), format = expFormat.value;
+    return {
+      id: `${Date.now()}-${exportQueue.jobs.length}`, label: t('topbar.queuedName', { name: S.project.peek().name, format }), format,
+      doc: S.doc.peek(), skip,
+      base: new URL(S.docUrl.peek(), location.href).href, compId, registry: S.registry.peek(), project: S.project.peek().name, projectId: S.project.peek().id, where: exportProject(),
+      samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value), depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, t: S.time.peek(), ...encode, encode,
+      ...extra,
+    };
+  };
+  const run = async (skip: FailedLayer[] = [], software = false) => {
+    const format = expFormat.value;
+    // the end is told by the system when the editor is in the background: asked now, at the click
+    void allowNotifications();
     // a film or a picture sequence: where to put it asked now, at the click, and written there as it is made (plan D4)
     let picked: FileSystemFileHandle | null = null;
     if (STREAMED.has(format) && canPickSaveFile()) {
@@ -213,80 +235,45 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
       try { picked = await pickSaveFile(`${safeName(S.project.peek().name)}.${ext}`, format === 'png' ? 'application/zip' : `video/${format}`); }
       catch (e) { if ((e as Error).name === 'AbortError') return; }
     }
+    // the layers left out: on a copy of the document, the document left as it is
     const { withoutLayer } = await import('../webexport.ts');
-    const doc = skip.reduce((d, l) => withoutLayer(d, l, compId), S.doc.peek());
-    expAbort.current = new AbortController();
-    expState.value = { done: 0, total: VIDEO.has(expFormat.value) ? frameSpan(fps, c.duration, range).f1 - frameSpan(fps, c.duration, range).f0 : 1 };
-    try {
-      const { exportInBrowser } = await import('../webexport.ts');
-      requireExportProject(project);
-      const r = await waitExportProject(project, exportInBrowser(doc, base, format, {
-          projectId: project.id,
-        compId, registry, t: at, signal: expAbort.current.signal,
-        samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value),
-        depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, ...encode, picked, software,
-        onPreparing: () => { if (sameExportProject(project) && expState.value && 'total' in expState.value) expState.value = { ...expState.value, preparing: true }; },
-        onVerifying: () => { if (sameExportProject(project) && expState.value && 'total' in expState.value) expState.value = { ...expState.value, verifying: true }; },
-        onProgress: (done, total, weight) => { if (sameExportProject(project) && (done % 3 === 0 || done === total)) expState.value = { done, total, weight }; },
-      }));
-      const stem = safeName(S.project.peek().name);
-      const name = format === 'svg' ? `${stem}_${at.toFixed(2)}.svg` : `${stem}.${r.ext}`;
-      expState.value = { blob: r.blob, name: r.savedAs ?? name, seconds: (performance.now() - t0) / 1000, warnings: r.warnings, project, ...(r.savedAs ? { savedAs: r.savedAs } : {}), ...(r.check ? { check: r.check } : {}) };
-    } catch (e) {
-      const failed = (e as { layer?: import('../webexport.ts').FailedLayer }).layer;
-      expState.value = (e as Error).name === 'AbortError' ? null : { error: (e as Error).message, ...(failed ? { layer: failed } : {}) };
-      lastSkip.current = failed ? [...skip, failed] : [];
-    } finally { expAbort.current = null; }
+    const doc = skip.reduce((d, l) => withoutLayer(d, l, S.compId.peek()), S.doc.peek());
+    const job = jobOf({ picked, software, doc }, skip);
+    exportQueue.add(job);
+    panelJob.value = job.id;
   };
-  // all the shorts, one after another for the memory's sake, each named after its title
-  const exportAll = async () => {
-    const project = exportProject(), doc = S.doc.peek(), base = new URL(project.docUrl, location.href).href;
-    const registry = S.registry.peek(), format = expFormat.value;
-    const exportShorts = shortsOf(doc);
-    expStop.current = false;
-    expAbort.current = new AbortController();
-    try {
-      const { exportInBrowser } = await import('../webexport.ts');
-      requireExportProject(project);
-      for (let i = 0; i < exportShorts.length; i++) {
-        requireExportProject(project);
-        if (expStop.current) break;
-        const { id: cid, name } = exportShorts[i];
-        expBatch.value = { i: i + 1, n: exportShorts.length, name };
-        expState.value = null;
-        const r = await waitExportProject(project, exportInBrowser(doc, base, format, {
-          projectId: project.id,
-          compId: cid, registry, signal: expAbort.current.signal,
-          samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value), ...encode, scale: exportOptionsOf(exportSettings.peek(), doc.compositions[cid]).scale,
-        }));
-        const file = `${safeName(name)}.${r.ext}`;
-        await saveBlob(r.blob, file);
-        requireExportProject(project);
-        try { await upload(await takenPaths(), `renders/${name.replace(/\.png\.zip$/, '.zip')}`, r.blob); } catch { /* the file is on disk anyway */ }
-      }
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') expState.value = { error: (e as Error).message };
-    } finally { expBatch.value = null; expAbort.current = null; }
+  // all the shorts, each an export of the queue named after its title, saved and kept in renders/ once made
+  const exportAll = () => {
+    const doc = S.doc.peek(), project = exportProject();
+    void allowNotifications();
+    const all = shortsOf(doc);
+    all.forEach(({ id: cid, name }, i) => {
+      exportQueue.add(jobOf({
+        id: `${Date.now()}-${cid}`, label: t('topbar.shortOfN', { name, i: i + 1, n: all.length }), compId: cid, scale: exportOptionsOf(exportSettings.peek(), doc.compositions[cid]).scale,
+        after: async (r) => {
+          const ext = r.ext === 'png.zip' ? 'zip' : r.ext;
+          await saveBlob(r.blob, `${safeName(name)}.${r.ext}`);
+          if (!sameExportProject(project)) return;
+          try { await upload(await takenPaths(), `renders/${safeName(name)}.${ext}`, r.blob); } catch { /* the file is on disk anyway */ }
+        },
+      }));
+    });
   };
   // the film as it is now, put in line: the editor goes on while it renders
-  const enqueue = () => exportQueue.add({
-    id: `${Date.now()}-${exportQueue.jobs.length}`, label: t('topbar.queuedName', { name: S.project.peek().name, format }), format,
-    doc: S.doc.peek(), base: new URL(S.docUrl.peek(), location.href).href, compId: S.compId.peek(), registry: S.registry.peek(), project: S.project.peek().name, projectId: S.project.peek().id,
-    samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value), depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, t: S.time.peek(), ...encode, encode,
-  });
+  const enqueue = () => { void allowNotifications(); exportQueue.add(jobOf()); };
   // a copy in the project's renders/ folder (kept out of .tramme archives)
   const keep = async (done: Done) => {
     try {
       requireExportProject(done.project);
       const path = await upload(await takenPaths(), `renders/${done.name.replace(/\.png\.zip$/, '.zip').replace(/\.lottie\.json$/, '.json')}`, done.blob);
       requireExportProject(done.project);
-      expState.value = { ...done, saved: path };
+      keptPaths.value = { ...keptPaths.value, [done.jobId]: path };
     } catch (e) { toast(t('topbar.couldNotSaveTo', { error: (e as Error).message }), 'error'); }
   };
   // what publishing in the gallery still asks for, said before the export rather than after
   const gallery = galleryNeeds(account.value.status, format, state && 'blob' in state ? state.name : null);
   return (
-    <Popover anchor={anchor} onClose={running() ? () => {} : onClose} class="export-pop" align="right">
+    <Popover anchor={anchor} onClose={onClose} class="export-pop" align="right">
       <div style={{ fontWeight: 600 }}>{t('common.export')}</div>
       <div class="export-options">
       <PublishPanel c={c} compId={S.compId.value} disabled={running()} onFormat={setFormat} />
@@ -309,23 +296,21 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
       {marked && video && <label class="row export-range"><span class="muted">{t('topbar.onlyMarked', { from: fmtSeconds(marked[0]), to: fmtSeconds(marked[1]) })}</span><Toggle on={expRange.value} onChange={(v) => { expRange.value = v; }} /></label>}
       {empty && <div class="export-trim"><span>{t('topbar.contentEndsAt', { end: fmtSeconds(end), duration: fmtSeconds(c.duration) })}</span><button class="btn sm" disabled={running()} onClick={trim}>{t('topbar.trimToContent')}</button></div>}
       {shorts.length > 1 && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {batch
-          ? <>
-            <div class="progress"><i style={{ width: `${(100 * (batch.i - 1)) / batch.n}%` }} /></div>
-            <div class="faint mono" style={{ fontSize: 11 }}>{t('topbar.shortOfN', { name: batch.name, i: batch.i, n: batch.n })}</div>
-            <button class="btn" onClick={() => { expStop.current = true; expAbort.current?.abort(); }}><Icon name="stop" />{t('topbar.cancelExport')}</button>
-          </>
-          : <button class="btn" disabled={running()} onClick={exportAll}><Icon name="film" />{t('topbar.exportAllShorts', { n: shorts.length })}</button>}
+        <button class="btn" onClick={exportAll}><Icon name="film" />{t('topbar.exportAllShorts', { n: shorts.length })}</button>
       </div>}
       {video && <div class="row"><span class="muted">{t('topbar.blur')}</span>
         <Select value={samples} options={[['doc', t('topbar.documentSetting')], ['1', t('topbar.noBlurFast')], ['8', t('topbar.nSubFrames', { n: 8 })], ['16', t('topbar.nSubFrames', { n: 16 })]]} onChange={(v) => { expSamples.value = v; }} />
       </div>}
       {deepable && !hdrCapability() && <div class="faint" style={{ fontSize: 11 }}>{t('topbar.hdrUnavailable')}</div>}
-      {state && 'total' in state && video && <>
-        <div class="progress"><i style={{ width: `${(100 * state.done) / Math.max(1, state.total)}%` }} /></div>
-        <div class="faint mono" style={{ fontSize: 11 }}>{state.verifying ? t('export.verifying') : state.preparing && state.done === 0 ? t('export.preparingEncoder') : t('common.frameDoneTotal', { done: state.done, total: state.total })}</div>
-        {state.weight && <div class="faint mono" style={{ fontSize: 11 }}>{t('export.weightSoFar', { written: (state.weight.bytes / 1e6).toFixed(1), expected: (state.weight.estimate / 1e6).toFixed(1) })}</div>}
-      </>}
+      {state && 'waiting' in state && <div class="faint" style={{ fontSize: 11 }}>{t('export.waitingInQueue', { n: state.ahead })}</div>}
+      {state && 'total' in state && <div class="export-running">
+        {state.details?.preview && <img class="export-preview" src={state.details.preview} alt="" />}
+        <div class="export-running-text">
+          <div class="progress"><i style={{ width: `${(100 * state.done) / Math.max(1, state.total)}%` }} /></div>
+          <div class="faint mono" style={{ fontSize: 11 }}>{state.details ? stageText(state.details) : t('export.preparingEncoder')}</div>
+          {state.details?.weight && <div class="faint mono" style={{ fontSize: 11 }}>{t('export.weightSoFar', { written: (state.details.weight.bytes / 1e6).toFixed(1), expected: (state.details.weight.estimate / 1e6).toFixed(1) })}</div>}
+        </div>
+      </div>}
       {state && 'blob' in state && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ color: 'var(--ok)' }}>{t('topbar.doneInSS', { s: state.seconds.toFixed(1) })}</div>
         <div class="mono faint" style={{ fontSize: 11, userSelect: 'text', wordBreak: 'break-all' }}>{state.name} · {t('topbar.nMb', { n: (state.blob.size / 1e6).toFixed(2) })}</div>
@@ -348,13 +333,16 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
         </div>
       </div>}
       {state && 'error' in state && <div class="prop-note err">{state.error}</div>}
-      {state && 'error' in state && state.layer && <button class="btn" disabled={running()} onClick={() => run(lastSkip.current)}>{t('export.withoutLayer')}</button>}
+      {state && 'error' in state && state.layer && <button class="btn" disabled={running()} onClick={() => run([...(state.skip ?? []), state.layer!])}>{t('export.withoutLayer')}</button>}
       {gallery && gallery !== 'ready' && <div class="faint export-gallery">{t(GALLERY_NEEDS[gallery])}</div>}
       {serverRender.value && <CloudRender disabled={running()} />}
       <ExportQueueList />
       </div>
       {running()
-        ? <button class="btn" onClick={() => expAbort.current?.abort()}><Icon name="stop" />{t('topbar.cancelExport')}</button>
+        ? <div class="export-go">
+            {state && 'total' in state && <button class="btn outline" onClick={() => (state.paused ? exportQueue.resume(panelJob.peek()!) : exportQueue.pause(panelJob.peek()!))}><Icon name={state.paused ? 'play' : 'pause'} />{state.paused ? t('export.resume') : t('export.pause')}</button>}
+            <button class="btn" onClick={() => exportQueue.cancel(panelJob.peek()!)}><Icon name="stop" />{t('topbar.cancelExport')}</button>
+          </div>
         : <div class="export-go">
             <button class="btn outline" title={t('topbar.addToQueue')} onClick={enqueue}><Icon name="plus" />{t('topbar.addToQueue')}</button>
             <button class="btn primary" onClick={() => run()}><Icon name="download" />{t('common.export')}</button>
@@ -415,7 +403,13 @@ export function TopBar() {
   const doc = S.doc.value, c = comp.value, save = S.save.value, project = S.project.value;
   const [exp, setExp] = useState<HTMLElement | null>(null);
   const [ver, setVer] = useState<HTMLElement | null>(null);
-  const doneWaiting = expState.value !== null && 'blob' in expState.value && !expState.value.saved;
+  const panel = panelState(), doneWaiting = panel !== null && 'blob' in panel && !panel.saved, progressing = queueProgress();
+  // the exports an earlier page of this project left unfinished, back in the list to be taken up again (plan D11)
+  useEffect(() => {
+    let live = true;
+    restoreUnfinished(project.id).then((n) => { if (live && n) toast(t('export.interruptedFound'), 'info', 12_000); }, () => {});
+    return () => { live = false; };
+  }, [project.id]);
   const cp = pointer('compositions', S.compId.value);
   const fmt = FORMATS.find((f) => f[2] === c.width && f[3] === c.height)?.[0] ?? 'custom';
   const setFormat = (id: string) => {
@@ -460,12 +454,10 @@ export function TopBar() {
       </div>
       <HelpButton page="editor" />
       <button class="icon-btn" data-tour="settings" title={t('common.settingsCtrl')} onClick={() => { settingsOpen.value = true; }}><Icon name="gear" /></button>
-      {/* the popover never closes on this button while an export runs: the progress stays visible;
-          a finished file waits in the popover for its next open (kept outside of it, in the signals) */}
-      <button class="btn primary" data-tour="export" title={doneWaiting ? t('topbar.exportReady') : undefined} onClick={(e) => {
-        if (running()) { setExp((prev) => prev ?? (e.currentTarget as HTMLElement)); return; }
-        setExp(exp ? null : (e.currentTarget as HTMLElement));
-      }}><Icon name="download" />{doneWaiting && <i class="export-dot" />}<span class="label">{t('common.export')}</span></button>
+      {/* an export goes on with the popover closed (plan D11): the button says how far, and a finished file waits for the next open */}
+      <button class="btn primary" data-tour="export" title={doneWaiting ? t('topbar.exportReady') : undefined} onClick={(e) => setExp(exp ? null : (e.currentTarget as HTMLElement))}>
+        <Icon name="download" />{doneWaiting && <i class="export-dot" />}<span class="label">{progressing !== null && !exp ? `${Math.floor(progressing * 100)} %` : t('common.export')}</span>
+      </button>
       {/* narrow screens: what no longer fits in the bar moves here */}
       <button class="icon-btn more-btn" title={t('topbar.moreOptions')} aria-label={t('topbar.moreOptions')} onClick={(e) => moreMenu(e as unknown as MouseEvent, choice, setVer)}><Icon name="more" /></button>
       <AccountMenu inProject />

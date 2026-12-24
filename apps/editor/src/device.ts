@@ -134,12 +134,25 @@ let leaving: (() => void) | null = null;
 /** the exports running now (two can overlap) */
 let running = 0;
 
+// on a computer, the browser's own screen lock (Wake Lock), asked again when the page comes back (it is let go when hidden)
+let wakeLock: { release(): Promise<void> } | null = null;
+let desktopRuns = 0;
+const askWakeLock = async () => {
+  try { if (desktopRuns > 0 && !wakeLock && !document.hidden) wakeLock = await (navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void>; addEventListener(t: 'release', f: () => void): void }> } }).wakeLock?.request('screen').then((l) => { l.addEventListener('release', () => { wakeLock = null; }); return l; }) ?? null; }
+  catch { /* refused (battery saver, no permission): the export goes on all the same */ }
+};
+function keepComputerAwake(on: boolean) {
+  desktopRuns = Math.max(0, desktopRuns + (on ? 1 : -1));
+  if (on && desktopRuns === 1) { document.addEventListener('visibilitychange', askWakeLock); void askWakeLock(); }
+  if (!on && desktopRuns === 0) { document.removeEventListener('visibilitychange', askWakeLock); void wakeLock?.release().catch(() => {}); wakeLock = null; }
+}
+
 /**
- * The screen stays on while an export runs, and leaving the app during it says that it stops:
- * the system is told when the page is hidden. Off Android it does nothing.
+ * The screen stays on while an export runs (plan D11), and on a phone leaving the app during it
+ * says that it stops: the system is told when the page is hidden.
  */
 export function keepAwake(on: boolean): void {
-  if (platform !== 'android') return;
+  if (platform !== 'android') { if (typeof document !== 'undefined' && typeof navigator !== 'undefined') keepComputerAwake(on); return; }
   running = Math.max(0, running + (on ? 1 : -1));
   const awake = running > 0;
   // told to the phone when the first export starts and when the last one ends

@@ -32,6 +32,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - More publishing destinations (YouTube 1440p and 4K, Shorts, TikTok, Instagram Reels, Story and 4:5 post, Facebook, LinkedIn, X, WhatsApp, Discord, e-mail, website loops and a transparent banner), several at once with Ctrl or Cmd, and destinations of your own
 - Animated pictures in the export: animated WebP, animated AVIF (with transparency), APNG and sprite sheets (PNG and JSON). HEVC with transparency for Safari comes from `tramme render --format mov --alpha hevc` on a Mac.
 - Every film exported in the browser is read back and compared with the render (frames, length, size, sound, pictures); a difference is shown, the file kept, and the export can be made again in software.
+- Exports run in the queue with the panel closed: time left, a small picture of the frame under way, the percentage in the tab title, a notification at the end, pause and resume, and an export interrupted by a closed page is taken up again at its last segment.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -104,6 +105,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The first export of a session no longer waits silently for the video encoder to start: the export panel asks for it as soon as it opens, the answer is kept for the session, and the progress says the encoder is being prepared when it is not ready yet
 - Long exports no longer have to fit in memory: the film is written as it is made, to the place you choose when your browser asks where to save, or to the browser's private storage otherwise, with a clear message when there is not enough room; PNG sequences are written as a streamed ZIP
 - Exports put in the queue now keep every choice of the export panel (quality, size, weight, sound, GIF and image settings)
+- The weight an H.264 export expects is corrected by the bytes actually written again.
 
 ## [0.39.1] - 2026-12-07
 

@@ -82,4 +82,78 @@ describe('the export queue', () => {
     q.clearFinished();
     expect(q.jobs).toEqual([]);
   });
+
+  it('pauses the running export and takes it up again (plan D11)', async () => {
+    const steps: string[] = [];
+    const q = new ExportQueue(async (j, _s, progress, control) => {
+      for (let k = 1; k <= 4; k++) {
+        const held = control.paused();
+        if (held) { steps.push('held'); await held; steps.push('back'); }
+        progress(k, 4);
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      return { name: `${j.id}.mp4` } as never;
+    });
+    q.add(job('a'));
+    await new Promise((r) => setTimeout(r, 7));
+    q.pause('a');
+    expect(q.find('a')?.paused).toBe(true);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(q.find('a')?.status).toBe('running');
+    q.resume('a');
+    await q.idle();
+    expect(steps).toEqual(['held', 'back']);
+    expect(q.find('a')).toMatchObject({ status: 'done', paused: false });
+  });
+
+  it('stops a paused export when asked', async () => {
+    const q = new ExportQueue(async (j, signal, _p, control) => {
+      await new Promise((r) => setTimeout(r, 5));
+      await control.paused();
+      if (signal.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
+      return { name: `${j.id}.mp4` } as never;
+    });
+    q.add(job('a'));
+    q.pause('a');
+    await new Promise((r) => setTimeout(r, 10));
+    q.cancel('a');
+    await q.idle();
+    expect(q.find('a')?.status).toBe('cancelled');
+  });
+
+  it('puts the waiting ones in another order, and asks a failed one again with the same choices', async () => {
+    const ran: string[] = [];
+    let fail = true;
+    const q = new ExportQueue(async (j) => {
+      ran.push(j.id);
+      if (j.id.startsWith('a') && fail) { fail = false; throw new Error('the encoder stalled'); }
+      await new Promise((r) => setTimeout(r, 2));
+      return { name: `${j.id}.mp4` } as never;
+    });
+    q.add({ ...job('a'), quality: 'high' }); q.add(job('b')); q.add(job('c')); q.add(job('d'));
+    q.move('d', -1);
+    expect(q.jobs.filter((j) => j.status === 'waiting').map((j) => j.id)).toEqual(['b', 'd', 'c']);
+    await q.idle();
+    expect(ran).toEqual(['a', 'b', 'd', 'c']);
+    const again = q.retry('a')!;
+    expect(q.retry('b')).toBeNull();
+    await q.idle();
+    expect(q.find(again)).toMatchObject({ status: 'done', quality: 'high', label: 'a' });
+  });
+
+  it('keeps the progress where it was when a step counts nothing, and tells the end and what leaves', async () => {
+    const ended: string[] = [], cleared: string[][] = [];
+    const q = new ExportQueue(async (j, _s, progress) => { progress(3, 4); progress(0, 0); return { name: `${j.id}.mp4` } as never; });
+    const seen: number[] = [];
+    q.onChange = () => { const r = q.jobs.find((j) => j.status === 'running'); if (r) seen.push(r.progress ?? 0); };
+    q.onEnd = (j) => ended.push(`${j.id} ${j.status}`);
+    q.onClear = (jobs) => cleared.push(jobs.map((j) => j.id));
+    q.add(job('a'));
+    q.restore({ ...job('k'), status: 'error', error: 'the page closed' });
+    await q.idle();
+    expect(seen.at(-1)).toBe(0.75);
+    expect(ended).toEqual(['a done']);
+    q.clearFinished();
+    expect(cleared).toEqual([['a', 'k']]);
+  });
 });

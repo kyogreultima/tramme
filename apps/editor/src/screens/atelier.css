@@ -425,6 +425,10 @@
 .export-queue-head { display: flex; align-items: center; justify-content: space-between; color: var(--text-3); }
 .export-job { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--text-2); }
 .export-job .why { flex-basis: 100%; font-size: 11px; color: var(--danger); overflow-wrap: anywhere; user-select: text; }
+.export-job .why.faint { color: var(--text-3); }
+.export-running { display: flex; align-items: center; gap: 10px; }
+.export-running-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.export-preview { width: 80px; border-radius: 4px; border: 1px solid var(--line-soft); flex: none; }
 .export-job .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .export-job .progress { width: 80px; }
 .export-job .err { color: var(--danger); }

@@ -5,7 +5,7 @@
 // SVG come from @tramme/interop.
 
 import { frameSpan } from './exportspan.ts';
-import { AudioBufferSource, BufferTarget, CanvasSource, Mp3OutputFormat, StreamTarget, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSource, BufferSource as MemorySource, BufferTarget, CanvasSource, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp3OutputFormat, StreamTarget, Mp4OutputFormat, type EncodedPacket, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
 import { encodableAudio, encodableDeep, encodableVideo, encoderKnown, videoCodecsOf } from './encoders.ts';
 import { SOUND_ROLES, audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, videoBitrate, type ExportLevel } from '@tramme/core';
 import { LayerError, type TrammeDoc, type Registry } from '@tramme/core';
@@ -24,6 +24,7 @@ import { prefs } from './settings.ts';
 import { sandboxedDoc } from './installed.ts';
 import { t } from './i18n/index.ts';
 import { sampledFrames, thumbOf, verifyExport, type ExportCheck, type ExportThumb } from './verify-export.ts';
+import { openSegments, type SegmentStore } from './export-resume.ts';
 import { watermarkStamp } from './watermark-draw.ts';
 import { withSceneCapture } from './webscene-snapshot.ts';
 import { editorRenderer } from './render-options.ts';
@@ -57,6 +58,16 @@ export interface WebExportOptions {
   onVerifying?: () => void;
   /** encode in software from the start (an export made again after a check found a difference) */
   software?: boolean;
+  /** a promise while the export is paused, none otherwise (plan D11): a film ends its segment, the others wait */
+  paused?: () => Promise<void> | null;
+  /** a film's pause took hold (true) or ended (false) */
+  onPaused?: (on: boolean) => void;
+  /** the frames are done, the file is being written */
+  onWriting?: () => void;
+  /** each frame drawn (k from 0): the canvas that drew it, or its straight RGBA */
+  onFrame?: (k: number, picture: HTMLCanvasElement | { rgba: Uint8Array; width: number; height: number }) => void;
+  /** an export taken up where it stopped (plan D11): its id, and what to keep with its segments */
+  resume?: { id: string; job?: unknown };
   /** MP4 and WebM: the quality, a bitrate (plan D3); the highest by default, as before */
   level?: ExportLevel;
   /** the video's bits a second, over the quality's */
@@ -275,6 +286,57 @@ function encoderStep<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
+/** seconds of film in a segment (plan D11): what a crash may cost, what a pause waits for at most */
+const SEGMENT_SECONDS = 10;
+
+/**
+ * The segments of a film joined into its file, their packets copied as they are (no encoding again),
+ * the sound encoded with them; each segment dropped once copied. The file goes where a film goes
+ * (plan D4): the phone's exports folder, the file chosen at the click, the private storage, or memory.
+ */
+async function joinSegments(store: SegmentStore, a: { container: 'mp4' | 'webm'; fps: number; frames: number; estimate: number; picked?: FileSystemFileHandle | null; sound: AudioBuffer | null; audioCodec: 'aac' | 'opus'; audioBps: number; signal?: AbortSignal; onSaved: (name: string | undefined) => void }): Promise<Blob> {
+  const webm = a.container === 'webm';
+  // on a phone the film goes to a file as it is written: the MP4 is patched in place, so no fast start
+  const device = platform === 'android' ? await deviceTarget(`export-${Date.now().toString(36)}.${a.container}`) : null;
+  // the segments are dropped as they are copied: the room the film needs is what they do not hold already
+  const sink = device ? null : await exportSink(`film.${a.container}`, { picked: a.picked, estimate: Math.max(0, a.estimate - (store.lasting ? store.bytes() : 0)) });
+  const target = device?.target ?? (sink ? new StreamTarget(sink.writable, { chunked: true, chunkSize: STREAM_CHUNK }) : new BufferTarget());
+  const output = new Output({ format: webm ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: device || sink ? false : 'in-memory' }), target });
+  let video: EncodedVideoPacketSource | null = null, audio: AudioBufferSource | null = null;
+  try {
+    for (let i = 0; i < store.state.segments.length; i++) {
+      aborted(a.signal);
+      const input = new Input({ source: new MemorySource(await store.get(i)), formats: ALL_FORMATS });
+      try {
+        const track = await input.getPrimaryVideoTrack();
+        if (!track?.codec) throw new Error(t('export.segmentUnreadable', { n: i + 1 }));
+        if (!video) {
+          video = new EncodedVideoPacketSource(track.codec);
+          output.addVideoTrack(video, { frameRate: a.fps });
+          if (a.sound) { audio = new AudioBufferSource({ codec: a.audioCodec, quality: new Quality({ bitrate: a.audioBps }) }); output.addAudioTrack(audio); }
+          await output.start();
+        }
+        const config = i === 0 ? await track.getDecoderConfig() : null;
+        const offset = store.state.segments[i].from / a.fps;
+        let first = true;
+        for await (const packet of new EncodedPacketSink(track).packets()) {
+          await encoderStep(video.add(packet.clone({ timestamp: packet.timestamp + offset }), first && config ? { decoderConfig: config } : undefined), a.signal);
+          first = false;
+        }
+      } finally { input.dispose(); }
+      await store.drop(i);
+    }
+    if (!video) throw new Error(t('export.segmentUnreadable', { n: 1 }));
+    if (audio && a.sound) await encoderStep(audio.add(a.sound), a.signal);
+    await encoderStep(output.finalize(), a.signal);
+  } catch (e) {
+    output.cancel().catch(() => {}).finally(() => { void sink?.abort(); });
+    throw e;
+  }
+  a.onSaved(sink?.savedAs);
+  return device ? await device.finish() : sink ? await sink.finish() : new Blob([(target as BufferTarget).buffer!], { type: webm ? 'video/webm' : 'video/mp4' });
+}
+
 /** an export; on a phone the screen stays on while it runs (device.ts) */
 export async function exportInBrowser(doc: TrammeDoc, base: string, format: WebFormat, opts: WebExportOptions): Promise<WebExportResult> {
   keepAwake(true);
@@ -338,7 +400,14 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     const readCtx = readBack.getContext('2d', { willReadFrequently: true })!;
     // every video frame exact before reading it; a frame whose pictures never come stops the export rather than hang it
     // a loss of the graphics card while a frame is drawn or read: the frame waits for it and is made again (renderAndRead)
+    // a pause holds a picture's frames before the next one (a film ends its segment instead, plan D11)
+    const holds = format !== 'mp4' && format !== 'webm';
+    const hold = async () => {
+      const held = holds ? opts.paused?.() : null;
+      if (held) { opts.onPaused?.(true); await held; opts.onPaused?.(false); aborted(opts.signal); }
+    };
     const complete = async <T,>(f: number, toFbo: boolean, read: () => T): Promise<T> => {
+      await hold();
       let value: T;
       try { value = (await r.renderAndRead(f / fps, { ...profileFrameOptions(opts.profile, opts.samples), toFbo, signal: opts.signal }, read)).value; }
       catch (e) {
@@ -352,6 +421,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     /** the sandbox's frame f: videos decoded here, then one renderFrame, read as pixels */
     const sandboxFrame = async (f: number) => {
       aborted(opts.signal);
+      await hold();
       const time = f / fps;
       await r.bringImages(time);
       ensureSandboxDoc(sandboxHost(), { doc, docUrl: base, loaded: (id) => { try { return r.assets.get(id); } catch { return null; } } });
@@ -361,7 +431,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
       if (!pic.bitmap) throw new Error(t('export.frameNeverReady', { frame: f, time: time.toFixed(2), s: SETTLE_LIMIT / 1000 }));
       return pic.bitmap as ImageBitmap;
     };
-    const readFrame = async (f: number) => {
+    const readPixels = async (f: number) => {
       if (sandboxed) {
         const bmp = await sandboxFrame(f);
         try { readCtx.drawImage(bmp, 0, 0, W, H); if (r.stamp) readCtx.drawImage(r.stamp(f / fps) as CanvasImageSource, 0, 0, W, H); }
@@ -371,6 +441,8 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
       }
       return complete(f, true, () => r.compositor.readRGBA(rgba, r.lastSeed));
     };
+    // each frame read is shown to who follows the export (a small picture of it, plan D11)
+    const readFrame = async (f: number) => { const px = await readPixels(f); opts.onFrame?.(f - f0, { rgba: px, width: W, height: H }); return px; };
 
     if (format === 'animated') return await animatedExport({ frames, f0, fps, W, H, readFrame, opts, comp: r.comp });
 
@@ -492,76 +564,96 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     const levelBps = videoBitrate(level, W, H, fps, deep?.codec ?? codec);
     const videoBps = opts.bitrate ?? (opts.maxBytes ? Math.min(levelBps, bitrateForBytes(opts.maxBytes, seconds, audioBps)) : levelBps);
     const estimate = estimateBytes(seconds, videoBps, audioBps);
+    const keyFrameInterval = opts.keyInterval ?? 2;
+    // segments of about ten seconds, a whole number of key frame intervals (plan D11)
+    const keyFrames = Math.max(1, Math.round(keyFrameInterval * fps)), segFrames = keyFrames * Math.max(1, Math.round(SEGMENT_SECONDS / keyFrameInterval));
+    const container = webm ? 'webm' : 'mp4';
     const encode = async (hardwareAcceleration: 'no-preference' | 'prefer-software'): Promise<Blob> => {
-      // on a phone the film goes to a file as it is encoded (a long one would not fit in memory): the MP4 is patched in place, so no fast start
-      const device = platform === 'android' ? await deviceTarget(`export-${Date.now().toString(36)}.${webm ? 'webm' : 'mp4'}`) : null;
-      // elsewhere, the file chosen at the click or one of the browser's private storage, written as it goes (plan D4)
-      const sink = device ? null : await exportSink(`film.${webm ? 'webm' : 'mp4'}`, { picked: opts.picked, estimate });
-      const target = device?.target ?? (sink ? new StreamTarget(sink.writable, { chunked: true, chunkSize: STREAM_CHUNK }) : new BufferTarget());
-      const output = new Output({ format: webm ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: device || sink ? false : 'in-memory' }), target });
-      const quality = new Quality({ bitrate: videoBps }), keyFrameInterval = opts.keyInterval ?? 2;
+      // the film in segments, kept where they survive the page: a pause ends one, a crash loses none written (plan D11)
+      const signature = JSON.stringify({ container, W, H, fps, f0, frames, codec, deep: deep?.full ?? null, videoBps, keyFrameInterval, sandboxed, hardwareAcceleration });
+      const store = await openSegments(opts.resume?.id ?? `export-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, signature, opts.resume?.job);
+      let next = store.state.segments.at(-1)?.to ?? 0;
       // the bytes encoded so far: the weight expected is corrected by them after 60 frames
-      let bytes = 0;
-      const onEncodedPacket = (packet: { data: Uint8Array }) => { bytes += packet.data.byteLength; };
+      let bytes = store.bytes();
+      const counted = (packet: { data: Uint8Array }) => { bytes += packet.data.byteLength; };
+      const weight = (done: number): ExportWeight => ({ bytes, estimate: done >= 60 && bytes > 0 ? Math.round((bytes / done) * frames * 1.01 + (audioBps * seconds) / 8) : estimate });
+      if (next > 0) opts.onProgress?.(next, frames, weight(next));
       // pictures of the render, kept to be set beside the file's (plan D10; a 10-bit film is checked without them)
       const sampled = new Set(deep ? [] : sampledFrames(frames)), thumbs: ExportThumb[] = [];
-      const weight = (done: number): ExportWeight => ({ bytes, estimate: done >= 60 && bytes > 0 ? Math.round((bytes / done) * frames * 1.01 + (audioBps * seconds) / 8) : estimate });
-      // 10 bits: I420P10 planes from the 16-bit frame; MP4: the visible canvas (opaque); WebM: straight RGBA frames, alpha kept
-      const video = deep
-        ? new VideoSampleSource({ codec: deep.codec, fullCodecString: deep.full, quality, keyFrameInterval, hardwareAcceleration, onEncodedPacket })
-        : webm
-        ? new VideoSampleSource({ codec, quality, keyFrameInterval, alpha: 'keep', hardwareAcceleration, onEncodedPacket })
-        : new CanvasSource(canvas, { codec, quality, keyFrameInterval, hardwareAcceleration, onEncodedPacket, ...(codec === 'avc' ? AVC_FROM_STREAM : {}) });
-      output.addVideoTrack(video, { frameRate: fps });
-      let audio: AudioBufferSource | null = null;
-      if (sound) {
-        audio = new AudioBufferSource({ codec: audioCodec, quality: new Quality({ bitrate: audioBps }) });
-        output.addAudioTrack(audio);
-      }
-      await output.start();
-      try {
-        for (let k = 0; k < frames; k++) {
-          const f = f0 + k;
-          aborted(opts.signal);
-          if (deep) {
-            await complete(f, true, () => r.compositor.readRGBA16(wide!));
-            const sample = new VideoSample(i420p10(wide!, W, H, planes!), { format: 'I420P10', codedWidth: W, codedHeight: H, timestamp: k / fps, duration: 1 / fps });
-            await encoderStep((video as VideoSampleSource).add(sample), opts.signal);
-            sample.close();
-          } else if (video instanceof VideoSampleSource) {
-            const rgba = await readFrame(f);
-            if (sampled.has(k)) thumbs.push({ frame: k, rgb: thumbOf({ rgba, width: W, height: H }, W, H) });
-            const sample = new VideoSample(rgba, { format: 'RGBA', codedWidth: W, codedHeight: H, timestamp: k / fps, duration: 1 / fps });
-            await encoderStep(video.add(sample), opts.signal);
-            sample.close();
-          } else {
-            if (sandboxed) {
-              const bmp = await sandboxFrame(f);
-              blitSandboxFrame(r, bmp, f / fps, false);
+      const quality = new Quality({ bitrate: videoBps });
+      /** frames [from, to) as a film of their own; a pause ends it at the frame reached */
+      const segment = async (from: number, to: number): Promise<{ bytes: Uint8Array; end: number }> => {
+        const target = new BufferTarget();
+        const output = new Output({ format: webm ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
+        // H.264 written from its stream (avc.ts); its packets counted all the same
+        const avc = codec === 'avc' && !deep && !webm ? AVC_FROM_STREAM : null;
+        const onEncodedPacket = (packet: EncodedPacket, meta?: EncodedVideoChunkMetadata) => { counted(packet); avc?.onEncodedPacket(packet, meta); };
+        // 10 bits: I420P10 planes from the 16-bit frame; MP4: the visible canvas (opaque); WebM: straight RGBA frames, alpha kept
+        const video = deep
+          ? new VideoSampleSource({ codec: deep.codec, fullCodecString: deep.full, quality, keyFrameInterval, hardwareAcceleration, onEncodedPacket })
+          : webm
+          ? new VideoSampleSource({ codec, quality, keyFrameInterval, alpha: 'keep', hardwareAcceleration, onEncodedPacket })
+          : new CanvasSource(canvas, { codec, quality, keyFrameInterval, hardwareAcceleration, onEncodedPacket, ...(avc ? { onEncoderConfig: avc.onEncoderConfig } : {}) });
+        output.addVideoTrack(video, { frameRate: fps });
+        await output.start();
+        let k = from;
+        try {
+          for (; k < to; k++) {
+            if (k > from && opts.paused?.()) break;
+            const f = f0 + k, ts = (k - from) / fps;
+            aborted(opts.signal);
+            if (deep) {
+              await complete(f, true, () => r.compositor.readRGBA16(wide!));
+              const sample = new VideoSample(i420p10(wide!, W, H, planes!), { format: 'I420P10', codedWidth: W, codedHeight: H, timestamp: ts, duration: 1 / fps });
+              await encoderStep((video as VideoSampleSource).add(sample), opts.signal);
+              sample.close();
+            } else if (video instanceof VideoSampleSource) {
+              const rgba = await readFrame(f);
+              if (sampled.has(k)) thumbs.push({ frame: k, rgb: thumbOf({ rgba, width: W, height: H }, W, H) });
+              const sample = new VideoSample(rgba, { format: 'RGBA', codedWidth: W, codedHeight: H, timestamp: ts, duration: 1 / fps });
+              await encoderStep(video.add(sample), opts.signal);
+              sample.close();
             } else {
-              await complete(f, false, () => null);
+              if (sandboxed) blitSandboxFrame(r, await sandboxFrame(f), f / fps, false);
+              else await complete(f, false, () => null);
+              if (sampled.has(k)) thumbs.push({ frame: k, rgb: thumbOf(canvas, W, H) });
+              await encoderStep(video.add(ts, 1 / fps), opts.signal);
             }
-            if (sampled.has(k)) thumbs.push({ frame: k, rgb: thumbOf(canvas, W, H) });
-            await encoderStep(video.add(k / fps, 1 / fps), opts.signal);
+            if (!(video instanceof VideoSampleSource)) opts.onFrame?.(k, canvas);
+            opts.onProgress?.(k + 1, frames, weight(k + 1));
           }
-          opts.onProgress?.(k + 1, frames, weight(k + 1));
+          await encoderStep(output.finalize(), opts.signal);
+        } catch (e) {
+          // not awaited: a stalled encoder would hold the error back
+          output.cancel().catch(() => {});
+          throw e;
         }
-        if (audio && sound) await encoderStep(audio.add(sound), opts.signal);
-        await encoderStep(output.finalize(), opts.signal);
+        return { bytes: new Uint8Array(target.buffer!), end: k };
+      };
+      try {
+        while (next < frames) {
+          const seg = await segment(next, Math.min(frames, next + segFrames));
+          await store.put(seg.bytes, next, seg.end);
+          next = seg.end;
+          // paused: the segment under way is written, the encoder let go; the next one starts on the way back
+          const held = opts.paused?.();
+          if (held && next < frames) { opts.onPaused?.(true); await held; opts.onPaused?.(false); aborted(opts.signal); }
+        }
+        opts.onWriting?.();
+        const blob = await joinSegments(store, { container, fps, frames, estimate, picked: opts.picked, sound, audioCodec, audioBps, signal: opts.signal, onSaved: (name) => { savedAs = name; } });
+        await store.close();
+        // the file read back: a difference is said and the file kept (plan D10)
+        opts.onVerifying?.();
+        check = await verifyExport(blob, { width: W, height: H, fps, frames, sound: !!sound, thumbs });
+        aborted(opts.signal);
+        return blob;
       } catch (e) {
-        // not awaited: a stalled encoder would hold the error back
-        output.cancel().catch(() => {}).finally(() => { void sink?.abort(); });
+        // stopped or failed: its segments go (a crash, which runs no code, keeps them to be taken up again)
+        await store.close();
         throw e;
       }
-      const blob = device ? await device.finish() : sink ? await sink.finish() : new Blob([(target as BufferTarget).buffer!], { type: webm ? 'video/webm' : 'video/mp4' });
-      savedAs = sink?.savedAs;
-      // the file read back: a difference is said and the file kept (plan D10)
-      opts.onVerifying?.();
-      check = await verifyExport(blob, { width: W, height: H, fps, frames, sound: !!sound, thumbs });
-      aborted(opts.signal);
-      return blob;
     };
-    const ext = webm ? 'webm' : 'mp4';
+    const ext = container;
     let savedAs: string | undefined, check: ExportCheck | undefined;
     const audioWarn = audioFallback ? [t('export.webmForSound')] : [];
     const done = (blob: Blob, warnings: string[]): WebExportResult => ({ blob, ext, estimate, ...(savedAs ? { savedAs } : {}), ...(check ? { check } : {}), warnings: [...audioWarn, ...deepWarn, ...warnings] });
