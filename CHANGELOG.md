@@ -33,6 +33,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Animated pictures in the export: animated WebP, animated AVIF (with transparency), APNG and sprite sheets (PNG and JSON). HEVC with transparency for Safari comes from `tramme render --format mov --alpha hevc` on a Mac.
 - Every film exported in the browser is read back and compared with the render (frames, length, size, sound, pictures); a difference is shown, the file kept, and the export can be made again in software.
 - Exports run in the queue with the panel closed: time left, a small picture of the frame under way, the percentage in the tab title, a notification at the end, pause and resume, and an export interrupted by a closed page is taken up again at its last segment.
+- The export panel looks the film over first and says what to look at (text past the safe zone, contrast, empty layers, a frozen end, missing files, a sound too loud or a silence), without ever blocking the export.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

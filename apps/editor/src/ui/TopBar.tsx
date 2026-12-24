@@ -23,6 +23,7 @@ import { exportQueue, panelJob, panelOpen, queueProgress, queueVersion, restoreU
 import type { QueuedJob } from '../exports.ts';
 import { stageText, type ExportDetails } from '../export-progress.ts';
 import { allowNotifications } from '../notify.ts';
+import { ExportPoints } from './ExportPoints.tsx';
 import { APP_VERSION } from '../version.ts';
 import { explainExportError, exportReport, type ExportProblem } from '../export-error.ts';
 import { exportProject, requireExportProject, sameExportProject, type ExportProject } from '../export-project.ts';
@@ -350,6 +351,8 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
           <button class="btn sm ghost" onClick={() => { void navigator.clipboard?.writeText(exportReport(state.problem, state.choices, { version: APP_VERSION, userAgent: navigator.userAgent, language: navigator.language })).then(() => toast(t('export.reportCopied'), 'info', 1500), () => toast(t('export.reportCopyFailed'), 'error')); }}><Icon name="copy" />{t('export.copyReport')}</button>
         </div>
       </div>}
+      {/* what to look at before exporting (plan D13): said, never in the way */}
+      {VIDEO.has(format) && !running() && <ExportPoints />}
       {gallery && gallery !== 'ready' && <div class="faint export-gallery">{t(GALLERY_NEEDS[gallery])}</div>}
       {serverRender.value && <CloudRender disabled={running()} />}
       <ExportQueueList />

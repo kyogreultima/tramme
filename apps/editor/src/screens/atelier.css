@@ -644,6 +644,10 @@ svg.i.flip { transform: rotate(180deg); }
 .export-trim { display: flex; flex-direction: column; gap: 6px; color: var(--key); font-size: var(--fs-sm); }
 .export-trim .btn { height: auto; min-height: var(--h-md); padding: 5px 10px; white-space: normal; text-align: center; }
 .export-check .export-warn { max-height: 96px; }
+.export-points { font-size: var(--fs-sm); }
+.export-points summary { cursor: pointer; color: var(--key); }
+.export-points ul { margin: 6px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow: auto; }
+.export-points li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--text-2); }
 .export-problem { display: flex; flex-direction: column; gap: 6px; }
 .export-problem .prop-note.err { white-space: normal; font-family: inherit; font-size: var(--fs-sm); }
 .export-pop { width: min(400px, calc(100vw - 16px)); display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
