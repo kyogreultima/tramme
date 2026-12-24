@@ -16,7 +16,7 @@
 // the last writes 8 bits again (dithered when an effect asks): a grade, then
 // curves, then a LUT lose nothing between them.
 
-import { applyHomography, curveTable, homography, invertHomography, parseColor, type Lut3D, type PathValue, type PropSchema, type Quad } from '@tramme/core';
+import { applyHomography, curveTable, noteGpuLoss, homography, invertHomography, parseColor, type Lut3D, type PathValue, type PropSchema, type Quad } from '@tramme/core';
 
 const VERT = `#version 300 es
 out vec2 vUv;
@@ -129,7 +129,7 @@ function glCanvas(): OffscreenCanvas | HTMLCanvasElement | null {
 
 /** a context given back after a loss holds none of its programs and textures: it is forgotten, the next use makes another */
 export function forgetWhenLost(canvas: OffscreenCanvas | HTMLCanvasElement, forget: () => void) {
-  (canvas as Partial<EventTarget>).addEventListener?.('webglcontextlost', forget);
+  (canvas as Partial<EventTarget>).addEventListener?.('webglcontextlost', () => { noteGpuLoss(); forget(); });
 }
 
 function context(): GL {

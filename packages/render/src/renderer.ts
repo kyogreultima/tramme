@@ -3,8 +3,9 @@
 // with the Canvas2D backend, accumulate in linear light, then finish
 // (background plate, finishing effects, grain) in the compositor.
 
-import { assertValid, DocSchema, Evaluator, invertMat, type LayerError, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
+import { assertValid, DocSchema, Evaluator, gpuLosses, invertMat, type LayerError, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
 import { AssetStore } from './assets.ts';
+import { liveContexts } from './gpu.ts';
 import { cameraPlace, CanvasPool, canvasOptions, scenePlate, drawComposed, drawFrame, drawLayers, type DrawEnv, type FailureLabels, type HostFactory } from './canvas2d.ts';
 import { Compositor, type Finish, type FinishPass, type Look } from './compositor.ts';
 import { finishPasses } from './passes.ts';
@@ -103,6 +104,20 @@ export function velocityOf(evaluator: Evaluator, frame: EvaluatedFrame, shutter:
 }
 
 /** compositor settings from the composition's finishing effects */
+/** how long a frame waits for a graphics card taken back to come back before it stops (plan B24) */
+export const RESTORE_WAIT_MS = 10_000;
+/** how many times one frame is drawn again across losses before it stops */
+const MAX_RESTORES = 5;
+
+/** the graphics card was taken back and did not come back in time: the frame (an export) stops, saying so */
+export class GpuLostError extends Error {
+  readonly waited: number;
+  constructor(waited: number) { super(`graphics context lost: the graphics card did not come back within ${Math.round(waited / 1000)} s`); this.name = 'GpuLostError'; this.waited = waited; }
+}
+
+/** what a complete frame takes: the render options, an abort, how long it waits for missing pictures and for a lost graphics card */
+export type CompleteOptions = RenderOptions & { signal?: AbortSignal; settleLimit?: number; restoreWait?: number };
+
 export function finishOf(effects: EvaluatedEffect[], frame: number): { fx: Finish; seed: number } {
   const fx: Finish = { bloom: 0, bloomThreshold: 0.85, vignette: 0, grain: 0, exposure: 1 };
   let seed = frame + 1;
@@ -566,11 +581,50 @@ export class Renderer {
    * is the exact one (exports, stills). What never comes is waited for
    * SETTLE_LIMIT at most: the frame is then drawn with what it has.
    */
-  async renderComplete(t: number, opts: RenderOptions & { signal?: AbortSignal; settleLimit?: number } = {}): Promise<EvaluatedFrame> {
+  async renderComplete(t: number, opts: CompleteOptions = {}): Promise<EvaluatedFrame> {
+    return (await this.renderAndRead(t, opts, () => null)).frame;
+  }
+
+  /**
+   * A complete frame and what `read` takes from it (an export's pixels), whole across a loss of the
+   * graphics card (plan B24): a loss while it was drawn or read waits for the card to come back (at
+   * most `restoreWait`, 10 s by default), then the frame is drawn and read again from the start; a
+   * card that does not come back stops it with a GpuLostError.
+   */
+  async renderAndRead<T>(t: number, opts: CompleteOptions, read: (frame: EvaluatedFrame) => T): Promise<{ frame: EvaluatedFrame; value: T }> {
+    for (let attempt = 0; ; attempt++) {
+      const before = gpuLosses();
+      let out: { frame: EvaluatedFrame; value: T } | null = null, failure: unknown = null;
+      try { const frame = await this.settled(t, opts); out = { frame, value: read(frame) }; } catch (e) { failure = e; }
+      if (gpuLosses() === before && !this.gpuLostNow()) { if (!out) throw failure; return out; }
+      if (opts.signal?.aborted) throw failure ?? new Error('aborted');
+      const wait = opts.restoreWait ?? RESTORE_WAIT_MS;
+      if (attempt >= MAX_RESTORES || !(await this.gpuBack(wait, opts.signal))) throw new GpuLostError(wait);
+    }
+  }
+
+  /** the frame drawn until every video frame it shows is the exact one */
+  private async settled(t: number, opts: CompleteOptions): Promise<EvaluatedFrame> {
     this.late = false;
     let frame = this.render(t, opts);
     for (let i = 0; i < 30 && (await this.settle(opts.settleLimit ?? SETTLE_LIMIT, opts.signal)); i++) frame = this.render(t, opts);
     return frame;
+  }
+
+  /** a graphics context of this renderer's taken back now: the picture's, an effect's or a node's */
+  private gpuLostNow(): boolean {
+    const own = this.compositor ? this.compositor.contextLost : !!(this.out.getContext('webgl2') as WebGL2RenderingContext | null)?.isContextLost();
+    return own || liveContexts().some((gl) => gl.isContextLost());
+  }
+
+  /** whether the graphics card came back within `ms` */
+  private async gpuBack(ms: number, signal?: AbortSignal): Promise<boolean> {
+    const until = performance.now() + ms;
+    while (this.gpuLostNow()) {
+      if (signal?.aborted || performance.now() >= until) return false;
+      await new Promise((ok) => setTimeout(ok, 50));
+    }
+    return true;
   }
 
   /** a finished frame at time t */

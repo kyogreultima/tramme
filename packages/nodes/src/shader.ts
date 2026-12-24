@@ -4,7 +4,7 @@
 // uTime (layer time, s), uSize (px), uColorA, uColorB (rgba) and uParams
 // (p1..p4). Programs are compiled once per source.
 
-import { parseColor, type NodeType, type Vec2 } from '@tramme/core';
+import { noteGpuLoss, parseColor, type NodeType, type Vec2 } from '@tramme/core';
 
 export const DEFAULT_SHADER = `// uv: 0..1, y pointing down; uTime: layer time (s)
 vec4 shade(vec2 uv) {
@@ -39,7 +39,7 @@ function context(): GL {
   if (!gl) throw new Error('WebGL2 unavailable for shaders');
   const made: GL = shared = { canvas, gl, programs: new Map(), vao: gl.createVertexArray()! };
   // a context given back holds none of its programs: made again at the next use
-  (canvas as Partial<EventTarget>).addEventListener?.('webglcontextlost', () => { if (shared === made) shared = null; });
+  (canvas as Partial<EventTarget>).addEventListener?.('webglcontextlost', () => { noteGpuLoss(); if (shared === made) shared = null; });
   return made;
 }
 

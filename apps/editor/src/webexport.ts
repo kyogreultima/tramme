@@ -10,7 +10,7 @@ import { applyPalette, GIFEncoder, quantize } from 'gifenc';
 import { zipSync } from 'fflate';
 import { LayerError, type TrammeDoc, type Registry } from '@tramme/core';
 import { fetchAssetReader, toLottie, toSvg } from '@tramme/interop';
-import { deepCodec, encodeWav, ExportAudioError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type RenderProfileName } from '@tramme/render';
+import { deepCodec, encodeWav, ExportAudioError, GpuLostError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type RenderProfileName } from '@tramme/render';
 
 import { AVC_FROM_STREAM } from './avc.ts';
 import { deviceTarget, keepAwake } from './device.ts';
@@ -178,10 +178,17 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     readBack.width = W; readBack.height = H;
     const readCtx = readBack.getContext('2d', { willReadFrequently: true })!;
     // every video frame exact before reading it; a frame whose pictures never come stops the export rather than hang it
-    const complete = async (f: number, toFbo: boolean) => {
-      try { await r.renderComplete(f / fps, { ...profileFrameOptions(opts.profile, opts.samples), toFbo, signal: opts.signal }); }
-      catch (e) { throw e instanceof LayerError ? new LayerExportError({ id: e.layerId, name: e.layerName, compId: e.compId, t: e.t, reason: e.reason.message }) : e; }
+    // a loss of the graphics card while a frame is drawn or read: the frame waits for it and is made again (renderAndRead)
+    const complete = async <T,>(f: number, toFbo: boolean, read: () => T): Promise<T> => {
+      let value: T;
+      try { value = (await r.renderAndRead(f / fps, { ...profileFrameOptions(opts.profile, opts.samples), toFbo, signal: opts.signal }, read)).value; }
+      catch (e) {
+        if (e instanceof LayerError) throw new LayerExportError({ id: e.layerId, name: e.layerName, compId: e.compId, t: e.t, reason: e.reason.message });
+        if (e instanceof GpuLostError) throw new Error(t('export.gpuGone', { frame: f, s: Math.round(e.waited / 1000) }));
+        throw e;
+      }
       if (r.late) throw new Error(t('export.frameNeverReady', { frame: f, time: (f / fps).toFixed(2), s: SETTLE_LIMIT / 1000 }));
+      return value;
     };
     /** the sandbox's frame f: videos decoded here, then one renderFrame, read as pixels */
     const sandboxFrame = async (f: number) => {
@@ -203,8 +210,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
         rgba.set(readCtx.getImageData(0, 0, W, H).data);
         return rgba;
       }
-      await complete(f, true);
-      return r.compositor.readRGBA(rgba, r.lastSeed);
+      return complete(f, true, () => r.compositor.readRGBA(rgba, r.lastSeed));
     };
 
     if (format === 'png') {
@@ -281,8 +287,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
           const f = f0 + k;
           aborted(opts.signal);
           if (deep) {
-            await complete(f, true);
-            r.compositor.readRGBA16(wide!);
+            await complete(f, true, () => r.compositor.readRGBA16(wide!));
             const sample = new VideoSample(i420p10(wide!, W, H, planes!), { format: 'I420P10', codedWidth: W, codedHeight: H, timestamp: k / fps, duration: 1 / fps });
             await encoderStep((video as VideoSampleSource).add(sample), opts.signal);
             sample.close();
@@ -295,7 +300,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
               const bmp = await sandboxFrame(f);
               blitSandboxFrame(r, bmp, f / fps, false);
             } else {
-              await complete(f, false);
+              await complete(f, false, () => null);
             }
             await encoderStep(video.add(k / fps, 1 / fps), opts.signal);
           }

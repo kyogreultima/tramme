@@ -9,6 +9,8 @@
 // One WebGL canvas serves every frame: drawImage copies its picture at once,
 // so the next frame may draw over it.
 
+import { noteGpuLoss } from '@tramme/core';
+
 interface Shrinker {
   canvas: HTMLCanvasElement | OffscreenCanvas;
   gl: WebGL2RenderingContext;
@@ -71,7 +73,7 @@ function make(): Shrinker | null {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.uniform1i(gl.getUniformLocation(p, 'tex'), 0);
   // a context given back holds none of this: made again at the next frame
-  canvas.addEventListener('webglcontextlost', () => { shrinker = undefined; });
+  canvas.addEventListener('webglcontextlost', () => { noteGpuLoss(); shrinker = undefined; });
   return { canvas, gl, tex, u: { texel: gl.getUniformLocation(p, 'texel'), foot: gl.getUniformLocation(p, 'foot'), taps: gl.getUniformLocation(p, 'taps') } };
 }
 

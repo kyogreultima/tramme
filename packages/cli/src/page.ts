@@ -198,20 +198,24 @@ const api = {
     };
     try {
       for (let f = f0; f < f1; f++) {
+        const buf = bufs[f & 1];
+        const read = () => {
+          const r0 = performance.now();
+          if (wide) renderer.compositor.readRGBA16(wide[f & 1], hdr);
+          else if (kind === 'rgba') renderer.compositor.readRGBA(buf, renderer.lastSeed);
+          else renderer.compositor.readYUV(buf, renderer.lastSeed);
+          parts.readback += performance.now() - r0;
+        };
         if (await sandboxReady()) {
           blitSandboxFrame(renderer, await sandboxFrame(f, opts), f / fps, false, true);
+          read();
         } else {
-          await renderer.renderComplete(f / fps, { ...opts, toFbo: true, ...(f === f0 ? { settleLimit: FIRST_SETTLE_LIMIT } : {}) });
+          // a loss of the graphics card while the frame is drawn or read: it waits for the card, then draws and reads the frame again
+          await renderer.renderAndRead(f / fps, { ...opts, toFbo: true, ...(f === f0 ? { settleLimit: FIRST_SETTLE_LIMIT } : {}) }, read);
           // a frame whose pictures never came (see SETTLE_LIMIT): the export stops rather than carry a wrong picture
           if (renderer.late) throw new Error(`frame ${f} (${(f / fps).toFixed(2)} s) never finished: a video frame or a plugin picture did not come`);
         }
-        const buf = bufs[f & 1];
-        const r0 = performance.now();
-        if (wide) renderer.compositor.readRGBA16(wide[f & 1], hdr);
-        else if (kind === 'rgba') renderer.compositor.readRGBA(buf, renderer.lastSeed);
-        else renderer.compositor.readYUV(buf, renderer.lastSeed);
         const s0 = performance.now();
-        parts.readback += s0 - r0;
         await waitForEncoder(); // one frame in flight while the next renders
         parts.send += performance.now() - s0;
         inflight = new Promise((r) => { waiting = r; });

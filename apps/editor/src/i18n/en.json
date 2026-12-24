@@ -1699,6 +1699,7 @@
     "websceneNotHere": "Web scenes export as a video, a GIF or pictures. As Lottie, SVG or with isolated modules, export from the command line: tramme render.",
     "layerFailed": "the layer “{layer}” failed at {time} s: {cause}. The export is stopped rather than made without it.",
     "withoutLayer": "Export without this layer",
+    "gpuGone": "The graphics card was taken back at frame {frame} and did not come back within {s} s: the export stopped. Close other tabs that use 3D or video and export again.",
     "frameNeverReady": "frame {frame} ({time} s) never finished: a video frame or a plugin picture did not come in {s} s. The export is stopped rather than made with a wrong picture.",
     "noSoundLayerIn": "no sound layer in this composition",
     "soundSourceUnreadable": "Could not read the sound of \"{asset}\". Check that this file plays in the project and try again.",

@@ -28,6 +28,12 @@ export class NothingChosen extends Error {
   constructor(what: 'file' | 'folder') { super(`no ${what} chosen`); this.name = 'NothingChosen'; this.what = what; }
 }
 
+let losses = 0;
+/** a graphics context was taken back (the picture's, an effect's, a node's): counted, so a frame drawn across it is drawn again once the card is back (plan B24) */
+export function noteGpuLoss() { losses++; }
+/** how many graphics contexts were taken back since the page opened */
+export function gpuLosses(): number { return losses; }
+
 /** which state an error stands for, or null for a real error (by its `failure` word, so a plugin's errors count too) */
 export function failureOf(e: unknown): { kind: LayerFailure; file?: string; what?: 'file' | 'folder' } | null {
   const f = (e as { failure?: unknown } | null)?.failure;

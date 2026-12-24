@@ -46,7 +46,7 @@ describe.skipIf(!CHROME)('the graphics card lost and given back', () => {
     const before = await frame(1);
     await page.call('lose', -1);
     // during the loss: the frame fails, saying why, rather than showing an empty picture as if all were well
-    await expect(page.call('still', 1)).rejects.toThrow(/lost/);
+    await expect(page.call('still', 1, { restoreWait: 200 })).rejects.toThrow(/lost/);
     (d.compositions.main.layers.a as { props: { fill: string } }).props.fill = '#30FF60';
     await page.call('update', d).catch(() => {});
     await page.call('restore');

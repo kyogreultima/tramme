@@ -37,6 +37,25 @@ for (const n of ['fillStyle', 'strokeStyle', 'font']) {
     lostNow = [];
     await new Promise((ok) => setTimeout(ok, 50));
   },
+  /**
+   * An export's frames as the export reads them (renderAndRead), each one's pixels as a hash; at the
+   * frames in `loseAt` the graphics card is taken back while the frame is read, and given back 100 ms
+   * later (plan B24)
+   */
+  async film(frames: number, loseAt: number[] = [], opts: any = {}) {
+    const c = r!.comp, buf = new Uint8Array(c.width * c.height * 4), out: string[] = [];
+    for (let f = 0; f < frames; f++) {
+      let lose = loseAt.includes(f);
+      await r!.renderAndRead(f / c.fps, { toFbo: true, ...opts }, () => {
+        r!.compositor.readRGBA(buf, r!.lastSeed);
+        if (lose) { lose = false; void this.lose(100); }
+      });
+      let h = 2166136261;
+      for (let i = 0; i < buf.length; i++) h = Math.imul(h ^ buf[i], 16777619);
+      out.push((h >>> 0).toString(16));
+    }
+    return out;
+  },
   /** the document changed, on the same renderer (an edit) */
   async update(doc: any) { await r!.setDoc(doc); },
   async still(t: number, opts: any = {}) {

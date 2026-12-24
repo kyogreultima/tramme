@@ -1699,6 +1699,7 @@
     "websceneNotHere": "Les scènes web s’exportent en vidéo, en GIF ou en images. En Lottie, en SVG ou avec les modules isolés, exportez avec la ligne de commande : tramme render.",
     "layerFailed": "le calque « {layer} » a échoué à {time} s : {cause}. L'export est arrêté plutôt que fait sans lui.",
     "withoutLayer": "Exporter sans ce calque",
+    "gpuGone": "La carte graphique a été reprise à l’image {frame} et n’est pas revenue en {s} s : l’export s’est arrêté. Fermez les autres onglets qui utilisent la 3D ou la vidéo, puis exportez à nouveau.",
     "frameNeverReady": "l'image {frame} ({time} s) ne s'est jamais terminée : une image de vidéo ou de plugin n'est pas arrivée en {s} s. L'export est arrêté plutôt que fait avec une image fausse.",
     "noSoundLayerIn": "aucun calque son dans cette composition",
     "soundSourceUnreadable": "Impossible de lire le son de \"{asset}\". Vérifie que le fichier est lisible dans le projet, puis réessaie.",

@@ -181,7 +181,7 @@ void main(){
   o = clamp(c, 0., 1.);
 }`;
 
-import type { PropSchema } from '@tramme/core';
+import { noteGpuLoss, type PropSchema } from '@tramme/core';
 import { fragmentOf, program as customProgram, setUniforms } from './gpu.ts';
 
 /** a finishing effect written in GLSL, run on the accumulated frame (linear light, premultiplied) */
@@ -275,7 +275,7 @@ export class Compositor {
     gl.getExtension('OES_texture_float_linear');
     this.gl = gl;
     if (typeof (canvas as EventTarget).addEventListener === 'function') {
-      const prevent = (e: Event) => { e.preventDefault(); this.dead = true; };
+      const prevent = (e: Event) => { e.preventDefault(); this.dead = true; noteGpuLoss(); };
       (canvas as EventTarget).addEventListener('webglcontextlost', prevent);
       this.onLost = () => (canvas as EventTarget).removeEventListener('webglcontextlost', prevent);
     }
@@ -289,6 +289,8 @@ export class Compositor {
   }
 
   get lost(): boolean { return this.dead || this.gl.isContextLost(); }
+  /** the context is taken back right now (lost tells also of one given back, with nothing of this compositor left in it) */
+  get contextLost(): boolean { return this.gl.isContextLost(); }
 
   /** another size: new textures, same programs (no shader compiled again) */
   resize(w: number, h: number) {
