@@ -5,7 +5,7 @@ import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { addLayer, applyOps, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
-import { fitCompOps, flatTree, freshId, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
+import { fitCompOps, fitOnAdd, flatTree, freshId, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
 import { ColorField, longPress, menuMatches, openMenu, phoneLayout, Seg, Swatch, useFit, TextInput, resolveColor, type MenuEntry, type MenuItem } from './controls.tsx';
 import { Icon, kindColor, kindIcon } from './icons.tsx';
 import { ASSET_MIME, chosenAsset, COMP_MIME, sourceOpen } from './timeline/assets-drag.ts';
@@ -41,9 +41,13 @@ const tab = signal<'layers' | 'assets' | 'tokens'>('layers');
 
 /** a preset as a layer of the open composition: centred when it has no position */
 function presetLayer(p: PresetType): Layer {
-  const c = S.doc.peek().compositions[S.compId.peek()];
+  const doc = S.doc.peek(), compId = S.compId.peek(), c = doc.compositions[compId];
   const tr0 = p.layer!.transform ?? {};
-  return { ...structuredClone(p.layer!), name: tr(p.title ?? p.name), transform: { ...structuredClone(tr0), position: tr0.position ?? [c.width / 2, c.height / 2] } } as Layer;
+  const layer = { ...structuredClone(p.layer!), name: tr(p.title ?? p.name), transform: { ...structuredClone(tr0), position: tr0.position ?? [c.width / 2, c.height / 2] } } as Layer;
+  // its colours, theme and sizes made to fit this composition, as a layer from the menu (plan C7)
+  const reg = S.registry.peek();
+  if (reg.hasNode(layer.type)) layer.props = fitOnAdd(doc, compId, reg.node(layer.type), { ...(layer.props ?? {}) });
+  return layer;
 }
 
 /** an effect-stack preset: its effects pushed onto every selected layer at once */

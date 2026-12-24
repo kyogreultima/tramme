@@ -194,6 +194,8 @@ export interface NodeType<P = any> {
   container?: boolean;
   /** props set when the layer is added from a menu: an example that shows what it does (a written formula, the paper on its way), where the defaults draw nothing (plan C6) */
   added?: Partial<P>;
+  /** length settings (numbers, or sizes as [w, h]) scaled when the layer is added, so it looks the same in any frame: their defaults are right for a frame whose shorter side is `at` pixels (plan C7) */
+  sized?: { at: number; props: string[] };
   /** composes the layers drawn under it instead of drawing (an adjustment layer: its effects apply to what is below) */
   composes?: 'adjust';
   /**

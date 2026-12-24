@@ -91,6 +91,8 @@ function piece(type, title, ai, props, height, draw) {
   return {
     type, title, category: 'UI', ai,
     props: { ...props, ...COMMON },
+    // added from the menu: as wide in any frame as 340 px is in a 720 px one (plan C7)
+    sized: { at: 720, props: ['width'] },
     bounds: (p) => ({ x: -p.width / 2, y: 0, w: p.width, h: h(p) }),
     path(p) { const s = new Path2D(); s.rect(-p.width / 2, 0, p.width, h(p)); return s; },
     render: {
@@ -412,7 +414,7 @@ const table = piece('ui.table', 'Table',
     });
   });
 
-export const meta = { id: 'tramme/interface', name: 'interface', version: '1.0.1', description: 'Interface pieces (rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons, tables) in a light or a dark palette, and a tool that fills a device screen with them', api: 1 };
+export const meta = { id: 'tramme/interface', name: 'interface', version: '1.0.2', description: 'Interface pieces (rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons, tables) in a light or a dark palette, and a tool that fills a device screen with them', api: 1 };
 export const nodes = [row, plan, cart, ring, bar, badge, toast, toggle, button, table];
 
 // ── laying a screen ──────────────────────────────────────────

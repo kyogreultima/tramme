@@ -157,7 +157,7 @@
       "Stick figure": "Silhouette",
       "adds a Pivot-style stick figure layer: the blue man or the plain black one, or the man already walking (a 1 s walk cycle keyframed pose by pose), at a scale and a colour": "ajoute un calque de silhouette à la Pivot : l'homme en bleu ou le noir et fin, ou l'homme déjà en marche (un pas d'1 s, posé keyframe par keyframe), à une échelle et une couleur"
     },
-    "version": "1.0.0",
+    "version": "1.0.1",
     "entries": [
       {
         "name": "styk.figure",
@@ -193,7 +193,7 @@
       "Frame for an interface built in layers": "Cadre pour une interface construite en calques",
       "a phone, browser or window frame whose screen holds layers you build: the frame under and over an empty content group that the screen clips": "un cadre de téléphone, de navigateur ou de fenêtre dont l'écran porte les calques que vous construisez : le cadre dessous et dessus un groupe de contenu vide que l'écran découpe"
     },
-    "version": "1.2.1",
+    "version": "1.2.2",
     "entries": [
       {
         "name": "ui.device",
@@ -684,7 +684,7 @@
     "file": "interface.js",
     "name": "Interface",
     "description": "Rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons and tables in a light or a dark palette, and a tool that fills a device screen with them",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "commands": [
       {
         "name": "screen",

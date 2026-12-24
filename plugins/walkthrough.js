@@ -52,6 +52,8 @@ export function screenOf({ size: [w, h], device }) {
 
 const device = {
   type: 'ui.device', title: 'Device', category: 'UI',
+  // added from the menu: the frame sized for a 1080 px frame, scaled with any other (plan C7)
+  sized: { at: 1080, props: ['size'] },
   ai: { when: 'a phone, browser or window frame around an interface: a screenshot in screen, scrolled slowly while the voice speaks (one layer per screen, cut between them), or an interface built in layers, laid with the device-screen tool', avoid: 'scrolling faster than the eye can follow; a screenshot wider than the frame\'s screen (it fits by width)' },
   props: {
     screen: { type: 'asset', assetType: 'image', default: null, nullable: true, label: 'Screenshot', animatable: false },
@@ -110,6 +112,8 @@ const clamp01 = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
 
 const cursor = {
   type: 'ui.cursor', title: 'Cursor', category: 'UI',
+  // added from the menu: twice the size in a 1080 px frame, where a desktop pointer reads too small on video (plan C7)
+  sized: { at: 540, props: ['scale'] },
   ai: { when: 'showing where to tap or click on a walkthrough: key the position between steps, and the click from 0 to 1 and back at the moment of the tap', avoid: 'a cursor without a click for more than a few seconds (the viewer loses it)' },
   props: {
     pos: { type: 'vec2', default: [0, 0], label: 'Position' },
@@ -251,7 +255,7 @@ const deviceScreen = {
   },
 };
 
-export const meta = { id: 'tramme/walkthrough', name: 'walkthrough', version: '1.2.1', description: 'A phone, browser or window frame for screenshots or for an interface built in layers, a clicking cursor, and tools that lay out the walkthrough and the frame', api: 1 };
+export const meta = { id: 'tramme/walkthrough', name: 'walkthrough', version: '1.2.2', description: 'A phone, browser or window frame for screenshots or for an interface built in layers, a clicking cursor, and tools that lay out the walkthrough and the frame', api: 1 };
 export const nodes = [device, cursor];
 export const tools = [walkthrough, deviceScreen];
 export const presets = [

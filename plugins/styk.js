@@ -382,10 +382,10 @@ const figureTool = {
 const presets = [
   { name: 'styk-man', title: 'Stick figure', category: 'Stick figures', description: 'the man in blue, posed by joint angles', layer: { type: 'styk.figure', name: 'Stick figure', props: { figure: MAN } } },
   { name: 'styk-walker', title: 'Walking figure', category: 'Stick figures', description: 'the man with a 1 s walk cycle, pose by pose', layer: { type: 'styk.figure', name: 'Walker', props: { figure: MAN, pose: walkPose() } } },
-  { name: 'styk-simple', title: 'Simple figure', category: 'Stick figures', description: 'the plain black one, after Pivot', layer: { type: 'styk.figure', name: 'Stick figure', props: { figure: SIMPLE } } },
+  { name: 'styk-simple', title: 'Simple figure', category: 'Stick figures', description: 'the plain black one, after Pivot', layer: { type: 'styk.figure', name: 'Stick figure', props: { figure: SIMPLE, color: '@text' } } },
 ];
 
-export const meta = { id: 'tramme/styk', name: 'Stick figures', version: '1.0.0', description: 'Pivot-style stick figures: fixed-length segments posed by joint angles, two-bone IK or stretch, a walk cycle, a figure tool and a pose check', api: 1 };
+export const meta = { id: 'tramme/styk', name: 'Stick figures', version: '1.0.1', description: 'Pivot-style stick figures: fixed-length segments posed by joint angles, two-bone IK or stretch, a walk cycle, a figure tool and a pose check', api: 1 };
 export const nodes = [figureNode];
 export const tools = [figureTool];
 export const checks = [poseCheck];

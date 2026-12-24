@@ -1,7 +1,7 @@
 // Pure helpers over the document for the editor: tree order, parents,
 // keyframes, time formatting, and the ops of common edits.
 
-import { animatedProps, backdropOf, carriedStart, readableColor, type NodeType, getAt, keysOf, parentOf, pointer, propPath, rawProp, setKeyframe, setProp, shiftLayerOps, snap, splitLayerOps, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
+import { animatedProps, backdropOf, carriedStart, colourOf, contrastRatio, luminance, readableColor, type NodeType, getAt, keysOf, parentOf, pointer, propPath, rawProp, setKeyframe, setProp, shiftLayerOps, snap, splitLayerOps, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
 import { locale, t } from './i18n/index.ts';
 import { chainText } from './effect-chain.ts';
 
@@ -397,6 +397,38 @@ export function layerColors(doc: TrammeDoc, compId: string): { fill: string; ink
   return { fill: readableColor(doc, compId, ['accent'], 3, '#2EC4B6'), ink: readableColor(doc, compId, ['text'], 4.5, '#111111') };
 }
 
+/** the settings that carry a layer's own ink: a colour there that does not show on the background is replaced at add */
+const INK_PROPS = new Set(['color', 'stroke', 'ink']);
+
+/**
+ * A new layer's settings made to fit the composition it lands in (plan C7): an ink colour that would
+ * not show on its background (a fixed near-black on a dark project, a token the project lacks) taken
+ * from the project's text colour, an interface theme matching the background, and the lengths the node
+ * declares (`sized`) scaled with the frame. Changes `props` in place and answers it.
+ */
+export function fitOnAdd(doc: TrammeDoc, compId: string, node: NodeType, props: Record<string, unknown>): Record<string, unknown> {
+  const c = doc.compositions[compId], back = backdropOf(doc, compId);
+  let ink: string | null = null;
+  for (const [k, def] of Object.entries(node.props)) {
+    const v = k in props ? props[k] : def.default;
+    if ((def.type === 'color' || def.type === 'paint') && INK_PROPS.has(k) && typeof v === 'string') {
+      const seen = colourOf(doc, v);
+      if (!seen || contrastRatio(seen, back) < 3) props[k] = ink ??= layerColors(doc, compId).ink;
+    }
+    if (k === 'theme' && def.type === 'enum' && !(k in props) && def.options?.includes('dark') && def.options.includes('light')) props.theme = luminance(back) < 0.2 ? 'dark' : 'light';
+  }
+  if (node.sized && node.sized.at > 0) {
+    const f = Math.min(c.width, c.height) / node.sized.at;
+    for (const k of node.sized.props) {
+      const def = node.props[k], v = k in props ? props[k] : def?.default;
+      const scaled = (x: number) => Math.min(def.max ?? Infinity, Math.max(def.min ?? -Infinity, Math.round(x * f * 100) / 100));
+      if (def && typeof v === 'number') props[k] = scaled(v);
+      else if (def && Array.isArray(v) && v.every((x) => typeof x === 'number')) props[k] = v.map(scaled);
+    }
+  }
+  return props;
+}
+
 /** a new layer of a node type, centred, with sensible defaults, in colours that show on the background */
 export function newLayer(doc: TrammeDoc, compId: string, node: NodeType, extra: Partial<Layer> = {}): Layer {
   const c = doc.compositions[compId];
@@ -421,6 +453,7 @@ export function newLayer(doc: TrammeDoc, compId: string, node: NodeType, extra: 
   }
   // the node's own example, where its defaults draw nothing (plan C6): a copy, so layers never share it
   if (node.added && typeof node.added === 'object') Object.assign(props, structuredClone(node.added));
+  fitOnAdd(doc, compId, node, props);
   const positioned = node.type !== 'group' && node.type !== 'code' && node.type !== 'audio';
   return {
     type: node.type, name: t(node.title),

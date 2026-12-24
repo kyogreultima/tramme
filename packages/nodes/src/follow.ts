@@ -11,6 +11,8 @@ interface FollowState { p: Vec2; v: Vec2; trail: Vec2[] }
 
 export const follow: NodeType<FollowProps> = {
   type: 'follow', title: 'Follower', category: 'Generative',
+  // added from the menu: its size, right in a 1080 px frame, scaled with any other (plan C7)
+  sized: { at: 1080, props: ['size'] },
   description: 'a dot that follows another layer on a spring, with a trail',
   props: {
     target: { type: 'layer', default: null, nullable: true, label: 'Follows', animatable: false },

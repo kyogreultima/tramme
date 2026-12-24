@@ -125,6 +125,7 @@ export function declarationsModule(decl: PluginDecl, id: string): PluginModule {
       type: n.type, title: n.title, category: n.category, description: n.description, ai: n.ai, props: n.props,
       ...(n.container ? { container: true } : {}),
       ...(n.added ? { added: n.added } : {}),
+      ...(n.sized ? { sized: n.sized } : {}),
       render: { canvas2d: (ctx, props, host) => drawSandboxed(ctx, host, stub, props) },
       ...(n.hasPath ? { path: (_props: unknown, host: Host) => pathOf(host) } : {}),
       ...(n.hasHandles ? { handles: (props: unknown) => handlesFor(n.type, props) } : {}),

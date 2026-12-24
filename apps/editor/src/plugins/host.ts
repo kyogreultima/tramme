@@ -10,7 +10,7 @@ import type { BuildData } from '../build-kit.ts';
 import type { Ask, ClockSample, DrawPayload, DrawResult, FrameAnswer, FramePayload, FromWorker, LayerSample, MotionSample, PlacedSample, PluginDecl, SandboxDoc, ToWorker } from './protocol.ts';
 
 /** the schema of a node without its code: what a check's samples may cross */
-const schemaOf = (n: NodeType) => ({ type: n.type, title: n.title, category: n.category, description: n.description, ai: n.ai, props: n.props, ...(n.container ? { container: true } : {}), ...(n.added ? { added: n.added } : {}) });
+const schemaOf = (n: NodeType) => ({ type: n.type, title: n.title, category: n.category, description: n.description, ai: n.ai, props: n.props, ...(n.container ? { container: true } : {}), ...(n.added ? { added: n.added } : {}), ...(n.sized ? { sized: n.sized } : {}) });
 const projectPath = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 512 &&
   !/[\\%?#:\u0000-\u001f\u007f]/.test(value) && !value.startsWith('/') &&
   value.split('/').every((part) => part !== '' && part !== '.' && part !== '..');

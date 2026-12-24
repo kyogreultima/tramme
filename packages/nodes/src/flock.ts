@@ -20,6 +20,8 @@ function rng(seed: number): () => number {
 
 export const flock: NodeType<FlockProps> = {
   type: 'flock', title: 'Flock', category: 'Generative',
+  // added from the menu: its lengths, right in a 1080 px frame, scaled with any other (plan C7)
+  sized: { at: 1080, props: ['size', 'margin'] },
   description: 'a flock of little arrows that steer together across the frame',
   props: {
     count: { type: 'number', default: 80, min: 2, max: 400, step: 1, animatable: false, label: 'Count' },

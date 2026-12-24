@@ -49,6 +49,7 @@ export interface SchemaNode {
   container?: boolean;
   /** the props it takes when added from a menu (plain data) */
   added?: NodeType['added'];
+  sized?: NodeType['sized'];
   /** the node declares a `path` (its outline can be read as data by the draw protocol) */
   hasPath?: boolean;
   /** the node declares viewport `handles` */
