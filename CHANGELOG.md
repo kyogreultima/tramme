@@ -38,6 +38,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - On Windows, a fresh clone checks text files out with LF line endings, so the packs' index check passes.
 - "Cut the silences", "Cut the hesitations" and the takes chosen against a script cut the sound with the picture, and each piece keeps its own link: they no longer drift apart. The captions follow the cut, the animation of a piece moves with it, a locked track is left alone, and the gap after the piece can be closed.
 - The preview comes back by itself after the computer sleeps or the graphics driver restarts, instead of staying empty until the page is reloaded; an export gives the graphics card back as soon as it ends.
+- An adjustment layer now replaces the picture it treats (a blur no longer lets the sharp image show through), works under a composition camera, respects its masks, and inside a group treats only the group's layers below it.
 
 ## [0.39.1] - 2026-12-07
 

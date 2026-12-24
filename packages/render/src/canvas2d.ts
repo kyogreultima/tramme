@@ -123,7 +123,16 @@ function drawContent(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: Draw
     }
     ctx.restore();
   }
-  for (const child of L.children) drawLayer(ctx, child, env);
+  if (!L.children.some((c) => c.node.composes === 'adjust')) { for (const child of L.children) drawLayer(ctx, child, env); return; }
+  // an adjustment inside the group treats the group's layers under it, nothing else: the group is drawn apart, then laid down
+  const { width: w, height: h } = ctx.canvas, apart = env.pool.get(w, h);
+  apart.setTransform(ctx.getTransform());
+  drawLayers(apart, L.children, env);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(apart.canvas, 0, 0);
+  ctx.restore();
+  env.pool.release(apart);
 }
 
 /** another layer drawn alone on a canvas of the frame's size, as it shows in the frame (an effect's layer input) */
@@ -457,14 +466,55 @@ function adjustOver(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
   const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
   runEffects(off, fx, L, env, k);
   const filter = fx.map(({ e, type }) => type!.canvas2d?.filter?.(e.props, k) ?? '').filter(Boolean).join(' ');
+  const a = ctx.globalAlpha * L.transform.opacity;
+  // its masks say where it treats (a face darkened, a plate blurred): their coverage, in the layer's place
+  let mask: CanvasRenderingContext2D | null = null;
+  if (L.masks?.length) {
+    mask = env.pool.get(w, h);
+    mask.fillStyle = '#FFFFFF';
+    mask.fillRect(0, 0, w, h);
+    applyMasks(mask, L.masks, ctx.getTransform().multiply(localMatrix(L.transform)), env);
+  }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha *= L.transform.opacity;
-  if (L.layer.blend && L.layer.blend !== 'normal') ctx.globalCompositeOperation = BLEND[L.layer.blend];
-  if (filter) ctx.filter = filter;
-  ctx.drawImage(off.canvas, 0, 0);
+  if (L.layer.blend && L.layer.blend !== 'normal') {
+    // another blend: the treated picture composed over what is drawn, as an adjustment in "screen" is expected to
+    let treated = off;
+    if (mask) { treated = env.pool.get(w, h); if (filter) treated.filter = filter; treated.drawImage(off.canvas, 0, 0); treated.filter = 'none'; treated.globalCompositeOperation = 'destination-in'; treated.drawImage(mask.canvas, 0, 0); }
+    ctx.globalAlpha = a;
+    ctx.globalCompositeOperation = BLEND[L.layer.blend];
+    if (filter && !mask) ctx.filter = filter;
+    ctx.drawImage(treated.canvas, 0, 0);
+    if (treated !== off) env.pool.release(treated);
+  } else {
+    // normal: the treated picture replaces what is drawn, mixed by the opacity (original × (1 − a) + treated × a,
+    // premultiplied: 'lighter' adds); drawn over it, a blur's soft edge or a shift would let the sharp original through
+    let treated = off;
+    if (filter) { treated = env.pool.get(w, h); treated.filter = filter; treated.drawImage(off.canvas, 0, 0); treated.filter = 'none'; }
+    const mix = env.pool.get(w, h);
+    mix.globalCompositeOperation = 'copy';
+    mix.globalAlpha = 1 - a;
+    mix.drawImage(ctx.canvas, 0, 0);
+    mix.globalCompositeOperation = 'lighter';
+    mix.globalAlpha = a;
+    mix.drawImage(treated.canvas, 0, 0);
+    ctx.globalAlpha = 1;
+    if (mask) {
+      // inside the masks the mix, outside the picture as it was: original × (1 − m) + mix × m
+      mix.globalCompositeOperation = 'destination-in';
+      mix.globalAlpha = 1;
+      mix.drawImage(mask.canvas, 0, 0);
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.drawImage(mask.canvas, 0, 0);
+      ctx.globalCompositeOperation = 'lighter';
+    } else ctx.globalCompositeOperation = 'copy';
+    ctx.drawImage(mix.canvas, 0, 0);
+    env.pool.release(mix);
+    if (treated !== off) env.pool.release(treated);
+  }
   ctx.restore();
   env.pool.release(off);
+  if (mask) env.pool.release(mask);
 }
 
 /**
@@ -493,7 +543,9 @@ function drawThroughCamera(ctx: CanvasRenderingContext2D, frame: EvaluatedFrame,
     const d = L.transform.depth ?? 0;
     const blur = cam.blur > 0 ? (cam.blur * Math.abs(d - cam.focus)) / 1000 : 0;
     ctx.filter = blur > 0.25 ? `blur(${blur * k}px)` : 'none';
-    drawLayer(ctx, placed, seen);
+    // an adjustment treats what is already drawn, where it is: the camera does not move it
+    if (L.node.composes === 'adjust') { ctx.filter = 'none'; adjustOver(ctx, L, env); }
+    else drawLayer(ctx, placed, seen);
   }
   ctx.filter = 'none';
 }

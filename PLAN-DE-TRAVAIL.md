@@ -345,19 +345,22 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
 Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `renderer.ts` (temps, flou de mouvement, simulations), `gpu.ts` (chaîne d'effets GLSL), `compositor.ts` (fond, finitions).
 **Règle du lot** : chaque case ajoute un cas à `packages/cli/test/render-effects.test.ts` (ou un fichier voisin), avec des pixels **connus d'avance** : une forme rouge ici, du noir là. Vérifie les deux modes `raster: 'cpu'` et `'gpu'`.
 
-- [ ] **B1 · Le calque d'ajustement double l'image au lieu de la remplacer** `bug` `mesuré` `M`
+- [x] **B1 · Le calque d'ajustement double l'image au lieu de la remplacer** `bug` `mesuré` `M`
   - **Où** : `canvas2d.ts:448` (`adjustOver`). L'image traitée est dessinée **par-dessus** l'originale : sous un flou, le net reste visible ; sous un déplacement, l'image est en double.
   - **À faire** : en fusion normale, remplacer l'image par le mélange exact `original × (1 − opacité) + traité × opacité`. Dans un canvas temporaire : l'original à `1 − a` en `copy`, le traité à `a` en `lighter`, puis recopie en `copy`. Avec un autre mode de fusion, garder la composition par-dessus (c'est ce qu'on attend d'un calque d'ajustement en « écran »).
   - **Fini quand** : un damier net sous un ajustement `fx.blur` à 100 % n'a plus aucun bord net ; à 50 %, la valeur de chaque pixel est la moyenne des deux ; à 0 %, l'image est intacte.
+  - **Fait** : en fusion normale, `adjustOver` remplace l'image par le mélange exact (original à 1 − a en `copy`, traité à a en `lighter`, recopie) ; les autres modes composent par-dessus. Test : `packages/cli/test/render-adjust.test.ts` (processeur et carte graphique, 0 %, 50 %, 100 %).
 
-- [ ] **B2 · Le calque d'ajustement ne fait rien quand la composition a une caméra** `bug` `lu` `S`
+- [x] **B2 · Le calque d'ajustement ne fait rien quand la composition a une caméra** `bug` `lu` `S`
   - **Où** : `canvas2d.ts:476` (`drawThroughCamera`) appelle `drawLayer` pour tous les calques racine, jamais `adjustOver`.
   - **À faire** : la même branche que `drawLayers`. L'ajustement s'applique à ce qui est déjà dessiné, sans être déplacé par la caméra.
   - **Fini quand** : le même document avec et sans caméra neutre (`zoom: 1`) donne la même image.
+  - **Fait** : `drawThroughCamera` appelle `adjustOver` pour un ajustement, sans le déplacer par la caméra. Test : même image avec et sans caméra neutre.
 
-- [ ] **B3 · Le calque d'ajustement ignore ses masques, sa position et sa durée de fondu** `bug` `lu` `M`
+- [x] **B3 · Le calque d'ajustement ignore ses masques, sa position et sa durée de fondu** `bug` `lu` `M`
   - **À faire** : `adjustOver` applique les masques du calque (`applyMasks` sur l'image traitée, avec la transformation du calque), pour assombrir un visage ou flouter une plaque. Un ajustement placé **dans un groupe** ne traite que les calques du groupe situés sous lui.
   - **Fini quand** : un ajustement « noir et blanc » masqué sur la moitié gauche laisse la droite en couleur ; dans un groupe, le reste de l'image n'est pas touché.
+  - **Fait** : les masques de l'ajustement (avec sa transformation) limitent la zone traitée ; un groupe qui contient un ajustement est dessiné à part, l'ajustement ne traitant que les calques du groupe sous lui. Tests : moitié gauche masquée, ajustement dans un groupe.
 
 - [ ] **B4 · La profondeur de champ de la caméra ne floute presque jamais** `bug` `mesuré` `M`
   - **Où** : `drawThroughCamera` pose `ctx.filter = blur(...)` avant `drawLayer`, qui l'écrase dès que le calque a un effet, et chaque enfant d'un groupe est flouté séparément.
