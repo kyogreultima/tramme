@@ -101,7 +101,7 @@ Built-in plugins whose tools analyse the material at authoring time and save the
 
 ### Step 5. Rendering
 
-- [x] Error isolation: in the preview (`isolate` renderer option), a node or effect that throws draws a red frame for its layer and is named in the error bar; the rest renders. Exports keep failing (checked with the CLI). The live preview test is still to do.
+- [x] Error isolation: in the preview (`isolate` renderer option), a node or effect that throws draws a red frame for its layer and is named in the error bar; the rest renders. Exports keep failing (checked with the CLI). The live preview test is still to do. Since plan B19 a node tells loading, a missing file and nothing chosen apart from a real error (see the node contract in document.md); only a real error is drawn red.
 - [x] Finishing effects in GLSL (`gl: { code }`, `stage: 'finish'`): run by the compositor on the accumulated frame in linear light, before glow and grain (ping-pong targets). Built-in: `look.chromatic`, `look.grade`.
 - [x] Layer effects in GLSL: a pass on the layer drawn alone, through one shared WebGL2 canvas (`packages/render/src/gpu.ts`); uniforms generated from the props schema, `uScale` for the preview size.
 - [x] Layer inputs: the `layer` property type (validated, picked in the inspector); GLSL effects get it as a texture of that layer drawn alone, hidden or not; `host.drawLayer(ctx, id)` for nodes. Built-in: `fx.matte` (alpha, luma, inverted), `fx.displace`.

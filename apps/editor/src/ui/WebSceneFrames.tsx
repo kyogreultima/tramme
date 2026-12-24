@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { layerMatrix, staticValue, type TrammeDoc } from '@tramme/core';
 import type { EvaluatedLayer } from '@tramme/core';
 import { SCENE_FRAME_SANDBOX } from '../webscene-frame.ts';
-import { liveScenes, sceneDocument, sceneRevision } from '../webscene-preview.ts';
+import { liveScenes, sceneDocument, sceneProblems, sceneRevision } from '../webscene-preview.ts';
 import { preview } from '../preview.ts';
 import { t } from '../i18n/index.ts';
 import { sceneFolder } from './SceneCode.tsx';
@@ -78,10 +78,11 @@ function SceneFrame({ projectId, doc, folder, size, e, now, scale }: { projectId
   }, []);
 
   useEffect(() => {
-    if (!ready || problem) { liveScenes.delete(folder); preview.invalidate(); return; }
+    if (problem) sceneProblems.set(folder, problem); else sceneProblems.delete(folder);
+    if (!ready || problem) { liveScenes.delete(folder); preview.invalidate(); return () => { sceneProblems.delete(folder); }; }
     liveScenes.add(folder);
     preview.invalidate();
-    return () => { liveScenes.delete(folder); preview.invalidate(); };
+    return () => { liveScenes.delete(folder); sceneProblems.delete(folder); preview.invalidate(); };
   }, [ready, problem, folder]);
 
   // the playhead and the parameters, once per animation frame at most

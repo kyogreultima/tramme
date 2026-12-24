@@ -10,7 +10,7 @@
 // When the environment isolates errors (the editor's preview), a layer that
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
-import { applyMat, DEFAULT_PERSPECTIVE, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
+import { applyMat, DEFAULT_PERSPECTIVE, failureOf, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
 import { effectSteps, glChain, maxTextureSize, nodeContext, resizeNode, warpQuad } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
@@ -97,20 +97,85 @@ export interface DrawEnv {
   canvasFilters?: boolean;
   /** drawFrame paints the composition's background under the layers (sRGB colours from the middle out, its vignette in them): a layer's blend mode then has something to blend with (scenePlate) */
   plate?: string[];
+  /** the words the preview draws a layer's state with (choose a file, a folder): English when not given */
+  failureLabels?: FailureLabels;
 }
 
-/** a layer that failed: its outline in red, hatched, so the problem shows where it is */
-function drawFailure(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv) {
+/** the words a layer's state is drawn with in the preview (the editor's language; English elsewhere) */
+export interface FailureLabels { chooseFile: string; chooseFolder: string }
+const ENGLISH_LABELS: FailureLabels = { chooseFile: 'Choose a file', chooseFolder: 'Choose a folder' };
+
+/**
+ * A layer that could not be drawn, shown in the preview where it is and as what it is (plan B19):
+ * while its file comes, a discreet dashed outline; a missing file, its pictogram and name; nothing
+ * chosen yet, the hint to choose; a real error, the outline in red, hatched.
+ */
+function drawFailure(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv, error: unknown) {
   let b: { x: number; y: number; w: number; h: number } | null = null;
   try { b = L.node.bounds?.(L.props, env.host(L.id)) ?? null; } catch { b = null; }
   b ??= { x: -60, y: -60, w: 120, h: 120 };
+  const state = failureOf(error);
+  // a pixel of the output, in the layer's space: the outline stays as thin at any zoom
+  const m = ctx.getTransform(), px = 1 / Math.max(1e-6, Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)));
   ctx.save();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
-  ctx.strokeStyle = '#FF3B30'; ctx.fillStyle = 'rgba(255,59,48,0.18)'; ctx.lineWidth = 4;
+  if (state?.kind === 'loading') {
+    ctx.strokeStyle = 'rgba(160,160,160,0.7)'; ctx.lineWidth = 1.5 * px; ctx.setLineDash([6 * px, 5 * px]);
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+    ctx.restore();
+    return;
+  }
+  if (state) {
+    ctx.fillStyle = 'rgba(120,120,120,0.22)'; ctx.strokeStyle = 'rgba(200,200,200,0.85)'; ctx.lineWidth = 1.5 * px;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+    const labels = env.failureLabels ?? ENGLISH_LABELS;
+    const label = state.kind === 'missing' ? (state.file ?? '').split(/[\\/]/).pop() || L.id : state.what === 'folder' ? labels.chooseFolder : labels.chooseFile;
+    const u = Math.min(b.w, b.h, 48 * px * 4) / 4, cx = b.x + b.w / 2, cy = b.y + b.h / 2 - u * 0.35;
+    ctx.lineWidth = Math.max(1.5 * px, u / 14); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(230,230,230,0.95)';
+    ctx.beginPath();
+    if (state.kind === 'missing') {
+      // a sheet with its corner folded, struck through
+      const w = u * 0.8, h = u, x = cx - w / 2, y = cy - h / 2, f = w * 0.32;
+      ctx.moveTo(x, y); ctx.lineTo(x + w - f, y); ctx.lineTo(x + w, y + f); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath();
+      ctx.moveTo(x + w - f, y); ctx.lineTo(x + w - f, y + f); ctx.lineTo(x + w, y + f);
+      ctx.moveTo(x - w * 0.25, y + h * 1.1); ctx.lineTo(x + w * 1.25, y - h * 0.1);
+    } else {
+      // a plus: something to add
+      ctx.moveTo(cx - u / 2, cy); ctx.lineTo(cx + u / 2, cy); ctx.moveTo(cx, cy - u / 2); ctx.lineTo(cx, cy + u / 2);
+    }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(240,240,240,0.95)'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.font = `${Math.max(10 * px, u * 0.32)}px sans-serif`;
+    ctx.fillText(label, cx, cy + u * 0.7, b.w * 0.9);
+    ctx.restore();
+    return;
+  }
+  ctx.strokeStyle = '#FF3B30'; ctx.fillStyle = 'rgba(255,59,48,0.18)'; ctx.lineWidth = 3 * px;
   ctx.fillRect(b.x, b.y, b.w, b.h);
   ctx.strokeRect(b.x, b.y, b.w, b.h);
-  ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + b.w, b.y + b.h); ctx.moveTo(b.x + b.w, b.y); ctx.lineTo(b.x, b.y + b.h); ctx.stroke();
+  // hatched: diagonal stripes over the box, a stripe every 14 output pixels
+  ctx.save();
+  ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
+  ctx.strokeStyle = 'rgba(255,59,48,0.55)'; ctx.lineWidth = 2 * px;
+  const step = 14 * px;
+  ctx.beginPath();
+  for (let d = -b.h; d < b.w; d += step) { ctx.moveTo(b.x + d, b.y + b.h); ctx.lineTo(b.x + d + b.h, b.y); }
+  ctx.stroke();
   ctx.restore();
+  ctx.restore();
+}
+
+/**
+ * A node that threw while drawing. In the preview (env.onError) it is shown where it is, and only a
+ * missing file or a real error is reported; in an export nothing is drawn for a layer with nothing
+ * chosen, and anything else stops the frame.
+ */
+function nodeFailed(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv, e: unknown) {
+  const state = failureOf(e);
+  if (!env.onError) { if (state?.kind === 'choose') return; throw e; }
+  drawFailure(ctx, L, env, e);
+  if (state?.kind !== 'loading' && state?.kind !== 'choose') env.onError(L.id, e as Error);
 }
 
 /** the node and its children, in the layer's local space (transform already applied) */
@@ -119,12 +184,7 @@ function drawContent(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: Draw
   if (draw) {
     ctx.save();
     try { draw(ctx, L.props, env.host(L.id)); }
-    catch (e) {
-      if (!env.onError) throw e;
-      ctx.restore(); ctx.save();
-      drawFailure(ctx, L, env);
-      env.onError(L.id, e as Error);
-    }
+    catch (e) { ctx.restore(); ctx.save(); nodeFailed(ctx, L, env, e); }
     ctx.restore();
   }
   const glo = L.node.render.gl;
@@ -140,11 +200,7 @@ function drawContent(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: Draw
       glo(g, L.props, env.host(L.id), b);
       // the node drew its corner of the shared canvas: w × h from GL's bottom left, the top of the canvas below it
       ctx.drawImage(g.canvas as CanvasImageSource, 0, g.canvas.height - h, w, h, b.x, b.y, b.w, b.h);
-    } catch (e) {
-      if (!env.onError) throw e;
-      drawFailure(ctx, L, env);
-      env.onError(L.id, e as Error);
-    }
+    } catch (e) { nodeFailed(ctx, L, env, e); }
     ctx.restore();
   }
   if (!L.children.some((c) => c.node.composes === 'adjust')) { for (const child of L.children) drawLayer(ctx, child, env); return; }

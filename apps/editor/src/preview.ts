@@ -24,8 +24,8 @@ import { comp, compIdOf, S, setRegistry, setTime, toast, viewDoc } from './state
 import { attachInstalled, attachIsolated, onSandboxStopped, pluginHost, pluginToolHost, SandboxClosed } from './plugins/index.ts';
 import { copiesIn, copyId, counted, installed, installedFor, installedTypes, offIn, permitted, sandboxedDoc, stopped, STRIKES } from './installed.ts';
 import { bindSandbox, blitPicture, blitSandboxFrame, declarationsModule, ensureDeclared, ensureSandboxDoc, moduleItemsOf, renderSandboxFrame, resetSandbox, sandboxDeclaration, type SandboxContext } from './plugins/sandbox-draw.ts';
-import { setWebScenePlaceholder } from '@tramme/nodes';
-import { liveScenes, sceneRevision } from './webscene-preview.ts';
+import { setWebSceneState } from '@tramme/nodes';
+import { liveScenes, sceneProblems, sceneRevision } from './webscene-preview.ts';
 import { disposeSceneCapture, setSceneLiveView } from './webscene-snapshot.ts';
 import { t } from './i18n/index.ts';
 import { MASTER_METER_ID, previewMeters } from './audio-meters.ts';
@@ -39,7 +39,8 @@ import { Preparer } from './prepare-run.ts';
 import { editorRenderer } from './render-options.ts';
 // a stopped sandbox leaves the saved project and the open edits as they were; the next call starts a fresh one
 onSandboxStopped((reason) => toast(t('editor.pluginStopped', { reason }), 'error', 9000));
-setWebScenePlaceholder((folder) => (liveScenes.has(folder) ? null : t('viewport.websceneCaptured', { folder })));
+// a scene the viewport shows live is drawn as nothing under it; one on its way, a discreet outline; one that failed, its error at the layer (plan B19)
+setWebSceneState((folder) => (liveScenes.has(folder) ? 'live' : sceneProblems.has(folder) ? new Error(sceneProblems.get(folder)!) : 'loading'));
 
 /** the slowest pace a media element takes (browsers refuse less): slower, it waits */
 const MIN_ELEMENT_RATE = 0.0625;
@@ -142,7 +143,7 @@ class Preview {
       const sandboxed = sandboxedDoc(doc0);
       // the sandbox's declarations are needed before the renderer opens: it registers from them, and the modules never load on the page
       const refused = sandboxed ? await ensureDeclared(pluginHost(new URL(S.docUrl.peek(), location.href).href), moduleItemsOf(doc0, new URL(S.docUrl.peek(), location.href).href)) : [];
-      this.renderer = await Renderer.open(doc0, editorRegistry(), new URL(S.docUrl.peek(), location.href).href, this.canvas, { ...editorRenderer(sandboxed, compIdOf(doc0)), scale: S.previewScale.peek(), preserve: false, isolate: true, proxies: prefs.peek().proxies });
+      this.renderer = await Renderer.open(doc0, editorRegistry(), new URL(S.docUrl.peek(), location.href).href, this.canvas, { ...editorRenderer(sandboxed, compIdOf(doc0)), scale: S.previewScale.peek(), preserve: false, isolate: true, proxies: prefs.peek().proxies, failureLabels: { chooseFile: t('viewport.chooseFile'), chooseFolder: t('viewport.chooseFolder') } });
       this.applied = doc0;
       // a plugin the sandbox refused leaves the others: said once, its layers fail where they draw
       if (refused.length) toast(t('editor.pluginSandbox', { error: refused.join('; ') }), 'error', 9000);

@@ -6,7 +6,7 @@
 // origin, framed square by `height` composition pixels; the camera sits far
 // enough to hold the whole model whatever its shape.
 
-import { type NodeType, type NodeGL } from '@tramme/core';
+import { NothingChosen, type NodeType, type NodeGL } from '@tramme/core';
 import { parseGltf, sampleChannel, type GltfModel, type GltfNode } from './gltf.ts';
 import { M, ident, mul, trs, turnY, turnX, move, project, lookAt, uploadMesh, envTexture, rgbOf, setLit, LIT_FRAG, LIT_VERT, type Mat4, type Upload } from './gl3d.ts';
 
@@ -95,8 +95,9 @@ export const model: NodeType = {
   },
   render: {
     gl(g: NodeGL, p: any, host) {
-      const m = p.source ? loadedModel(p.source, host.asset<ArrayBuffer>(p.source)) : null;
-      if (!m) throw new Error('the model file is not loaded yet');
+      // no file yet: the preview asks for one, an export leaves the layer empty (plan B19)
+      if (!p.source) throw new NothingChosen('file');
+      const m = loadedModel(p.source, host.asset<ArrayBuffer>(p.source));
       const { gl } = g;
       // this layer's picture: g.width × g.height from the bottom left of the type's shared canvas
       gl.viewport(0, 0, g.width, g.height);

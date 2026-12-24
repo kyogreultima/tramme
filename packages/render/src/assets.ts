@@ -2,7 +2,7 @@
 // never waits and never depends on timing. Paths resolve against the
 // document's URL. sync() follows edits: only new or changed assets load.
 
-import { parseCube, readBounded, type Asset, type TrammeDoc } from '@tramme/core';
+import { FileLoading, FileMissing, parseCube, readBounded, type Asset, type TrammeDoc } from '@tramme/core';
 import { VideoFrames } from './video.ts';
 
 /** the longest side, in pixels, of an SVG drawn without a size of its own */
@@ -218,10 +218,15 @@ export class AssetStore {
     return new URL(this.info(id).src, this.base).href;
   }
 
+  /** a kept asset; else what it is (plan B19): its file missing, still coming, or not one of the project's */
   get<T>(id: string): T {
     const e = this.loaded.get(id);
-    if (!e) throw new Error(`asset not loaded: ${id}`);
-    return e.value as T;
+    if (e) return e.value as T;
+    const a = this.doc.assets[id];
+    if (!a) throw new Error(`unknown asset: ${id}`);
+    const why = this.offline.get(id);
+    if (why !== undefined) throw new FileMissing(a.src, why);
+    throw new FileLoading(a.src);
   }
 
   has(id: string) { return this.loaded.has(id); }

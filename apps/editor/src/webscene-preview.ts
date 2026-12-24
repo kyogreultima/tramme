@@ -13,8 +13,10 @@ import { buildSceneFrame, toDataUrl } from './webscene-frame.ts';
 export const sceneRevision = signal(0);
 export const bumpScene = () => { sceneRevision.value += 1; };
 
-/** scenes the viewport shows live: the canvas draws nothing for them (see setWebScenePlaceholder) */
+/** scenes the viewport shows live: the canvas draws nothing for them (see setWebSceneState) */
 export const liveScenes = new Set<string>();
+/** scenes whose live view failed (folder → why): the canvas shows the error at the layer, not a scene forever loading */
+export const sceneProblems = new Map<string, string>();
 
 let runtime: Promise<string> | null = null;
 /** the seek runtime every scene imports, a file of the editor's own build */

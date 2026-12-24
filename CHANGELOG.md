@@ -22,6 +22,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The editor's export, the command line and the online render now share the same render profiles, so a film looks the same wherever it is made. Motion blur is exact (sub-frames) by default everywhere; the command line's and the online render's new --fast option (and render=fast) uses the fast blur.
 - Glow intensity is now continuous from 0 to 8 (0 means none): soft glows such as the Dreamy glow and Readable anywhere presets, set below 1, are now as subtle as intended, where they used to be drawn at full strength.
 - The camera's depth of field uses the canvas's own blur where the browser has one, over each layer's box only, so camera scenes render fast without a graphics card.
+- The preview now tells apart a layer whose file is loading (a discreet outline), a missing file (its name), a layer with no file or folder chosen yet (a hint to choose one) and a real error (the red frame); a 3D model with a missing file no longer stops the whole preview, and exports draw none of these.
 
 ### Fixed
 

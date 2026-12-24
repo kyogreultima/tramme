@@ -5,7 +5,7 @@
 
 import { assertValid, DocSchema, Evaluator, invertMat, type LayerError, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
 import { AssetStore } from './assets.ts';
-import { cameraPlace, CanvasPool, canvasOptions, scenePlate, drawComposed, drawFrame, drawLayers, type DrawEnv, type HostFactory } from './canvas2d.ts';
+import { cameraPlace, CanvasPool, canvasOptions, scenePlate, drawComposed, drawFrame, drawLayers, type DrawEnv, type FailureLabels, type HostFactory } from './canvas2d.ts';
 import { Compositor, type Finish, type FinishPass, type Look } from './compositor.ts';
 import { finishPasses } from './passes.ts';
 import { noParts, type FrameParts } from './timing.ts';
@@ -142,6 +142,8 @@ export const AHEAD_FRAMES = 2;
 export interface RendererOptions {
   /** false: blur, shadow and glow run as GLSL even where the canvas has filters (tests; how Safari draws them) */
   canvasFilters?: boolean;
+  /** the words the preview draws a layer's state with (choose a file, a folder; plan B19): English when not given */
+  failureLabels?: FailureLabels;
   compId?: string;
   /** 'cpu' (default): exact analytic anti-aliasing; 'gpu': faster, less precise on paths */
   raster?: 'cpu' | 'gpu';
@@ -215,6 +217,7 @@ export class Renderer {
   private preserve = true;
   private isolate = false;
   private canvasFilters: boolean | undefined;
+  private failureLabels: FailureLabels | undefined;
   private pluginModule?: RendererOptions['pluginModule'];
   /** the sandbox owns the plugin's modules: the asset store skips them and the registry takes `sandboxDeclarations`; the editor flips it when the setting changes */
   sandboxModules = false;
@@ -248,6 +251,7 @@ export class Renderer {
     r.preserve = opts.preserve ?? true;
     r.isolate = opts.isolate ?? false;
     r.canvasFilters = opts.canvasFilters;
+    r.failureLabels = opts.failureLabels;
     r.pluginModule = opts.pluginModule;
     r.sandboxModules = opts.sandboxModules ?? false;
     r.sandboxDeclarations = opts.sandboxDeclarations;
@@ -335,7 +339,13 @@ export class Renderer {
         if (node.load && !this.sandboxModules) {
           const t = layer.in ?? 0;
           const L = this.evaluator.layerAt(id, t, compId);
-          await node.load(L.props, this.hostFactory({ t, frame: Math.round(t * comp.fps) }, compId)(id));
+          try { await node.load(L.props, this.hostFactory({ t, frame: Math.round(t * comp.fps) }, compId)(id)); }
+          catch (e) {
+            // the preview opens all the same: the frame draws that layer as what it is (its file missing,
+            // a real error), and the load is tried again at the next change; an export stops here
+            if (!this.isolate) throw e;
+            continue;
+          }
         }
         this.loadedLayers.add(layer);
       }
@@ -423,6 +433,7 @@ export class Renderer {
     return {
       host: this.hostFactory(frame, compId), registry: this.registry, pool: this.pool, scale: [this.sx, this.sy], t: frame.t,
       ...(this.canvasFilters !== undefined ? { canvasFilters: this.canvasFilters } : {}),
+      ...(this.failureLabels ? { failureLabels: this.failureLabels } : {}),
       layerAt: (id) => this.layerOf(id, frame.t, compId, frame.instance),
       ...(this.isolate ? { onError: (id: string, e: Error) => { this.errors.set(id, e.message); } } : {}),
     };
