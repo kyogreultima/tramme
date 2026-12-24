@@ -1,0 +1,3250 @@
+# Plan de travail de Tramme
+
+Ce document est écrit pour **une session Claude Code qui travaille seule, en ligne, sur une copie de ce dépôt**, sans accès à la conversation qui l'a produit. Il contient tout ce qu'il lui faut : les bugs constatés, les corrections déjà testées, les améliorations et les fonctions à ajouter, chacune sous forme de case à cocher.
+
+- **Base** : branche `develop`, commit `478c8de9` (version 0.39.1). Les numéros de ligne viennent de ce commit ; ils bougeront, le nom de la fonction est toujours donné avec.
+- **Origine** : audit complet du 24 décembre 2026 (lecture du code, 2 342 réglages dessinés un par un, 97 commandes lancées, exports chronométrés, écrans vérifiés de 360 à 1600 px).
+- **Mission** : corriger d'abord, compléter ensuite, et continuer **sans s'arrêter** tant qu'il reste une case qui n'est ni cochée ni bloquée.
+- **Pour lancer la session**, lui écrire : « Lis la section 0 de `PLAN-DE-TRAVAIL.md`, puis exécute ce plan jusqu'au bout, sans t'arrêter entre les cases. »
+
+> **Ne lis pas ce fichier d'un bloc** : il est long exprès. Lis la section 0, puis un lot à la fois, par exemple `sed -n '/^## K\. /,/^## L\. /p' PLAN-DE-TRAVAIL.md`. Les annexes se consultent quand une case y renvoie.
+
+**407 cases** : 75 bugs, 115 améliorations, 170 fonctions à ajouter, 24 d'outillage, 23 enquêtes. 137 constats ont été mesurés en exécutant le code, 209 viennent de sa lecture.
+
+| Lot | Sujet | Cases | dont bugs |
+|---|---|---|---|
+| [A](#a-corrections-prêtes-à-poser) | Corrections prêtes à poser | 19 | 18 |
+| [B](#b-bugs-du-rendu) | Bugs du rendu | 27 | 21 |
+| [C](#c-bugs-des-éléments-prêts-à-lemploi-et-de-léditeur) | Bugs des éléments prêts à l'emploi et de l'éditeur | 23 | 22 |
+| [D](#d-export) | Export | 20 | 3 |
+| [E](#e-garde-fous--des-yeux-et-des-filets) | Garde-fous : des yeux et des filets | 16 |  |
+| [F](#f-presets-et-galerie) | Presets et galerie | 17 |  |
+| [G](#g-transitions) | Transitions | 12 |  |
+| [H](#h-effets) | Effets | 16 |  |
+| [I](#i-texte) | Texte | 15 |  |
+| [J](#j-formes-et-couleurs) | Formes et couleurs | 14 |  |
+| [K](#k-manipuler-dans-limage) | Manipuler dans l'image | 21 | 2 |
+| [L](#l-timeline-et-animation) | Timeline et animation | 19 |  |
+| [M](#m-son) | Son | 15 | 1 |
+| [N](#n-vidéo) | Vidéo | 17 | 1 |
+| [O](#o-3d-particules-et-physique) | 3D, particules et physique | 12 |  |
+| [P](#p-données-et-graphiques) | Données et graphiques | 13 |  |
+| [Q](#q-échanges-de-fichiers) | Échanges de fichiers | 14 |  |
+| [R](#r-assistant) | Assistant | 13 |  |
+| [S](#s-accueil-modèles-et-prise-en-main) | Accueil, modèles et prise en main | 14 | 1 |
+| [T](#t-accessibilité-et-langues) | Accessibilité et langues | 12 | 2 |
+| [U](#u-bureau-et-mobile) | Bureau et mobile | 9 | 1 |
+| [V](#v-serveur-code-public) | Serveur (code public) | 12 | 1 |
+| [W](#w-performance) | Performance | 12 | 1 |
+| [X](#x-qualité-du-code-et-outils) | Qualité du code et outils | 12 | 1 |
+| [Y](#y-grandes-directions-plus-tard) | Grandes directions, plus tard | 16 |  |
+| [Z](#z-ce-que-laudit-na-pas-couvert) | Ce que l'audit n'a pas couvert | 17 |  |
+
+Puis : [annexes](#annexes) (patch, transitions, inventaire, licences, mesures, limites de l'audit, scripts) et [suivi](#suivi) (questions, blocages, journal).
+
+---
+
+## 0. Mode d'emploi pour la session
+
+### 0.1 Avant la première case (une seule fois)
+
+1. Lis `CONTRIBUTING.md`, puis `docs/roadmaps.md` (section « Running it »), `docs/document.md`, `docs/i18n.md`, `docs/packs.md` et `README.md` (section « Known limits »). Ces fichiers sont la règle du dépôt ; ce plan ne fait que s'y brancher.
+2. Crée la branche de travail à partir de la dernière version de `develop` : `git fetch origin && git switch -c feat/plan-de-travail origin/develop`. Si l'environnement t'impose un autre nom de branche, garde-le, mais vérifie que sa base est bien `origin/develop` (`git merge-base --is-ancestor origin/develop HEAD`).
+3. Installe : Node 24 ou plus (`nvm install 24` si la machine a plus ancien), `corepack enable` (à défaut `npm i -g pnpm@12.18.0`, la version que nomme `package.json`), puis `pnpm install --frozen-lockfile`. Quand le réseau le permet, cette installation télécharge aussi un Chrome (par Puppeteer) et `ffmpeg`.
+4. Trouve un Chrome, sinon tous les tests qui dessinent sont **sautés en silence** (ils ne sont pas verts, ils ne tournent pas) :
+   ```sh
+   for c in "$CHROME_PATH" /usr/bin/google-chrome /usr/bin/chromium /usr/bin/chromium-browser ~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome ~/.cache/puppeteer/chrome/*/chrome-linux64/chrome; do [ -x "$c" ] && echo "$c" && break; done
+   # rien trouvé : l'un des deux
+   npx -y @puppeteer/browsers install chrome@stable
+   npx -y playwright install --with-deps chromium
+   export CHROME_PATH=/chemin/trouvé        # à remettre dans chaque nouveau terminal
+   ```
+   Si le réseau l'interdit, note-le dans le journal et continue : les tests de rendu tourneront dans la CI de la pull request.
+5. Rust n'est utile que pour `apps/desktop` (lot U). Sans lui, les tests de stockage du bureau sont sautés, c'est normal.
+6. Prends l'état de départ : `pnpm typecheck`, `node scripts/packs/index.ts --check`, `pnpm test`. Écris dans le journal (fin du document) ce qui échoue **déjà**, pour ne pas te l'attribuer ensuite.
+7. Fais les tâches E1 et E2 tout de suite après : elles te donnent des yeux (une planche d'images de tout le catalogue) pour la suite.
+
+### 0.2 La boucle (une case à la fois)
+
+1. **Choisir** : la première case `- [ ]` non bloquée dans l'ordre de passage (0.6). Pour la trouver sans relire tout le document, avec la lettre du lot en cours : `grep -n '^- \[ \] \*\*F' PLAN-DE-TRAVAIL.md | head -3`.
+2. **Lire** : la case, l'introduction de son lot, les fichiers qu'elle nomme, et la fonction existante la plus proche. Vérifie que le constat est encore vrai : `develop` a pu bouger. Un constat devenu faux se note et se coche (« déjà corrigé par … »).
+3. **Reproduire** quand c'est un bug : écris d'abord le test qui échoue.
+4. **Construire**, dans le style du code voisin.
+5. **Vérifier** : `pnpm typecheck` toujours, puis `pnpm exec vitest run <dossiers de tests des paquets touchés>`. `pnpm site:build` seulement si `docs/` ou `apps/site` changent. Pour tout ce qui se voit, regarde l'image (0.5).
+6. **Noter** : coche la case (`- [x]`), ajoute sous elle une ligne `Fait : <commit court>, <ce qui reste ou ce qui n'a pas pu être vérifié ici>`, et une ligne dans `CHANGELOG.md` sous `Unreleased`, en anglais, écrite pour les utilisateurs.
+7. **Valider** : un commit par case (ou par petit groupe indissociable), message Conventional Commits en anglais, signé (`git commit -s`), avec le code, ses tests, la case et la ligne du changelog ensemble. Suis la règle de `docs/roadmaps.md` sur l'auteur des commits. Puis pousse la branche.
+8. **Recommencer** sans attendre de réponse.
+
+Après un résumé automatique de ta conversation, relis seulement : cette section 0, le journal, et le lot en cours. L'état du travail est dans les cases et dans `git log`, pas dans ta mémoire.
+
+**Une case trop grosse** (taille XL, ou plus d'une dizaine de fichiers) : découpe-la d'abord en sous-cases écrites sous elle, puis traite-les une par une.
+
+**Une nouvelle trouvaille** en chemin : ajoute une case au bon lot, avec le même format. Ne la corrige tout de suite que si elle bloque ce que tu fais.
+
+### 0.3 Quand quelque chose coince
+
+- **Trois essais honnêtes** sur le même échec : annule le travail en cours, écris `⛔` juste après la case (`- [ ] ⛔ **X0 · …`) pour que la recherche de 0.2 ne la propose plus, mets `Bloqué : <raison>` dessous, inscris-la dans « Cases bloquées » en fin de document, passe à la suivante. Quand un lot est fini, reviens une fois sur ses cases bloquées : ce qui manquait est peut-être là.
+- **Une décision revient au propriétaire** (voir 0.7) : écris la question dans « Questions au propriétaire », fais la partie qui n'en dépend pas, passe à la suivante. `docs/roadmaps.md` demande de s'arrêter dans ce cas ; ici, on inscrit et on continue, **sans trancher à sa place**.
+- **`develop` a bougé** : fusionne-le dans ta branche (`git merge origin/develop`, jamais de rebase), relance la suite complète une fois.
+- **La CI échoue à cause de `develop`** et pas de toi : note-le, continue.
+- **Tu ne dois t'arrêter** que lorsque toutes les cases sont cochées ou bloquées, c'est-à-dire quand `grep -c '^- \[ \] \*\*' PLAN-DE-TRAVAIL.md` répond 0. Un point d'étape, un lot fini ou une pull request ouverte ne sont pas des raisons de s'arrêter.
+
+### 0.4 Ce qui veut dire « fini »
+
+Une case est finie quand tout ceci est vrai :
+
+- le comportement décrit dans « Fini quand » est constaté, pas supposé ;
+- un test automatique échouerait si on annulait le changement ;
+- le rendu reste une **fonction pure du temps** (pas de `Math.random()` sans graine, pas d'horloge, pas d'état gardé d'une image à l'autre) : la même image, dessinée seule ou après d'autres, est identique ;
+- un document existant s'ouvre et se dessine comme avant (format : ajouts seulement ; après un ajout au format, `pnpm schema`) ;
+- toute modification du document passe par des opérations (`commit`, une seule étape d'annulation) ;
+- chaque texte visible passe par `t()` avec sa clé en anglais **et** en français ; chaque nom de réglage, de calque, d'effet ou de preset a sa traduction dans la section `content` de `fr.json` ;
+- un nouvel outil est un outil du vocabulaire de l'éditeur, avec ses notes `ai` (`when`, `avoid`) ;
+- l'écran tient à 360 px de large, au doigt et au clavier, sans couleur en dehors des jetons du thème ;
+- un pack modifié a sa version augmentée (`meta.version`), sinon les projets qui l'utilisent ne se voient pas proposer la mise à jour, et `node scripts/packs/index.ts` a été relancé.
+
+### 0.5 Vérifier une image sans carte graphique
+
+La machine en ligne n'a en général pas de carte graphique : Chrome dessine alors avec un moteur logiciel. **Les images sont justes, les durées ne le sont pas.** N'écris donc jamais de critère en millisecondes ; juge sur l'image et sur la structure (nombre de passes, de calques refaits, d'octets gardés en mémoire).
+
+```sh
+node packages/cli/src/main.ts still examples/showreel --t 1,4,9 --out /tmp/vue      # des images d'un projet
+node packages/cli/src/main.ts check examples/showreel                                # les contrôles de qualité
+node packages/cli/src/main.ts compare /tmp/avant /tmp/apres --diff /tmp/ecart        # deux dossiers d'images
+```
+
+Regarde **toi-même** les images produites (l'outil de lecture de fichiers ouvre les PNG). Pour l'interface : lance l'éditeur, pilote-le avec `puppeteer-core` (déjà dans le dépôt) et prends des captures. `pnpm dev` demande un compte Cloudflare à cause de la liaison `ai` ; en attendant la tâche X3 :
+
+```sh
+node apps/editor/build.ts                     # toujours depuis la racine du dépôt
+# copie apps/worker/wrangler.jsonc en apps/worker/wrangler.local.jsonc sans la ligne "ai", puis :
+pnpm exec wrangler dev -c apps/worker/wrangler.local.jsonc --port 8790 --ip 127.0.0.1 --var DEV_OPEN:1 --persist-to .wrangler/state-local
+```
+
+Dans la page, `window.__tramme` donne accès à l'état (`S.doc.value`, `S.selection.value`), à `commit`, `select`, `setTime` et `runTool`. Un outil rend un événement `proposal` dont il faut valider les `ops`.
+
+### 0.6 Ordre de passage
+
+1. **E1, E2, X3** : voir, comparer, lancer l'éditeur.
+2. **A** en entier : corrections déjà écrites et testées (annexe 1).
+3. **B, C, D** : les bugs, puis l'export.
+4. **E** (le reste) : les garde-fous qui empêchent les bugs de revenir.
+5. **F, G, H, I** : presets, transitions, effets, texte. C'est ce que l'utilisateur voit et réclame le plus.
+6. **K, L, J** : manipulation directe, timeline, formes.
+7. **M, N, P** : son, vidéo, données.
+8. **S, R, Q, T** : accueil et modèles, assistant, échanges de fichiers, accessibilité.
+9. **W, V, O, U, X** : performance générale, serveur, 3D, bureau, qualité du code.
+10. **Z** : audits des parties jamais examinées, à glisser quand un lot se termine.
+11. **Y** : idées à long terme, seulement quand tout le reste est coché ou bloqué.
+
+À l'intérieur d'un lot, l'ordre est celui des numéros.
+
+### 0.7 Décisions qui appartiennent au propriétaire
+
+Ne tranche pas ces questions. La colonne de droite dit ce que tu peux faire sans attendre. Le propriétaire peut répondre en cochant ou en écrivant dans la première colonne.
+
+| Décision | En attendant |
+|---|---|
+| ☐ **DEC-1. Flou de mouvement par défaut de l'export** : sous-images (exact, lent) ou flou rapide (5 fois plus rapide sur le film `anime`, un peu différent) | Corrige le flou rapide (B5, B6), propose-le comme option « Rapide » de l'export, laisse l'exact par défaut |
+| ☐ **DEC-2. Thème par défaut** : « Verre réfractif (expérimental) » est aujourd'hui le thème des nouveaux utilisateurs (`apps/editor/src/theme/pref.ts:28`) | Ne change rien |
+| ☐ **DEC-3. Flèches du clavier** : elles avancent image par image ; déplacer le calque sélectionné demanderait de changer cette habitude | Ajoute le déplacement sur `Alt` + flèches (K7), garde les flèches seules |
+| ☐ **DEC-4. Opacité d'un groupe** : aujourd'hui multipliée dans chaque enfant (les superpositions se voient) | Ajoute une case « Fondre d'un bloc » éteinte par défaut (B16) |
+| ☐ **DEC-5. Nouvelles langues de l'interface** (espagnol, portugais, arabe, allemand…) : lesquelles, et relues par qui | Prépare l'infrastructure (T8), n'expédie aucune langue non relue |
+| ☐ **DEC-6. Qualité d'export par défaut** : aujourd'hui « très haute » (environ 26 Mb/s en 1080p, 35 Mo pour 10 s) | Ajoute le choix et l'estimation du poids (D3), garde la valeur actuelle par défaut |
+| ☐ **DEC-7. Licence des modèles et presets créés ici** : même licence que le dépôt ou domaine public | Même licence que le dépôt |
+| ☐ **DEC-8. Une seule pull request, ou une par groupe de lots** | Suis `docs/roadmaps.md` : une branche, une pull request vers `develop`, jamais fusionnée par toi. Ouvre-la **en brouillon** dès le lot A fini, pour que la CI tourne à chaque envoi, et tiens sa description à jour |
+
+### 0.8 Interdits
+
+- Pousser sur `develop` ou `main`, forcer un push, fusionner une pull request, publier une version, déployer.
+- Pousser un commit dont les vérifications échouent.
+- Ajouter un fournisseur, une clé, un compte, un serveur ou de la télémétrie à une fonction qui marche aujourd'hui en local.
+- Ajouter au paquet de l'éditeur une dépendance de plus de 1 Mo sans accord : charge-la à la demande ou fais-en un pack.
+- Embarquer un modèle d'IA ou un média dont la licence interdit l'usage commercial. **À éviter dans tous les cas : GSAP** (sa licence interdit les outils d'animation visuelle concurrents) **et Remotion** (payant à partir de 4 personnes). Voir l'annexe 4.
+- Copier du code GPL ou LGPL dans le dépôt.
+- Désactiver, sauter ou affaiblir un test pour le faire passer. Si un test décrit l'ancien comportement et que la case demande de le changer, modifie-le et dis-le dans le commit.
+- Mettre dans ce dépôt, qui est **public**, des informations sur le dépôt privé, des clés, des adresses internes. Ce plan ne décrit volontairement ni les comptes ni la facturation. Un problème de sécurité se signale comme le dit `SECURITY.md`, pas dans une case ni dans une pull request.
+
+### 0.9 Lire une case
+
+```
+   - [ ] **X0 · Titre court** `type` `preuve` `taille`
+```
+
+- **Type** : `bug`, `amélioration`, `fonction`, `outillage`, `audit`.
+- **Preuve** : `mesuré` (reproduit en exécutant le code), `lu` (vu dans le code, pas exécuté : vérifie d'abord), `projet` (limite que le README reconnaît), `idée`.
+- **Taille** : `S` un ou deux fichiers · `M` un paquet · `L` plusieurs paquets · `XL` à découper avant de commencer.
+- « Dépend de » : à faire après.
+- Une case sans « Fini quand » se juge avec 0.4 et avec l'introduction de son lot.
+- `A7`, `M12`… renvoient à une autre case de ce plan ; `DEC-3` à une décision de 0.7.
+
+---
+
+## 1. État mesuré au départ
+
+### 1.1 Ce qui va bien (à ne pas refaire)
+
+La suite de tests passe (2 941 tests ; sous Windows seulement, 2 échouent d’un cheveu, voir X5). Le document, l'évaluateur, l'annulation, le bac à sable des plugins, l'import et l'export de projets sont solides. L'aperçu est rapide : projets d'exemple ouverts en 1,8 à 3,2 s, modifications visibles en moins de 50 ms. Aucune traduction française ne manque (2 385 clés).
+
+**Existe déjà, à ne pas proposer comme nouveau** : masques (ajout, soustraction, intersection, contour progressif, suivi), LUT, courbes, roues, étalonnage, HSL, courbes de teinte, isolation de couleur, oscilloscopes, pipette, incrustation fond vert, stabilisation, proxys, rampes de vitesse, voix et débruitage, coupe des silences et des hésitations, lissage de peau, agrandissement, interpolation d'images, 10 bits et HDR en ligne de commande, 8 transitions avec bande dans la timeline et fondu du son, pistes, montage par insertion et par écrasement, rognage avec décalage, glissement, multicaméra, mixeur, voix off enregistrée, chutiers, moniteur source, courts verticaux, listes d'événements, légendes accrochées à un objet suivi, séquences d'images, visites guidées, jetons et kits de marque, planches d'ambiance, scènes web, images et clips générés, place de marché de plugins, zones de sécurité et grille, import SVG en tracés, transcription, traduction d'un film, composants et instances, blocs, plage d'export, sélection par Maj + clic, tracé progressif (`trim`) sur les formes.
+
+### 1.2 Ce qui ne va pas
+
+| Sujet | Constat | Lot |
+|---|---|---|
+| Export dans le navigateur | film `anime` (10,5 s, 1080p) : 283,6 s et interface figée 276,9 s ; 12,2 s et jamais figée avec une seule option changée | A6, D |
+| Aperçu | vide pour toujours après une mise en veille ou un pilote graphique relancé | A18 |
+| Vidéo parlée | couper les silences ne coupe que l'image : le son se décale | A19 |
+| Son | un clic à chaque coupe au milieu d'une onde | M1 |
+| Fichiers vidéo | `.mkv`, `.m4v`, `.mts`, `.opus` refusés sur leur nom, alors que le lecteur embarqué les lit | N1 |
+| Clavier français | « . » (Écraser) et les chiffres (repères) ne répondent pas ; `Maj+1`, annoncé, n'est écrit nulle part | K20, K11 |
+| Destinations d'export | « Corriger » la taille réduit le film à un quart de l'image ou le recadre sur son coin | D1 |
+| Menu « Ajouter un calque » | 21 entrées sur 102 cassées dans un projet neuf | A2 à A4, A14 |
+| Rendu | calque d'ajustement qui double l'image, profondeur de champ presque inopérante, flou de mouvement qui ignore rotation et échelle, images coupées par les effets | B |
+| Recettes et modèles | débordent avec un texte long, surtout en vertical 9:16 | C, I |
+| Presets | 4 calques, 4 piles d'effets, 8 couleurs, 8 transitions, 3 exemples à l'accueil | F, G, S |
+| Texte | pas de largeur de bloc, ni styles par portion, ni animateur par lettre, ni texte sur tracé | I |
+| Manipulation | pas d'aimantation, pas d'alignement, pas de transformation groupée, pas d'édition du texte dans l'image | K |
+| Réglages | 46 propriétés sur 822 se modifient en tapant du JSON | C8, P |
+
+Les mesures complètes sont dans l'annexe 5.
+
+---
+
+## A. Corrections prêtes à poser
+
+Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige tout ce lot, sauf A17. Il a été vérifié : types au vert, aucune nouvelle erreur dans la suite de tests, 2 342 réglages dessinés sans erreur, et les gestes concernés rejoués dans le vrai éditeur. Il ne contient que deux tests nouveaux (A8 et A19) : **les autres restent à écrire**, c'est le travail des cases A2 à A18.
+
+- [ ] **A1 · Appliquer le patch de l'annexe 1** `bug` `mesuré` `S`
+  - **À faire** : extrais-le et applique-le avec les commandes données en tête de l'annexe 1 ; si `develop` a bougé, `git apply --3way`. Relance ensuite `node scripts/packs/index.ts` (les versions des packs corrigés ont changé). Fais un commit par sujet, en ajoutant les fichiers d'après le tableau de l'annexe 1 (`git add <fichiers>` ; `git add -p` est interactif et ne marche pas dans une session sans terminal). Les cases qui partagent un fichier vont dans le même commit. Coche ensuite A2 à A19 une par une, quand leurs tests sont écrits.
+  - **Fini quand** : `pnpm typecheck`, `node scripts/packs/index.ts --check` et les tests de `packages/core`, `packages/nodes`, `packages/render`, `apps/editor` passent.
+
+- [ ] **A2 · Les couleurs par défaut écrites en jeton (`@text`, `@accent`) sont dessinées telles quelles** `bug` `mesuré` `S`
+  - **Où** : `packages/core/src/evaluate.ts:599` (`computeRaw`) rend `def.default` brut ; 24 propriétés dans 13 types de calques de packs (graphiques, chat, code, terminal, formule, matière, croquis, audiogramme, carte, physique, impression).
+  - **Constat** : le canvas reçoit `"@text"` comme couleur, l'ignore, et dessine avec la couleur précédente (souvent noir sur noir : le calque semble absent).
+  - **Correctif** (dans le patch) : `resolveDefault` dans `packages/core/src/props.ts`. **Piège** : se contenter de résoudre le jeton fait échouer l'image entière (`unknown token: @text`) dans un document qui ne définit pas `text` ou `accent`, ce qui est le cas de 3 des 4 exemples du dépôt et de tout import Lottie. D'où les couleurs de repli d'un projet neuf.
+  - **Test à écrire** : `packages/core/test/evaluate.test.ts`, une propriété `paint` et une `color` au défaut `@accent`, dans un document avec, puis sans le jeton ; et un jeton qui en désigne un autre.
+  - **Fini quand** : ajouter chaque pack dans un projet neuf et dans `examples/anime` l'affiche lisiblement.
+
+- [ ] **A3 · Un rectangle, une ellipse ou un tracé ajouté est invisible** `bug` `mesuré` `S`
+  - **Où** : `apps/editor/src/ui/LeftPanel.tsx:52` (`newLayer`).
+  - **Constat** : la couleur prise est celle du **premier** jeton du document, qui est `background` dans un projet neuf (`packages/project/src/format.ts:233`) : la forme a la couleur du fond.
+  - **Correctif** (dans le patch) : le jeton `accent` s'il existe, sinon la couleur de repli. **À compléter** : quand le document n'a pas `accent` mais d'autres couleurs, prends la première dont le contraste avec le fond de la composition dépasse 3:1. Le mesureur de contraste existe dans `plugins/a11y.js` ; mets la fonction dans `packages/core/src/color.ts` pour que les deux s'en servent. Fais de même pour le texte (`text`, sinon noir ou blanc selon le fond).
+  - **Test à écrire** : pour les 4 exemples et un projet neuf, chaque type de calque du menu a une couleur qui se distingue du fond.
+  - **Fini quand** : aucun calque ajouté au clic n'est de la couleur du fond, clair ou sombre.
+
+- [ ] **A4 · « Balles rebondissantes » échoue toujours** `bug` `mesuré` `S`
+  - **Où** : `plugins/physics.js:121`, appel à `rngStateOf`, qui n'existe nulle part.
+  - **Test à écrire** : pour chaque nœud à simulation de chaque pack, `init` puis 5 `step` sans erreur (voir aussi A8).
+  - **Fini quand** : les deux entrées du menu (nœud et preset) s'affichent.
+
+- [ ] **A5 · Les coches d'une liste et le trajet d'une carte sont remplis en blanc** `bug` `mesuré` `S`
+  - **Où** : `apps/editor/src/recipes.ts:417` et `:559`. Un tracé sans `fill` prend le blanc par défaut.
+  - **À faire en plus** : cherche les autres tracés ouverts créés sans `fill` (`grep -rn "closed: false" apps/editor/src plugins`) et règle la cause : `shape.path` ne devrait pas remplir un tracé ouvert quand `fill` n'est pas donné. Comme ce serait un changement visible des documents existants, corrige les appels, pas le défaut.
+  - **Fini quand** : aucune recette ni aucun outil ne crée de tracé ouvert rempli par accident (test qui passe toutes les recettes).
+
+- [ ] **A6 · L'export dans le navigateur dessine chaque calque sur le processeur** `bug` `mesuré` `S`
+  - **Où** : `apps/editor/src/webexport.ts:130`, `Renderer.open(...)` sans `raster: 'gpu'`, alors que l'aperçu et les vignettes le passent.
+  - **Constat** : film `anime` en 1080p, 283,6 s avec l'interface figée 276,9 s ; 12,2 s et jamais figée avec l'option. Même image : PSNR moyen 48,3 dB, SSIM 0,991.
+  - **Test à écrire** : un test qui échoue si l'export ouvre un moteur sans `raster: 'gpu'` ; et une comparaison `cpu` / `gpu` image par image sur les 4 exemples (PSNR minimal 40 dB, rangée avec E1).
+  - **Fini quand** : l'export et l'aperçu ouvrent le moteur avec les mêmes options, écrites **à un seul endroit** partagé par `preview.ts`, `frames.ts` et `webexport.ts`.
+
+- [ ] **A7 · Les types de réglage `integer` et `array` n'existent pas dans le moteur** `bug` `mesuré` `M`
+  - **Où** : 13 propriétés `integer` et 3 `array` dans 10 packs ; `PropType` (`packages/core/src/registry.ts:13`) ne les connaît pas.
+  - **Constat** : `fx.boil` ne se compile jamais (son shader ne reçoit pas `u_every` ni `u_seed`) ; ces réglages ne s'animent pas (la valeur saute), ne peuvent pas devenir des paramètres de composant, et s'affichent en JSON brut dans l'inspecteur.
+  - **Correctif** (dans le patch) : `number` avec `step: 1` et `json` dans les packs, avec l'arrondi à l'usage ; et une conversion à l'enregistrement (`Registry.known`) pour les plugins déjà publiés.
+  - **À compléter** : `Registry.use` refuse un type inconnu avec un message clair (« plugin X : réglage Y, type Z inconnu ») ; même contrôle dans `packages/plugin` (types) et dans la vérification à l'envoi vers la place de marché.
+  - **Test à écrire** : tous les réglages de tous les packs ont un type connu ; `fx.boil` change bien l'image d'une image à l'autre.
+
+- [ ] **A8 · Tissu, corde et nuée changent selon l'ordre des images** `bug` `mesuré` `S`
+  - **Où** : `simulate.step` de `packages/nodes/src/cloth.ts`, `rope.ts`, `flock.ts` : l'état reçu est modifié, alors que le contrat de `NodeType.simulate` l'interdit (les états passés servent de points de reprise tous les 10 images, `packages/render/src/renderer.ts:322`).
+  - **Constat** : la même image dessinée seule ou après d'autres diffère (jusqu'à 64 niveaux sur 255) : le film exporté n'est pas celui de l'aperçu.
+  - **Correctif et test** dans le patch (`packages/nodes/test/sims.test.ts`, états gelés).
+  - **À compléter** : le même test pour les packs (`physics.js`), et un mode de développement où le moteur gèle l'état (`Object.freeze` profond) pour qu'un plugin fautif le sache tout de suite.
+
+- [ ] **A9 · Le compteur écrit « NaN » avec un emoji** `bug` `mesuré` `S`
+  - **Où** : `packages/nodes/src/text.ts` (`counter`) : la boucle avance par unité UTF‑16, `cells` par caractère.
+  - **Test à écrire** : `from: '👍 09'`, `to: '👍 12'` à `progress` 0,5 : aucun `fillText` avec `NaN`, autant de cellules que de caractères.
+  - Voir aussi C10 (nombres qui n'ont pas la même longueur).
+
+- [ ] **A10 · Texte cinétique « dispersion » : toutes les lettres viennent du même coin** `bug` `mesuré` `S`
+  - **Où** : `plugins/kinetic.js:19`, `Math.abs` autour d'une valeur qui devait être signée.
+  - **Test à écrire** : sur 20 lettres, les décalages de départ occupent les quatre quadrants.
+
+- [ ] **A11 · Un « corner pin » animé qui passe à plat fait échouer toute l'image** `bug` `mesuré` `S`
+  - **Où** : `packages/core/src/perspective.ts:87` lève une erreur, appelée par `warpQuad` (`packages/render/src/gpu.ts:220`).
+  - **Correctif** (dans le patch) : un quadrilatère vu par la tranche ne dessine rien.
+  - **Test à écrire** : `packages/render/test/warp.test.ts`, animation dont l'état du milieu a trois coins alignés : les images d'avant et d'après sont dessinées, celle du milieu est vide, aucune erreur.
+  - **À compléter** : même protection pour `rotationX`/`rotationY` à 90°.
+
+- [ ] **A12 · « Terrain », « Keys » et « Riffle » échouent toujours sans pointeur existant** `bug` `mesuré` `S`
+  - **Où** : `apps/editor/src/figures.ts:41` (`ensurePointer`) : le pointeur est créé mais jamais mis dans l'ordre des calques, donc le document est refusé.
+  - **Test à écrire** : `apps/editor/test/figures.test.ts`, chaque figure dans un projet vide donne un document que `validate` accepte.
+
+- [ ] **A13 · L'anneau (donut) échoue quand il est très petit** `bug` `mesuré` `S`
+  - **Où** : `plugins/charts.js` (`donutNode`), rayon négatif passé à `arc`.
+  - **À compléter** : même garde dans les autres graphiques, la jauge et l'anneau de `plugins/interface.js`.
+
+- [ ] **A14 · Une pile d'effets est refusée sur un calque qui a déjà des effets ; les presets d'impression sont toujours refusés** `bug` `mesuré` `S`
+  - **Où** : `apps/editor/src/ui/LeftPanel.tsx:87` (`applyStack`) : tout le tableau est ajouté comme un seul effet ; et les effets de l'étape « finition » sont posés sur un calque.
+  - **Correctif** (dans le patch) : une opération par effet, et les effets de finition vont à la composition, sans sélection nécessaire.
+  - **Test à écrire** : `apps/editor/test/presets.test.ts`, chaque pile appliquée deux fois de suite, seule puis après une autre.
+  - **À compléter** : un message quand un effet de finition est ajouté (« appliqué à toute l'image »), pour qu'on sache où le retrouver.
+
+- [ ] **A15 · « Insérer un clip » pose la vidéo dans le coin, coupée aux trois quarts** `bug` `mesuré` `S`
+  - **Où** : `apps/editor/src/montage-tools.ts:44` (`layerOf`) : pas de position ni de taille.
+  - **Correctif** (dans le patch) : centré, à la taille de la composition.
+  - **À compléter** : `LeftPanel.tsx` (`newLayer`, `assetLayer`), `montage-tools.ts` (`layerOf`), `stock.ts`, `images.ts`, `videos.ts` et `shorts.ts` construisent chacun leur calque à leur façon. Mets une seule fonction `mediaLayer(doc, compId, asset)` dans `apps/editor/src/model.ts`, utilisée partout, avec un test par origine.
+
+- [ ] **A16 · Un menu ouvert au clavier s'affiche en haut à gauche de l'écran** `bug` `mesuré` `S`
+  - **Où** : `apps/editor/src/ui/controls.tsx:55` (`openMenu`).
+  - **Test à écrire** : un clic sans coordonnées ouvre le menu sous le bouton ; un vrai clic, à la souris.
+  - **À compléter** : le premier élément du menu reçoit le focus, Échap le rend au bouton (voir T2).
+
+- [ ] **A17 · Fins de ligne selon le système** `outillage` `mesuré` `S`
+  - **Où** : `.gitattributes:2`. Sur Windows, `node scripts/packs/index.ts --check` échoue toujours parce que les fichiers sont en CRLF.
+  - **À faire** : `* text=auto eol=lf`.
+
+
+- [ ] **A18 · L'aperçu reste vide pour toujours après une perte de la carte graphique** `bug` `mesuré` `M`
+  - **Où** : `packages/render/src/compositor.ts` (`get lost`), `gpu.ts` (`context`, `nodeContext`), `frame-shrink.ts`, `packages/nodes/src/shader.ts`.
+  - **Constat** : quand le système reprend la carte graphique (mise en veille, pilote relancé, trop de contextes WebGL ouverts) puis la rend, `isContextLost()` redevient faux, mais les programmes et les textures d'avant n'existent plus. L'aperçu est alors vide ; ni un déplacement dans le temps, ni une modification, ni un redimensionnement ne le ramènent, et rien n'est dit. Il faut recharger la page.
+  - **Correctif** (dans le patch, vérifié dans le vrai éditeur) : un moteur dont le contexte a été perdu est refait à l'image suivante ; pendant la perte, un message ; au retour, l'aperçu se redessine tout seul.
+  - **Test à écrire** : avec `WEBGL_lose_context` : perte puis retour, perte pendant une modification, perte dans la chaîne d'effets et dans un nœud 3D ; à chaque fois la même image qu'avant.
+  - **À compléter** : les images préparées (`preview.ts`, `prep`) et les canvas 2D gardés en mémoire peuvent aussi être vidés par le système (`contextlost` sur un canvas 2D) : les jeter au retour. Rendre la carte graphique dès la fin d'un export (`loseContext()` à la fermeture du moteur) au lieu d'attendre le ramasse-miettes : 16 moteurs ouverts à la suite dans une page de test suffisent à faire perdre le contexte du premier.
+
+- [ ] **A19 · « Couper les silences » désynchronise l'image et le son** `bug` `mesuré` `M`
+  - **Où** : `apps/editor/src/cuts.ts:22` (`spliceLayer`, utilisé par `silences` et `takes`) et `fillers.ts:90` (`layChain`).
+  - **Constat** : un clip inséré dans la timeline a une couche vidéo muette et une couche son liées. Ces trois outils ne coupent que la vidéo : le son reste entier (vidéo de 0,34 s, son de 8 s dans l'essai). Tous les morceaux gardaient aussi le même lien, donc en déplacer un les déplaçait tous.
+  - **Correctif** (dans le patch) : `apps/editor/src/splice.ts` coupe les couches liées aux mêmes instants, garde un son qui commence avant son image, et lie chaque morceau au sien. Test ajouté dans `apps/editor/test/cuts.test.ts`.
+  - **À compléter** : les sous-titres déjà posés doivent suivre la coupe (`fillers` réécrit la transcription avec `editTranscript`, `silences` et `takes` ne font rien) ; le même essai avec `fillers` (coupe des hésitations, puis remise d'une coupe) et `takes` ; les images clés d'un morceau déplacé doivent le suivre (aujourd'hui elles restent à leur ancien instant) ; une piste verrouillée doit refuser la coupe ; refermer aussi les trous sur les autres pistes sur demande.
+  - **Vérifié dans le vrai éditeur** après correction, pour `silences` : image et son coupés aux mêmes instants (0 à 0,216 s, puis 0,216 à 0,336 s), un lien par morceau. `fillers` et `takes` n'ont que le test unitaire.
+  - **Au passage** : quand le détecteur n'entend aucune voix, l'outil ouvre « Transcrire ? L'assistant a besoin de ce qui est dit », alors que personne n'a parlé à l'assistant. Dire plutôt « Aucune voix entendue dans cette vidéo » et proposer la coupe d'après le niveau sonore.
+
+## B. Bugs du rendu
+
+Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `renderer.ts` (temps, flou de mouvement, simulations), `gpu.ts` (chaîne d'effets GLSL), `compositor.ts` (fond, finitions).
+**Règle du lot** : chaque case ajoute un cas à `packages/cli/test/render-effects.test.ts` (ou un fichier voisin), avec des pixels **connus d'avance** : une forme rouge ici, du noir là. Vérifie les deux modes `raster: 'cpu'` et `'gpu'`.
+
+- [ ] **B1 · Le calque d'ajustement double l'image au lieu de la remplacer** `bug` `mesuré` `M`
+  - **Où** : `canvas2d.ts:448` (`adjustOver`). L'image traitée est dessinée **par-dessus** l'originale : sous un flou, le net reste visible ; sous un déplacement, l'image est en double.
+  - **À faire** : en fusion normale, remplacer l'image par le mélange exact `original × (1 − opacité) + traité × opacité`. Dans un canvas temporaire : l'original à `1 − a` en `copy`, le traité à `a` en `lighter`, puis recopie en `copy`. Avec un autre mode de fusion, garder la composition par-dessus (c'est ce qu'on attend d'un calque d'ajustement en « écran »).
+  - **Fini quand** : un damier net sous un ajustement `fx.blur` à 100 % n'a plus aucun bord net ; à 50 %, la valeur de chaque pixel est la moyenne des deux ; à 0 %, l'image est intacte.
+
+- [ ] **B2 · Le calque d'ajustement ne fait rien quand la composition a une caméra** `bug` `lu` `S`
+  - **Où** : `canvas2d.ts:476` (`drawThroughCamera`) appelle `drawLayer` pour tous les calques racine, jamais `adjustOver`.
+  - **À faire** : la même branche que `drawLayers`. L'ajustement s'applique à ce qui est déjà dessiné, sans être déplacé par la caméra.
+  - **Fini quand** : le même document avec et sans caméra neutre (`zoom: 1`) donne la même image.
+
+- [ ] **B3 · Le calque d'ajustement ignore ses masques, sa position et sa durée de fondu** `bug` `lu` `M`
+  - **À faire** : `adjustOver` applique les masques du calque (`applyMasks` sur l'image traitée, avec la transformation du calque), pour assombrir un visage ou flouter une plaque. Un ajustement placé **dans un groupe** ne traite que les calques du groupe situés sous lui.
+  - **Fini quand** : un ajustement « noir et blanc » masqué sur la moitié gauche laisse la droite en couleur ; dans un groupe, le reste de l'image n'est pas touché.
+
+- [ ] **B4 · La profondeur de champ de la caméra ne floute presque jamais** `bug` `mesuré` `M`
+  - **Où** : `drawThroughCamera` pose `ctx.filter = blur(...)` avant `drawLayer`, qui l'écrase dès que le calque a un effet, et chaque enfant d'un groupe est flouté séparément.
+  - **À faire** : passer le flou de profondeur comme un filtre supplémentaire du calque, appliqué une fois à son image finie (après ses effets et ses masques), avec sa portée (3 sigma) ajoutée à `filterBox`. Le faire sur la carte graphique (`glChain`) et non avec `ctx.filter`, que Safari ne connaît pas (voir B25).
+  - **Fini quand** : un groupe de deux formes, un texte avec ombre et une image à `depth: 1000` ont le même flou ; un calque au point est net au pixel près.
+
+- [ ] **B5 · Le flou de mouvement rapide ignore la rotation, l'échelle, la caméra et la taille** `bug` `mesuré` `L`
+  - **Où** : `renderer.ts:51` (`velocityOf`) ne suit que la position. Le flou rapide (`motionBlur: 'velocity'`) est celui de la ligne de commande et du rendu en ligne : le même film n'a donc pas le même aspect selon l'endroit où il est exporté.
+  - **À faire** : garder pour chaque calque sa **matrice complète** aux deux bords de l'obturateur (parents et caméra compris), et dans le shader échantillonner des transformations intermédiaires : pour chaque pixel, 12 à 16 lectures le long du trajet réel (décomposition translation, rotation, échelle, interpolées séparément pour qu'une rotation suive un arc). Agrandir la zone dessinée (`motionBox`) à l'enveloppe des deux positions.
+  - **Repli** : quand le contenu du calque change lui-même pendant l'obturateur (taille, tracé, texte qui défile, simulation), ce calque passe aux sous-images.
+  - **Fini quand** : une barre qui tourne d'un demi-tour en 6 images, un zoom et un déplacement donnent, en flou rapide, une image à plus de 35 dB de PSNR de celle à 32 sous-images.
+
+- [ ] **B6 · Pas de flou de mouvement dans les compositions imbriquées avec le flou rapide** `bug` `lu` `M`
+  - **Où** : `drawNested` et `layerPicture` ne transmettent pas `motion`.
+  - **À faire** : évaluer les vitesses dans chaque composition imbriquée au temps local qui lui correspond (vitesse et bouclage compris).
+  - Dépend de B5.
+
+- [ ] **B7 · Un même film doit être identique dans l'aperçu, l'export du navigateur, la ligne de commande et le rendu en ligne** `bug` `mesuré` `M`
+  - **À faire** : un seul endroit décrit les profils (`fidèle`, `rapide`) : nombre de sous-images, mode de flou, `raster`, profondeur. L'éditeur, `packages/cli/src/jobs.ts` et `apps/renderer/server.ts` le lisent. Un test rend 6 images de chaque exemple par chaque chemin et les compare.
+  - Dépend de A6, B5, B6. Décision DEC-1 pour la valeur par défaut.
+
+- [ ] **B8 · Un grand calque incliné ou épinglé sur quatre coins est coupé** `bug` `mesuré` `L`
+  - **Où** : `canvas2d.ts`, branche `warped` de `drawLayer` : le calque « à plat » est dessiné dans un canvas **de la taille de l'image**, donc tout ce qui dépasse est perdu avant d'être incliné.
+  - **Constat** : dans une image de 640 × 360, un texte large tourné de 60° (`rotationY`) ne montre que son milieu ; un sol de 3000 × 2000 incliné à 75° est tronqué ; une image de 1600 × 900 épinglée sur un écran de téléphone ne montre que son centre. Une capture 4K dans un projet 1080p est toujours concernée.
+  - **À faire** : dessiner le calque à plat dans un canvas à **sa propre** taille (sa boîte `canvasBox` prise dans son espace, enfants, masques et portée des effets compris), à la résolution utile : le plus grand agrandissement du quadrilatère d'arrivée, bornée à 4096 px de côté et à la limite de texture. `uRes` et `uScale` des effets suivent ce canvas. Passer à `warpQuad` les coins de cette boîte. Ajouter des mipmaps ou un filtrage anisotrope pour les sols qui fuient.
+  - **Fini quand** : les trois cas ci-dessus sont entiers, un petit calque incliné est inchangé au pixel près, un calque de 20 000 px ne fait pas échouer l'image.
+
+- [ ] **B9 · Les modes de fusion sont ignorés au-dessus de la couleur de fond** `bug` `mesuré` `M`
+  - **Où** : le fond de la composition est posé par le compositeur **sous** la scène ; le canvas de la scène est transparent, donc « addition », « écran », « produit », « incrustation », « obscurcir » et « éclaircir » n'ont rien à quoi se mélanger. Les six donnent exactement la même image que « normal ». Les presets « fuite de lumière » et « projecteur » sont concernés.
+  - **À faire** : quand la composition racine a une couleur de fond et qu'au moins un calque visible a un mode de fusion, peindre le fond dans le canvas de la scène avant les calques, et le dire au compositeur pour qu'il ne le repose pas (la vignette de fond est alors appliquée à cette peinture). Sans mode de fusion, ou sans fond (export avec transparence), ne rien changer.
+  - **Fini quand** : pour chaque mode, un calque sur le fond `#406080` donne la même couleur que sur un rectangle `#406080` ; les images sans mode de fusion sont identiques à avant.
+
+- [ ] **B10 · Une forme avec contour montre deux teintes de contour pendant un fondu** `bug` `mesuré` `M`
+  - **Où** : l'opacité est appliquée à chaque coup de pinceau. À 50 %, la moitié intérieure du contour laisse voir le remplissage : `128,0,0` dehors, `191,64,64` dedans. C'est visible à chaque apparition et disparition d'une forme, d'une carte d'interface, d'un graphique, d'une bulle.
+  - **À faire** : quand l'opacité est entre 0 et 1 et que le nœud dessine plus d'une couche, dessiner le calque dans un canvas de sa boîte puis le poser à l'opacité voulue. Le nœud le déclare (`flat: true` pour ce qui n'a qu'une couche : image, vidéo, texte sans contour, forme sans contour ou sans remplissage), et tout le reste passe par le canvas.
+  - **Fini quand** : le contour et le remplissage à 50 % sont chacun la moyenne exacte avec le fond ; le nombre de canvas temporaires n'augmente pas pour les calques à une couche.
+
+- [ ] **B11 · Une courbe est coupée par ses propres effets** `bug` `mesuré` `S`
+  - **Où** : `packages/nodes/src/shapes.ts:105` (`path.bounds`) ne regarde que les points, pas les tangentes. Un arc perd son sommet dès qu'il a une ombre, une lueur ou un flou ; sa boîte de sélection est fausse aussi.
+  - **À faire** : extrema exacts de chaque segment cubique (racines de la dérivée), plus la moitié de l'épaisseur du contour, plus la pointe des angles vifs (`lineJoin: 'miter'`). Mets `pathBounds` dans `packages/core/src/path.ts`, à côté des autres calculs de tracé, et réutilise-la dans l'export SVG, les masques et la sélection.
+  - **Fini quand** : la boîte d'une courbe quelconque contient tous les pixels dessinés (test sur 200 tracés tirés avec une graine).
+
+- [ ] **B12 · Un contour de plus de 96 px est coupé par les effets** `bug` `lu` `S`
+  - **Où** : la marge fixe `INK = 48` (`canvas2d.ts:329`) couvre la moitié d'un contour, pas plus.
+  - **À faire** : chaque nœud donne la boîte de son encre (`inkBounds`, ajout facultatif au contrat de `NodeType`), sinon sa boîte plus la moitié de `strokeWidth` quand cette propriété existe, sinon la marge actuelle.
+  - Dépend de B11.
+
+- [ ] **B13 · Les particules sont coupées dès qu'on leur met un effet** `bug` `mesuré` `S`
+  - **Où** : `packages/nodes/src/particles.ts:58` : la boîte est celle de l'émetteur. Avec une lueur, 35,6 % de l'encre disparaît.
+  - **À faire** : `inkBounds` (B12) non borné pour ce nœud, la boîte de sélection restant l'émetteur. Mieux : la calculer (vitesse maximale × durée de vie + gravité), pour ne pas filtrer l'image entière.
+
+- [ ] **B14 · Les particules sautent quand le débit est animé** `bug` `lu` `M`
+  - **Où** : `particles.ts:71`, `born = i / p.rate` : changer le débit change l'heure de naissance de **toutes** les particules déjà en vol.
+  - **À faire** : utiliser l'intégrale du débit (le mécanisme existe : `integral` dans `PropDef`, `integrate` dans `packages/core/src/track.ts:54`, déjà employé pour les rampes de vitesse) et trouver l'heure de naissance par dichotomie. De même, les propriétés d'une particule (vitesse, taille, couleur, direction) sont celles du moment de sa **naissance**, pas du moment affiché.
+  - **Fini quand** : un débit qui passe de 20 à 200 ne déplace aucune particule existante entre deux images voisines ; une rafale (0 → 500 → 0 en 3 images) fonctionne.
+
+- [ ] **B15 · La force d'une lueur est arrondie à un nombre entier** `bug` `mesuré` `S`
+  - **Où** : `packages/nodes/src/effects.ts:73`, `Math.max(1, Math.min(4, Math.round(strength)))`. Une force de 0,35 ou de 0,5 est dessinée comme 1 ; animer la force fait des marches ; les presets « lueur douce » et « lisible partout » sont trop forts.
+  - **À faire** : une seule lueur calculée sur la carte graphique, dont l'intensité est continue de 0 à 8 ; 0 = aucune. Garder l'aspect de 1, 2, 3 et 4 au plus près de l'existant (PSNR > 35 dB).
+  - **Fini quand** : la luminosité ajoutée croît sans marche quand la force passe de 0 à 4. Noter le changement d'aspect dans le changelog.
+
+- [ ] **B16 · Un groupe à moitié transparent laisse voir ses calques les uns à travers les autres** `amélioration` `mesuré` `M`
+  - **Constat** : deux carrés superposés dans un groupe à 50 % : la zone commune est un mélange des deux au lieu de n'être que celui du dessus. Même chose pour un mode de fusion posé sur un groupe : ses enfants se fondent entre eux.
+  - **À faire** : une propriété `isolate` sur les groupes (« Fondre d'un bloc »), éteinte par défaut (décision DEC-4), activée d'office pour les groupes que créent les recettes, l'outil de regroupement et les presets d'apparition.
+
+- [ ] **B17 · Masque : contour progressif et extension mal combinés** `bug` `lu` `S`
+  - **Où** : `canvas2d.ts:147` (`applyMasks`) : le remplissage flouté puis le contour flouté se superposent, ce qui laisse une bosse claire le long du bord.
+  - **À faire** : dessiner la forme étendue ou réduite sans flou, puis flouter le résultat une seule fois.
+  - **Fini quand** : le profil d'un bord avec `expansion: 20, feather: 20` monte sans bosse.
+
+- [ ] **B18 · Un calque en échec fait échouer toute l'image** `bug` `lu` `M`
+  - **Constat** : hors du mode `isolate`, une erreur dans `evaluate`, `bounds` ou un effet arrête l'image entière et l'export.
+  - **À faire** : l'erreur d'un calque reste au calque partout : évaluation, boîte, masques, effets, déformation. L'aperçu montre le calque fautif ; l'export s'arrête par défaut avec un message qui **nomme** le calque, l'instant et la cause, et propose « exporter sans ce calque ».
+
+- [ ] **B19 · Le même cadre rouge hachuré pour « en chargement », « fichier manquant » et « en erreur »** `amélioration` `mesuré` `S`
+  - **Où** : `canvas2d.ts:79` (`drawFailure`).
+  - **À faire** : trois états distincts dans l'aperçu (discret pour le chargement, un pictogramme et le nom du fichier pour un fichier manquant, rouge pour une erreur), rien de tout cela dans un export. Un modèle 3D ajouté sans fichier et une scène web sans dossier affichent « choisis un fichier », et la scène ne dit plus « en chargement » pour toujours.
+
+- [ ] **B20 · Demi-ton et grain changent d'aspect avec la taille du rendu** `bug` `mesuré` `S`
+  - **Où** : `plugins/print.js` (`print.halftone`) et `fx.film` dans `packages/nodes/src/grading.ts` : des tailles en pixels de l'image dessinée, pas de la composition. L'aperçu réduit ne ressemble donc pas à l'export.
+  - **À faire** : multiplier ces tailles par `uScale`. Passe en revue tous les shaders (`grep -n "gl_FragCoord\|uRes" packages/nodes/src plugins`).
+  - **Fini quand** : une image rendue à moitié taille est proche de l'image entière réduite (écart moyen < 2 sur 255) pour les 29 effets et ceux des packs.
+
+- [ ] **B21 · La finition « Vignette » n'assombrit que la couleur de fond** `bug` `mesuré` `S`
+  - **Où** : `compositor.ts` (étape 3) et `renderer.ts:93`. Sur une vidéo plein cadre, l'effet ne fait rien.
+  - **À faire** : une option `over` (« le fond » par défaut pour les documents existants, « toute l'image » pour ceux qu'on ajoute depuis le menu), et un nom qui le dit.
+
+- [ ] **B22 · Déplacement, matte et parallaxe lisent une image coupée au cadre** `bug` `lu` `M`
+  - **Où** : `layerPicture` (`canvas2d.ts:130`) dessine le calque source dans un canvas de la taille de l'image. Quand le calque traité est lui-même déplacé, incliné ou agrandi, la source ne le suit pas.
+  - **À faire** : un choix « suit le calque / reste en place » pour la source, et une source dessinée à sa taille quand elle suit. Dépend de B8.
+
+- [ ] **B23 · Dégradés et fondus de couleur ternes au milieu** `amélioration` `lu` `M`
+  - **Où** : `mixColor` (`packages/core/src/color.ts:51`) et les dégradés du canvas mélangent en sRGB : bleu vers jaune passe par le gris.
+  - **À faire** : une option d'interpolation `oklch` / `oklab` / `srgb` sur les dégradés et les animations de couleur ; `srgb` pour les documents existants. Pour les dégradés, calculer les arrêts intermédiaires (8 par intervalle) ; tramer pour éviter les bandes.
+
+- [ ] **B24 · Perte de la carte graphique pendant un long export** `bug` `lu` `M`
+  - **Constat** : avec A18, le moteur se refait ; mais pendant la perte, l'export s'arrête sur « graphics context lost ».
+  - **À faire** : dans la boucle d'export, attendre la restauration (événement `webglcontextrestored`), **refaire l'image en cours** et continuer. Si la carte ne revient pas en 10 s, arrêter proprement et garder ce qui est encodé (D4, D11). Même chose pour les vignettes et les images de l'assistant.
+  - **Fini quand** : un export pendant lequel on provoque deux pertes donne, image par image, le même film. Dépend de A18.
+
+- [ ] **B25 · Effets absents dans Safari** `audit` `lu` `M`
+  - **Constat** : flou, ombre et lueur passent par `ctx.filter`, que Safari n'a pas toujours eu ; aucun repli n'existe dans le code.
+  - **À faire** : détecter (`'filter' in CanvasRenderingContext2D.prototype`), et donner à ces trois effets une version GLSL utilisée partout. Une seule implémentation vaut mieux que deux : elle règle aussi B4, B15 et l'aspect différent d'un navigateur à l'autre. Tester en forçant l'absence de `filter`.
+
+- [ ] **B26 · Un effet en plusieurs passes** `fonction` `lu` `M`
+  - **Constat** : `EffectType.gl` ne permet qu'un seul fragment par effet : impossible de faire proprement un grand flou, une lueur à seuil ou une traînée. Plusieurs cases des lots G et H en ont besoin.
+  - **À faire** : ajout facultatif `gl: { passes: [{ code, scale?: 0.5 | 0.25 }] }` ; chaque passe lit `uImage` (le résultat de la précédente) et `uSource` (l'image d'origine) ; les cibles viennent du groupe déjà réutilisé par `glChain`. Compatible avec les effets actuels, disponible pour les plugins (documenter dans `docs/document.md` et `packages/plugin`), et porté dans le bac à sable (`apps/editor/src/plugins/worker-draw.ts`).
+  - Ajoute à `packages/render/src` une petite bibliothèque GLSL partagée (flou séparable, bruit, espaces de couleur, distance signée) que les effets incluent par nom.
+
+- [ ] **B27 · Contexte lu par les effets** `fonction` `lu` `S`
+  - **À faire** : donner aux fragments ce qui leur manque pour les lots G et H : `uAspect`, `uFrame`, `uDuration` (durée du calque), `uSeed` (graine stable du calque), et la boîte du calque dans l'image (`uBox`), pour qu'un balayage ou un reflet se cale sur le calque et non sur l'image entière.
+
+## C. Bugs des éléments prêts à l'emploi et de l'éditeur
+
+- [ ] **C1 · Les recettes et modèles débordent avec un texte long** `bug` `mesuré` `L`
+  - **Où** : `apps/editor/src/recipes.ts` et `templates.ts`. `kinetic-title` et `quote` coupent bien leurs lignes (`wrapWords`) ; les autres non.
+  - **Constat** : `title` sort de l'image en 16:9 et en 9:16 ; `list`, `stat` et `keyword` en sortent en 9:16 (`keyword` touche les bords en 16:9) ; dans `timeline` les étiquettes se chevauchent en 9:16 ; dans `bar-chart` les noms de catégories se chevauchent dans les deux formats.
+  - **À faire** : une fonction unique `fitText(doc, texte, { largeur, lignes, tailleMin, tailleMax, graisse, police })` qui rend la taille et les lignes : d'abord couper en lignes équilibrées, puis réduire jusqu'à la taille minimale, puis tronquer avec « … ». Mesurée quand un canvas existe, estimée sinon (comme `measure`). L'utiliser dans **toutes** les recettes, tous les modèles, les packs `diagram`, `charts`, `interface`, `chat`, `walkthrough`, et dans les outils `callout` et `event-*`. Les marges viennent des zones de sécurité (`safeZones` dans `Viewport.tsx`, à déplacer dans `packages/core`), interface de TikTok et Reels comprise en vertical.
+  - **Fini quand** : un test passe chaque recette et chaque modèle avec quatre textes (1 mot, 12 mots, un mot de 40 lettres, trois lignes), en 16:9, 1:1, 4:5 et 9:16 : aucune boîte de texte ne sort de la zone de sécurité et aucune n'en chevauche une autre. Le contrôle existe déjà en partie (`packages/core/src/checks.ts`) : complète-le s'il laisse passer ces cas.
+  - Dépend de I1 pour la largeur de bloc ; commence par la fonction, elle servira aux deux.
+
+- [ ] **C2 · Bandeau de nom (« lower third ») trop long** `bug` `mesuré` `S`
+  - **Où** : `templates.ts:137` : la largeur du bandeau est estimée à 0,6 × taille par lettre.
+  - **À faire** : `measure`, puis `fitText` à 70 % de la largeur, sur deux lignes au plus ; le bandeau suit.
+
+- [ ] **C3 · Le trait sous un titre de section coupe les jambages (g, j, p, q, y)** `bug` `mesuré` `S`
+  - **Où** : `templates.ts:98`, trait posé à `y + size × 0,42`.
+  - **À faire** : le poser sous la ligne de base mesurée (`fontBoundingBoxDescent`) et sous la **dernière** ligne quand il y en a plusieurs.
+
+- [ ] **C4 · Diagrammes : étiquettes trop hautes dans leur boîte, flèches presque invisibles sur fond sombre** `bug` `mesuré` `S`
+  - **Où** : `plugins/diagram.js:432` environ : le texte est posé au centre de la boîte **sans** `baseline: 'middle'` (l'origine d'un texte est sa ligne de base), et un texte de plusieurs lignes descend d'autant ; `:340` : la couleur vient d'un jeton `ink` que les projets neufs n'ont pas (ils ont `text`), donc du repli `#1c1917`, presque noir sur un fond presque noir.
+  - **À faire** : centrer le bloc de lignes (hauteur mesurée), chercher `ink` puis `text` puis une couleur contrastée avec le fond (fonction de A3) ; même recherche pour `plate`. Test sur fond clair et sombre, étiquettes de 1, 2 et 3 lignes.
+
+- [ ] **C5 · Sous-titres : un mot plus long que le cadre sort des deux côtés** `bug` `mesuré` `M`
+  - **Où** : `packages/nodes/src/captions.ts`. En majuscules ou en grande taille, « anticonstitutionnellement » est coupé à gauche et à droite.
+  - **À faire** : réduire la taille du **groupe entier** pour que le mot tienne (jamais mot par mot). Et aussi :
+    - la boîte (`bounds`) compte deux lignes en dur : la calculer d'après les groupes de la transcription ;
+    - `toLocaleUpperCase('fr')` : utiliser la langue de la transcription (le « i » turc) ;
+    - une ponctuation double française (`!`, `?`, `:`, `;`) ne passe jamais seule à la ligne ;
+    - lignes équilibrées (« 3 mots / 3 mots » plutôt que « 5 / 1 ») ;
+    - l'ordre des mots en arabe et en hébreu.
+  - **Fini quand** : `transcriptions` de test en français, allemand (mots composés), arabe et japonais, en 9:16, tailles 60 à 140 : rien ne sort de `width`.
+
+- [ ] **C6 · Des calques ajoutés qui n'affichent rien** `bug` `mesuré` `M`
+  - **Constat** : légende, étiquette d'événement, reçu, sous-titres, formule, carte, papier et décalage temporel restent vides tant qu'on ne leur a pas donné de données ; l'utilisateur croit que ça ne marche pas.
+  - **À faire** : chacun reçoit un exemple parlant à l'ajout (une formule écrite, un reçu de trois lignes, une carte du monde, une transcription d'exemple), ou affiche dans l'aperçu une invite claire (« Choisis une transcription ») avec un bouton qui y mène. Les packs qui ont besoin d'un fichier de données (`math` : `glyphs`, `maps` : `shapes`) l'ajoutent eux-mêmes au projet, comme le font déjà leurs outils.
+  - **Fini quand** : aucune entrée du menu « Ajouter un calque » ne donne une image vide dans un projet neuf (test sur tout le menu, avec E1).
+
+- [ ] **C7 · Des valeurs par défaut faites pour un papier clair** `bug` `mesuré` `S`
+  - **Où** : figure articulée (`#1c1917`), nuée (`#1E2329`), texte en anneau, flèches de diagramme : invisibles sur le fond sombre d'un projet neuf. Badge et curseur minuscules en 1080p.
+  - **À faire** : des jetons (`@text`, `@accent`) au lieu de couleurs fixes, et des tailles proportionnelles à la composition à l'ajout.
+
+- [ ] **C8 · 46 réglages se modifient en tapant du JSON** `bug` `mesuré` `XL`
+  - **Où** : `JsonField` dans `apps/editor/src/ui/Inspector.tsx:650`.
+  - **À faire** : ajouter à `PropDef` une forme facultative (`shape: 'table' | 'list' | 'colors' | 'keyvalue' | 'point' | 'size3'`, et la forme des éléments), et un éditeur pour chacune :
+    - **table** (données de graphiques, `ui.table`, `ui.plan`, `ui.cart`) : lignes et colonnes éditables, coller depuis un tableur, ajouter, réordonner, importer un CSV ;
+    - **liste** (messages de chat, points de carte, trajets, éléments) : une ligne par élément, repliable, avec ses propres réglages ;
+    - **couleurs** (balles, confettis, formules) : pastilles, ajout, retrait, et « prendre la palette du projet » ;
+    - **objet simple** (paramètres de scène web, pose) : un champ par clé ;
+    - le JSON brut reste accessible dans un volet « Avancé », avec l'erreur affichée **à la ligne** au lieu d'être refusée sans un mot.
+  - **Fini quand** : aucune des 822 propriétés n'affiche de JSON brut comme seul moyen d'édition, et le tout marche à 360 px.
+
+- [ ] **C9 · Les nombres à la française sont mal lus** `bug` `mesuré` `S`
+  - **Où** : `parseData` (`recipes.ts:162`). « A: 12,5; B: 30 » donne 12, **5**, 30 ; « 12 % » et « 1 200 » sont ignorés sans un mot.
+  - **À faire** : si le texte contient `;` ou un retour à la ligne, la virgule est décimale ; sinon, une virgule suivie d'un nombre **sans** étiquette, quand les autres en ont une, est décimale. Accepter `%`, `€`, `k`, `M`, les espaces de milliers (y compris insécables), le signe moins typographique. Dire ce qui n'a pas été compris au lieu de l'ignorer. Le test existant (`apps/editor/test/recipes.test.ts:18`) décrit l'ancien comportement : à changer.
+  - Même lecture pour les autres outils qui prennent des données en texte (`chart`, `timeline`, `events`, `stat`), dans une fonction commune de `packages/core`.
+  - Les listes de noms aussi : `map-journey` sépare ses étapes par des points-virgules mais ses noms par des virgules, si bien que « Paris; Rome; Le Caire » s'écrit en entier sur la première étape.
+  - Les barres négatives descendent sous l'axe au lieu d'être à zéro.
+
+- [ ] **C10 · Un compteur saute quand le nombre de chiffres change** `bug` `mesuré` `S`
+  - **Où** : `packages/nodes/src/text.ts` : `from` et `to` sont alignés à gauche, donc de 99 à 100 le chiffre des unités devient celui des dizaines.
+  - **À faire** : aligner à droite, chiffre par chiffre, en tenant compte des séparateurs ; le nouveau chiffre de tête apparaît en roulant depuis le vide. Garder l'ancien comportement pour deux chaînes de même longueur.
+
+- [ ] **C11 · Le texte cinétique casse les emojis, l'arabe, l'hindi et les accents décomposés** `bug` `mesuré` `M`
+  - **Où** : `plugins/kinetic.js` (`[...line]`), aussi `drawChip` dans `text.ts` et la frappe de `plugins/codeview.js`.
+  - **À faire** : une fonction `graphemes(texte, langue)` dans `packages/core` (`Intl.Segmenter`, avec repli), utilisée partout où l'on découpe un texte. Les écritures liées (arabe, dévanagari, thaï) s'animent par mot, dans leur sens de lecture. Le texte cinétique n'a aucune gestion du débordement : `fitText` (C1).
+  - **Fini quand** : « 👩‍👩‍👧 », « مرحبا », « नमस्ते », « é » décomposé s'affichent, à la fin de l'animation, exactement comme le calque Texte.
+
+- [ ] **C12 · Dupliquer plusieurs calques n'en duplique qu'un** `bug` `mesuré` `S`
+  - **Où** : `duplicateSelection` (`LeftPanel.tsx:196`) prend `S.selection.peek()[0]`.
+  - **À faire** : toute la sélection (`topLayers`), en gardant l'ordre, les liens entre les copies (`clip`, `matte`, `from` d'une transition, `follow`, liens vidéo et son) et une seule étape d'annulation ; les copies restent sélectionnées. Même chose pour le menu du calque.
+
+- [ ] **C13 · Glisser un calque parmi plusieurs sélectionnés ne déplace que lui et défait la sélection** `bug` `mesuré` `M`
+  - **Où** : `apps/editor/src/ui/Viewport.tsx`. Voir K1, à faire ensemble.
+
+- [ ] **C14 · La première recherche d'un son télécharge un gros modèle avant de répondre** `bug` `mesuré` `M`
+  - **Où** : `apps/editor/src/sound.ts` (outil `sfx`) et `clap.ts`. Plus de 26 s d'attente sans rien à l'écran.
+  - **À faire** : répondre tout de suite avec les correspondances de nom et d'étiquettes (les 421 sons ont des étiquettes), dans les deux langues ; proposer la recherche par le sens avec le poids du téléchargement et une barre de progression ; ne plus jamais télécharger sans le dire. `sound-find` affiche une progression qui dépasse son total (13/4) : à corriger.
+
+- [ ] **C15 · L'assistant local absent est interrogé toutes les 4 secondes, sans fin** `bug` `mesuré` `S`
+  - **Où** : `apps/editor/src/ai/index.ts:344`.
+  - **À faire** : attente croissante (4 s, 8 s… jusqu'à 5 min), arrêt quand l'onglet est caché, reprise au retour de la fenêtre ou à l'ouverture du panneau de l'assistant.
+
+- [ ] **C16 · Un fichier déposé sur l'image ou sur la timeline** `bug` `lu` `M`
+  - **Constat** : seuls l'accueil, les ressources, l'assistant et le Studio reçoivent un fichier du bureau. Ailleurs, rien n'empêche le navigateur d'ouvrir le fichier à la place de l'éditeur.
+  - **À faire** : sur l'image, importer et poser le calque à l'endroit du curseur ; sur la timeline, le poser sur la piste et à l'instant visés (`place-ops.ts`) ; partout ailleurs, l'importer dans les ressources. Un voile dit ce qui va se passer. Plusieurs fichiers à la fois : à la suite sur la timeline.
+
+- [ ] **C17 · Formats de fichiers traités de façon incohérente** `bug` `mesuré` `M`
+  - **Où** : `typeOfFile` (`LeftPanel.tsx:478`).
+  - **Constat** : `.mkv` accepté à l'accueil (`Home.tsx:430`) et refusé dans les ressources alors que la bibliothèque de lecture le sait lire ; un `.mov` ProRes est accepté sans un mot puis jamais affiché (`asset not loaded`) ; GIF et WebP animés deviennent une image fixe sans prévenir.
+  - **À faire** : une seule liste, dans un seul module, utilisée par l'accueil, les ressources, l'assistant et le menu ; tester la lecture à l'import et proposer une solution (convertir, voir N1) au lieu d'échouer plus tard.
+
+- [ ] **C18 · Débordements et recouvrements de l'interface** `bug` `mesuré` `S`
+  - Bouton « Aligner à droite » coupé dans l'inspecteur à 1600 px ; pied du panneau d'export transparent, le contenu se lit au travers ; la visite guidée reste au-dessus des Réglages ; des sous-titres de cartes tronqués sans infobulle ; un réglage au nom long (allemand à venir) n'a pas de place.
+  - **Fini quand** : un test ouvre chaque panneau à 1600, 1280, 820 et 360 px et vérifie qu'aucun contrôle ne dépasse son panneau.
+
+- [ ] **C19 · Le preset « fuite de lumière » se pose toujours au même endroit** `bug` `mesuré` `S`
+  - **Où** : `apps/editor/src/presets.ts`, position fixe `[540, 400]` et taille fixe : faux dans toute composition qui n'est pas en 1080 × 1920.
+  - **À faire** : permettre à un preset d'exprimer positions et tailles en fraction de la composition (`relative: true`, ajout au type `PresetType`), et le faire pour tous.
+
+- [ ] **C20 · Des modèles qui existent mais que personne ne peut atteindre** `bug` `mesuré` `S`
+  - `progress` et `end-card` (`apps/editor/src/templates.ts`) ne servent qu'à l'assistant et aux courts : les ajouter à `EDITOR_TOOLS` (`vocabulary.ts`), donc au menu `/`, et à la galerie (F1).
+
+- [ ] **C21 · Écran partagé : trois médias donnés, deux utilisés** `bug` `lu` `S`
+  - **Où** : recette `split-screen`. Choisir la disposition d'après le nombre de médias (2, 3, 4, 6), accepter grille, bandes, et image dans l'image ; dire quand un média est laissé de côté.
+
+- [ ] **C22 · Construire l'éditeur depuis un autre dossier donne une page cassée sans erreur** `bug` `mesuré` `S`
+  - **Où** : `apps/editor/build.ts` : lancé depuis `apps/editor`, il écrit `src="/undefined"` et annonce « editor built ».
+  - **À faire** : se placer à la racine du dépôt au début du script, et échouer si une sortie attendue manque.
+
+- [ ] **C23 · Un menu contextuel de calque trop pauvre** `amélioration` `mesuré` `S`
+  - Le menu contextuel d'un calque ne propose que renommer, dupliquer, cacher, aller au début, précomposer, supprimer. Ajouter : copier, coller, coller les attributs, couper, grouper, dissocier, verrouiller, avancer, reculer, premier plan, arrière-plan, aligner, réinitialiser la transformation, remplacer le média, enregistrer comme preset, révéler dans la liste. Même menu sur l'image, dans la liste et dans la timeline, avec les raccourcis affichés à droite.
+
+## D. Export
+
+Fichiers principaux : `apps/editor/src/webexport.ts`, `ui/TopBar.tsx` (`ExportPop`, ligne 164), `exports.ts` et `export-queue.ts` (file d'attente), `publish.ts` et `ui/PublishPanel.tsx` (destinations), `formats.ts`, `packages/cli/src/jobs.ts` (ligne de commande et rendu en ligne).
+**Règle du lot** : l'export ne modifie jamais le document pour changer la taille ou la cadence d'un fichier ; il rend le même document autrement.
+
+- [ ] **D1 · « Corriger » la taille d'une destination casse le film** `bug` `mesuré` `M`
+  - **Où** : `apps/editor/src/publish.ts` (`fixOps`, cas `size`), utilisé par le panneau d'export et par l'outil `publish` de l'assistant.
+  - **Constat** : seules la largeur et la hauteur de la composition changent, pas les calques. Un film 1920 × 1080 « corrigé » pour Master 4K n'occupe plus que le quart haut gauche de l'image (contenu de 100 à 1818 px sur 3840) ; pour GIF, il ne montre plus que son coin (fenêtre de 640 × 360 sur l'original) ; pour Carré, la partie droite est coupée et rien n'est recentré.
+  - **À faire** : distinguer trois situations.
+    - **Mêmes proportions, autre taille** (1080p vers 4K, vers 720p, vers un GIF de 640) : ne pas toucher au document. L'export rend à une autre échelle (`scale` existe déjà dans `Renderer.open`), voir D3.
+    - **Autres proportions** (16:9 vers 1:1, 4:5, 9:16) : créer une **nouvelle composition** « <nom> · 1:1 » qui contient l'ancienne, avec trois réglages au choix : remplir (recadrer), contenir (fond flouté, couleur ou dégradé), recomposer (l'assistant). L'original n'est jamais modifié. Voir S5 (déclinaisons).
+    - **Cadence** : rendre à une autre cadence sans changer `fps` (les images clés sont en secondes : aucun calcul à refaire).
+  - Même problème quand l'utilisateur change la taille à la main dans l'inspecteur de composition : proposer « Adapter le contenu » (mise à l'échelle uniforme de tous les calques racine, positions, tailles, masques, tracés et images clés comprises) ou « Changer seulement le cadre ».
+  - **Fini quand** : pour chaque destination, un film test dont une forme touche les quatre bords à 100 px garde les mêmes marges relatives dans le fichier exporté, et le document est identique avant et après l'export.
+
+- [ ] **D2 · Le premier export d'une session attend 6 s sans rien dire** `bug` `mesuré` `S`
+  - **Constat** : `VideoEncoder.isConfigSupported` prend 5,9 s la première fois (démarrage de l'encodeur matériel). Sur un montage de 4 s en 1080p, 6 des 6,7 s d'export sont cette attente. Ensuite, 1 s par export.
+  - **À faire** : lancer cette vérification quand le panneau d'export s'ouvre (sans bloquer), garder la réponse pour la session par (codec, taille), et afficher « Préparation de l'encodeur… » si l'export part avant la réponse.
+  - **Fini quand** : la deuxième vérification de la même configuration n'appelle plus le navigateur (test avec un `VideoEncoder` factice).
+
+- [ ] **D3 · Aucun choix de qualité, de taille ni de cadence** `fonction` `mesuré` `L`
+  - **Constat** : tout MP4 sort en `Quality('very-high')` (environ 26,5 Mb/s en 1080p, 35 Mo pour 10,5 s), à la taille de la composition. Impossible de faire un fichier léger pour un message, ni un 720p, sans changer le document.
+  - **À faire** : dans le panneau d'export, un réglage simple et un volet « Avancé ».
+    - Simple : **Qualité** (Légère, Normale, Haute, Maximale) et **Taille** (4K, 1440p, 1080p, 720p, 480p, ou un pourcentage), avec le **poids et la durée estimés** qui changent en direct.
+    - Avancé : codec (H.264, HEVC et AV1 s'ils sont disponibles, VP9), débit en Mb/s ou poids maximal visé (« moins de 25 Mo »), cadence, débit du son, intervalle d'images clés, 8 ou 10 bits.
+    - Débits de départ en 1080p30 : 4, 8, 14, 26 Mb/s ; proportionnels au nombre de pixels à la puissance 0,75 et à la racine de la cadence.
+    - Le poids estimé vient du débit, corrigé après les 60 premières images par le débit réel, affiché dans la progression.
+  - Le choix est retenu par projet. La valeur par défaut reste celle d'aujourd'hui (décision DEC-6).
+  - Les mêmes noms de qualité en ligne de commande (`--quality`) et dans le rendu en ligne.
+  - **Fini quand** : un export 720p « Légère » d'un film 1080p a les bonnes dimensions, un poids à ± 25 % de l'estimation, et le document n'a pas bougé.
+
+- [ ] **D4 · Un long film tient tout entier en mémoire** `bug` `lu` `L`
+  - **Où** : `webexport.ts:234` (`BufferTarget`, `fastStart: 'in-memory'`), `:194` (`zipSync` de toutes les images PNG à la fois).
+  - **Constat** : 30 minutes à 26 Mb/s font 5,8 Go : l'onglet s'arrête. Une séquence PNG 4K de 60 s aussi. Sur téléphone, le fichier est déjà écrit au fur et à mesure (`deviceTarget`).
+  - **À faire** : écrire au fur et à mesure.
+    - Avec `showSaveFilePicker` (Chrome, Edge) : demander l'emplacement **au clic**, écrire directement (`StreamTarget` de Mediabunny, MP4 fragmenté ou index à la fin).
+    - Sinon : fichier temporaire dans l'espace privé du navigateur (OPFS), dans un worker, puis téléchargement ; nettoyage des restes au démarrage.
+    - ZIP en flux (`Zip` de fflate, sans compression pour les PNG).
+    - Avant de partir : comparer l'estimation de D3 à la place libre (`navigator.storage.estimate`).
+  - **Fini quand** : un export factice de 5 Go ne garde jamais plus de 300 Mo en mémoire (test avec un encodeur factice qui rend des paquets de taille fixe).
+
+- [ ] **D5 · GIF lent, tramé nulle part, couleurs qui bougent** `amélioration` `mesuré` `L`
+  - **Où** : `webexport.ts`, branche `gif` : palette recalculée à chaque image sur le fil de l'interface, aucun tramage, image complète à chaque fois.
+  - **À faire** : dans un worker : palette commune par scène (échantillon de pixels de 1 image sur 10, `cut` comme limite), tramage au choix (aucun, Bayer, diffusion d'erreur), rectangles modifiés seulement (les pixels inchangés deviennent transparents), taille et cadence choisies (D3), nombre de boucles, poids estimé et **poids maximal** (« moins de 8 Mo ») qui ajuste couleurs, taille et cadence.
+  - Avertir quand un GIF n'est pas le bon choix (plus de 15 s, vidéo filmée) et proposer WebP animé ou MP4 (D9).
+  - **Fini quand** : un dégradé animé ne scintille plus (écart entre deux images voisines d'une zone fixe = 0) et le poids baisse d'au moins 30 % sur `examples/showreel`.
+
+- [ ] **D6 · Exporter l'image affichée** `fonction` `mesuré` `S`
+  - **Constat** : pas de PNG, JPEG ou WebP de l'image courante dans l'export ; l'outil `still` existe mais range l'image dans le projet.
+  - **À faire** : formats « Image » (PNG avec transparence, JPEG, WebP, AVIF si disponible), ×1, ×2, ×3, qualité, copie dans le presse-papiers, et une planche contact (N images réparties sur le film, avec leur temps).
+
+- [ ] **D7 · Son seul : un seul format** `fonction` `lu` `S`
+  - **À faire** : WAV 16, 24 et 32 bits flottants, 44,1 et 48 kHz ; MP3 et M4A ; et un fichier par piste (voix, musique, effets) à la même durée, pour un mixage ailleurs.
+
+- [ ] **D8 · Plus de destinations, et plusieurs à la fois** `fonction` `lu` `M`
+  - **Où** : `PUBLISH_PRESETS` (5 aujourd'hui).
+  - **À faire** : YouTube 1080p, 1440p, 4K · YouTube Shorts · TikTok · Instagram Reels, Story, publication 4:5 et 1:1 · Facebook · LinkedIn · X · WhatsApp (moins de 16 Mo) · Discord (moins de 10 Mo) · e-mail · site web (MP4 et WebM, sans son, en boucle) · bannière avec transparence · Premiere, Final Cut, DaVinci (ProRes, voir Q). Chacune : proportions, taille, cadence, durée et poids maximaux, volume visé, zones cachées par l'interface de l'application.
+  - Les limites des plateformes changent : garde-les dans **un seul fichier de données**, avec la date et l'adresse de la source, et vérifie-les au moment où tu fais la case.
+  - Cocher plusieurs destinations met plusieurs exports en file d'attente. Destinations personnelles enregistrables.
+
+- [ ] **D9 · Formats animés modernes** `fonction` `idée` `M`
+  - WebP animé, AVIF animé et APNG (transparence complète, plus légers que le GIF) ; feuille de sprites (PNG + JSON) pour le web et les jeux ; HEVC avec transparence pour Safari quand l'encodeur du système le permet. À faire après D4 et D5.
+
+- [ ] **D10 · Vérifier le fichier après l'export** `fonction` `lu` `M`
+  - **Constat** : seul le son est vérifié (`verifySound`). La ligne de commande a un contrôle complet (`packages/cli/src/verify-media.ts`).
+  - **À faire** : après chaque export vidéo du navigateur : nombre d'images, durée à une image près, taille, présence et longueur du son, première et dernière image comparées à celles du moteur (PSNR > 25 dB), aucune image noire inattendue. En cas d'écart : le dire, garder le fichier, proposer de recommencer en encodage logiciel.
+
+- [ ] **D11 · Progression, pause, reprise, fin** `amélioration` `lu` `M`
+  - Temps restant (moyenne mobile, par étape : préparation, images, son, écriture), image en cours affichée en petit, export qui continue quand on ferme le panneau (la file le permet déjà : le panneau et la file doivent être **une seule chose**), notification du système à la fin (`notify.ts` existe), titre de l'onglet « 42 % · Tramme », avertissement si l'on ferme l'onglet, écran maintenu allumé sur ordinateur aussi.
+  - Pause et reprise ; après un plantage, reprise au dernier segment écrit (segments d'une image clé à l'autre, voir D4).
+  - `exports.ts` : quand `total` vaut 0, la progression retombe à 0 ; réordonner la file ; relancer un export en échec avec les mêmes réglages.
+
+- [ ] **D12 · Une erreur d'export dit quoi faire** `amélioration` `mesuré` `S`
+  - Nommer le calque, l'instant et la cause ; bouton « Aller à cet instant » ; « Exporter sans ce calque ». Trois causes à distinguer : fichier absent, décodage impossible, erreur du calque. Un bouton « Copier le rapport » (version, navigateur, réglages, message, **sans** contenu du projet).
+
+- [ ] **D13 · Contrôles avant l'export** `amélioration` `lu` `S`
+  - Les contrôles de qualité existent (`tramme check`) mais l'export ne les propose pas. À l'ouverture du panneau, lancer ceux qui comptent (texte hors cadre ou caché par l'interface de la plateforme, contraste, calque vide, son trop fort, silence, image figée à la fin, fichier absent) et montrer une ligne « 2 points à regarder », sans jamais bloquer.
+
+- [ ] **D14 · Export par marqueurs, scènes et langues** `fonction` `idée` `M`
+  - Un fichier par section entre deux marqueurs, par scène, par composition, par langue (le pack `localize` existe), par ligne de données (P8). Un modèle de nom : `{projet}-{composition}-{format}-{taille}-{langue}-{date}-{n}`, avec aperçu, sans caractère interdit sous Windows.
+
+- [ ] **D15 · Transparence** `amélioration` `mesuré` `S`
+  - WebM et PNG gardent la transparence seulement si la composition n'a pas de fond : ajouter une case « Fond transparent » dans l'export, un damier dans l'aperçu, et un avertissement pour les formats qui ne la gardent pas (MP4 H.264).
+
+- [ ] **D16 · Lottie et SVG : couvrir davantage** `amélioration` `mesuré` `XL`
+  - **Où** : `packages/interop/src/lottie.ts` et `svg.ts`.
+  - **Constat** : seuls rectangle, ellipse, tracé, image, texte, groupe, composition (et quelques packs) sortent ; le reste est laissé de côté avec un avertissement.
+  - **À faire** :
+    1. Un **contexte 2D enregistreur** (même interface que `CanvasRenderingContext2D`, il note tracés, textes, dégradés, transformations, opacités, découpes) : tout nœud qui dessine en Canvas2D donne alors un SVG vectoriel sans code propre. Même outil pour le PDF (Q4).
+    2. En Lottie, un repli pour ce qui ne se convertit pas : une image fixe si le calque ne change pas, une suite d'images sinon, avec le poids annoncé avant.
+    3. Texte converti en tracés quand la police n'est pas incluse.
+    4. SVG animé (CSS ou SMIL) pour les films simples (Q6).
+  - **Fini quand** : `tramme check-export` passe sur les 4 exemples avec un PSNR > 30 dB pour le SVG, et chaque type de calque donne quelque chose en Lottie.
+
+- [ ] **D17 · Sous-titres exportés avec le film** `fonction` `lu` `S`
+  - **Constat** : le SRT n'existe que dans l'export Premiere en ligne de commande (`captionCues` et `toSrt` dans `packages/interop/src/premiere.ts`).
+  - **À faire** : SRT, VTT, ASS (avec style et mots) et TXT dans le panneau d'export ; piste de sous-titres dans le MP4 et le WebM (Mediabunny le permet, à vérifier) ; choix « incrustés », « à part » ou « les deux ». Dans la limite de la plage exportée.
+
+- [ ] **D18 · Export rapide pour relecture** `fonction` `idée` `S`
+  - Un bouton « Aperçu à envoyer » : 540p, flou rapide, débit léger, code temporel et nom du projet en incrustation (facultatif), en quelques secondes. Décision DEC-1 pour le nom et la place de l'option « Rapide » dans l'export normal ; dépend de B5.
+
+- [ ] **D19 · Un seul moteur d'export** `outillage` `lu` `L`
+  - **Constat** : le navigateur, la ligne de commande et le rendu en ligne ont chacun leur boucle d'images, leurs réglages et leurs messages.
+  - **À faire** : sortir la boucle (préparer, dessiner, encoder, contrôler) dans `packages/render`, avec une « sortie » par destination (WebCodecs, ffmpeg, PNG). Chaque amélioration de ce lot profite alors aux trois. Dépend de B7.
+
+- [ ] **D20 · Le rendu en ligne accepte les mêmes réglages** `fonction` `lu` `M`
+  - `CloudRender.tsx` et `packages/cli/src/cloud-export.ts` : qualité, taille, cadence, plage, transparence et formats de D3 à D8, avec un message clair quand un réglage n'est pas pris en charge. Le navigateur propose le rendu en ligne quand le film dépasse ce que la machine peut faire (durée estimée, mémoire), sans l'imposer.
+
+## E. Garde-fous : des yeux et des filets
+
+Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voient**, et rien ne regardait. Ce lot met en place ce qui aurait dû les attraper. E1 et E2 se font avant tout le reste.
+
+- [ ] **E1 · Une planche d'images de tout le catalogue** `outillage` `mesuré` `S`
+  - **À faire** : l'**annexe 7** contient quatre fichiers déjà écrits et testés. Pose-les dans `scripts/audit/`, ajoute à `package.json` les commandes `audit:sheet`, `audit:fuzz`, `audit:rules`, `audit:tools` et `audit:list`, et documente-les dans `CONTRIBUTING.md`.
+    - `catalogue.ts sheet` dessine les 136 calques, effets et presets du catalogue sur une planche et dit lesquels sont vides ou en erreur (6 s avec une carte graphique, en trois parties).
+    - `catalogue.ts fuzz` passe tous les réglages à leurs extrêmes (2 605 cas, une minute en six parties) et attrape ce qu'un canvas ignore en silence : nombres non finis, couleurs qui n'en sont pas.
+    - `catalogue.ts rules` vérifie trois règles : une image dessinée après d'autres est la même, à moitié taille elle se ressemble, le processeur et la carte graphique donnent la même.
+    - `editor.ts` lance une quarantaine d'outils du menu `/` dans le vrai éditeur, chacun dans un projet neuf, et photographie le résultat (47 s en quatre parties).
+    - `inventory.ts` écrit la liste de tout ce qui existe, packs compris : c'est l'annexe 3.
+  - Regarde les planches **toi-même** à chaque lot qui touche au rendu, et garde celle d'avant pour comparer.
+  - **Fini quand** : les cinq commandes tournent sur la machine en ligne, et le journal liste ce qu'elles signalent au départ.
+
+- [ ] **E2 · Images de référence, comparées automatiquement** `outillage` `lu` `M`
+  - **Constat** : aucun test ne compare une image entière à une image attendue ; les tests existants vérifient quelques pixels.
+  - **À faire** : un dossier `packages/cli/test/references/` avec 60 à 100 images de 320 × 180 en WebP sans perte (moins de 1,5 Mo au total) : chaque calque, chaque effet, chaque preset, chaque transition au milieu, et 3 images de chaque exemple. Un test les redessine et compare (SSIM > 0,985 et moins de 0,5 % de pixels très différents : le moteur logiciel et une carte graphique ne donnent pas les mêmes derniers bits). `pnpm audit:accept` les réécrit après un changement voulu, avec une planche avant/après.
+  - Sur un échec, la CI garde l'image obtenue, l'image attendue et l'écart en pièces jointes.
+  - **Fini quand** : changer une couleur par défaut, une police ou une marge fait échouer le test en nommant l'élément.
+
+- [ ] **E3 · Pixels connus d'avance** `outillage` `mesuré` `M`
+  - Pour les bases, écrire la valeur attendue plutôt qu'une image : opacité, 7 modes de fusion sur 3 fonds, masques (4 modes, contour progressif, sur calque, groupe et calque incliné), caméra, groupes imbriqués, miroir, calque caché, coupes aux images exactes (`in`, `out`, dernière image), ajustements, dégradés, transformations avec ancre. Une quinzaine de scènes, déjà vérifiées justes, à figer.
+  - Chaque case du lot B ajoute la sienne.
+
+- [ ] **E4 · Chaque entrée de menu, chaque recette, chaque modèle, dans tous les formats** `outillage` `mesuré` `L`
+  - Un test passe tout ce qu'un utilisateur peut ajouter d'un clic (menu « Ajouter un calque », menu `/`, recettes, modèles, piles, kits, transitions, presets des packs), en 16:9, 1:1, 4:5 et 9:16, avec un texte court et un long : document valide, rien d'invisible, aucun texte hors cadre ni illisible, aucune erreur, annulation en une étape qui rend **exactement** le document d'avant.
+  - La partie qui n'a pas besoin de Chrome (document valide, annulation, boîtes) tourne à chaque fois ; l'image, une fois par CI.
+
+- [ ] **E5 · Les simulations et les presets ne gardent rien d'une image à l'autre** `outillage` `mesuré` `S`
+  - État gelé à chaque pas pour tous les nœuds à simulation, packs compris (le test de A8 étendu), et la règle « après d'autres » de `catalogue.ts rules` dans la CI.
+
+- [ ] **E6 · Un bug de rendu ne doit plus passer la CI en silence** `outillage` `lu` `M`
+  - **Constat** : sans Chrome, les tests de rendu sont sautés et la CI reste verte. `packages/cli/src/browser.ts` ne connaît qu'un chemin sous Linux (`/usr/bin/google-chrome`) et demande toujours le moteur Direct3D de Windows (`--use-angle=d3d11`).
+  - **À faire** : chercher aussi Chromium, Edge et les navigateurs installés par Puppeteer et Playwright ; choisir le moteur selon le système (`d3d11`, `metal`, `vulkan`, repli logiciel) ; dans la CI, une variable `TRAMME_REQUIRE_CHROME=1` transforme un test sauté en échec (le même principe existe pour Rust : `TRAMME_REQUIRE_DESKTOP_TESTS`).
+  - **Fini quand** : enlever Chrome de la machine de CI fait échouer la CI avec un message clair.
+
+- [ ] **E7 · Les gestes de l'éditeur, joués pour de vrai** `outillage` `mesuré` `L`
+  - **Constat** : aucun test ne pilote l'interface complète ; les défauts de C12, C13, C16, A14, A15, A16 en viennent.
+  - **À faire** : `packages/cli/test/editor/` : une instance de l'éditeur, Puppeteer, des scénarios courts : créer un projet, importer une image, une vidéo et un son, ajouter chaque type de calque, sélectionner, déplacer, redimensionner, tourner, dupliquer, grouper, annuler et rétablir, couper, rogner, poser une transition, animer une propriété, écrire un sous-titre, exporter 1 s en MP4 et relire le fichier, fermer et rouvrir. À la souris, au clavier et au doigt.
+  - Chaque scénario vérifie le **document** (pas des captures), plus aucune erreur dans la console.
+
+- [ ] **E8 · Les exports relus** `outillage` `mesuré` `M`
+  - Pour chaque format : exporter 2 s d'un film connu, le relire (Mediabunny, `lottie-web`, un `<img>` pour le SVG), comparer 3 images au moteur, vérifier la durée, le nombre d'images, le son (un bip à 1 s doit être à 1 s, ± 5 ms), la transparence. Mêmes contrôles par la ligne de commande.
+
+- [ ] **E9 · Le son contrôlé comme l'image** `outillage` `mesuré` `M`
+  - Mixages de référence de quelques secondes, comparés : volume (LUFS), crête, durée, instants d'attaque, et **clics** (saut d'un échantillon à l'autre plus grand que la pente du signal autour ; voir M1) à chaque bord de clip.
+
+- [ ] **E10 · Textes difficiles** `outillage` `mesuré` `S`
+  - Un fichier commun de 25 chaînes : emojis composés, arabe, hébreu, hindi, thaï, japonais, coréen, vietnamien, accents décomposés, ligatures, espaces insécables, mots de 40 lettres, texte vide, sauts de ligne multiples, guillemets français, balises HTML, `$1`, `%s`. Tous les nœuds, recettes et outils qui prennent du texte y passent (avec E4).
+
+- [ ] **E11 · Anciens documents** `outillage` `lu` `M`
+  - Une dizaine de projets enregistrés par chaque version publiée (à recréer avec les étiquettes git), ouverts et redessinés par la version en cours : ils doivent donner la même image. Un document plus récent que l'application s'ouvre en lecture avec un message, sans rien perdre à l'enregistrement.
+
+- [ ] **E12 · Annulation à l'épreuve** `outillage` `lu` `S`
+  - Test par propriétés : 500 suites d'opérations tirées avec une graine ; appliquer puis annuler rend le même document, octet pour octet ; rétablir aussi ; l'ordre des calques, les liens, les pistes et les jetons compris.
+
+- [ ] **E13 · Structure du travail surveillée, pas le temps** `outillage` `lu` `M`
+  - Compter, sur 4 films fixes et les cas de `bench/load`, ce que coûte une image : passes GLSL, canvas créés, pixels filtrés, calques refaits, images vidéo décodées, octets gardés. Un test échoue si un compte augmente de plus de 10 %. Aucun critère en millisecondes : la machine de CI n'a pas de carte graphique.
+
+- [ ] **E14 · Fuites de mémoire** `outillage` `lu` `M`
+  - Ouvrir et fermer 30 fois un projet, faire 30 exports, 200 images fixes, 30 min de lecture simulée : contextes WebGL, `ImageBitmap`, `AudioBuffer`, URL d'objets, écouteurs et workers reviennent au même nombre. Voir A18 et W5.
+
+- [ ] **E15 · Interface : débordements, noms, cibles** `outillage` `mesuré` `M`
+  - Un passage automatique ouvre chaque panneau, menu et dialogue à 1600, 1280, 820 et 360 px, dans les 2 langues et tous les thèmes : aucun contrôle hors de son panneau, aucun contrôle sans nom, aucune cible tactile de moins de 32 px (44 sur téléphone), aucun texte sous 4,5:1 de contraste, le tour du clavier complet. La base existe : les constats de C18 et du lot T en viennent.
+
+- [ ] **E16 · Documents de l'assistant** `outillage` `lu` `M`
+  - Rejouer sans modèle, à partir d'enregistrements, une dizaine de tours réels de l'assistant (appels d'outils et leurs résultats) : mêmes opérations, mêmes images. Permet de changer un outil sans payer un essai. Les enregistrements ne contiennent aucune clé ni donnée personnelle.
+
+## F. Presets et galerie
+
+**Constat de départ** : 4 calques prêts, 4 piles d'effets, 8 couleurs, 4 rampes de vitesse, 5 kits de style, 4 styles de titre, 9 surfaces, 11 recettes, dans des menus de texte sans image. C'est le manque le plus visible de Tramme.
+**Règle du lot** : un preset est **de la donnée** (`PresetType`, `packages/core/src/registry.ts:237`), jamais du code caché ; tout ce qu'il pose reste modifiable. Il prend les couleurs du projet (`@accent`, `@text`), s'adapte à la taille de la composition (C19) et a son nom dans les deux langues. Chacun apparaît sur la planche (E1) et dans les tests de E4.
+
+- [ ] **F1 · Une galerie visuelle** `fonction` `mesuré` `XL`
+  - **Où** : aujourd'hui `LayerLibrary` (`apps/editor/src/ui/LeftPanel.tsx:879`) et des menus de texte.
+  - **À faire** : un onglet « Bibliothèque » avec des vignettes **dessinées par le moteur** (celles qui bougent s'animent au survol ou au focus) : Calques, Titres, Animations, Transitions, Effets, Couleurs, Fonds, Sons, Modèles, Mes presets.
+    - Recherche dans les deux langues, par nom, étiquette et synonyme (« rebond » trouve « bounce ») ; favoris ; récents ; filtre par format.
+    - Clic : ajouter ou appliquer. Glisser sur l'image : poser à cet endroit. Glisser sur un clip : appliquer. Survol prolongé : essayer sur le calque sélectionné sans rien écrire dans le document (`S.draft`).
+    - Vignettes faites à la demande, une à la fois quand rien ne joue (comme le storyboard, `frames.ts`), gardées sur disque par version ; 320 × 180, WebP.
+    - Sur téléphone : une feuille du bas, deux colonnes.
+  - **Fini quand** : tout le catalogue est accessible par la galerie, au clavier et au doigt, et aucun preset n'est sans vignette.
+
+- [ ] **F2 · Animations d'entrée, de sortie et en boucle, d'un clic** `fonction` `mesuré` `L`
+  - **Constat** : animer l'apparition d'un calque demande de poser des images clés à la main.
+  - **À faire** : un nouveau genre de preset, `motion` : une fonction pure qui rend des images clés et des modificateurs pour un calque, sa durée et la taille de l'image (`{ in?: …, out?: …, loop?: … }`). Réglages communs : durée, retard, courbe, distance, direction, intensité. Appliquer remplace la précédente du même genre et garde les autres animations du calque.
+  - **Entrées et sorties** (21, chacune dans les deux sens) : fondu · montée · descente · glissé depuis la gauche ou la droite · zoom avant · zoom arrière · rebond · élastique · chute avec rebond · rotation · bascule 3D horizontale · bascule 3D verticale · volet · iris · flou · machine à écrire · tracé progressif (formes) · étirement · glitch · dissolution en particules · claquement (de grand à sa place en 4 images).
+  - **En boucle** (14) : flottement · pulsation · balancement · rotation continue · tremblement · respiration · clignotement · orbite · dérive lente (« Ken Burns ») · vague · battement sur la musique · lueur qui respire · secousse · défilement (« marquee »).
+  - Emplacement : section « Animation » de l'inspecteur, galerie, menu du calque, outil de l'assistant (`animate`, avec ses notes). Sur un groupe ou une sélection : décalage entre les éléments (L3).
+  - **Fini quand** : chaque animation part et arrive exactement à l'état du calque (à la fin de l'entrée, l'image est identique à celle du calque sans animation), y compris sur un calque déjà animé, tourné ou à l'échelle.
+
+- [ ] **F3 · Mes presets** `fonction` `lu` `M`
+  - « Enregistrer comme preset » depuis un calque, un groupe, une pile d'effets, une animation, un style de texte, une couleur ; nom, dossier, vignette ; dans le projet ou dans la bibliothèque personnelle ; exporter et importer un fichier `.tramme-preset` ; partager par la place de marché comme un pack sans code. Les fichiers et polices utilisés suivent, avec leur licence.
+
+- [ ] **F4 · Styles de texte** `fonction` `mesuré` `L`
+  - Une quarantaine de styles : néon (3 couleurs) · contour simple · double contour · ombre longue · extrusion rétro · chrome · or · verre · autocollant (contour blanc et ombre) · craie · machine à écrire · étiquette · surligneur · tampon · dégradé animé · texte rempli d'une image ou d'une vidéo · découpe dans un aplat · glitch · VHS · pixel · bande dessinée · magazine · minimal suisse · condensé sport · luxe (empattements, interlettrage large) · manuscrit · neuf styles de réseaux sociaux (mot actif encadré, soulignés, bulles…) · cinéma (lettres très espacées, fondu lent) · générique · sous-titre lisible sur tout · titre de presse · code · affiche (très grand, coupé par le cadre).
+  - Chacun : police libre (catalogue déjà présent : `apps/editor/src/typefaces/catalogue.ts`), graisse, interlettrage, couleurs du projet, effets, et une animation d'entrée assortie. Dépend de I2 (contour), I5 (animateur), H.
+
+- [ ] **F5 · Titres et bandeaux** `fonction` `mesuré` `L`
+  - 12 bandeaux de nom, 10 titres d'ouverture, 8 têtes de chapitre, 6 génériques, 6 citations, 6 cartes de statistique, 6 listes, 4 comparaisons avant/après, 4 tableaux de prix. Tous passent `fitText` (C1), les quatre formats, un nom de 3 et de 40 lettres.
+
+- [ ] **F6 · Fonds animés** `fonction` `lu` `M`
+  - En plus des 9 surfaces : dégradé en mailles · aurore · vagues · points en perspective · lignes de niveau · bruit doux · formes géométriques · papier découpé · confettis lents · pluie · neige · bokeh · étoiles · tunnel · grille rétro · fluide · rayures · fumée · lumière de fenêtre. Boucle parfaite sur une durée choisie (E5 vérifie l'image du début et celle de la fin).
+
+- [ ] **F7 · Formes et repères animés** `fonction` `idée` `M`
+  - Flèches (6 styles, tracées), cercles et soulignés à la main, crochets, cadres de visée, loupe, projecteur, numéros d'étapes, puces, séparateurs, bulles, bannières, badges, étoiles, ruban « nouveau », barre de progression, compte à rebours (5 styles), minuteur, jauge. Dépend de J1 et J3.
+
+- [ ] **F8 · Styles de sous-titres** `fonction` `mesuré` `M`
+  - 20 styles nommés, avec aperçu sur une vraie phrase : mot actif en couleur, encadré, agrandi, souligné, remplissage progressif (I8), un mot à la fois, deux lignes sobres, cinéma, bulle, néon, machine à écrire… Appliquer change tous les sous-titres du film ou seulement le calque choisi.
+
+- [ ] **F9 · Couleurs : 40 rendus** `fonction` `mesuré` `M`
+  - En plus des 8 : 8 pellicules, 6 saisons et heures, 6 humeurs, 4 noir et blanc, 4 rétro (années 70, 90, VHS, Super 8), 4 réseaux sociaux, 4 corrections (sous-exposé, trop jaune, trop bleu, terne), 4 voyages. Vignette calculée sur **l'image de l'utilisateur**. Curseur d'intensité, comparaison avant/après, « même rendu sur tous les plans ». Des noms qui n'appartiennent à aucune marque.
+
+- [ ] **F10 · Maquettes d'écrans** `fonction` `lu` `M`
+  - `ui.device` existe (pack `walkthrough`). Ajouter : téléphones (3), tablette, portable, écran, montre, navigateur (clair, sombre), fenêtre de bureau, carte bancaire, affiche, boîte, tasse, tee-shirt ; en 2D et en 3D légère (O3) ; on y glisse une image, une vidéo ou une composition, qui épouse l'écran (B8).
+
+- [ ] **F11 · Incrustations et textures** `fonction` `lu` `S`
+  - Poussière, rayures, grain, lumières de film, reflets, fuites de lumière, papier, fumée, étincelles, pluie : générées (aucun fichier vidéo à livrer), en boucle, en mode « écran » ou « produit ». Dépend de B9.
+
+- [ ] **F12 · Introductions, fins et habillages complets** `fonction` `idée` `L`
+  - 12 introductions de 3 à 6 s, 10 écrans de fin (abonnement, liens, prochaine vidéo, avec les zones de la plateforme), 6 habillages d'émission assortis (introduction, bandeaux, transition, fin) qu'un seul changement de couleurs et de police met à la charte.
+
+- [ ] **F13 · Presets de son** `fonction` `lu` `M`
+  - Les 13 sons fabriqués et les 421 sons fournis : écoute au survol, forme d'onde, étiquettes, durée. Associer un son à une animation ou à une transition (« swoosh » avec « glissé »), activable d'une case. 20 ambiances et 20 lits de musique fabriqués par le code (`sound-presets.ts` montre comment), sans licence à suivre.
+
+- [ ] **F14 · Presets de caméra et de vidéo** `fonction` `idée` `M`
+  - Zoom lent, zoom d'impact, tremblement d'épaule, panoramique, suivi d'un visage, arrêt sur image avec titre, ralenti puis accéléré, écran partagé (8 dispositions), image dans l'image (6 places, bordure, ombre), miroir, kaléidoscope, défilement de téléphone.
+
+- [ ] **F15 · Kits de style** `amélioration` `lu` `M`
+  - 5 kits aujourd'hui. En faire 20 (tech, bien-être, sport, luxe, enfants, gastronomie, finance, éducation, mode, jeu vidéo, association, immobilier, voyage, musique, actualité…) : couleurs (clair et sombre), polices, animations, transitions, fonds, sons, exemples de scènes. Extraire un kit d'un logo, d'un site ou d'une image. Changer de kit ré-habille un film existant, avec aperçu avant de valider.
+
+- [ ] **F16 · Un preset cassé ne peut pas être livré** `outillage` `mesuré` `S`
+  - Contrôle à la construction : type connu, réglages connus et dans leurs bornes, textes traduits, vignette présente, étape de l'effet correcte (A14), police et fichiers sous licence. Même contrôle pour les plugins de la place de marché.
+
+- [ ] **F17 · Images, vidéos, icônes et émojis libres, à parcourir** `fonction` `lu` `M`
+  - **Constat** : l'outil `stock` (`apps/editor/src/stock.ts`) cherche dans Poly Haven, ambientCG, Openverse, Wikimedia Commons et Pexels (avec la clé de la personne), le pack `icons` dans Lucide, le pack `emoji` dans le sien. On tape des mots, une planche revient : rien ne se **parcourt** ni ne se glisse.
+  - **À faire** : un onglet de la galerie (F1) : grille, recherche dans les deux langues, filtres (genre, orientation, couleur, durée, licence), lecture au survol, « semblables », glisser sur l'image ou la timeline. Le fichier garde sa fiche de source et de licence comme aujourd'hui, et les crédits du film se remplissent à partir de ces fiches. Aucune nouvelle source sans accord (0.8) ; sans réseau, icônes et émojis restent disponibles.
+  - **Fini quand** : une photo, un clip et une icône se trouvent et se posent sans écrire de commande, à la souris, au clavier et au doigt.
+
+## G. Transitions
+
+**Constat de départ** : 8 transitions (`crossfade`, `dip`, `push`, `slide`, `zoom`, `whip`, `luma`, `glitch`) dans un seul effet, `fx.transition`, et 4 recettes (volet, cercle, bandes, flash). La mécanique est bonne et reste : recouvrement calculé d'après les marges des fichiers, bande dans la timeline, fondu du son (`apps/editor/src/transitions.ts`, `ui/Timeline.tsx:666` et `:676`).
+**Essai déjà fait** : 498 des 501 transitions de la bibliothèque ouverte gl-transitions 3.9 ont été dessinées par le moteur de Tramme avec l'adaptateur de l'**annexe 2**, à environ 13 ms par image 1080p.
+
+- [ ] **G1 · N'importe quel effet peut être une transition** `fonction` `lu` `L`
+  - **Où** : `transitionOf` (`transitions.ts:25`) ne reconnaît que `fx.transition`.
+  - **À faire** : un drapeau `transition: true` sur `EffectType` (ajout au contrat, documenté pour les plugins) : l'effet a une propriété `from` (calque) et `duration`. `transitionOf`, `outgoingOf`, `transitionPlan`, la bande, le menu, le son (`sound`), la duplication, la coupe, la vérification et l'export Premiere s'appuient sur ce drapeau. Changer de transition garde durée, son et réglages communs.
+  - `fx.transition` reste tel quel : aucun document à convertir.
+  - **Fini quand** : une transition venue d'un plugin se pose, se règle, s'étire et s'exporte comme les 8 d'origine.
+
+- [ ] **G2 · 141 transitions choisies** `fonction` `mesuré` `L`
+  - **À faire** : un pack `transitions` tiré de gl-transitions 3.9.0 (npm, MIT pour 499, BSD pour 2 : garder auteur et licence de chacune dans le pack et dans les crédits), converti **à la construction** par l'adaptateur de l'annexe 2, chargé à la demande.
+  - Sélection par famille :
+    - **Fondus et couleur** : Fade, FadeColor, FadeGrayscale, HsvFade, ColorPhase, DuotoneFade, CrossProcess, PhotoDevelop, Overexposure, Dreamy, DreamyZoom
+    - **Volets** : DirectionalWipe, ClockWipe, RadialWipe, CurvedWipe, WedgeWipe, BandWipe, BrushWipe, InsetWipe, StarWipe, HeartWipe, ApertureWipe, ArrowWipe, DiamondWipe, WindowBlinds, VerticalOpen, VerticalClose, HorizontalOpen, HorizontalClose, SpiralWipe
+    - **Glissements** : Directional, DirectionalEased, SplitSlideInHorizontal et ses variantes, StretchSlide, EchoSlide, LensPush, ParallaxPush, WhipPan, BlockSlide, Comb, Slides
+    - **Zoom et rotation** : CrossZoom, SimpleZoom, SimpleZoomOut, ZoomInOut, ZoomInCircles, WhipSpin, RotateScaleFade, RotateScaleVanish, FallOver, Swirl, Tunnel, WarpSpeed
+    - **3D** : Cube, InsideCube, Swap, Doorway, BookFlip, InvertedPageCurl, Fold, Accordion, GridFlip, Gallery, CylinderRoll, Sphere, Globe, PaperPlane, SimpleFlip
+    - **Formes et mosaïques** : CircleOpen, CircleIris, CropCircles, Mosaic, Hexagonalize, Honeycomb, RandomSquares, SquaresWipe, Pixelize, PolkaDotsCurtain, Halftone, TriangleFlip, Treemap, LayoutGrid, SlidingGrid, TileShuffle
+    - **Matières** : InkBleed, WatercolorDissolve, PaintDissolve, SplatterWipe, BurnThrough, FilmBurn, SmokeDissolve, PaperTear, Crumple, Shatter, GlassRelief, ReededGlass, FrostWipe, HoneyDrip, LiquidFill, GooeyWipe, Ripple, WaterDrop, SandDrift
+    - **Lumière et caméra** : LightStreaks, LensFlare, LightRays, BloomDissolve, BokehDissolve, DefocusBlur, CameraShake, Viewfinder, ShutterWipe, GoldenHour, LightWipe
+    - **Glitch et rétro** : GlitchBands, GlitchDisplace, GlitchMemories, VhsTracking, TvStatic, TvTurnOff, TvLostSignal, StaticFade, FilmStrip, FilmLeader, SlideProjector, DotMatrix, MotionDrift, StripDatamoshGlitch, PixelStretch
+    - **Distorsions** : Morph, Undulate, CrossWarp, DirectionalWarp, GravityLens, HeatHaze, PerlinDissolve, NoiseDissolve, DitherDissolve, LuminanceMelt, DoomMelt, Kaleidoscope
+  - Les 141 noms existent dans la version 3.9.0 ; revérifie-les si tu en installes une autre.
+  - Le reste (environ 360) dans un second pack « Toutes les transitions ». Poids mesuré de l'ensemble : 1,65 Mo de GLSL, 502 Ko compressés : jamais dans le paquet principal.
+  - Trois cas à traiter à part : `DisplacementMap` et `LumaWipe` attendent une image, `FlashFade` ne passe pas l'adaptateur.
+  - **Fini quand** : la planche montre les 141 à 25, 50 et 75 %, chacune part **exactement** du plan sortant et arrive **exactement** sur le plan entrant (écart nul aux deux bouts), y compris avec des plans de tailles différentes ou transparents.
+
+- [ ] **G3 · Choisir avec les yeux** `fonction` `mesuré` `M`
+  - Une galerie (F1) de transitions animées **sur les deux plans de la coupe**, par famille, avec recherche, favoris et « au hasard dans la famille ». Glisser sur une coupe ; double-clic sur la bande pour changer ; ses réglages apparaissent dans l'inspecteur quand la bande est sélectionnée.
+
+- [ ] **G4 · Transition par défaut, et partout à la fois** `fonction` `lu` `S`
+  - `Shift+T` (`T` seul reste à l'outil Texte, K12, et le navigateur garde `Ctrl+T`) pose la transition par défaut, réglable avec sa durée, sur la coupe la plus proche ; « Appliquer à toutes les coupes » d'une piste ou de la sélection ; « Retirer toutes les transitions » ; « Varier » (une famille, jamais deux fois la même de suite).
+
+- [ ] **G5 · Régler sur la bande** `amélioration` `lu` `M`
+  - Étirer chaque bord de la bande, la décaler (centrée, avant, après la coupe), courbe de progression, sens, inversion ; quand un fichier manque d'images, proposer : raccourcir, figer la dernière image, ou poser quand même. Aujourd'hui le cas est refusé (`no-handle`).
+
+- [ ] **G6 · Entrée et sortie d'un clip seul** `fonction` `lu` `S`
+  - Les mêmes transitions sans plan voisin : depuis le vide, une couleur ou le calque du dessous, au début ou à la fin d'un clip, d'un titre, d'un groupe.
+
+- [ ] **G7 · Le son des transitions** `amélioration` `lu` `M`
+  - Fondu du son au choix (linéaire, puissance égale, en S, coupe franche), décalage du son par rapport à l'image, effet sonore assorti (F13) posé au bon instant et retiré avec la transition.
+
+- [ ] **G8 · Transitions entre scènes entières** `fonction` `lu` `M`
+  - Entre deux compositions (scènes), pas seulement deux plans d'une piste : la scène suivante commence pendant la précédente ; le chevauchement est géré comme pour les clips, durées et marqueurs compris.
+
+- [ ] **G9 · Morphing de calques entre deux scènes** `fonction` `idée` `L`
+  - Un calque de même nom (ou relié à la main) dans deux scènes passe de l'un à l'autre : position, taille, rotation, couleur, rayon, texte, tracé (J8). Le reste se fond. C'est la transition « magique » que les outils de présentation ont rendue courante.
+
+- [ ] **G10 · Transitions tirées d'une image** `fonction` `lu` `S`
+  - `luma` accepte déjà une carte. Fournir 24 cartes générées par le code (encre, coulée, fumée, coups de pinceau, déchirure, tissu, éclats…) et permettre d'importer la sienne (image ou vidéo en niveaux de gris).
+
+- [ ] **G11 · Transitions qui connaissent le mouvement** `fonction` `idée` `M`
+  - `whip`, `zoom` et `push` reprennent la vitesse réelle du plan (suivi existant dans `flow.ts`), et un vrai flou de mouvement (B5). « Coupe invisible » : alignement de deux plans filmés sur le même geste.
+
+- [ ] **G12 · L'assistant sait s'en servir** `amélioration` `lu` `S`
+  - Notes `ai` : une transition par intention (temps qui passe, changement de lieu, énergie, douceur, révélation), pas plus de deux familles par film, coupe franche par défaut. Un contrôle signale les transitions trop nombreuses ou trop longues pour le rythme de la musique.
+
+## H. Effets
+
+**Constat de départ** : 29 effets, dont **19 ne montrent rien** sur l'image d'essai avec leurs réglages de départ (`look.vignette`, `look.exposure`, `look.grade`, `look.grain`, `look.bloom`, `look.whip`, `fx.color`, `fx.smooth`, `fx.lut`, `fx.grade`, `fx.secondary`, `fx.pin`, `fx.transition`, `fx.curves`, `fx.hsl`, `fx.matte`, `fx.parallax`, `fx.wheels`, `fx.huecurves`) : on ajoute, rien ne bouge, on croit que c'est cassé.
+**Règle du lot** : un effet est un fragment GLSL (`vec4 effect(vec2 uv)`), pur, réglé en pixels de composition (`uScale`), animable, avec une valeur par défaut **visible et belle**, sa vignette, ses notes `ai`, ses deux traductions, une image de référence (E2). Dessiné de la même façon dans l'aperçu, le bac à sable et l'export. Dépend de B26 pour ceux à plusieurs passes, de B27 pour ceux qui se calent sur le calque.
+**Pour s'aider** : `pixi-filters` 6.1 (MIT) a 37 effets ; 25 de ses 38 shaders se compilent tels quels une fois `uTexture` branché, 13 butent sur des noms (`uTime`, `uScale`, `sample`). Reprendre les formules, pas la structure ; garder la mention de licence.
+
+- [ ] **H1 · Un effet ajouté se voit tout de suite** `amélioration` `mesuré` `S`
+  - **À faire** : une valeur de départ à l'ajout depuis l'interface (`initial` facultatif sur `EffectType` : ce que pose le menu, sans changer les valeurs par défaut du format) ; pour ceux qui ont besoin d'un calque ou d'un fichier, une invite dans l'inspecteur (« Choisis le calque qui sert de masque ») avec le choix juste en dessous. Interrupteur par effet, copier et coller un effet, réordonner en glissant, réinitialiser, comparer avant/après, intensité globale de la pile.
+  - **Fini quand** : la planche E1, dessinée avec les valeurs que pose le menu, montre un changement pour chacun des 29 effets.
+
+- [ ] **H2 · Flous** `fonction` `lu` `M`
+  - `fx.blurDirectional` (angle, longueur) · `fx.blurRadial` (centre, angle) · `fx.blurZoom` (centre, force) · `fx.tiltShift` (position, angle, largeur nette, fondu) · `fx.blurVariable` (un calque ou un dégradé dit où) · `fx.bokeh` (rayon, nombre de lames, éclat des hautes lumières) · `fx.surfaceBlur` (lisse sans toucher aux bords). Le grand flou actuel en deux passes et à résolution réduite au-delà de 24 px.
+
+- [ ] **H3 · Styles de calque** `fonction` `lu` `L`
+  - `fx.outline` (épaisseur, position dehors, dedans ou centrée, couleur ou dégradé, deux contours) · `fx.innerShadow` · `fx.innerGlow` · `fx.gradientOverlay` · `fx.bevel` (biseau, angle de lumière) · `fx.longShadow` (angle, longueur, fondu) · `fx.extrude` (profondeur, angle, couleurs des côtés) · `fx.sticker` (contour blanc, ombre, pli) · `fx.reflection` (hauteur, fondu, écart). Tous à partir d'un champ de distance du calque, calculé une fois et partagé (jump flooding, B26).
+  - Fonctionnent sur un texte, une image détourée, un groupe, une vidéo à fond transparent.
+
+- [ ] **H4 · Verre et arrière-plan flouté** `fonction` `lu` `M`
+  - `fx.backdrop` : ce qui est **sous** le calque, flouté, éclairci, saturé, réfracté, visible à travers sa forme (verre dépoli, verre liquide). Demande la même lecture de l'image du dessous que le calque d'ajustement (B1 à B3). Bruit et liseré au choix.
+
+- [ ] **H5 · Netteté et détail** `fonction` `lu` `S`
+  - `fx.sharpen` (masque flou : quantité, rayon, seuil) · `fx.denoise` vidéo (bilatéral, une image) · `fx.edges` (contours) · `fx.emboss`.
+
+- [ ] **H6 · Stylisation** `fonction` `lu` `L`
+  - `fx.pixelate` (taille, carré, hexagone, triangle) · `fx.posterize` · `fx.threshold` · `fx.halftone` (points, lignes, CMJN ; reprendre `print.halftone` corrigé, B20) · `fx.dither` (Bayer, bruit bleu, palette au choix) · `fx.ascii` (jeu de caractères, couleur) · `fx.crosshatch` · `fx.kuwahara` (peinture) · `fx.oil` · `fx.watercolor` · `fx.pencil` · `fx.comic` · `fx.mosaic` · `fx.stainedGlass` · `fx.lowPoly` · `fx.gradientMap` (2 à 5 couleurs). Le pack `print` a déjà trame, risographie, grain et bichromie : ne pas les refaire, les rendre plus visibles.
+
+- [ ] **H7 · Glitch et rétro** `fonction` `lu` `M`
+  - `fx.rgbSplit` (décalage, angle, par bord) · `fx.glitch` (blocs, lignes, vitesse, graine ; par à-coups sur les images, pas en continu) · `fx.vhs` (traînée, bruit de bas d'image, décalage de ligne, chroma) · `fx.crt` (courbure, lignes, masque, lueur) · `fx.scanlines` · `fx.film8` (rayures, poussière, tremblement, bords) · `fx.interlace` · `fx.datamosh` (approché, à partir du mouvement lu par `flow.ts`) · `fx.oldTv` (saut d'image, neige). La pile « VHS » actuelle ne fait que trois réglages de couleur : la remplacer.
+
+- [ ] **H8 · Distorsions** `fonction` `lu` `L`
+  - `fx.wave` (amplitude, longueur, vitesse, sens) · `fx.ripple` (centre, onde) · `fx.twirl` · `fx.bulge` (bosse et creux) · `fx.pinch` · `fx.lens` (tonneau, coussinet, correction) · `fx.fisheye` · `fx.polar` · `fx.kaleidoscope` · `fx.mirror` · `fx.tile` (répéter, miroir, décalage) · `fx.turbulence` (déplacement par bruit animé) · `fx.heatHaze` · `fx.liquify` (points poussés à la main) · `fx.mesh` (grille de points à déformer, jusqu'à 8 × 8) · `fx.bend` · `fx.perspective`.
+
+- [ ] **H9 · Lumière** `fonction` `lu` `M`
+  - `fx.lightRays` (rayons divins : centre, force, longueur, teinte) · `fx.lightSweep` (reflet qui passe, calé sur le calque : angle, largeur, durée, répétition) · `fx.lensFlare` (généré, animable) · `fx.anamorphic` (traits horizontaux sur les hautes lumières) · `fx.halation` · `fx.volumetric` · `fx.spotlight` · `fx.neon` · `fx.shimmer` (scintillement de chargement).
+
+- [ ] **H10 · Générateurs** `fonction` `lu` `M`
+  - L'outil `surface` pose déjà neuf fonds (calque `shader`). En faire de vrais calques réglables, et compléter : `gen.gradient` (linéaire, radial, conique, mailles ; animable) · `gen.noise` (perlin, simplex, cellules, fractal, étirement, évolution) · `gen.stripes` · `gen.dots` · `gen.grid` · `gen.checker` · `gen.waves` · `gen.rays` · `gen.clouds` · `gen.stars` · `gen.water` · `gen.fire` · `gen.electric` · `gen.plasma`. Tous peuvent servir de matte ou de carte de déplacement.
+
+- [ ] **H11 · Temps** `fonction` `lu` `M`
+  - `fx.echo` (copies passées ou futures : nombre, écart, fondu, mode) · `fx.trail` · `fx.posterizeTime` (12, 8, 6 images par seconde ; `twos` du pack `handmade` montre comment) · `fx.freeze` · `fx.timeDisplace` (une carte dit de combien d'images reculer) · `fx.slitScan`. Le moteur sait déjà évaluer un calque à un autre instant (`time.shift`, modificateur `timeField`) : partir de là, sans rien garder d'une image à l'autre.
+
+- [ ] **H12 · Couleur** `fonction` `lu` `M`
+  - `fx.levels` (entrée, sortie, gamma, par canal) · `fx.channelMixer` · `fx.colorBalance` · `fx.temperature` · `fx.invert` · `fx.replaceColor` · `fx.selectiveColor` · `fx.bleach` · `fx.crossProcess` · `fx.skinTone` (ramène les peaux sur leur ligne ; l'oscilloscope la montre déjà). Étalonnage par calque d'ajustement (B1 à B3) et par masque suivi.
+
+- [ ] **H13 · Masques et incrustation** `fonction` `lu` `M`
+  - `fx.matteChoke` (rétrécir, étendre, adoucir, lisser dans le temps) · `fx.edgeFeather` · `fx.lightWrap` (la lumière du fond déborde sur le sujet) · `fx.keyLuma` · `fx.keyDifference` · `fx.colorKeyMulti` (jusqu'à 4 couleurs prélevées) · masque dégradé · masque par un calque, par une image, par la profondeur.
+
+- [ ] **H14 · Effets qui suivent la musique** `fonction` `lu` `M`
+  - Le modificateur `react` sait déjà lire une analyse : fournir des presets (« pulse sur la grosse caisse », « lueur sur les aigus », « secousse sur l'impact »), un visuel de spectre (barres, cercle, onde, particules) et un réglage à l'oreille : seuil, attaque, relâchement, bande de fréquences, avec la courbe affichée.
+
+- [ ] **H15 · Écrire son effet** `fonction` `lu` `M`
+  - Un effet « GLSL » avec éditeur (couleurs de syntaxe, erreurs à la ligne), exemples, réglages déclarés en commentaire (`// @param force 0..1 = 0.5`), import depuis un code de type Shadertoy (`mainImage`) avec les avertissements de licence, export en plugin. Le calque `shader` existe déjà : même éditeur pour les deux.
+
+- [ ] **H16 · Chaque effet dit son coût** `amélioration` `lu` `S`
+  - Une pastille discrète quand un effet est lourd, un conseil quand il l'est pour rien (flou de 200 px sur un aplat), et dans les réglages « Effets lourds en qualité réduite pendant la lecture » : l'export garde toujours la pleine qualité.
+
+## I. Texte
+
+**Constat de départ** : le calque Texte (`packages/nodes/src/text.ts`) a une police, une taille, une graisse, l'italique, l'interlettrage, une peinture (couleur ou dégradé), l'alignement, l'interligne et la ligne de base. Il n'a **pas de largeur** : une ligne ne se coupe qu'avec un retour tapé à la main. C'est la cause de la plupart des débordements du lot C.
+
+- [ ] **I1 · Un bloc de texte avec une largeur** `fonction` `mesuré` `L`
+  - **À faire** : propriétés ajoutées, toutes facultatives (un ancien document reste identique au pixel) :
+    - `width` (nul : comme aujourd'hui) et `height` ; `wrap` (mots, lettres, équilibré, « joli » : pas de mot seul sur la dernière ligne) ; `verticalAlign` ; `justify` ;
+    - `fit` : `aucun`, `réduire` (entre une taille minimale et la taille voulue), `remplir` ; `maxLines` avec « … » ;
+    - `padding`, fond (`box` : peinture, rayon, une boîte par bloc, par ligne ou par mot).
+  - Coupure : `Intl.Segmenter` et les règles d'Unicode ; jamais après une espace insécable, jamais avant `!`, `?`, `:`, `;` en français ; césure facultative (dictionnaires chargés à la demande, licences compatibles) ; japonais, chinois et thaï sans espaces.
+  - Le calcul des lignes est **une fonction pure**, dans un nouveau fichier `packages/core/src/text-wrap.ts` (le nom `text-lines.ts` est déjà pris par la lecture du texte dans une image), mesureur donné en argument : la ligne de commande, les contrôles et les exports donnent les mêmes lignes. Mesures gardées en mémoire par (texte, style).
+  - Dans l'image : les poignées des côtés changent la largeur, celles des coins la taille.
+  - **Fini quand** : les textes de E10 tiennent dans 300, 600 et 900 px ; le SVG et le Lottie coupent aux mêmes endroits ; les documents existants ne bougent pas.
+
+- [ ] **I2 · Contour, ombre et fond sur le texte** `fonction` `mesuré` `M`
+  - Aucun contour sur le calque Texte aujourd'hui (les sous-titres en ont un). Ajouter `stroke`, `strokeWidth`, `strokePosition` (derrière par défaut, pour ne pas manger les lettres), `strokeJoin`, un second contour, le soulignement (épaisseur, écart, couleur), le barré, le surligné. En SVG et Lottie aussi.
+
+- [ ] **I3 · Plusieurs styles dans un même texte** `fonction` `mesuré` `XL`
+  - **Constat** : un mot en gras ou en couleur demande un calque de plus, qui ne suit pas quand le texte change.
+  - **À faire** : `text` accepte, en plus d'une chaîne, une liste de portions `[{ text, style? }]` (ajout au format ; une chaîne reste une chaîne). Style : police, taille relative, graisse, italique, couleur, contour, interlettrage, décalage vertical (exposant), fond. Une barre d'outils au-dessus de la sélection dans l'image (K6). Écriture rapide `**gras**`, `_italique_`, `==surligné==` à la saisie, au choix.
+  - L'assistant, les recettes, la traduction, la recherche, les composants, les exports et les contrôles lisent les deux formes par une seule fonction (`plainText`).
+
+- [ ] **I4 · Polices** `amélioration` `lu` `M`
+  - Axes des polices variables animables (`wght`, `wdth`, `slnt`, `opsz` et axes propres), fonctions OpenType (ligatures, petites capitales, chiffres tabulaires et elzéviriens, fractions, jeux stylistiques) par `fontVariationSettings` et `fontFeatureSettings` du canvas quand ils existent, sinon par tracés (`harfbuzzjs`, MIT, chargé à la demande).
+  - Choix d'une police avec aperçu dans sa propre écriture, récentes, favorites, associations conseillées, recherche par caractère ; import par glisser-déposer ; polices du système avec permission (`queryLocalFonts`), incluses dans le projet si leur licence le permet ; repli choisi pour les écritures absentes ; avertissement quand une police manque.
+
+- [ ] **I5 · Animateur de texte** `fonction` `mesuré` `XL`
+  - **Constat** : seul `text.kinetic` (pack) anime par lettre, avec quelques styles fixes et sans gérer les écritures liées (C11).
+  - **À faire** : sur tout texte, une liste d'animateurs : `{ unité : lettre, mot, ligne ; sélection : début, fin, décalage (0 à 1), forme (carré, rampe, triangle, lissé), ordre (normal, inverse, depuis le centre, hasard avec graine) ; valeurs : position, échelle, rotation, opacité, flou, couleur, interlettrage, inclinaison }`. C'est le « sélecteur de plage » des logiciels d'animation, en données simples.
+  - Par défaut, le texte au repos est **exactement** le texte normal. Les lettres gardent l'approche de la police : mesurer la ligne entière, pas chaque lettre seule.
+  - 30 presets (F2, F4) construits dessus. `text.kinetic` reste, réécrit sur ce moteur.
+  - **Fini quand** : une animation « montée par lettre » se règle à la souris dans la timeline (début, fin, décalage) et s'exporte à l'identique.
+
+- [ ] **I6 · Texte sur un tracé** `fonction` `mesuré` `M`
+  - Suivre un tracé, un cercle ou un arc : décalage animable, côté, orientation, espacement ajusté. Réutiliser `follow` et `pathLength`. Export SVG en `textPath`, Lottie en tracés.
+
+- [ ] **I7 · Texte en tracés** `fonction` `lu` `M`
+  - « Convertir en tracés » (une forme par lettre ou un seul tracé), pour morpher (J8), découper, extruder (O5), exporter sans la police. `opentype.js` ou `harfbuzzjs` (MIT), à la demande.
+
+- [ ] **I8 · Sous-titres : remplissage progressif et mots choisis** `fonction` `mesuré` `M`
+  - **Où** : `packages/nodes/src/captions.ts` : 4 mises en valeur (`color`, `box`, `scale`, `none`) et 4 entrées.
+  - Ajouter : `fill` (le mot se remplit au fil de la voix), `underline`, `bold`, `one-word`, mots déjà dits et à dire de couleurs différentes ; mots-clés mis en valeur (choisis à la main ou proposés), emojis par mot, orateurs de couleurs différentes, position qui évite les visages (`subjects` et `space` existent), entrée et sortie par ligne avec l'animateur (I5).
+
+- [ ] **I9 · Corriger les sous-titres comme dans un traitement de texte** `amélioration` `lu` `L`
+  - Un panneau : une ligne par groupe, texte éditable, temps, écoute au clic, couper, fusionner, décaler, rechercher et remplacer, vitesse de lecture (caractères par seconde) signalée si elle dépasse 20, deux lignes équilibrées, orthographe. Un mot corrigé garde son temps. Import SRT, VTT, ASS (N10), export (D17), traduction dans une seconde langue affichée en même temps.
+
+- [ ] **I10 · Typographie française et des autres langues** `amélioration` `mesuré` `S`
+  - Au choix (allumé pour un projet en français) : espace fine insécable avant `; ! ?` et insécable avant `:` et à l'intérieur des guillemets, « » à la place de "", apostrophe courbe, tirets, points de suspension, majuscules accentuées. À la saisie, réversible d'un `Ctrl+Z`. Langue du projet enregistrée dans le document (`meta.lang`), lue par les majuscules, la coupure et la synthèse vocale.
+
+- [ ] **I11 · Écritures de droite à gauche** `fonction` `mesuré` `M`
+  - Le texte simple s'affiche bien ; tout le reste (sous-titres, cinétique, chat, listes, tableaux, recettes) suppose la gauche. Une propriété `direction` (auto, gauche, droite), alignements `début` et `fin`, mise en page en miroir des recettes et de `chat`, `interface`, `charts`.
+
+- [ ] **I12 · Nombres, dates et monnaies** `fonction` `lu` `M`
+  - `text.counter` prend deux chaînes. Ajouter un compteur numérique : de, vers, décimales, séparateurs selon la langue (`Intl.NumberFormat`), monnaie, pourcentage, unités, `1,2 M`, signe, durée `mm:ss`, date ; styles : roulement, comptage, défilement mécanique, à volets. Compte à rebours et horloge.
+
+- [ ] **I13 · Texte lié à des données** `fonction` `idée` `M`
+  - `{{prix}}` dans un texte lit une variable du projet, une colonne d'un tableau (P2), un paramètre de composant, le temps, le numéro d'image, le titre du chapitre. Valeur d'essai affichée en édition, manquante signalée.
+
+- [ ] **I14 · Listes, colonnes et tableaux** `fonction` `idée` `M`
+  - Puces et numéros vrais (retrait, symbole, animation élément par élément), texte sur 2 ou 3 colonnes, tabulations, lettrine.
+
+- [ ] **I15 · Tous les textes du film dans une liste** `fonction` `lu` `M`
+  - **Constat** : la liste des calques se filtre par nom, pas par contenu. Corriger un mot répété dans dix calques demande d'en ouvrir dix.
+  - **À faire** : un panneau : chaque texte du film (calques, sous-titres, graphiques, listes, composants, compositions imbriquées) avec sa vignette, son instant et son calque ; modifier sur place ; rechercher et remplacer (casse, mot entier) dans tout le projet, en une seule annulation ; correcteur du navigateur ; textes qui débordent (C1) ou passent trop vite signalés ; export et retour en CSV pour une relecture ou une traduction.
+  - **Fini quand** : remplacer un nom présent dans un titre, un sous-titre, un graphique et un composant se fait en un geste et s'annule en un geste.
+
+## J. Formes et couleurs
+
+**Constat de départ** : trois formes (`shape.rect`, `shape.ellipse`, `shape.path`, dans `packages/nodes/src/shapes.ts`), un tracé qui se dessine (`trimStart/End/Offset`), deux dégradés (linéaire, radial), 7 modes de fusion. Tout le reste passe par un tracé importé ou par du code.
+**Règle du lot** : une forme donne son tracé par `path()` (elle peut alors servir de masque, de découpe, de trajectoire, d'émetteur) et ses poignées par `handles()`. Chaque forme s'exporte en SVG et en Lottie. Les valeurs par défaut gardent les documents existants identiques au pixel.
+
+- [ ] **J1 · Les formes de base qui manquent** `fonction` `mesuré` `M`
+  - `shape.polygon` (côtés, arrondi) · `shape.star` (branches, rayon intérieur, arrondis) · `shape.line` (deux points) · `shape.arrow` (droite, courbe ou coudée, pointes au choix) · `shape.ring` et `shape.arc` (angles de début et de fin, épaisseur, bouts) · `shape.pie` · `shape.bubble` (bulle de dialogue : côté, position et taille de la pointe) · `shape.heart`, `shape.drop`, `shape.cross`, `shape.check`, `shape.bracket`, `shape.wave`, `shape.spiral`, `shape.gear`, `shape.blob` (graine, nombre de bosses, animable).
+  - Toutes avec trait qui se dessine, poignées sur l'image, entrée dans le menu « Ajouter un calque » et mots-clés de recherche dans les deux langues.
+  - Une flèche ou une ligne peut **s'accrocher à deux calques** et les suivre (`diagram` le fait déjà pour ses liens : même code).
+
+- [ ] **J2 · Coins** `fonction` `lu` `S`
+  - Rayon par coin, coins continus (« squircle »), coins rentrants, biseautés, coupés ; rayon en pourcentage ; arrondi des sommets d'un tracé quelconque (réglage `corner` sur `shape.path`).
+
+- [ ] **J3 · Traits** `fonction` `lu` `L`
+  - **Constat** : couleur, épaisseur, bouts et jonctions (ces deux derniers seulement sur `shape.path`).
+  - Pointillés (motif, décalage animable : « fourmis »), pointes de flèche au début et à la fin, position du trait (dehors, dedans, centré), épaisseur variable le long du tracé (effilé, profil au choix), plusieurs traits, dégradé **le long** du trait, trait dessiné à la main (`handmade` sait faire : le proposer comme style), trait qui garde son épaisseur quand le calque grandit.
+
+- [ ] **J4 · Opérations entre formes** `fonction` `lu` `M`
+  - Union, soustraction, intersection, exclusion, découpe : soit en direct (un groupe « booléen » dont les enfants restent modifiables et animables), soit appliquées. `polygon-clipping` (MIT) sur les tracés aplatis, ou `paper` (MIT) pour garder les courbes.
+
+- [ ] **J5 · Répéteur** `fonction` `lu` `L`
+  - **Constat** : la distribution de composants existe (`time.shift`, disposition, champ de décalage) mais demande un composant et n'a pas d'entrée évidente dans l'interface.
+  - **À faire** : `Répéter` sur n'importe quel calque : ligne, grille, cercle, spirale, le long d'un tracé, au hasard dans une forme ; nombre animable ; décalage progressif de position, échelle, rotation, opacité, couleur, temps. Le résultat s'appuie sur la distribution existante, sans second moteur. Bouton « Décomposer en calques ».
+
+- [ ] **J6 · Modificateurs de tracé** `fonction` `lu` `M`
+  - Décalage (agrandir ou rétrécir le contour), zigzag, ondulation, torsion, gonflement, simplification, arrondi, rugosité, découpe par une ligne. Une liste sur la forme, dans l'ordre, chaque réglage animable.
+
+- [ ] **J7 · Outil plume** `fonction` `lu` `L`
+  - **Constat** : on peut déplacer, ajouter et retirer les sommets d'un tracé existant dans l'image (`Viewport.tsx`), pas en **dessiner** un nouveau.
+  - **À faire** : `P` : un clic pose un point, un glisser tire les tangentes, un clic sur le premier point ferme, `Entrée` finit, `Échap` annule, `Alt` casse les tangentes, `Maj` contraint à 45°. Crayon à main levée (`N`), lissé (simplification de courbe). Sélection de plusieurs sommets, alignement, conversion angle/lisse, coordonnées dans l'inspecteur. Le même outil sert aux masques.
+  - **Fini quand** : une forme de 8 points se dessine, se corrige et s'anime sans toucher à du JSON.
+
+- [ ] **J8 · Passage d'une forme à une autre** `fonction` `mesuré` `M`
+  - **Constat** : un tracé animé ne se déforme bien qu'entre deux tracés de même nombre de sommets ; `matter.morph` (pack) compense, à part.
+  - **À faire** : dans le cœur : quand deux clés n'ont pas le même nombre de sommets, ajouter des sommets **sans changer la forme** (découpe des courbes aux longueurs voulues), aligner le point de départ et le sens, plusieurs contours appariés par proximité. L'idée de `flubber` (MIT), sans la dépendance si possible. Entrée de menu « Transformer en… » : choisir la forme d'arrivée parmi le projet, les icônes et les formes de base. Texte vers forme avec I7.
+
+- [ ] **J9 · Dégradés** `fonction` `lu` `M`
+  - `Paint` (`packages/core/src/registry.ts`) n'a que `linear` et `radial`. Ajouter `conic` (angulaire), `mesh` (grille de couleurs, 2×2 à 4×4) et `pattern` (image répétée : carreau, échelle, décalage). Poignées dans l'image pour l'angle, le centre et les arrêts ; arrêts animables ; interpolation en OKLab au choix (pas de gris au milieu) ; tramage contre les bandes (`uDither` existe pour les effets) ; 40 dégradés prêts.
+
+- [ ] **J10 · Remplir une forme avec une image ou une vidéo** `fonction` `lu` `S`
+  - Aujourd'hui : un calque et un `clip`. Proposer « Mettre dans une forme » (crée la découpe), et `Paint` de type image avec cadrage (`fit`, `focus`), comme le calque Image.
+
+- [ ] **J11 · Modes de fusion** `fonction` `mesuré` `M`
+  - 7 modes (`packages/core/src/schema.ts:115`). Ajouter `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference`, `exclusion`, `hue`, `saturation`, `color`, `luminosity`, `subtract`, `divide`, `linear-light`, `vivid-light`, `pin-light`, `dissolve`. Le canvas 2D sait faire les dix premiers seul ; les autres par une passe. Export SVG (`mix-blend-mode`) et Lottie (code numérique). Dépend de B1 à B3 (mélange avec le fond de la composition).
+  - **Fini quand** : les 23 modes sont comparés à des valeurs calculées, à 2/255 près.
+
+- [ ] **J12 · Import SVG fidèle** `amélioration` `mesuré` `L`
+  - **Où** : `packages/interop/src/svg.ts` (`readSvg`) : les remplissages par référence (dégradés, motifs) sont laissés de côté, avec un message (l. 605).
+  - **À faire** : dégradés, `use` et `symbol`, styles CSS internes, `clipPath`, `mask`, `text` (en calque Texte), `image`, filtres simples (flou, ombre), opacités de groupe, unités et `viewBox`. Garder les groupes et les noms. Coller un SVG depuis le presse-papiers (Q13).
+  - **Fini quand** : 30 fichiers libres et variés (logos, icônes, illustrations) sont comparés à leur dessin par le navigateur.
+
+- [ ] **J13 · Une image en formes** `fonction` `idée` `M`
+  - Vectoriser un logo ou un dessin (`svg-paths` existe pour lire un SVG, pas une image) : contours par couleurs, réglage du nombre de couleurs et du détail, aperçu superposé. Algorithme maison ou une bibliothèque **dont la licence est compatible** (les dérivés de Potrace sont en GPL : à écarter).
+
+- [ ] **J14 · Couleurs du projet** `amélioration` `lu` `M`
+  - Sélecteur : teinte/saturation, OKLCH, hexadécimal, RVB, pipette (`EyeDropper` quand le navigateur l'a, sinon lecture du pixel de l'aperçu), récentes, palette du projet, palette tirée d'une image (`palette` existe), contraste affiché avec la couleur du dessous. « Remplacer cette couleur partout ». Palettes harmoniques proposées. Une couleur liée à un token le montre, et se délie d'un clic.
+
+## K. Manipuler dans l'image
+
+**Constat de départ** : dans l'image, on déplace, tourne et redimensionne **un** calque, on bouge son ancre et ses sommets. Avec deux calques choisis, l'inspecteur dit « 2 calques sélectionnés » et propose d'inspecter le premier ; rien ne s'aligne, rien ne s'accroche. C'est le plus grand écart avec les outils que les gens connaissent.
+**Où** : `apps/editor/src/ui/Viewport.tsx` (gestes l. 260 à 400, dessin des poignées l. 570 à 630), `Inspector.tsx`, `LeftPanel.tsx`, `ui/shell.tsx` (`useShortcuts`).
+**Règle du lot** : chaque geste est une fonction **pure** (état de départ + déplacement → opérations) testée sans navigateur, puis branchée ; un geste = une entrée d'annulation ; tout geste a son équivalent au clavier ou dans l'inspecteur ; une valeur pilotée (lien, expression) n'est jamais écrasée en silence (`viewport.nameIsDrivenBy` existe).
+
+- [ ] **K1 · Transformer plusieurs calques ensemble** `fonction` `mesuré` `L`
+  - Une boîte commune : déplacer, redimensionner, tourner autour du centre commun ou de l'ancre de chacun (`Alt`). Groupes imbriqués, parents tournés, calques avec clés (la clé au temps courant est écrite, comme pour un seul calque). S'appuie sur C13.
+  - **Fini quand** : les tests couvrent 2 et 20 calques, avec parents différents, et une rotation suivie de son inverse rend le document de départ.
+
+- [ ] **K2 · Accrochage et repères intelligents** `fonction` `mesuré` `L`
+  - **Constat** : la timeline accroche (`snapTargets`, `Timeline.tsx:45`), l'image non.
+  - **À faire** : bords et centres du cadre, des autres calques visibles, des zones sûres, des guides, des marges ; écarts égaux entre trois éléments ; même largeur ou hauteur ; angles de 15° ; seuil de 6 px d'écran ; lignes et distances affichées ; `Ctrl` suspend ; bouton aimant. Les calques animés sont pris à l'instant courant.
+  - **Performance** : liste des cibles calculée au début du geste, pas à chaque mouvement ; 500 calques sans saccade.
+
+- [ ] **K3 · Règles, guides et grille** `fonction` `mesuré` `M`
+  - Règles en pixels, guides tirés depuis les règles, enregistrés dans la composition (ajout facultatif au format, ignoré par le rendu), verrouillables, position exacte au double-clic ; grille réglable (colonnes, gouttières, marges, pas) en plus de la grille des tiers qui existe.
+
+- [ ] **K4 · Aligner et répartir** `fonction` `mesuré` `S`
+  - Gauche, centre, droite, haut, milieu, bas, espacer également, même taille ; par rapport à la sélection, au cadre, à la zone sûre ou au calque clé. Barre au-dessus de la sélection, menu, raccourcis `Alt+A/H/D/W/V/S`. Sur un seul calque : par rapport au cadre.
+
+- [ ] **K5 · Sélection au rectangle** `fonction` `mesuré` `S`
+  - Glisser dans le vide trace un rectangle ; touche les calques qu'il croise (de gauche à droite : ceux qu'il contient) ; `Maj` ajoute. Clic droit : la liste des calques sous le pointeur. Double-clic : entrer dans le groupe ; `Échap` : en sortir. « Sélectionner les calques semblables » (type, couleur, police).
+
+- [ ] **K6 · Écrire dans l'image** `fonction` `mesuré` `L`
+  - **À faire** : double-clic sur un texte : curseur, sélection, retour à la ligne, style de la sélection (I3), correcteur du navigateur, écritures par méthode de saisie (japonais, chinois), émojis. Un champ réel placé au-dessus du texte (mêmes police, échelle, rotation), le calque caché pendant la saisie. `Échap` valide. Un texte lié ou venant d'un composant ouvre sa source.
+  - **Fini quand** : essai par le clavier d'un vrai navigateur, à 50 %, 100 % et 200 % de zoom et sur un calque tourné.
+
+- [ ] **K7 · Décaler au clavier** `fonction` `lu` `S`
+  - Les flèches changent d'image : à garder. `Alt+flèches` déplace de 1 px, `Alt+Maj+flèches` de 10 px (décision DEC-3). Répétition regroupée en une seule annulation.
+
+- [ ] **K8 · Trajectoire dans l'image** `fonction` `lu` `L`
+  - Les clés de position se voient (point par clé, petits points par image, plus serrés quand c'est lent), se déplacent, se courbent (tangentes : interpolation spatiale facultative ajoutée au format des clés, `bend`), s'ajoutent d'un clic. Orienter le calque le long de sa course. Relier à un tracé avec `follow`.
+
+- [ ] **K9 · Verrouiller, isoler, masquer** `fonction` `mesuré` `S`
+  - **Constat** : `locked` existe dans le format des calques (`schema.ts:113`) et l'image le respecte (`Viewport.tsx:222`), mais **aucun bouton** ne le pose : seules les pistes se verrouillent.
+  - Cadenas dans la liste des calques et la timeline, `Ctrl+Maj+K` ; isoler (`S`) : seul le calque choisi se dessine dans l'aperçu ; masquer (`Ctrl+Maj+H`) ; « Tout déverrouiller ». Un calque verrouillé refuse aussi l'inspecteur, la suppression et la timeline, avec une raison.
+
+- [ ] **K10 · Recadrer dans l'image** `fonction` `lu` `M`
+  - `image` a `crop` et `focus`, `video` a `focus` et `fit` : poignées de recadrage au double-clic, image entière visible en transparence, rapport libre ou fixe, `Entrée` valide.
+
+- [ ] **K11 · Zoom et déplacement de la vue** `bug` `mesuré` `S`
+  - **Constat** : `Ctrl+molette` ne garde pas le point sous la souris (`onWheel`, `Viewport.tsx:505` ne change que `zoom`) ; le pincement tactile, lui, le fait.
+  - **À faire** : zoom vers le pointeur, `Maj+2` : cadrer la sélection, `Ctrl+0` : 100 %, `Ctrl+±`, molette seule et pavé tactile à deux doigts pour se déplacer, bouton du milieu, jusqu'à 3 200 % avec les pixels visibles (le maximum est 8 aujourd'hui). `Espace` maintenu + glisser existe déjà : vérifier qu'un déplacement ainsi fait ne lance pas aussi la lecture.
+  - Le menu du zoom annonce `Maj+1` pour « Ajuster » (`viewport.shift1`), **mais aucun code ne lit cette touche** : l'écrire (par `e.code === 'Digit1'`, voir K20).
+
+- [ ] **K12 · Outils de dessin** `fonction` `lu` `M`
+  - Une barre près de l'image : Sélection `V`, Texte `T`, Rectangle `R`, Ellipse `E`, Ligne/flèche `Maj+L`, Plume `P`, Crayon `N`, Main `H`. Glisser dessine à la taille voulue ; un clic pose la taille par défaut ; retour à Sélection ensuite. Touches déjà prises à respecter dans l'Atelier : `, . Q W L M I O 1-9`, `Maj+Z` ; dans le Studio, `N` (note) et `P` (épingle) : ces outils n'existent que dans l'Atelier.
+
+- [ ] **K13 · Couper, copier, grouper** `fonction` `mesuré` `M`
+  - **Constat** : `Ctrl+C/V` écarte les groupes (`editPlan`, `ui/timeline/shortcuts.ts`), pas de `Ctrl+X`, pas de `Ctrl+G`, rien entre deux projets.
+  - **À faire** : `Ctrl+X`, `Ctrl+G` et `Ctrl+Maj+G`, copie des groupes avec leurs enfants, « Coller ici » et « Coller à la même place », copie entre onglets et entre projets (presse-papiers du système : les fichiers, polices, tokens et packs utilisés suivent, comme l'archive `.tramme`), coller une image, un SVG, un texte, un lien venant d'ailleurs.
+
+- [ ] **K14 · Régler plusieurs calques à la fois** `fonction` `mesuré` `M`
+  - L'inspecteur de plusieurs calques montre les propriétés communes, « mixte » quand elles diffèrent, écrit partout en une fois ; opérations relatives (`+10`, `*1.2`, `-=5`).
+
+- [ ] **K15 · Champs numériques** `amélioration` `lu` `S`
+  - Calculs dans tout champ (`1920/2+40`, `50%`), glisser sur le nom pour changer la valeur (`Maj` ×10, `Alt` ×0,1), molette avec le champ actif, virgule ou point, double-clic : valeur par défaut, unités.
+
+- [ ] **K16 · Déformer dans l'image** `fonction` `lu` `M`
+  - Quatre coins (`fx.pin`) et grille (`fx.mesh`, H8) avec leurs poignées ; inclinaison (`skewX`, `skewY` ajoutés à la transformation) ; retourner horizontalement ou verticalement ; rotation libre par l'extérieur des coins ; redimensionner depuis le centre (`Alt`), proportions gardées selon le type (image : toujours, forme : `Maj`).
+
+- [ ] **K17 · Caméra et profondeur** `fonction` `lu` `M`
+  - Vue de dessus et de côté des calques selon leur profondeur, cadre de la caméra visible, déplacer et zoomer la caméra dans l'image, mise au point au clic sur un calque, presets de mouvement (F14), prévisualisation du flou.
+
+- [ ] **K18 · Menus contextuels et recherche de commandes** `amélioration` `lu` `M`
+  - `Ctrl+K` : toutes les commandes, effets, presets, calques, réglages, avec leur raccourci, dans les deux langues, dernières utilisées en tête. Menu du clic droit identique dans l'image, la liste et la timeline, tenu par une seule table de commandes (label, touche, condition, action) : la même table sert aux raccourcis (L18), à l'aide (S9) et à l'assistant.
+
+- [ ] **K19 · Mesurer et inspecter** `fonction` `idée` `S`
+  - `Alt` maintenu : distances entre la sélection et le calque survolé ; pipette ; loupe ; coordonnées du pointeur ; coller une position copiée.
+
+- [ ] **K20 · Les raccourcis ne marchent pas tous sur un clavier français** `bug` `mesuré` `S`
+  - **Où** : `apps/editor/src/ui/timeline/shortcuts.ts` (`commandFor` l. 33, `markerJump` l. 29), `apps/editor/src/ui/shell.tsx`.
+  - **Constat** : les touches sont lues par le **caractère** produit (`e.key`). Sur un clavier AZERTY, « . » demande `Maj` : `commandFor({ key: '.', shiftKey: true })` rend `null`, donc « Écraser » est **impossible**. Les chiffres du haut demandent aussi `Maj` : `&` et `é` ne mènent à aucun repère. Et `Maj+1`, annoncé pour « Ajuster », mène au repère 1.
+  - **À faire** : pour les chiffres, lire `e.code` (`Digit1`… et `Numpad1`…) : sans `Maj`, le repère ; avec `Maj`, les commandes de vue. Pour `,` et `.`, accepter le caractère quel que soit `Maj` quand il n'a pas d'autre sens, et proposer une seconde touche. Afficher les raccourcis tels qu'ils se tapent sur le clavier de la personne (`navigator.keyboard.getLayoutMap` quand il existe). Réglables avec L18.
+  - **Fini quand** : un test rejoue chaque raccourci avec les évènements d'un clavier QWERTY, AZERTY, QWERTZ et BÉPO.
+
+- [ ] **K21 · Voir le film en plein écran** `fonction` `lu` `S`
+  - **Constat** : aucun code de l'éditeur ne demande le plein écran du navigateur : le film se regarde toujours au milieu des panneaux.
+  - **À faire** : `Maj+F` et un bouton près de la lecture : fond noir, commandes qui s'effacent, boucle au choix, interface de TikTok, Reels ou Shorts simulée par-dessus au choix, second écran quand le navigateur le permet, `Échap` revient à la même image. Sur téléphone, suit l'orientation.
+  - **Fini quand** : essai par un vrai navigateur, un film horizontal et un vertical, lecture à la cadence du film.
+
+## L. Timeline et animation
+
+**Constat de départ** : la timeline a déjà beaucoup : pistes, pistes magnétiques, coupe, rogner, glisser le contenu, multicam, accrochage, repères et chapitres, hauteurs de piste, mixeur, bandes de transition, creux de volume. L'animation, elle, demande de poser des clés une par une : 5 courbes prêtes (`linear`, `hold`, `smooth`, `in`, `out`) et 4 rampes de vitesse.
+**Où** : `apps/editor/src/ui/Timeline.tsx`, `ui/timeline/`, `ui/GraphEditor.tsx` (`PRESETS` l. 32), `packages/core/src/props.ts`, `packages/core/src/timing.ts`, `packages/core/src/modifiers.ts`.
+
+- [ ] **L1 · Bibliothèque de courbes** `fonction` `mesuré` `M`
+  - **Constat** : `EaseSpec` (`packages/core/src/types.ts:25`) accepte `linear`, `hold`, une courbe de Bézier ou un token. Ni rebond, ni élastique, ni ressort, ni paliers.
+  - **À faire** : ajouter au format, sans rien casser : `{ spring: { bounce, duration } }`, `{ steps: n, jump }`, `{ points: [...] }` (courbe échantillonnée, comme `linear()` en CSS) ; et des presets nommés (`back`, `anticipate`, `expo`, `circ`, `bounce`, `elastic`, en entrée, sortie et les deux). Aperçu animé au survol, favoris, ranger la courbe dans le projet (les courbes nommées existent), copier-coller en `cubic-bezier()`.
+  - Un ancien lecteur doit pouvoir refuser proprement une courbe inconnue : version mineure du format et message.
+  - **Fini quand** : les exports Lottie et SVG animé les rendent (échantillonnées si besoin), et l'éditeur de courbes les dessine.
+
+- [ ] **L2 · Éditeur de courbes** `amélioration` `lu` `L`
+  - Vue **valeur** et vue **vitesse**, poignées avec longueur et angle, plusieurs propriétés superposées à leur échelle (la vue normalisée existe), accrochage aux images et aux repères, boîte de transformation autour des clés choisies (étirer, décaler, amplifier), lisser, simplifier, copier une courbe d'une propriété à une autre, X et Y **séparés** pour une position (L13), zoom sur la sélection.
+
+- [ ] **L3 · Décaler en cascade** `fonction` `lu` `M`
+  - **Constat** : le modificateur `stagger` décale selon le rang parmi les frères, propriété par propriété ; pas de geste.
+  - **À faire** : « Décaler en cascade… » sur des calques choisis : écart en images, ordre (liste, gauche à droite, haut en bas, depuis le centre, hasard), courbe d'écart ; aperçu immédiat ; écrit les temps (éditables) ou pose le modificateur (vivant), au choix. Aussi pour les enfants d'un groupe et les lettres (I5).
+
+- [ ] **L4 · Opérations sur les clés** `fonction` `lu` `M`
+  - Étirer (glisser le bord de la sélection avec `Alt`), inverser dans le temps, miroir, répartir également, aligner à la tête de lecture, coller avec décalage, coller **vers une autre propriété** du même type, copier une animation entière d'un calque à un autre, supprimer les clés inutiles, `J`/`K` : clé précédente et suivante.
+
+- [ ] **L5 · Animation automatique** `fonction` `lu` `S`
+  - Un bouton « Enregistrer » (`A`) : tant qu'il est allumé, tout changement pose une clé au temps courant ; bordure rouge visible ; éteint, la valeur change partout. Expliquer en une phrase la première fois.
+
+- [ ] **L6 · Boucles de clés** `amélioration` `lu` `S`
+  - Le modificateur `loop` existe : le rendre visible (bouton dans la ligne de la propriété), avec cycle, aller-retour, continuer, décalé (la valeur s'ajoute à chaque tour), **avant** et après les clés, et le dessin des tours dans la timeline.
+
+- [ ] **L7 · Caler sur la musique** `fonction` `lu` `M`
+  - `beats` analyse la musique et pose des repères ; ajouter : accrochage des clés et des coupes aux temps, « Caler la sélection sur les temps » (chaque clip change au temps le plus proche), choix 1 temps sur 1, 2, 4, forme d'onde et temps affichés derrière toutes les pistes au survol.
+
+- [ ] **L8 · Repères** `amélioration` `lu` `S`
+  - `Marker` a déjà `label`, `kind` et `duration`. Interface : couleur, durée à la souris, renommer au double-clic, liste des repères (recherche, aller à, exporter en texte et CSV), repères **de clip** (suivent le clip), note rattachée, repères importés d'un CSV.
+
+- [ ] **L9 · Rangement** `fonction` `mesuré` `M`
+  - Couleur par calque et par piste (ajout facultatif au format, repris en bande dans la liste et la timeline), dossiers de pistes repliables, calques « discrets » cachés d'un bouton, filtre (« animés », « textes », « cachés », « avec un problème »), notes sur un calque, renommer en série (`Titre {n}`), trier par temps d'entrée.
+
+- [ ] **L10 · Se déplacer dans une longue timeline** `amélioration` `lu` `M`
+  - Vue d'ensemble en haut (minicarte), zoom sur la sélection (`Maj+S`), zoom qui garde la tête de lecture ou le pointeur, défilement qui suit la lecture (page ou continu), lecture à vitesse variable `J K L` au choix (conflit avec `L` = lier : profil de raccourcis, L18), lecture en boucle de la sélection, `Maj+I` et `Maj+O` : aller aux bornes.
+
+- [ ] **L11 · Pelure d'oignon et traces** `amélioration` `lu` `S`
+  - La pelure d'oignon n'existe que pour les dessins animés (`Viewport.tsx:519`). L'ouvrir à tout calque animé : n images avant et après, écart, opacité.
+
+- [ ] **L12 · Compositions imbriquées** `amélioration` `lu` `M`
+  - La précomposition, la décomposition et les onglets existent. Ajouter : ouvrir **sur place** (le reste en transparence), temps de la composition parente affiché, durée qui suit le contenu, « Rendre unique », remplacer une composition par une autre, vitesse et gel par courbe avec aperçu.
+
+- [ ] **L13 · Séparer X et Y** `fonction` `lu` `M`
+  - Une position est une paire : même courbe pour les deux axes. Permettre deux courbes (`{ $xy: [propX, propY] }` ou équivalent, ajout au format), séparer et rejoindre d'un clic sans changer le mouvement.
+
+- [ ] **L14 · Figer, inverser, accélérer** `fonction` `lu` `S`
+  - Sur un clip : « Figer ici » (coupe, arrêt sur image de 2 s, suite décalée), « Inverser », « Vitesse… » (pourcentage ou durée voulue, son gardé à sa hauteur ou non), rampe entre deux points. Le format sait déjà : `rate` à 0 fige, sous 0 recule, une courbe fait une rampe ; ce sont les gestes qui manquent. Le son, lui, est borné entre 0 et 4 (`packages/core/src/audio.ts:205`) : un plan à l'envers n'a donc pas son propre son (N5).
+
+- [ ] **L15 · Historique visible** `fonction` `lu` `S`
+  - Un panneau : la liste des gestes de la séance (leur nom existe déjà, il s'affiche dans la bulle d'annulation), aller à n'importe lequel, comparer avec maintenant, garder comme version. Les gestes de l'assistant groupés par message.
+
+- [ ] **L16 · Aides pour les expressions** `amélioration` `lu` `M`
+  - Éditeur avec couleurs, complétion (calques, propriétés, fonctions disponibles dans `packages/core/src/expr.ts`), erreurs expliquées, valeur courante affichée, 25 expressions prêtes (oscillation, inertie, rebond, compteur, distance entre deux calques, texte tapé, horloge), « Convertir en clés » (échantillonner), relier deux propriétés en tirant un fil.
+
+- [ ] **L17 · Couper, propager** `fonction` `lu` `M`
+  - Lame `C` (clic = coupe à cet endroit, `Maj` = toutes les pistes), montage à trois points complet depuis la fenêtre source, remplacer un clip en gardant sa durée et ses effets, « Fermer tous les trous », détecter et nommer les scènes (`shots` existe), déplacer un clip avec tout ce qui le suit.
+
+- [ ] **L18 · Raccourcis réglables** `fonction` `mesuré` `M`
+  - Une page dans les réglages, construite sur la table de commandes de K18 : chercher, changer, remettre, conflits signalés, profils (« Tramme », « proche de Premiere », « proche d'After Effects », « proche de CapCut »), export et import. Aide imprimable (S9).
+
+- [ ] **L19 · Musculature des grandes timelines** `amélioration` `lu` `L`
+  - 300 clips et 5 000 clés : ne dessiner que ce qui est visible (W6), glisser à 60 images par seconde, vignettes et formes d'onde calculées en tâche de fond et gardées. Budget dans E13.
+
+## M. Son
+
+**Constat de départ** : la partie son est solide : mixeur avec bus, égaliseur 3 bandes, compresseur, réverbération, 7 effets de piste, 4 chaînes prêtes, 5 voix, creux de volume, volume automatisé, mastering à −14 LUFS avec crête vraie limitée, musique baissée sous la voix, voix nettoyée, recherche de sons libres. Il manque la finition d'un clip et quelques outils de studio.
+**Où** : `packages/render/src/audio.ts` (`clipChain`), `packages/core/src/audio.ts` (`gainAt` l. 371), `packages/core/src/audio-effects.ts`, `apps/editor/src/ui/Mixer.tsx`, `apps/editor/src/sound.ts`.
+**Règle du lot** : aperçu et export passent par la **même** chaîne ; chaque réglage est vérifié sur le fichier exporté (niveau, crête, spectre), pas seulement à l'oreille.
+
+- [ ] **M1 · Un clic à chaque coupe** `bug` `mesuré` `S`
+  - **Constat** : un son coupé au milieu de son onde commence et finit d'un coup : saut de 0,221 contre 0,0069 pour le son lui-même (32 fois plus), audible comme un clic. `gainAt` ne met un fondu que si `fadeIn` ou `fadeOut` est réglé.
+  - **À faire** : un micro-fondu de 3 ms à chaque bord de clip **qui n'est pas le début ou la fin du fichier**, sauf si le clip voisin continue exactement le même fichier au même endroit (une coupe sans retrait ne doit rien changer : deux moitiés recollées = l'original, à 1/32 768 près). Même règle pour une boucle (fondu enchaîné de 10 ms) et pour `muted`.
+  - **Fini quand** : un test coupe une sinusoïde à 20 endroits : aucun saut supérieur à 1,5 fois la pente du signal ; un clip coupé puis recollé est identique.
+
+- [ ] **M2 · Fondus à la souris** `amélioration` `lu` `S`
+  - Les poignées de fondu existent (`ClipFades`, `Timeline.tsx:708`). Ajouter la forme (linéaire, puissance égale, logarithmique, en S), le fondu enchaîné automatique quand deux sons se chevauchent, des valeurs par défaut réglables, l'affichage de la courbe sur la forme d'onde.
+
+- [ ] **M3 · Égaliseur graphique** `fonction` `lu` `M`
+  - 3 bandes en curseurs aujourd'hui. Un panneau avec la courbe et le spectre en direct (`AnalyserNode`), 6 bandes (passe-haut, plateau, cloches, passe-bas), écoute d'une bande seule, presets (« Voix claire », « Voix chaude », « Enlever le grondement », « Laisser la place à la voix »).
+
+- [ ] **M4 · Dynamique** `fonction` `lu` `M`
+  - Compresseur complet (seuil, rapport, attaque, relâchement, gain, réduction affichée), limiteur par piste, porte de bruit, **dé-esseur**, expanseur, compression en parallèle. Dans l'export hors ligne comme en direct.
+
+- [ ] **M5 · Baisser la musique sans transcription** `amélioration` `lu` `S`
+  - `duck` demande une transcription ; le mixeur, une piste de voix. La détection de voix existe déjà (Silero, dans `apps/editor/src/cuts.ts`) : s'en servir quand il n'y a pas de transcription, pour toute langue. Réglages : profondeur, attaque, relâchement, anticipation ; courbe visible et modifiable.
+
+- [ ] **M6 · Musique à la bonne durée** `fonction` `lu` `L`
+  - « Ajuster à la durée du film » : couper aux mesures, boucler une partie, garder l'intro et la fin, raccords en fondu sur un temps fort. `beats`, `charter` et `moments` donnent déjà les temps et les parties. Proposer trois versions à écouter.
+
+- [ ] **M7 · Hauteur et tempo** `amélioration` `lu` `M`
+  - Changer la vitesse sans changer la hauteur existe. Comparer la qualité avec `signalsmith-stretch` (MIT, WebAssembly) sur voix, musique et percussions, et l'adopter si l'écoute **et** les mesures le disent. Hauteur en demi-tons d'une musique, accord avec une autre (`tonality.ts`).
+
+- [ ] **M8 · Nettoyage** `amélioration` `lu` `L`
+  - `denoise` nettoie une voix. Ajouter : ronflement 50/60 Hz et ses harmoniques, clics et claquements, respirations baissées, écrêtage réparé, réverbération réduite, bruit de vent ; « Voix de studio » en un bouton (nettoyage, égaliseur, compression, dé-esseur, niveau), avec avant/après.
+
+- [ ] **M9 · Panoramique et espace** `fonction` `lu` `S`
+  - Panoramique **par clip** et animable, largeur stéréo, mono, inversion des canaux, choix du canal d'un enregistrement à deux micros, panoramique qui suit un calque de l'image. Réverbérations au choix (pièce, salle, plaque, ressort, extérieur) : une seule pièce courte aujourd'hui.
+
+- [ ] **M10 · Voir et entendre** `amélioration` `lu` `S`
+  - Forme d'onde en échelle logarithmique au choix, spectrogramme, écrêtage en rouge, niveau du mixeur en LUFS momentané, intégré et crête vraie, mesure d'un passage, comparaison avec les cibles des plateformes (YouTube −14, TikTok, podcast −16, télévision −23) dans les réglages d'export.
+
+- [ ] **M11 · Enregistrer** `amélioration` `lu` `M`
+  - La voix off s'enregistre à la tête de lecture. Ajouter : choix du micro et niveau d'entrée avant, plusieurs prises sur le même passage (choisir la meilleure), reprise au point voulu, texte qui défile (`Prompter` existe) calé sur la durée des plans, réduction du bruit pendant l'écoute, casque recommandé si l'écho revient.
+
+- [ ] **M12 · Bruitages** `amélioration` `lu` `M`
+  - 13 sons synthétisés, 421 sons Kenney, 27 enregistrements et la recherche en ligne. Ajouter une bibliothèque affichée par famille avec écoute au survol, glisser vers la timeline, sons semblables, mes sons, et **bruitage proposé** pour les mouvements visibles (`cues` fait la liste : la montrer dans l'interface avec une case par proposition).
+
+- [ ] **M13 · Voix de synthèse** `amélioration` `lu` `M`
+  - Un panneau : texte par scène, voix, vitesse, ton, prononciation d'un mot, silences, écoute d'une phrase avant de tout faire, coût annoncé, sous-titres calés d'office, une phrase refaite sans toucher aux autres. Voix locales hors ligne quand une existe avec une licence compatible.
+
+- [ ] **M14 · Exporter le son** `fonction` `lu` `S`
+  - Pistes séparées (voix, musique, effets) dans un dossier ou un MP4 à plusieurs pistes, WAV 24 bits, avec D7. Marques de synchronisation au choix.
+
+- [ ] **M15 · Voix et musique séparées** `fonction` `projet` `L`
+  - Case ouverte dans `docs/editing-roadmap.md` (l. 144) : la licence ou la qualité du modèle bloque. Refaire la veille : un modèle dont **les poids** sont sous licence compatible, taille, vitesse dans un navigateur ; mesurer avec `scripts/measure-stems.ts` ; écrire le résultat même s'il est négatif.
+
+## N. Vidéo
+
+**Constat de départ** : le montage est riche (multicam, stabilisation, suivi, détourage, ralenti interpolé, agrandissement, profondeur, LUT, étalonnage, shorts). Ce qui manque est à l'entrée (formats refusés à tort) et dans la finition courante (flouter un visage, recadrer, une cadence de 29,97).
+**Où** : `apps/editor/src/ui/LeftPanel.tsx` (`typeOfFile` l. 478), `packages/render/src/video.ts`, `packages/nodes/src/video.ts`, `apps/editor/src/` (`stabilize.ts`, `tracking.ts`, `cutout.ts`, `shorts.ts`, `longjob.ts`).
+
+- [ ] **N1 · Des formats refusés que l'éditeur sait lire** `bug` `mesuré` `M`
+  - **Constat** : `typeOfFile` décide d'après l'extension, et refuse `.mkv` et `.mts` avec le message « ce format ne se lit pas dans un navigateur ». Or le lecteur embarqué (`mediabunny`, `ALL_FORMATS`) lit MP4, MOV, **MKV**, WebM, **MPEG-TS**, WAV, Ogg, FLAC, MP3, **AAC**. Essai : un `.mkv` (H.264 + AAC) renommé en `.mp4` s'importe et se lit normalement, comme un `.m4v` ; un `.opus` renommé en `.ogg` et un `.aac` en `.mp3` passent aussi. Un flux `.mts` s'affiche, mais son début est décalé de 1,47 s : l'image reste figée au départ.
+  - **À faire** :
+    1. Accepter `mkv`, `m4v`, `ts`, `mts`, `m2ts`, `opus`, `aac`, `m4b`, `oga`, `weba` : décider sur le **contenu** (les premiers octets, par `mediabunny`), pas sur le nom ; mêmes listes dans `sources.ts:31`, `reading/tool.ts:155`, `media.ts:17`, les listes du projet (`packages/project/src/format.ts` : `isMedia` l. 100, fichiers admis l. 105, types l. 118), du serveur local (`packages/cli/src/server.ts:26`) et du bureau (`apps/desktop/src-tauri/src/format.rs`). **Une seule table**, partagée, avec un test qui interdit les écarts.
+    2. Soustraire le premier horodatage du flux (`getFirstTimestamp`) à la lecture.
+    3. Codec non décodable (ProRes, H.265 selon la machine, MPEG-2) : le dire **à l'import** (`canDecode()`), avec quoi faire. Aujourd'hui un ProRes s'importe puis affiche « asset not loaded ».
+    4. AVI, WMV, FLV, 3GP, OGV, AIFF, WMA, HEIC, TIFF, PSD : proposer la conversion : sur l'ordinateur par `ffmpeg` (bureau, compagnon) ; dans le navigateur, TIFF par `utif` (MIT), PSD par Q2, HEIC par le système quand il sait. **Attention** : le `@ffmpeg/core` publié est sous **GPL** et pèse 120 Mo, `libheif-js` est en LGPL : ne pas les embarquer (annexe 4), dire plutôt quoi faire.
+  - **Fini quand** : 25 petits fichiers de chaque genre (faits par `ffmpeg` dans le test) sont importés et lus, ou refusés avec la bonne phrase.
+
+- [ ] **N2 · GIF et WebP animés** `fonction` `mesuré` `M`
+  - Un GIF animé devient une image fixe (sa première). Le lire comme une vidéo sans son : `ImageDecoder` (WebCodecs), sinon conversion en séquence. Durée de chaque image respectée, boucle, transparence. APNG et AVIF animés en même temps.
+
+- [ ] **N3 · Cadences réelles** `fonction` `mesuré` `L`
+  - **Constat** : 24, 25, 30, 50, 60 seulement (`Home.tsx:116`, `TopBar.tsx:340`). Une vidéo de caméra est souvent à 23,976, 29,97 ou 59,94 : l'image se décale d'une image toutes les 33 s, le son avec.
+  - **À faire** : cadence en fraction (`fps` accepte un nombre : garder le nombre, ajouter `[30000, 1001]` ou reconnaître les trois valeurs), calcul des temps par numéro d'image **entier** partout (`snap`, export, timeline, sous-titres), affichage du timecode avec ou sans images sautées. À la création depuis une vidéo : proposer sa cadence et son format. Vidéos à cadence variable (téléphones) : chaque image à son vrai temps, déjà lu par horodatage ; l'essayer.
+  - **Fini quand** : une heure de mire à 29,97 exportée puis relue n'a pas une image de décalage ; `ffprobe` annonce `30000/1001`.
+
+- [ ] **N4 · Recadrer pour chaque format** `amélioration` `lu` `M`
+  - Le suivi du sujet pour un cadre vertical n'existe que dans `shorts`. En faire une action de tout clip : « Suivre le sujet » (écrit `focus` en clés lissées), avec choix de la personne, zone morte, vitesse maximale, coupe nette quand le sujet change, fond flouté si le sujet ne tient pas. Sert S5.
+
+- [ ] **N5 · Arrêt sur image, marche arrière, vitesse** `amélioration` `lu` `M`
+  - `rate` va de −4 à 4 : essayer la marche arrière à 1080p et 4K (les images précédentes se décodent par groupes : mesurer), un cache dans le bon sens, le son inversé (`packages/core/src/audio.ts:205` borne le son entre 0 et 4). Gestes : L14. Au-delà de ×4 : ×100 pour un accéléré.
+
+- [ ] **N6 · Flouter et cacher** `fonction` `lu` `M`
+  - Visages, plaques, écrans, une zone : `subjects` et `track` donnent les positions, `fx.pixelate`/`fx.blur` + masque suivi font le reste. Un seul geste « Flouter les visages » (tous, tous sauf un), prolongé avant et après la détection, contrôle qui signale une image où un visage n'est pas couvert. Important pour la vie privée : préférer trop couvrir.
+
+- [ ] **N7 · Corriger d'un clic** `fonction` `lu` `M`
+  - Blancs et exposition automatiques (gris moyen, hautes lumières, peau par `faces`), par plan, réglables ensuite dans l'étalonnage, « Accorder tous les plans » (`match_look` existe pour deux). Les échelles des oscilloscopes servent de preuve.
+
+- [ ] **N8 · Suivi et stabilisation** `audit` `idée` `L`
+  - Jamais jugés par l'audit. Mesurer sur 10 plans libres de droits (marche, voiture, visage de profil, occlusion, sujet qui sort) : écart au pixel avec une vérité tracée à la main toutes les 10 images, trous, dérive. Puis : suivi de plan (4 coins, pour remplacer un écran), suivi avec rotation et échelle, reprise après occlusion, correction à la main d'une image qui réentraîne le suivi.
+
+- [ ] **N9 · Détourage propre** `amélioration` `lu` `L`
+  - Bords des cheveux, tremblement d'une image à l'autre (lissage temporel), pinceau pour ajouter ou enlever, choix de la personne, débordement de la couleur du fond retiré (H13), aperçu rapide avant la longue passe. Mesurer sur des vidéos avec masque connu.
+
+- [ ] **N10 · Sous-titres venus d'ailleurs** `fonction` `mesuré` `S`
+  - Importer `.srt`, `.vtt`, `.ass`, `.sbv`, `.ttml` (aucun n'est accepté) : vers une transcription du projet (mots répartis dans la ligne quand il n'y a pas de temps par mot), styles et positions ASS repris au mieux. Glisser le fichier sur une vidéo le rattache.
+
+- [ ] **N11 · Enregistrer** `fonction` `lu` `M`
+  - Caméra, écran, ou les deux (image dans l'image), avec le son du système quand le navigateur le permet, prompteur (existe), reprise d'une phrase, compte à rebours. Le résultat arrive sur la timeline, deux pistes calées, prêt pour `screencast` et `walkthrough`.
+
+- [ ] **N12 · HDR, rotation, entrelacé** `amélioration` `lu` `M`
+  - Vidéo HDR d'un téléphone (HLG, Dolby Vision profil 8) : conversion vers SDR correcte dans l'aperçu **et** l'export (blanc à 203 nits, teinte des peaux) ; rotation du fichier respectée partout (aperçu, vignettes, export, outils d'analyse) ; pixels non carrés ; désentrelacement ; plage limitée ou complète. Un fichier d'essai de chaque.
+
+- [ ] **N13 · Longues vidéos** `amélioration` `lu` `M`
+  - Une heure en 4K : ouverture, vignettes, forme d'onde, transcription, mémoire, copie légère automatique. Mesurer puis corriger ce qui dépasse le budget (E13). Fichiers de plus de 2 et 4 Go (lecture par morceaux, jamais d'un bloc).
+
+- [ ] **N14 · Remplacer un média** `amélioration` `lu` `S`
+  - Remplacer la vidéo d'un clip en gardant coupes, effets et durée ; recharger un fichier modifié ailleurs ; « Rassembler le projet » (ne garder que ce qui sert, avec la place gagnée annoncée) ; où est utilisé ce média.
+
+- [ ] **N15 · Image dans l'image et écran partagé** `amélioration` `lu` `S`
+  - `split-screen` existe : cadres prêts (2, 3, 4 cases, coin, cercle, réaction au-dessus et jeu au-dessous), écarts, arrondis, ombre, échanger deux cases en les glissant, son choisi par case.
+
+- [ ] **N16 · Aspect film et réparations** `fonction` `idée` `M`
+  - Agrandir au-delà de 2 fois par étapes, réduire le bruit d'image dans le temps, retirer un objet fixe (remplissage par les images voisines), corriger le scintillement des lampes, la distorsion d'objectif (H8), les bandes noires.
+
+- [ ] **N17 · Scènes web : ce que l'éditeur ne fait pas encore** `amélioration` `projet` `L`
+  - **Où** : `apps/editor/src/webexport.ts` (`exportInBrowser`, `hasWebScene`), `webscene-snapshot.ts`, `scene-tools.ts`, `apps/editor/src/ui/SceneCode.tsx`.
+  - **Constat** (README, « Known limits ») : le son propre d'une scène manque dans un film exporté par l'éditeur, alors que la ligne de commande l'ajoute (`packages/cli/src/webscene.ts:145`) ; un projet isolé refuse d'exporter une scène ; les flous d'arrière-plan sont approchés. Et seul l'assistant sait créer une scène : ajoutée par le menu, elle reste vide.
+  - **À faire** : les mêmes calques de son que la ligne de commande, par le même code ; l'export d'un projet isolé ; « Nouvelle scène web » avec 12 départs (CSS, SVG, canvas, WebGL) et leurs réglages déclarés ; importer un dossier ou un `.zip` ; erreurs à la ligne dans l'éditeur de code, rechargement à chaque enregistrement.
+  - **Fini quand** : un film avec une scène sonore a la même bande-son par l'éditeur et par `tramme render`. Voir Z11.
+
+## O. 3D, particules et physique
+
+**Constat de départ** : un modèle glTF (`packages/nodes/src/gltf.ts`, `model.ts`) avec animation rigide, trois lumières fixes, un environnement ; six solides (`solid.3d`) en quatre matières ; un émetteur de particules complet dans ses réglages mais limité à cercle, carré et traînée ; tissu, corde, nuée ; un pack de physique. Chaque calque 3D est dessiné **seul**, sans voir les autres.
+**Règle du lot** : tout est une fonction de `t` (ou une simulation à pas fixe reprise par `simulate`, corrigée en A8) ; même image à n'importe quel instant, dans n'importe quel ordre, dans l'aperçu et l'export. Tout programme WebGL nouveau rend ses ressources et survit à une perte de la carte (A18).
+
+- [ ] **O1 · Lire les fichiers 3D courants** `fonction` `projet` `L`
+  - **Constat** : `gltf.ts` l'écrit en tête : ni squelette, ni formes cibles, ni textures externes ; il refuse aussi `.gltf` + `.bin` séparés, plusieurs tampons, accesseurs creux, et toute primitive autre que des triangles.
+  - **À faire**, dans cet ordre : textures et tampons externes (un dossier ou un `.zip` déposé), accesseurs creux et normalisés, `KHR_mesh_quantization`, `EXT_meshopt_compression`, `KHR_draco_mesh_compression` (décodeur à la demande), `KHR_texture_transform`, `KHR_texture_basisu`, squelettes, formes cibles, plusieurs animations (choix, vitesse, fondu entre deux), caméras du fichier.
+  - Modèles d'essai : la collection officielle « glTF Sample Assets » de Khronos (vérifier la licence de **chacun**).
+  - **Fini quand** : 30 modèles de cette collection s'ouvrent, comparés à leur image de référence ; un modèle refusé dit pourquoi.
+
+- [ ] **O2 · Matières et lumières** `amélioration` `lu` `L`
+  - Rugosité, métal, normales, occlusion, émission, transparence, vernis (`KHR_materials_clearcoat`), transmission ; jusqu'à 4 lumières posées par la personne (directionnelle, ponctuelle, projecteur, surface), ombre au sol, occlusion ambiante, 12 environnements (à générer par le code, ou CC0), exposition, courbe filmique. Poignée de lumière dans l'image.
+
+- [ ] **O3 · Formes 3D et mises en scène d'objets** `fonction` `lu` `L`
+  - Ajouter : cône, pyramide, plan, anneau, tuyau, escalier, étoile, cœur, nuage, texte et logo extrudés (O5) ; téléphone, ordinateur portable, tablette, écran, montre, carte, boîte, canette, tasse, livre, affiche, sac : **modelés par le code** (aucun fichier à licencier, aucune marque), avec une surface qui montre une image, une vidéo ou une composition.
+  - Sert aux cadres d'appareils de F10.
+
+- [ ] **O4 · Une vraie scène** `fonction` `lu` `XL`
+  - Un calque « Scène 3D » dont les enfants (modèles, solides, plans avec une image, lumières, caméra) partagent la profondeur, les ombres et les reflets. Caméra animable (orbite, travelling, focale, mise au point), profondeur de champ, brouillard. Un calque 2D peut y être placé comme un plan. Le moteur actuel (`gl3d.ts`) suffit peut-être ; sinon `three` (MIT), chargé à la demande, avec mesure du poids et de la reproductibilité.
+
+- [ ] **O5 · Texte et logo en volume** `amélioration` `lu` `M`
+  - Le pack `extrude` fait un modèle `.glb` d'un logo (`extrude`) ou de quelques mots (`extrude-text`, trois polices) : le résultat est **figé**, changer un mot demande de tout refaire. En faire un calque vivant : texte modifiable, toutes les polices (I7), biseaux (rond, droit, en marches), matière différente devant, sur le côté et au biseau, animation lettre par lettre.
+
+- [ ] **O6 · Particules : ce qu'elles dessinent** `fonction` `mesuré` `M`
+  - `shape` : cercle, carré, traînée. Ajouter : image, suite d'images, texte ou lettres, tracé, icône, émoji, composition ; rotation alignée sur la vitesse ; dégradé de couleur **et** de taille sur la vie (courbe) ; mode de fusion ; lueur.
+
+- [ ] **O7 · Particules : comment elles bougent** `fonction` `lu` `L`
+  - Vent et turbulence (bruit de rotationnel), attracteurs et répulseurs (un point ou un calque), tourbillon, collision avec un sol, un cadre ou un tracé (rebond, glisse, colle), sous-émission à la mort, traînées ; émission depuis le contour ou la surface d'une forme, d'un texte, d'une image (selon sa transparence), depuis un calque en mouvement ; explosion et assemblage : une image ou un texte qui **se désagrège** et se reforme.
+  - Vérifier le plafond `max` : 4 000 en canvas 2D ; passer au dessin par la carte graphique (instances) au-delà, 100 000 à 60 images par seconde sur une carte ordinaire.
+
+- [ ] **O8 · 24 presets de particules** `fonction` `lu` `M`
+  - Neige, pluie, brouillard, feu, fumée, étincelles, braises, poussière dans la lumière, bulles, confettis (3 styles), pétales, feuilles, étoiles, galaxie, lucioles, encre, explosion, pièces, cœurs, notes, éclats de verre, chiffres qui tombent, traînée magique, constellation reliée. Avec leur vignette (F1).
+
+- [ ] **O9 · Physique** `amélioration` `lu` `L`
+  - `phys.bodies` a son propre calcul. Comparer avec `rapier2d` (Apache-2.0, WebAssembly, déterministe quand on le demande) sur : piles stables, 500 corps, formes quelconques. Si c'est mieux : corps depuis n'importe quel calque (« Ce calque tombe »), liaisons, ressorts, moteurs, zones, matières, **cuisson** en clés pour un résultat fixe.
+
+- [ ] **O10 · Tissu, corde, nuée** `amélioration` `lu` `S`
+  - Après A8 : image sur le tissu, vent animé, points accrochés choisis dans l'image, déchirure ; corde entre deux calques ; nuée avec image et cible. Une vignette et une valeur de départ qui se voit pour chacun.
+
+- [ ] **O11 · Simulation longue** `amélioration` `lu` `M`
+  - Des points de reprise existent, un toutes les 10 images (`packages/render/src/renderer.ts:326`), mais : le premier saut loin calcule tout depuis le début, d'un bloc, sur le fil de l'interface ; ils ne sont **jamais bornés** en mémoire ; et `setDoc` les vide tous (`sims.clear()`, l. 252), même quand la modification touche un autre calque (choix volontaire : « a simulation may read anything of the document »). Mesurer un saut à 60 s, puis : garder les points quand ce que la simulation a **lu** n'a pas changé (l'enregistrer pendant le calcul), espacer les points anciens, calculer d'avance par petits bouts, montrer « déjà calculé » sur la timeline.
+
+- [ ] **O12 · Cartes et profondeur** `amélioration` `lu` `M`
+  - `terrain`, `photo-2.5d` et `depth` existent : sol avec ombre, lumière rasante, étiquettes accrochées en 3D, vol de caméra par points, relief à partir d'une image ordinaire.
+
+## P. Données et graphiques
+
+**Constat de départ** : le pack `charts` (920 lignes) a barres, courbe, anneau, course, nuage de points, fonction, chandeliers et prix, avec un jeu de données partagé (`Data set`, un fichier JSON du projet). Mais les valeurs se tapent **en JSON** dans l'inspecteur, et un tableur ne s'importe pas. Déjà bien : le code qui se transforme (`codeview`), les cartes (`maps`), les formules (`math`), les schémas (`diagram`).
+**Règle du lot** : aucune valeur inventée ni déformée : l'axe part de zéro pour des barres (ou le dit), les pourcentages font 100, la source peut s'afficher. Chaque type de graphique est comparé à des valeurs connues, lues sur ses pixels.
+
+- [ ] **P1 · Importer un tableau** `fonction` `mesuré` `M`
+  - `.csv`, `.tsv`, `.xlsx`, `.ods`, collage depuis un tableur, lien vers une feuille publiée. Séparateur, encodage (UTF-8, Windows-1252), décimales à virgule, dates et en-têtes reconnus, aperçu avant import. Un seul fichier JSON en sort, avec ses types de colonnes, et l'original gardé. CSV fait maison ; XLSX par `read-excel-file` (MIT), à la demande (la version de `xlsx` publiée sur npm est ancienne : à éviter).
+  - **Fini quand** : 20 fichiers réels (export français d'Excel compris) donnent les bonnes valeurs.
+
+- [ ] **P2 · Éditeur de tableau** `fonction` `mesuré` `M`
+  - Suite de C8 : une vraie grille dans un panneau : saisir, coller, trier, insérer, types par colonne, somme et moyenne, annulation, au clavier. Branchée sur tout ce qui prend une liste (graphiques, `list`, `timeline`, `events`, sous-titres, cartes). Bouton « Voir le JSON » pour qui préfère.
+
+- [ ] **P3 · Lier un graphique à ses données** `fonction` `lu` `M`
+  - Choisir le tableau, la colonne des étiquettes, celles des valeurs, le filtre, le tri, le regroupement, les n premiers + « Autres ». Changer le tableau met tout à jour ; un calque Texte peut lire une cellule (I13).
+
+- [ ] **P4 · Les graphiques qui manquent** `fonction` `mesuré` `L`
+  - Barres groupées, empilées, empilées à 100 %, horizontales ; aires (simples, empilées) ; courbes à plusieurs séries ; radar ; jauge ; cascade ; entonnoir ; carte de chaleur ; calendrier de chaleur ; arbre (treemap) ; bulles ; histogramme ; boîte à moustaches ; Sankey ; Gantt ; pyramide des âges ; pictogrammes (« 7 personnes sur 10 ») ; carte colorée par valeur ; nuage de mots ; tableau animé ; classement qui se croise. Calculs par `d3-shape`, `d3-scale`, `d3-hierarchy` et `d3-sankey` (ISC et BSD-3), intégrés au pack.
+
+- [ ] **P5 · Rendu soigné** `amélioration` `mesuré` `L`
+  - **Étiquettes** : ne se chevauchent pas, se tournent, se coupent, se placent dehors avec un trait (C1). **Axes** : graduations rondes, unités, `1,2 M`, monnaie, pourcentage, dates selon la langue. **Repères** : ligne d'objectif, moyenne, zone colorée, note accrochée à un point. **Styles** : 6 styles, coins, dégradés, images dans les barres, couleurs du projet, contraste vérifié.
+
+- [ ] **P6 · Animation des données** `fonction` `lu` `M`
+  - Passer d'un jeu de données à un autre, d'un type de graphique à un autre (barres → anneau), mettre en avant une série et éteindre les autres, zoomer sur une période, ajouter un point « en direct », révéler dans l'ordre du récit. Les nombres défilent avec les formes.
+
+- [ ] **P7 · Cartes** `amélioration` `lu` `L`
+  - `map.view` a le monde à deux niveaux de détail. Ajouter : régions, départements et États (Natural Earth, domaine public ; IGN sous licence ouverte Etalab), villes et noms en français, coloration par valeur avec légende, bulles, itinéraire importé (GPX, KML, GeoJSON), rotation du globe, relief, plan de rues avec l'attribution que demande OpenStreetMap, encarts (outre-mer).
+
+- [ ] **P8 · Une vidéo par ligne** `fonction` `idée` `L`
+  - Une composition avec des variables (I13) et un tableau : une version par ligne (prénom, produit, prix, photo, voix). Aperçu ligne par ligne, contrôle de débordement sur toutes, export en lot (D14), nom de fichier modelé. En ligne de commande : `tramme render film.tramme --data clients.csv`.
+
+- [ ] **P9 · Schémas** `amélioration` `mesuré` `M`
+  - Après C4 : écrire en Mermaid ou en liste indentée ; organigramme, séquence, arbre, cycle, matrice, pyramide, frise ; formes et icônes par nœud ; flèches coudées et courbes ; surligner un chemin ; mise en page par `@dagrejs/dagre` (MIT ; `elkjs` est en EPL : à écarter).
+
+- [ ] **P10 · Mathématiques** `amélioration` `lu` `M`
+  - `math` écrit les formules. Ajouter : passage d'une étape à la suivante terme à terme, surlignage d'un terme, encadré, tableau de variation, vecteurs, matrices, géométrie (points, droites, cercles liés), graphe d'une fonction avec tangente et aire. Comparer le rendu avec KaTeX (MIT) sur 60 formules.
+
+- [ ] **P11 · Interfaces animées** `amélioration` `lu` `M`
+  - Le pack `interface` compte 10 éléments et `walkthrough` deux. Ajouter : champ qui se remplit, liste déroulante, onglets, menu, fenêtre, calendrier, barre de recherche, lecteur, profil, message, carte de paiement neutre, paramètres, tableau de bord ; thèmes clair et sombre ; états animés (survol, appui, chargement, succès, erreur).
+
+- [ ] **P12 · Données en direct** `fonction` `idée` `M`
+  - Un tableau qui se rafraîchit depuis une adresse (avec l'accord de la personne, jamais pendant un export : les données sont **figées** dans le projet à l'heure choisie, pour que le rendu reste reproductible).
+
+- [ ] **P13 · Code à l'écran** `amélioration` `lu` `M`
+  - **Constat** : le pack `codeview` colore 11 langages avec sa propre table (`RULES`, `plugins/codeview.js:57`), montre une frappe, un changement entre deux versions, des lignes mises en avant, un terminal.
+  - **À faire** : les autres langages et des thèmes connus par `shiki` (MIT, à la demande, seulement les langages choisis), sans perdre le contraste déjà vérifié ; nom de fichier et onglets, plusieurs fichiers, blocs repliés, un **mot** mis en avant et pas seulement des lignes, note et flèche accrochées à une ligne, erreur soulignée ; une suite de versions au lieu de deux ; import d'un fichier ; session de terminal enregistrée (`asciinema`) rejouée.
+  - **Fini quand** : 30 extraits dans 15 langages sont colorés comme par `shiki`, et les 11 langages actuels ne changent pas d'aspect dans un ancien document.
+
+## Q. Échanges de fichiers
+
+**Constat de départ** : entrées : images, vidéos, sons, polices, `.tramme`, Lottie, SVG, PDF et Markdown comme sources ; sorties : MP4, WebM, GIF, PNG, WAV, SVG d'une image, Lottie, Premiere (`packages/interop/src/premiere.ts`, par le rendu en ligne et la ligne de commande), MOV ProRes (ligne de commande).
+**Règle du lot** : ce qui n'est pas repris est **dit**, élément par élément, avec le nom du calque ; aucun import ne fait échouer le projet ; un aller-retour est essayé quand le format le permet ; un fichier importé vient de n'importe où : bornes sur la taille, le nombre d'éléments et la profondeur, essais avec des fichiers abîmés.
+
+- [ ] **Q1 · Lottie, à l'entrée** `amélioration` `mesuré` `L`
+  - **Où** : `packages/interop/src/lottie-import.ts` : laisse de côté expressions, 3D, masques, certains mattes, étirement du temps, dégradés animés, texte animé, formes et effets divers (chaque cas a son message).
+  - Ajouter, par fréquence d'usage : `.lottie` (archive, plusieurs animations, thèmes), masques (`MASK_SCHEMA` les accepte), mattes de luminance, dégradés animés, `tm` (temps), étoile et polygone (J1), répéteur (J5), coins arrondis, fusion de tracés (J4), pointillés (J3), animateurs de texte (I5), expressions courantes (`loopOut`, `wiggle`).
+  - **Fini quand** : 60 animations libres et variées sont comparées, image par image, avec `lottie-web` ou `dotlottie-web` (MIT) ; l'écart moyen est noté par fichier.
+
+- [ ] **Q2 · Photoshop** `fonction` `idée` `M`
+  - `.psd` et `.psb` par `ag-psd` (MIT) : calques, groupes, noms, positions, opacité, fusion, masques, textes restés textes quand la police est là, sinon image. Choisir ce qu'on importe. Mise à jour quand le fichier change (« Recharger », en gardant les animations par nom de calque).
+
+- [ ] **Q3 · Figma** `fonction` `idée` `L`
+  - Trois voies : coller un SVG copié depuis Figma (Q13) ; un fichier exporté ; l'API avec le jeton **de la personne**, gardé comme les autres clés du projet (jamais dans le document). Cadres → compositions, calques → calques, styles → tokens, composants → composants.
+
+- [ ] **Q4 · PDF** `fonction` `mesuré` `M`
+  - Entrée : une page devient une image **ou** des calques (texte, formes, images) ; un diaporama devient une scène par page avec transition. Sortie : image courante, storyboard (vignettes, dialogues, durées), sous-titres imprimables, diaporama d'une image par scène. `pdf-lib` (MIT) pour écrire.
+
+- [ ] **Q5 · Vers les logiciels de montage** `amélioration` `lu` `M`
+  - L'export Premiere passe par le rendu en ligne (`apps/editor/src/ui/CloudRender.tsx:124`) ou la ligne de commande : le proposer aussi pour un projet gardé sur l'ordinateur (dessins rendus dans le navigateur en WebM transparent, ou en ProRes par le bureau). Ajouter : OpenTimelineIO (`.otio`, Apache-2.0, simple JSON), FCPXML (Final Cut, DaVinci), EDL. **Importer** ces formats aussi : une coupe faite ailleurs, à habiller ici.
+
+- [ ] **Q6 · SVG animé** `fonction` `idée` `L`
+  - Le SVG exporté est une image fixe. Une animation : SMIL ou CSS (`@keyframes` échantillonnées, courbes gardées quand elles existent), un seul fichier, texte sélectionnable, `prefers-reduced-motion` respecté, poids annoncé. Pour logos, icônes et en-têtes de site.
+
+- [ ] **Q7 · Lecteur à intégrer** `fonction` `lu` `L`
+  - `packages/render` sait dessiner un document. En faire un paquet publié (`<tramme-player src="film.tramme">`) : lecture, boucle, au défilement, au survol, variables changées de l'extérieur, taille annoncée, chargement différé, sans éditeur ni pack inutile ; documentation avec exemples pour une page simple, React et Vue. Export « Page web » dans l'éditeur.
+
+- [ ] **Q8 · Diaporamas** `fonction` `idée` `L`
+  - `.pptx`, `.odp`, Google Slides exporté : une scène par page, textes et images en calques, notes en voix off proposée, transitions reprises au plus proche, thème en tokens.
+
+- [ ] **Q9 · After Effects** `fonction` `idée` `L`
+  - Pas de lecture directe d'un `.aep`. Écrire un script (`.jsx`) à lancer dans After Effects qui exporte la composition vers `tramme/1` : calques, clés, courbes, masques, textes, précompositions, effets courants, avec le rapport de ce qui manque. Et l'inverse : un script qui recrée la composition.
+
+- [ ] **Q10 · Formats « pro » sur ordinateur** `amélioration` `lu` `M`
+  - ProRes 422 et 4444, DNxHR, HEVC et AV1 matériels, 10 bits, séquences TIFF et EXR : la ligne de commande sait en faire une partie ; les ouvrir dans l'application de bureau (U2) et le dire clairement dans le navigateur.
+
+- [ ] **Q11 · Autocollants et réactions** `fonction` `idée` `S`
+  - WebP animé pour WhatsApp (512 × 512, 500 Ko), `.tgs` et WebM pour Telegram, APNG pour iMessage et Discord : préréglages d'export qui ajustent la taille jusqu'à passer sous la limite (D8, D9).
+
+- [ ] **Q12 · Tokens de design** `fonction` `idée` `S`
+  - Importer et exporter couleurs, polices, courbes : format W3C « Design Tokens », variables CSS, palette Adobe (`.ase`), Tailwind.
+
+- [ ] **Q13 · Coller et glisser** `fonction` `mesuré` `M`
+  - Les fichiers de l'ordinateur se déposent dans l'assistant, le Studio, l'accueil et le panneau Médias, **pas sur l'image ni sur la timeline** (elle n'accepte que ce qui vient du panneau Médias, `Timeline.tsx:529`). Déposer sur l'image pose le calque à cet endroit ; sur la timeline, à cet instant et sur cette piste. `Ctrl+V` : image, capture d'écran, SVG (en tracés), texte, tableau, lien (image, vidéo libre, page). Plusieurs fichiers : l'un après l'autre ou empilés, au choix.
+
+- [ ] **Q14 · Le format du projet** `amélioration` `lu` `M`
+  - `docs/document.md` décrit `tramme/1`. Publier le schéma JSON à une adresse stable, versions mineures notées, ouvrir un projet d'une version plus récente sans le casser (prévenir, garder les champs inconnus), réparer une archive abîmée (reprendre ce qui est lisible), comparer deux versions d'un document (différences lisibles).
+
+## R. Assistant
+
+**Constat de départ** : l'assistant a 118 outils, des guides, un critique, des prises comparées avant/après, une file de messages, le coût du tour affiché **après**. L'audit n'a joué aucun vrai tour (cela consomme le quota du propriétaire) : ce lot améliore ce qui l'entoure et ce qui se vérifie sans modèle, avec E16 (rejeu).
+**Où** : `packages/assistant/src/`, `apps/editor/src/ai/`, `packages/core/src/checks.ts`, `packages/companion/`.
+**Règle du lot** : ne jamais appeler un fournisseur payant ni le quota du propriétaire ; une amélioration qui demande un vrai tour se prépare jusqu'au bout, puis va dans « Cases bloquées » avec la commande exacte à lancer.
+
+- [ ] **R1 · Des messages d'outils compréhensibles** `amélioration` `mesuré` `L`
+  - **Constat** : 501 messages d'erreur sont écrits en anglais dans le code, 40 passent par les traductions. Un utilisateur français qui lance un outil depuis le menu « / » lit par exemple « this file has no picture », « detach: select an instance or pass its id » ou « no transcript of a voice: read one first (get_transcript), or give under » : des phrases écrites pour le modèle.
+  - **À faire** : un type `ToolError(code, valeurs)` : le modèle reçoit la phrase anglaise précise, la personne la phrase traduite avec **quoi faire**. Commencer par les 43 outils du menu. Un test interdit un `throw new Error('…')` nouveau dans un outil visible.
+  - **Fini quand** : la planche `editor.ts` (annexe 7) lancée avec des réglages vides n'affiche que des phrases françaises utiles.
+
+- [ ] **R2 · Les 24 contrôles dans l'interface** `fonction` `lu` `L`
+  - **Constat** : `packages/core/src/checks.ts` trouve des textes illisibles, hors cadre, trop brefs, des contrastes faibles… mais seul l'assistant (ou l'outil `check`) les lit.
+  - **À faire** : un panneau « Problèmes » avec un compteur discret : phrase claire, vignette, « Y aller », « Corriger » quand la correction est sûre (contraste, zone sûre, durée de lecture, débordement avec I1), « Ignorer ici ». Calcul en tâche de fond, à l'arrêt, sans gêner l'édition. Le même panneau avant l'export (D13).
+
+- [ ] **R3 · Voir avant d'accepter** `amélioration` `lu` `M`
+  - Une proposition se montre et se refuse **en entier**. Ajouter : liste des changements par calque avec vignette avant/après, accepter ou refuser un par un, appliquer « seulement à ce calque », volet glissant avant/après dans l'image, lecture en boucle du passage touché.
+
+- [ ] **R4 · Le vocabulaire nouveau** `amélioration` `lu` `M`
+  - Chaque nœud, effet, preset et outil ajouté par ce plan : ses notes `ai` (`when`, `how`, `avoid`), un exemple court, sa place dans le bon guide. Garder les instructions sous leur budget actuel (test dans `packages/assistant/test/`) : les détails sont lus à la demande, jamais tous envoyés. Préférer un preset existant à du code (F1 à F15) ; vérifier avec les scénarios de E16.
+
+- [ ] **R5 · Dire le coût et la durée avant** `fonction` `lu` `M`
+  - Estimation (fourchette) pour un tour, une voix, une image, un clip, un film entier, d'après les tours passés du projet ; plafond par message et par projet ; avertissement à 80 % ; journal des dépenses par jour et par fournisseur.
+
+- [ ] **R6 · Demander depuis un calque** `amélioration` `lu` `M`
+  - Clic droit → « Demander… » avec des demandes prêtes selon le type (« Rends-le plus lisible », « Anime l'entrée », « Trois variantes »), réponse sur le calque seulement, variantes côte à côte dans l'image. Les gestes courants (aligner, durée, couleur, répéter) se font **sans** modèle.
+
+- [ ] **R7 · Quand ça échoue** `amélioration` `lu` `M`
+  - Trois phrases : ce qui s'est passé, ce qui est gardé, quoi faire. Cas à traiter un par un, avec un faux fournisseur : clé absente ou refusée, quota atteint, réseau coupé, fournisseur en panne, réponse coupée, outil qui échoue trois fois, document changé pendant le tour, onglet fermé (reprise exacte : `safe-projects` et `ai/failures.ts` font déjà une partie).
+
+- [ ] **R8 · Le rendu ne ment pas** `amélioration` `lu` `M`
+  - L'assistant juge sur des images fixes et des planches. Lui donner aussi ce qu'une personne verrait d'un coup : zones vides, saccades (différence entre images voisines), durée réelle de lecture d'un texte, équilibre entre voix et musique, répétition du même effet. Purs calculs, testés, pas de modèle.
+
+- [ ] **R9 · Goût et style de la personne** `amélioration` `lu` `M`
+  - Mémoriser ce qui est gardé ou refusé (polices, couleurs, rythme, transitions, vocabulaire interdit), par personne et par projet, lisible et modifiable dans les réglages, effaçable, **sur l'appareil** sauf accord. Repris dans les consignes en quelques lignes.
+
+- [ ] **R10 · Plusieurs directions, vraiment différentes** `amélioration` `lu` `M`
+  - `bench/ledger.md` note les films de l'outil entre 4,75 et 5,75 sur 10 en moyenne, 7 au mieux. Lire ses commentaires, en tirer les dix défauts qui reviennent, et pour chacun : une règle mesurable (un contrôle dans `checks.ts`), un exemple bon et mauvais, un preset qui l'évite. Mesurer l'effet par E16 ; les notes humaines restent au propriétaire.
+
+- [ ] **R11 · Modèles locaux et petits modèles** `amélioration` `lu` `M`
+  - Un jeu d'outils réduit et des consignes courtes pour un modèle de 7 à 30 milliards de paramètres ; appels d'outils mal formés réparés ou redemandés ; mesure sur 20 tâches simples avec un modèle libre quand la machine le permet (sinon bloqué).
+
+- [ ] **R12 · Commandes en langage simple, sans modèle** `fonction` `idée` `M`
+  - « titre au centre », « coupe les 2 premières secondes », « fond bleu nuit », « ajoute un fondu » : 60 phrases françaises et anglaises reconnues par des règles, exécutées tout de suite, hors ligne et sans coût ; ce qui n'est pas reconnu part à l'assistant.
+
+- [ ] **R13 · Accès par d'autres agents** `amélioration` `lu` `M`
+  - Le compagnon expose les outils. Documenter un serveur MCP complet (ouvrir un projet, lire, modifier, contrôler, rendre), avec un exemple de bout en bout en ligne de commande, et les mêmes limites que dans l'éditeur.
+
+## S. Accueil, modèles et prise en main
+
+**Constat de départ** : l'accueil propose de décrire un film, un projet vide, une vidéo à habiller, un dossier de sources, trois exemples. Un débutant sans IA arrive sur une timeline vide, sans modèle à remplir. `apps/editor/src/templates.ts` a six habillages (sous-titres, titre de section, mot-clé, bandeau de nom, barre de progression, carte de fin), réservés aux vidéos parlées.
+**Où** : `apps/editor/src/ui/Home.tsx`, `templates.ts`, `tours/`, `ui/Help.tsx`, `ui/Settings.tsx`, `examples/`.
+
+- [ ] **S1 · 40 modèles de films** `fonction` `mesuré` `XL`
+  - Par usage : lancement de produit, promotion, offre à durée limitée, annonce d'évènement, compte à rebours, recrutement, témoignage, avant/après, tutoriel en étapes, recette, immobilier, restaurant, mode, citation, fait marquant, actualité en 5 points, résultats chiffrés, rapport annuel, infographie, explication animée, présentation d'application, génériques et bannières, podcast avec onde, paroles de chanson, anniversaire, mariage, vœux, diaporama photo, voyage avec carte, sport (score, composition), jeu vidéo, cours, quiz, sondage, logo animé, écran d'attente, écran de fin, bande-annonce, portfolio, dossier de presse.
+  - Chacun en 16:9, 9:16 et 1:1 (S5), avec musique libre ou synthétisée, **sans** marque, visage ni image à licence douteuse. Écrits en `tramme/1` par du code relu (`examples/`), pas à la main.
+  - **Fini quand** : chaque modèle passe les 24 contrôles, E4, et a sa vignette animée.
+
+- [ ] **S2 · Des modèles qui se remplissent** `fonction` `lu` `L`
+  - Un modèle déclare ses champs (textes avec longueur conseillée, images avec cadrage, couleurs, logo, musique, durée) dans le document (`meta.fields`, ajout facultatif). Un panneau simple « Remplir » les montre dans l'ordre du film, l'image suit, un texte trop long se voit tout de suite. « Passer en mode complet » à tout moment. La personne peut faire d'un de ses projets un modèle.
+
+- [ ] **S3 · Ranger ses projets** `fonction` `lu` `M`
+  - La recherche par nom existe. Ajouter : dossiers, étiquettes, favoris, tri (date, nom, durée, format), sélection multiple, vignette animée au survol, taille occupée, projets récents ailleurs que sur l'accueil.
+
+- [ ] **S4 · Corbeille** `fonction` `mesuré` `M`
+  - Supprimer un projet l'efface pour de bon (« To keep it, first save its .tramme archive »). Corbeille de 30 jours, restauration, « Vider », place libérée annoncée ; même chose sur l'ordinateur et dans le navigateur. Annuler la suppression pendant 10 s dans tous les cas.
+
+- [ ] **S5 · Un film, plusieurs formats** `fonction` `lu` `XL`
+  - **À faire** : « Décliner en… » 16:9, 9:16, 1:1, 4:5, 21:9 : des compositions **liées** ; changer un texte le change partout, changer sa place ne vaut que pour ce format. Placement repris par ancrages (coin, bord, centre, zone sûre) et par le suivi du sujet pour la vidéo (N4), textes recoupés (I1), débordements signalés. Export de tous les formats en une fois (D14). Suite de D1 : la correction de taille d'une destination passe par là.
+  - **Fini quand** : les 40 modèles donnent trois formats sans texte coupé ni visage hors cadre.
+
+- [ ] **S6 · Premier film en deux minutes** `amélioration` `lu` `M`
+  - Un parcours joué par un navigateur sans compte ni IA : choisir un modèle, changer un texte et une image, exporter. Compter les clics et les mots lus ; supprimer ce qui ne sert pas. Un état vide utile dans chaque panneau (« Aucun calque : ajoutez un texte, une forme, une vidéo »). Mode « Simple » par défaut pour un nouveau venu, le Studio et l'Atelier restent à un clic.
+
+- [ ] **S7 · Douze exemples commentés** `amélioration` `mesuré` `M`
+  - Trois aujourd'hui sur l'accueil (quatre dossiers dans `examples/`). Un par grand usage, court, qui s'ouvre vite, avec des notes dans la timeline expliquant comment c'est fait.
+
+- [ ] **S8 · Versions** `amélioration` `lu` `M`
+  - Une version est un nom et une date. Ajouter : vignette, version automatique (avant un grand changement, chaque heure de travail, bornée), comparer deux versions image par image, reprendre un seul calque d'une ancienne version, avertir avant de perdre ce qui n'est pas gardé (faire une version d'office plutôt que prévenir).
+
+- [ ] **S9 · Aide** `amélioration` `lu` `M`
+  - `?` ouvre la feuille des raccourcis, construite sur la table de K18, cherchable et imprimable ; « Comment faire… » cherchable hors ligne dans les deux langues (60 questions) ; aide de chaque propriété et de chaque effet au survol, avec un exemple animé ; page « Problèmes courants ».
+
+- [ ] **S10 · Réglages** `amélioration` `lu` `S`
+  - Recherche dans les réglages, remise à zéro par section, export et import des préférences, réglages du projet séparés de ceux de l'application, chaque réglage avec une phrase et sa valeur par défaut. Un réglage reste à moins de deux clics de l'endroit où il sert.
+
+- [ ] **S11 · Thèmes** `amélioration` `mesuré` `M`
+  - Le thème par défaut est marqué « expérimental » (`apps/editor/src/theme/pref.ts:28`). Mesurer son coût (images par seconde de l'interface, carte graphique intégrée), son contraste (T4), puis : le finir ou en choisir un autre par défaut. Densité (compacte, confortable), taille du texte, couleur d'accent, thème à fort contraste.
+
+- [ ] **S12 · Visites guidées** `bug` `mesuré` `S`
+  - La visite s'ouvre **par-dessus** les réglages et cache l'image qu'elle décrit ; elle s'affiche aussi pendant qu'une personne travaille déjà. La montrer à côté de sa cible, jamais sur une autre fenêtre, une seule fois, après 5 s sans action, avec « Plus jamais ». L'adapter au téléphone. Vérifier que chaque cible existe encore (un test parcourt toutes les étapes).
+
+- [ ] **S13 · Ouvrir vite, ne rien perdre** `amélioration` `lu` `M`
+  - Projet ouvert en moins de 1 s (coquille, puis image, puis médias) ; enregistrement automatique visible et vérifié à chaque fermeture brutale (essai : tuer l'onglet pendant une frappe) ; deux onglets sur le même projet : prévenir et fusionner ou verrouiller ; plus de place : le dire **avant** l'échec, avec quoi supprimer.
+
+- [ ] **S14 · La miniature de la vidéo** `fonction` `lu` `M`
+  - Un film publié a besoin d'une image de couverture, et rien n'aide à la faire. « Créer la miniature » : trois images du film proposées (nettes, visage visible ; `moments` et `faces` existent), ouvertes dans une composition liée de 1280 × 720 (ou 9:16, 1:1), 12 modèles (gros titre, personne détourée avec contour, avant/après, chiffre), texte vérifié à la taille où il sera vu (168 px de large), trois versions comparées côte à côte en petit, sur fond clair et sombre, export JPEG ou PNG de moins de 2 Mo (D6).
+
+## T. Accessibilité et langues
+
+**Constat de départ** : 2 385 textes, tous traduits en français et en anglais, aucun oubli. L'interface marche à la souris ; au clavier et au lecteur d'écran, il reste des trous mesurés : 7 commandes sans nom dans l'inspecteur, des cibles tactiles de 24 à 26 px, des menus sans gestion du focus.
+**Objectif** : WCAG 2.2 niveau AA pour l'éditeur et le site. `axe-core` (MPL-2.0, dépendance de développement seulement) sur chaque écran dans la CI.
+
+- [ ] **T1 · Un nom pour chaque commande** `bug` `mesuré` `S`
+  - 7 dans l'inspecteur de l'Atelier, 1 dans le Studio, 1 sur téléphone, sans nom accessible. Corriger, puis règle automatique dans E15 : aucun bouton, champ ou curseur sans nom, sur tous les écrans et les deux langues.
+
+- [ ] **T2 · Menus et fenêtres au clavier** `bug` `mesuré` `M`
+  - Suite de A16. Ouvrir un menu y place le focus ; flèches, `Début`, `Fin`, première lettre ; `Échap` ferme et rend le focus au bouton ; `Tab` ne sort pas d'une fenêtre ouverte ; rôles `menu`, `menuitem`, `dialog`, `listbox` avec leurs états. Un seul composant pour tous (`openMenu`, `Pop`, dialogues).
+
+- [ ] **T3 · Cibles tactiles** `amélioration` `mesuré` `M`
+  - 24 à 26 px dans les barres. 44 px au doigt (`pointer: coarse`), sans grossir l'interface à la souris : agrandir la zone sensible, pas l'icône. Poignées dans l'image et clés de la timeline comprises. Appui long = clic droit.
+
+- [ ] **T4 · Contrastes** `audit` `idée` `S`
+  - Texte 4,5:1, texte grand et icônes 3:1, contour du focus 3:1, dans les **neuf** thèmes (`THEME_IDS`, `apps/editor/src/theme/pref.ts:11`, sans `system` qui renvoie à l'un d'eux), les états désactivés et par-dessus l'image. Un test calcule les paires depuis les variables CSS.
+
+- [ ] **T5 · Mouvement réduit, taille du texte** `amélioration` `lu` `S`
+  - `prefers-reduced-motion` : vérifier chaque animation de l'interface et du site (pas celles du film). Zoom du navigateur à 200 % et police agrandie sans rien couper. `prefers-contrast`, `forced-colors`.
+
+- [ ] **T6 · Annonces** `amélioration` `lu` `S`
+  - Une zone `aria-live` pour : enregistré, export à 25/50/75/100 %, erreur, proposition prête, calque ajouté. Pas de bavardage : une annonce par évènement.
+
+- [ ] **T7 · Timeline et image au clavier** `fonction` `lu` `L`
+  - Se déplacer de clip en clip et de clé en clé, étirer, déplacer, choisir plusieurs, lire à voix haute « Titre, de 2,0 à 5,5 secondes, piste 2 » ; dans l'image, passer d'un calque à l'autre (`Tab`), déplacer (K7), redimensionner. Mode d'emploi dans S9.
+
+- [ ] **T8 · Ajouter une langue sans toucher au code** `amélioration` `lu` `M`
+  - `LOCALES` ne connaît que `fr` et `en`. Rendre l'ajout possible par un seul fichier : chargement à la demande, pluriels par `Intl.PluralRules`, dates et nombres par `Intl`, commentaires pour le traducteur, longueur maximale quand la place est comptée, script de contrôle. Un essai avec une fausse langue (textes allongés de 40 %, accents partout) montre ce qui déborde. **Lesquelles ouvrir : décision DEC-5.** Ne publier aucune traduction faite par une machine sans relecture humaine.
+
+- [ ] **T9 · Interface de droite à gauche** `fonction` `lu` `M`
+  - Préparer : propriétés logiques (`margin-inline-start`), icônes qui se retournent, timeline qui reste de gauche à droite. Essayer avec la fausse langue de T8 en miroir.
+
+- [ ] **T10 · Textes de l'interface** `amélioration` `lu` `M`
+  - Relire les 2 385 textes dans les deux langues : une seule façon de nommer chaque chose (calque, piste, clip, scène, composition), phrases courtes, pas de jargon (« asset », « matte », « LUFS » expliqués au survol), ponctuation française (I10), le tutoiement ou le vouvoiement **partout pareil**. Un glossaire dans `docs/i18n.md`.
+
+- [ ] **T11 · Les films accessibles** `fonction` `lu` `M`
+  - Le pack `a11y` contrôle déjà la taille du texte, le contraste, le clignotement et la durée de lecture. Ajouter : simulation des daltonismes dans l'aperçu, seuil d'éclairs (3 par seconde) à l'export, sous-titres complets avec sons décrits, audiodescription (piste et pauses proposées), transcription exportée, langue des signes en incrustation.
+
+- [ ] **T12 · Téléphone et tablette** `amélioration` `mesuré` `L`
+  - À 360 et 820 px, essayer chaque écran : ce qui ne tient pas, ce qui se touche mal, ce que le clavier virtuel cache. Une disposition pour le pouce (barre d'outils en bas, inspecteur en tiroir), stylet, clavier externe sur tablette.
+
+## U. Bureau et mobile
+
+**Constat de départ** : application Tauri 2 (Windows, Linux, Android ; macOS retenu, voir le README) dans `apps/desktop/`, compagnon en ligne de commande dans `packages/companion/`. L'audit n'a lu que la configuration : presque tout ici commence par **vérifier**.
+**Limite** : une session dans un conteneur Linux compile Linux et les tests Rust ; Windows, macOS, Android et la signature se vérifient par les flux GitHub Actions ou par le propriétaire (« Cases bloquées »).
+
+- [ ] **U1 · Politique de contenu de la fenêtre** `amélioration` `lu` `M`
+  - `apps/desktop/src-tauri/tauri.conf.json:13` a `"csp": null`. Écrire la politique la plus étroite qui laisse marcher l'éditeur : inventorier ce qui se charge (WebAssembly, `blob:`, `worker-src`, scènes web isolées, fournisseurs appelés), l'essayer d'abord en mode rapport, puis l'appliquer ; même politique étudiée pour le site et l'éditeur en ligne. Garder les règles de `docs/safe-projects-roadmap.md`.
+
+- [ ] **U2 · Export natif** `fonction` `lu` `L`
+  - L'application a un ordinateur entier : encoder par `ffmpeg` (matériel NVENC, QuickSync, AMF, VideoToolbox, VAAPI, choisi puis **essayé**), ProRes, DNxHR, HEVC, AV1, 10 bits, HDR ; images par le même moteur que l'aperçu ; export en arrière-plan pendant qu'on travaille, notification, reprise après coupure. Licence de `ffmpeg` : version LGPL, ou téléchargée par la personne ; écrit dans les mentions.
+
+- [ ] **U3 · Trouver le navigateur** `bug` `lu` `S`
+  - `packages/cli/src/browser.ts` ne connaît sous Linux que `/usr/bin/google-chrome` et passe toujours `--use-angle=d3d11`. Chercher Chrome, Chromium, Edge, Brave (`PATH`, Flatpak, Snap, Playwright, Puppeteer), sur chaque système ; choisir le moteur graphique selon le système (`vulkan`, `gl`, `metal`, `swiftshader`) ; `tramme doctor` : dit ce qui est trouvé, la carte utilisée, une image d'essai, ce qui manque. Fait en partie par E6 : la même fonction.
+
+- [ ] **U4 · Hors ligne** `amélioration` `lu` `M`
+  - L'éditeur en ligne s'installe comme application ; vérifier ce qui marche sans réseau (ouvrir, monter, exporter, polices, packs, modèles déjà téléchargés) et le garantir par un test qui coupe le réseau. Mise à jour proposée, jamais imposée pendant un travail.
+
+- [ ] **U5 · Intégration au système** `fonction` `lu` `M`
+  - Associations de fichiers : `.tramme` au moins (voir `tauri.conf.json:21`), vignettes dans l'explorateur, « Ouvrir avec » pour une vidéo, projets récents dans le menu du système, plusieurs fenêtres, glisser le film exporté hors de l'application, sélecteur de fichiers natif qui se rappelle du dossier.
+
+- [ ] **U6 · Mises à jour et paquets** `amélioration` `lu` `M`
+  - Linux : AppImage, `.deb`, `.rpm`, Flatpak ; Windows : installeur, version portable, `winget` ; notes de version lisibles dans l'application ; retour à la version précédente ; canal bêta. Taille de l'installeur mesurée et tenue.
+
+- [ ] **U7 · Android** `audit` `idée` `L`
+  - Jamais essayé par l'audit. Sur émulateur : ouvrir, monter, exporter 30 s, tourner l'écran, recevoir un appel, passer en arrière-plan **pendant un export** (service de premier plan), partager vers et depuis une autre application, stockage plein, appareil à 4 Go de mémoire. Écrire les résultats, corriger ce qui se corrige sans appareil.
+
+- [ ] **U8 · Différences entre moteurs web** `audit` `idée` `L`
+  - WebKitGTK (Linux) et WKWebView (macOS) n'ont pas toujours WebCodecs, WebGPU, `OffscreenCanvas`, `showSaveFilePicker`. Un tableau automatique des capacités au démarrage, et pour chaque manque : le repli ou la phrase. Voir aussi Z9.
+
+- [ ] **U9 · Le compagnon** `amélioration` `lu` `M`
+  - Démarrage avec le système au choix, état visible dans l'éditeur, journaux consultables, mise à jour, port occupé, plusieurs éditeurs ouverts, arrêt propre des processus lancés ; un essai de bout en bout avec un faux agent.
+
+## V. Serveur (code public)
+
+**Où** : `apps/worker/src/`, `apps/renderer/`, `packages/api/src/`.
+**Limites** : aucun déploiement, aucun accès au compte Cloudflare, aucun secret. Tout se vérifie en local (X3). Un défaut de sécurité trouvé ici ne s'écrit **ni** dans ce fichier, **ni** dans une issue, **ni** dans une demande de fusion publique : suivre `SECURITY.md` (règle 0.8).
+
+- [ ] **V1 · Envoyer l'archive sans la charger en entier** `bug` `lu` `M`
+  - **Constat** : `startJob` (`apps/worker/src/renders.ts:151`) lit toute l'archive du projet en mémoire (`await archive.arrayBuffer()`) avant de l'envoyer au rendu. La mémoire d'un Worker ou d'un Durable Object est de 128 Mo : un projet avec une vidéo un peu longue échoue.
+  - **À faire** : transmettre le flux (`archive.body`) ou donner au rendu une adresse de lecture à durée limitée ; même chose au retour du film. Le message d'un échec dit la vraie raison.
+  - **Fini quand** : un test envoie 500 Mo à travers le code sans dépasser 40 Mo de mémoire.
+
+- [ ] **V2 · La galerie par pages** `amélioration` `lu` `M`
+  - `apps/worker/src/gallery.ts:101` parcourt **toutes** les entrées à chaque demande. Un index tenu à jour à la publication, pages de 24, tri (récents, vus, par thème), recherche, cache court. Mesurer avec 10 000 entrées simulées.
+
+- [ ] **V3 · Taille des films publiés** `amélioration` `lu` `S`
+  - 60 Mo au plus (`packages/api/src/gallery.ts:6`). Proposer un export « Galerie » qui tient dans la limite (débit calculé d'après la durée) plutôt que de refuser après coup.
+
+- [ ] **V4 · Limites d'usage** `amélioration` `lu` `M`
+  - Tous les services qui coûtent (transcription, images, vidéos, voix, rendu) passent par **un** compteur : par personne, par jour, par taille, réglable, avec une réponse claire (combien, jusqu'à quand). Vérifier qu'aucun chemin ne l'oublie : un test énumère les routes.
+
+- [ ] **V5 · Reprise des envois** `fonction` `lu` `M`
+  - Un gros fichier coupé à 90 % repart de zéro. Envoi en morceaux (parties R2), reprise après rechargement, empreinte vérifiée, trois morceaux à la fois, vitesse et temps restant affichés.
+
+- [ ] **V6 · Ménage** `amélioration` `lu` `S`
+  - Fichiers sans projet, exports expirés, envois jamais finis, versions trop anciennes : une tâche planifiée qui **liste d'abord**, supprime ensuite, avec un journal et une marge de sécurité de 7 jours.
+
+- [ ] **V7 · Rendu en segments** `amélioration` `lu` `L`
+  - Couper un film long en segments rendus à part puis joints (images clés aux jointures, son mixé une seule fois) ; reprise d'un segment perdu ; avancement réel. Au bit près : le fichier joint doit donner les mêmes images qu'un rendu d'un bloc.
+
+- [ ] **V8 · Rendu sans carte graphique** `amélioration` `lu` `M`
+  - Les chiffres de l'annexe 5 (colonne « ligne de commande ») viennent d'une machine avec carte. Mesurer le conteneur (`apps/renderer/`) avec SwiftShader sur les quatre exemples ; choisir par effet entre canvas 2D et WebGL logiciel, le plus rapide mesuré ; annoncer une durée honnête.
+
+- [ ] **V9 · Pannes et délais** `amélioration` `lu` `M`
+  - Chaque appel sortant a un délai, deux reprises espacées, un message ; un fournisseur en panne ne bloque pas les autres ; un travail est repris une seule fois après un redémarrage (idempotence). Essais avec un faux fournisseur lent, coupé, incohérent.
+
+- [ ] **V10 · Installer chez soi** `amélioration` `lu` `M`
+  - `docs/deploy.md` : suivre pas à pas sur une machine vide avec seulement ce qu'il dit, corriger chaque trou. Une image Docker « tout en un » (éditeur, stockage local, rendu) pour qui n'a pas Cloudflare. Sauvegarde et restauration expliquées et essayées.
+
+- [ ] **V11 · Une API documentée** `fonction` `lu` `M`
+  - Les routes publiques décrites en OpenAPI, générées depuis le code, vérifiées par un test ; jetons à portée limitée ; exemples `curl` ; rappel (`webhook`) signé quand un rendu est fini.
+
+- [ ] **V12 · Observer** `amélioration` `lu` `S`
+  - Journaux structurés sans donnée personnelle ni contenu de projet, un identifiant par demande retrouvé dans le message d'erreur montré à la personne, une page d'état, mesures simples (durée des rendus, échecs par cause).
+
+## W. Performance
+
+**Constat de départ** : l'aperçu est rapide (édition visible en moins de 50 ms, 60 images par seconde sur une carte ordinaire) ; l'export du navigateur était 23 fois trop lent à cause d'un réglage (A6). Il reste à ne jamais bloquer l'interface, à tenir sur une petite machine et à durer sans fuite.
+**Règle du lot** : mesurer avant, mesurer après, trois fois, écrire les chiffres dans le journal ; une image doit rester identique (E3) ; un budget chiffré entre dans E13 pour ne pas reperdre le gain. Mesures de départ : annexe 5.
+
+- [ ] **W1 · Exporter hors du fil de l'interface** `amélioration` `mesuré` `L`
+  - Même après A6, l'export et l'interface partagent un fil. Déplacer évaluation, dessin et encodage dans un `Worker` avec `OffscreenCanvas` (polices chargées dans le worker, images transférées sans copie), avec repli. Dépend de D19 (un seul moteur d'export).
+  - **Fini quand** : pendant un export de `launch-film`, aucune tâche de l'interface ne dépasse 50 ms et l'aperçu reste utilisable.
+
+- [ ] **W2 · Ne pas redessiner ce qui ne bouge pas** `amélioration` `lu` `L`
+  - Garder l'image d'un calque ou d'un groupe tant que ses propriétés évaluées, son échelle et ses sources sont les mêmes : clé calculée par l'évaluateur, mémoire bornée, éviction du plus ancien. Attention : flou de mouvement, sous-pixels, effets qui lisent le temps. Mesurer sur `launch-film` (1 033 calques) : 150 ms par image aujourd'hui dans le navigateur.
+
+- [ ] **W3 · Charger au bon moment** `amélioration` `lu` `M`
+  - Tous les médias sont chargés avant la première image. Première image avec ce qu'elle montre seulement, puis le reste par proximité de la tête de lecture ; polices d'abord ; barre honnête. Un projet de 40 médias s'affiche en moins de 1 s.
+
+- [ ] **W4 · Démarrage et poids** `amélioration` `lu` `M`
+  - Mesurer le JavaScript chargé à l'accueil et à l'ouverture d'un projet (gzip), le découper (assistant, export, analyse, réglages, visites à la demande), pré-charger au bon moment, polices de l'interface réduites à leurs caractères. Budget : accueil interactif en 1,5 s sur un téléphone moyen simulé (4× plus lent, 4G).
+
+- [ ] **W5 · Mémoire** `bug` `lu` `M`
+  - **Constat** : les images décodées ont un plafond (`packages/render/src/assets.ts:97`), pas les sons : `buffers` (`apps/editor/src/preview.ts:67` et `776`) ne se vide **jamais** (10 min de stéréo à 48 kHz : 230 Mo) ; pas de plafond non plus pour les points de reprise des simulations (O11).
+  - **À faire** : plafond par famille (sons, vidéos décodées, textures, formes d'onde, comme pour les images), éviction du plus ancien, tout rendre à la fermeture d'un projet ; décoder les longs sons par morceaux. Test : ouvrir et fermer 20 projets, 20 exports, 2 h de lecture en boucle : la mémoire revient à ± 10 %.
+
+- [ ] **W6 · Longues listes** `amélioration` `lu` `M`
+  - Timeline, liste des calques, médias, bibliothèque : ne dessiner que le visible. Essai avec 2 000 calques et 1 000 médias : défilement à 60 images par seconde, ouverture sous 200 ms.
+
+- [ ] **W7 · Aperçu qui s'adapte** `amélioration` `lu` `M`
+  - Le réglage existe (qualité, copies légères, préparation des passages lourds). Vérifier sur une carte intégrée simulée et sur SwiftShader : ordre des sacrifices (flou de mouvement, puis taille, puis effets lourds), retour à la pleine qualité à l'arrêt, son **jamais** haché, image de retard plutôt que son de retard. Dire à la personne ce qui coûte (« Ce flou prend 60 % du temps »).
+
+- [ ] **W8 · Regrouper les effets** `amélioration` `lu` `L`
+  - Chaque effet fait sa passe. Fusionner en un seul programme les effets par pixel qui se suivent (couleur, teinte, courbes, vignette, grain), garder les passes pour ceux qui lisent les voisins. Vérifier au pixel (E3). Programmes compilés en avance (`KHR_parallel_shader_compile`), jamais au milieu de la lecture.
+
+- [ ] **W9 · Exporter à plusieurs** `amélioration` `lu` `L`
+  - Deux à quatre workers, chacun sa tranche, encodés à part puis joints aux images clés, son une seule fois. Mesurer si la carte et l'encodeur suivent vraiment ; garder un seul chemin quand le gain est inférieur à 1,5.
+
+- [ ] **W10 · Évaluateur** `amélioration` `lu` `M`
+  - Profiler `packages/core/src/evaluate.ts` sur 1 000 calques animés : allocations par image, propriétés constantes recalculées, expressions compilées une fois, recherches de clés (dichotomie avec dernier intervalle gardé). Objectif : diviser par deux, sans changer un résultat (comparaison bit à bit sur les exemples).
+
+- [ ] **W11 · Vidéos** `amélioration` `lu` `M`
+  - Suite de lecture entre deux plans du même fichier, recherche d'une image au milieu d'un long groupe, deux 4K superposées, dix vidéos à l'écran : nombre de décodeurs, mémoire, images décodées deux fois. Copie légère choisie d'après la mesure, pas d'après la taille seule.
+
+- [ ] **W12 · Mesurer pour de vrai** `outillage` `lu` `M`
+  - `bench/load`, `bench/evaluate-instances.ts` et `tramme bench` mesurent chacun une partie : une commande unique (`node bench/perf.ts`), quatre exemples et trois projets durs, JSON daté, comparaison avec la dernière fois ; un panneau « Performance » dans l'éditeur (caché, `?perf=1`) : temps d'évaluation, de dessin, de composition, images sautées, mémoire.
+
+## X. Qualité du code et outils
+
+**Constat de départ** : un dépôt propre : types stricts, 2 941 tests, aucun `TODO` oublié, commentaires utiles. Manquent un formateur, une CI qui dessine vraiment, et quelques facilités pour qui arrive.
+**Règle du lot** : aucune réécriture pour le style ; un changement mécanique dans un commit à part, sans autre modification.
+
+- [ ] **X1 · Analyse statique et mise en forme** `outillage` `mesuré` `M`
+  - Ni linter ni formateur. Choisir **un** outil rapide (`oxlint` ou `biome`, MIT), avec un petit nombre de règles qui trouvent de vrais défauts : promesse oubliée, variable inutile, dépendance de `useEffect` manquante, comparaison douteuse, import circulaire entre paquets (`core` n'importe rien, `nodes` n'importe que `core`…). **Ne pas reformater le dépôt** : le style (lignes longues, serrées) est voulu. En CI après avoir mis le compteur à zéro.
+
+- [ ] **X2 · Dépendances** `amélioration` `mesuré` `M`
+  - 33 en retard. Une par une, avec les tests et la planche E1 : `puppeteer-core` 25 → 26, `@astrojs/cloudflare` 14 → 15, `@mediapipe/tasks-vision` 1.2 → 1.5, `wrangler`, `typescript` 7.0 → 7.1, `mediabunny` 1.65 → 1.66, et `onnxruntime-web`, qui est sur une version **de développement** : passer à la 1.31.1. `@hyperframes/engine` est figée exprès : lire pourquoi avant d'y toucher. `pnpm audit` et `cargo audit` (jamais lancés par l'audit), licences de toutes les dépendances dans un fichier généré, mise à jour automatique groupée par semaine.
+
+- [ ] **X3 · Développer sans compte Cloudflare** `outillage` `mesuré` `S`
+  - **Constat** : `wrangler dev` avec `apps/worker/wrangler.jsonc` demande une connexion à un compte (liaison `ai` distante). L'audit a dû écrire sa propre configuration.
+  - **À faire** : `apps/worker/wrangler.local.jsonc` sans `ai`, stockage local, et `pnpm dev:local` qui construit et sert l'éditeur. Les fonctions absentes répondent « non disponible ici » au lieu d'échouer. Documenté dans le README. À faire **en premier** : la session en a besoin.
+  - **Fini quand** : sur une machine neuve, `pnpm i && pnpm dev:local` ouvre l'éditeur sans rien demander.
+
+- [ ] **X4 · Documentation à jour** `amélioration` `mesuré` `S`
+  - Le README dit encore « No crossfade between takes », alors que les transitions existent. Il dit aussi « A single user, no accounts » sans préciser que cela ne vaut que pour le mode serveur (`docs/deploy.md`, « Limits of the server mode ») : l'écrire. Relire chaque phrase du README et de `docs/` face au code ; ce qui peut être vérifié par un test l'est (liste des commandes, des nœuds, des formats). Le site découpe le README par ses titres (voir `ci.yml`) : ne pas les renommer sans lancer `pnpm site:build`.
+
+- [ ] **X5 · Deux tests échouent sous Windows** `bug` `mesuré` `S`
+  - `packages/cli/test/render-effects.test.ts` : deux seuils touchés pile (`232 < 232` et `10 < 10`) avec la carte graphique d'une machine Windows, sur `develop` sans modification. Remplacer l'inégalité stricte par une marge mesurée sur trois moteurs (SwiftShader, Direct3D, Vulkan), pas par un seuil plus large au hasard.
+
+- [ ] **X6 · Packs vérifiés par les types** `amélioration` `lu` `M`
+  - 24 packs en JavaScript sans contrôle de type : deux défauts trouvés (types de propriété inconnus, A7) seraient tombés à la compilation. `// @ts-check` et JSDoc avec `packages/plugin`, contrôle dans `pnpm typecheck`, et un test commun à tous : chaque type, propriété, option et preset est valide pour `Registry` en mode strict.
+
+- [ ] **X7 · Fichiers trop gros** `amélioration` `lu` `M`
+  - `Inspector.tsx` (1 056 lignes), `checks.ts` (982), `sound.ts` (965), `LeftPanel.tsx` (949), `Timeline.tsx` (811)… À découper **quand un lot y touche**, par sujet, sans changer une ligne de comportement, dans un commit séparé.
+
+- [ ] **X8 · CI** `outillage` `lu` `M`
+  - Avec E6 : images de référence, artefacts (planches, films, différences) joints à chaque échec, partage des tests en 4, cache de `pnpm` et de Rust, durée sous 8 min, tests instables repérés et réparés, jamais relancés en silence. Deux tests sont sautés quand `CI` est défini, à remettre en marche : `packages/cli/test/webscene-frame.test.ts:61` et `packages/cli/test/webscene-parity.test.ts:17`. Tous ceux qui dessinent sont sautés en silence quand Chrome est introuvable : en CI, l'absence de Chrome doit être une erreur.
+  - Attention : une poussée sur `develop` déploie la bêta (`docs/roadmaps.md`) ; travailler sur une branche.
+
+- [ ] **X9 · Écrire un plugin** `amélioration` `lu` `M`
+  - Un guide pas à pas (une forme, un effet, un outil, un contrôle), générateur `tramme plugin new`, rechargement à chaud, messages d'erreur avec la ligne, exemples testés en CI, limites du bac à sable expliquées, référence générée depuis `packages/core/src/registry.ts`.
+
+- [ ] **X10 · Contribuer** `amélioration` `lu` `S`
+  - `CONTRIBUTING.md`, les modèles d'issue et de pull request existent et sont bons. Y ajouter : le trajet d'une image (document → évaluateur → canvas → compositeur → encodeur) en un schéma, « Où ajouter un nœud, un effet, un preset, un outil, un contrôle » avec le fichier voisin à copier, `pnpm dev:local` (X3 ; la page dit que `pnpm dev` suffit, ce n'est pas vrai sans compte Cloudflare), et dix premières tâches faciles tirées de ce plan.
+
+- [ ] **X11 · Prendre le code des autres proprement** `outillage` `lu` `S`
+  - `THIRD_PARTY_NOTICES.md` est tenu à la main. Un script le compare aux dépendances réellement livrées et aux médias du dépôt ; un test refuse un oubli, une licence inconnue, et GPL ou AGPL dans ce qui est livré ; les mentions accompagnent les paquets construits (éditeur, bureau, compagnon). Provenance de chaque son, police, image et modèle d'IA : Z12.
+
+- [ ] **X12 · Noms et données de la personne** `audit` `lu` `S`
+  - Aucun nom, courriel, chemin d'ordinateur ni jeton dans le code, les tests, les exemples, les captures et les journaux : balayage en CI.
+
+## Y. Grandes directions, plus tard
+
+À n'ouvrir que quand les lots A à X sont vides ou bloqués. Chacune commence par **un essai court et jetable** (une page de conclusions : ce qui marche, ce que ça coûte, ce qu'on y perd), puis attend l'accord du propriétaire (« Questions au propriétaire »).
+
+- [ ] **Y1 · Travailler à plusieurs** `fonction` `idée` `XL` : les opérations (`packages/core/src/ops.ts`) sont déjà la seule façon de changer un document ; essayer une fusion sans conflit (`yjs`, MIT, ou un journal d'opérations maison), présence, curseurs, droits, hors ligne.
+- [ ] **Y2 · Relecture par un lien** `fonction` `idée` `L` : une page qui joue le film, commentaires datés et épinglés sur l'image (les épingles du Studio existent), « approuvé », version comparée, sans compte pour le relecteur.
+- [ ] **Y3 · Personnages** `fonction` `idée` `XL` : os et peau 2D, cinématique inverse, poses, cycles de marche, synchronisation des lèvres (`lipsync` existe), marionnette par la caméra ; ou lecture de fichiers Rive (`@rive-app/canvas`, MIT) dans un calque.
+- [ ] **Y4 · Dessin image par image** `fonction` `idée` `XL` : pinceaux sensibles à la pression, calques, remplissage, pelure d'oignon (existe), papier de référence ; le format a déjà les séquences et la feuille d'exposition.
+- [ ] **Y5 · WebGPU** `fonction` `idée` `XL` : un second moteur derrière la même interface ; effets en calcul (flou très large, particules par millions, champ de distance), formats flottants pour le HDR ; WebGL2 reste le repli et la référence au pixel.
+- [ ] **Y6 · Couleur et HDR de bout en bout** `fonction` `idée` `XL` : espace de travail large et linéaire, 10 bits à l'entrée, OCIO/ACES, aperçu HDR sur écran compatible, export HDR10 et HLG hors de la ligne de commande.
+- [ ] **Y7 · Composition par nœuds** `fonction` `idée` `XL` : une vue en graphe de la pile d'effets et des mattes, la même donnée que la pile, pour qui en a besoin.
+- [ ] **Y8 · Animations interactives** `fonction` `idée` `XL` : états et transitions (repos, survol, appui), variables, export pour le web et les applications.
+- [ ] **Y9 · Écrire un film en code** `fonction` `idée` `L` : une bibliothèque TypeScript (`film({ … }).text('…').at(2)`) qui produit un `tramme/1` lisible et modifiable dans l'éditeur, avec aller-retour.
+- [ ] **Y10 · Marché** `fonction` `idée` `L` : le marché existe (`market-find`, `market-install`) : notes, vignettes, mises à jour, collections, vérification avant publication, contrôle des licences.
+- [ ] **Y11 · Doublage** `fonction` `idée` `XL` : le pack `localize` traduit déjà les textes d'un film ; ajouter transcription, traduction relue, voix calée sur la durée, sous-titres, textes à l'écran traduits et recadrés : une version par langue (P8).
+- [ ] **Y12 · Direct** `fonction` `idée` `XL` : habillages en temps réel (score, bandeau, minuteur) comme source pour OBS, commandés depuis un téléphone.
+- [ ] **Y13 · Suivi 3D et réalité augmentée** `fonction` `idée` `XL` : caméra reconstruite depuis une vidéo, sol, objets posés avec ombre.
+- [ ] **Y14 · Apprendre avec Tramme** `fonction` `idée` `L` : cours courts dans l'éditeur, défis hebdomadaires, films ouverts à démonter.
+- [ ] **Y15 · Impact mesuré** `fonction` `idée` `M` : savoir ce qui sert vraiment, avec l'accord de la personne et sans contenu : fonctions utilisées, échecs, temps jusqu'au premier export.
+
+- [ ] **Y16 · Publier directement** `fonction` `idée` `L` : envoyer le film, son titre, sa description, ses chapitres, ses sous-titres et sa miniature (S14) vers YouTube, TikTok, Instagram ou LinkedIn avec le compte de la personne. Demande des clés d'application, une validation par chaque plateforme et l'accord du propriétaire (0.8). Sans attendre : préparer le fichier et les textes à copier, chapitres compris.
+
+## Z. Ce que l'audit n'a pas couvert
+
+Chaque tâche ici est une **enquête** : lire, essayer, mesurer, puis ajouter les défauts trouvés comme nouvelles cases dans le bon lot (numéros à la suite, preuve `mesuré` ou `lu`) et corriger. Une enquête sans défaut se coche aussi : écrire ce qui a été essayé.
+
+- [ ] **Z1 · Le site** `audit` `idée` `M` : construction, liens, textes dans les deux langues, vidéos, poids, Lighthouse (performance, accessibilité, référencement), téléphone, sans JavaScript.
+- [ ] **Z2 · Le compagnon** `audit` `idée` `M` : 1 474 lignes jamais lues en détail : jumelage, reconnexion, files, arrêt, erreurs, chemins Windows et Linux.
+- [ ] **Z3 · Le bureau (Rust)** `audit` `idée` `L` : `apps/desktop/src-tauri/src/` et `plugin-device` : chemins, archives, clés, téléchargements, écritures interrompues, `cargo clippy`, essais avec un disque plein et des noms étranges (accents, espaces, très longs, réservés par Windows).
+- [ ] **Z4 · Qualité du mixage** `audit` `idée` `M` : au-delà des clics : niveau réel contre visé sur 20 mixages, crête vraie, phase, balance, latence de chaque effet, différence entre l'aperçu et l'export au sample près.
+- [ ] **Z5 · Suivi, stabilisation, étalonnage** `audit` `idée` `L` : voir N8 et N9 ; oscilloscopes comparés à `ffmpeg` (`waveform`, `vectorscope`) ; roues et courbes comparées à des valeurs calculées ; LUT de 17, 33 et 65 points, avec un domaine non standard.
+- [ ] **Z6 · Les contrôles** `audit` `idée` `M` : `packages/core/src/checks.ts` (982 lignes) : pour chacun des 24, trois documents qui doivent le déclencher et trois qui ne doivent pas ; compter les fausses alertes sur les quatre exemples et les 40 modèles.
+- [ ] **Z7 · Le montage** `audit` `idée` `M` : `packages/core/src/montage.ts` (788 lignes) : opérations au hasard (couper, rogner, glisser, insérer, annuler) sur des pistes magnétiques, verrouillées, liées : 10 000 suites, invariants (pas de chevauchement interdit, durée conservée, liens gardés, annulation exacte).
+- [ ] **Z8 · L'assistant** `audit` `idée` `L` : lire `apps/editor/src/ai/` et `packages/assistant/src/` ligne à ligne ; jouer 30 conversations avec un faux modèle : refus, coupure, outil inconnu, arguments faux, document changé pendant le tour, deux onglets.
+- [ ] **Z9 · Firefox et Safari** `audit` `lu` `L` : le code n'a été **que lu** pour eux. Playwright (Firefox et WebKit) sur Linux : ouvrir, éditer, jouer, exporter ; dresser le tableau des manques, puis repli ou message pour chacun.
+- [ ] **Z10 · Le bac à sable** `audit` `idée` `L` : même image avec et sans bac à sable pour tous les packs et 200 documents au hasard ; coût ; comportement quand un plugin boucle, déborde ou renvoie des valeurs absurdes. Tout défaut de sécurité : `SECURITY.md`.
+- [ ] **Z11 · Scènes web** `audit` `idée` `L` : `docs/web-scenes-roadmap.md` : 20 scènes (CSS, SVG, canvas, polices, vidéos) comparées entre l'aperçu et l'export ; temps virtuel exact ; ressources qui manquent.
+- [ ] **Z12 · Droits** `audit` `idée` `M` : pour chaque son, police, icône, image, modèle d'IA et jeu de données livrés : source, licence, mention obligatoire, présence dans les crédits d'un film qui l'utilise.
+- [ ] **Z13 · Vieux ordinateurs** `audit` `idée` `M` : 4 Go de mémoire, deux cœurs (limites du conteneur), sans carte : ouvrir, monter, exporter chaque exemple ; noter le temps et ce qui casse.
+- [ ] **Z14 · Documents énormes** `audit` `idée` `M` : 5 000 calques, 3 h, 400 pistes, 20 niveaux de compositions, 100 000 clés : où cela casse, et le message.
+- [ ] **Z15 · Heures, langues, réglages régionaux** `audit` `idée` `S` : fuseaux, format 12 h, virgule décimale, noms de fichiers en arabe ou en japonais, Unicode décomposé, dossier d'utilisateur accentué.
+- [ ] **Z16 · Les cases encore ouvertes des feuilles de route du dépôt** `audit` `lu` `M` : `docs/roadmaps.md` en tient la liste.
+  - À faire ici : `docs/safe-projects-roadmap.md:327` pour Linux, le web et la ligne de commande ; une preuve avant/après avec des images libres de droits si tu en trouves (`docs/creator-roadmap.md:10`, `docs/reference-roadmap.md:68`) ; la séparation voix et musique est en M15.
+  - À ne **pas** lancer : tout ce qui dépense le quota du propriétaire, demande sa note, un appareil ou une revue indépendante (`docs/taste-finish-roadmap.md`, `docs/web-scenes-roadmap.md:124`, `docs/sound-roadmap.md:102`, `docs/safe-projects-roadmap.md:315` et `:331`) : recopie-les dans « Cases bloquées ».
+  - `docs/superpowers/plans/2026-11-24-application-reliability.md` n'a aucune case cochée, alors que trois de ses points au moins sont faits (chemins de versions dans `format.rs`, recherche `?q=` du site, sons sans parole dans `packages/api/src/generate.ts`) : vérifie-les tous, finis ce qui manque, coche.
+- [ ] **Z17 · Relire ce plan** `audit` `idée` `S` : quand tout est fait, refaire l'audit du début avec un œil neuf : lancer les cinq commandes de E1, faire un film complet de bout en bout par usage (S1), et écrire les 30 prochains défauts.
+
+---
+
+# Annexes
+
+## Annexe 1 · Le patch du lot A
+
+35 fichiers, 237 lignes ajoutées, 89 retirées, sur `develop` au commit `478c8de9`. Vérifié : types au vert ; suites de `core`, `nodes`, `render`, `interop`, `assistant`, `api`, `project`, `editor` et `cli` sans nouvel échec (deux échecs déjà présents, sous Windows seulement : X5) ; `git apply --check` sans avertissement sur une copie propre. `plugins/index.json` n'y est pas : il se régénère.
+
+```sh
+sed -n '/^<!-- PATCH-DEBUT -->$/,/^<!-- PATCH-FIN -->$/p' PLAN-DE-TRAVAIL.md | sed -e '1,/^```diff$/d' -e '/^```$/,$d' > /tmp/plan.patch
+git apply --check /tmp/plan.patch && git apply /tmp/plan.patch     # develop a bougé : git apply --3way /tmp/plan.patch
+node scripts/packs/index.ts
+pnpm typecheck && pnpm exec vitest run packages/core packages/nodes packages/render apps/editor
+```
+
+Ne reformate pas ce bloc : les espaces de fin de ligne comptent.
+
+| Ce qui change | Où | Tâche |
+|---|---|---|
+| Un défaut écrit en jeton est résolu, avec les couleurs d'un projet neuf en repli | `packages/core/src/props.ts`, `evaluate.ts` | A2 |
+| Une forme ajoutée prend `@accent` | `apps/editor/src/ui/LeftPanel.tsx` | A3 |
+| `phys.bounce` rend son état | `plugins/physics.js` | A4 |
+| Tracés des recettes sans remplissage | `apps/editor/src/recipes.ts` | A5 |
+| L'export dessine comme l'aperçu (`raster: 'gpu'`) | `apps/editor/src/webexport.ts` | A6 |
+| Types `integer` et `array` compris, packs corrigés, versions augmentées | `packages/core/src/registry.ts`, `plugins/*.js` | A7 |
+| Tissu, corde et nuée rendent un **nouvel** état | `packages/nodes/src/cloth.ts`, `rope.ts`, `flock.ts`, test `sims.test.ts` | A8 |
+| Compteur sans chiffre | `packages/nodes/src/text.ts` | A9 |
+| « Scatter » dans tous les sens | `plugins/kinetic.js` | A10 |
+| Quatre coins confondus | `packages/render/src/gpu.ts` (`warpQuad`) | A11 |
+| Terrain, touches et cartes créent leur pointeur | `apps/editor/src/figures.ts` | A12 |
+| Rayon de l'anneau | `plugins/charts.js` | A13 |
+| Piles d'effets posées en une fois, finitions sur la composition | `LeftPanel.tsx` | A14 |
+| Clip inséré centré, au format du cadre | `apps/editor/src/montage-tools.ts` | A15 |
+| Menu ouvert au clavier sous son bouton | `apps/editor/src/ui/controls.tsx` | A16 |
+| Aperçu qui revient après la perte de la carte graphique | `packages/render/src/compositor.ts`, `renderer.ts`, `gpu.ts`, `frame-shrink.ts`, `packages/nodes/src/shader.ts`, `apps/editor/src/preview.ts` | A18 |
+| Le son lié est coupé avec l'image | `apps/editor/src/splice.ts` (nouveau), `cuts.ts`, `fillers.ts` | A19 |
+
+<!-- PATCH-DEBUT -->
+```diff
+diff --git a/apps/editor/src/cuts.ts b/apps/editor/src/cuts.ts
+index fc7e195e..e7d78475 100644
+--- a/apps/editor/src/cuts.ts
++++ b/apps/editor/src/cuts.ts
+@@ -11,2 +11,3 @@ import { speechOf } from './fillers.ts';
+ import { freshId } from './model.ts';
++import { spliceLinked } from './splice.ts';
+ import { t } from './i18n/index.ts';
+@@ -18,3 +19,4 @@ const r = (x: number) => Math.round(x * 1000) / 1000;
+  * from its in point: the first span keeps the layer (its transform, its
+- * effects, its links), the next ones are copies right after it in the stack.
++ * effects), the next ones are copies right after it in the stack. The clips
++ * linked to it (its sound) are cut with it.
+  * Shared by the silences and the takes chosen against a script.
+@@ -42,5 +44,6 @@ export function spliceLayer(ctx: ToolContext, lid: string, spans: { from: number
+   });
+-  const order = [...comp.order];
+-  order.splice(comp.order.indexOf(lid) + 1, 0, ...added);
+-  if (added.length) ops.push({ op: 'replace', path: pointer('compositions', ctx.compId, 'order'), value: order });
++  const linked = spliceLinked(ctx, lid, spans, [lid, ...added]);
++  ops.push(...linked.ops);
++  const order = comp.order.flatMap((id) => [id, ...(id === lid ? added : linked.after[id] ?? [])]);
++  if (order.length > comp.order.length) ops.push({ op: 'replace', path: pointer('compositions', ctx.compId, 'order'), value: order });
+   return { ops, end: cursorC, added };
+diff --git a/apps/editor/src/figures.ts b/apps/editor/src/figures.ts
+index cd995394..4112cc8c 100644
+--- a/apps/editor/src/figures.ts
++++ b/apps/editor/src/figures.ts
+@@ -58,3 +58,3 @@ function ensurePointer(ctx: ToolContext, name: string | undefined, a: PointerArg
+     props: { size: [Math.round(Math.min(c.width, c.height) * 0.02), Math.round(Math.min(c.width, c.height) * 0.02)], fill: style(doc).accent },
+-  }, false);
++  });
+ }
+diff --git a/apps/editor/src/fillers.ts b/apps/editor/src/fillers.ts
+index 0f7e1a47..7481c6ac 100644
+--- a/apps/editor/src/fillers.ts
++++ b/apps/editor/src/fillers.ts
+@@ -9,3 +9,3 @@
+ 
+-import { energySpeech, hesitationsOf, joinAcross, keepsAround, pointer, remapTranscript, spansOf, transcriptIdOf, type Layer, type Op, type Span, type ToolContext, type ToolType, type Transcript } from '@tramme/core';
++import { energySpeech, hesitationsOf, joinAcross, keepsAround, linkedIds, pointer, remapTranscript, spansOf, transcriptIdOf, type Layer, type Op, type Span, type ToolContext, type ToolType, type Transcript } from '@tramme/core';
+ import { hubFile } from './cutout.ts';
+@@ -14,2 +14,3 @@ import { madeBy } from './models.ts';
+ import { freshId } from './model.ts';
++import { spliceLinked } from './splice.ts';
+ import { t } from './i18n/index.ts';
+@@ -87,6 +88,8 @@ const fileSpan = (l: Layer, compDuration: number) => {
+  * layer `lid`'s in point: it plays the first, copies of it the others, right
+- * after it in the stack; `drop` are the layers of an earlier edit replaced.
++ * after it in the stack; `drop` are the layers of an earlier edit replaced. The
++ * clips linked to it (its sound) are laid the same way.
+  */
+-function layChain(ctx: ToolContext, lid: string, keeps: Span[], drop: string[] = []): { ops: Op[]; ids: string[]; end: number } {
++function layChain(ctx: ToolContext, lid: string, keeps: Span[], replaced: string[] = []): { ops: Op[]; ids: string[]; end: number } {
+   const comp = ctx.doc.compositions[ctx.compId], layer = comp.layers[lid], { rate, lin } = fileSpan(layer, comp.duration);
++  const own = linkedIds(comp, lid), drop = [...new Set(replaced.flatMap((id) => linkedIds(comp, id)))].filter((id) => !own.includes(id) || replaced.includes(id));
+   const ops: Op[] = drop.map((id) => ({ op: 'remove' as const, path: pointer('compositions', ctx.compId, 'layers', id) }));
+@@ -109,4 +112,5 @@ function layChain(ctx: ToolContext, lid: string, keeps: Span[], drop: string[] =
+   });
+-  const order = comp.order.filter((id) => !drop.includes(id));
+-  order.splice(order.indexOf(lid) + 1, 0, ...ids);
++  const linked = spliceLinked(ctx, lid, keeps, [lid, ...ids], drop);
++  ops.push(...linked.ops);
++  const order = comp.order.filter((id) => !drop.includes(id)).flatMap((id) => [id, ...(id === lid ? ids : linked.after[id] ?? [])]);
+   ops.push({ op: 'replace', path: pointer('compositions', ctx.compId, 'order'), value: order });
+diff --git a/apps/editor/src/montage-tools.ts b/apps/editor/src/montage-tools.ts
+index 605c2617..98b50ca7 100644
+--- a/apps/editor/src/montage-tools.ts
++++ b/apps/editor/src/montage-tools.ts
+@@ -47,3 +47,5 @@ async function layerOf(ctx: ToolContext, assetId: string, from?: number, to?: nu
+   const media = a.of ?? assetId, file = doc.assets[media];
+-  if (file.type === 'image') return { layer: { type: 'image', name: a.name ?? assetId, in: 0, out: STILL_LENGTH, props: { image: media, size: [doc.compositions[ctx.compId].width, doc.compositions[ctx.compId].height], fit: 'contain' } }, sound: false };
++  // a picture is centred and fills the frame, like a layer made from the library
++  const { width, height } = doc.compositions[ctx.compId], transform = { position: [width / 2, height / 2] as [number, number] };
++  if (file.type === 'image') return { layer: { type: 'image', name: a.name ?? assetId, in: 0, out: STILL_LENGTH, transform, props: { image: media, size: [width, height], fit: 'contain' } }, sound: false };
+   if (file.type !== 'video' && file.type !== 'audio') return null;
+@@ -51,3 +53,3 @@ async function layerOf(ctx: ToolContext, assetId: string, from?: number, to?: nu
+   if (!(range[1] > range[0])) throw new Error(`${assetId}: the range ${range[0]}–${range[1]} s is empty (the file may be too short, or unreadable)`);
+-  const base: Layer = { type: file.type, name: a.name ?? assetId, props: { [file.type]: media } };
++  const base: Layer = { type: file.type, name: a.name ?? assetId, ...(file.type === 'video' ? { transform } : {}), props: { [file.type]: media, ...(file.type === 'video' ? { size: [width, height], fit: 'cover' } : {}) } };
+   return { layer: clipFromRange(base, range[0], range[1]), sound: file.type === 'video' && await hasSound(ctx.assetUrl(media)) };
+diff --git a/apps/editor/src/preview.ts b/apps/editor/src/preview.ts
+index a59c4edb..7d5cc8bb 100644
+--- a/apps/editor/src/preview.ts
++++ b/apps/editor/src/preview.ts
+@@ -106,2 +106,4 @@ class Preview {
+     this.canvas.className = 'picture';
++    // the graphics card taken back (a computer asleep, a driver reset), then given back: the picture is drawn again
++    this.canvas.addEventListener('webglcontextrestored', () => this.invalidate());
+   }
+diff --git a/apps/editor/src/recipes.ts b/apps/editor/src/recipes.ts
+index e3913efc..3bf6daad 100644
+--- a/apps/editor/src/recipes.ts
++++ b/apps/editor/src/recipes.ts
+@@ -416,3 +416,3 @@ const listRecipe: ToolType<{ items: string; title?: string; marker?: 'check' | '
+       } else {
+-        children.push(add(`list-tick-${i + 1}`, { type: 'shape.path', name: `Tick ${i + 1}`, transform: { position: [r(x0 + mw / 2), y], scale: { $k: [{ t: t0, v: [0, 0], ease: POP }, { t: r(t0 + s.pace * 0.6), v: [1, 1] }] } }, props: { path: { v: [[-mw * 0.32, 0], [-mw * 0.08, mw * 0.26], [mw * 0.34, -mw * 0.24]], closed: false }, stroke: s.accent, strokeWidth: r(Math.max(2.5, size * 0.11)), lineCap: 'round', lineJoin: 'round' } }, false));
++        children.push(add(`list-tick-${i + 1}`, { type: 'shape.path', name: `Tick ${i + 1}`, transform: { position: [r(x0 + mw / 2), y], scale: { $k: [{ t: t0, v: [0, 0], ease: POP }, { t: r(t0 + s.pace * 0.6), v: [1, 1] }] } }, props: { path: { v: [[-mw * 0.32, 0], [-mw * 0.08, mw * 0.26], [mw * 0.34, -mw * 0.24]], closed: false }, fill: null, stroke: s.accent, strokeWidth: r(Math.max(2.5, size * 0.11)), lineCap: 'round', lineJoin: 'round' } }, false));
+       }
+@@ -558,3 +558,3 @@ const mapJourney: ToolType<{ stops: string; names?: string; map?: string; at?: n
+     pts.slice(1).forEach((_, i) => { trimKeys.push({ t: arriveAt[i + 1], v: fracs[i + 1], ease: s.enter }); });
+-    add('journey-path', { type: 'shape.path', name: 'Journey · route', in: at, out: end, transform: { position: [0, 0], opacity: fadeOut }, props: { path: { v: pts, closed: false }, stroke: s.accent, strokeWidth: r(Math.max(3, u * 0.012)), lineCap: 'round', lineJoin: 'round', trimStart: 0, trimEnd: { $k: trimKeys } } });
++    add('journey-path', { type: 'shape.path', name: 'Journey · route', in: at, out: end, transform: { position: [0, 0], opacity: fadeOut }, props: { path: { v: pts, closed: false }, fill: null, stroke: s.accent, strokeWidth: r(Math.max(3, u * 0.012)), lineCap: 'round', lineJoin: 'round', trimStart: 0, trimEnd: { $k: trimKeys } } });
+     add('journey-dot', { type: 'shape.ellipse', name: 'Journey · dot', in: at, out: end, transform: { position: { $k: dotKeys }, opacity: fadeOut }, props: { size: [r(u * 0.03), r(u * 0.03)], fill: s.accent2 } });
+diff --git a/apps/editor/src/splice.ts b/apps/editor/src/splice.ts
+new file mode 100644
+index 00000000..b35b08d4
+--- /dev/null
++++ b/apps/editor/src/splice.ts
+@@ -0,0 +1,57 @@
++// A clip cut into spans of its file takes the clips linked to it along: its
++// sound on another track, a second camera. They are cut at the same moments
++// and laid back the same way, each piece linked to its own picture only.
++
++import { linkedIds, pointer, type Layer, type Op, type ToolContext } from '@tramme/core';
++import { freshId } from './model.ts';
++
++const r = (x: number) => Math.round(x * 1e4) / 1e4;
++const clockOf = (l: Layer, duration: number) => ({ start: Number(l.props?.start) || 0, rate: Number(l.props?.rate) || 1, lin: l.in ?? 0, lout: l.out ?? duration });
++
++/**
++ * The operations on the clips linked to `lid`, which is being cut into
++ * `spans` (file seconds) laid back to back from its in point: `pieces` are its
++ * parts, itself first. `gone` are layers another edit replaces, left out.
++ * Returns the pieces made, by the layer each comes after in the stack.
++ */
++export function spliceLinked(ctx: ToolContext, lid: string, spans: readonly { from: number; to: number }[], pieces: readonly string[], gone: readonly string[] = []): { ops: Op[]; after: Record<string, string[]> } {
++  const comp = ctx.doc.compositions[ctx.compId], layer = comp.layers[lid], ops: Op[] = [], after: Record<string, string[]> = {};
++  const others = linkedIds(comp, lid).filter((id) => id !== lid && !gone.includes(id));
++  if (!others.length) return { ops, after };
++  const at = (...path: string[]) => pointer('compositions', ctx.compId, 'layers', ...path);
++  const used = new Set(Object.values(comp.layers).map((l) => l.link)), taken: Record<string, unknown> = { ...comp.layers, ...Object.fromEntries(pieces.map((id) => [id, 1])) };
++  // a link of its own for each piece after the first
++  const links = pieces.map((id, i) => {
++    if (!i) return layer.link!;
++    let n = 1;
++    while (used.has(`k${n}`)) n++;
++    used.add(`k${n}`);
++    ops.push({ op: 'add', path: at(id, 'link'), value: `k${n}` });
++    return `k${n}`;
++  });
++  const lead = clockOf(layer, comp.duration);
++  for (const m of others) {
++    const l = comp.layers[m], own = clockOf(l, comp.duration), same = Math.abs(own.lin - lead.lin) < 1e-3 && Math.abs(own.lout - lead.lout) < 1e-3;
++    let cursor = lead.lin, kept = false;
++    after[m] = [];
++    spans.forEach((s, i) => {
++      // the span in composition time before the cut, and how far it moves
++      const a0 = lead.lin + (s.from - lead.start) / lead.rate, b0 = lead.lin + (s.to - lead.start) / lead.rate, shift = cursor - a0;
++      cursor += b0 - a0;
++      // a clip with ends of its own (a sound heard before its picture) keeps what goes past the picture's
++      const a = same ? a0 : !i && a0 - lead.lin < 1e-3 ? own.lin : Math.max(own.lin, a0), b = same ? b0 : i === spans.length - 1 && lead.lout - b0 < 1e-3 ? own.lout : Math.min(own.lout, b0);
++      if (b - a < 1e-3) return;
++      const start = r(own.start + (a - own.lin) * own.rate);
++      if (!kept) {
++        ops.push({ op: 'add', path: at(m, 'in'), value: r(a + shift) }, { op: 'add', path: at(m, 'out'), value: r(b + shift) }, { op: 'add', path: at(m, 'props', 'start'), value: start }, { op: 'add', path: at(m, 'link'), value: links[i] });
++      } else {
++        const id = freshId(taken, `${m}-${i + 1}`);
++        taken[id] = 1;
++        after[m].push(id);
++        ops.push({ op: 'add', path: at(id), value: { ...structuredClone(l), name: `${l.name ?? m} · ${i + 1}`, in: r(a + shift), out: r(b + shift), link: links[i], props: { ...l.props, start } } });
++      }
++      kept = true;
++    });
++  }
++  return { ops, after };
++}
+diff --git a/apps/editor/src/ui/LeftPanel.tsx b/apps/editor/src/ui/LeftPanel.tsx
+index 0cc8d1d8..ea600ccd 100644
+--- a/apps/editor/src/ui/LeftPanel.tsx
++++ b/apps/editor/src/ui/LeftPanel.tsx
+@@ -51,3 +51,3 @@ export function newLayer(doc: TrammeDoc, compId: string, node: NodeType, extra:
+   const u = Math.min(c.width, c.height);
+-  const color = firstToken(doc, 'color') ?? '#2EC4B6';
++  const color = doc.tokens.accent?.type === 'color' ? '@accent' : '#2EC4B6';
+   const props: Record<string, unknown> = {};
+@@ -87,12 +87,19 @@ function presetLayer(p: PresetType): Layer {
+ function applyStack(p: PresetType) {
+-  const doc = S.doc.peek(), compId = S.compId.peek(), c = doc.compositions[compId];
++  const doc = S.doc.peek(), compId = S.compId.peek(), c = doc.compositions[compId], reg = S.registry.peek();
++  // a finishing effect applies to the whole frame: it goes to the composition, whatever is selected
++  const finishing = (type: string) => reg.hasEffect(type) && reg.effect(type).stage === 'finish';
++  const onLayer = p.effects!.filter((e) => !finishing(e.type)), onFrame = p.effects!.filter((e) => finishing(e.type));
+   const sel = S.selection.peek().filter((id) => c.layers[id]);
+-  if (!sel.length) { toast(t('panel.stackNeedsSelection')); return; }
+-  const ops = sel.flatMap((id) => {
+-    const effects = c.layers[id].effects ?? [];
+-    const stack = p.effects!.map((e, i) => ({ id: freshId(Object.fromEntries(effects.map((x) => [x.id, 1])), `${e.type.split('.').pop()}-${i + 1}`), type: e.type, ...(e.props ? { props: structuredClone(e.props) } : {}) }));
+-    return effects.length
+-      ? [{ op: 'add' as const, path: `${pointer('compositions', compId, 'layers', id)}/effects/-`, value: stack }]
+-      : [{ op: 'add' as const, path: `${pointer('compositions', compId, 'layers', id)}/effects`, value: stack }];
+-  });
++  if (onLayer.length && !sel.length) { toast(t('panel.stackNeedsSelection')); return; }
++  const push = (at: string, had: readonly { id: string }[], list: NonNullable<PresetType['effects']>): Op[] => {
++    const taken: Record<string, 1> = Object.fromEntries(had.map((x) => [x.id, 1 as const]));
++    const stack = list.map((e, i) => {
++      const id = freshId(taken, `${e.type.split('.').pop()}-${i + 1}`);
++      taken[id] = 1;
++      return { id, type: e.type, ...(e.props ? { props: structuredClone(e.props) } : {}) };
++    });
++    if (!stack.length) return [];
++    return had.length ? stack.map((value) => ({ op: 'add', path: `${at}/effects/-`, value })) : [{ op: 'add', path: `${at}/effects`, value: stack }];
++  };
++  const ops = [...sel.flatMap((id) => push(pointer('compositions', compId, 'layers', id), c.layers[id].effects ?? [], onLayer)), ...push(pointer('compositions', compId), c.effects ?? [], onFrame)];
+   commit(t('panel.stackApplied', { name: tr(p.title ?? p.name) }), ops);
+diff --git a/apps/editor/src/ui/controls.tsx b/apps/editor/src/ui/controls.tsx
+index 3b6ba507..3ae825f3 100644
+--- a/apps/editor/src/ui/controls.tsx
++++ b/apps/editor/src/ui/controls.tsx
+@@ -55,4 +55,6 @@ export function filterMenu(items: MenuItem[], query: string): MenuItem[] {
+ export function openMenu(e: { clientX: number; clientY: number } | DOMRect, items: MenuItem[]) {
+-  const x = 'clientX' in e ? e.clientX : e.left;
+-  const y = 'clientY' in e ? e.clientY : e.bottom + 4;
++  // a button pressed with the keyboard gives no place of the pointer: the menu opens under the button
++  const from = 'currentTarget' in e && e.currentTarget instanceof Element && 'clientX' in e && !e.clientX && !e.clientY ? e.currentTarget.getBoundingClientRect() : e;
++  const x = 'clientX' in from ? from.clientX : from.left;
++  const y = 'clientY' in from ? from.clientY : from.bottom + 4;
+   menuState.value = { x, y, items };
+diff --git a/apps/editor/src/webexport.ts b/apps/editor/src/webexport.ts
+index 0c5df46f..c3580f47 100644
+--- a/apps/editor/src/webexport.ts
++++ b/apps/editor/src/webexport.ts
+@@ -129,3 +129,3 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
+   // plugin tools and checks stay where the editor put them (the sandbox); an export runs render-time code only
+-  const r = await Renderer.open(doc, opts.registry, base, canvas, { compId: opts.compId, pluginModule: sandboxed ? undefined : filterModule, sandboxModules: sandboxed, sandboxDeclarations: sandboxed ? declaredModule : undefined });
++  const r = await Renderer.open(doc, opts.registry, base, canvas, { compId: opts.compId, raster: 'gpu', pluginModule: sandboxed ? undefined : filterModule, sandboxModules: sandboxed, sandboxDeclarations: sandboxed ? declaredModule : undefined });
+   const sandboxHost = () => pluginHost(base);
+diff --git a/apps/editor/test/cuts.test.ts b/apps/editor/test/cuts.test.ts
+index b53632e9..220b4ae1 100644
+--- a/apps/editor/test/cuts.test.ts
++++ b/apps/editor/test/cuts.test.ts
+@@ -67,2 +67,29 @@ describe('silences', () => {
+ 
++  it('cut the sound linked to the picture with it, each piece linked to its own', async () => {
++    const doc = applyOps({ ...project(), assets: { talk: { type: 'video', src: 'assets/talk.mp4' } } } as TrammeDoc, [
++      { op: 'add', path: '/compositions/main/layers/talk', value: { type: 'video', in: 1, out: 11, link: 'k1', props: { video: 'talk', size: [1080, 1920], start: 2, muted: true } } },
++      // heard half a second before its picture (a J-cut), to the same end
++      { op: 'add', path: '/compositions/main/layers/voice', value: { type: 'audio', in: 0.5, out: 11, link: 'k1', props: { audio: 'talk', start: 1.5 } } },
++      { op: 'add', path: '/compositions/main/layers/music', value: { type: 'audio', in: 0, out: 20, props: { audio: 'talk' } } },
++      { op: 'replace', path: '/compositions/main/order', value: ['talk', 'voice', 'music'] },
++    ]).doc;
++    const words = [{ w: 'one', s: 2, e: 4 }, { w: 'two', s: 6, e: 8 }, { w: 'three', s: 9.5, e: 12 }];
++    const c = (await use(doc, { version: 1, duration: 12, words }, 'silences', { video: 'talk', min: 0.5, keep: 0 })).compositions.main;
++    const of = (type: string) => c.order.filter((id) => c.layers[id].type === type && id !== 'music').map((id) => c.layers[id]);
++    const pictures = of('video'), sounds = of('audio');
++    expect(pictures).toHaveLength(3);
++    expect(sounds).toHaveLength(3);
++    // the moment of the file heard at each moment of the film is the one shown
++    pictures.forEach((p, i) => {
++      const s = sounds[i], at = (l: typeof p) => Number(l.props!.start) - (l.in ?? 0);
++      expect(at(s)).toBeCloseTo(at(p), 3);
++      expect(s.out).toBeCloseTo(p.out!, 3);
++      expect(s.link).toBe(p.link);
++    });
++    expect(sounds.map((s) => s.in)).toEqual([0.5, pictures[1].in, pictures[2].in]);
++    expect(new Set(pictures.map((p) => p.link)).size).toBe(3);
++    // a sound that is not linked is left alone
++    expect(c.layers.music).toEqual(doc.compositions.main.layers.music);
++  });
++
+   it('refuse what it cannot cut', async () => {
+diff --git a/packages/core/src/evaluate.ts b/packages/core/src/evaluate.ts
+index 20b61a3d..96415bc7 100644
+--- a/packages/core/src/evaluate.ts
++++ b/packages/core/src/evaluate.ts
+@@ -15,3 +15,3 @@ import { compileExpr, type ExprScope } from './expr.ts';
+ import { fieldOf, modifierParams, seedOf, type ModifierContext, type ModifierType, type TimeField } from './modifiers.ts';
+-import { asExpr, asKeyframed, asLink, easeFn, modsOf, propKind, resolveTokens, sampleKeyframes, staticValue, tokenValue } from './props.ts';
++import { asExpr, asKeyframed, asLink, easeFn, modsOf, propKind, resolveDefault, resolveTokens, sampleKeyframes, staticValue, tokenValue } from './props.ts';
+ import { CAMERA_SCHEMA, MASK_SCHEMA, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type NodeType, type PathValue, type PropDef, type Registry } from './registry.ts';
+@@ -598,3 +598,3 @@ export class Evaluator {
+     const tokens = this.doc.tokens;
+-    if (prop === undefined) return def.default;
++    if (prop === undefined) return resolveDefault(def, tokens);
+     switch (propKind(prop)) {
+diff --git a/packages/core/src/props.ts b/packages/core/src/props.ts
+index 4ecd4bbb..d91df73b 100644
+--- a/packages/core/src/props.ts
++++ b/packages/core/src/props.ts
+@@ -58,2 +58,13 @@ export function resolveTokens(type: PropType, v: unknown, tokens: Tokens): unkno
+ 
++/** what a default's colour token stands for in a document that does not define it: a new project's own colours */
++const DEFAULT_COLORS: Tokens = {
++  background: { type: 'color', value: '#0E0F12' },
++  text: { type: 'color', value: '#F4F5F7' },
++  accent: { type: 'color', value: '#2EC4B6' },
++};
++
++/** a schema's default with its tokens resolved: the document's, else a new project's (a default never fails a frame) */
++export const resolveDefault = (def: { type: PropType; default: unknown }, tokens: Tokens): unknown =>
++  resolveTokens(def.type, def.default, typeof def.default === 'string' && def.default.startsWith('@') && !tokens[def.default.slice(1)] ? { ...DEFAULT_COLORS, ...tokens } : tokens);
++
+ // ── eases ────────────────────────────────────────────────────
+diff --git a/packages/core/src/registry.ts b/packages/core/src/registry.ts
+index c54d4ea7..5c4581db 100644
+--- a/packages/core/src/registry.ts
++++ b/packages/core/src/registry.ts
+@@ -447,2 +447,7 @@ export class Registry {
+   }
++  /** property types plugins write that the engine names otherwise: a whole number is a number of step 1, a list free JSON */
++  private static known(schema: PropSchema): PropSchema {
++    const alias = (d: PropDef): PropDef => ((d.type as string) === 'integer' ? { ...d, type: 'number', step: d.step ?? 1 } : (d.type as string) === 'array' ? { ...d, type: 'json' } : d);
++    return Object.values(schema).some((d) => alias(d) !== d) ? Object.fromEntries(Object.entries(schema).map(([k, d]) => [k, alias(d)])) : schema;
++  }
+   /** register what a plugin module exports (`nodes`, `effects`, `modifiers`, `tools`, `prompts`, `checks`, `kits`, `presets`); a plugin may replace its own earlier version */
+@@ -453,5 +458,9 @@ export class Registry {
+       if (!n || typeof n.type !== 'string' || !n.props || !n.render) throw new Error(`plugin ${from}: malformed node`);
+-      this.nodes.set(n.type, n);
++      const props = Registry.known(n.props);
++      this.nodes.set(n.type, props === n.props ? n : { ...n, props });
++    }
++    for (const e of mod.effects || []) {
++      const props = Registry.known(e.props);
++      this.effects.set(e.type, props === e.props ? e : { ...e, props });
+     }
+-    for (const e of mod.effects || []) this.effects.set(e.type, e);
+     for (const m of mod.modifiers || []) {
+diff --git a/packages/nodes/src/cloth.ts b/packages/nodes/src/cloth.ts
+index 12bd9afa..5bb0e383 100644
+--- a/packages/nodes/src/cloth.ts
++++ b/packages/nodes/src/cloth.ts
+@@ -40,3 +40,3 @@ export const cloth: NodeType<ClothProps> = {
+       const gust = p.wind * (0.75 + 0.25 * Math.sin((local / p.sway) * Math.PI * 2));
+-      const { cols, rows, pts, prev } = s;
++      const { cols, rows } = s, pts = s.pts.slice(), prev = s.prev.slice();
+       for (let i = cols; i < pts.length; i++) { // the pinned top row stays
+@@ -55,3 +55,3 @@ export const cloth: NodeType<ClothProps> = {
+       }
+-      return s;
++      return { pts, prev, cols, rows } satisfies ClothState;
+     },
+diff --git a/packages/nodes/src/flock.ts b/packages/nodes/src/flock.ts
+index 8831dcea..400daf9f 100644
+--- a/packages/nodes/src/flock.ts
++++ b/packages/nodes/src/flock.ts
+@@ -76,7 +76,3 @@ export const flock: NodeType<FlockProps> = {
+       }
+-      for (let i = 0; i < n; i++) {
+-        s.pos[i] = [s.pos[i][0] + out[i][0] * dt, s.pos[i][1] + out[i][1] * dt];
+-        s.vel[i] = out[i];
+-      }
+-      return s;
++      return { pos: s.pos.map(([x, y], i) => [x + out[i][0] * dt, y + out[i][1] * dt] as Vec2), vel: out } satisfies FlockState;
+     },
+diff --git a/packages/nodes/src/rope.ts b/packages/nodes/src/rope.ts
+index a3f754f7..c30cd9f6 100644
+--- a/packages/nodes/src/rope.ts
++++ b/packages/nodes/src/rope.ts
+@@ -43,3 +43,4 @@ export const rope: NodeType<RopeProps> = {
+     },
+-    step(s: RopeState, p, dt, host) {
++    step(from: RopeState, p, dt, host) {
++      const s: RopeState = { pts: from.pts.slice(), prev: from.prev.slice(), rest: from.rest };
+       const mine = host.layer?.(host.layerId)?.transform.position ?? [0, 0];
+diff --git a/packages/nodes/src/shader.ts b/packages/nodes/src/shader.ts
+index 4cb619ab..d4a44a3b 100644
+--- a/packages/nodes/src/shader.ts
++++ b/packages/nodes/src/shader.ts
+@@ -35,3 +35,3 @@ let shared: GL | null = null;
+ function context(): GL {
+-  if (shared) return shared;
++  if (shared && !shared.gl.isContextLost()) return shared;
+   const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(4, 4) : document.createElement('canvas');
+@@ -39,4 +39,6 @@ function context(): GL {
+   if (!gl) throw new Error('WebGL2 unavailable for shaders');
+-  shared = { canvas, gl, programs: new Map(), vao: gl.createVertexArray()! };
+-  return shared;
++  const made: GL = shared = { canvas, gl, programs: new Map(), vao: gl.createVertexArray()! };
++  // a context given back holds none of its programs: made again at the next use
++  (canvas as Partial<EventTarget>).addEventListener?.('webglcontextlost', () => { if (shared === made) shared = null; });
++  return made;
+ }
+diff --git a/packages/nodes/src/text.ts b/packages/nodes/src/text.ts
+index 3d325f15..2f7ac065 100644
+--- a/packages/nodes/src/text.ts
++++ b/packages/nodes/src/text.ts
+@@ -162,4 +162,5 @@ export const counter: NodeType<CounterProps> = {
+       const top = -p.size * p.ascent, h = p.size * p.lineHeight, pr = p.progress;
+-      for (let i = 0; i < p.to.length; i++) {
+-        const a = p.from[i] ?? '', b = p.to[i], cx = x + widths[i] / 2;
++      const from = [...p.from], to = [...p.to]; // characters, as cells measures them
++      for (let i = 0; i < to.length; i++) {
++        const a = from[i] ?? '', b = to[i], cx = x + widths[i] / 2;
+         x += widths[i];
+@@ -168,3 +169,3 @@ export const counter: NodeType<CounterProps> = {
+         const da = Number(a), db = Number(b), dir = p.direction === 'down' ? -1 : 1;
+-        const n = ((dir * (db - da) + 10) % 10) + 10 * p.turns * (i === p.to.length - 1 ? 1 : 0);
++        const n = ((dir * (db - da) + 10) % 10) + 10 * p.turns * (i === to.length - 1 ? 1 : 0);
+         const pos = n * pr, k = Math.floor(pos), f = pos - k, digit = (d: number) => String(((d % 10) + 10) % 10);
+diff --git a/packages/nodes/test/sims.test.ts b/packages/nodes/test/sims.test.ts
+index 73fe02c9..8807e2b4 100644
+--- a/packages/nodes/test/sims.test.ts
++++ b/packages/nodes/test/sims.test.ts
+@@ -26,2 +26,11 @@ describe('the simulated nodes', () => {
+ 
++  it('never change the state they are given (earlier states are kept as checkpoints)', () => {
++    const freeze = (x: unknown): unknown => { if (x && typeof x === 'object' && !Object.isFrozen(x)) { Object.freeze(x); Object.values(x).forEach(freeze); } return x; };
++    for (const node of [follow, rope, cloth, flock]) {
++      const sim = node.simulate!, p = defaults(node);
++      let s = freeze(sim.init(p as never, host(0)));
++      for (let f = 1; f <= 5; f++) s = freeze(sim.step(s, p as never, 1 / 30, host(f / 30)));
++    }
++  });
++
+   it('keep the rope tied to the origin and of its length, and the cloth pinned along its top', () => {
+@@ -37,4 +46,4 @@ describe('the simulated nodes', () => {
+     const cp = { ...defaults(cloth) };
+-    const c = cloth.simulate!.init(cp as never, host(0)) as { pts: number[][]; cols: number; rows: number };
+-    for (let f = 1; f <= 60; f++) cloth.simulate!.step(c, cp as never, 1 / 30, host(f / 30));
++    let c = cloth.simulate!.init(cp as never, host(0)) as { pts: number[][]; cols: number; rows: number };
++    for (let f = 1; f <= 60; f++) c = cloth.simulate!.step(c, cp as never, 1 / 30, host(f / 30)) as typeof c;
+     for (let i = 0; i < c.cols; i++) expect(c.pts[i][1]).toBe(-180); // the top row never moved
+diff --git a/packages/render/src/compositor.ts b/packages/render/src/compositor.ts
+index 631f5090..d6099d31 100644
+--- a/packages/render/src/compositor.ts
++++ b/packages/render/src/compositor.ts
+@@ -253,2 +253,4 @@ export class Compositor {
+   private onLost: (() => void) | null = null;
++  /** the context was lost: given back, it holds none of this compositor's programs and textures */
++  private dead = false;
+ 
+@@ -265,2 +267,3 @@ export class Compositor {
+     if (!gl) throw new Error('WebGL2 unavailable');
++    if (gl.isContextLost()) throw new Error('graphics context lost');
+     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('EXT_color_buffer_float unavailable');
+@@ -269,3 +272,3 @@ export class Compositor {
+     if (typeof (canvas as EventTarget).addEventListener === 'function') {
+-      const prevent = (e: Event) => { e.preventDefault(); };
++      const prevent = (e: Event) => { e.preventDefault(); this.dead = true; };
+       (canvas as EventTarget).addEventListener('webglcontextlost', prevent);
+@@ -282,3 +285,3 @@ export class Compositor {
+ 
+-  get lost(): boolean { return this.gl.isContextLost(); }
++  get lost(): boolean { return this.dead || this.gl.isContextLost(); }
+ 
+@@ -316,5 +319,6 @@ export class Compositor {
+   dispose() {
+-    this.onLost?.();
+-    this.onLost = null;
+     const gl = this.gl;
++    // lost a moment ago: its event is still to come, and only a listener that prevents it has the context given back
++    if (!gl.isContextLost()) this.onLost?.();
++    this.onLost = null;
+     this.release();
+diff --git a/packages/render/src/frame-shrink.ts b/packages/render/src/frame-shrink.ts
+index 804efe95..c0c218ee 100644
+--- a/packages/render/src/frame-shrink.ts
++++ b/packages/render/src/frame-shrink.ts
+@@ -72,2 +72,4 @@ function make(): Shrinker | null {
+   gl.uniform1i(gl.getUniformLocation(p, 'tex'), 0);
++  // a context given back holds none of this: made again at the next frame
++  canvas.addEventListener('webglcontextlost', () => { shrinker = undefined; });
+   return { canvas, gl, tex, u: { texel: gl.getUniformLocation(p, 'texel'), foot: gl.getUniformLocation(p, 'foot'), taps: gl.getUniformLocation(p, 'taps') } };
+diff --git a/packages/render/src/gpu.ts b/packages/render/src/gpu.ts
+index 35bd67af..7b4ec4c9 100644
+--- a/packages/render/src/gpu.ts
++++ b/packages/render/src/gpu.ts
+@@ -69,2 +69,7 @@ function glCanvas(): OffscreenCanvas | HTMLCanvasElement | null {
+ 
++/** a context given back after a loss holds none of its programs and textures: it is forgotten, the next use makes another */
++export function forgetWhenLost(canvas: OffscreenCanvas | HTMLCanvasElement, forget: () => void) {
++  (canvas as Partial<EventTarget>).addEventListener?.('webglcontextlost', forget);
++}
++
+ function context(): GL {
+@@ -74,4 +79,5 @@ function context(): GL {
+   if (!canvas || !gl) throw new Error('WebGL2 unavailable for GPU effects');
+-  shared = { canvas, gl, programs: new Map(), vao: gl.createVertexArray()!, textures: [] };
+-  return shared;
++  const made: GL = shared = { canvas, gl, programs: new Map(), vao: gl.createVertexArray()!, textures: [] };
++  forgetWhenLost(canvas, () => { if (shared === made) shared = null; });
++  return made;
+ }
+@@ -222,3 +228,5 @@ export function warpQuad(ctx: CanvasRenderingContext2D, source: CanvasImageSourc
+   const sc = (q: Quad) => q.map((p) => [p[0] * scale, p[1] * scale]) as Quad;
+-  const hom = homography(sc(from), sc(to));
++  // three corners on a line (a pin animated through a flat state): seen edge-on, nothing to draw
++  let hom: number[];
++  try { hom = homography(sc(from), sc(to)); } catch { return; }
+   // where the whole picture lands: only that box is drawn
+@@ -272,2 +280,3 @@ export function nodeContext(key: string): import('@tramme/core').NodeGL {
+   nodes.set(key, state);
++  forgetWhenLost(canvas, () => { if (nodes.get(key) === state) nodes.delete(key); });
+   return state;
+diff --git a/packages/render/src/renderer.ts b/packages/render/src/renderer.ts
+index 4cd71de2..e354634d 100644
+--- a/packages/render/src/renderer.ts
++++ b/packages/render/src/renderer.ts
+@@ -526,3 +526,3 @@ export class Renderer {
+       if (i === 0) {
+-        if (this.compositor.lost) this.resize();
++        if (!this.compositor || this.compositor.lost) this.resize();
+         this.compositor.begin(); this.pending = []; this.errors.clear(); this.assets.beginFrame();
+diff --git a/plugins/audiogram.js b/plugins/audiogram.js
+index 3007e493..75319abe 100644
+--- a/plugins/audiogram.js
++++ b/plugins/audiogram.js
+@@ -60,3 +60,3 @@ const wave = {
+     style: { type: 'enum', default: 'mirror', options: ['bars', 'mirror', 'line', 'ring'], label: 'Style', animatable: false },
+-    count: { type: 'integer', default: 48, min: 8, max: 96, label: 'Bars', animatable: false },
++    count: { type: 'number', default: 48, step: 1, min: 8, max: 96, label: 'Bars', animatable: false },
+     fill: { type: 'paint', default: '@accent', label: 'Wave' },
+@@ -78,3 +78,3 @@ const wave = {
+       const u = Math.min(w, h);
+-      const n = p.count ?? 48;
++      const n = Math.round(p.count ?? 48);
+       const bars = bands ? meterAt(bands, rate, soundTime(p, duration), n) : new Array(n).fill(0);
+@@ -235,3 +235,3 @@ const audiogram = {
+ 
+-export const meta = { id: 'tramme/audiogram', name: 'audiogram', version: '1.0.0', description: 'Audiograms: the wave of a sound moving with the voice, a cover, a name, the words said, a progress bar — a clip for the feeds', api: 1 };
++export const meta = { id: 'tramme/audiogram', name: 'audiogram', version: '1.0.1', description: 'Audiograms: the wave of a sound moving with the voice, a cover, a name, the words said, a progress bar — a clip for the feeds', api: 1 };
+ export const nodes = [wave];
+diff --git a/plugins/charts.js b/plugins/charts.js
+index 84a8cabc..e6e66e96 100644
+--- a/plugins/charts.js
++++ b/plugins/charts.js
+@@ -231,3 +231,3 @@ const donutNode = {
+       const arcs = donutArcs(data.map((d) => d.value));
+-      const r = Math.min(w, h) / 2 - u * 0.06, thickness = r * p.thickness;
++      const r = Math.max(0, Math.min(w, h) / 2 - u * 0.06), thickness = r * Math.max(0, Math.min(2, p.thickness));
+       const stagger = 0.18;
+@@ -485,3 +485,3 @@ const raceNode = {
+     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: '0: the first period; key it to run the race' },
+-    entries: { type: 'integer', default: 10, min: 3, max: 20, label: 'Entries', description: 'how many race at once (12 at most in 9:16)' },
++    entries: { type: 'number', default: 10, step: 1, min: 3, max: 20, label: 'Entries', description: 'how many race at once (12 at most in 9:16)' },
+     fill: { type: 'paint', default: '#2EC4B6', label: 'Bars' },
+@@ -503,3 +503,3 @@ const raceNode = {
+       const best = new Map(names.map((n) => [n, Math.max(0, ...table.map(({ values }) => Number(values?.[n]) || 0))]));
+-      const shown = names.sort((a, b) => (best.get(b) ?? 0) - (best.get(a) ?? 0)).slice(0, Math.max(3, p.entries ?? 10));
++      const shown = names.sort((a, b) => (best.get(b) ?? 0) - (best.get(a) ?? 0)).slice(0, Math.max(3, Math.round(p.entries ?? 10)));
+       const max = niceMax(Math.max(1, ...table.flatMap(({ values }) => Object.values(values ?? {}).map(Number))));
+@@ -855,3 +855,3 @@ const priceNode = {
+ 
+-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.2.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
++export const meta = { id: 'tramme/charts', name: 'charts', version: '1.2.1', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+ export const nodes = [barNode, lineNode, donutNode, raceNode, scatterNode, functionNode, candlesNode, priceNode];
+diff --git a/plugins/chat.js b/plugins/chat.js
+index e497b11a..efd0d75f 100644
+--- a/plugins/chat.js
++++ b/plugins/chat.js
+@@ -259,3 +259,3 @@ const chatNotice = {
+   props: {
+-    items: { type: 'array', default: [{ who: 'Zoé', text: 'tu as vu ?' }], label: 'Notifications', description: 'a list of { who, text }', items: { type: 'object' } },
++    items: { type: 'json', default: [{ who: 'Zoé', text: 'tu as vu ?' }], label: 'Notifications', description: 'a list of { who, text }' },
+     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: '1: all shown; key it to drop them in' },
+@@ -402,3 +402,3 @@ const chatReading = {
+ 
+-export const meta = { id: 'tramme/chat', name: 'chat', version: '1.0.0', description: 'Conversations for short videos: a script timed by reading, bubbles entering, typing indicators, the thread scrolling; notifications for the cold open', api: 1 };
++export const meta = { id: 'tramme/chat', name: 'chat', version: '1.0.1', description: 'Conversations for short videos: a script timed by reading, bubbles entering, typing indicators, the thread scrolling; notifications for the cold open', api: 1 };
+ export const nodes = [chatThread, chatNotice];
+diff --git a/plugins/codeview.js b/plugins/codeview.js
+index db10bc03..0f242e7c 100644
+--- a/plugins/codeview.js
++++ b/plugins/codeview.js
+@@ -298,3 +298,3 @@ const codeNode = {
+     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: '1: the whole code shown (or the change done); key it for the typing' },
+-    highlight: { type: 'array', default: [], items: { type: 'integer' }, label: 'Highlight', description: 'the lines (1-based) to lift; the others dim, the view scrolls to the first' },
++    highlight: { type: 'json', default: [], label: 'Highlight', description: 'the lines (1-based) to lift; the others dim, the view scrolls to the first' },
+     size: { type: 'number', default: 26, min: 8, step: 1, unit: 'px', label: 'Type size' },
+@@ -696,3 +696,3 @@ const codeLegibility = {
+ 
+-export const meta = { id: 'tramme/codeview', name: 'codeview', version: '1.0.0', description: 'Code and a terminal on screen: a lexer\'s colours, typing at a human rhythm, a change between two versions, a session that runs', api: 1 };
++export const meta = { id: 'tramme/codeview', name: 'codeview', version: '1.0.1', description: 'Code and a terminal on screen: a lexer\'s colours, typing at a human rhythm, a change between two versions, a session that runs', api: 1 };
+ export const nodes = [codeNode, terminalNode];
+diff --git a/plugins/handmade.js b/plugins/handmade.js
+index 1d9f4af4..5e6faa6c 100644
+--- a/plugins/handmade.js
++++ b/plugins/handmade.js
+@@ -146,5 +146,5 @@ const boil = {
+     amount: { type: 'number', default: 1.5, min: 0, max: 6, step: 0.1, unit: 'px', label: 'Amount' },
+-    every: { type: 'integer', default: 2, min: 1, max: 6, label: 'Every', description: 'the redraw holds for this many frames, then moves' },
++    every: { type: 'number', default: 2, step: 1, min: 1, max: 6, label: 'Every', description: 'the redraw holds for this many frames, then moves' },
+     fps: { type: 'number', default: 30, min: 1, label: 'Frame rate', description: 'the composition\'s, to hold the boil to whole frames' },
+-    seed: { type: 'integer', default: 0, min: 0, label: 'Seed' },
++    seed: { type: 'number', default: 0, step: 1, min: 0, label: 'Seed' },
+   },
+@@ -174,3 +174,3 @@ const twos = {
+   params: {
+-    n: { type: 'integer', default: 2, min: 1, max: 6, label: 'Hold' },
++    n: { type: 'number', default: 2, step: 1, min: 1, max: 6, label: 'Hold' },
+     jitter: { type: 'number', default: 0.6, min: 0, max: 8, step: 0.1, unit: 'px', label: 'Jitter' },
+@@ -223,3 +223,3 @@ const sketchShape = {
+     gap: { type: 'number', default: 8, min: 2, unit: 'px', label: 'Hachure gap' },
+-    seed: { type: 'integer', default: 1, min: 0, label: 'Seed', description: 'another seed, another hand' },
++    seed: { type: 'number', default: 1, step: 1, min: 0, label: 'Seed', description: 'another seed, another hand' },
+     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'the marks draw themselves on' },
+@@ -372,3 +372,3 @@ const annotate = {
+ 
+-export const meta = { id: 'tramme/handmade', name: 'handmade', version: '1.0.0', description: 'Made by hand: strokes that boil, motion on twos, rough sketches and annotations drawn around what matters', api: 1 };
++export const meta = { id: 'tramme/handmade', name: 'handmade', version: '1.0.1', description: 'Made by hand: strokes that boil, motion on twos, rough sketches and annotations drawn around what matters', api: 1 };
+ export const effects = [boil];
+diff --git a/plugins/kinetic.js b/plugins/kinetic.js
+index 7a1401e7..26a54214 100644
+--- a/plugins/kinetic.js
++++ b/plugins/kinetic.js
+@@ -19,3 +19,3 @@ export function charState(mode, q, i, t) {
+     case 'scatter': {
+-      const h1 = Math.abs(hash2(i * 7 + 1) - 0.5) * 2, h2 = Math.abs(hash2(i * 13 + 5) - 0.5) * 2;
++      const h1 = (hash2(i * 7 + 1) - 0.5) * 2, h2 = (hash2(i * 13 + 5) - 0.5) * 2;
+       const k = 1 - e;
+@@ -152,3 +152,3 @@ const node = {
+     font: { type: 'asset', assetType: 'font', default: null, nullable: true, label: 'Font', animatable: false },
+-    seed: { type: 'integer', default: 1, min: 0, label: 'Seed', animatable: false, description: 'scramble: another seed, other characters on the way' },
++    seed: { type: 'number', default: 1, step: 1, min: 0, label: 'Seed', animatable: false, description: 'scramble: another seed, other characters on the way' },
+     plate: { type: 'paint', default: '#15181D', label: 'Flaps', description: 'flap: the colour of the flaps' },
+@@ -230,3 +230,3 @@ const node = {
+ 
+-export const meta = { id: 'tramme/kinetic', name: 'kinetic', version: '1.1.0', description: 'Text that moves letter by letter: typewriter, wave, scatter, drop, mask, scramble, a split-flap board', api: 1 };
++export const meta = { id: 'tramme/kinetic', name: 'kinetic', version: '1.1.1', description: 'Text that moves letter by letter: typewriter, wave, scatter, drop, mask, scramble, a split-flap board', api: 1 };
+ export const nodes = [node];
+diff --git a/plugins/maps.js b/plugins/maps.js
+index 9c7b4f65..e81c0514 100644
+--- a/plugins/maps.js
++++ b/plugins/maps.js
+@@ -240,3 +240,3 @@ const mapView = {
+     zoom: { type: 'number', default: 1, min: 0.5, max: 64, step: 0.01, unit: 'x', label: 'Zoom', description: '1: the whole world fits the frame' },
+-    highlight: { type: 'array', default: [], items: { type: 'string' }, label: 'Highlight', animatable: false, description: 'the countries filled in the accent' },
++    highlight: { type: 'json', default: [], label: 'Highlight', animatable: false, description: 'the countries filled in the accent' },
+     pins: { type: 'json', default: [], label: 'Pins', animatable: false, description: '[{ name, lon, lat }]' },
+@@ -504,3 +504,3 @@ const mapLegibility = {
+ 
+-export const meta = { id: 'tramme/maps', name: 'maps', version: '1.0.0', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
++export const meta = { id: 'tramme/maps', name: 'maps', version: '1.0.1', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
+ export const nodes = [mapView];
+diff --git a/plugins/matter.js b/plugins/matter.js
+index 922cfa6e..b608715a 100644
+--- a/plugins/matter.js
++++ b/plugins/matter.js
+@@ -314,3 +314,3 @@ const morphNode = {
+     progress: { type: 'number', default: 0, min: 0, max: 1, step: 0.001, label: 'Progress', description: '0: the first shape; key it to travel' },
+-    points: { type: 'integer', default: 96, min: 8, max: 512, label: 'Points', animatable: false },
++    points: { type: 'number', default: 96, step: 1, min: 8, max: 512, label: 'Points', animatable: false },
+     fill: { type: 'paint', default: '@accent', label: 'Fill' },
+@@ -352,4 +352,4 @@ const liquidNode = {
+   props: {
+-    seed: { type: 'integer', default: 1, min: 0, label: 'Seed', description: 'another seed, another liquid' },
+-    blobs: { type: 'integer', default: 6, min: 2, max: 12, label: 'Blobs', animatable: false },
++    seed: { type: 'number', default: 1, step: 1, min: 0, label: 'Seed', description: 'another seed, another liquid' },
++    blobs: { type: 'number', default: 6, step: 1, min: 2, max: 12, label: 'Blobs', animatable: false },
+     mode: { type: 'enum', default: 'blobs', options: ['blobs', 'flood'], label: 'Mode', animatable: false, description: 'blobs: the shapes alone; flood: a front crossing the frame from the left' },
+@@ -367,3 +367,3 @@ const liquidNode = {
+       if (w <= 0 || h <= 0) return;
+-      const blobs = liquidField(p.seed ?? 1, host.t - (host.layerIn ?? 0), p.blobs ?? 6, p.speed ?? 1);
++      const blobs = liquidField(Math.round(p.seed ?? 1), host.t - (host.layerIn ?? 0), Math.round(p.blobs ?? 6), p.speed ?? 1);
+       const field = fieldOf(blobs, w / h);
+@@ -406,3 +406,3 @@ const paperNode = {
+     angle: { type: 'number', default: -6, min: -45, max: 45, unit: '°', label: 'Angle', animatable: false },
+-    seed: { type: 'integer', default: 1, min: 0, label: 'Seed' },
++    seed: { type: 'number', default: 1, step: 1, min: 0, label: 'Seed' },
+     rough: { type: 'number', default: 16, min: 2, unit: 'px', label: 'Roughness' },
+@@ -447,3 +447,3 @@ const paperNode = {
+ 
+-export const meta = { id: 'tramme/matter', name: 'matter', version: '1.0.0', description: 'Morphs, liquids and paper: one shape becoming another without twisting, seeded blobs, a torn sheet crossing the frame', api: 1 };
++export const meta = { id: 'tramme/matter', name: 'matter', version: '1.0.1', description: 'Morphs, liquids and paper: one shape becoming another without twisting, seeded blobs, a torn sheet crossing the frame', api: 1 };
+ export const nodes = [morphNode, liquidNode, paperNode];
+diff --git a/plugins/motion-loops.js b/plugins/motion-loops.js
+index 5ca0bb3e..17097cde 100644
+--- a/plugins/motion-loops.js
++++ b/plugins/motion-loops.js
+@@ -14,3 +14,3 @@ const loop = {
+     period: { type: 'number', default: 6, min: 0.1, max: 120, label: 'Period', unit: 's', animatable: false },
+-    count: { type: 'integer', default: 8, min: 2, max: 32, label: 'Count', animatable: false },
++    count: { type: 'number', default: 8, step: 1, min: 2, max: 32, label: 'Count', animatable: false },
+     background: { type: 'color', default: '#101923', label: 'Background' },
+@@ -84,3 +84,3 @@ const addLoop = {
+ 
+-export const meta = { id: 'tramme/motion-loops', name: 'motion-loops', version: '1.0.0', api: 1, description: 'Editable periodic motion: orbit, ribbons and travelling grids' };
++export const meta = { id: 'tramme/motion-loops', name: 'motion-loops', version: '1.0.1', api: 1, description: 'Editable periodic motion: orbit, ribbons and travelling grids' };
+ export const nodes = [loop];
+diff --git a/plugins/physics.js b/plugins/physics.js
+index e4234fdf..1719beab 100644
+--- a/plugins/physics.js
++++ b/plugins/physics.js
+@@ -120,3 +120,3 @@ const bounce = {
+       }
+-      return { parts, r: rngStateOf(String(seedOf(host.layerId))) };
++      return { parts };
+     },
+@@ -144,3 +144,3 @@ const bounce = {
+       }
+-      return { parts, r: state.r };
++      return { parts };
+     },
+@@ -534,3 +534,3 @@ function dropWorld(p, widths) {
+ 
+-export const meta = { id: 'tramme/physics', name: 'physics', version: '1.1.0', description: 'Confetti, bouncing balls, a rope, letters that drop and bodies that pile up: five simulated nodes', api: 1 };
++export const meta = { id: 'tramme/physics', name: 'physics', version: '1.1.1', description: 'Confetti, bouncing balls, a rope, letters that drop and bodies that pile up: five simulated nodes', api: 1 };
+ export const nodes = [confetti, bounce, rope, textDrop, bodiesNode];
+diff --git a/plugins/qr.js b/plugins/qr.js
+index b3234eb4..539c4328 100644
+--- a/plugins/qr.js
++++ b/plugins/qr.js
+@@ -368,3 +368,3 @@ const qrNode = {
+     size: { type: 'number', default: 520, min: 40, unit: 'px', label: 'Size', description: 'the whole code, its quiet zone included' },
+-    quiet: { type: 'integer', default: 4, min: 0, max: 10, label: 'Quiet zone', animatable: false, description: 'the light modules around the code: four or more for a phone to find it' },
++    quiet: { type: 'number', default: 4, step: 1, min: 0, max: 10, label: 'Quiet zone', animatable: false, description: 'the light modules around the code: four or more for a phone to find it' },
+     picture: { type: 'asset', assetType: 'image', default: null, nullable: true, label: 'Picture', animatable: false, description: 'a logo in the centre, on a plate of its own; the code goes to level H to stand it' },
+@@ -487,3 +487,3 @@ const qrScannable = {
+ 
+-export const meta = { id: 'tramme/qr', name: 'qr', version: '1.0.0', description: 'QR codes written in the pack\'s own code: versions 1 to 20, four levels, the mask by its penalty, square, rounded or dotted modules, a logo in the middle', api: 1 };
++export const meta = { id: 'tramme/qr', name: 'qr', version: '1.0.1', description: 'QR codes written in the pack\'s own code: versions 1 to 20, four levels, the mask by its penalty, square, rounded or dotted modules, a logo in the middle', api: 1 };
+ export const nodes = [qrNode];
+```
+<!-- PATCH-FIN -->
+
+## Annexe 2 · Adaptateur gl-transitions
+
+Essayé sur les 501 transitions du paquet `gl-transitions` 3.9.0 : **498 dessinées par le moteur de Tramme**, sans toucher à leur code, environ 13 ms par image en 1080p sur une carte ordinaire. Trois restent dehors : `DisplacementMap` et `LumaWipe` demandent une image à elles (G10 leur en donne une), `FlashFade` bute sur l'adaptateur. Licences : 499 MIT, une BSD-3, une BSD-2 ; l'auteur de chacune est dans le paquet, à garder dans les mentions.
+
+Chaque entrée du paquet a `name`, `glsl`, `author`, `license`, `description`, `tags`, `params` (type, défaut, bornes) et `textures`. Tout le GLSL pèse 1,65 Mo (502 ko compressé) : n'embarquer que la sélection de G2, le reste en pack téléchargé.
+
+```ts
+interface T { name: string; glsl: string; params?: Record<string, { type: string; default: any; min?: number; max?: number }> }
+const col = (v: number[]) => `rgba(${[0, 1, 2].map((i) => Math.round(Math.min(1, Math.max(0, v[i] ?? 0)) * 255)).join(',')},${v[3] ?? 1})`;
+
+/** one transition of the collection as an effect type: its code untouched but for its uniform declarations */
+function adapt(t: T) {
+  const props: Record<string, any> = { from: { type: 'layer', default: null, nullable: true, animatable: false }, duration: { type: 'number', default: 1 } };
+  let decl = 'float progress; float ratio;\n', set = '';
+  const code = t.glsl.replace(/^[ \t]*uniform\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+([^;]+);.*$/gm, (_m, type: string, names: string) => {
+    for (const n of names.split(',').map((x) => x.trim())) {
+      if (type === 'sampler2D') throw new Error('needs a picture of its own');
+      const def = t.params?.[n]?.default, u = `p_${n}`;
+      decl += `${type} ${n};\n`;
+      if (type === 'vec3' || type === 'vec4') { props[u] = { type: 'color', default: col(def) }; set += `${n} = u_${u}${type === 'vec3' ? '.rgb' : ''};\n`; }
+      else if (type === 'vec2' || type === 'ivec2') { props[u] = { type: 'vec2', default: def }; set += `${n} = ${type}(u_${u});\n`; }
+      else if (type === 'bool') { props[u] = { type: 'bool', default: !!def }; set += `${n} = u_${u} > 0.5;\n`; }
+      else { props[u] = { type: 'number', default: Number(def) }; set += `${n} = ${type}(u_${u});\n`; }
+    }
+    return '';
+  });
+  return { type: `glt.${t.name}`, title: t.name, category: 'Effects', stage: 'layer', props, gl: { code: `${decl}
+vec4 getFromColor(vec2 uv) { return texture(u_from, uv); }
+vec4 getToColor(vec2 uv) { return texture(uImage, uv); }
+${code}
+vec4 effect(vec2 uv) { progress = clamp(uLayerTime / max(u_duration, 0.001), 0.0, 1.0); ratio = uRes.x / uRes.y;
+${set}return transition(uv); }` } };
+}
+```
+
+À ajouter au moment de l'intégrer : un titre lisible dans les deux langues, `label` et bornes pour chaque réglage, `transition: true` (G1), la vignette (G3), et `fract`/`clamp` quand la transition lit hors de l'image.
+
+## Annexe 3 · Ce qui existe déjà
+
+À consulter **avant** de créer un calque, un effet ou un outil. Liste produite par `node scripts/audit/inventory.ts` (annexe 7) ; relance-la quand le code a bougé.
+
+**Calques** (27)
+
+- `shape.rect` size radius fill stroke strokeWidth trimStart trimEnd trimOffset
+- `shape.ellipse` size fill stroke strokeWidth trimStart trimEnd trimOffset
+- `shape.path` path fill stroke strokeWidth lineCap lineJoin trimStart trimEnd trimOffset
+- `image` image size fit focus zoom offset crop box
+- `model.3d` source height spin yaw pitch explode light env
+- `solid.3d` shape size radius material color roughness env envTop envBottom yaw pitch spin height
+- `sequence` frames hold sheet loop offset drawing size fit
+- `video` video start rate loop loopEnd size fit focus stabilize muted gain fadeIn fadeOut lowCut highCut eqLow eqMid eqMidFreq eqHigh compress reverb voice semitones clean
+- `webscene` folder frames fps size parameters
+- `text` text font size weight italic tracking color align lineHeight baseline
+- `captions` transcript start follow maxWords maxChars font size weight uppercase width lineHeight color activeColor highlight animation box boxPadding boxRadius stroke strokeWidth
+- `text.counter` from to progress turns direction font size weight italic tracking color align ascent lineHeight
+- `events.tag` events key show hold animation font size weight italic tracking color align uppercase fill padding radius gap
+- `events.receipt` events title subtitle column numbered totals interval typing font size weight italic tracking color align uppercase lineHeight paper rule highlight width padding
+- `callout` source track label detail side line brackets padding smooth font size weight italic tracking color uppercase fill stroke strokeWidth
+- `group`
+- `comp` comp start speed loop remap crop
+- `adjust`
+- `particles` rate life lifeVar duration preroll emitter emitterSize direction spread speed speedVar gravity drag spin size sizeEnd sizeVar shape color colorEnd opacity fadeIn fadeOut seed max
+- `shader` code size colorA colorB p1 p2 p3 p4 resolution
+- `follow` target frequency damping size color trail
+- `rope` target segments length gravity wind damping thickness color
+- `cloth` columns rows width height gravity wind sway stiffness color wireframe
+- `flock` count speed cohesion separation alignment margin size color seed
+- `code` module entry params
+- `audio` audio start loop loopEnd gain fadeIn fadeOut lowCut highCut eqLow eqMid eqMidFreq eqHigh compress reverb voice semitones clean keepPitch rate role weight visual cueShift
+- `time.shift` comp depth slices map scale smooth
+
+**Effets** (29)
+
+- `look.vignette` (finition) amount
+- `look.grain` (finition) amount seed
+- `look.bloom` (finition) amount threshold
+- `look.exposure` (finition) value
+- `look.chromatic` (finition) amount
+- `look.whip` (finition) amount angle
+- `look.grade` (finition) lift gain saturation temperature
+- `fx.blur` radius
+- `fx.shadow` color blur offset
+- `fx.glow` color radius strength
+- `fx.color` brightness contrast saturation hue
+- `fx.tint` color amount
+- `fx.matte` source mode
+- `fx.smooth` mask strength radius tolerance
+- `fx.displace` source amount
+- `fx.parallax` source plane range amount perspective zoom at pan
+- `fx.depthBlur` source amount focus
+- `fx.transition` from kind duration direction color map softness blur sound
+- `fx.key` color tolerance softness spill choke view
+- `fx.lut` lut strength
+- `fx.curves` master red green blue strength
+- `fx.wheels` lift liftLevel gamma gammaLevel gain gainLevel
+- `fx.grade` source temperature tint exposure contrast highlights shadows whites blacks texture clarity dehaze vibrance saturation shadowsColor shadowsLevel midtonesColor midtonesLevel highlightsColor highlightsLevel globalColor balance blending fade strength
+- `fx.hsl` redHue redSaturation redLuminance orangeHue orangeSaturation orangeLuminance yellowHue yellowSaturation yellowLuminance greenHue greenSaturation greenLuminance aquaHue aquaSaturation aquaLuminance blueHue blueSaturation blueLuminance purpleHue purpleSaturation purpleLuminance magentaHue magentaSaturation magentaLuminance
+- `fx.huecurves` hueHue hueSaturation hueLuminance luminanceSaturation saturationSaturation
+- `fx.secondary` color hueRange saturationRange luminanceRange softness refine invert view hue saturation exposure temperature tint
+- `fx.film` halation bloom radius threshold grain grainSize
+- `fx.vignette` amount midpoint roundness feather
+- `fx.pin` tl tr br bl
+
+**Modificateurs** (10)
+
+- `wiggle` freq amp octaves seed
+- `loop` mode start end
+- `spring` freq damping
+- `stagger` delay from
+- `noise` amp seed
+- `smooth` window
+- `react` source signal amount decay
+- `near` source radius amount axis mode freq damping
+- `timeField` mode amount from angle center source scale speed seed loop
+- `deform` mode amount freq speed detail seed
+
+**Outils** (118)
+
+- `captions` transcript at duration place
+- `title` text subtitle at duration place
+- `keyword` text at duration place
+- `lower-third` text subtitle at duration
+- `svg-paths` asset at scale width drawOn name
+- `kinetic-title` text style emphasis at duration place size spoken
+- `bar-chart` data title unit at duration
+- `stat` value label at duration place
+- `transition` at style duration
+- `quote` text author emphasis at duration place
+- `logo-reveal` logo name style at duration
+- `list` items title marker at duration
+- `timeline` data title at duration
+- `split-screen` assets layout gap at duration
+- `map-journey` stops names map at duration
+- `kit` kit background font
+- `typefaces` query text category count compare
+- `typeface-use` family role weights italic script
+- `pointer` path duration show at
+- `terrain` n rise radius pointer
+- `keys` keys sink radius label pointer
+- `riffle` cards lift lean radius pointer
+- `events` events totals name
+- `event-counter` events key place digits roll
+- `event-tags` events key show color hold animation place
+- `event-receipt` events title subtitle column totals at interval place
+- `beats` asset
+- `shots` asset sensitivity
+- `subjects` asset every
+- `palette` asset t tokens
+- `space` asset t
+- `still` at place
+- `track` video rectangle region object name from to every
+- `callout` track label detail side line video at duration
+- `stabilize` video strength lock
+- `proxy` video height
+- `define_component` name layers params
+- `instantiate` component position at params overrides count layout spacing rules rows time name
+- `detach` layer
+- `component-keep` component name
+- `component-use` name
+- `denoise` layer amount
+- `skin` layer strength from to
+- `upscale` asset
+- `interpolate` layer factor
+- `cutout` layer subject behind from to every
+- `depth` layer
+- `photo-2.5d` layer drift seconds
+- `model` asset at duration height
+- `remove-bg` image subject place images
+- `lipsync` sequence transcript mouths
+- `silences` video min keep
+- `takes` video script
+- `ripple_delete` clips
+- `insert_clip` asset track at from to
+- `overwrite_clip` asset track at from to
+- `ripple_trim` clip edge to
+- `roll` left right to
+- `slip` clip by
+- `slide` clip by
+- `detach_audio` clip track
+- `link` clips unlink
+- `sync_clips` clips
+- `add_adjustment` track at length
+- `match_look` clips
+- `publish` preset fix
+- `grade-scopes` at compId neutral
+- `grade-look` look layer amount
+- `fillers` video restore min max
+- `charter` video at tone plate ink accent under over backdrop
+- `moments` kinds
+- `check` frames
+- `motion` t span steps
+- `compare` target t compId
+- `critique` compId takes
+- `scene-takes` scene make keep
+- `references` query kind count
+- `reference-keep` title why tags
+- `cues` layers
+- `sfx` query sound at on layers gain align rate vary tune weight stop build
+- `sound-ban` sound undo
+- `sound-find` query kind count
+- `music-find` query count min max
+- `synth` name code duration seed at on layers gain align
+- `generate-sound` kind prompt name duration voice style provider at on layers gain align keep
+- `music-plan`
+- `voices` provider search language accent gender age
+- `duck` layers under depth attack release
+- `sound-keep` asset title kind tags
+- `credits`
+- `mix`
+- `sound-profile` assets
+- `meters` reset
+- `chain` action track kind preset effect index to bypass
+- `generate-image` prompt name ratio quality provider fit at duration background takes keep again change reference mask maskKeeps extend object upscale
+- `generate-video` prompt name ratio duration provider fit at background source again change
+- `shorts` asset format min max count plan
+- `sources` source pages text
+- `block-add` name layers
+- `block-use` block at
+- `brief` about sources tone rules
+- `write_scene` id take files
+- `edit_scene` id file find replace take
+- `check_scene` id
+- `film-plan` idea kinds loop reference scenes change directions example
+- `scene-done` scene note
+- `extract-moodboard` assets notes
+- `moodboard` directions sourceReferences chosen present
+- `read-reference` asset url
+- `style-frames` scene count over keep provider
+- `surface` kind colors amount speed at duration name
+- `stock` kind what query count use at duration background name
+- `pin` layer corners onto from to
+- `push-in` layer at hold back fill
+- `library-add` plugin name
+- `library-use` name
+- `market-find` query
+- `market-install` id why
+
+**Packs** (24)
+
+- **a11y** · contrôles : `a11y-text-size`, `a11y-contrast`, `a11y-flash`, `a11y-duration`
+- **audiogram** · calques : `audiogram.wave` · outils : `audiogram`
+- **charts** · calques : `chart.bar`, `chart.line`, `chart.donut`, `chart.race`, `chart.scatter`, `chart.function`, `chart.candles`, `chart.price` · outils : `chart` · contrôles : `chart-readability` · presets : `chart-bar`, `chart-donut`
+- **chat** · calques : `chat.thread`, `chat.notice` · outils : `chat` · contrôles : `chat-reading`
+- **codeview** · calques : `codeview.code`, `codeview.terminal` · outils : `code-screen` · contrôles : `code-legibility`
+- **diagram** · outils : `diagram` · contrôles : `diagram-legibility`
+- **emoji** · outils : `emoji`
+- **extrude** · outils : `extrude`, `extrude-text`
+- **handmade** · calques : `sketch.shape` · effets : `fx.boil` · modificateurs : `twos` · outils : `annotate`
+- **icons** · outils : `icon` · contrôles : `icon-stroke`
+- **interface** · calques : `ui.row`, `ui.plan`, `ui.cart`, `ui.ring`, `ui.bar`, `ui.badge`, `ui.toast`, `ui.toggle`, `ui.button`, `ui.table` · outils : `screen`
+- **kinetic** · calques : `text.kinetic` · presets : `kinetic-scatter`, `kinetic-typewriter`, `kinetic-scramble`, `kinetic-flap`
+- **localize** · outils : `localize`, `localize-apply`
+- **maps** · calques : `map.view` · outils : `map` · contrôles : `map-legibility`
+- **math** · calques : `math.formula` · outils : `formula` · contrôles : `formula-legibility`
+- **matter** · calques : `matter.morph`, `matter.liquid`, `matter.paper`
+- **motion-loops** · calques : `motion.loop` · outils : `motion-loop`
+- **physics** · calques : `phys.confetti`, `phys.bounce`, `phys.rope`, `phys.text-drop`, `phys.bodies` · presets : `phys-confetti`, `phys-bounce`, `phys-rope`, `phys-text-drop`
+- **print** · effets : `print.halftone`, `print.riso`, `print.grain`, `print.duotone` · presets : `risograph`, `newsprint`, `two-tone`
+- **qr** · calques : `qr.code` · contrôles : `qr-scannable`
+- **rhythm** · contrôles : `off-beat`, `even-shots`, `palette-drift`, `type-drift`
+- **screencast** · outils : `screencast` · contrôles : `screencast-motion`
+- **styk** · calques : `styk.figure` · outils : `styk-figure` · contrôles : `styk-figure` · presets : `styk-man`, `styk-walker`, `styk-simple`
+- **walkthrough** · calques : `ui.device`, `ui.cursor` · outils : `walkthrough`, `device-screen` · presets : `ui-phone`, `ui-browser`, `ui-cursor`
+
+**Autres** : 8 transitions dans la timeline (fondu, passage par une couleur, poussée, glissement, zoom, filé, carte de luminance, glitch) ; 7 modes de fusion ; courbes `linear`, `hold`, `smooth`, `in`, `out` et courbes nommées du projet ; 4 rampes de vitesse (`rampIn`, `rampOut`, `hero`, `bullet`) ; 8 rendus de couleur ; 5 kits de style ; 4 styles de titre cinétique ; 9 surfaces ; 13 sons synthétisés, 421 sons Kenney, 27 enregistrements ; effets de piste : égaliseur, compresseur, réverbération, coupe-bas, coupe-haut, distorsion, écho ; chaînes : voix claire, musique sous la voix, téléphone, grande salle ; voix : téléphone, radio, mégaphone, écho, robot ; 5 destinations d'export ; 24 contrôles ; 4 dossiers dans `examples/`.
+
+**Touches déjà prises** : `Ctrl+S`, `Ctrl+,`, `Ctrl+Z`, `Ctrl+Maj+Z`, `Ctrl+Y`, `Ctrl+D`, `Ctrl+A`, `Ctrl+B`, `Ctrl+C`, `Ctrl+V`, `Ctrl+Alt+V`, `Ctrl+Maj+L`, `I`, `O`, `Maj+Z`, `Espace`, flèches (`Maj` : une seconde), `Début`, `Fin`, `M`, `1` à `9`, `Suppr`, `Maj+Suppr`, `Échap`, `,`, `.`, `Q`, `W`, `L` ; dans le Studio, `N` et `P`. Voir `apps/editor/src/ui/shell.tsx` (`useShortcuts`) et `ui/timeline/shortcuts.ts` (`KEYMAP`).
+
+## Annexe 4 · Bibliothèques et licences
+
+Versions et licences lues dans le registre npm le 24 décembre 2026. Toute bibliothèque de plus de 1 Mo se charge à la demande (règle 0.8). Taille : paquet décompressé, pas ce qui est livré.
+
+| Besoin | Bibliothèque | Licence | Tâches |
+|---|---|---|---|
+| Transitions | `gl-transitions` 3.9.0 | MIT (deux en BSD) | G2 |
+| Formules d'effets | `pixi-filters` 6.1.5 | MIT | H |
+| Formes : opérations, morph, tracés | `polygon-clipping` 0.15, `flubber` 0.4, `paper` 0.17 | MIT | J4, J8 |
+| Texte en tracés, écritures complexes | `harfbuzzjs` 1.6, `opentype.js` 2.0, `fontkit` 3.1 | MIT | I4, I7 |
+| Graphiques | `d3-shape`, `d3-scale`, `d3-hierarchy`, `d3-geo` ; `d3-sankey` | ISC ; BSD-3 | P4, P7 |
+| Schémas | `@dagrejs/dagre` 3.1 ; `mermaid` 13 (lecture du texte) | MIT | P9 |
+| Code coloré | `shiki` 4.8 | MIT | P13 |
+| Mathématiques (référence de rendu) | `katex` 0.19 ; `mathjax` 4 | MIT ; Apache-2.0 | P10 |
+| Tableaux | `papaparse` 5.7, `read-excel-file` 9 | MIT | P1 |
+| Physique | `@dimforge/rapier2d-compat` 0.21 ; `matter-js`, `planck` | Apache-2.0 ; MIT | O9 |
+| 3D, si le moteur maison ne suffit pas | `three` 0.188 ; `postprocessing` 6 | MIT ; Zlib | O4 |
+| Particules (idées de presets) | `@tsparticles/engine` 4 | MIT | O8 |
+| Lottie | `@lottiefiles/dotlottie-web`, `lottie-web` | MIT | Q1 |
+| Photoshop, PDF | `ag-psd` 34 ; `pdf-lib` 1.17 ; `pdfjs-dist` 6 (déjà là) | MIT ; MIT ; Apache-2.0 | Q2, Q4 |
+| Rive | `@rive-app/canvas` 2 | MIT | Y3 |
+| Vitesse et hauteur du son | `signalsmith-stretch` 1.3 | MIT | M7 |
+| Images | `@jsquash/webp`, `utif`, `gifenc` | Apache-2.0 ; MIT ; MIT | D5, D9, N1 |
+| Couleur | `culori` 4 | MIT | J9, J14 |
+| Travail à plusieurs | `yjs` 13 | MIT | Y1 |
+| Outils de développement | `oxlint` ou `@biomejs/biome` ; `axe-core` ; `playwright-core` | MIT ; MPL-2.0 ; Apache-2.0 | X1, T, Z9 |
+
+**À écarter**
+
+| Bibliothèque | Raison |
+|---|---|
+| `gsap` | licence « sans frais » qui interdit les outils d'animation visuelle concurrents : <https://gsap.com/community/standard-license/> |
+| `remotion` | licence d'entreprise payante au-delà de trois personnes : <https://www.remotion.dev/docs/license/faq> |
+| `@ffmpeg/core` | GPL-2.0-or-later, 120 Mo. L'exécutable `ffmpeg` appelé par le bureau ou la ligne de commande n'est pas concerné |
+| `potrace` | GPL-2.0 |
+| `elkjs` | EPL-2.0 ou GPL-3.0 |
+| `soundtouchjs`, `libheif-js`, `opencascade.js` | LGPL : pas dans le dépôt ni dans le paquet de l'éditeur sans accord du propriétaire |
+| `xlsx` (npm) | version ancienne, plus tenue à jour sur npm |
+
+Autres adresses utiles : <https://github.com/pixijs/filters>, <https://www.npmjs.com/package/gl-transitions>, limites de Cloudflare : <https://developers.cloudflare.com/durable-objects/platform/limits>, <https://developers.cloudflare.com/containers/platform-details/limits>.
+
+## Annexe 5 · Mesures de départ
+
+Machine : ordinateur Windows avec carte graphique, Chrome, le 24 décembre 2026, version 0.39.1 sauf mention. **Les durées ne se comparent qu'entre elles** : une machine sans carte donnera d'autres chiffres.
+
+**Exporter `examples/anime`** (10,5 s, 252 images, 1080p, 24 images par seconde), dans le navigateur
+
+| | Durée | Par image | Interface bloquée |
+|---|---|---|---|
+| Aujourd'hui | 283,6 s | 1 125 ms | 276,9 s |
+| Avec `raster: 'gpu'` (A6) | 12,2 s | 48 ms | jamais |
+| Avec, en plus, le flou rapide (DEC-1) | 7,9 s | 31 ms | jamais |
+
+Écart d'image entre les deux premières lignes : PSNR moyen 48,3 dB, le plus bas 45,6, SSIM 0,991 : invisible à l'œil. Fichier : environ 26,5 Mb/s, 35 Mo.
+
+**Dessiner une image**, en ms
+
+| Film | Navigateur aujourd'hui | Ligne de commande et rendu en ligne | `gpu`, sous-images | `gpu`, flou rapide |
+|---|---|---|---|---|
+| `anime` | 1 051 | 270 | 52 | 23 |
+| `showreel` | 86 | 24 | 21 | 11 |
+| `launch-film` (1 033 calques) | 150 | 45 | 100 | 39 |
+
+**Un effet seul**, en 1080p, canvas 2D contre WebGL : lueur 137 contre 3,7 ms ; ombre 4,0 contre 0,38 ; flou 4,0 contre 0,33.
+
+**Autres durées** : premier export d'une session : 5,9 s perdues dans `isConfigSupported`, une seule fois (D2) ; chaque export suivant : 1 s pour démarrer l'encodeur ; un montage simple de 4 s à 4 coupes : 6,7 s, dont 6 s de cette attente. Ouverture des exemples : 1,8 à 3,2 s. Une modification se voit en moins de 50 ms. Transition gl-transitions : 13 ms par image.
+
+**Son** : une coupe au milieu d'une onde fait un saut de 0,221, contre 0,0069 d'un échantillon à l'autre dans le son lui-même (M1).
+
+**Import de fichiers dans le vrai éditeur**
+
+| Résultat | Formats |
+|---|---|
+| Bien lus | MP4 (H.264, H.264 10 bits, HEVC, AV1), MOV H.264 4:2:2, MP3, M4A, FLAC, OGG, AVIF, PNG de 12 000 × 9 000, `.cube`, `.ttf`, `.md` |
+| Lus **si on change leur extension** (N1) | `.mkv`, `.m4v`, `.opus`, `.aac` ; `.mts` aussi, mais l'image reste figée au départ |
+| Deviennent une image fixe (N2) | GIF et WebP animés |
+| Acceptés puis cassés (N1) | MOV ProRes : « asset not loaded » |
+| Refusés | `.avi`, `.aiff`, `.csv`, `.srt`, `.vtt`, `.tiff`, `.lottie`, `.psd`, `.ai`, `.fig`, `.heic`, `.exr`, `.xlsx` |
+
+**Exports vectoriels** : le Lottie garde rectangle, ellipse, tracé, image, séquence, texte, groupe, composition, son, code QR (effets : flou, ombre) ; le SVG garde rectangle, ellipse, tracé, texte, compteur, code, carte, code QR, bonhomme (effets : flou, ombre, lueur, couleur, teinte). Le reste est laissé de côté avec un message.
+
+**Interface** (largeurs 1600, 1280, 820, 360) : 7 commandes sans nom dans l'inspecteur de l'Atelier, 1 dans le Studio, 1 sur téléphone ; cibles tactiles de 24 à 26 px ; 501 messages d'erreur écrits en anglais dans le code, 40 traduits ; `Ctrl+molette` déplace le point visé de 200 à 359 px ; menu « Ajouter un calque » : 102 entrées, 21 cassées avant le lot A.
+
+**Essais au hasard** : 2 605 valeurs limites dessinées dans tout le catalogue : aucune image fausse après le lot A, sauf `shader` avec un code invalide, et `model.3d`, `webscene` sans leur fichier. `print.halftone` change d'aspect quand l'aperçu est à demi-taille (B20).
+
+**Taille du code** (lignes, `develop`) : éditeur 71 933, cœur 17 147, packs 9 505, site 6 238, bureau 6 123, ligne de commande 5 139, nœuds 4 938, rendu 4 639, API 3 583, worker 3 138, scripts 3 086, échanges 2 535, bancs d'essai 1 937, projet 1 715, assistant 1 652, compagnon 1 474.
+
+## Annexe 6 · Ce qui n'a pas été vérifié
+
+- **Rien n'a été essayé dans un conteneur Linux sans carte graphique** : les commandes de 0.1 et de 0.5 viennent de la lecture du dépôt et d'essais sous Windows. Corrige-les ici si l'une ne marche pas.
+- Hors du lot A, **aucune correction n'est écrite** : les défauts marqués `mesuré` ont été reproduits, ceux marqués `lu` seulement lus, et la façon de les corriger est une proposition.
+- A18 : la perte de la carte graphique a été **simulée** (`WEBGL_lose_context`), pas provoquée par une vraie mise en veille.
+- A19 : rejoué dans le vrai éditeur pour `silences` ; `fillers` et `takes` n'ont que le test unitaire, sans vraie transcription.
+- Firefox et Safari : code lu, jamais lancé.
+- Jamais ouverts : le site construit, Android, macOS, l'installeur Linux, un vrai tour d'assistant, le compagnon, la plus grande partie du Rust, `checks.ts` et `montage.ts` en détail, la qualité du mixage, du suivi, de la stabilisation et de l'étalonnage. C'est le lot Z.
+- `pnpm audit` et `cargo audit` n'ont pas été lancés (X2).
+- L'essai des transitions juge qu'elles **se dessinent**, pas qu'elles sont belles : G2 demande un tri à l'œil.
+
+## Annexe 7 · Les scripts d'audit
+
+Quatre fichiers à poser dans `scripts/audit/` (tâche E1). Ils passent `pnpm typecheck` et n'ajoutent aucune dépendance (`sharp` et `puppeteer-core` sont déjà à la racine).
+
+```sh
+awk '/^<!-- FICHIER /{f=$3; next} f!="" && /^```ts$/{d=f; sub(/\/[^\/]*$/, "", d); system("mkdir -p " d); printf "" > f; on=1; next} on && /^```$/{close(f); f=""; on=0; next} on{print > f}' PLAN-DE-TRAVAIL.md
+ls -l scripts/audit
+node scripts/audit/inventory.ts > /tmp/inventaire.md                       # tout ce qui existe
+node scripts/audit/catalogue.ts sheet --part 0/3 --out /tmp/planche        # le catalogue en images (aussi 1/3 et 2/3)
+node scripts/audit/catalogue.ts fuzz --part 0/6                            # valeurs limites
+node scripts/audit/catalogue.ts rules --part 0/5                           # même image seule, après d'autres, à demi-taille
+node scripts/audit/editor.ts --part 0/4 --out /tmp/outils                  # les outils du menu « / », éditeur lancé (0.5)
+```
+
+`catalogue.ts` écrit « nothing to see » pour ce qui a besoin d'un fichier ou part de réglages neutres : ce n'est pas une panne en soi (H1). `editor.ts --media <dossier>` essaie aussi les outils vidéo, avec un `clip.mp4` et un `music.wav` ; il ne supprime que les projets qu'il a créés.
+
+<!-- FICHIER scripts/audit/page.ts -->
+```ts
+// The page of the audit scripts: a Renderer opened with chosen options, its frames read back.
+import { builtinRegistry } from '@tramme/nodes';
+import { Renderer } from '@tramme/render';
+
+let r: Renderer | null = null;
+const bad = new Set<string>(), P = CanvasRenderingContext2D.prototype as any;
+// what a canvas ignores without a word: numbers that are not finite, colours that are not colours
+for (const n of ['fillRect', 'strokeRect', 'moveTo', 'lineTo', 'arc', 'arcTo', 'ellipse', 'rect', 'roundRect', 'bezierCurveTo', 'quadraticCurveTo', 'fillText', 'strokeText', 'translate', 'rotate', 'scale', 'transform', 'drawImage']) {
+  const f = P[n];
+  P[n] = function (...a: any[]) { if (a.some((x) => typeof x === 'number' && !Number.isFinite(x))) bad.add(`${n}(NaN or Infinity)`); return f.apply(this, a); };
+}
+for (const n of ['fillStyle', 'strokeStyle', 'font']) {
+  const d = Object.getOwnPropertyDescriptor(P, n)!;
+  Object.defineProperty(P, n, { configurable: true, get() { return d.get!.call(this); }, set(v) { if (v == null || (typeof v === 'string' && /^@|NaN|undefined|null/.test(v))) bad.add(`${n} = ${String(v).slice(0, 40)}`); d.set!.call(this, v); } });
+}
+(window as any).AUDIT = {
+  async open(doc: any, opts: any = {}) {
+    r?.dispose(); r = null; bad.clear();
+    const c = document.createElement('canvas'); document.body.replaceChildren(c);
+    r = await Renderer.open(doc, builtinRegistry(), new URL('/project/film.tramme.json', location.href).href, c, { compId: doc.root, isolate: true, ...opts });
+  },
+  async still(t: number, opts: any = {}) {
+    await r!.renderComplete(t, opts);
+    const said = [...(r!.errors ?? [])].map((e: any) => String(e[1] ?? e)), ignored = [...bad]; bad.clear();
+    return { url: document.querySelector('canvas')!.toDataURL('image/png'), errors: [...said, ...ignored] };
+  },
+};
+```
+
+<!-- FICHIER scripts/audit/catalogue.ts -->
+```ts
+// The whole catalogue drawn: every layer, effect and preset of the editor and its packs.
+//   node scripts/audit/catalogue.ts sheet   a contact sheet, one tile each, with what is empty or in error
+//   node scripts/audit/catalogue.ts fuzz    every setting at its ends, every option, hard texts
+//   node scripts/audit/catalogue.ts rules   the same frame drawn after others, at half size, on the processor
+// Options: --only fx.   --part 0/4 (parts can run side by side)   --out folder
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import sharp from 'sharp';
+import { builtinRegistry } from '../../packages/nodes/src/index.ts';
+import { launch } from '../../packages/cli/src/browser.ts';
+import { Server } from '../../packages/cli/src/server.ts';
+import { EDITOR_PRESETS } from '../../apps/editor/src/presets.ts';
+
+const mode = process.argv[2] ?? 'sheet', flag = (k: string) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? undefined : process.argv[i + 1]; };
+const only = flag('only'), [part, parts] = (flag('part') ?? '0/1').split('/').map(Number), out = path.resolve(flag('out') ?? path.join(os.tmpdir(), 'tramme-audit'));
+fs.mkdirSync(out, { recursive: true });
+
+// ── the units ────────────────────────────────────────────────
+type Unit = { kind: 'node' | 'effect' | 'preset'; name: string; def: any; pack?: string };
+const reg: any = builtinRegistry(), units: Unit[] = [];
+const take = (m: any, pack?: string) => {
+  for (const def of m.nodes ?? []) units.push({ kind: 'node', name: def.type, def, pack });
+  for (const def of m.effects ?? []) units.push({ kind: 'effect', name: def.type, def, pack });
+  for (const def of m.presets ?? []) units.push({ kind: 'preset', name: def.name, def, pack });
+};
+take({ nodes: reg.listNodes(), effects: reg.listEffects(), presets: EDITOR_PRESETS });
+for (const f of fs.readdirSync('plugins').filter((x) => x.endsWith('.js'))) take(await import(pathToFileURL(path.resolve('plugins', f)).href), f);
+const finishing = new Set(units.filter((u) => u.kind === 'effect' && u.def.stage === 'finish').map((u) => u.name));
+
+// ── one unit in a document: a new project's colours, its accent under effects ──
+const W = 960, H = 540, BG = '#0E0F12';
+const colour = (value: string) => ({ type: 'color', value });
+const under = {
+  photo: { type: 'shape.rect', transform: { position: [W / 2, H / 2] }, props: { size: [W, H], fill: { type: 'linear', from: [-W / 2, -H / 2], to: [W / 2, H / 2], stops: [[0, '#1B3A5C'], [0.5, '#C98B5A'], [1, '#2A6E4F']] } } },
+  disc: { type: 'shape.ellipse', transform: { position: [300, 260] }, props: { size: [260, 260], fill: '#E5402A' } },
+  word: { type: 'text', transform: { position: [600, 320] }, props: { text: 'Tramme', size: 120, color: '#FFFFFF', align: 'center' } },
+};
+export function docOf(u: Unit, props: Record<string, unknown> = {}) {
+  const layer: any = u.kind === 'node' ? { type: u.name, ...(u.def.container ? { children: [] } : {}), props } : u.def.layer && structuredClone(u.def.layer);
+  if (layer) layer.transform = { position: [W / 2, H / 2], ...layer.transform };
+  const list = (u.kind === 'effect' ? [{ type: u.name, props }] : u.def.effects ?? []).map((e: any, i: number) => ({ id: `e${i}`, ...e }));
+  const finish = list.filter((e: any) => finishing.has(e.type)), own = list.filter((e: any) => !finishing.has(e.type));
+  const layers = layer ? { a: layer } : { ...under, g: { type: 'group', children: Object.keys(under), ...(own.length ? { effects: own } : {}) } };
+  return {
+    schema: 'tramme/1', meta: { title: u.name }, tokens: { background: colour(BG), text: colour('#F4F5F7'), accent: colour('#2EC4B6') }, root: 'main',
+    assets: u.pack ? { pack: { type: 'module', src: `plugins/${u.pack}` } } : {}, ...(u.pack ? { plugins: ['pack'] } : {}),
+    compositions: { main: { name: 'main', width: W, height: H, fps: 30, duration: 4, background: BG, ...(finish.length ? { effects: finish } : {}), layers, order: [layer ? 'a' : 'g'] } },
+  };
+}
+
+// ── the page ─────────────────────────────────────────────────
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tramme-audit-'));
+const server = new Server({ dir, mounts: [['/project/plugins/', path.resolve('plugins')], ['/project/', dir]] });
+await server.bundle('audit', path.resolve('scripts/audit/page.ts'));
+server.use((_q, res, url) => { if (url.pathname !== '/audit') return false; res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><body><script type="module" src="/__tramme/audit/page.js"></script>'); return true; });
+await server.start();
+const { browser, page } = await launch();
+await page.goto(`http://127.0.0.1:${server.port}/audit`);
+await page.waitForFunction('window.AUDIT');
+const call = (name: string, ...a: unknown[]): Promise<any> => Promise.race([page.evaluate((n, a) => (window as any).AUDIT[n](...a), name, a), new Promise((_, no) => setTimeout(() => no(new Error('no answer in 20 s')), 20_000))]);
+const said = (e: unknown) => (e as Error).message.split('\n').slice(0, 2).join(' ').replace(/https?:\S+/g, '').slice(0, 200);
+const pixels = async (url: string, w = W, h = H) => sharp(Buffer.from(url.split(',')[1], 'base64')).removeAlpha().resize(w, h, { fit: 'fill' }).raw().toBuffer();
+const gap = (a: Buffer, b: Buffer) => { let sum = 0, big = 0, worst = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); sum += d; if (d > 40) big++; if (d > worst) worst = d; } return { mean: sum / a.length, big: (100 * big) / a.length, worst }; };
+
+const mine = units.filter((u) => !only || u.name.includes(only)).filter((_, i) => i % parts === part);
+let failed = 0;
+// what cannot draw on its own: a file to give, a code to write
+const NEEDS = new Set(['model.3d', 'webscene', 'shader']);
+const report = (u: Unit, what: string) => { failed++; console.log(`${u.kind} ${u.name}${u.pack ? ` (${u.pack})` : ''}: ${what}`); };
+
+if (mode === 'sheet') {
+  // a tile each, at 1.6 s; empty: under 0.02 % of the picture differs from the background (or from the picture without the effect)
+  const plain = async (d: any) => { await call('open', d, { raster: 'gpu' }); return call('still', 1.6); };
+  const void0 = await pixels((await plain(docOf({ kind: 'preset', name: '-', def: { layer: { type: 'group', children: [] } } }))).url), bare = await pixels((await plain(docOf({ kind: 'preset', name: '-', def: {} }))).url);
+  const tiles: any[] = [], cols = 6, tw = 320, th = 180;
+  for (const [k, u] of mine.entries()) {
+    let note = '', tile: Buffer | null = null;
+    try {
+      const r = await plain(docOf(u)), px = await pixels(r.url), g = gap(px, u.kind === 'node' || u.def.layer ? void0 : bare);
+      tile = await sharp(px, { raw: { width: W, height: H, channels: 3 } }).resize(tw, th).png().toBuffer();
+      note = r.errors.length ? r.errors.join(' / ') : g.worst < 12 ? 'nothing to see' : '';
+    } catch (e) { note = said(e); }
+    if (note) report(u, note);
+    const left = (k % cols) * (tw + 4), top = Math.floor(k / cols) * (th + 24);
+    if (tile) tiles.push({ input: tile, left, top });
+    tiles.push({ input: Buffer.from(`<svg width="${tw}" height="20"><text x="4" y="14" font-size="12" fill="${note ? '#ff7a6b' : '#fff'}" font-family="sans-serif">${`${u.name} ${note}`.replace(/[<&]/g, ' ').slice(0, 52)}</text></svg>`), left, top: top + th });
+  }
+  const file = path.join(out, `catalogue-${part}.jpg`);
+  await sharp({ create: { width: cols * (tw + 4), height: Math.max(1, Math.ceil(mine.length / cols)) * (th + 24), channels: 3, background: '#333' } }).composite(tiles).jpeg({ quality: 86 }).toFile(file);
+  console.log(`${mine.length} drawn, ${file}`);
+}
+
+if (mode === 'fuzz') {
+  const LONG = 'Le renard brun saute par-dessus le chien paresseux et recommence pour voir si le texte tient '.repeat(3);
+  const values = (d: any): [string, unknown][] => {
+    const v: [string, unknown][] = d.nullable ? [['null', null]] : [];
+    if (d.type === 'number') { const a = Math.abs(d.default) || 30, lo = d.min ?? -3 * a, hi = d.max ?? 6 * a; v.push(['min', lo], ['max', hi], ['zero', Math.max(lo, 0)]); if (d.animatable !== false) v.push(['animated', { $k: [{ t: 0, v: lo }, { t: 3, v: hi }] }]); }
+    else if (d.type === 'vec2') v.push(['0,0', [0, 0]], ['big', [3000, 2000]], ['negative', [-50, -30]]);
+    else if (d.type === 'string' || d.type === 'text') v.push(['empty', ''], ['long', LONG], ['lines', 'un\ndeux\n\nquatre'], ['hard', '👩‍👩‍👧 مرحبا नमस्ते e\u0301'], ['marks', '<a href="x">&amp; "q" \\ {} $1 %']);
+    else if (d.type === 'enum') for (const o of d.options ?? []) v.push([String(o), o]);
+    else if (d.type === 'bool') v.push(['true', true], ['false', false]);
+    else if (d.type === 'color' || d.type === 'paint') v.push(['clear', 'rgba(0,0,0,0)'], ['token', '@accent']);
+    else if (d.type === 'json') v.push(['empty', Array.isArray(d.default) ? [] : {}]);
+    return v;
+  };
+  let cases = 0;
+  for (const u of mine.filter((x) => x.kind !== 'preset' && !NEEDS.has(x.name))) {
+    const list: [string, Record<string, unknown>][] = [['default', {}]], found = new Map<string, string[]>();
+    for (const [k, d] of Object.entries<any>(u.def.props)) for (const [n, v] of values(d)) list.push([`${k}=${n}`, { [k]: v }]);
+    for (const [n, props] of list) {
+      cases++;
+      let msgs: string[] = [];
+      try { await call('open', docOf(u, props), { raster: 'gpu' }); for (const t of [0, 0.7, 1.9]) msgs.push(...(await call('still', t)).errors); } catch (e) { msgs = [said(e)]; }
+      for (const m of new Set(msgs)) found.set(m, [...(found.get(m) ?? []), n]);
+    }
+    for (const [m, n] of found) report(u, `${m}  <= ${n.slice(0, 6).join(', ')}${n.length > 6 ? ` … (${n.length})` : ''}`);
+  }
+  console.log(`${cases} cases`);
+}
+
+if (mode === 'rules') {
+  const at = 1.6;
+  for (const u of mine.filter((x) => !NEEDS.has(x.name))) {
+    try {
+      const d = docOf(u), shot = async (opts: any, w = W, h = H) => { await call('open', d, opts); return pixels((await call('still', at)).url, w, h); };
+      const first = await shot({ raster: 'gpu' });
+      for (const t of [3.1, 0.2, 2.4]) await call('still', t);
+      const again = gap(first, await pixels((await call('still', at)).url)), cpu = gap(first, await shot({ raster: 'cpu' }));
+      const small = await sharp(first, { raw: { width: W, height: H, channels: 3 } }).resize(W / 2, H / 2).raw().toBuffer(), half = gap(small, await shot({ raster: 'gpu', scale: 0.5 }, W / 2, H / 2));
+      if (again.worst > 2) report(u, `not the same picture after others: mean ${again.mean.toFixed(2)}, worst ${again.worst}`);
+      if (cpu.mean > 1.2 || cpu.big > 0.8) report(u, `the processor and the graphics card differ: mean ${cpu.mean.toFixed(2)}, ${cpu.big.toFixed(1)} % of large gaps`);
+      if (half.mean > 2.2 || half.big > 1.2) report(u, `another look at half size: mean ${half.mean.toFixed(2)}, ${half.big.toFixed(1)} % of large gaps`);
+    } catch (e) { report(u, said(e)); }
+  }
+}
+
+await browser.close();
+server.close();
+fs.rmSync(dir, { recursive: true, force: true });
+console.log(`${mode}: ${mine.length} of ${units.length}, ${failed} to look at`);
+process.exit(failed ? 1 : 0);
+```
+
+<!-- FICHIER scripts/audit/editor.ts -->
+```ts
+// The tools of the "/" menu run in the real editor, each in a new project, with a picture of what they made.
+//   node scripts/audit/editor.ts [--url http://127.0.0.1:8790] [--only title] [--part 0/3] [--media folder] [--out folder]
+// The editor must be running (docs of the plan, 0.5). --media: a folder with clip.mp4 and music.wav; without it the tools that need them are left out.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import sharp from 'sharp';
+import { launch } from '../../packages/cli/src/browser.ts';
+
+const flag = (k: string) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? undefined : process.argv[i + 1]; };
+const url = flag('url') ?? 'http://127.0.0.1:8790', only = flag('only'), media = flag('media'), [part, parts] = (flag('part') ?? '0/1').split('/').map(Number);
+const out = path.resolve(flag('out') ?? path.join(os.tmpdir(), 'tramme-audit')), sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+fs.mkdirSync(out, { recursive: true });
+
+// [tool, its input (an expression: `ids` the layers, `c` the composition), when to look (s), what the project holds]
+type Job = [tool: string, input: string, at?: number, holds?: 'layers' | 'film'];
+const JOBS: Job[] = [
+  ['title', `{ text: 'Une nouvelle façon de travailler ensemble' }`], ['keyword', `{ text: 'gratuit' }`, 0.7], ['lower-third', `{ text: 'Camille Dupont-Lajoie', subtitle: 'Directrice de la création' }`],
+  ['kinetic-title', `{ text: 'Le café du matin change tout', style: 'pop' }`], ['quote', `{ text: 'On ne voit bien qu’avec le cœur', author: 'Saint-Exupéry' }`], ['list', `{ items: 'Rapide\\nSimple et lisible\\nGratuit pour toujours', title: 'Pourquoi' }`],
+  ['bar-chart', `{ data: 'Janvier: 12,5; Février: 30; Mars: 22', title: 'Ventes' }`], ['stat', `{ value: '1 200 €', label: 'par mois' }`], ['timeline', `{ data: '2019: Naissance; 2022: Croissance; 2026: International' }`],
+  ['split-screen', `{ assets: ['photo', 'photo'] }`, 2, 'layers'], ['map-journey', `{ stops: '0.2,0.6; 0.5,0.3; 0.8,0.5', names: 'Paris; Rome; Le Caire' }`], ['logo-reveal', `{ logo: 'photo', name: 'Tramme', style: 'iris' }`, 2, 'layers'],
+  ...['wipe', 'circle', 'bars', 'flash'].map((style): Job => ['transition', `{ at: 2, style: '${style}' }`, 2, 'layers']),
+  ...['grain', 'paper', 'halftone', 'gradient', 'glow', 'ribbons', 'grid', 'bokeh', 'caustics'].map((kind): Job => ['surface', `{ kind: '${kind}' }`, 2, 'layers']),
+  ['terrain', '{}'], ['keys', `{ label: 'TRAMME' }`], ['riffle', '{}'], ['pointer', '{ show: true }'], ['push-in', '{ layer: ids[0], at: 0.5 }', 1.8, 'layers'],
+  ['pin', '{ layer: ids[0], corners: [[300,120],[1000,60],[1050,640],[260,560]] }', 2, 'layers'], ['kit', `{ kit: 'neon' }`, 2, 'layers'], ['grade-look', `{ look: 'look-teal-orange', layer: 'pic' }`, 2, 'layers'],
+  ['define_component', `{ name: 'Carte', layers: ids.slice(0, 2) }`, 2, 'layers'], ['events', `{ events: '1 Essence cash -18; 2.5 Repas cash -7.5', totals: 'Cash: 50' }`], ['check', '{}', 2, 'layers'],
+  ['insert_clip', `{ asset: 'photo', at: 2 }`, 3, 'layers'], ['typeface-use', `{ family: 'Playfair Display', role: 'display' }`, 2, 'layers'],
+  ['silences', `{ video: 'clip' }`, 2, 'film'], ['stabilize', '{}', 2, 'film'], ['beats', `{ asset: 'music' }`, 2, 'film'], ['add_adjustment', '{ at: 1, length: 2 }', 2, 'film'],
+];
+const jobs = JOBS.filter((j) => (!only || j[0].includes(only)) && (j[3] !== 'film' || media)).filter((_, i) => i % parts === part);
+
+const files: [id: string, name: string, type: string, mime: string, body: Buffer][] = [['photo', 'photo.jpg', 'image', 'image/jpeg', await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#B4552D' } }).composite([{ input: Buffer.from('<svg width="1200" height="800"><circle cx="420" cy="380" r="260" fill="#F2B54D"/><rect x="700" y="200" width="380" height="460" fill="#1B3A5C"/></svg>') }]).jpeg().toBuffer()]];
+if (media) files.push(['clip', 'clip.mp4', 'video', 'video/mp4', fs.readFileSync(path.join(media, 'clip.mp4'))], ['music', 'music.wav', 'audio', 'audio/wav', fs.readFileSync(path.join(media, 'music.wav'))]);
+
+const { browser, page } = await launch({ quiet: true });
+await page.setViewport({ width: 1600, height: 1000, deviceScaleFactor: 1 });
+// the guided tours stay closed: they open over the picture (KEY in apps/editor/src/tours/engine.ts)
+await page.evaluateOnNewDocument(() => { try { localStorage.setItem('tramme.tours', JSON.stringify({ seen: {}, auto: false })); } catch { /* not a page of the editor */ } });
+const thrown: string[] = [];
+page.on('pageerror', (e) => thrown.push(String((e as Error).message).slice(0, 160)));
+/** a tool run as the menu does: its proposal is accepted */
+const run = (tool: string, input: string) => page.evaluate(async (tool, input) => {
+  const e = (window as any).__tramme, c = structuredClone(e.S.doc.value.compositions[e.S.compId.value]), said: string[] = [];
+  let last: any;
+  const all = (async () => { for await (const x of e.runTool(tool, new Function('c', 'ids', `return (${input})`)(c, [...c.order]))) { if (x.type === 'proposal') last = x; said.push(`${x.type}: ${String(x.message ?? x.text ?? x.summary ?? '').replace(/\s+/g, ' ').slice(0, 160)}`); } })();
+  try { await Promise.race([all, new Promise((_, no) => setTimeout(() => no(new Error('no end after 25 s')), 25_000))]); if (last) e.commit(last.label, last.ops); e.S.proposal.value = null; } catch (x) { said.push(`FAILED ${(x as Error).message}`); }
+  return said;
+}, tool, input);
+
+const tiles: any[] = [], cols = 4, tw = 440, th = 248;
+let failed = 0;
+for (const [k, [tool, input, at = 2, holds]] of jobs.entries()) {
+  thrown.length = 0;
+  const post = await fetch(`${url}/api/projects`, { method: 'POST', headers: { 'content-type': 'application/json', origin: url }, body: JSON.stringify({ name: tool, width: 1280, height: 720, fps: 30, duration: 8 }) });
+  const { id } = await post.json() as { id: string };
+  if (holds) for (const [, name, , mime, body] of files) await fetch(`${url}/api/projects/${id}/files/assets/${name}`, { method: 'PUT', headers: { 'content-type': mime, origin: url }, body: new Uint8Array(body) });
+  // a busy development server may let a first request wait: asked again once
+  const open = async () => { await page.goto(`${url}/p/${id}`, { waitUntil: 'domcontentloaded', timeout: 20_000 }); await page.waitForFunction(() => (window as any).__tramme?.S.doc.value && document.querySelector('canvas'), { timeout: 20_000 }); };
+  try { await open(); } catch { await open(); }
+  await sleep(500);
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('Escape'); await sleep(50); }
+  if (holds) await page.evaluate((list) => {
+    const e = (window as any).__tramme, at = `/compositions/${e.S.compId.value}`, layer = (id: string, value: any) => [{ op: 'add', path: `${at}/layers/${id}`, value }, { op: 'add', path: `${at}/order/-`, value: id }];
+    e.commit('assets', list.map(([id, name, type]) => ({ op: 'add', path: `/assets/${id}`, value: { type, src: `assets/${name}`, name } })));
+    e.commit('layers', [...layer('pic', { type: 'image', transform: { position: [640, 360] }, props: { image: 'photo', size: [900, 600] } }), ...layer('word', { type: 'text', transform: { position: [640, 380] }, props: { text: 'Bonjour', size: 90, align: 'center' } })]);
+  }, files.map(([id, name, type]) => [id, name, type]));
+  if (holds === 'film') await run('insert_clip', `{ asset: 'clip', at: 0 }`);
+  const said = await run(tool, input);
+  await page.evaluate((t) => { const e = (window as any).__tramme; e.select([]); e.setTime(t); }, at);
+  await sleep(700);
+  const error = await page.evaluate(() => { const S = (window as any).__tramme.S; return [S.renderError.value, ...S.toasts.value.filter((x: any) => x.kind === 'error').map((x: any) => x.text)].filter(Boolean).join(' / '); });
+  const bad = [...said.filter((x) => /^(FAILED|error)/.test(x)), error, ...thrown].filter(Boolean);
+  if (bad.length) { failed++; console.log(`${tool} ${input}\n   ${bad.join('\n   ')}`); }
+  const clip = await page.evaluate(() => { const b = [...document.querySelectorAll('canvas')].map((x) => x.getBoundingClientRect()).sort((p, q) => q.width * q.height - p.width * p.height)[0]; return { x: Math.max(0, b.x), y: Math.max(0, b.y), width: b.width, height: b.height }; });
+  const left = (k % cols) * (tw + 4), top = Math.floor(k / cols) * (th + 24);
+  tiles.push({ input: await sharp(await page.screenshot({ clip, type: 'png' })).resize(tw, th, { fit: 'fill' }).png().toBuffer(), left, top }, { input: Buffer.from(`<svg width="${tw}" height="20"><text x="4" y="14" font-size="12" fill="${bad.length ? '#ff7a6b' : '#fff'}" font-family="sans-serif">${`${tool} ${input}`.replace(/[<&]/g, ' ').slice(0, 70)}</text></svg>`), left, top: top + th });
+  await fetch(`${url}/api/projects/${id}`, { method: 'DELETE', headers: { origin: url } }).catch(() => {});
+}
+const file = path.join(out, `tools-${part}.jpg`);
+if (tiles.length) await sharp({ create: { width: cols * (tw + 4), height: Math.ceil(jobs.length / cols) * (th + 24), channels: 3, background: '#333' } }).composite(tiles).jpeg({ quality: 86 }).toFile(file);
+console.log(`${jobs.length} tools, ${failed} to look at, ${file}`);
+await browser.close();
+process.exit(failed ? 1 : 0);
+```
+
+<!-- FICHIER scripts/audit/inventory.ts -->
+```ts
+// Everything a project can use, as Markdown: layer types, effects, modifiers, checks, tools, and what each pack adds.
+//   node scripts/audit/inventory.ts > inventory.md
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import type { PluginModule, PropSchema } from '../../packages/core/src/index.ts';
+import { editorRegistry } from '../../apps/editor/src/vocabulary.ts';
+
+const r = editorRegistry() as any, root = path.resolve(import.meta.dirname, '../..');
+const props = (p?: PropSchema) => (p ? Object.keys(p).join(' ') : '');
+const list = (v: unknown): any[] => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : []);
+const section = (title: string, rows: string[]) => { if (rows.length) console.log(`\n**${title}** (${rows.length})\n\n${rows.join('\n')}`); };
+const inputs = (t: any) => Object.keys(t.input?.properties ?? {}).join(' ');
+
+section('Layers', r.listNodes().map((n: any) => `- \`${n.type}\` ${props(n.props)}`));
+section('Effects', r.listEffects().map((e: any) => `- \`${e.type}\`${e.stage === 'finish' ? ' (finish)' : ''} ${props(e.props)}`));
+section('Modifiers', r.listModifiers().map((m: any) => `- \`${m.type}\` ${props(m.params)}`));
+section('Tools', r.listTools().map((x: any) => x.tool ?? x).map((t: any) => `- \`${t.name}\` ${inputs(t)}`));
+const packs: string[] = [];
+for (const f of fs.readdirSync(path.join(root, 'plugins')).filter((x) => x.endsWith('.js')).sort()) {
+  const m = await import(pathToFileURL(path.join(root, 'plugins', f)).href) as PluginModule & { default?: PluginModule };
+  const p = (m.default ?? m) as any, part = (name: string, rows: string[]) => (rows.length ? `${name} : ${rows.join(', ')}` : '');
+  packs.push(`- **${f.replace('.js', '')}** · ${[
+    part('layers', list(p.nodes).map((n) => `\`${n.type}\``)), part('effects', list(p.effects).map((e) => `\`${e.type}\``)), part('modifiers', list(p.modifiers).map((x) => `\`${x.type}\``)),
+    part('tools', list(p.tools).map((t) => `\`${t.name}\``)), part('checks', list(p.checks).map((c) => `\`${c.name}\``)), part('presets', list(p.presets).map((x) => `\`${x.name}\``)),
+  ].filter(Boolean).join(' · ')}`);
+}
+section('Packs', packs);
+```
+
+---
+
+# Suivi
+
+## Questions au propriétaire
+
+La session écrit ici ce qu'elle ne peut pas trancher : la question, les choix possibles, ce qu'elle a fait en attendant. Les décisions déjà connues sont dans 0.7.
+
+*(vide)*
+
+## Cases bloquées
+
+Une ligne par case : son numéro, la raison, ce qu'il faudrait pour la débloquer.
+
+*(vide)*
+
+## Journal
+
+Une ligne par séance ou par lot : date, cases finies, chiffres mesurés, ce qui surprend. La première entrée est l'état de départ demandé en 0.1.
+
+*(vide)*
