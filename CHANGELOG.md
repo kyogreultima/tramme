@@ -55,6 +55,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Particles are no longer cut when the layer has an effect such as a glow.
 - Particles no longer jump or vanish when their rate is animated, bursts work, and each particle keeps the speed, size and colour it was born with.
 - Blur, drop shadow and glow now render in browsers whose canvas has no filters (such as Safari), on the graphics card, with the same look.
+- A mask with both expansion and feather now has a smooth edge, without a bright ridge or shelf.
 
 ## [0.39.1] - 2026-12-07
 

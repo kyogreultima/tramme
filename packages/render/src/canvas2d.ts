@@ -192,14 +192,14 @@ function applyMasks(off: CanvasRenderingContext2D, masks: EvaluatedLayer['masks'
     one.setTransform(at);
     one.fillStyle = one.strokeStyle = '#ffffff';
     one.lineJoin = 'round';
-    if (feather > 0) one.filter = `blur(${(feather * k) / 2}px)`;
     one.fill(outline);
-    // grown: its edge stroked on; shrunk: its edge stroked off
+    // grown: its edge stroked on; shrunk: its edge stroked off (sharp: the feather blurs the result once)
     if (grow !== 0) {
       one.lineWidth = Math.abs(grow) * 2;
       one.globalCompositeOperation = grow > 0 ? 'source-over' : 'destination-out';
       one.stroke(outline);
     }
+    if (feather > 0) { one.setTransform(1, 0, 0, 1, 0, 0); one.globalCompositeOperation = 'source-over'; blurPicture(one, (feather * k) / 2, env); }
     // inverted: what lies outside it
     if (p.invert === true) {
       one.setTransform(1, 0, 0, 1, 0, 0);

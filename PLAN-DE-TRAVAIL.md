@@ -439,10 +439,11 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **À faire** : une propriété `isolate` sur les groupes (« Fondre d'un bloc »), éteinte par défaut (décision DEC-4), activée d'office pour les groupes que créent les recettes, l'outil de regroupement et les presets d'apparition.
   - **Fait** : propriété `isolate` des groupes (« Fondre d'un bloc »), éteinte par défaut comme le recommande DEC-4 (à confirmer), activée d'office pour les groupes des recettes, du kit de construction de l'assistant, du détachement d'un composant (qui garde ainsi l'aspect de la composition) et de la décomposition d'une composition ; aucun outil de regroupement ni preset d'apparition ne crée de groupe aujourd'hui. Test : deux carrés superposés dans un groupe à 50 % dans `render-fade.test.ts` ; « dessine une instance et sa copie détachée de la même façon » reste vert.
 
-- [ ] **B17 · Masque : contour progressif et extension mal combinés** `bug` `lu` `S`
+- [x] **B17 · Masque : contour progressif et extension mal combinés** `bug` `lu` `S`
   - **Où** : `canvas2d.ts:147` (`applyMasks`) : le remplissage flouté puis le contour flouté se superposent, ce qui laisse une bosse claire le long du bord.
   - **À faire** : dessiner la forme étendue ou réduite sans flou, puis flouter le résultat une seule fois.
   - **Fini quand** : le profil d'un bord avec `expansion: 20, feather: 20` monte sans bosse.
+  - **Fait** : `applyMasks` dessine la forme étendue ou réduite nette, puis la floute une seule fois (`blurPicture` : filtre du canvas, ou GLSL sans filtre). Test : `packages/cli/test/render-mask-edge.test.ts` (extension 20 et −15, contour progressif 20 : le bord monte sans bosse ni palier, processeur et carte graphique).
 
 - [ ] **B18 · Un calque en échec fait échouer toute l'image** `bug` `lu` `M`
   - **Constat** : hors du mode `isolate`, une erreur dans `evaluate`, `bounds` ou un effet arrête l'image entière et l'export.
