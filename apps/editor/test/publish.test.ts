@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyOps, type Composition, type TrammeDoc } from '@tramme/core';
-import { fixOps, presetIssues, PUBLISH_PRESETS, type PublishPreset } from '../src/publish.ts';
+import { exportTargetOf, fixOps, presetIssues, PUBLISH_PRESETS, reframeOps, type PublishPreset } from '../src/publish.ts';
 
 const comp = (over: Partial<Composition> = {}): Composition => ({ name: 'Film', width: 1920, height: 1080, fps: 30, duration: 30, background: null, layers: {}, order: [], ...over });
 const preset = (id: string) => PUBLISH_PRESETS.find((p) => p.id === id) as PublishPreset;
@@ -26,20 +26,36 @@ describe('what stands between a film and a preset', () => {
     expect(c.duration).toBe(60);
   });
 
-  it('reports an aspect mismatch, the vertical version by the assistant as the fix for a landscape film', () => {
+  it('reports an aspect mismatch, a version of the place\'s proportions as the fix', () => {
     const issues = presetIssues(comp({ sound: { loudness: -14 } }), preset('short'));
-    expect(issues.find((i) => i.code === 'aspect')).toEqual({ code: 'aspect', fix: 'vertical', params: { from: '16:9', to: '9:16' } });
+    expect(issues.find((i) => i.code === 'aspect')).toEqual({ code: 'aspect', fix: 'reframe', params: { from: '16:9', to: '9:16' } });
+    expect(exportTargetOf(comp(), preset('short'))).toBeNull();
   });
 
-  it('an aspect mismatch of another kind is fixed by the size of the preset', () => {
-    const issue = presetIssues(comp({ width: 1080, height: 1920, sound: { loudness: -14 } }), preset('landscape')).find((i) => i.code === 'aspect');
-    expect(issue?.fix).toBe('size');
-    const c = applyOps(doc(comp({ width: 1080, height: 1920 })), fixOps(comp({ width: 1080, height: 1920 }), 'main', preset('landscape'), 'size')).doc.compositions.main;
-    expect([c.width, c.height]).toEqual([1920, 1080]);
+  it('leaves the size and the rate to the export: a 720p film at 24 fps is rendered at 1080p and 30 fps, the composition unchanged (plan D1)', () => {
+    const c = comp({ width: 1280, height: 720, fps: 24, sound: { loudness: -14 } });
+    expect(presetIssues(c, preset('landscape'))).toEqual([]);
+    expect(exportTargetOf(c, preset('landscape'))).toEqual({ scale: 1.5, fps: 30, width: 1920, height: 1080 });
+    expect(exportTargetOf(comp(), preset('master'))).toEqual({ scale: 2, fps: 30, width: 3840, height: 2160 });
+    expect(exportTargetOf(comp(), preset('gif'))).toEqual({ scale: 1 / 3, fps: 15, width: 640, height: 360 });
   });
 
-  it('reports a size that is not the preset\'s with the same proportions, and a frame rate', () => {
-    expect(presetIssues(comp({ width: 1280, height: 720, fps: 24, sound: { loudness: -14 } }), preset('landscape')).map((i) => [i.code, i.fix])).toEqual([['size', 'size'], ['fps', 'fps']]);
+  it('makes a version of other proportions as a new composition holding the film, which stays as it was', () => {
+    const before = doc(comp({ width: 1080, height: 1920, background: '#223344' }));
+    for (const mode of ['fill', 'blur', 'plate', 'gradient'] as const) {
+      const r = reframeOps(before, 'main', { width: 1920, height: 1080 }, mode, 'Film');
+      const after = applyOps(before, r.ops).doc;
+      expect(after.compositions.main).toEqual(before.compositions.main);
+      const v = after.compositions[r.compId];
+      expect([v.width, v.height, v.duration, v.fps]).toEqual([1920, 1080, 30, 30]);
+      expect(v.layers.film).toMatchObject({ type: 'comp', props: { comp: 'main' }, transform: { position: [960, 540] } });
+      const k = (v.layers.film.transform!.scale as number[])[0];
+      expect(k).toBeCloseTo(mode === 'fill' ? 1920 / 1080 : 1080 / 1920, 3);
+      expect(!!v.layers.ground).toBe(mode === 'blur' || mode === 'gradient');
+      if (mode === 'gradient') expect(v.layers.ground).toMatchObject({ type: 'shape.rect', props: { size: [1920, 1080], fill: { type: 'linear' } } });
+      if (mode === 'blur') expect(v.layers.ground.props).toMatchObject({ comp: 'main', muted: true });
+      expect(v.background).toBe(mode === 'plate' ? '#223344' : '#000000');
+    }
   });
 
   it('reports a loudness other than the preset\'s, the target set as the fix', () => {
@@ -50,8 +66,8 @@ describe('what stands between a film and a preset', () => {
   });
 
   it('all the fixes at once make a film that meets the preset', () => {
-    let c = comp({ duration: 90 });
-    for (const issue of presetIssues(c, preset('square'))) if (issue.fix && issue.fix !== 'vertical') c = applyOps(doc(c), fixOps(c, 'main', preset('square'), issue.fix)).doc.compositions.main;
+    let c = comp({ width: 1080, height: 1080, duration: 90 });
+    for (const issue of presetIssues(c, preset('square'))) if ((issue.fix === 'trim' || issue.fix === 'loudness')) c = applyOps(doc(c), fixOps(c, 'main', preset('square'), issue.fix)).doc.compositions.main;
     expect(presetIssues(c, preset('square'))).toEqual([]);
   });
 });

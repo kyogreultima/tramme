@@ -400,6 +400,10 @@
 .publish-issues { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--text-2); }
 .publish-issues li { display: flex; align-items: center; gap: 8px; }
 .publish-issues li span { flex: 1; min-width: 0; }
+/* the ways to make a version of other proportions, side by side, under their line when short of room (plan D1) */
+.publish-issues li:has(.publish-reframe) { flex-wrap: wrap; }
+.publish-issues li:has(.publish-reframe) > span:first-child { flex-basis: 100%; }
+.publish-issues .publish-reframe { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 100%; }
 .publish-ok { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--ok); }
 .publish-chapters { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); }
 .publish-chapters .faint { flex: 1; }
@@ -500,6 +504,10 @@
    word in the tooltip, rather than the last one cut off by the panel (plan C18) */
 .prop .pvalue .seg { display: flex; min-width: 0; max-width: 100%; }
 .prop .pvalue .seg button { flex: 1 1 auto; min-width: 0; padding: 0 8px; }
+/* a new composition size: carry the content or not (plan D1) */
+.prop.resize-ask { align-items: start; }
+.prop.resize-ask .faint { font-size: var(--fs-xs); grid-column: 2 / 4; }
+.prop .pvalue.resize-choices { grid-column: 2 / 4; flex-wrap: wrap; height: auto; }
 .prop .pvalue .seg .seg-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .prop .plabel { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); cursor: ew-resize; }
 .prop .plabel.static { cursor: default; }

@@ -10,7 +10,7 @@ import { NothingChosen, instanceTime, nestedTime, type Instance, type NestedTimi
  * it is a component (its parameters, its overrides); $instances, the
  * instances of a distribution, each with its place
  */
-interface CompProps extends NestedTiming { comp: string | null; crop: boolean; $instance?: Instance; $instances?: ({ instance: Instance } & Placement)[] }
+interface CompProps extends NestedTiming { comp: string | null; crop: boolean; muted?: boolean; $instance?: Instance; $instances?: ({ instance: Instance } & Placement)[] }
 
 /** where each instance's frame lies (one centred frame without a distribution) */
 const frames = (p: CompProps): Placement[] => p.$instances ?? [{ at: [0, 0], rotation: 0 }];
@@ -28,6 +28,8 @@ export const comp: NodeType<CompProps> = {
     loop: { type: 'bool', default: false, label: 'Loop' },
     remap: { type: 'number', default: null, nullable: true, step: 0.01, unit: 's', label: 'Time override', description: 'overrides start and speed (often an expression)' },
     crop: { type: 'bool', default: true, label: 'Crop to frame' },
+    // a copy of a film shown a second time (the blurred ground of a reframed version, plan D1) plays no sound
+    muted: { type: 'bool', default: false, label: 'Muted', description: 'its sounds are not heard', animatable: false },
   },
   path(p, host) {
     const s = p.comp ? host.compositionSize?.(p.comp) : null;

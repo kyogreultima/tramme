@@ -3,7 +3,7 @@
 // shown by colour and switched from its menu.
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Evaluator, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue } from '@tramme/core';
+import { Evaluator, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue } from '@tramme/core';
 import { comp, commit, draft, cancelDraft, S, viewDoc, select, toast, uiTime } from '../state.ts';
 import { assetData, previewReady } from '../preview.ts';
 import { readyRenderer } from '../render-message.ts';
@@ -1007,6 +1007,22 @@ function CompInspector({ ctx }: { ctx: Ctx }) {
   const cp = pointer('compositions', ctx.compId);
   const reg = S.registry.value;
   const setComp = (k: string, v: unknown, label: string) => commit(label, [{ op: 'replace', path: `${cp}/${k}`, value: v }]);
+  // a new size: the content carried along or left where it was, the person's choice (plan D1)
+  const [resize, setResize] = useState<{ width: number; height: number; compId: string } | null>(null);
+  const pending = resize?.compId === ctx.compId ? resize : null;
+  const askSize = (width: number, height: number) => {
+    if (width === c.width && height === c.height) { setResize(null); return; }
+    if (!c.order.length) { commit(t('inspector.size'), [{ op: 'replace', path: `${cp}/width`, value: width }, { op: 'replace', path: `${cp}/height`, value: height }]); return; }
+    setResize({ width, height, compId: ctx.compId });
+  };
+  const fitContent = () => {
+    if (!pending) return;
+    const r = fitContentOps(S.doc.peek(), ctx.compId, pending.width, pending.height);
+    if (r.ops.length) commit(t('inspector.fitContent'), r.ops);
+    if (r.left.length) toast(t('inspector.fitContentLeft', { n: r.left.length }), 'info', 5000);
+    setResize(null);
+  };
+  const frameOnly = () => { if (pending) commit(t('inspector.frameOnly'), [{ op: 'replace', path: `${cp}/width`, value: pending.width }, { op: 'replace', path: `${cp}/height`, value: pending.height }]); setResize(null); };
   return (
     <>
       <div class="insp-head">
@@ -1018,9 +1034,16 @@ function CompInspector({ ctx }: { ctx: Ctx }) {
       </div>
       <Section id="comp" title={t('common.composition')}>
         <div class="prop"><span /><span class="plabel static" title={t('inspector.size')}>{t('inspector.size')}</span><div class="pvalue">
-          <NumberField axis={t('inspector.w')} value={c.width} step={8} min={8} onCommit={(v) => setComp('width', Math.max(8, Math.round(v / 8) * 8), t('inspector.width'))} />
-          <NumberField axis={t('inspector.h')} value={c.height} step={2} min={2} onCommit={(v) => setComp('height', Math.max(2, Math.round(v / 2) * 2), t('inspector.height'))} />
+          <NumberField axis={t('inspector.w')} value={pending?.width ?? c.width} step={8} min={8} onCommit={(v) => askSize(Math.max(8, Math.round(v / 8) * 8), pending?.height ?? c.height)} />
+          <NumberField axis={t('inspector.h')} value={pending?.height ?? c.height} step={2} min={2} onCommit={(v) => askSize(pending?.width ?? c.width, Math.max(2, Math.round(v / 2) * 2))} />
         </div><span /></div>
+        {pending && (
+          <div class="prop resize-ask"><span /><span class="faint">{t('inspector.resizeAsk', { size: `${pending.width}×${pending.height}` })}</span><div class="pvalue resize-choices">
+            <button class="btn sm primary" title={t('inspector.fitContentHint')} onClick={fitContent}>{t('inspector.fitContent')}</button>
+            <button class="btn sm" title={t('inspector.frameOnlyHint')} onClick={frameOnly}>{t('inspector.frameOnly')}</button>
+            <button class="btn ghost sm" onClick={() => setResize(null)}>{t('common.cancel')}</button>
+          </div><span /></div>
+        )}
         <div class="prop"><span /><span class="plabel static" title={t('common.frameRate')}>{t('common.frameRate')}</span><div class="pvalue"><Select value={String(c.fps)} options={['24', '25', '30', '50', '60'].map((f) => [f, t('common.nFps', { n: f })])} onChange={(v) => setComp('fps', Number(v), t('common.frameRate'))} /></div><span /></div>
         <div class="prop"><span /><span class="plabel static" title={t('common.duration')}>{t('common.duration')}</span><div class="pvalue"><NumberField value={c.duration} step={1 / c.fps} min={1 / c.fps} unit="s" onCommit={(v) => setComp('duration', +v.toFixed(4), t('common.duration'))} /></div><span /></div>
         <PropRow ctx={ctx} label={t('inspector.background')} def={{ type: 'color', default: null, nullable: true }} path={`${cp}/background`} address="$comp.background" />

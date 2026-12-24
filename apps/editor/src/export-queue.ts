@@ -23,6 +23,9 @@ export interface QueuedExport extends ExportJob {
   depth: 8 | 10;
   range?: [number, number];
   t: number;
+  /** rendered at this scale and rate, the document unchanged (a place's size, plan D1) */
+  scale?: number;
+  fps?: number;
 }
 
 export interface Exported { blob: Blob; name: string; seconds: number; warnings: string[] }
@@ -33,7 +36,7 @@ export const queueVersion = signal(0);
 export const exportQueue = new ExportQueue<Exported>(async (job, signal, progress) => {
   const j = job as QueuedExport, t0 = performance.now();
   const { exportInBrowser } = await import('./webexport.ts');
-  const r = await exportInBrowser(j.doc, j.base, j.format, { compId: j.compId, registry: j.registry, samples: j.samples, depth: j.depth, range: j.range, t: j.t, projectId: j.projectId, signal, onProgress: progress });
+  const r = await exportInBrowser(j.doc, j.base, j.format, { compId: j.compId, registry: j.registry, samples: j.samples, depth: j.depth, range: j.range, t: j.t, projectId: j.projectId, scale: j.scale, fps: j.fps, signal, onProgress: progress });
   const stem = safeName(j.project);
   return { blob: r.blob, name: j.format === 'svg' ? `${stem}_${j.t.toFixed(2)}.svg` : `${stem}.${r.ext}`, seconds: (performance.now() - t0) / 1000, warnings: r.warnings };
 });

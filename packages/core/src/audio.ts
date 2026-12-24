@@ -185,7 +185,7 @@ export function audioClips(doc: TrammeDoc, compId: string, seen: ReadonlySet<str
   const parent = new Map<string, string>();
   for (const [id, l] of Object.entries(comp.layers)) for (const k of l.children ?? []) parent.set(k, id);
   for (const [layerId, layer] of Object.entries(comp.layers)) {
-    if (layer.type === 'comp' && layer.visible !== false && !trackOff(comp, layer, 'hidden') && !trackOff(comp, layer, 'muted')) {
+    if (layer.type === 'comp' && layer.visible !== false && !trackOff(comp, layer, 'hidden') && !trackOff(comp, layer, 'muted') && staticValue(layer.props?.muted) !== true) {
       clips.push(...nestedClips(doc, comp, layerId, layer, parent, seen));
       continue;
     }

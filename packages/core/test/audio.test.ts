@@ -147,3 +147,14 @@ describe('the sounds of a nested composition', () => {
     expect(audioClips(d, 'main').map((c) => c.layerId)).toEqual(['s/clip']);
   });
 });
+
+describe('a muted copy of a composition (plan D1)', () => {
+  it('plays nothing: a version over a blurred copy of the film is heard once', () => {
+    const base = doc({});
+    const d = { ...base, compositions: { ...base.compositions, v: { name: 'v', width: 100, height: 100, fps: 30, duration: 10, order: ['ground', 'film'], layers: {
+      ground: { type: 'comp', props: { comp: 'main', muted: true } },
+      film: { type: 'comp', props: { comp: 'main' } },
+    } } } } as unknown as TrammeDoc;
+    expect(audioClips(d, 'v')).toHaveLength(1);
+  });
+});

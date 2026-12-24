@@ -24,6 +24,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Files dragged from your desktop can be dropped anywhere in the editor: on the picture they land under the pointer, on a track at the time you point at (several one after another), elsewhere into the resources, and a veil says what will happen.
 - The progress bar and the end card can be added from the "/" menu, like the title and the lower third.
 - A fuller layer menu, the same on the picture, in the layer list and in the timeline: cut, copy, paste, paste attributes, group and ungroup, lock, stacking order, align, reset transform, replace media, save as preset and show in the list, with their shortcuts.
+- Changing a composition's size in the inspector asks whether to fit the content to the new frame or change the frame only
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -91,6 +92,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Ready-made layers (light leak, spotlight, neon title, frosted card, and the presets of the shipped plugins) now fit any composition size and shape instead of assuming one format; plugin presets can do the same with `relative: true`.
 - The split screen uses every picture or video you give it (up to six), picks a layout from their number and the film's shape, offers columns, bands, a grid or a picture in the picture, and says which media it left out.
 - Building the editor from its own folder no longer produces a blank page; a build that misses a file now fails with what is missing.
+- Fixing the size for a publishing destination no longer breaks the film: a film of the same proportions is rendered at the destination's size and frame rate without changing the project, and a film of other proportions gets its own version (filled, or whole over a blurred copy, its colour or a gradient), the original left as it is
 
 ## [0.39.1] - 2026-12-07
 

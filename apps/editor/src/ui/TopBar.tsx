@@ -12,7 +12,7 @@ import { canRedo, canUndo, comp, commit, redo, redoLabel, S, saveHeld, saveNow, 
 import { ago, contentEnd, fmtSeconds, snap } from '../model.ts';
 import { shortsOf } from '../shorts.ts';
 import { openMenu, Popover, Select, Toggle, type MenuItem } from './controls.tsx';
-import { PublishPanel } from './PublishPanel.tsx';
+import { expTarget, PublishPanel } from './PublishPanel.tsx';
 import { GalleryDialog } from './GalleryDialog.tsx';
 import { CloudRender, serverRender } from './CloudRender.tsx';
 import { galleryNeeds } from '../gallery.ts';
@@ -167,6 +167,9 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   const c = comp.value;
   const format = expFormat.value, samples = expSamples.value, state = expState.value, batch = expBatch.value;
   const setFormat = (id: WebFormat) => { expFormat.value = id; expState.value = null; };
+  // the place's size and rate, for the composition it was chosen on
+  const target = expTarget.value?.compId === S.compId.value ? expTarget.value : null;
+  const fps = target?.fps ?? c.fps;
   const video = VIDEO.has(format);
   // the part between the in mark and the out mark, when there are marks and it is asked for
   const marked = exportRangeOf(c), range = marked && expRange.value ? marked : undefined;
@@ -177,9 +180,9 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
     if (!deepable) return;
     let live = true;
     setDeepLabel(undefined);
-    import('@tramme/render').then(({ deepCodec }) => deepCodec(format, c.width, c.height)).then((d) => { if (live) setDeepLabel(d?.label ?? null); }).catch(() => { if (live) setDeepLabel(null); });
+    import('@tramme/render').then(({ deepCodec }) => deepCodec(format, target?.width ?? c.width, target?.height ?? c.height)).then((d) => { if (live) setDeepLabel(d?.label ?? null); }).catch(() => { if (live) setDeepLabel(null); });
     return () => { live = false; };
-  }, [format, c.width, c.height]);
+  }, [format, c.width, c.height, target?.width, target?.height]);
   // the shorts of the document, named short-* by the build: exported one by one, in the format chosen above
   const shorts = shortsOf(S.doc.value);
   // time left empty after the last layer: the composition can be brought back to its content before the export
@@ -193,7 +196,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
     const { withoutLayer } = await import('../webexport.ts');
     const doc = skip.reduce((d, l) => withoutLayer(d, l, compId), S.doc.peek());
     expAbort.current = new AbortController();
-    expState.value = { done: 0, total: VIDEO.has(expFormat.value) ? frameSpan(c.fps, c.duration, range).f1 - frameSpan(c.fps, c.duration, range).f0 : 1 };
+    expState.value = { done: 0, total: VIDEO.has(expFormat.value) ? frameSpan(fps, c.duration, range).f1 - frameSpan(fps, c.duration, range).f0 : 1 };
     try {
       const { exportInBrowser } = await import('../webexport.ts');
       requireExportProject(project);
@@ -201,7 +204,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
           projectId: project.id,
         compId, registry, t: at, signal: expAbort.current.signal,
         samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value),
-        depth: expDeep.value && deepable && deepLabel ? 10 : 8, range,
+        depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, scale: target?.scale, fps: target?.fps,
         onProgress: (done, total) => { if (sameExportProject(project) && (done % 3 === 0 || done === total)) expState.value = { done, total }; },
       }));
       const stem = safeName(S.project.peek().name);
@@ -247,7 +250,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   const enqueue = () => exportQueue.add({
     id: `${Date.now()}-${exportQueue.jobs.length}`, label: t('topbar.queuedName', { name: S.project.peek().name, format }), format,
     doc: S.doc.peek(), base: new URL(S.docUrl.peek(), location.href).href, compId: S.compId.peek(), registry: S.registry.peek(), project: S.project.peek().name, projectId: S.project.peek().id,
-    samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value), depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, t: S.time.peek(),
+    samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value), depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, t: S.time.peek(), scale: target?.scale, fps: target?.fps,
   });
   // a copy in the project's renders/ folder (kept out of .tramme archives)
   const keep = async (done: Done) => {
@@ -272,7 +275,8 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
           </button>
         ))}
       </div>
-      <div class="row"><span class="muted">{t('common.image')}</span><span class="mono">{c.width}×{c.height} · {t('common.nFps', { n: c.fps })} · {fmtSeconds(c.duration)}</span></div>
+      <div class="row"><span class="muted">{t('common.image')}</span><span class="mono">{target ? `${target.width}×${target.height}` : `${c.width}×${c.height}`} · {t('common.nFps', { n: fps })} · {fmtSeconds(c.duration)}</span></div>
+      {target && <div class="faint" style={{ fontSize: 11 }}>{t('publish.renderedAt', { size: `${target.width}×${target.height}`, fps: target.fps })} <button class="btn ghost sm" onClick={() => { expTarget.value = null; }}>{t('publish.ownSize')}</button></div>}
       {marked && video && <label class="row export-range"><span class="muted">{t('topbar.onlyMarked', { from: fmtSeconds(marked[0]), to: fmtSeconds(marked[1]) })}</span><Toggle on={expRange.value} onChange={(v) => { expRange.value = v; }} /></label>}
       {empty && <div class="export-trim"><span>{t('topbar.contentEndsAt', { end: fmtSeconds(end), duration: fmtSeconds(c.duration) })}</span><button class="btn sm" disabled={running()} onClick={trim}>{t('topbar.trimToContent')}</button></div>}
       {shorts.length > 1 && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

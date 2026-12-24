@@ -44,6 +44,10 @@ export interface WebExportOptions {
   watermark?: boolean;
   /** the project the document belongs to: its web scenes are read from it */
   projectId?: string;
+  /** the picture rendered at this scale of the composition (a 1080p film as a 4K or a 640 px file, plan D1); the document is not changed */
+  scale?: number;
+  /** frames a second of the file, the composition's when omitted; its keys are in seconds, nothing to convert (plan D1) */
+  fps?: number;
 }
 
 export interface WebExportResult { blob: Blob; ext: string; warnings: string[] }
@@ -155,10 +159,10 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
   // under the flag the sandbox owns the plugins' modules: its declarations feed the registry, nothing loads on the page
   if (sandboxed) await ensureDeclared(pluginHost(base), moduleItemsOf(doc, base));
   // plugin tools and checks stay where the editor put them (the sandbox); an export runs render-time code only
-  const r = await Renderer.open(doc, opts.registry, base, canvas, editorRenderer(sandboxed, opts.compId));
+  const r = await Renderer.open(doc, opts.registry, base, canvas, { ...editorRenderer(sandboxed, opts.compId), scale: opts.scale ?? 1 });
   const sandboxHost = () => pluginHost(base);
   try {
-    const { fps, duration } = r.comp;
+    const fps = opts.fps ?? r.comp.fps, { duration } = r.comp;
     // the part of the film to render, in frames (the whole film without a range)
     const span = frameSpan(fps, duration, opts.range), f0 = span.f0;
     // the render size (the width is rounded to a multiple of 8)

@@ -79,9 +79,17 @@ describe('the editing tools of the assistant', () => {
     const c = seq(), said = await run('publish', { preset: 'short' }, ctx(c));
     expect(said.text).toMatch(/Not ready for short/);
     expect(said.text).toMatch(/aspect/);
+    // the size is the export's: the composition keeps its own, the loudness target is set (plan D1)
     const fixed = await run('publish', { preset: 'landscape', fix: true }, ctx(c));
     const next = applyOps(doc(c), fixed.ops as never).doc.compositions.main;
-    expect([next.width, next.height, next.sound?.loudness]).toEqual([1920, 1080, -14]);
+    expect([next.width, next.height, next.sound?.loudness]).toEqual([640, 360, -14]);
+    expect(fixed.text).toMatch(/renders it at 1920×1080, 30 fps/);
+    // other proportions: a version holding the film, the film itself unchanged
+    const square = await run('publish', { preset: 'square', reframe: 'blur' }, ctx(c));
+    const after = applyOps(doc(c), square.ops as never).doc;
+    expect(after.compositions.main).toEqual(doc(c).compositions.main);
+    const v = Object.entries(after.compositions).find(([id]) => id !== 'main')![1];
+    expect([v.width, v.height, Object.keys(v.layers).sort()]).toEqual([1080, 1080, ['film', 'ground']]);
     await expect(run('publish', { preset: 'nope' }, ctx(c))).rejects.toThrow(/unknown format/);
   });
 });

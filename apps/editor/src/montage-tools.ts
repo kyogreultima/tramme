@@ -9,7 +9,7 @@ import { clipFromRange } from './subclips.ts';
 import { mediaLayer } from './model.ts';
 import { defaultTrackOf } from './ui/timeline/tracks.ts';
 import { placeClipOps, STILL_LENGTH } from './ui/timeline/place-ops.ts';
-import { fixOps, presetIssues, PUBLISH_PRESETS } from './publish.ts';
+import { canRecompose, expTarget, exportTargetOf, fixOps, presetIssues, PUBLISH_PRESETS, reframeOps, type ReframeMode } from './publish.ts';
 import { syncPlan } from './sync-plan.ts';
 import { t } from './i18n/index.ts';
 
@@ -211,18 +211,35 @@ export const MONTAGE_TOOLS: ToolType[] = [
   },
   {
     name: 'publish', title: 'Check a film for a format',
-    description: 'says what stands between the film and a format (a vertical short, a square, landscape, a 4K master, a GIF): its length, proportions, size, frame rate and loudness; with fix, applies what operations can fix (the length cut to the limit, the size, the rate, the loudness target). A film in the wrong proportions for a vertical format is recomposed by the assistant, not by this tool. The file itself is exported from the export menu',
-    input: { type: 'object', properties: { preset: { type: 'string', enum: PUBLISH_PRESETS.map((p) => p.id), title: 'Format', description: 'short: 1080×1920 up to 60 s; square: 1080×1080 up to 60 s; landscape: 1920×1080; master: 3840×2160; gif: 640 px up to 15 s' }, fix: { type: 'boolean', title: 'Fix', description: 'apply the fixes that operations can make' } }, required: ['preset'] },
-    ai: { when: 'the film is about to be exported for a place (a social network, a master): check it first', avoid: 'a film that is still being made' },
-    run(a: { preset: string; fix?: boolean }, ctx) {
+    description: 'says what stands between the film and a format (a vertical short, a square, landscape, a 4K master, a GIF): its length, proportions and loudness. The size and the frame rate are the export\'s: a film of the format\'s proportions is rendered at its size and rate, the document unchanged. With fix, cuts the length to the limit and sets the loudness target; with reframe, makes a version of the format\'s proportions as a new composition holding the film (fill: cropped to fill the frame; blur: whole over a blurred copy; plate: whole on its background colour; gradient: whole on a gradient of it), the film left as it is. The file itself is exported from the export menu',
+    input: { type: 'object', properties: {
+      preset: { type: 'string', enum: PUBLISH_PRESETS.map((p) => p.id), title: 'Format', description: 'short: 1080×1920 up to 60 s; square: 1080×1080 up to 60 s; landscape: 1920×1080; master: 3840×2160; gif: 640 px up to 15 s' },
+      fix: { type: 'boolean', title: 'Fix', description: 'cut the length to the limit and set the loudness target' },
+      reframe: { enum: ['fill', 'blur', 'plate', 'gradient'], title: 'Version', description: 'for other proportions: a version as a new composition holding the film' },
+    }, required: ['preset'] },
+    ai: { when: 'the film is about to be exported for a place (a social network, a master): check it first; a landscape film for a vertical place is better recomposed (a 9:16 version made by you) than reframed', avoid: 'a film that is still being made' },
+    run(a: { preset: string; fix?: boolean; reframe?: ReframeMode }, ctx) {
       const p = PUBLISH_PRESETS.find((x) => x.id === a.preset);
       if (!p) throw new Error(`publish: unknown format "${a.preset}" (${PUBLISH_PRESETS.map((x) => x.id).join(', ')})`);
       const c = ctx.doc.compositions[ctx.compId], issues = presetIssues(c, p);
       const said = issues.map((i) => `${i.code}: ${JSON.stringify(i.params)}${i.fix ? ` (fix: ${i.fix})` : ''}`);
-      if (!a.fix || !issues.length) return { text: issues.length ? `Not ready for ${p.id}: ${said.join('; ')}.` : `The film is ready for ${p.id}: export it as ${p.format} from the export menu.`, notice: issues.length ? t('publish.title') : t('publish.ready') };
-      const ops = issues.filter((i) => i.fix && i.fix !== 'vertical').flatMap((i) => fixOps(c, ctx.compId, p, i.fix!));
-      const left = issues.filter((i) => i.fix === 'vertical').length;
-      return { ops, label: t('publish.fixAll'), notice: t('publish.fixAll'), text: `Fixed for ${p.id}: ${issues.filter((i) => i.fix && i.fix !== 'vertical').map((i) => i.code).join(', ') || 'nothing'}.${left ? ' The proportions need a version recomposed for the format (ask for a 9:16 version).' : ''} Export it as ${p.format} from the export menu.` };
+      const target = exportTargetOf(c, p);
+      // the export menu renders at the format's size and rate, the document as it is
+      if (target) expTarget.value = { ...target, compId: ctx.compId };
+      const renders = target ? ` The export renders it at ${target.width}×${target.height}, ${target.fps} fps, as ${p.format}; the composition is not changed.` : '';
+      const ops = a.fix ? issues.filter((i) => i.fix === 'trim' || i.fix === 'loudness').flatMap((i) => fixOps(c, ctx.compId, p, i.fix!)) : [];
+      const aspect = issues.find((i) => i.code === 'aspect');
+      let version = '';
+      if (aspect && a.reframe) {
+        const frame = { width: p.width, height: p.height ?? Math.round((p.width * c.height) / c.width / 2) * 2 };
+        const r = reframeOps(applyOps(ctx.doc, ops).doc, ctx.compId, frame, a.reframe, c.name);
+        ops.push(...r.ops);
+        expTarget.value = { scale: 1, fps: p.fps, ...frame, compId: r.compId };
+        version = ` A version for the format (${a.reframe}) is the new composition ${r.compId}: open it to export it; the film itself is left as it is.`;
+      }
+      if (!ops.length) return { text: issues.length ? `Not ready for ${p.id}: ${said.join('; ')}.${aspect ? ` For the proportions, call it again with reframe (fill, blur, plate or gradient)${canRecompose(c, p) ? ', or recompose a 9:16 version yourself' : ''}.` : ''}${renders}` : `The film is ready for ${p.id}.${renders || ` Export it as ${p.format} from the export menu.`}`, notice: issues.length ? t('publish.title') : t('publish.ready') };
+      return { ops, label: t('publish.fixAll'), notice: t('publish.fixAll'), text: `For ${p.id}: ${[a.fix ? issues.filter((i) => i.fix === 'trim' || i.fix === 'loudness').map((i) => i.code).join(', ') : '', version ? 'a version of its proportions' : ''].filter(Boolean).join(' and ') || 'nothing'}.${version}${renders}` };
     },
   },
+
 ];
