@@ -9,6 +9,12 @@ import { isTrimmed, pathBounds, pathLength } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
 import { fillStroke, oneCoat, toPath2D } from './paint.ts';
 
+/** a centred box grown by the stroke's half width (times `corner` for mitred corners) */
+function inked(p: PaintProps & { size: Vec2 }, corner = 1) {
+  const [w, h] = [Math.abs(p.size[0]), Math.abs(p.size[1])], m = p.stroke && p.strokeWidth > 0 ? (p.strokeWidth / 2) * corner : 0;
+  return { x: -w / 2 - m, y: -h / 2 - m, w: w + 2 * m, h: h + 2 * m };
+}
+
 const PAINT: PropSchema = {
   fill: { type: 'paint', default: '#FFFFFF', label: 'Fill', group: 'Appearance', nullable: true },
   stroke: { type: 'paint', default: null, label: 'Stroke', group: 'Appearance', nullable: true },
@@ -53,6 +59,8 @@ export const rect: NodeType<RectProps> = {
     return p;
   },
   bounds: ({ size: [w, h] }) => ({ x: -w / 2, y: -h / 2, w, h }),
+  // its stroke's half all round; a square corner's mitre reaches √2 times that
+  inkBounds: (p) => inked(p, Math.SQRT2),
   // the corner radius, dragged along the top edge from the corner
   handles: ({ size: [w, h], radius }) => [{ prop: 'radius', kind: 'distance', at: [w / 2 - Math.min(radius, Math.abs(w) / 2, Math.abs(h) / 2), -h / 2], from: [w / 2, -h / 2] }],
   render: { canvas2d(ctx, p, host) { fillStroke(ctx, rect.path!(p, host)!, p, trimStrokeOf(p, () => rectLength(p))); } },
@@ -82,6 +90,7 @@ export const ellipse: NodeType<EllipseProps> = {
     return p;
   },
   bounds: ({ size: [w, h] }) => ({ x: -w / 2, y: -h / 2, w, h }),
+  inkBounds: (p) => inked(p),
   render: { canvas2d(ctx, p, host) { fillStroke(ctx, ellipse.path!(p, host)!, p, trimStrokeOf(p, () => ellipseLength(p))); } },
 };
 
@@ -107,6 +116,8 @@ export const path: NodeType<PathProps> = {
   path: (p) => toPath2D(p.path),
   // its curves' extrema, its stroke's half width, caps and mitred tips: everything it draws
   bounds: (p) => pathBounds(p.path, p.stroke ? { width: p.strokeWidth, join: p.lineJoin, cap: p.lineCap } : undefined),
+  // the box already holds its stroke, caps and mitred tips
+  inkBounds: (p) => path.bounds!(p, undefined as never),
   render: {
     canvas2d(ctx, p) {
       ctx.lineCap = p.lineCap; ctx.lineJoin = p.lineJoin;

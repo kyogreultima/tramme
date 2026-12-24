@@ -298,8 +298,12 @@ function flatPlan(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv
   let reach = 0;
   for (const { e, type } of fx) if (type?.canvas2d?.reach) reach += type.canvas2d.reach(e.props, k);
   const scaleAt = Math.sqrt(Math.abs(at.a * at.d - at.b * at.c)) || 1;
-  const margin = INK + 0.05 * Math.max(b.w, b.h) + (Number.isFinite(reach) ? reach / scaleAt : 0);
-  const box: Box = { x: b.x - margin, y: b.y - margin, w: b.w + 2 * margin, h: b.h + 2 * margin };
+  // what it holds, grown by its ink (its own, or the usual margin for its children) and its effects' reach
+  const own = L.node.render.canvas2d || L.node.render.gl ? inkBox(L, env) : null;
+  const inked = own ? { x: Math.min(b.x - INK, own.x), y: Math.min(b.y - INK, own.y), w: 0, h: 0 } : null;
+  const x0 = inked ? inked.x : b.x - INK - 0.05 * Math.max(b.w, b.h), y0 = inked ? inked.y : b.y - INK - 0.05 * Math.max(b.w, b.h);
+  const x1 = own ? Math.max(b.x + b.w + INK, own.x + own.w) : b.x + b.w + INK + 0.05 * Math.max(b.w, b.h), y1 = own ? Math.max(b.y + b.h + INK, own.y + own.h) : b.y + b.h + INK + 0.05 * Math.max(b.w, b.h);
+  const box = grow({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, Number.isFinite(reach) ? reach / scaleAt : 0);
   const corners = (q: Box): [number, number][] => [[q.x, q.y], [q.x + q.w, q.y], [q.x + q.w, q.y + q.h], [q.x, q.y + q.h]];
   // drawn flat in the frame, it stays inside: nothing changes
   if (corners(box).every(([x, y]) => { const p = at.transformPoint({ x, y }); return p.x >= 0 && p.y >= 0 && p.x <= w && p.y <= h; })) return null;
@@ -529,17 +533,32 @@ type Box = { x: number; y: number; w: number; h: number };
 /** what a node may draw past its bounds (a stroke's half, a glyph's overhang), in its own pixels */
 const INK = 48;
 
+const grow = (b: Box, m: number): Box => ({ x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m });
+
+/**
+ * Everything a layer's node draws, in its local space: its own ink box
+ * (NodeType.inkBounds, with a pixel for antialiasing), else its bounds grown
+ * by half its stroke and a margin for glyphs and antialiasing; null when it
+ * cannot say (no bounds; what simulates or holds a composition, without an
+ * ink box, may draw anywhere).
+ */
+function inkBox(L: EvaluatedLayer, env: DrawEnv): Box | null {
+  try {
+    if (L.node.inkBounds) { const b = L.node.inkBounds(L.props, env.host(L.id)); return b ? grow(b, 2) : null; }
+    if (!L.node.bounds || L.node.simulate || L.node.composes || L.layer.type === 'comp') return null;
+    const b = L.node.bounds(L.props, env.host(L.id));
+    if (!b) return null;
+    const stroke = L.props.stroke && typeof L.props.strokeWidth === 'number' && L.props.strokeWidth > 0 ? L.props.strokeWidth / 2 : 0;
+    return grow(b, INK + 0.05 * Math.max(b.w, b.h) + stroke);
+  } catch { return null; }
+}
+
 /** a layer's box on the canvas (`at`: its canvas transform), its children's included; null when one of them cannot say (no bounds, effects of its own) */
 function canvasBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix): Box | null {
   let b: Box | null = null;
   if (L.node.render.canvas2d || L.node.render.gl) {
-    // a node's bounds are its box, not always its ink: what simulates or holds a composition may draw anywhere
-    if (!L.node.bounds || L.node.simulate || L.node.composes || L.layer.type === 'comp') return null;
-    try { b = L.node.bounds(L.props, env.host(L.id)); } catch { return null; }
+    b = inkBox(L, env);
     if (!b) return null;
-    // strokes, glyphs and antialiasing reach past the box: a margin in composition pixels
-    const m = INK + 0.05 * Math.max(b.w, b.h);
-    b = { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m };
   }
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   if (b) for (const [x, y] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) {
@@ -572,7 +591,7 @@ function movesFar(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, moves: [Move, 
 
 /** the part of the canvas a moving layer covers across the shutter (the envelope of its box along both moves), in 64 px tiles */
 function motionBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, moves: [Move, Move], pivot: [number, number], w: number, h: number): Box | null {
-  if (!['shape.rect', 'shape.ellipse', 'text'].includes(L.layer.type) || Number(L.props.strokeWidth ?? 0) > INK) return null;
+  if (!['shape.rect', 'shape.ellipse', 'text'].includes(L.layer.type)) return null;
   const b = canvasBox(L, env, at);
   if (!b) return null;
   const pts = sweep(b, moves, pivot);

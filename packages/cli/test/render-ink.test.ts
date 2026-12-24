@@ -35,4 +35,12 @@ describe.skipIf(!CHROME)('the ink of a layer with effects', () => {
     expect(plain).toBeGreaterThan(200);
     expect(shadowed).toBeGreaterThan(200);
   }, 60_000);
+
+  it('keeps a stroke of 160 px, its corners included', async () => {
+    // a 60 × 40 box at (160, 90): its stroke reaches 80 px past each side, √2 times that at the corners
+    const box = { type: 'shape.rect', transform: { position: [160, 90] }, props: { size: [60, 40], fill: null, stroke: '#FFFFFF', strokeWidth: 160 } };
+    const pts: [number, number][] = [[160, 2], [55, 90], [265, 90], [55, 3]];
+    expect(await grey(inked(box), pts)).toEqual([255, 255, 255, 255]);
+    expect(await grey(inked({ ...box, effects: SHADOW }), pts)).toEqual([255, 255, 255, 255]);
+  }, 60_000);
 });

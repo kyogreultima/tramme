@@ -411,10 +411,11 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **Fini quand** : la boîte d'une courbe quelconque contient tous les pixels dessinés (test sur 200 tracés tirés avec une graine).
   - **Fait** : `pathBounds` dans `packages/core/src/path.ts` : extrema exacts de chaque segment cubique (racines de la dérivée), puis, avec un contour, sa demi-épaisseur, les coins des bouts carrés et la pointe des angles vifs (limite de 10 comme le canvas). Le nœud `shape.path` s'en sert pour sa boîte, que lisent la sélection, les effets, les vérifications et les exports. Tests : `packages/core/test/path-bounds.test.ts` (200 tracés tirés avec une graine, sans et avec contour), `packages/cli/test/render-ink.test.ts` (le sommet d'un arc avec une ombre).
 
-- [ ] **B12 · Un contour de plus de 96 px est coupé par les effets** `bug` `lu` `S`
+- [x] **B12 · Un contour de plus de 96 px est coupé par les effets** `bug` `lu` `S`
   - **Où** : la marge fixe `INK = 48` (`canvas2d.ts:329`) couvre la moitié d'un contour, pas plus.
   - **À faire** : chaque nœud donne la boîte de son encre (`inkBounds`, ajout facultatif au contrat de `NodeType`), sinon sa boîte plus la moitié de `strokeWidth` quand cette propriété existe, sinon la marge actuelle.
   - Dépend de B11.
+  - **Fait** : ajout facultatif `inkBounds` au contrat de `NodeType` (null : le nœud peut dessiner partout) ; sans lui, le moteur prend la boîte plus la moitié de `strokeWidth` et la marge actuelle (`inkBox`, partagé par `canvasBox` et le dessin à plat de B8). Rectangle (onglet des coins compris), ellipse et tracé (`pathBounds`) donnent leur encre exacte. Documenté dans `docs/document.md`. Test : contour de 160 px avec une ombre dans `render-ink.test.ts`.
 
 - [ ] **B13 · Les particules sont coupées dès qu'on leur met un effet** `bug` `mesuré` `S`
   - **Où** : `packages/nodes/src/particles.ts:58` : la boîte est celle de l'émetteur. Avec une lueur, 35,6 % de l'encre disparaît.

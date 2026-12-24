@@ -208,6 +208,14 @@ export interface NodeType<P = any> {
   simulate?: { init(props: P, host: Host): unknown; step(state: any, props: P, dt: number, host: Host): unknown };
   bounds?(props: P, host: Host): Rect | null;
   /**
+   * The box of everything the node draws, in its local space, when it reaches
+   * past `bounds` (a thick stroke, a mitred corner, particles flying off):
+   * the renderer runs effects over it. Null: it may draw anywhere (the whole
+   * frame). Without it, the renderer takes `bounds` grown by half of a
+   * `strokeWidth` prop and a margin for glyphs and antialiasing.
+   */
+  inkBounds?(props: P, host: Host): Rect | null;
+  /**
    * Points the viewport lets the user drag, in the layer's local space, each
    * editing one property: 'point' sets a vec2 property to the point; 'distance'
    * sets a number property to the distance from `from` (the origin by
