@@ -220,6 +220,7 @@ export const matte: EffectType<{ source: string | null; mode: 'alpha' | 'alpha-i
   description: 'shows the layer only where another layer is: through text, a shape, a mask',
   props: {
     source: { type: 'layer', default: null, nullable: true, label: 'Matte layer', animatable: false, description: 'usually hidden; drawn at the same instant' },
+    follow: { type: 'enum', default: 'frame', options: ['frame', 'layer'], label: 'Source', animatable: false, description: "frame: the source stays where it is in the frame; layer: it moves, turns, scales and tilts with this layer, as if placed inside it (its own position then counts from this layer's)" },
     mode: { type: 'enum', default: 'alpha', options: ['alpha', 'alpha-inverted', 'luma', 'luma-inverted'], label: 'Mode', animatable: false },
   },
   gl: {
@@ -282,6 +283,7 @@ export const displace: EffectType<{ source: string | null; amount: number }> = {
   description: 'bends the layer with the colours of another layer: glass, heat haze, liquid',
   props: {
     source: { type: 'layer', default: null, nullable: true, label: 'Map layer', animatable: false, description: 'mid grey moves nothing; red pushes along x, green along y' },
+    follow: { type: 'enum', default: 'frame', options: ['frame', 'layer'], label: 'Source', animatable: false, description: "frame: the source stays where it is in the frame; layer: it moves, turns, scales and tilts with this layer, as if placed inside it (its own position then counts from this layer's)" },
     amount: { type: 'number', default: 40, step: 1, unit: 'px', label: 'Amount' },
   },
   gl: {
@@ -305,6 +307,7 @@ export const parallax: EffectType<{ source: string | null; plane: number; range:
   description: 'a 2.5D relief from a depth map (the depth tool makes one): near grows, far shrinks as the camera moves',
   props: {
     source: { type: 'layer', default: null, nullable: true, label: 'Depth layer', animatable: false, description: 'usually hidden; grey levels, bright = near' },
+    follow: { type: 'enum', default: 'frame', options: ['frame', 'layer'], label: 'Source', animatable: false, description: "frame: the source stays where it is in the frame; layer: it moves, turns, scales and tilts with this layer, as if placed inside it (its own position then counts from this layer's)" },
     plane: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: 'Plane', description: 'the depth that stays as the layer is' },
     range: { type: 'number', default: 320, min: 0, step: 10, unit: 'px', label: 'Depth span', description: 'the map spans this many px of depth, from the plane back' },
     amount: { type: 'number', default: 1, min: 0, step: 0.05, unit: 'x', label: 'Strength' },
@@ -339,6 +342,7 @@ export const depthBlur: EffectType<{ source: string | null; amount: number; focu
   description: 'a depth of field from a depth map (the depth tool makes one): the focus stays sharp, the rest blurs by its distance',
   props: {
     source: { type: 'layer', default: null, nullable: true, label: 'Depth layer', animatable: false, description: 'usually hidden; grey levels, bright = near' },
+    follow: { type: 'enum', default: 'frame', options: ['frame', 'layer'], label: 'Source', animatable: false, description: "frame: the source stays where it is in the frame; layer: it moves, turns, scales and tilts with this layer, as if placed inside it (its own position then counts from this layer's)" },
     amount: { type: 'number', default: 12, min: 0, step: 0.5, unit: 'px', label: 'Blur', description: 'the blur of the depths furthest from the focus' },
     focus: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: 'Focus', description: 'the depth that stays sharp; animate it for a focus pull' },
   },

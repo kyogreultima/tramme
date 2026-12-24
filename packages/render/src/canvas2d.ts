@@ -216,13 +216,40 @@ function drawContent(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: Draw
 }
 
 /** another layer drawn alone on a canvas of the frame's size, as it shows in the frame (an effect's layer input) */
-function layerPicture(like: CanvasRenderingContext2D, id: string, env: DrawEnv): CanvasRenderingContext2D | null {
+/**
+ * Where an effect's source layer is drawn in the picture being treated (plan B22). `follow`: the
+ * layer's own space (`place`: the canvas transform of that space): the source is laid as if it were
+ * a child of the treated layer, so it moves, turns, scales and tilts with it, drawn at the size the
+ * layer has there. Otherwise it stays where it is in the frame; on a tilted layer drawn flat (`flat`),
+ * the frame's picture (the canvas the quad lands on, `canvas` its size) is carried back onto the flat one.
+ */
+interface SourcePlace { follow: boolean; place: DOMMatrix; flat?: FlatPlan & { canvas: [number, number] } }
+
+function layerPicture(like: CanvasRenderingContext2D, id: string, env: DrawEnv, at: SourcePlace): CanvasRenderingContext2D | null {
   const L = env.layerAt?.(id);
   if (!L) return null;
-  const off = env.pool.get(like.canvas.width, like.canvas.height);
-  if (env.scale) off.setTransform(env.scale[0], 0, 0, env.scale[1], 0, 0);
   // drawn even when hidden: a matte layer is usually hidden
-  drawLayer(off, { ...L, layer: { ...L.layer, visible: true } }, env);
+  const shown = { ...L, layer: { ...L.layer, visible: true } };
+  const off = env.pool.get(like.canvas.width, like.canvas.height);
+  if (at.follow) {
+    off.setTransform(at.place);
+    drawLayer(off, shown, env);
+    off.setTransform(1, 0, 0, 1, 0, 0);
+    return off;
+  }
+  if (!at.flat) {
+    if (env.scale) off.setTransform(env.scale[0], 0, 0, env.scale[1], 0, 0);
+    drawLayer(off, shown, env);
+    off.setTransform(1, 0, 0, 1, 0, 0);
+    return off;
+  }
+  // the frame's picture of it, at the frame's size, carried from the tilted quad back to the flat layer
+  const frame = env.pool.get(at.flat.canvas[0], at.flat.canvas[1]);
+  if (env.scale) frame.setTransform(env.scale[0], 0, 0, env.scale[1], 0, 0);
+  drawLayer(frame, shown, env);
+  frame.setTransform(1, 0, 0, 1, 0, 0);
+  warpQuad(off, frame.canvas, at.flat.to, at.flat.from);
+  env.pool.release(frame);
   return off;
 }
 
@@ -395,7 +422,7 @@ function drawFlat(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv
   if (masks.length) applyMasks(off, masks, off.getTransform(), env);
   // effect sizes are in composition pixels: here a unit of the layer's space is r pixels, not the frame's
   const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
-  runEffects(off, fx, L, env, (k * r) / plan.scaleAt);
+  runEffects(off, fx, L, env, (k * r) / plan.scaleAt, { place: new DOMMatrix([r, 0, 0, r, -box.x * r, -box.y * r]), flat: { ...plan, canvas: [ctx.canvas.width, ctx.canvas.height] } });
   const filter = filterOf(fx, env, k);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha *= L.transform.opacity;
@@ -563,10 +590,10 @@ function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
     if (glBox && glBox.w > 0 && glBox.h > 0 && glBox.w * glBox.h < 0.6 * w * h) {
       const part = env.pool.get(glBox.w, glBox.h);
       part.drawImage(off.canvas, -glBox.x, -glBox.y);
-      runEffects(part, fx, L, env, k);
+      runEffects(part, fx, L, env, k, { place: new DOMMatrix([at.a, at.b, at.c, at.d, at.e - glBox.x, at.f - glBox.y]) });
       off.save(); off.setTransform(1, 0, 0, 1, 0, 0); off.clearRect(0, 0, w, h); off.drawImage(part.canvas, glBox.x, glBox.y); off.restore();
       env.pool.release(part);
-    } else runEffects(off, fx, L, env, k);
+    } else runEffects(off, fx, L, env, k, { place: new DOMMatrix([at.a, at.b, at.c, at.d, at.e - x, at.f - y]) });
     if (moving && moves) {
       const [A, B] = moves;
       const props = { pivot: [pivot!.x - x, pivot!.y - y], moveA: A.move, turnA: A.turn, sizeA: A.size, shearA: A.shear, moveB: B.move, turnB: B.turn, sizeB: B.size, shearB: B.shear };
@@ -776,7 +803,7 @@ function filterOf(fx: LayerFx, env: DrawEnv, k: number): string {
  * floats, so a grade, curves and a LUT in a row lose no precision between
  * them. An effect drawn by the canvas breaks the chain.
  */
-function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLayer, env: DrawEnv, k: number) {
+function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLayer, env: DrawEnv, k: number, at: Omit<SourcePlace, 'follow'>) {
   const fail = (type: string, err: unknown) => {
     if (!env.onError) throw err;
     env.onError(L.id, new Error(`effect ${type}: ${(err as Error).message}`));
@@ -793,9 +820,11 @@ function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLaye
       const owner: number[] = [];
       const steps = chain.flatMap(({ e, type }, n) => {
         const layers: Record<string, CanvasImageSource | null> = {};
+        // an effect with a \`follow\` prop set to 'layer' reads its sources as they sit on the treated layer
+        const follow = e.props.follow === 'layer';
         for (const [name, d] of Object.entries(type!.props)) {
           if (d.type !== 'layer' || typeof e.props[name] !== 'string' || e.props[name] === L.id) continue;
-          const c = layerPicture(off, e.props[name] as string, env);
+          const c = layerPicture(off, e.props[name] as string, env, { ...at, follow });
           if (c) held.push(c);
           layers[name] = c?.canvas ?? null;
         }
@@ -844,7 +873,7 @@ function adjustOver(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
   off.drawImage(ctx.canvas, 0, 0);
   // effect sizes are in composition pixels: they follow the render scale
   const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
-  runEffects(off, fx, L, env, k);
+  runEffects(off, fx, L, env, k, { place: ctx.getTransform().multiply(localMatrix(L.transform)) });
   const filter = filterOf(fx, env, k);
   const a = ctx.globalAlpha * L.transform.opacity;
   // its masks say where it treats (a face darkened, a plate blurred): their coverage, in the layer's place

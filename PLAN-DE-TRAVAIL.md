@@ -466,9 +466,10 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **À faire** : une option `over` (« le fond » par défaut pour les documents existants, « toute l'image » pour ceux qu'on ajoute depuis le menu), et un nom qui le dit.
   - **Fait** : Option `over` (« Assombrit ») sur `look.vignette` : `background` par défaut (les documents existants ne changent pas), `picture` assombrit toute l'image dans la passe finale (calques, vidéo plein cadre, fond, bloom). Nouveau champ de contrat `EffectType.added` : les réglages posés quand on ajoute l'effet depuis le menu ; la vignette y met `over: 'picture'`. Textes français ; libellés B19 passés au vouvoiement de l'interface. Test : `packages/cli/test/render-vignette.test.ts`.
 
-- [ ] **B22 · Déplacement, matte et parallaxe lisent une image coupée au cadre** `bug` `lu` `M`
+- [x] **B22 · Déplacement, matte et parallaxe lisent une image coupée au cadre** `bug` `lu` `M`
   - **Où** : `layerPicture` (`canvas2d.ts:130`) dessine le calque source dans un canvas de la taille de l'image. Quand le calque traité est lui-même déplacé, incliné ou agrandi, la source ne le suit pas.
   - **À faire** : un choix « suit le calque / reste en place » pour la source, et une source dessinée à sa taille quand elle suit. Dépend de B8.
+  - **Fait** : Option `follow` (« Source ») sur matte, déplacement, parallaxe et flou de profondeur ; tout effet de module qui déclare `follow` l'a aussi. `frame` (défaut, comportement existant) : la source reste à sa place dans l'image, y compris sous un calque incliné dessiné à plat (l'image de la source y est ramenée par l'homographie inverse ; avant, elle était lue en coordonnées de l'image dans l'espace à plat, donc au mauvais endroit). `layer` : la source est posée comme un enfant du calque traité (bouge, tourne, grandit, s'incline avec lui), dessinée à la taille que le calque a là. Test : `packages/cli/test/render-effect-source.test.ts`.
 
 - [ ] **B23 · Dégradés et fondus de couleur ternes au milieu** `amélioration` `lu` `M`
   - **Où** : `mixColor` (`packages/core/src/color.ts:51`) et les dégradés du canvas mélangent en sRGB : bleu vers jaune passe par le gris.
