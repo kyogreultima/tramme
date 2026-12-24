@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cells, counter } from '../src/text.ts';
+import { cells, counter, counterPairs } from '../src/text.ts';
 
 /** a context whose glyphs have the widths given (8 for any other) */
 const ctx = (widths: Record<string, number>) => ({ measureText: (ch: string) => ({ width: widths[ch] ?? 8 }) }) as unknown as CanvasRenderingContext2D;
@@ -35,3 +35,29 @@ describe('counter', () => {
   });
 });
 
+
+describe('a counter whose number of digits changes (plan C10)', () => {
+  it('pairs the digits from the right, separators with separators', () => {
+    expect(counterPairs('99', '100')).toEqual([{ a: '', b: '1' }, { a: '9', b: '0' }, { a: '9', b: '0' }]);
+    expect(counterPairs('999', '1,000')).toEqual([{ a: '', b: '1' }, { a: '', b: ',' }, { a: '9', b: '0' }, { a: '9', b: '0' }, { a: '9', b: '0' }]);
+    expect(counterPairs('1,200', '980')).toEqual([{ a: '1', b: '' }, { a: '2', b: '9' }, { a: '0', b: '8' }, { a: '0', b: '0' }]);
+    expect(counterPairs('9 %', '10 %')).toEqual([{ a: '', b: '1' }, { a: '9', b: '0' }, { a: ' ', b: ' ' }, { a: '%', b: '%' }]);
+    // the same length: by position, as before
+    expect(counterPairs('00', '42')).toEqual([{ a: '0', b: '4' }, { a: '0', b: '2' }]);
+  });
+
+  it('keeps the units under the units while it rolls, the new digit coming in from nothing', () => {
+    const drawn: [string, number, number][] = [];
+    const g = {
+      measureText: () => ({ width: 10 }), fillText: (s: string, x: number, y: number) => drawn.push([s, x, y]),
+      save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, set font(_: string) {}, set letterSpacing(_: string) {}, set fillStyle(_: unknown) {}, textAlign: '', textBaseline: '',
+    } as unknown as CanvasRenderingContext2D;
+    const props = Object.fromEntries(Object.entries(counter.props).map(([k, d]) => [k, (d as { default: unknown }).default])) as never as Parameters<NonNullable<typeof counter.render.canvas2d>>[1];
+    counter.render.canvas2d!(g, { ...props, from: '99', to: '100', progress: 0.5, turns: 0, align: 'left', size: 10 }, { asset: () => 'x' } as never);
+    const xs = [...new Set(drawn.map(([, x]) => x))].sort((a, b) => a - b);
+    // three columns: the leading 1 rolling in, the tens and the units rolling from 9 to 0
+    expect(xs).toHaveLength(3);
+    expect(drawn.filter(([s, x]) => x === xs[0]).map(([s]) => s)).toEqual(['1']);
+    expect(drawn.filter(([, x]) => x === xs[2]).map(([s]) => s).sort()).toEqual(['0', '9']);
+  });
+});

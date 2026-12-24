@@ -77,6 +77,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A layer added from the menu never shows an empty picture: it waits with a « Choose: Transcript » hint and a button to that setting, brings the data file it needs (formula, map), or starts with an example.
 - Layers added on a dark project no longer come in near-black: the flock, the plain stick figure and interface pieces take colours and a theme that show on the background, and badges, cursors and device frames are sized for the frame.
 - Data typed as text reads numbers the French way too (« 12,5 », « 1 200 », « −3 », « 12 % », « 3,2 M€ »), says what it could not read, and negative bars hang under the axis; journey names can be separated by semicolons.
+- A counter that gains or loses a digit (99 → 100) keeps its units under its units, the new digit rolling in from nothing.
 
 ## [0.39.1] - 2026-12-07
 

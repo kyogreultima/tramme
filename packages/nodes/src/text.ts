@@ -141,6 +141,30 @@ export function cells(ctx: CanvasRenderingContext2D, s: string, progress = 0): n
   return [...s].map((ch) => { const own = ctx.measureText(ch).width; return /\d/.test(ch) ? cw + (own - cw) * settle : own; });
 }
 
+/**
+ * The characters of `from` and `to` paired as a counter rolls them (plan C10): by position when both
+ * have the same length (as before), else from the right, digit to digit, a separator to the same
+ * separator, so 99 → 100 keeps its units under its units; a digit with nothing facing it rolls in
+ * from the void (a: '') or out to it (b: '').
+ */
+export function counterPairs(from: string, to: string): { a: string; b: string }[] {
+  const f = [...from], t = [...to];
+  if (f.length === t.length) return t.map((b, i) => ({ a: f[i], b }));
+  const out: { a: string; b: string }[] = [];
+  let i = f.length - 1, j = t.length - 1;
+  while (j >= 0 || i >= 0) {
+    const a = i >= 0 ? f[i] : undefined, b = j >= 0 ? t[j] : undefined;
+    const da = a !== undefined && /\d/.test(a), db = b !== undefined && /\d/.test(b);
+    if (b === undefined) { if (da) out.unshift({ a: a!, b: '' }); i--; continue; }
+    if (db && da) { out.unshift({ a: a!, b }); i--; j--; continue; }
+    if (db) { if (a !== undefined) { i--; continue; } out.unshift({ a: '', b }); j--; continue; }
+    // a separator or a sign of `to`: with the same one of `from`, or alone
+    if (a === b) { out.unshift({ a: a!, b }); i--; } else out.unshift({ a: '', b });
+    j--;
+  }
+  return out;
+}
+
 export const counter: NodeType<CounterProps> = {
   type: 'text.counter', title: 'Counter', category: 'Text',
   props: {
@@ -166,17 +190,29 @@ export const counter: NodeType<CounterProps> = {
       setType(ctx, p, host);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
-      const widths = cells(ctx, p.to, p.progress), cw = Math.max(...widths, 0);
+      const pairs = counterPairs(p.from, p.to), pr = p.progress;
+      // the cells of what lands; a digit that rolls out to nothing narrows away as the number settles
+      const landing = cells(ctx, pairs.map((q) => q.b || '0').join(''), pr), x0 = Math.max(0, Math.min(1, (pr - 0.85) / 0.15));
+      const widths = pairs.map((q, i) => (q.b ? landing[i] : landing[i] * (1 - x0 * x0 * (3 - 2 * x0))));
+      let cw = 0;
+      for (const d of '0123456789') cw = Math.max(cw, ctx.measureText(d).width);
       let x = alignX(p.align, widths.reduce((s, w) => s + w, 0));
-      const top = -p.size * p.ascent, h = p.size * p.lineHeight, pr = p.progress;
-      const from = [...p.from], to = [...p.to]; // characters, as cells measures them
-      for (let i = 0; i < to.length; i++) {
-        const a = from[i] ?? '', b = to[i], cx = x + widths[i] / 2;
+      const top = -p.size * p.ascent, h = p.size * p.lineHeight, dir = p.direction === 'down' ? -1 : 1;
+      for (let i = 0; i < pairs.length; i++) {
+        const { a, b } = pairs[i], cx = x + widths[i] / 2;
         x += widths[i];
-        if (!/\d/.test(a) || !/\d/.test(b) || pr >= 1 || pr <= 0) { ctx.fillText(pr <= 0 ? a : b, cx, 0); continue; }
+        // a new leading digit rolls in from the void, a lost one rolls out to it (plan C10)
+        if ((!a && /\d/.test(b) || !b && /\d/.test(a)) && pr > 0 && pr < 1) {
+          ctx.save();
+          ctx.beginPath(); ctx.rect(cx - cw, top, cw * 2, h); ctx.clip();
+          if (b) ctx.fillText(b, cx, dir * (1 - pr) * h); else ctx.fillText(a, cx, -dir * pr * h);
+          ctx.restore();
+          continue;
+        }
+        if (!/\d/.test(a) || !/\d/.test(b) || pr >= 1 || pr <= 0) { const s = pr <= 0 ? a : b; if (s) ctx.fillText(s, cx, 0); continue; }
         // rolling back: the digits go down through the window, the next one comes from above
-        const da = Number(a), db = Number(b), dir = p.direction === 'down' ? -1 : 1;
-        const n = ((dir * (db - da) + 10) % 10) + 10 * p.turns * (i === to.length - 1 ? 1 : 0);
+        const da = Number(a), db = Number(b);
+        const n = ((dir * (db - da) + 10) % 10) + 10 * p.turns * (i === pairs.length - 1 ? 1 : 0);
         const pos = n * pr, k = Math.floor(pos), f = pos - k, digit = (d: number) => String(((d % 10) + 10) % 10);
         ctx.save();
         ctx.beginPath(); ctx.rect(cx - cw, top, cw * 2, h); ctx.clip();

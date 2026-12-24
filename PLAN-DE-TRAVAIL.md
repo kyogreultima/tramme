@@ -563,9 +563,10 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - Les barres négatives descendent sous l'axe au lieu d'être à zéro.
   - **Fait** : `readNumber`, `splitItems` et `readData` dans `packages/core/src/read-numbers.ts` : virgule décimale quand la liste est séparée par `;` ou des retours à la ligne, sinon un nombre nu après une virgule, quand les autres ont une étiquette, est la partie décimale ; espaces de milliers (normale, insécable, fine), « 1,200.50 » et « 1.200,50 », moins typographique, `%`, devises, `k`, `M`, `Md` ; ce qui n'est pas compris est listé (`unread`) et dit dans la réponse de l'outil. Utilisées par `bar-chart`, `timeline`, `list`, `map-journey` (« Paris; Rome; Le Caire, Égypte »), les montants des événements, et la lecture CSV du pack charts (`ctx.readNumber`). Barres négatives : elles descendent sous l'axe placé à zéro, les étiquettes sous la plus basse. Le test qui décrivait l'ancien comportement est changé. Tests : `packages/core/test/read-numbers.test.ts`, `apps/editor/test/recipes.test.ts`.
 
-- [ ] **C10 · Un compteur saute quand le nombre de chiffres change** `bug` `mesuré` `S`
+- [x] **C10 · Un compteur saute quand le nombre de chiffres change** `bug` `mesuré` `S`
   - **Où** : `packages/nodes/src/text.ts` : `from` et `to` sont alignés à gauche, donc de 99 à 100 le chiffre des unités devient celui des dizaines.
   - **À faire** : aligner à droite, chiffre par chiffre, en tenant compte des séparateurs ; le nouveau chiffre de tête apparaît en roulant depuis le vide. Garder l'ancien comportement pour deux chaînes de même longueur.
+  - **Fait** : `counterPairs` dans `packages/nodes/src/text.ts` : même longueur, par position comme avant ; sinon depuis la droite, chiffre à chiffre, séparateur avec le même séparateur. Un chiffre de tête nouveau arrive en roulant depuis le vide, un chiffre perdu part en roulant et sa case se resserre en fin de course. Tests : `packages/nodes/test/text.test.ts` (99 → 100, 999 → 1,000, 1,200 → 980, 9 % → 10 %, et le dessin à mi-course).
 
 - [ ] **C11 · Le texte cinétique casse les emojis, l'arabe, l'hindi et les accents décomposés** `bug` `mesuré` `M`
   - **Où** : `plugins/kinetic.js` (`[...line]`), aussi `drawChip` dans `text.ts` et la frappe de `plugins/codeview.js`.
