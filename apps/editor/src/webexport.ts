@@ -5,17 +5,17 @@
 // SVG come from @tramme/interop.
 
 import { frameSpan } from './exportspan.ts';
-import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSource, StreamTarget, Input, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
 import { encodableAudio, encodableDeep, encodableVideo, encoderKnown, videoCodecsOf } from './encoders.ts';
 import { audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, videoBitrate, type ExportLevel } from '@tramme/core';
 import { applyPalette, GIFEncoder, quantize } from 'gifenc';
-import { zipSync } from 'fflate';
 import { LayerError, type TrammeDoc, type Registry } from '@tramme/core';
 import { fetchAssetReader, toLottie, toSvg } from '@tramme/interop';
 import { encodeWav, ExportAudioError, GpuLostError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type RenderProfileName } from '@tramme/render';
 
 import { AVC_FROM_STREAM } from './avc.ts';
 import { deviceTarget, keepAwake } from './device.ts';
+import { exportSink, zipStream } from './export-sink.ts';
 import { platform, tauri } from './tauri.ts';
 import type { WebFormat } from './formats.ts';
 import { pluginHost } from './plugins/index.ts';
@@ -64,12 +64,16 @@ export interface WebExportOptions {
   audioBitrate?: number;
   /** seconds between key frames (2 by default) */
   keyInterval?: number;
+  /** the file the person chose at the click (the system's dialog): written as the export goes (plan D4) */
+  picked?: FileSystemFileHandle | null;
 }
 
 export interface WebExportResult {
   blob: Blob; ext: string; warnings: string[];
   /** a film's weight as estimated before its frames (plan D3), bytes */
   estimate?: number;
+  /** the name of the file the person chose, written already (plan D4) */
+  savedAs?: string;
 }
 
 /** what an export says of the film's weight as it goes: the bytes encoded so far, and the weight it now expects (corrected by the real rate after 60 frames) */
@@ -124,6 +128,8 @@ const aborted = (signal?: AbortSignal) => { if (signal?.aborted) throw cancelled
 
 /** how long one step of the encoder (a frame, the end of the file) may take before it is taken as stalled */
 const ENCODE_LIMIT = 60_000;
+/** what the file target gathers before it writes (plan D4): memory stays at about this much, whatever the film's length */
+const STREAM_CHUNK = 16 << 20;
 
 /** a hardware encoder that stopped answering (Media Foundation on some integrated GPUs): the export starts over in software */
 class EncoderStalled extends Error {}
@@ -241,7 +247,9 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     };
 
     if (format === 'png') {
-      const files: Record<string, [Uint8Array, { level: 0 }]> = {};
+      // the archive written as the pictures come, never whole in memory (plan D4)
+      const sink = await exportSink('frames.png.zip', { picked: opts.picked });
+      const zip = zipStream(sink);
       const c2 = document.createElement('canvas');
       c2.width = W; c2.height = H;
       const ctx = c2.getContext('2d')!;
@@ -250,10 +258,11 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
         aborted(opts.signal);
         ctx.putImageData(new ImageData(new Uint8ClampedArray(await readFrame(f)), W, H), 0, 0);
         const png = await new Promise<Blob>((res, rej) => c2.toBlob((b) => (b ? res(b) : rej(new Error(t('export.pngFailed')))), 'image/png'));
-        files[`${String(k).padStart(5, '0')}.png`] = [new Uint8Array(await png.arrayBuffer()), { level: 0 }];
+        try { await zip.add(`${String(k).padStart(5, '0')}.png`, new Uint8Array(await png.arrayBuffer())); }
+        catch (e) { await sink?.abort(); throw e; }
         opts.onProgress?.(k + 1, frames);
       }
-      return { blob: new Blob([zipSync(files) as BlobPart], { type: 'application/zip' }), ext: 'png.zip', warnings: [] };
+      return { blob: await zip.end(), ext: 'png.zip', warnings: [], ...(sink?.savedAs ? { savedAs: sink.savedAs } : {}) };
     }
 
     if (format === 'gif') {
@@ -303,8 +312,10 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     const encode = async (hardwareAcceleration: 'no-preference' | 'prefer-software'): Promise<Blob> => {
       // on a phone the film goes to a file as it is encoded (a long one would not fit in memory): the MP4 is patched in place, so no fast start
       const device = platform === 'android' ? await deviceTarget(`export-${Date.now().toString(36)}.${webm ? 'webm' : 'mp4'}`) : null;
-      const target = device?.target ?? new BufferTarget();
-      const output = new Output({ format: webm ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: device ? false : 'in-memory' }), target });
+      // elsewhere, the file chosen at the click or one of the browser's private storage, written as it goes (plan D4)
+      const sink = device ? null : await exportSink(`film.${webm ? 'webm' : 'mp4'}`, { picked: opts.picked, estimate });
+      const target = device?.target ?? (sink ? new StreamTarget(sink.writable, { chunked: true, chunkSize: STREAM_CHUNK }) : new BufferTarget());
+      const output = new Output({ format: webm ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: device || sink ? false : 'in-memory' }), target });
       const quality = new Quality({ bitrate: videoBps }), keyFrameInterval = opts.keyInterval ?? 2;
       // the bytes encoded so far: the weight expected is corrected by them after 60 frames
       let bytes = 0;
@@ -351,22 +362,26 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
         await encoderStep(output.finalize(), opts.signal);
       } catch (e) {
         // not awaited: a stalled encoder would hold the error back
-        output.cancel().catch(() => {});
+        output.cancel().catch(() => {}).finally(() => { void sink?.abort(); });
         throw e;
       }
-      const blob = device ? await device.finish() : new Blob([(target as BufferTarget).buffer!], { type: webm ? 'video/webm' : 'video/mp4' });
+      const blob = device ? await device.finish() : sink ? await sink.finish() : new Blob([(target as BufferTarget).buffer!], { type: webm ? 'video/webm' : 'video/mp4' });
+      savedAs = sink?.savedAs;
       if (audio) await encoderStep(verifySound(blob, audioCodec), opts.signal);
       return blob;
     };
     const ext = webm ? 'webm' : 'mp4';
+    let savedAs: string | undefined;
     const audioWarn = audioFallback ? [t('export.webmForSound')] : [];
     try {
-      return { blob: await encode('no-preference'), ext, estimate, warnings: [...audioWarn, ...deepWarn, ...(deep ? [t('export.tenBitWith', { codec: deep.label })] : [])] };
+      const blob = await encode('no-preference');
+      return { blob, ext, estimate, ...(savedAs ? { savedAs } : {}), warnings: [...audioWarn, ...deepWarn, ...(deep ? [t('export.tenBitWith', { codec: deep.label })] : [])] };
     } catch (e) {
       if (!(e instanceof EncoderStalled)) throw e;
       // the hardware encoder stalled: the whole film again, encoded in software (slower, but it finishes)
       opts.onProgress?.(0, frames);
-      return { blob: await encode('prefer-software'), ext, estimate, warnings: [...audioWarn, ...deepWarn, t('export.softwareEncoder', { s: ENCODE_LIMIT / 1000 })] };
+      const blob = await encode('prefer-software');
+      return { blob, ext, estimate, ...(savedAs ? { savedAs } : {}), warnings: [...audioWarn, ...deepWarn, t('export.softwareEncoder', { s: ENCODE_LIMIT / 1000 })] };
     }
   } finally {
     // the graphics card given back at once: a page holds only so many contexts, and the preview needs its own

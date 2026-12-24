@@ -9,21 +9,42 @@ import { platform } from './tauri.ts';
 /** what the button that calls saveBlob says: a phone has no computer to save to, its sheet saves or shares */
 export const saveLabel = (): string => (platform === 'android' ? t('topbar.saveOnDevice') : t('topbar.saveToComputer'));
 
+type Picker = (o: unknown) => Promise<FileSystemFileHandle>;
+const picker = (): Picker | undefined => (typeof window === 'undefined' ? undefined : (window as unknown as { showSaveFilePicker?: Picker }).showSaveFilePicker);
+
+/** whether this browser asks where to save a file (Chrome, Edge), outside the phone's app */
+export const canPickSaveFile = (): boolean => platform !== 'android' && !!picker();
+
+/**
+ * Where the person wants the file, asked with the system's dialog (to call at a click: the browser asks
+ * only then); null without the dialog or for a type it refuses, an AbortError when they close it.
+ */
+export async function pickSaveFile(name: string, mime: string): Promise<FileSystemFileHandle | null> {
+  const ask = picker();
+  if (!ask || platform === 'android') return null;
+  const ext = name.includes('.') ? name.slice(name.indexOf('.')) : '';
+  try {
+    return await ask({ suggestedName: name, types: ext ? [{ description: name, accept: { [mime || 'application/octet-stream']: [ext.slice(ext.lastIndexOf('.'))] } }] : undefined });
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    // a type the dialog refuses
+    return null;
+  }
+}
+
 export async function saveBlob(blob: Blob, name: string): Promise<boolean> {
   if (platform === 'android') return saveOnDevice(blob, name);
-  const picker = (window as unknown as { showSaveFilePicker?: (o: unknown) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
-  if (picker) {
-    try {
-      const ext = name.includes('.') ? name.slice(name.indexOf('.')) : '';
-      const handle = await picker({ suggestedName: name, types: ext ? [{ description: name, accept: { [blob.type || 'application/octet-stream']: [ext.slice(ext.lastIndexOf('.'))] } }] : undefined });
+  try {
+    const handle = await pickSaveFile(name, blob.type);
+    if (handle) {
       const w = await handle.createWritable();
       await w.write(blob);
       await w.close();
       return true;
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return false;
-      // a type the dialog refuses: fall back to a download
     }
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return false;
+    // a file the dialog could not write: a download then
   }
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: name });

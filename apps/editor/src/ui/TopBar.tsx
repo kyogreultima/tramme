@@ -6,7 +6,7 @@ import { audioClips, pointer, stringifyDoc, type TrammeDoc } from '@tramme/core'
 import { DOCUMENT } from '@tramme/project';
 import { api } from '../api.ts';
 import { confirmWith } from '../confirm.ts';
-import { saveBlob, saveLabel } from '../download.ts';
+import { canPickSaveFile, pickSaveFile, saveBlob, saveLabel } from '../download.ts';
 import { fileProject, requireFileProject, sameFileProject, safeName, takenPaths, upload, type FileProject } from '../files.ts';
 import { canRedo, canUndo, comp, commit, redo, redoLabel, S, saveHeld, saveNow, toast, undo, undoLabel } from '../state.ts';
 import { ago, contentEnd, fmtSeconds, snap } from '../model.ts';
@@ -44,7 +44,7 @@ const FORMATS: [string, string, number, number][] = [
   ['4k', '16:9 · 3840×2160', 3840, 2160],
 ];
 
-interface Done { blob: Blob; name: string; seconds: number; warnings: string[]; project: ExportProject; saved?: string }
+interface Done { blob: Blob; name: string; seconds: number; warnings: string[]; project: ExportProject; saved?: string; savedAs?: string }
 
 /** a film just exported, on its way to the gallery (accounts in the cloud only): its dialog outlives the export popover */
 const galleryVideo = signal<Blob | null>(null);
@@ -153,6 +153,8 @@ type ExpState = { done: number; total: number; preparing?: boolean; weight?: imp
 // again) neither stops the export nor loses the finished file — opening the
 // popover again shows the progress or the result as it stands
 const expState = signal<ExpState | null>(null);
+/** the formats whose file is written as it is made (plan D4) */
+const STREAMED = new Set<WebFormat>(['mp4', 'webm', 'png']);
 const expFormat = signal<WebFormat>('mp4');
 const expSamples = signal('doc');
 /** the marked part of the film only, when it has marks */
@@ -204,6 +206,13 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
     const t0 = performance.now(), at = S.time.peek();
     const project = exportProject(), base = new URL(project.docUrl, location.href).href;
     const compId = S.compId.peek(), registry = S.registry.peek(), format = expFormat.value;
+    // a film or a picture sequence: where to put it asked now, at the click, and written there as it is made (plan D4)
+    let picked: FileSystemFileHandle | null = null;
+    if (STREAMED.has(format) && canPickSaveFile()) {
+      const ext = format === 'png' ? 'png.zip' : format;
+      try { picked = await pickSaveFile(`${safeName(S.project.peek().name)}.${ext}`, format === 'png' ? 'application/zip' : `video/${format}`); }
+      catch (e) { if ((e as Error).name === 'AbortError') return; }
+    }
     const { withoutLayer } = await import('../webexport.ts');
     const doc = skip.reduce((d, l) => withoutLayer(d, l, compId), S.doc.peek());
     expAbort.current = new AbortController();
@@ -215,13 +224,13 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
           projectId: project.id,
         compId, registry, t: at, signal: expAbort.current.signal,
         samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value),
-        depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, ...encode,
+        depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, ...encode, picked,
         onPreparing: () => { if (sameExportProject(project) && expState.value && 'total' in expState.value) expState.value = { ...expState.value, preparing: true }; },
         onProgress: (done, total, weight) => { if (sameExportProject(project) && (done % 3 === 0 || done === total)) expState.value = { done, total, weight }; },
       }));
       const stem = safeName(S.project.peek().name);
       const name = format === 'svg' ? `${stem}_${at.toFixed(2)}.svg` : `${stem}.${r.ext}`;
-      expState.value = { blob: r.blob, name, seconds: (performance.now() - t0) / 1000, warnings: r.warnings, project };
+      expState.value = { blob: r.blob, name: r.savedAs ?? name, seconds: (performance.now() - t0) / 1000, warnings: r.warnings, project, ...(r.savedAs ? { savedAs: r.savedAs } : {}) };
     } catch (e) {
       const failed = (e as { layer?: import('../webexport.ts').FailedLayer }).layer;
       expState.value = (e as Error).name === 'AbortError' ? null : { error: (e as Error).message, ...(failed ? { layer: failed } : {}) };
@@ -321,7 +330,9 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
         <div class="mono faint" style={{ fontSize: 11, userSelect: 'text', wordBreak: 'break-all' }}>{state.name} · {t('topbar.nMb', { n: (state.blob.size / 1e6).toFixed(2) })}</div>
         {state.warnings.length > 0 && <ul class="export-warn">{state.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
         <div class="export-saves">
-          <button class="btn sm" onClick={() => saveBlob(state.blob, state.name)}><Icon name="download" />{saveLabel()}</button>
+          {state.savedAs
+            ? <span class="faint" style={{ fontSize: 11 }}>{t('export.savedAs', { name: state.savedAs })}</span>
+            : <button class="btn sm" onClick={() => saveBlob(state.blob, state.name)}><Icon name="download" />{saveLabel()}</button>}
           {gallery === 'ready' && <button class="btn sm primary" onClick={() => { galleryVideo.value = state.blob; }}><Icon name="upload" />{t('gallery.publishButton')}</button>}
           {state.saved
             ? <span class="faint" style={{ fontSize: 11 }}>{t('topbar.keptInPath', { path: state.saved })}</span>

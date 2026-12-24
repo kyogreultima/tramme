@@ -96,6 +96,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Building the editor from its own folder no longer produces a blank page; a build that misses a file now fails with what is missing.
 - Fixing the size for a publishing destination no longer breaks the film: a film of the same proportions is rendered at the destination's size and frame rate without changing the project, and a film of other proportions gets its own version (filled, or whole over a blurred copy, its colour or a gradient), the original left as it is
 - The first export of a session no longer waits silently for the video encoder to start: the export panel asks for it as soon as it opens, the answer is kept for the session, and the progress says the encoder is being prepared when it is not ready yet
+- Long exports no longer have to fit in memory: the film is written as it is made, to the place you choose when your browser asks where to save, or to the browser's private storage otherwise, with a clear message when there is not enough room; PNG sequences are written as a streamed ZIP
 
 ## [0.39.1] - 2026-12-07
 

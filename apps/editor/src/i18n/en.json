@@ -1787,6 +1787,8 @@
     "fromFpsBroughtDown": "{from} fps brought down to {to} fps (GIF limit)",
     "webcodecsUnavailableInThis": "WebCodecs unavailable in this browser",
     "preparingEncoder": "Preparing the encoder…",
+    "savedAs": "Saved as {name}",
+    "noRoom": "There is not enough room in this browser’s storage for this film: about {need} MB are needed, {free} MB are free. Choose a lower quality or a smaller size, or free some room.",
     "quality": "Quality",
     "level.light": "Light",
     "level.normal": "Normal",

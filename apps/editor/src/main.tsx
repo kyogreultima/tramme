@@ -170,6 +170,8 @@ boot().then(() => {
   watchUpdates();
   // the exports on the server asked from this browser, followed until they are told over (CloudRender.tsx)
   resumeRenders();
+  // the files earlier exports left in the browser's private storage (export-sink.ts)
+  void import('./export-sink.ts').then((m) => m.clearExportLeftovers()).catch(() => {});
   // the projects the last page of this window was moving
   void resumeMoves();
   // signed in, the preferences are the account's, the same on every device (prefs-sync.ts)

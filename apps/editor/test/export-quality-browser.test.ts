@@ -1,5 +1,6 @@
 // An export at a quality and a size (plan D3): a 1080p film exported in 720p at the light quality has
-// the right size, a weight within 25 % of the estimate, and the document has not moved.
+// the right size, a weight within 25 % of the estimate, and the document has not moved. Its file is
+// written to the browser's private storage as it is made (plan D4).
 // Contributors without Chrome skip it (CHROME_PATH points to one).
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -42,7 +43,7 @@ it.skipIf(!CHROME)('a 1080p film in 720p at the light quality: its size, its wei
           const input = new Input({ source: new BlobSource(r.blob), formats: ALL_FORMATS });
           try {
             const v = await input.getPrimaryVideoTrack();
-            return { width: v.displayWidth, height: v.displayHeight, bytes: r.blob.size, estimate: r.estimate, corrected: weight && weight.estimate, after: JSON.stringify(doc) };
+            return { onDisk: r.blob instanceof File, width: v.displayWidth, height: v.displayHeight, bytes: r.blob.size, estimate: r.estimate, corrected: weight && weight.estimate, after: JSON.stringify(doc) };
           } finally { input.dispose(); }
         };
       ` },
@@ -60,9 +61,11 @@ it.skipIf(!CHROME)('a 1080p film in 720p at the light quality: its size, its wei
     browser = launched.browser;
     await launched.page.goto(`http://127.0.0.1:${port}/project/document.tramme.json`);
     await launched.page.waitForFunction(() => 'runExport' in globalThis);
-    const r = await launched.page.evaluate((d) => (globalThis as unknown as { runExport: (d: unknown) => Promise<{ width: number; height: number; bytes: number; estimate: number; corrected: number | null; after: string }> }).runExport(d), doc);
+    const r = await launched.page.evaluate((d) => (globalThis as unknown as { runExport: (d: unknown) => Promise<{ onDisk: boolean; width: number; height: number; bytes: number; estimate: number; corrected: number | null; after: string }> }).runExport(d), doc);
     console.log(`720p light: ${(r.bytes / 1e6).toFixed(2)} MB, estimated ${(r.estimate / 1e6).toFixed(2)} MB, corrected ${((r.corrected ?? 0) / 1e6).toFixed(2)} MB`);
     expect([r.width, r.height]).toEqual([1280, 720]);
+    // written to the browser's private storage as it was made, read back from disk (plan D4)
+    expect(r.onDisk).toBe(true);
     // 4 s at 4 Mb/s × (1280 × 720 / 1920 × 1080)^0.75: about 1.1 MB
     expect(r.estimate / 1e6).toBeCloseTo(1.1, 1);
     expect(Math.abs(r.bytes - r.estimate) / r.estimate).toBeLessThan(0.25);
