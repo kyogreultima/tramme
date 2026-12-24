@@ -48,6 +48,13 @@ export interface PropDef {
    * as the pack's own tool does (plan C6)
    */
   packFile?: string;
+  /**
+   * json props: how the inspector edits it (plan C8), when its value does not say it (an empty list):
+   * rows under columns, a list, colour swatches, a field per key, or a few numbers side by side
+   */
+  shape?: 'table' | 'list' | 'colors' | 'keyvalue' | 'point' | 'size3' | 'box';
+  /** json props with a shape: what its elements are, one setting (a list of numbers) or the columns of a row */
+  items?: PropDef | Record<string, PropDef>;
   /** true: kept in the document but not offered as a row of the inspector (a property another section edits) */
   hidden?: boolean;
   /** false: static only (no keyframes, expression or link) */

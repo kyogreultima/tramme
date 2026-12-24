@@ -551,7 +551,7 @@ const scatterNode = {
   ai: { when: 'two measures together (spend against reach, years against life): the points move between the periods and their trails tell where they came from; label only the points the voice names', avoid: 'more than 30 points, labels on every point (they collide — the check says so), a story the axes do not tell' },
   props: {
     values: { type: 'json', default: [{ name: 'Alpha', x: 20, y: 30 }, { name: 'Beta', x: 55, y: 62 }, { name: 'Gamma', x: 80, y: 40 }], label: 'Points', animatable: false, description: '[{ name, x, y, size? }]' },
-    periods: { type: 'json', default: null, nullable: true, label: 'Over time', animatable: false, description: '[{ period, points: { name: { x, y } } }, …]: the points travel between the periods with the progress' },
+    periods: { type: 'json', shape: 'list', items: { period: { type: 'string', default: '' }, points: { type: 'json', default: {} } }, default: null, nullable: true, label: 'Over time', animatable: false, description: '[{ period, points: { name: { x, y } } }, …]: the points travel between the periods with the progress' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: '0: the first period; key it to move the points' },
     labels: { type: 'bool', default: true, label: 'Labels', animatable: false },
     trails: { type: 'bool', default: true, label: 'Trails', animatable: false },

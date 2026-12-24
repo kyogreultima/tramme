@@ -31,6 +31,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The preview now tells apart a layer whose file is loading (a discreet outline), a missing file (its name), a layer with no file or folder chosen yet (a hint to choose one) and a real error (the red frame); a 3D model with a missing file no longer stops the whole preview, and exports draw none of these.
 - The finishing vignette can now darken the whole picture, including full-frame video, not only the background colour; one added from the menu does so, and existing documents keep their look.
 - The safe-zone check uses the real safe area: 10% from the edges, or clear of the platforms' interface in a vertical frame.
+- Settings that held JSON are now edited as tables (paste from a spreadsheet, import a CSV), lists, colour swatches, fields or numbers side by side; the raw JSON is still there under Advanced, and a mistake in it is shown at its line instead of silently refused.
 
 ### Fixed
 

@@ -38,7 +38,7 @@ export const code: NodeType<CodeProps> = {
   props: {
     module: { type: 'asset', default: null, nullable: true, assetType: 'module', label: 'Module', animatable: false },
     entry: { type: 'string', default: 'default', label: 'Export', animatable: false },
-    params: { type: 'json', default: null, nullable: true, label: 'Settings', animatable: false },
+    params: { type: 'json', shape: 'keyvalue', default: null, nullable: true, label: 'Settings', animatable: false },
   },
   async load(p, host) { await entryOf(p, host)?.init?.(p.params, host); },
   render: {

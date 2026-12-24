@@ -296,7 +296,7 @@ const codeNode = {
     lang: { type: 'enum', default: 'js', options: LANGS, label: 'Language', animatable: false },
     from: { type: 'string', default: '', label: 'Previous version', description: 'the code it changes from: the tokens both share slide, the rest leaves and arrives, over "progress"' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: '1: the whole code shown (or the change done); key it for the typing' },
-    highlight: { type: 'json', default: [], label: 'Highlight', description: 'the lines (1-based) to lift; the others dim, the view scrolls to the first' },
+    highlight: { type: 'json', shape: 'list', items: { type: 'number', default: 1 }, default: [], label: 'Highlight', description: 'the lines (1-based) to lift; the others dim, the view scrolls to the first' },
     size: { type: 'number', default: 26, min: 8, step: 1, unit: 'px', label: 'Type size' },
     panel: { type: 'vec2', default: [960, 620], label: 'Panel', unit: 'px', animatable: false },
     ink: { type: 'paint', default: '@text', label: 'Code colour' },

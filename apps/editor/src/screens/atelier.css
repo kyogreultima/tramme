@@ -771,3 +771,45 @@ svg.i.flip { transform: rotate(180deg); }
 .prompter-block { display: flex; flex-direction: column; gap: 6px; }
 .prompter-sentence { display: flex; gap: 10px; color: var(--text); font-size: var(--fs-md); }
 .prompter-block input { padding: 8px 10px; border: 0; border-radius: var(--r-sm); background: var(--field); color: var(--text); font: inherit; outline: none; }
+
+/* the editor of a JSON setting (plan C8): tables scroll sideways in a narrow inspector, lists and fields stack */
+.json-edit { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.json-tuple { display: flex; gap: 4px; min-width: 0; }
+.json-tuple .field.num { flex: 1 1 0; min-width: 0; }
+.json-list, .json-fields { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.json-row { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.json-row > :first-child { flex: 1 1 auto; min-width: 0; }
+.json-row-tools { display: inline-flex; gap: 1px; flex: none; }
+.json-cell { width: 100%; min-width: 56px; box-sizing: border-box; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--field, transparent); color: inherit; font: inherit; font-size: 12px; }
+.json-cell.num { text-align: right; font-variant-numeric: tabular-nums; }
+.json-cell:focus { outline: none; border-color: var(--accent); }
+.json-check { width: 16px; height: 16px; accent-color: var(--accent); }
+.json-table-box { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.json-table-wrap { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; -webkit-overflow-scrolling: touch; }
+.json-table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 12px; }
+.json-table th, .json-table td { padding: 2px 3px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.json-table th { font-weight: 500; color: var(--text-2, inherit); text-align: left; }
+.json-table td .json-cell { min-width: 64px; max-width: 160px; }
+.json-table td .field { min-width: 96px; }
+.json-col { display: flex; gap: 2px; align-items: center; }
+.json-col .json-cell { font-weight: 600; min-width: 56px; }
+.json-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.json-file { position: relative; overflow: hidden; cursor: pointer; }
+.json-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.json-field { display: grid; grid-template-columns: minmax(48px, 30%) minmax(0, 1fr) 20px; gap: 4px; align-items: center; }
+.json-field.nested { grid-template-columns: minmax(0, 1fr) 20px; }
+.json-field.nested .json-key { grid-column: 1 / -1; }
+.json-field.nested .json-value { grid-column: 1; padding-left: 8px; border-left: 2px solid var(--line); }
+.json-key { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-2, inherit); }
+.json-new select { flex: none; max-width: 96px; font-size: 12px; }
+.json-item { border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px 6px; }
+.json-item > summary { display: flex; align-items: center; gap: 4px; cursor: pointer; list-style: none; min-height: 26px; }
+.json-item > summary::-webkit-details-marker { display: none; }
+.json-item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.json-raw > summary { cursor: pointer; font-size: 11px; color: var(--text-3, inherit); }
+.json-raw-text { width: 100%; box-sizing: border-box; font-family: var(--mono, ui-monospace, monospace); font-size: 11px; border: 1px solid var(--line); border-radius: 6px; padding: 6px; background: var(--field, transparent); color: inherit; resize: vertical; }
+@media (max-width: 400px) {
+  .json-field { grid-template-columns: minmax(0, 1fr) 20px; }
+  .json-field .json-key { grid-column: 1 / -1; }
+  .json-field .json-value { grid-column: 1; }
+}

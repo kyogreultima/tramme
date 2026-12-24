@@ -338,7 +338,7 @@ const formula = {
     glyphs: { type: 'asset', assetType: 'json', default: null, nullable: true, packFile: 'glyphs.json', label: 'Glyphs', animatable: false, description: 'the font\'s glyph table, copied into the project by the formula tool' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'the writing on, or the change' },
     size: { type: 'number', default: 64, min: 12, unit: 'px', label: 'Size' },
-    colours: { type: 'json', default: {}, label: 'Colours', animatable: false, description: '{ "a": "@accent", "c": "#C2503C" }: the symbols named, coloured' },
+    colours: { type: 'json', shape: 'keyvalue', items: { type: 'color', default: '@accent' }, default: {}, label: 'Colours', animatable: false, description: '{ "a": "@accent", "c": "#C2503C" }: the symbols named, coloured' },
     fill: { type: 'paint', default: '@text', label: 'Ink' },
     accent: { type: 'paint', default: '@accent', label: 'Accent', description: 'the colour of \\color{accent} and of "@accent" in the colours' },
     accent2: { type: 'paint', default: '@accent', label: 'Second accent', description: 'the colour of \\color{accent2}' },

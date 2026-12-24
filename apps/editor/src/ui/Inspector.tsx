@@ -23,6 +23,7 @@ import { SceneCode, sceneFolder } from './SceneCode.tsx';
 import { TimeVolumeView, type VolumeRows } from './TimeVolume.tsx';
 import { distributionVolume, modifierVolume } from '../field-volume.ts';
 import { ColorField, NumberField, openMenu, Popover, Select, Seg, TextInput, Toggle, type MenuItem } from './controls.tsx';
+import { JsonEditor } from './JsonEditor.tsx';
 import { Icon, kindColor, kindIcon } from './icons.tsx';
 import { mediaOf, transcribe, TranscribeButton } from './Transcribe.tsx';
 import { transcribing, transcriptIdOf } from '../speech.ts';
@@ -521,7 +522,7 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick }: { def: Pro
     }
     case 'path':
       if (def.format === 'curve' || def.format === 'hue-curve') return <CurveField value={value as PathValue | null} rest={def.default as PathValue | undefined} hue={def.format === 'hue-curve'} onDraft={onDraft} onCommit={onCommit} />;
-      return <JsonField value={value} label={label} onCommit={onCommit} />;
+      return <JsonEditor def={def} value={value} tokens={ctx.tokens} onCommit={onCommit} />;
     case 'color':
       return value === null ? <NullPaint onSet={() => onCommit('#FFFFFF')} /> : <ColorField value={rawColor(value)} tokens={ctx.tokens} onDraft={onDraft} onCommit={onCommit} onPick={onPick} />;
     case 'paint':
@@ -538,7 +539,7 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick }: { def: Pro
       return <Select value={v} options={[['linear', t('common.linear')], ['hold', t('common.hold')], ...eases]} onChange={onCommit} />;
     }
     default:
-      return <JsonField value={value} label={label} onCommit={onCommit} />;
+      return <JsonEditor def={def} value={value} tokens={ctx.tokens} onCommit={onCommit} />;
   }
 }
 
@@ -653,18 +654,6 @@ function CurveField({ value, rest, hue, onDraft, onCommit }: { value: PathValue 
           onDblClick={(e) => { e.stopPropagation(); if (i > 0 && i < pts.length - 1) onCommit(write(pts.filter((_, j) => j !== i))); }} />
       ))}
     </svg>
-  );
-}
-
-function JsonField({ value, onCommit }: { value: unknown; label: string; onCommit: (v: unknown) => void }) {
-  const [bad, setBad] = useState(false);
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <TextInput code value={JSON.stringify(value ?? null, null, 1).replace(/\n\s*/g, ' ')} onCommit={(s) => {
-        try { onCommit(JSON.parse(s)); setBad(false); } catch { setBad(true); }
-      }} />
-      {bad && <div class="prop-note err">{t('inspector.invalidJson')}</div>}
-    </div>
   );
 }
 

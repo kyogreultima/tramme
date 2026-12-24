@@ -30,6 +30,7 @@ const P: Record<string, string> = {
   user: 'M8 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 13.5a5 5 0 0 1 10 0',
   chevron: 'M6 4l4 4-4 4',
   chevronDown: 'M4 6l4 4 4-4',
+  chevronUp: 'M4 10l4-4 4 4',
   foldAll: 'M5 2.5l3 3 3-3M5 13.5l3-3 3 3M3 8h10',
   unfoldAll: 'M5 5.5l3-3 3 3M5 10.5l3 3 3-3M3 8h10',
   plus: 'M8 3.5v9M3.5 8h9',

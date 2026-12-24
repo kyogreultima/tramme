@@ -30,7 +30,7 @@ export const image: NodeType<ImageProps> = {
     zoom: { type: 'number', default: 1, label: 'Zoom', min: 0, step: 0.01, unit: 'x' },
     offset: { type: 'vec2', default: [0, 0], label: 'Offset', unit: 'px' },
     crop: { type: 'bool', default: true, label: 'Crop to frame' },
-    box: { type: 'json', default: null, nullable: true, label: 'Source area', description: "[x0, y0, x1, y1] in image pixels; the asset's by default" },
+    box: { type: 'json', shape: 'box', default: null, nullable: true, label: 'Source area', description: "[x0, y0, x1, y1] in image pixels; the asset's by default" },
   },
   path({ size: [w, h] }) { const p = new Path2D(); p.rect(-w / 2, -h / 2, w, h); return p; },
   bounds: ({ size: [w, h] }) => ({ x: -w / 2, y: -h / 2, w, h }),
