@@ -517,9 +517,10 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **À faire** : le poser sous la ligne de base mesurée (`fontBoundingBoxDescent`) et sous la **dernière** ligne quand il y en a plusieurs.
   - **Fait** : Le trait se pose sous la jambe mesurée de la **dernière** ligne (`descent` dans `apps/editor/src/fit.ts` : `fontBoundingBoxDescent` ou l'encre de « gjpqy » avec la police du titre, estimation sinon), avec un écart ; le sous-titre se décale d'autant. Test : `apps/editor/test/title-bar.test.ts`.
 
-- [ ] **C4 · Diagrammes : étiquettes trop hautes dans leur boîte, flèches presque invisibles sur fond sombre** `bug` `mesuré` `S`
+- [x] **C4 · Diagrammes : étiquettes trop hautes dans leur boîte, flèches presque invisibles sur fond sombre** `bug` `mesuré` `S`
   - **Où** : `plugins/diagram.js:432` environ : le texte est posé au centre de la boîte **sans** `baseline: 'middle'` (l'origine d'un texte est sa ligne de base), et un texte de plusieurs lignes descend d'autant ; `:340` : la couleur vient d'un jeton `ink` que les projets neufs n'ont pas (ils ont `text`), donc du repli `#1c1917`, presque noir sur un fond presque noir.
   - **À faire** : centrer le bloc de lignes (hauteur mesurée), chercher `ink` puis `text` puis une couleur contrastée avec le fond (fonction de A3) ; même recherche pour `plate`. Test sur fond clair et sombre, étiquettes de 1, 2 et 3 lignes.
+  - **Fait** : Les étiquettes posent leur bloc de lignes au centre de la boîte (des capitales de la première ligne à la ligne de base de la dernière). Couleurs : `readableColor` dans `packages/core/src/readable.ts` (avec `colourOf` et `backdropOf`, sortis de `model.ts` ; `layerColors` de A3 s'en sert) cherche `ink` puis `text` puis une couleur à 4,5:1 du fond, et `plate` à 4,5:1 de l'encre ; offerte aux outils par `ctx.readableColor`. Le contrôle de lisibilité du pack retrouve la boîte d'une étiquette par son nom. Pack diagram 1.0.2. Test : `apps/editor/test/diagram-labels.test.ts` (fond clair, sombre, jeton `ink` sombre ; 1, 2 et 3 lignes).
 
 - [ ] **C5 · Sous-titres : un mot plus long que le cadre sort des deux côtés** `bug` `mesuré` `M`
   - **Où** : `packages/nodes/src/captions.ts`. En majuscules ou en grande taille, « anticonstitutionnellement » est coupé à gauche et à droite.

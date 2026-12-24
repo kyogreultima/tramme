@@ -356,6 +356,7 @@ export const tools = [{
     //   signal: aborted when the user stops the turn; progress(done, total, step?): how far a long tool is
     //   packFile(path): a data file beside a shipped pack (plugins/<pack>/), for the packs only
     //   fitText?(text, { width, lines?, max, min, weight?, tracking?, font? }): the text sized and broken to the width as the recipes do it: balanced lines, then smaller down to min, then an ellipsis ({ size, lines, text, width, cut })
+    //   readableColor?(names, ratio, fallback, against?): a colour that stands out from against (a colour or @token, the composition's background by default) by ratio (3 shapes, 4.5 type): the first named colour token that does, another, fallback, or white or near-black
     //   safeArea?(width?, height?): where text is safe in the composition (or a frame of that size): title safe, or clear of the platforms' interface in a vertical frame
     //   fetch(url, init): an installed plugin's declared requests (meta.permissions), a Response
     const ops = [/* JSON Patch operations on ctx.doc */];

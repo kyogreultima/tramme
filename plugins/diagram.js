@@ -10,6 +10,8 @@
 
 // ── the text parser ──────────────────────────────────────────
 
+/** capitals sit this fraction of the size above the baseline's middle (the text node's CAP), and a label's lines this far apart (em) */
+const CAP = 0.36, LINE = 1.2;
 const ARROW = /-{3,}>?|-\.+->|={2,}>|-->/;
 
 /**
@@ -346,8 +348,10 @@ const diagramTool = {
     const ts = typeSize * k;
     const tokens = doc.tokens ?? {};
     const colorOf = (name, fallback) => (tokens[name]?.type === 'color' ? `@${name}` : fallback);
-    const ink = colorOf('ink', '#1c1917');
-    const plate = colorOf('plate', '#f4f1ea');
+    // lines and type that read on the background (`ink`, else `text`, else a colour that stands out), and
+    // boxes the type reads on (`plate`, else the same search against the ink), where the host says it (plan C4)
+    const ink = ctx.readableColor ? ctx.readableColor(['ink', 'text'], 4.5, '#1c1917') : colorOf('ink', '#1c1917');
+    const plate = ctx.readableColor ? ctx.readableColor(['plate'], 4.5, '#f4f1ea', ink) : colorOf('plate', '#f4f1ea');
     const accent = colorOf('accent', '#2EC4B6');
     const enter = easeOf(tokens);
     // the route the highlight lifts: the chain of edges from a source into the node
@@ -438,10 +442,13 @@ const diagramTool = {
           fill: plate, stroke: ink, strokeWidth: 2,
         },
       });
+      // the block of lines centred in its box: the capitals of the first line to the baseline of the last (plan C4)
+      const size = Math.round(ts), [lx, ly] = world(n.cx, n.cy);
+      const first = r2(ly + CAP * size - (n.lines.length - 1) * LINE * size / 2);
       layer(take(`dt-${id}`), {
         type: 'text', name: `label ${n.label}`, in: at,
-        transform: { position: world(n.cx, n.cy), opacity: { $k: [{ t: r2(t + 0.05), v: 0 }, { t: r2(t + 0.25), v: onRoute ? 1 : dim }] } },
-        props: { text: n.lines.join('\n'), size: Math.round(ts), weight: 600, align: 'center', color: ink },
+        transform: { position: [lx, first], opacity: { $k: [{ t: r2(t + 0.05), v: 0 }, { t: r2(t + 0.25), v: onRoute ? 1 : dim }] } },
+        props: { text: n.lines.join('\n'), size, lineHeight: LINE, weight: 600, align: 'center', color: ink },
       });
     });
     const gid = take('diagram');
@@ -487,8 +494,8 @@ const diagramCheck = {
         for (const t of texts) {
           const size = t.props.size ?? 0;
           if (size > 0 && size < minType) out.push({ check: 'diagram-legibility', severity: 'warning', message: `${dia.layer.name}: "${String(t.props.text).slice(0, 24)}" is set at ${Math.round(size)} px — under ${Math.round(minType)} px nobody reads it on a phone`, layers: [t.id] });
-          // the label against its own box, found by its centre
-          const box = boxes.find((b) => Math.hypot((b.transform?.position?.[0] ?? 0) - (t.transform?.position?.[0] ?? 0), (b.transform?.position?.[1] ?? 0) - (t.transform?.position?.[1] ?? 0)) < 2);
+          // the label against its own box, found by its name (the label's lines are centred on the box, not its origin)
+          const box = boxes.find((b) => b.layer.name === `box ${t.layer.name.slice(6)}`) ?? boxes.find((b) => Math.abs((b.transform?.position?.[0] ?? 0) - (t.transform?.position?.[0] ?? 0)) < 2 && Math.abs((b.transform?.position?.[1] ?? 0) - (t.transform?.position?.[1] ?? 0)) < (b.props.size?.[1] ?? 0) / 2);
           if (box) {
             const text = String(t.props.text ?? '');
             const w = Math.max(...text.split('\n').map((l) => l.length), 4) * size * 0.62;
@@ -512,7 +519,7 @@ const diagramCheck = {
   },
 };
 
-export const meta = { id: 'tramme/diagram', name: 'diagram', version: '1.0.1', description: 'Flows, architectures, cycles and trees from flowchart text, laid out layered, ring or hub, drawn as editable boxes and self-drawing edges', api: 1 };
+export const meta = { id: 'tramme/diagram', name: 'diagram', version: '1.0.2', description: 'Flows, architectures, cycles and trees from flowchart text, laid out layered, ring or hub, drawn as editable boxes and self-drawing edges', api: 1 };
 export const tools = [diagramTool];
 export const checks = [diagramCheck];
 export const messages = {

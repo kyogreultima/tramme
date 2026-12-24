@@ -1,7 +1,7 @@
 // Pure helpers over the document for the editor: tree order, parents,
 // keyframes, time formatting, and the ops of common edits.
 
-import { animatedProps, carriedStart, contrastRatio, isColor, tokenValue, type NodeType, getAt, keysOf, parentOf, pointer, propPath, rawProp, setKeyframe, setProp, shiftLayerOps, snap, splitLayerOps, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
+import { animatedProps, backdropOf, carriedStart, readableColor, type NodeType, getAt, keysOf, parentOf, pointer, propPath, rawProp, setKeyframe, setProp, shiftLayerOps, snap, splitLayerOps, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
 import { locale, t } from './i18n/index.ts';
 import { chainText } from './effect-chain.ts';
 
@@ -386,18 +386,7 @@ function firstAsset(doc: TrammeDoc, type: string) {
   return Object.entries(doc.assets).find(([, a]) => a.type === type)?.[0] ?? null;
 }
 
-/** a colour of the document, its token resolved, or null when it reads as none */
-function colourOf(doc: TrammeDoc, v: unknown): string | null {
-  try {
-    const c = typeof v === 'string' && v.startsWith('@') ? tokenValue(doc.tokens, v) : v;
-    return typeof c === 'string' && isColor(c) ? c : null;
-  } catch { return null; }
-}
-
-/** what a composition is seen on: its background, black without one (an export without a background is transparent, played on black) */
-export function backdropOf(doc: TrammeDoc, compId: string): string {
-  return colourOf(doc, doc.compositions[compId]?.background) ?? '#000000';
-}
+export { backdropOf };
 
 /**
  * The colours a new layer takes so that it shows on the composition's background: the
@@ -405,16 +394,7 @@ export function backdropOf(doc: TrammeDoc, compId: string): string {
  * stands out (3:1 for a shape, 4.5:1 for type), else white or near-black, whichever reads.
  */
 export function layerColors(doc: TrammeDoc, compId: string): { fill: string; ink: string } {
-  const back = backdropOf(doc, compId);
-  const reads = (c: string | null, ratio: number) => !!c && contrastRatio(c, back) >= ratio;
-  const plain = contrastRatio('#FFFFFF', back) >= contrastRatio('#111111', back) ? '#FFFFFF' : '#111111';
-  const tokens = Object.entries(doc.tokens).filter(([, k]) => k.type === 'color');
-  const pick = (first: string, ratio: number, fallback: string) => {
-    if (doc.tokens[first]?.type === 'color' && reads(colourOf(doc, `@${first}`), ratio)) return `@${first}`;
-    const other = tokens.find(([name]) => reads(colourOf(doc, `@${name}`), ratio));
-    return other ? `@${other[0]}` : reads(fallback, ratio) ? fallback : plain;
-  };
-  return { fill: pick('accent', 3, '#2EC4B6'), ink: pick('text', 4.5, plain) };
+  return { fill: readableColor(doc, compId, ['accent'], 3, '#2EC4B6'), ink: readableColor(doc, compId, ['text'], 4.5, '#111111') };
 }
 
 /** a new layer of a node type, centred, with sensible defaults, in colours that show on the background */

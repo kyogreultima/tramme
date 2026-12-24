@@ -61,6 +61,8 @@ export interface ToolContext {
   fitText?(text: string, o: { width: number; lines?: number; max: number; min: number; weight?: number; tracking?: number; font?: string | null }): Fitted;
   /** where text is safe in the composition the tool works on, or in a frame of the size given (title safe, or clear of the platforms' interface in a vertical frame) */
   safeArea?(width?: number, height?: number): Rect;
+  /** a colour that stands out from `against` (a colour or `@token`; the composition's background when absent) by `ratio`: the first named colour token that does, another colour token, `fallback`, or white or near-black (readableColor) */
+  readableColor?(names: string[], ratio: number, fallback: string, against?: string): string;
   /** the files of the project (path, bytes), the ones the document does not reference included (documents brought in) */
   files(): Promise<{ path: string; size: number }[]>;
   /** the files of a web scene's folder (scenes/<id>), whatever their type; absent in the command line */

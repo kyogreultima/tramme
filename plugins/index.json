@@ -304,7 +304,7 @@
       "Diagram": "Diagramme",
       "a flow, architecture, cycle or tree written as flowchart text (a Mermaid subset) or JSON, laid out layered, ring or hub, and built as editable boxes, labels and edges that draw themselves in reading order; one route can be highlighted": "un flux, une architecture, un cycle ou un arbre écrit en texte flowchart (un sous-ensemble de Mermaid) ou JSON, disposé en couches, anneau ou étoile, et construit en boîtes, libellés et arêtes éditables qui se tracent dans l'ordre de lecture ; une route peut être mise en avant"
     },
-    "version": "1.0.1",
+    "version": "1.0.2",
     "entries": [
       {
         "name": "diagram",

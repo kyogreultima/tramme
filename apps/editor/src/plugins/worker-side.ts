@@ -4,7 +4,7 @@
 // runs their tools and checks against a context whose every reach into the
 // project is a message answered by the page. Nothing here touches the DOM.
 
-import { fitText, Registry, safeArea, type TrammeDoc, type CheckContext, type CheckType, type EffectType, type ModifierType, type MotionReport, type NodeType, type PluginModule, type Quad, type QualityIssue, type SoundCue, type ToolContext, type ToolOutput } from '@tramme/core';
+import { fitText, readableColor, Registry, safeArea, type TrammeDoc, type CheckContext, type CheckType, type EffectType, type ModifierType, type MotionReport, type NodeType, type PluginModule, type Quad, type QualityIssue, type SoundCue, type ToolContext, type ToolOutput } from '@tramme/core';
 import type { VectorAnswer, VectorFile, VectorFormat } from './protocol.ts';
 import { estimate, makeKit, type Measure } from '../build-kit.ts';
 import type { Ask, CheckCtxData, ClockSample, DrawPayload, DrawResult, FrameAnswer, FramePayload, FromWorker, LayerSample, MotionSample, PlacedSample, PluginDecl, SandboxDoc, SchemaEffect, SchemaModifier, SchemaNode, ToWorker, ToolCtxData } from './protocol.ts';
@@ -147,6 +147,7 @@ export function startWorkerSide({ post, importModule, sandbox: makeSandbox }: Wo
         return fitText(text, { ...o, measure: m === estimate ? undefined : (s, size) => m(s, family, size, o.weight ?? 400, o.tracking ?? 0, false) });
       },
       safeArea: (w, h) => { const c = doc.compositions[data.compId]; return safeArea(w ?? c.width, h ?? c.height); },
+      readableColor: (names, ratio, fallback, against) => readableColor(doc, data.compId, names, ratio, fallback, against),
       assetUrl: (id) => { const src = doc.assets[id]?.src; if (!src) throw new Error(`unknown asset: ${id}`); return new URL(src, base).href; },
       fileUrl: (path) => new URL(path, base).href,
       readText: (path) => ask(call, { kind: 'readText', path }),

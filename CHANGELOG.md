@@ -19,6 +19,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Gradients and colour animations can mix their colours in OKLab or OKLCh, so blue to yellow stays bright and coloured in the middle instead of going through grey; new gradients use OKLab, existing documents keep their look.
 - GLSL effects now know their layer's box, the frame number, the layer's duration, the composition's aspect and a stable per-layer seed, so a sweep or a gleam can follow the layer.
 - Plugins can size text like the recipes do: `ctx.fitText` and `ctx.safeArea` in tools, `host.fitText` in nodes.
+- Plugin tools can ask for a colour that reads on the background: `ctx.readableColor`.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -69,6 +70,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Recipes, templates and the diagram, charts, interface, chat and walkthrough packs fit long text: balanced lines, then a smaller size, then an ellipsis, always inside the safe area (clear of TikTok and Reels buttons in vertical frames).
 - The lower third's band now follows the measured name and role, on two lines at most.
 - The section title's bar no longer cuts through descenders (g, j, p, q, y): it sits under the last line, as deep as the font's descenders go.
+- Diagram labels are centred in their boxes, and diagram lines, boxes and labels stay readable on a dark background.
 
 ## [0.39.1] - 2026-12-07
 
