@@ -173,8 +173,11 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
     const layerOf = (id: string, t: number, cid: string) => {
       try { return doc.compositions[cid]?.layers[id] ? evaluator.layerAt(id, t, cid) : null; } catch { return null; }
     };
+    // during a fast motion blur: how long the shutter stays open in the composition being drawn (s), the sub-frames of a changing layer
+    let blur: { span: number; samples: number } | null = null;
     const hostAt = (f: { t: number; frame: number }, cid: string) => (layerId: string): Host => ({
       layerId,
+      ...(blur ? { shutterSpan: blur.span } : {}),
       layerIn: doc.compositions[cid]?.layers[layerId]?.in ?? 0,
       t: f.t,
       frame: f.frame,
@@ -186,7 +189,14 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
       assetInfo: (id) => assetInfo(id) as never,
       assetUrl: (id) => new URL(String(assetInfo(id).src), side.docUrl).href,
       compositionSize: (cid2: string) => { const c = doc.compositions[cid2]; return c ? { width: c.width, height: c.height, duration: c.duration } : null; },
-      drawComposition: (ctx: CanvasRenderingContext2D, cid2: string, t2: number, inst?: Instance) => { const fr = evaluator.frame(t2, cid2, inst); if (fr.background) { ctx.fillStyle = fr.background; ctx.fillRect(0, 0, fr.comp.width, fr.comp.height); } drawComposed(ctx, fr, envOf(fr, cid2)); },
+      drawComposition: (ctx: CanvasRenderingContext2D, cid2: string, t2: number, inst?: Instance, edges?: [number, number]) => {
+        const fr = evaluator.frame(t2, cid2, inst);
+        if (fr.background) { ctx.fillStyle = fr.background; ctx.fillRect(0, 0, fr.comp.width, fr.comp.height); }
+        // the fast motion blur goes on inside, from the composition's own times at the shutter's edges
+        const outer = blur, motion = outer && edges ? velocityOf(evaluator, fr, 0, outer.samples, edges) : undefined;
+        if (outer) blur = edges && edges[1] > edges[0] ? { span: edges[1] - edges[0], samples: outer.samples } : null;
+        try { drawComposed(ctx, fr, { ...envOf(fr, cid2), motion }); } finally { blur = outer; }
+      },
       drawLayer: (ctx: CanvasRenderingContext2D, lid: string) => { const L = layerOf(lid, f.t, cid); if (L) drawLayers(ctx, [{ ...L, layer: { ...L.layer, visible: true } }], envOf({ t: f.t }, cid)); },
       layer: (lid: string) => { const L = layerOf(lid, f.t, cid); return L ? { props: L.props, transform: L.transform, in: L.layer.in ?? 0, out: L.layer.out ?? comp.duration } : null; },
       state: (() => simsOf(cid, layerId, f.t, f)) as Host['state'],
@@ -251,7 +261,8 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
       for (const ts of times) {
         const frame = ts === p.t ? frame0 : evaluator.frame(ts, p.compId);
         const scratch = pool.get(w, h);
-        drawFrame(scratch, frame, { ...envOf({ t: ts }, p.compId), motion });
+        blur = motion ? { span: shutter / comp.fps, samples } : null;
+        try { drawFrame(scratch, frame, { ...envOf({ t: ts }, p.compId), motion }); } finally { blur = null; }
         compositor.add(scratch.canvas as unknown as OffscreenCanvas, 1 / times.length);
         pool.release(scratch);
       }

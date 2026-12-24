@@ -375,10 +375,11 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **Fini quand** : une barre qui tourne d'un demi-tour en 6 images, un zoom et un déplacement donnent, en flou rapide, une image à plus de 35 dB de PSNR de celle à 32 sous-images.
   - **Fait** : `velocityOf` garde pour chaque calque sa transformation complète aux deux bords de l'obturateur (position, rotation, échelle, ancre, placement par la caméra), relative à l'instant de l'image ; le shader suit pour chaque pixel 16 transformations intermédiaires (déplacement du pivot, rotation, échelle et cisaillement interpolés séparément, une rotation suit son arc) ; `motionBox` prend l'enveloppe du balayage. Repli : un calque dont les propriétés, effets ou masques changent pendant l'obturateur, ou qui simule, est dessiné à chaque sous-image et moyenné. Test : `packages/cli/test/render-velocity.test.ts` (demi-tour en 6 images : 55,8 dB ; zoom : 64 dB ; déplacement ; taille qui change : tous > 35 dB face à 32 sous-images).
 
-- [ ] **B6 · Pas de flou de mouvement dans les compositions imbriquées avec le flou rapide** `bug` `lu` `M`
+- [x] **B6 · Pas de flou de mouvement dans les compositions imbriquées avec le flou rapide** `bug` `lu` `M`
   - **Où** : `drawNested` et `layerPicture` ne transmettent pas `motion`.
   - **À faire** : évaluer les vitesses dans chaque composition imbriquée au temps local qui lui correspond (vitesse et bouclage compris).
   - Dépend de B5.
+  - **Fait** : pendant un flou rapide, l'hôte donne `shutterSpan` ; le nœud `comp` passe à `drawComposition` les temps locaux de la composition imbriquée aux bords de l'obturateur (vitesse, départ, boucle et décalage des instances compris), et le moteur (`drawNested`, comme le rendu du bac à sable) évalue les mouvements à ces temps ; à la couture d'une boucle, rien n'est suivi. `layerPicture` garde le mouvement, pour qu'un matte reste aligné. Test : composition imbriquée jouée à vitesse 2 dans `render-velocity.test.ts`.
 
 - [ ] **B7 · Un même film doit être identique dans l'aperçu, l'export du navigateur, la ligne de commande et le rendu en ligne** `bug` `mesuré` `M`
   - **À faire** : un seul endroit décrit les profils (`fidèle`, `rapide`) : nombre de sous-images, mode de flou, `raster`, profondeur. L'éditeur, `packages/cli/src/jobs.ts` et `apps/renderer/server.ts` le lisent. Un test rend 6 images de chaque exemple par chaque chemin et les compare.

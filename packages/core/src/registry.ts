@@ -118,6 +118,14 @@ export interface Host {
    * a video reads its picture at t − shutter, or two of its frames would blend.
    */
   shutter?: number;
+  /**
+   * During a fast motion blur (one picture, blurred along each layer's move),
+   * how long the shutter stays open (s of this composition's time): a node
+   * that draws another composition passes that composition's local times at
+   * the shutter's two edges to drawComposition, so what moves inside is
+   * blurred too.
+   */
+  shutterSpan?: number;
   /** the picture may be drawn quickly, a little less finely: the preview while it plays or follows a drag (exports and still frames never) */
   quick?: boolean;
   frame: number;
@@ -137,8 +145,11 @@ export interface Host {
    * arrived. Exports wait for it; the preview redraws.
    */
   defer?(pending: Promise<unknown>): void;
-  /** draw another composition of the document at its local time t, from (0, 0) (nested compositions), read through an instance when it is a component; false when something in it was still loading (deferred) */
-  drawComposition?(ctx: CanvasRenderingContext2D, compId: string, t: number, instance?: Instance): boolean | void;
+  /**
+   * draw another composition of the document at its local time t, from (0, 0) (nested compositions), read through an instance when it is a component; false when something in it was still loading (deferred).
+   * `edges`: its local times at the shutter's edges (shutterSpan), for the fast motion blur of what moves inside it
+   */
+  drawComposition?(ctx: CanvasRenderingContext2D, compId: string, t: number, instance?: Instance, edges?: [number, number]): boolean | void;
   /** size and duration of a composition of the document */
   compositionSize?(compId: string): { width: number; height: number; duration: number } | null;
   /**

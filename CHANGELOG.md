@@ -41,6 +41,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - An adjustment layer now replaces the picture it treats (a blur no longer lets the sharp image show through), works under a composition camera, respects its masks, and inside a group treats only the group's layers below it.
 - The camera's depth of field now blurs every layer away from the focus, including layers with effects and whole groups, once over the finished picture.
 - The fast motion blur (used by the command line and online renders) now follows rotation, scaling and camera moves along their real path, and falls back to sub-frames for layers whose content changes during the shutter, so it matches the full-quality blur.
+- The fast motion blur now also blurs what moves inside nested compositions, at their own speed.
 
 ## [0.39.1] - 2026-12-07
 

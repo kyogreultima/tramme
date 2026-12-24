@@ -162,7 +162,7 @@ function layerPicture(like: CanvasRenderingContext2D, id: string, env: DrawEnv):
   const off = env.pool.get(like.canvas.width, like.canvas.height);
   if (env.scale) off.setTransform(env.scale[0], 0, 0, env.scale[1], 0, 0);
   // drawn even when hidden: a matte layer is usually hidden
-  drawLayer(off, { ...L, layer: { ...L.layer, visible: true } }, { ...env, motion: undefined });
+  drawLayer(off, { ...L, layer: { ...L.layer, visible: true } }, env);
   return off;
 }
 

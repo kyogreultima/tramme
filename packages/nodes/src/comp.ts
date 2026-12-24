@@ -58,10 +58,13 @@ export const comp: NodeType<CompProps> = {
       const s = host.compositionSize(p.comp);
       if (!s) return;
       const lt = localTime(p, host.t, host.layerIn ?? 0, s.duration);
-      const draw = (inst?: Instance, at = lt) => {
+      // during a fast motion blur, its own times at the shutter's edges (its speed and loop included)
+      const span = host.shutterSpan ?? 0;
+      const around = span > 0 ? [-span / 2, span / 2].map((d) => localTime(p, host.t + d, host.layerIn ?? 0, s.duration)) as [number, number] : undefined;
+      const draw = (inst?: Instance, at = lt, edges = around) => {
         ctx.translate(-s.width / 2, -s.height / 2);
         if (p.crop) { ctx.beginPath(); ctx.rect(0, 0, s.width, s.height); ctx.clip(); }
-        host.drawComposition!(ctx, p.comp!, at, inst);
+        host.drawComposition!(ctx, p.comp!, at, inst, edges);
       };
       if (!p.$instances) return draw(p.$instance);
       // the instances in order, the first at the bottom
@@ -69,7 +72,7 @@ export const comp: NodeType<CompProps> = {
         ctx.save();
         ctx.translate(one.at[0], one.at[1]);
         if (one.rotation) ctx.rotate((one.rotation * Math.PI) / 180);
-        draw(one.instance, instanceTime(lt, one, s.duration));
+        draw(one.instance, instanceTime(lt, one, s.duration), around?.map((x) => instanceTime(x, one, s.duration)) as [number, number] | undefined);
         ctx.restore();
       }
     },

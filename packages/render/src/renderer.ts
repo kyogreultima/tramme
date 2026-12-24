@@ -57,10 +57,13 @@ export function subTimes(t: number, n: number, shutter: number, comp: Compositio
  * cannot be carried as one picture: it is evaluated at `samples` sub-frames
  * instead, drawn at each and averaged.
  */
-export function velocityOf(evaluator: Evaluator, frame: EvaluatedFrame, shutter: number, samples = 8): DrawEnv['motion'] {
+export function velocityOf(evaluator: Evaluator, frame: EvaluatedFrame, shutter: number, samples = 8, edges?: [number, number]): DrawEnv['motion'] {
   const { comp, t, compId } = frame;
   const [lo, hi] = shutterLimits(t, comp);
   const half = shutter / comp.fps / 2;
+  // a nested composition's own times at the edges (its speed, its loop): across a loop's seam, nothing to follow
+  if (edges && !(edges[0] <= t && t <= edges[1] && edges[1] > edges[0])) return undefined;
+  const t0 = edges ? edges[0] : Math.max(lo, t - half), t1 = edges ? edges[1] : Math.max(t, Math.min(hi, t + half));
   const frameAt = (ts: number) => (ts === t ? frame : evaluator.frame(ts, compId, frame.instance));
   /** every layer of a frame by id, a root one placed by the camera */
   const layersOf = (f: EvaluatedFrame) => {
@@ -76,12 +79,13 @@ export function velocityOf(evaluator: Evaluator, frame: EvaluatedFrame, shutter:
     return all;
   };
   const now = layersOf(frame);
-  const before = layersOf(frameAt(Math.max(lo, t - half)));
-  const after = layersOf(frameAt(Math.max(t, Math.min(hi, t + half))));
+  const before = layersOf(frameAt(t0));
+  const after = layersOf(frameAt(t1));
   const content = (L: EvaluatedLayer) => { try { return JSON.stringify([L.props, L.effects.map((e) => e.props), L.masks?.map((m) => m.props)]); } catch { return null; } };
   let subs: Map<string, EvaluatedLayer>[] | null = null;
   const framesOf = (id: string) => {
-    subs ??= subTimes(t, Math.max(2, samples), shutter, comp).map((ts) => layersOf(frameAt(ts)));
+    const n = Math.max(2, samples);
+    subs ??= (edges ? Array.from({ length: n }, (_, i) => t0 + ((i + 0.5) / n) * (t1 - t0)) : subTimes(t, n, shutter, comp)).map((ts) => layersOf(frameAt(ts)));
     const frames = subs.map((m) => m.get(id)).filter((L): L is EvaluatedLayer => !!L);
     return frames.length ? { frames } : undefined;
   };
@@ -316,18 +320,21 @@ export class Renderer {
     }
   }
 
+  /** during a fast motion blur: how long the shutter stays open (s, in the time of the composition being drawn), and the sub-frames of a layer drawn at each */
+  private blur: { span: number; samples: number } | null = null;
+
   hostFactory(f: { t: number; frame: number; instance?: Instance }, compId = this.compId): HostFactory {
     const { assets } = this;
     const comp = this.evaluator.comp(compId);
     return (layerId: string): Host => ({
       layerId, layerIn: comp.layers[layerId]?.in ?? 0,
-      t: f.t, frame: f.frame, shutter: this.shutterOffset, quick: this.quick, fps: comp.fps, width: comp.width, height: comp.height, duration: comp.duration,
+      t: f.t, frame: f.frame, shutter: this.shutterOffset, ...(this.blur ? { shutterSpan: this.blur.span } : {}), quick: this.quick, fps: comp.fps, width: comp.width, height: comp.height, duration: comp.duration,
       asset: <T>(id: string) => assets.use<T>(id, (p) => { this.pending.push(p); }),
       assetInfo: (id: string) => assets.info(id),
       assetUrl: (id: string) => assets.url(id),
       compositionSize: (id: string) => { const c = this.doc.compositions[id]; return c ? { width: c.width, height: c.height, duration: c.duration } : null; },
       // false when something it shows was still loading (it was deferred): a node keeping the picture draws it again
-      drawComposition: (ctx: CanvasRenderingContext2D, id: string, t: number, instance?: Instance) => { const n = this.pending.length; this.drawNested(ctx, id, t, instance); return this.pending.length === n; },
+      drawComposition: (ctx: CanvasRenderingContext2D, id: string, t: number, instance?: Instance, edges?: [number, number]) => { const n = this.pending.length; this.drawNested(ctx, id, t, instance, edges); return this.pending.length === n; },
       drawLayer: (ctx: CanvasRenderingContext2D, id: string) => { const L = this.layerOf(id, f.t, compId, f.instance); if (L) drawLayers(ctx, [{ ...L, layer: { ...L.layer, visible: true } }], this.env(f, compId)); },
       layer: (id: string) => { const L = this.layerOf(id, f.t, compId, f.instance); return L ? { props: L.props, transform: L.transform, in: L.layer.in ?? 0, out: L.layer.out ?? comp.duration } : null; },
       state: <T>() => this.simState(compId, layerId, f.t, f.instance) as T,
@@ -398,10 +405,15 @@ export class Renderer {
   }
 
   /** a nested composition at its local time: background plate, then its layers (through its own camera) */
-  private drawNested(ctx: CanvasRenderingContext2D, compId: string, t: number, instance?: Instance) {
+  private drawNested(ctx: CanvasRenderingContext2D, compId: string, t: number, instance?: Instance, edges?: [number, number]) {
     const f = this.evaluator.frame(t, compId, instance);
     if (f.background) { ctx.fillStyle = f.background; ctx.fillRect(0, 0, f.comp.width, f.comp.height); }
-    drawComposed(ctx, f, this.env(f, compId));
+    // a fast motion blur goes on inside, from the composition's own times at the shutter's edges
+    const outer = this.blur;
+    const motion = outer && edges ? velocityOf(this.evaluator, f, 0, outer.samples, edges) : undefined;
+    // the shutter in this composition's own time, for the compositions nested in it
+    if (outer) this.blur = edges && edges[1] > edges[0] ? { span: edges[1] - edges[0], samples: outer.samples } : null;
+    try { drawComposed(ctx, f, { ...this.env(f, compId), motion }); } finally { this.blur = outer; }
   }
 
   /** draw the layers of one instant on the scene canvas (no motion blur, no finish) */
@@ -548,6 +560,8 @@ export class Renderer {
     const motion = opts.motionBlur === 'velocity' && n > 1 && shutter > 0 ? velocityOf(this.evaluator, frame, shutter, n) : undefined;
     this.times.evaluate += performance.now() - e0;
     const times = motion ? [t] : subTimes(t, n, shutter, this.comp);
+    // seconds the shutter stays open, for the compositions nested in this one
+    const blur = motion ? { span: shutter / frame.comp.fps, samples: n } : null;
     let i = 0;
     return () => {
       if (i === 0) {
@@ -562,7 +576,8 @@ export class Renderer {
         this.times.evaluate += d0 - e1;
         // footage holds the frame's own picture across the shutter (Host.shutter)
         this.shutterOffset = ts - t;
-        try { this.drawScene(sub, motion); } finally { this.shutterOffset = 0; }
+        this.blur = blur;
+        try { this.drawScene(sub, motion); } finally { this.shutterOffset = 0; this.blur = null; }
         this.compositor.add(this.scene, 1 / times.length);
         this.times.draw += performance.now() - d0;
         if (i < times.length) return null;

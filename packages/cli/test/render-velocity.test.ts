@@ -15,7 +15,15 @@ function moving(transform: Record<string, unknown>, extra: Record<string, unknow
       layers: { bar: { type: 'shape.rect', transform: { position: [160, 90], ...transform }, props: { size: [120, 16], fill: '#FFFFFF', ...extra } } }, order: ['bar'] } },
   };
 }
+/** the move inside a nested composition, played at twice its speed */
+function nested() {
+  const d = moving({ position: { $expr: '[160 + (t - 2) * 300, 90]' } }) as any;
+  d.compositions.inner = { ...d.compositions.main, name: 'inner', duration: 4, background: null };
+  d.compositions.main = { ...d.compositions.main, layers: { shot: { type: 'comp', transform: { position: [160, 90] }, props: { comp: 'inner', speed: 2 } } }, order: ['shot'] };
+  return d;
+}
 const CASES: Record<string, ReturnType<typeof moving>> = {
+  nested: nested(),
   // half a turn in 6 frames
   turn: moving({ rotation: { $expr: 't * 900' } }),
   zoom: moving({ scale: { $expr: '[Math.exp((t - 1) * 6), Math.exp((t - 1) * 6)]' } }),
