@@ -28,6 +28,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A counter whose value starts with an emoji no longer writes "NaN".
 - An animated corner pin that passes through a flat state no longer fails the whole frame: the layer simply disappears for that instant.
 - "Terrain", "Keys" and "Riffle" work in a project that has no pointer yet.
+- The ticks of a list and the route of a map journey are drawn as lines, no longer filled in white.
 
 ## [0.39.1] - 2026-12-07
 

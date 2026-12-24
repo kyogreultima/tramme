@@ -240,10 +240,11 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **Fini quand** : les deux entrées du menu (nœud et preset) s'affichent.
   - **Fait** : le correctif du patch, et le test qui démarre puis fait avancer de 5 pas **chaque** nœud à simulation de chaque pack, état gelé à chaque pas (`apps/editor/test/packs.test.ts`, « the packs keep the engine's contracts »). Balles rebondissantes (nœud et preset) dessinées sur la planche.
 
-- [ ] **A5 · Les coches d'une liste et le trajet d'une carte sont remplis en blanc** `bug` `mesuré` `S`
+- [x] **A5 · Les coches d'une liste et le trajet d'une carte sont remplis en blanc** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/recipes.ts:417` et `:559`. Un tracé sans `fill` prend le blanc par défaut.
   - **À faire en plus** : cherche les autres tracés ouverts créés sans `fill` (`grep -rn "closed: false" apps/editor/src plugins`) et règle la cause : `shape.path` ne devrait pas remplir un tracé ouvert quand `fill` n'est pas donné. Comme ce serait un changement visible des documents existants, corrige les appels, pas le défaut.
   - **Fini quand** : aucune recette ni aucun outil ne crée de tracé ouvert rempli par accident (test qui passe toutes les recettes).
+  - **Fait** : correctif du patch ; les autres créations de `shape.path` (import SVG, icônes, diagrammes) donnent déjà leur remplissage, `null` pour un trait ; le défaut du nœud n'est pas changé (documents existants). Test dans `apps/editor/test/recipes.test.ts` : toutes les recettes (et les trois marqueurs de la liste) ne posent aucun tracé ouvert sans `fill: null`.
 
 - [ ] **A6 · L'export dans le navigateur dessine chaque calque sur le processeur** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/webexport.ts:130`, `Renderer.open(...)` sans `raster: 'gpu'`, alors que l'aperçu et les vignettes le passent.

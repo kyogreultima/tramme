@@ -14,6 +14,27 @@ async function use(doc: TrammeDoc, name: string, input: Record<string, unknown>,
 }
 
 describe('recipes', () => {
+  it('draw no open path filled by accident: an open line says it has no fill', async () => {
+    const SAMPLES: Record<string, Record<string, unknown>> = {
+      'kinetic-title': { text: 'Make it move' }, 'bar-chart': { data: 'A: 3, B: 5' }, stat: { value: '42 %' }, transition: {}, quote: { text: 'Less, but better', author: 'Rams' },
+      'logo-reveal': { name: 'Tramme', logo: 'logo' }, list: { items: 'One, Two, Three' }, timeline: { data: '2020: Launch, 2024: Scale' }, 'split-screen': {}, 'map-journey': { stops: '0.2,0.3 0.5,0.6 0.8,0.4' }, kit: { kit: 'punchy', font: false },
+    };
+    const { RECIPE_TOOLS } = await import('../src/recipes.ts');
+    for (const tool of RECIPE_TOOLS) {
+      expect(SAMPLES[tool.name], `a sample for the recipe ${tool.name}`).toBeDefined();
+      for (const extra of tool.name === 'list' ? [{}, { marker: 'number' }, { marker: 'dash' }] : [{}]) {
+        const start = project();
+        start.assets.logo = { type: 'image', src: 'assets/logo.png' };
+        start.assets.shot = { type: 'image', src: 'assets/shot.png' };
+        const doc = await use(start, tool.name, { ...SAMPLES[tool.name], ...extra });
+        for (const [id, l] of Object.entries(doc.compositions.main.layers)) {
+          const path = (l.props as { path?: { closed?: boolean } } | undefined)?.path;
+          if (l.type === 'shape.path' && path && path.closed === false) expect((l.props as { fill?: unknown }).fill, `${tool.name}: ${l.name ?? id} is an open line`).toBeNull();
+        }
+      }
+    }
+  });
+
   it('read data written by hand', () => {
     expect(parseData('2022: 12, 2023: 30,5; 2024 = 45')).toEqual([{ label: '2022', value: 12 }, { label: '2023', value: 30 }, { label: '3', value: 5 }, { label: '2024', value: 45 }]);
     expect(parseData('3, 7')).toEqual([{ label: '1', value: 3 }, { label: '2', value: 7 }]);
