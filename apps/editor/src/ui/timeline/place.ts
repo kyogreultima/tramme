@@ -27,26 +27,27 @@ async function placementOf(assetId: string, a: Asset, range?: [number, number]):
   return { layer, withSound, length };
 }
 
-async function putOnTrack(name: string, p: Placement | null, at: number, trackId: string, mode: 'insert' | 'overwrite'): Promise<boolean> {
+/** the clip put on the track, its layer's id; null when it could not go there */
+async function putOnTrack(name: string, p: Placement | null, at: number, trackId: string, mode: 'insert' | 'overwrite'): Promise<string | null> {
   const r = p && placeClipOps(S.doc.peek(), S.compId.peek(), name, p, snap(at, comp.peek().fps), trackId, mode);
-  if (!r) { toast(t('timeline.cannotPlaceHere'), 'error'); return false; }
-  if (!commit(t('timeline.placeName', { name }), r.ops)) return false;
+  if (!r) { toast(t('timeline.cannotPlaceHere'), 'error'); return null; }
+  if (!commit(t('timeline.placeName', { name }), r.ops)) return null;
   select([r.id]);
-  return true;
+  return r.id;
 }
 
-/** an asset of the project (a media, or a sub-clip) put on a track at `at` */
-export async function placeAsset(assetId: string, at: number, trackId: string, mode: 'insert' | 'overwrite'): Promise<boolean> {
+/** an asset of the project (a media, or a sub-clip) put on a track at `at`: the id of its clip, null when it could not go there */
+export async function placeAsset(assetId: string, at: number, trackId: string, mode: 'insert' | 'overwrite'): Promise<string | null> {
   const a = S.doc.peek().assets[assetId];
-  if (!a) return false;
+  if (!a) return null;
   const range = a.of !== undefined && a.range ? a.range : undefined;
   return putOnTrack(a.name || assetId, await placementOf(assetId, a, range), at, trackId, mode);
 }
 
 /** the part of a media between two marks (s of its file) put on a track at `at`: the source monitor's insert and overwrite */
-export async function placeRange(assetId: string, inAt: number, outAt: number, at: number, trackId: string, mode: 'insert' | 'overwrite'): Promise<boolean> {
+export async function placeRange(assetId: string, inAt: number, outAt: number, at: number, trackId: string, mode: 'insert' | 'overwrite'): Promise<string | null> {
   const a = S.doc.peek().assets[assetId];
-  if (!a) return false;
+  if (!a) return null;
   return putOnTrack(a.name || assetId, await placementOf(assetId, a, [inAt, outAt]), at, trackId, mode);
 }
 
@@ -70,4 +71,21 @@ export async function newSequenceFromAsset(assetId: string): Promise<boolean> {
   S.compId.value = id;
   select([]);
   return true;
+}
+
+/**
+ * Assets put on a track one after another from `at` (files dropped on it, plan C16): each clip
+ * starts where the one before ends. The ids of the clips placed.
+ */
+export async function placeAssetsInRow(assetIds: string[], at: number, trackId: string, mode: 'insert' | 'overwrite'): Promise<string[]> {
+  const placed: string[] = [];
+  let next = at;
+  for (const id of assetIds) {
+    const clip = await placeAsset(id, next, trackId, mode);
+    if (!clip) continue;
+    placed.push(clip);
+    const l = comp.peek().layers[clip];
+    if (l) next = l.out ?? comp.peek().duration;
+  }
+  return placed;
 }

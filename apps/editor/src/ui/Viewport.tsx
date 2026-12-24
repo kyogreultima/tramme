@@ -27,6 +27,7 @@ import { grading, Scopes } from './Scopes.tsx';
 import { Loader } from './Logo.tsx';
 import { plainRenderMessage, readyRenderer } from '../render-message.ts';
 import { WebSceneFrames } from './WebSceneFrames.tsx';
+import { carriesFiles, draggedCount, dropOnPicture, takeDrag } from './file-drop.tsx';
 
 /** a finger rather than a mouse: bigger handles */
 const coarse = handheld();
@@ -558,7 +559,9 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   const grid = S.grid.value, safe = S.safe.value, onion = S.onion.value;
 
   return (
-    <div class={`viewport${bare ? ' bare' : ''}`} data-tour="viewport" ref={host} onWheel={onWheel} onPointerDownCapture={touchDown} onPointerMove={touchMove} onPointerUp={touchUp} onPointerCancel={touchUp} style={{ cursor: spaceDown ? 'grab' : undefined }}>
+    <div class={`viewport${bare ? ' bare' : ''}`} data-tour="viewport" ref={host} onWheel={onWheel}
+      onDragOver={(e) => { if (!carriesFiles(e.dataTransfer) || !stageRef.current) return; const n = draggedCount(e.dataTransfer); takeDrag(e, n > 1 ? t('viewport.dropHereMany', { n }) : t('viewport.dropHere')); }}
+      onDrop={(e) => { if (!carriesFiles(e.dataTransfer) || !stageRef.current) return; e.preventDefault(); void dropOnPicture(e.dataTransfer, toComp(e)); }} onPointerDownCapture={touchDown} onPointerMove={touchMove} onPointerUp={touchUp} onPointerCancel={touchUp} style={{ cursor: spaceDown ? 'grab' : undefined }}>
       {!bare && grading() && <Scopes />}
       {!bare && currentRemote?.error && <div class="hint" style={{ position: 'absolute', top: 48, right: 12, zIndex: 4 }}>{t('viewport.isolatedUnavailable', { error: plainRenderMessage(currentRemote.error) })}</div>}
       {!bare && <div class="toolbar" data-tour="viewport-tools" onPointerDown={(e) => e.stopPropagation()}>

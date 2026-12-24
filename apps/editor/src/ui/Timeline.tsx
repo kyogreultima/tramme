@@ -33,6 +33,7 @@ import { addTrackOps, clipsOn, laneOrder } from './timeline/tracks.ts';
 import { endMoveOps, withLinks } from './timeline/clipDrag.ts';
 import { ASSET_MIME, COMP_MIME } from './timeline/assets-drag.ts';
 import { placeAsset, placeComp } from './timeline/place.ts';
+import { carriesFiles, draggedCount, dropOnTrack, takeDrag } from './file-drop.tsx';
 
 export const pps = signal(0);              // pixels per second (0: fit)
 const expanded = signal<Set<string>>(new Set());
@@ -531,14 +532,24 @@ export function Timeline() {
               const { track } = r;
               return (
                 <div key={`track.${track.id}`} data-track={track.id} class={`tl-row track${track.locked ? ' locked' : ''}${track.hidden || track.muted ? ' off' : ''}${dropLane === track.id ? ' drop' : ''}`} style={{ height: laneHeight(track) }}
-                  onDragOver={(e) => { if (!e.dataTransfer?.types.includes(ASSET_MIME) && !e.dataTransfer?.types.includes(COMP_MIME)) return; e.preventDefault(); setDropLane(track.id); }}
+                  onDragOver={(e) => {
+                    // files from the desktop: imported, then placed here, one after another (plan C16)
+                    if (carriesFiles(e.dataTransfer) && !track.locked) {
+                      const n = draggedCount(e.dataTransfer), time = timecode(snap(timeAt(e.clientX), c.fps), c.fps), name = track.name ?? track.id;
+                      takeDrag(e, n > 1 ? t('timeline.dropOnTrackMany', { n, track: name, time }) : t('timeline.dropOnTrack', { track: name, time }));
+                      setDropLane(track.id);
+                      return;
+                    }
+                    if (!e.dataTransfer?.types.includes(ASSET_MIME) && !e.dataTransfer?.types.includes(COMP_MIME)) return; e.preventDefault(); setDropLane(track.id);
+                  }}
                   onDragLeave={() => setDropLane(null)}
                   onDrop={(e) => {
+                    // the track makes room when it is magnetic, the clip lies over what is there otherwise; Alt does the other
+                    const mode = (track.magnetic ? !e.altKey : e.altKey) ? 'insert' : 'overwrite';
+                    if (carriesFiles(e.dataTransfer) && !track.locked) { e.preventDefault(); setDropLane(null); void dropOnTrack(e.dataTransfer, timeAt(e.clientX), track.id, mode); return; }
                     const asset = e.dataTransfer?.getData(ASSET_MIME), inner = e.dataTransfer?.getData(COMP_MIME);
                     if (!asset && !inner) return;
                     e.preventDefault(); setDropLane(null);
-                    // the track makes room when it is magnetic, the clip lies over what is there otherwise; Alt does the other
-                    const mode = (track.magnetic ? !e.altKey : e.altKey) ? 'insert' : 'overwrite';
                     if (inner) placeComp(inner, timeAt(e.clientX), track.id, mode); else void placeAsset(asset!, timeAt(e.clientX), track.id, mode);
                   }}>
                   {r.ids.map((id) => { const l = c.layers[id], a = l.in ?? 0; return clipView(id, l, a, Math.max(a, l.out ?? c.duration)); })}

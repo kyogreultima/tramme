@@ -95,12 +95,15 @@ async function addNodeLayer(n: NodeType) {
 /**
  * A layer of an asset of the project. A video plays whole: its layer is as
  * long as its file, and the composition lengthens to hold it (one undo step).
+ * `at`: where its middle goes on the picture (a file dropped there, plan C16).
  */
-export async function layerFromAsset(id: string, a: Asset) {
+export async function layerFromAsset(id: string, a: Asset, at?: Vec2) {
   const project = fileProject(), compId = S.compId.peek();
   const built = await assetLayer(id, a);
   if (!sameFileProject(project) || S.compId.peek() !== compId) { toast(t('common.projectChangedDuringFile'), 'error'); return; }
-  if (built) insertLayer(built.layer, id, built.ops);
+  if (!built) return;
+  const layer = at && built.layer.transform ? { ...built.layer, transform: { ...built.layer.transform, position: at } } : built.layer;
+  insertLayer(layer, id, built.ops);
 }
 
 /** the layer an asset becomes, and what must change with it (a video's composition lengthened to hold it); null for an asset that is no layer */
@@ -499,7 +502,8 @@ async function importLottie(f: File, project: FileProject) {
 }
 
 /** files or whole folders (a folder chosen or dropped keeps its paths) into the project */
-export async function importFiles(picked: FileList | File[] | Picked[]) {
+export async function importFiles(picked: FileList | File[] | Picked[]): Promise<string[]> {
+  const placed: string[] = [];
   const project = fileProject();
   const doc = S.doc.peek();
   const ops = [];
@@ -518,7 +522,7 @@ export async function importFiles(picked: FileList | File[] | Picked[]) {
       if (refused.length) toast(t('panel.scenesRefused', { list: refused.join(', ') }), 'error', 9000);
       if (skipped.length) toast(t('panel.sceneFilesSkipped', { list: skipped.slice(0, 5).join(', ') }), 'info', 9000);
     } catch (e) { toast(t('panel.couldNotImportName', { name: scenes.map((s) => s.name).join(', '), error: (e as Error).message }), 'error'); }
-    if (!sameFileProject(project)) return;
+    if (!sameFileProject(project)) return [];
   }
   const files = rest.map((it) => it.file);
   // numbered drawings (oeil_01.png, oeil_02.png…) go together in a folder of their own
@@ -528,7 +532,7 @@ export async function importFiles(picked: FileList | File[] | Picked[]) {
   // a file already in the project (or twice in this import) is answered with its asset, nothing written
   const added = new Map<string, string>(), already: string[] = [], documents: string[] = [];
   for (const f of Array.from(files)) {
-    if (!sameFileProject(project)) return;
+    if (!sameFileProject(project)) return [];
     // a PDF or markdown document is material for the assistant, not an asset a layer shows:
     // it joins the project's sources, where the Direction tab lists it and the sources tool reads it
     if (kindOf(f) === 'document') {
@@ -537,7 +541,7 @@ export async function importFiles(picked: FileList | File[] | Picked[]) {
         await upload(paths, `${SOURCES_DIR}${safeName(f.name)}`, f);
         requireFileProject(project);
         documents.push(f.name);
-      } catch (e) { toast(t('panel.couldNotImportName', { name: f.name, error: (e as Error).message }), 'error'); if (!sameFileProject(project)) return; }
+      } catch (e) { toast(t('panel.couldNotImportName', { name: f.name, error: (e as Error).message }), 'error'); if (!sameFileProject(project)) return []; }
       continue;
     }
     if (/\.json$/i.test(f.name)) {
@@ -551,19 +555,20 @@ export async function importFiles(picked: FileList | File[] | Picked[]) {
       hash = await contentHash(f);
       requireFileProject(project);
       const have = assetWithHash(doc, hash) ?? added.get(hash);
-      if (have) { already.push(t('panel.nameIsAsset', { name: f.name, asset: have })); continue; }
+      if (have) { already.push(t('panel.nameIsAsset', { name: f.name, asset: have })); placed.push(have); continue; }
       paths ??= await takenPaths();
       src = await upload(paths, `${type === 'image' ? folder : 'assets'}/${safeName(f.name)}`, f);
       requireFileProject(project);
-    } catch (e) { toast(t('panel.couldNotImportName', { name: f.name, error: (e as Error).message }), 'error'); if (!sameFileProject(project)) return; continue; }
+    } catch (e) { toast(t('panel.couldNotImportName', { name: f.name, error: (e as Error).message }), 'error'); if (!sameFileProject(project)) return []; continue; }
     const id = freshId(taken, f.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-'));
     taken[id] = 1;
     added.set(hash, id);
+    placed.push(id);
     const asset: Asset = { type, src, name: f.name.replace(/\.[^.]+$/, ''), hash };
     if (type === 'font') asset.family = asset.name;
     ops.push({ op: 'add' as const, path: pointer('assets', id), value: asset });
   }
-  if (!sameFileProject(project)) return;
+  if (!sameFileProject(project)) return [];
   if (ops.length && commit(ops.length > 1 ? t('panel.importNFiles', { n: ops.length }) : t('panel.importName', { name: (ops[0].value as Asset).name ?? '' }), ops) && stem) {
     toast(t('panel.nDrawingsInFolder', { n: images.length, folder }), 'info', 9000);
   }
@@ -574,6 +579,7 @@ export async function importFiles(picked: FileList | File[] | Picked[]) {
     const a = o.value as Asset, f = Array.from(files).find((x) => x.name.replace(/\.[^.]+$/, '') === a.name);
     if (a.type === 'video' && f) void import('../proxy-auto.ts').then(({ proxyIfSlow }) => proxyIfSlow(project, o.path.split('/').pop()!, f, f.name));
   }
+  return placed;
 }
 
 function Compositions() {

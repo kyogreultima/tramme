@@ -207,6 +207,9 @@ input[type=text].plain, input.plain { background: transparent; border: 0; outlin
 .toast.error svg.i { color: var(--danger); }
 .toast.upload { flex-direction: column; align-items: stretch; gap: 6px; min-width: 260px; }
 /* a line of a job under way with its button (a transcription and its Cancel) */
+/* files dragged from the desktop over the editor: what releasing them will do (plan C16) */
+.drop-veil { position: fixed; inset: 0; z-index: 900; pointer-events: none; display: flex; align-items: flex-start; justify-content: center; padding-top: 72px; box-shadow: inset 0 0 0 2px var(--accent); }
+.drop-veil span { padding: 10px 16px; border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-2); font-size: var(--fs-md); max-width: min(480px, 90vw); text-align: center; }
 .toast-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .progress { height: 4px; border-radius: var(--r-pill); background: var(--field-active); overflow: hidden; }
 .progress i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .2s; }

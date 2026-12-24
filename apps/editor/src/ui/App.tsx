@@ -15,6 +15,7 @@ import { Studio } from './Studio.tsx';
 import { Bottom, Transport } from './Timeline.tsx';
 import { TopBar } from './TopBar.tsx';
 import { Viewport } from './Viewport.tsx';
+import { DropVeil, useFileDrops } from './file-drop.tsx';
 import { t } from '../i18n/index.ts';
 
 const TABS: [typeof S.mobileTab.value, string, string][] = [
@@ -62,5 +63,7 @@ function Atelier() {
 }
 
 export function App() {
-  return prefs.value.view === 'studio' ? <Studio /> : <Atelier />;
+  // files from the desktop taken anywhere in the open project, a veil saying where they go (plan C16)
+  useFileDrops();
+  return <>{prefs.value.view === 'studio' ? <Studio /> : <Atelier />}<DropVeil /></>;
 }

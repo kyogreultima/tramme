@@ -593,9 +593,10 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **À faire** : attente croissante (4 s, 8 s… jusqu'à 5 min), arrêt quand l'onglet est caché, reprise au retour de la fenêtre ou à l'ouverture du panneau de l'assistant.
   - **Fait** : `watchCompanion` (`apps/editor/src/ai/index.ts`) : attente croissante tant que l'assistant local manque (`companionWait` : 4 s, 8 s, 16 s… jusqu'à 5 min ; 15 s quand il répond), aucune recherche tant que l'onglet est caché, reprise immédiate (attente remise à zéro) au retour de la fenêtre, quand l'onglet redevient visible ou à l'ouverture du panneau de l'assistant (`lookForCompanion`). Test : `apps/editor/test/companion-watch.test.ts` (horloge simulée).
 
-- [ ] **C16 · Un fichier déposé sur l'image ou sur la timeline** `bug` `lu` `M`
+- [x] **C16 · Un fichier déposé sur l'image ou sur la timeline** `bug` `lu` `M`
   - **Constat** : seuls l'accueil, les ressources, l'assistant et le Studio reçoivent un fichier du bureau. Ailleurs, rien n'empêche le navigateur d'ouvrir le fichier à la place de l'éditeur.
   - **À faire** : sur l'image, importer et poser le calque à l'endroit du curseur ; sur la timeline, le poser sur la piste et à l'instant visés (`place-ops.ts`) ; partout ailleurs, l'importer dans les ressources. Un voile dit ce qui va se passer. Plusieurs fichiers à la fois : à la suite sur la timeline.
+  - **Fait** : Nouveau module `apps/editor/src/ui/file-drop.tsx` : sur l'image (`Viewport`), les fichiers sont importés puis chacun devient un calque centré sous le curseur (`layerFromAsset` prend un point ; les suivants décalés de 24 px) ; sur une piste (`Timeline`), importés puis placés à l'instant et sur la piste visés, à la suite (`placeAssetsInRow` dans `timeline/place.ts`, qui réutilise `placeAsset` et `placeClipOps`) ; ailleurs dans un projet ouvert, `useFileDrops` empêche le navigateur d'ouvrir le fichier et l'importe dans les ressources. `importFiles` rend les ressources importées (ou déjà présentes). Un voile (`DropVeil`) dit ce que fera le relâchement (nombre de fichiers, piste, instant) ; il s'efface là où une zone a déjà son propre aspect (assistant, liste des ressources). Test : `apps/editor/test/file-drop.test.ts`.
 
 - [ ] **C17 · Formats de fichiers traités de façon incohérente** `bug` `mesuré` `M`
   - **Où** : `typeOfFile` (`LeftPanel.tsx:478`).
