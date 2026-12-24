@@ -1,2 +1,3 @@
-# Text is stored with LF whatever the contributor's system.
-* text=auto
+# Text is stored with LF whatever the contributor's system, and checked out with LF too: the
+# generated files (the packs' index) are compared byte for byte, and Windows would get CRLF otherwise.
+* text=auto eol=lf

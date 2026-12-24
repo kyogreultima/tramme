@@ -316,9 +316,10 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **À compléter** : le premier élément du menu reçoit le focus, Échap le rend au bouton (voir T2).
   - **Fait** : correctif du patch ; le premier élément recevait déjà le focus ; Échap le rend maintenant au bouton qui a ouvert le menu (`closeMenu`, l'ouvreur gardé dans l'état du menu). Tests `apps/editor/test/menu-open.test.ts` (clic sans coordonnées sous le bouton, vrai clic au pointeur, Échap).
 
-- [ ] **A17 · Fins de ligne selon le système** `outillage` `mesuré` `S`
+- [x] **A17 · Fins de ligne selon le système** `outillage` `mesuré` `S`
   - **Où** : `.gitattributes:2`. Sur Windows, `node scripts/packs/index.ts --check` échoue toujours parce que les fichiers sont en CRLF.
   - **À faire** : `* text=auto eol=lf`.
+  - **Fait** : `* text=auto eol=lf` ; aucun fichier du dépôt n'avait de fin CRLF dans l'index (`git add --renormalize` ne change rien). Non vérifié sous Windows ici : un clone existant doit être extrait de nouveau (`git rm --cached -r . && git reset --hard`) pour prendre les fins LF.
 
 
 - [ ] **A18 · L'aperçu reste vide pour toujours après une perte de la carte graphique** `bug` `mesuré` `M`
