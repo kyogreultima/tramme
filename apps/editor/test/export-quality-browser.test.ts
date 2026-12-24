@@ -47,6 +47,12 @@ it.skipIf(!CHROME)('a 1080p film in 720p at the light quality: its size, its wei
             return { onDisk: r.blob instanceof File, width: v.displayWidth, height: v.displayHeight, bytes: r.blob.size, estimate: r.estimate, corrected: weight && weight.estimate, after: JSON.stringify(doc) };
           } finally { input.dispose(); }
         };
+        // the picture shown, or a contact sheet (plan D6)
+        globalThis.runImage = async (doc, image, scale) => {
+          const r = await exportInBrowser(doc, location.href, 'image', { compId: doc.root, registry: builtinRegistry(), watermark: false, t: 1.5, scale, image });
+          const bmp = await createImageBitmap(r.blob);
+          return { type: r.blob.type, ext: r.ext, width: bmp.width, height: bmp.height, warnings: r.warnings };
+        };
         // a GIF under a weight (plan D5): made in the page here (no GIF thread on this test page), lighter by steps
         globalThis.runGif = async (doc, maxBytes) => {
           const r = await exportInBrowser(doc, location.href, 'gif', { compId: doc.root, registry: builtinRegistry(), watermark: false, scale: 1 / 6, fps: 10, maxBytes, dither: 'bayer' });
@@ -88,6 +94,18 @@ it.skipIf(!CHROME)('a 1080p film in 720p at the light quality: its size, its wei
     console.log(`GIF: ${freeBytes.length} bytes free, ${Buffer.from(light.base64, 'base64').length} under ${max}: ${light.warnings.join(' | ')}`);
     expect(Buffer.from(light.base64, 'base64').length).toBeLessThanOrEqual(max);
     expect(light.warnings.some((w) => /colours|couleurs/.test(w))).toBe(true);
+    type Pic = { type: string; ext: string; width: number; height: number; warnings: string[] };
+    const image = (a: { image: unknown; scale?: number }) => launched.page.evaluate((x) => (globalThis as unknown as { runImage: (d: unknown, i: unknown, s?: number) => Promise<Pic> }).runImage(x.d, x.image, x.scale), { d: doc, ...a });
+    // ×2 of a 720p size: a PNG at 2560 × 1440
+    expect(await image({ image: { type: 'png' }, scale: (2 * 720) / 1080 })).toMatchObject({ type: 'image/png', ext: 'png', width: 2560, height: 1440 });
+    expect(await image({ image: { type: 'jpeg', quality: 0.8 }, scale: 0.5 })).toMatchObject({ type: 'image/jpeg', ext: 'jpg', width: 960, height: 540 });
+    expect(await image({ image: { type: 'webp' }, scale: 0.5 })).toMatchObject({ type: 'image/webp', ext: 'webp' });
+    const sheet = await image({ image: { type: 'png', sheet: 9 }, scale: 0.25 });
+    expect(sheet).toMatchObject({ ext: 'sheet.png' });
+    expect(sheet.width).toBeGreaterThan(480);
+    const avif = await image({ image: { type: 'avif' }, scale: 0.25 });
+    // AVIF where the browser writes it, else a PNG said so
+    expect(avif.type === 'image/avif' || (avif.ext === 'png' && avif.warnings.length === 1)).toBe(true);
   } finally {
     await browser?.close();
     server.close();

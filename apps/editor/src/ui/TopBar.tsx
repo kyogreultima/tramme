@@ -6,7 +6,7 @@ import { audioClips, pointer, stringifyDoc, type TrammeDoc } from '@tramme/core'
 import { DOCUMENT } from '@tramme/project';
 import { api } from '../api.ts';
 import { confirmWith } from '../confirm.ts';
-import { canPickSaveFile, pickSaveFile, saveBlob, saveLabel } from '../download.ts';
+import { canPickSaveFile, copyImage, pickSaveFile, saveBlob, saveLabel } from '../download.ts';
 import { fileProject, requireFileProject, sameFileProject, safeName, takenPaths, upload, type FileProject } from '../files.ts';
 import { canRedo, canUndo, comp, commit, redo, redoLabel, S, saveHeld, saveNow, toast, undo, undoLabel } from '../state.ts';
 import { ago, contentEnd, fmtSeconds, snap } from '../model.ts';
@@ -179,7 +179,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   useEffect(() => { exportSettings.value = loadExportSettings(projectId); }, [projectId]);
   const chosen = exportOptionsOf(exportSettings.value, c, target, format);
   const fps = chosen.fps ?? c.fps;
-  const encode = { scale: chosen.scale, fps: chosen.fps, level: chosen.level, bitrate: chosen.bitrate, maxBytes: chosen.maxBytes, codec: chosen.codec, audioBitrate: chosen.audioBitrate, keyInterval: chosen.keyInterval, dither: chosen.dither, loop: chosen.loop };
+  const encode = { scale: chosen.scale, fps: chosen.fps, level: chosen.level, bitrate: chosen.bitrate, maxBytes: chosen.maxBytes, codec: chosen.codec, audioBitrate: chosen.audioBitrate, keyInterval: chosen.keyInterval, dither: chosen.dither, loop: chosen.loop, image: chosen.image };
   const video = VIDEO.has(format);
   // the part between the in mark and the out mark, when there are marks and it is asked for
   const marked = exportRangeOf(c), range = marked && expRange.value ? marked : undefined;
@@ -298,7 +298,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
       </div>
       <div class="row"><span class="muted">{t('common.image')}</span><span class="mono">{chosen.width}×{chosen.height} · {t('common.nFps', { n: fps })} · {fmtSeconds(c.duration)}</span></div>
       {target && <div class="faint" style={{ fontSize: 11 }}>{t('publish.renderedAt', { size: `${target.width}×${target.height}`, fps: target.fps })} <button class="btn ghost sm" onClick={() => { expTarget.value = null; }}>{t('publish.ownSize')}</button></div>}
-      <ExportSettings c={c} format={format} projectId={projectId} target={target} seconds={range ? range[1] - range[0] : c.duration} sound={audioClips(S.doc.value, S.compId.value).length > 0} filmed={Object.values(c.layers).some((l) => l.type === 'video')} onFormat={setFormat} disabled={running()}>
+      <ExportSettings c={c} format={format} projectId={projectId} target={target} seconds={range ? range[1] - range[0] : c.duration} sound={audioClips(S.doc.value, S.compId.value).length > 0} filmed={Object.values(c.layers).some((l) => l.type === 'video')} onFormat={setFormat} at={S.time.value} disabled={running()}>
         {deepable && <div class="row"><span class="muted">{t('topbar.tenBit')}</span>
           {deepLabel
             ? <span title={deepLabel} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Toggle on={expDeep.value} onChange={(v) => { expDeep.value = v; }} /><span class="faint" style={{ fontSize: 11 }}>{deepLabel}</span></span>
@@ -333,6 +333,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
           {state.savedAs
             ? <span class="faint" style={{ fontSize: 11 }}>{t('export.savedAs', { name: state.savedAs })}</span>
             : <button class="btn sm" onClick={() => saveBlob(state.blob, state.name)}><Icon name="download" />{saveLabel()}</button>}
+          {state.blob.type.startsWith('image/') && state.blob.type !== 'image/gif' && state.blob.type !== 'image/svg+xml' && typeof ClipboardItem !== 'undefined' && <button class="btn sm" onClick={() => copyImage(state.blob).then(() => toast(t('export.copied'), 'info', 1500), (e: Error) => toast(t('export.copyFailed', { error: e.message }), 'error'))}><Icon name="copy" />{t('export.copyImage')}</button>}
           {gallery === 'ready' && <button class="btn sm primary" onClick={() => { galleryVideo.value = state.blob; }}><Icon name="upload" />{t('gallery.publishButton')}</button>}
           {state.saved
             ? <span class="faint" style={{ fontSize: 11 }}>{t('topbar.keptInPath', { path: state.saved })}</span>

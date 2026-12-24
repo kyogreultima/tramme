@@ -54,3 +54,15 @@ export async function saveBlob(blob: Blob, name: string): Promise<boolean> {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
   return true;
 }
+
+/** a picture put on the clipboard, as PNG (what every system takes): an error said by the caller */
+export async function copyImage(blob: Blob): Promise<void> {
+  let png = blob;
+  if (blob.type !== 'image/png') {
+    const bmp = await createImageBitmap(blob), c = new OffscreenCanvas(bmp.width, bmp.height);
+    c.getContext('2d')!.drawImage(bmp, 0, 0);
+    bmp.close();
+    png = await c.convertToBlob({ type: 'image/png' });
+  }
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+}

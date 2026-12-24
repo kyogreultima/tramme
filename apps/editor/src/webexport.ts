@@ -64,6 +64,8 @@ export interface WebExportOptions {
   audioBitrate?: number;
   /** seconds between key frames (2 by default) */
   keyInterval?: number;
+  /** Image (plan D6): its type and quality (JPEG, WebP, AVIF), or a contact sheet of this many frames across the film */
+  image?: { type: ImageType; quality?: number; sheet?: number };
   /** GIF: the dithering (plan D5) */
   dither?: GifDither;
   /** GIF: times the film plays, 0 forever */
@@ -132,6 +134,11 @@ const aborted = (signal?: AbortSignal) => { if (signal?.aborted) throw cancelled
 
 /** how long one step of the encoder (a frame, the end of the file) may take before it is taken as stalled */
 const ENCODE_LIMIT = 60_000;
+export type ImageType = 'png' | 'jpeg' | 'webp' | 'avif';
+const IMAGE_MIME: Record<ImageType, string> = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif' };
+/** a time under a contact sheet's frame: 1:05.20 */
+const fmtTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
+
 /** what the file target gathers before it writes (plan D4): memory stays at about this much, whatever the film's length */
 const STREAM_CHUNK = 16 << 20;
 
@@ -249,6 +256,46 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
       }
       return complete(f, true, () => r.compositor.readRGBA(rgba, r.lastSeed));
     };
+
+    if (format === 'image') {
+      const kind = opts.image?.type ?? 'png', mime = IMAGE_MIME[kind];
+      const out = document.createElement('canvas'), ctx = out.getContext('2d')!;
+      const put = (px: Uint8Array, x: number, y: number) => ctx.putImageData(new ImageData(new Uint8ClampedArray(px), W, H), x, y);
+      const n = opts.image?.sheet ?? 0;
+      if (n > 1) {
+        // a contact sheet: n frames across the part rendered, each with its time under it
+        const cols = Math.ceil(Math.sqrt((n * H) / W * 1.6)), rows = Math.ceil(n / cols);
+        // each frame at most 480 px wide, at least 160
+        const cell = Math.round(Math.min(480, Math.max(160, W / cols))), ch = Math.round((H * cell) / W);
+        const pad = Math.round(cell * 0.04), label = Math.max(14, Math.round(cell * 0.09));
+        out.width = cols * (cell + pad) + pad; out.height = rows * (ch + label + pad * 2) + pad;
+        ctx.fillStyle = '#111'; ctx.fillRect(0, 0, out.width, out.height);
+        const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H;
+        const tctx = tmp.getContext('2d')!;
+        for (let i = 0; i < n; i++) {
+          aborted(opts.signal);
+          const f = f0 + ((i + 0.5) * frames) / n;
+          tctx.putImageData(new ImageData(new Uint8ClampedArray(await readFrame(f)), W, H), 0, 0);
+          const x = pad + (i % cols) * (cell + pad), y = pad + Math.floor(i / cols) * (ch + label + pad * 2);
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(tmp, x, y, cell, ch);
+          ctx.fillStyle = '#ddd'; ctx.font = `${Math.round(label * 0.8)}px system-ui, sans-serif`; ctx.textBaseline = 'top';
+          ctx.fillText(fmtTime(f / fps), x, y + ch + pad * 0.6);
+          opts.onProgress?.(i + 1, n);
+        }
+      } else {
+        out.width = W; out.height = H;
+        put(await readFrame((opts.t ?? 0) * fps), 0, 0);
+        // a picture without transparency: the composition's colour under what is transparent
+        if (kind === 'jpeg') { ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = typeof r.comp.background === 'string' ? r.comp.background : '#000000'; ctx.fillRect(0, 0, W, H); }
+      }
+      const blob = await new Promise<Blob | null>((ok) => out.toBlob(ok, mime, kind === 'png' ? undefined : opts.image?.quality ?? 0.92));
+      if (!blob) throw new Error(t('export.pngFailed'));
+      // a type this browser does not write (AVIF in some): it writes PNG, said so
+      const got = (Object.keys(IMAGE_MIME) as ImageType[]).find((k) => IMAGE_MIME[k] === blob.type) ?? 'png';
+      const ext = `${n > 1 ? 'sheet.' : ''}${got === 'jpeg' ? 'jpg' : got}`;
+      return { blob, ext, warnings: got !== kind ? [t('export.imageTypeMissing', { type: kind.toUpperCase() })] : [] };
+    }
 
     if (format === 'png') {
       // the archive written as the pictures come, never whole in memory (plan D4)

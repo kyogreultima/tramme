@@ -16,10 +16,12 @@ import { NumberField, Seg, Select } from './controls.tsx';
 const LEVEL_TEXT = { light: m('export.level.light'), normal: m('export.level.normal'), high: m('export.level.high'), max: m('export.level.max') };
 const mb = (bytes: number) => t('topbar.nMb', { n: bytes >= 1e7 ? Math.round(bytes / 1e6) : (bytes / 1e6).toFixed(1) });
 
-export function ExportSettings({ c, format, projectId, target, seconds, sound, filmed, onFormat, disabled, children }: {
+export function ExportSettings({ c, format, projectId, target, seconds, sound, filmed, onFormat, at, disabled, children }: {
   c: Composition; format: WebFormat; projectId: string; target: { scale: number; fps: number } | null; seconds: number; sound: boolean;
   /** the film holds footage from a camera: a GIF is the wrong choice for it (plan D5) */
-  filmed?: boolean; onFormat?: (f: WebFormat) => void; disabled: boolean; children?: ComponentChildren;
+  filmed?: boolean; onFormat?: (f: WebFormat) => void;
+  /** the time of the picture shown (Image) */
+  at?: number; disabled: boolean; children?: ComponentChildren;
 }) {
   const s = exportSettings.value;
   const set = (p: Partial<Settings>) => saveExportSettings(projectId, { ...exportSettings.peek(), ...p });
@@ -45,6 +47,21 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
       {format !== 'wav' && format !== 'lottie' && format !== 'svg' && <div class="row"><span class="muted">{t('export.size')}</span>
         <Select value={s.size} options={SIZE_CHOICES.map((v) => [v, sizeLabel(v)] as [string, string])} onChange={(v) => set({ size: v })} title={t('export.size')} />
       </div>}
+      {format === 'image' && <>
+        <div class="row"><span class="muted">{t('export.sheet')}</span>
+          <Select value={String(s.sheet ?? 0)} options={[['0', t('export.sheetOff')], ...[6, 9, 12, 16, 24].map((n) => [String(n), t('export.sheetN', { n })] as [string, string])]} onChange={(v) => set({ sheet: Number(v) || undefined })} title={t('export.sheet')} />
+        </div>
+        <div class="row"><span class="muted">{t('export.imageType')}</span>
+          <Seg size="sm" value={s.imageType ?? 'png'} options={[['png', 'PNG'], ['jpeg', 'JPEG'], ['webp', 'WebP'], ['avif', 'AVIF']]} onChange={(v) => set({ imageType: v === 'png' ? undefined : v as Settings['imageType'] })} ariaLabel={t('export.imageType')} />
+        </div>
+        {!s.sheet && <div class="row"><span class="muted">{t('export.imageScale')}</span>
+          <Seg size="sm" value={String(s.imageScale ?? 1)} options={[['1', '×1'], ['2', '×2'], ['3', '×3']]} onChange={(v) => set({ imageScale: Number(v) === 1 ? undefined : Number(v) })} ariaLabel={t('export.imageScale')} />
+        </div>}
+        {(s.imageType ?? 'png') !== 'png' && <div class="row"><span class="muted">{t('export.imageQuality')}</span>
+          <NumberField value={Math.round((s.imageQuality ?? 0.92) * 100)} step={1} min={30} max={100} unit="%" disabled={disabled} onCommit={(v) => set({ imageQuality: Math.round(v) / 100 })} />
+        </div>}
+        <div class="faint export-estimate">{s.sheet ? `${t('export.sheetN', { n: s.sheet })}` : `${t('export.imageAt', { time: fmtSeconds(at ?? 0) })} · ${o.width}×${o.height}`}</div>
+      </>}
       {format === 'gif' && <>
         {(seconds > 15 || filmed) && <div class="export-trim"><span>{t('export.gifNotRight')}</span>{onFormat && <button class="btn sm" disabled={disabled} onClick={() => onFormat('mp4')}>{t('export.gifUseMp4')}</button>}</div>}
         <div class="row"><span class="muted">{t('export.gifDither')}</span>
