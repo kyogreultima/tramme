@@ -2269,7 +2269,7 @@
     "Stops": "Étapes",
     "\"x,y\" pairs as fractions of the frame, in order, e.g. \"0.18,0.32 0.5,0.62 0.82,0.38\"": "paires \"x,y\" en fractions du cadre, dans l'ordre, ex. \"0.18,0.32 0.5,0.62 0.82,0.38\"",
     "Names": "Noms",
-    "one name per stop, separated by commas": "un nom par étape, séparés par des virgules",
+    "one name per stop, separated by commas, or by semicolons when a name holds a comma": "un nom par étape, séparés par des virgules, ou par des points-virgules quand un nom contient une virgule",
     "Map": "Carte",
     "a line that travels from stop to stop on a map (or a picture), a dot marking each stop: the route of a trip, a delivery, a story": "une ligne qui voyage d'étape en étape sur une carte (ou une image), un point marquant chaque étape : le trajet d'un voyage, d'une livraison, d'une histoire",
     "applies a motion language (colours, curves, pace, font) as the design tokens that recipes and dressings follow": "applique un langage de mouvement (couleurs, courbes, rythme, police) comme jetons de design que recettes et habillages suivent",

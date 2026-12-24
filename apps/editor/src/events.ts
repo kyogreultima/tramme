@@ -6,7 +6,7 @@
 // everything that tells the story. All of it is a tool of the editor's
 // vocabulary: the assistant runs it (use_tool), the user too (/ menu).
 
-import { eventsReader, isColor, isEventList, parseFormatted, pointer, safeArea, type Composition, type EventList, type EventsReader, type TimedEvent, type ToolContext, type ToolType, type TotalSpec } from '@tramme/core';
+import { eventsReader, isColor, isEventList, parseFormatted, pointer, safeArea, type Composition, type EventList, type EventsReader, type TimedEvent, type ToolContext, type ToolType, type TotalSpec, readNumber } from '@tramme/core';
 import { CAP, receiptRows, rowStarts } from '@tramme/nodes';
 import { t } from './i18n/index.ts';
 import { parseTime, slug } from './model.ts';
@@ -21,8 +21,8 @@ const keyOf = (s: string) => s.trim().toLowerCase().replace(/\s+/g, '-');
 /** what an event does to a total: its key, then a space or : and a signed amount that adds up ("cash -18", "laughs: +1", "time +0:30"), or = and the value it sets ("weight =72.5") */
 const CHANGE = /([\p{L}_][\p{L}\p{N}_-]*)(?:\s*=\s*([+\-\u2212]?)|(?:\s*:\s*|\s+)([+\-\u2212]))\s*(\d+(?::\d+){0,2}(?:[.,]\d+)?)/gu;
 
-/** an amount as written: 18, 0,80, or a duration in seconds (1:30) */
-const amount = (s: string) => s.replace(',', '.').split(':').reduce((n, x) => n * 60 + Number(x), 0);
+/** an amount as written: 18, 0,80, or a duration in seconds (1:30); a comma is a decimal one, the events being separated by ; (plan C9) */
+const amount = (s: string) => (s.includes(':') ? s.replace(',', '.').split(':').reduce((n, x) => n * 60 + Number(x), 0) : readNumber(s, { decimalComma: true })?.value ?? NaN);
 
 /**
  * Events written by hand, one per line or separated by ";": a time (as in

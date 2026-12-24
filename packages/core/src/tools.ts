@@ -63,6 +63,8 @@ export interface ToolContext {
   safeArea?(width?: number, height?: number): Rect;
   /** a colour that stands out from `against` (a colour or `@token`; the composition's background when absent) by `ratio`: the first named colour token that does, another colour token, `fallback`, or white or near-black (readableColor) */
   readableColor?(names: string[], ratio: number, fallback: string, against?: string): string;
+  /** a number as people write it (« 12,5 », « 1 200 », « −3 », « 12 % », « 3,2 M ») or null (readNumber) */
+  readNumber?(text: string, options?: { decimalComma?: boolean }): { value: number; unit: string } | null;
   /** the files of the project (path, bytes), the ones the document does not reference included (documents brought in) */
   files(): Promise<{ path: string; size: number }[]>;
   /** the files of a web scene's folder (scenes/<id>), whatever their type; absent in the command line */

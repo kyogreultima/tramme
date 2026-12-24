@@ -358,7 +358,10 @@ const chartTool = {
       // the data set: a CSV text (separators, quotes, decimal commas), or the JSON table itself
       let text = null;
       if (a.src) { try { text = await ctx.readText(a.src); } catch { text = null; } }
-      let table = tableOf(typeof text === 'string' ? text : []);
+      // numbers as people write them (« 1 200 », « 12 % », « −3 », « 3,2 M ») where the host reads them, a comma decimal in a ; file (plan C9)
+      const semi = typeof text === 'string' && text.split('\n')[0].includes(';');
+      const number = ctx.readNumber ? (f) => ctx.readNumber(String(f ?? ''), { decimalComma: semi })?.value ?? NaN : csvNumber;
+      let table = tableOf(typeof text === 'string' ? text : [], number);
       if (!table.length && typeof text === 'string') {
         try { const j = JSON.parse(text); if (Array.isArray(j)) table = j.filter((r) => r?.values); } catch { /* neither csv nor a json table */ }
       }
@@ -467,7 +470,7 @@ const name = (placed) => placed.layer.name ?? placed.id;
 const lerp = (a, b, u) => a + (b - a) * u;
 
 /** a race's table from a CSV (first row of names, first cell the period) or a JSON list of { period, values } */
-export function tableOf(raw) {
+export function tableOf(raw, number = csvNumber) {
   if (Array.isArray(raw)) return raw.filter((r) => r && typeof r === 'object' && r.values);
   if (typeof raw !== 'string') return [];
   const rows = parseCsv(raw).filter((r) => r.some((f) => String(f).trim()));
@@ -475,7 +478,7 @@ export function tableOf(raw) {
   const names = rows[0].slice(1).map((n) => String(n).trim());
   return rows.slice(1).map((r) => ({
     period: String(r[0] ?? '').trim(),
-    values: Object.fromEntries(names.map((n, k) => [n, csvNumber(r[k + 1])]).filter(([, v]) => Number.isFinite(v))),
+    values: Object.fromEntries(names.map((n, k) => [n, number(r[k + 1])]).filter(([, v]) => Number.isFinite(v))),
   }));
 }
 

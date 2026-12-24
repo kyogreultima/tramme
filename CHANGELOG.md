@@ -76,6 +76,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Captions never go past their width: a word too long shrinks the whole group, lines are balanced, French « ! ? : ; » never start a line, Arabic and Hebrew read right to left, Japanese and Chinese break between characters, and uppercase follows the transcript's language.
 - A layer added from the menu never shows an empty picture: it waits with a « Choose: Transcript » hint and a button to that setting, brings the data file it needs (formula, map), or starts with an example.
 - Layers added on a dark project no longer come in near-black: the flock, the plain stick figure and interface pieces take colours and a theme that show on the background, and badges, cursors and device frames are sized for the frame.
+- Data typed as text reads numbers the French way too (« 12,5 », « 1 200 », « −3 », « 12 % », « 3,2 M€ »), says what it could not read, and negative bars hang under the axis; journey names can be separated by semicolons.
 
 ## [0.39.1] - 2026-12-07
 

@@ -36,7 +36,12 @@ describe('recipes', () => {
   });
 
   it('read data written by hand', () => {
-    expect(parseData('2022: 12, 2023: 30,5; 2024 = 45')).toEqual([{ label: '2022', value: 12 }, { label: '2023', value: 30 }, { label: '3', value: 5 }, { label: '2024', value: 45 }]);
+    // a semicolon or a line break separates the items: the comma is a decimal one (plan C9)
+    expect(parseData('2022: 12, 2023: 30,5; 2024 = 45')).toEqual([{ label: '2024', value: 45 }]);
+    expect(parseData('A: 12,5; B: 30')).toEqual([{ label: 'A', value: 12.5 }, { label: 'B', value: 30 }]);
+    // commas between labelled items: a bare number after a comma is the decimals of the one before
+    expect(parseData('A: 12,5, B: 30')).toEqual([{ label: 'A', value: 12.5 }, { label: 'B', value: 30 }]);
+    expect(parseData('Ventes: 1 200; Marge: 12 %; Perte: −3; Chiffre: 3,2 M€')).toEqual([{ label: 'Ventes', value: 1200 }, { label: 'Marge', value: 12 }, { label: 'Perte', value: -3 }, { label: 'Chiffre', value: 3200000 }]);
     expect(parseData('3, 7')).toEqual([{ label: '1', value: 3 }, { label: '2', value: 7 }]);
     expect(parseData('Paris: 2.5\nLyon: 1.2')).toEqual([{ label: 'Paris', value: 2.5 }, { label: 'Lyon', value: 1.2 }]);
     expect(parseEvents('2020: Launch, 2022: Series B\n2024: Scale-up')).toEqual([{ label: '2020', text: 'Launch' }, { label: '2022', text: 'Series B' }, { label: '2024', text: 'Scale-up' }]);
@@ -222,5 +227,28 @@ describe('the faces of a film', () => {
     const doc = await use(withFonts('Karla'), 'list', { items: 'One, Two', title: 'Steps', at: 0, duration: 3 });
     const fonts = new Set(layersOf(doc).map(([, l]) => l.props?.font).filter(Boolean));
     expect([...fonts]).toEqual(['font-karla']);
+  });
+});
+
+describe('data as typed (plan C9)', () => {
+  it('a negative bar hangs under the axis, and what was not read is said', async () => {
+    const start = project();
+    const out = (await reg.tool('bar-chart').tool.run({ data: 'Gain: 12; Perte: −4; Rien: beaucoup' }, ctxOf(start, 1))) as { ops: never[]; text: string };
+    expect(out.text).toMatch(/Not understood.*beaucoup/);
+    const doc = applyOps(start, out.ops).doc, layers = doc.compositions.main.layers;
+    const axisY = (layers['chart-axis'].transform!.position as number[])[1];
+    const bar = (name: string) => { const l = Object.values(layers).find((x) => x.name === `${name} · bar`)!; const h = (l.props!.size as number[])[1], anchorY = (l.transform!.anchor as number[])[1]; return { top: axisY - anchorY - h / 2, bottom: axisY - anchorY + h / 2 }; };
+    expect(bar('Gain').bottom).toBeCloseTo(axisY, 0);
+    expect(bar('Perte').top).toBeCloseTo(axisY, 0);
+    expect(bar('Perte').bottom).toBeGreaterThan(axisY + 10);
+    // the labels under the lowest bar
+    const label = Object.values(layers).find((x) => x.name === 'Perte · label')!;
+    expect((label.transform!.position as number[])[1]).toBeGreaterThan(bar('Perte').bottom);
+  });
+
+  it('names the stops of a journey separated by semicolons', async () => {
+    const doc = await use(project(), 'map-journey', { stops: '0.2,0.3 0.5,0.6 0.8,0.4', names: 'Paris; Rome; Le Caire, Égypte' });
+    const names = Object.values(doc.compositions.main.layers).filter((l) => l.type === 'text').map((l) => l.props!.text);
+    expect(names).toEqual(expect.arrayContaining(['Paris', 'Rome', 'Le Caire, Égypte']));
   });
 });

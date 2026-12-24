@@ -5,7 +5,7 @@
 // only changes through proposals the user applies.
 
 import { copiesFor, copyId, installedTypes, sandboxedDoc } from '../installed.ts';
-import { applyOps, getAt, isTranscript, pointer, readableColor, remapTranscript, safeArea, silences, repairToolInput, toolInputIssues, toolOutput, validate, type TrammeDoc, type Op, type Registry, type ToolContext, type Transcript } from '@tramme/core';
+import { applyOps, getAt, isTranscript, pointer, readableColor, readNumber, remapTranscript, safeArea, silences, repairToolInput, toolInputIssues, toolOutput, validate, type TrammeDoc, type Op, type Registry, type ToolContext, type Transcript } from '@tramme/core';
 import { editorEvaluator } from '../evaluator.ts';
 import { DOCUMENT, isChatPath, MANIFEST, pathIssue, srcPath } from '@tramme/project';
 import { VideoFrames } from '@tramme/render';
@@ -509,6 +509,7 @@ ${r.content[0].type === 'text' ? r.content[0].text : ''}`);
       fitText: (text, o) => fit(doc, text, { ...o, weight: o.weight ?? 400, font: o.font ?? null }),
       safeArea: (w, h) => safeArea(w ?? doc.compositions[compId].width, h ?? doc.compositions[compId].height),
       readableColor: (names, ratio, fallback, against) => readableColor(doc, compId, names, ratio, fallback, against),
+      readNumber,
       assetUrl: (id) => { current(); const a = doc.assets[id]; if (!a) throw new Error(`unknown asset: ${id}`); const url = urlOf(a.src); assetPath(a.src); return url; },
       readText: async (path) => { const value = await readProjectText(projectId, isSceneTextPath(path) ? projectPath(path) : assetPath(path)); current(); return value; },
       readFile: async (path) => {

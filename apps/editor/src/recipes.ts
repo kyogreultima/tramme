@@ -6,7 +6,7 @@
 // vocabulary: the assistant runs it (use_tool), the user too (/ menu).
 
 import type { EaseSpec, Fitted, KitType, Op, ToolContext, ToolType, TrammeDoc, Vec2 } from '@tramme/core';
-import { pointer, safeArea, spokenTimes } from '@tramme/core';
+import { pointer, safeArea, spokenTimes, readData, splitItems } from '@tramme/core';
 import { fit, measure } from './fit.ts';
 
 export { fit, measure };
@@ -154,11 +154,9 @@ function kineticOf(a: TitleArgs, ctx: ToolContext, times?: number[]) {
 
 // ── bar chart ────────────────────────────────────────────────
 /** "Label: 12, Other: 30" or "12, 30, 45" */
+/** « Label: value » items (core's readData, plan C9): the rows read, and what could not be */
 export function parseData(data: string): { label: string; value: number }[] {
-  return data.split(/[,;\n]/).map((part, i) => {
-    const m = /^\s*(?:(.*?)\s*[:=]\s*)?(-?\d+(?:[.,]\d+)?)\s*$/.exec(part);
-    return m ? { label: (m[1] ?? '').trim() || String(i + 1), value: Number(m[2].replace(',', '.')) } : null;
-  }).filter((x): x is { label: string; value: number } => !!x && Number.isFinite(x.value));
+  return readData(data).rows.map(({ label, value }) => ({ label, value }));
 }
 
 interface ChartArgs { data: string; title?: string; unit?: string; at?: number; duration?: number }
@@ -178,11 +176,12 @@ const barChart: ToolType<ChartArgs> = {
   },
   ai: { when: 'comparing 2 to 8 values; the highest bar in the accent colour draws the eye', avoid: 'more than 8 bars, or values that need decimals to differ' },
   run(a, ctx) {
-    const rows = parseData(a.data);
-    if (rows.length < 1) throw new Error('bar-chart: no value in data (expected "Label: 12, Other: 30")');
+    const read = readData(a.data), rows = read.rows;
+    if (rows.length < 1) throw new Error(`bar-chart: no value in data (expected "Label: 12, Other: 30")${read.unread.length ? `; not understood: ${read.unread.map((x) => `"${x}"`).join(', ')}` : ''}`);
     if (rows.length > 12) throw new Error('bar-chart: 12 bars at most');
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 5));
-    const u = Math.min(c.width, c.height), top = Math.max(...rows.map((x) => x.value), 1e-9), area = safeArea(c.width, c.height);
+    // the plot from the lowest value to the highest, zero included: a negative bar hangs under the axis (plan C9)
+    const u = Math.min(c.width, c.height), top = Math.max(...rows.map((x) => x.value), 0), low = Math.min(...rows.map((x) => x.value), 0), span = Math.max(top - low, 1e-9), area = safeArea(c.width, c.height);
     // everything inside the safe area (plan C1): the title on top, the labels under the axis, the bars and their values between
     const boxW = area.w, slot = boxW / rows.length, bw = r(slot * 0.62), cx = area.x + area.w / 2;
     const title = a.title ? fit(doc, a.title, { width: area.w, lines: 2, max: Math.round(u * 0.055), min: Math.round(u * 0.035), weight: 800, font: s.display }) : null;
@@ -196,8 +195,10 @@ const barChart: ToolType<ChartArgs> = {
     const shownOf = (v: number) => `${Number.isInteger(v) ? v : v.toFixed(1)}`;
     const widest = Math.max(...rows.map((row) => counterWidth(doc, shownOf(row.value), 100, 800, s.font) / 100 + (a.unit ? measure(doc, a.unit, 70, 600, s.font) / 100 + 0.08 : 0)));
     const valueSize = Math.max(8, Math.round(Math.min(u * 0.052, (slot * 0.94) / Math.max(widest, 1e-6))));
-    const base = r(area.y + area.h - labelH - labelSize * 0.6);
-    const boxH = Math.max(u * 0.05, base - (area.y + (title ? titleH + u * 0.03 : 0) + valueSize * 1.3));
+    // the labels under the lowest bar; the axis at zero, as high above them as the negative values reach
+    const bottom = r(area.y + area.h - labelH - labelSize * 0.6) - (low < 0 ? valueSize * 1.3 : 0);
+    const boxH = Math.max(u * 0.05, bottom - (area.y + (title ? titleH + u * 0.03 : 0) + (top > 0 ? valueSize * 1.3 : 0)));
+    const base = r(bottom - boxH * (-low / span)), labelsAt = r(bottom + (low < 0 ? valueSize * 1.3 : 0));
     const { add, done } = adder(doc, ctx.compId);
     const fadeOut = { $k: [{ t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] };
     const titleY = r(area.y + titleSize * 0.56);
@@ -205,15 +206,17 @@ const barChart: ToolType<ChartArgs> = {
     add('chart-axis', { type: 'shape.rect', name: 'Axis', in: at, out: end, transform: { position: [r(cx), base], scale: { $k: [{ t: at, v: [0, 1], ease: s.enter }, { t: r(at + s.pace), v: [1, 1] }] }, opacity: fadeOut }, props: { size: [r(boxW), Math.max(2, Math.round(u * 0.004))], fill: s.ink } });
     const best = rows.reduce((b, x, i) => (x.value > rows[b].value ? i : b), 0);
     rows.forEach((row, i) => {
-      const x = r(area.x + slot * (i + 0.5)), h = r(Math.max(2, (Math.max(0, row.value) / top) * boxH));
+      const down = row.value < 0, x = r(area.x + slot * (i + 0.5)), h = r(Math.max(2, (Math.abs(row.value) / span) * boxH));
       const t0 = r(at + 0.2 + i * Math.max(s.stagger, 0.08)), t1 = r(t0 + s.pace * 1.6);
-      add(`bar-${i + 1}`, { type: 'shape.rect', name: `${row.label} · bar`, in: at, out: end, transform: { anchor: [0, r(h / 2)], position: [x, base], scale: { $k: [{ t: t0, v: [1, 0], ease: s.enter }, { t: t1, v: [1, 1] }] }, opacity: fadeOut }, props: { size: [bw, h], radius: Math.round(bw * 0.08), fill: i === best ? s.accent : s.ink } });
+      add(`bar-${i + 1}`, { type: 'shape.rect', name: `${row.label} · bar`, in: at, out: end, transform: { anchor: [0, r(down ? -h / 2 : h / 2)], position: [x, base], scale: { $k: [{ t: t0, v: [1, 0], ease: s.enter }, { t: t1, v: [1, 1] }] }, opacity: fadeOut }, props: { size: [bw, h], radius: Math.round(bw * 0.08), fill: i === best ? s.accent : s.ink } });
+      // the value above a bar, under a negative one
+      const valueAt = down ? r(base + h + valueSize * 0.95) : r(base - h - u * 0.025);
       const shown = shownOf(row.value);
-      add(`bar-value-${i + 1}`, { type: 'text.counter', name: `${row.label} · value`, in: t0, out: end, transform: { position: { $k: [{ t: t0, v: [x, r(base - u * 0.02)], ease: s.enter }, { t: t1, v: [x, r(base - h - u * 0.025)] }] }, opacity: { $k: [{ t: t0, v: 0, ease: s.enter }, { t: r(t0 + 0.2), v: 1 }, { t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, props: { from: shown.replace(/\d/g, '0'), to: shown, progress: { $k: [{ t: t0, v: 0, ease: s.enter }, { t: t1, v: 1 }] }, turns: 0, size: valueSize, weight: 800, align: 'center', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
-      if (a.unit) add(`bar-unit-${i + 1}`, { type: 'text', name: `${row.label} · unit`, in: t1, out: end, transform: { position: [r(x + counterWidth(doc, shown, valueSize, 800, s.font) / 2 + valueSize * 0.08), r(base - h - u * 0.025)], opacity: { $k: [{ t: t1, v: 0, ease: s.enter }, { t: r(t1 + 0.25), v: 1 }, { t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, props: { text: a.unit, size: Math.round(valueSize * 0.7), weight: 600, align: 'left', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
-      add(`bar-label-${i + 1}`, { type: 'text', name: `${row.label} · label`, in: at, out: end, transform: { position: [x, r(base + labelSize * 0.5)], opacity: { $k: [{ t: t0, v: 0, ease: s.enter }, { t: r(t0 + s.pace), v: 1 }, { t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, props: { text: labels[i].text, size: labelSize, weight: 500, align: 'center', baseline: 'top', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
+      add(`bar-value-${i + 1}`, { type: 'text.counter', name: `${row.label} · value`, in: t0, out: end, transform: { position: { $k: [{ t: t0, v: [x, r(down ? base + valueSize : base - u * 0.02)], ease: s.enter }, { t: t1, v: [x, valueAt] }] }, opacity: { $k: [{ t: t0, v: 0, ease: s.enter }, { t: r(t0 + 0.2), v: 1 }, { t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, props: { from: shown.replace(/\d/g, '0'), to: shown, progress: { $k: [{ t: t0, v: 0, ease: s.enter }, { t: t1, v: 1 }] }, turns: 0, size: valueSize, weight: 800, align: 'center', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
+      if (a.unit) add(`bar-unit-${i + 1}`, { type: 'text', name: `${row.label} · unit`, in: t1, out: end, transform: { position: [r(x + counterWidth(doc, shown, valueSize, 800, s.font) / 2 + valueSize * 0.08), valueAt], opacity: { $k: [{ t: t1, v: 0, ease: s.enter }, { t: r(t1 + 0.25), v: 1 }, { t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, props: { text: a.unit, size: Math.round(valueSize * 0.7), weight: 600, align: 'left', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
+      add(`bar-label-${i + 1}`, { type: 'text', name: `${row.label} · label`, in: at, out: end, transform: { position: [x, r(labelsAt + labelSize * 0.5)], opacity: { $k: [{ t: t0, v: 0, ease: s.enter }, { t: r(t0 + s.pace), v: 1 }, { t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, props: { text: labels[i].text, size: labelSize, weight: 500, align: 'center', baseline: 'top', color: s.ink, ...(s.font ? { font: s.font } : {}) } });
     });
-    return { ops: done(), label: `Bar chart${a.title ? ` "${a.title}"` : ''}`, text: `Bar chart of ${rows.length} value(s) (highest: ${rows[best].label}, in the accent colour), from ${at} to ${end} s.` };
+    return { ops: done(), label: `Bar chart${a.title ? ` "${a.title}"` : ''}`, text: `Bar chart of ${rows.length} value(s) (highest: ${rows[best].label}, in the accent colour), from ${at} to ${end} s.${read.unread.length ? ` Not understood, left out: ${read.unread.map((x) => `"${x}"`).join(', ')}.` : ''}` };
   },
 };
 
@@ -402,7 +405,7 @@ const listRecipe: ToolType<{ items: string; title?: string; marker?: 'check' | '
   },
   ai: { when: '3 to 5 points said one by one in the voice-over; the marker ties them together', avoid: 'more than 6 items, or items longer than about 8 words' },
   run(a, ctx) {
-    const items = a.items.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+    const items = splitItems(a.items);
     if (!items.length) throw new Error('list: no item in items');
     if (items.length > 8) throw new Error('list: 8 items at most');
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 5));
@@ -450,7 +453,9 @@ const listRecipe: ToolType<{ items: string; title?: string; marker?: 'check' | '
 // ── a timeline that draws itself ─────────────────────────────
 /** "2020: Launch, 2022: Series B" (or line breaks): the label before the colon, the fact after */
 export function parseEvents(data: string): { label: string; text: string }[] {
-  return data.split(/[,;\n]/).map((part) => {
+  // separated as every data text is (plan C9), then by commas within a line: a part with no colon is the rest of its fact
+  const fact = (p: string, parts: string[]) => !/[:：]/.test(p) && parts.some((x) => /[:：]/.test(x));
+  return splitItems(data).flatMap((line) => splitItems(line, fact)).map((part) => {
     const m = /^\s*([^:：]+)[:：]?\s*(.*)$/.exec(part);
     return m ? { label: m[1].trim(), text: m[2].trim() } : null;
   }).filter((x): x is { label: string; text: string } => !!x && !!x.label);
@@ -564,7 +569,7 @@ const mapJourney: ToolType<{ stops: string; names?: string; map?: string; at?: n
     type: 'object',
     properties: {
       stops: { type: 'string', title: 'Stops', description: '"x,y" pairs as fractions of the frame, in order, e.g. "0.18,0.32 0.5,0.62 0.82,0.38"' },
-      names: { type: 'string', title: 'Names', description: 'one name per stop, separated by commas' },
+      names: { type: 'string', title: 'Names', description: 'one name per stop, separated by commas, or by semicolons when a name holds a comma' },
       map: { type: 'string', format: 'asset', assetType: 'image', title: 'Map' },
       at: { type: 'number', minimum: 0, title: 'Start (s)' },
       duration: { type: 'number', minimum: 1, title: 'Duration (s)' },
@@ -578,7 +583,8 @@ const mapJourney: ToolType<{ stops: string; names?: string; map?: string; at?: n
     if (stops.length > 6) throw new Error('map-journey: six stops at most');
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at);
     const u = Math.min(c.width, c.height), pts = stops.map(([fx, fy]) => [r(fx * c.width), r(fy * c.height)] as Vec2);
-    const names = (a.names ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    // the names separated as the stops are: by semicolons or lines when there are any (« Paris; Rome; Le Caire »), else by commas
+    const names = splitItems(a.names ?? '');
     const plate = s.plate ?? '#FFFFFF';
     // the dot's ride: the whole trip lasts pace×1.8 s a leg, shared between the legs by their length
     const lens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
