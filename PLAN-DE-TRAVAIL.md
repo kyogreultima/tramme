@@ -381,9 +381,10 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - Dépend de B5.
   - **Fait** : pendant un flou rapide, l'hôte donne `shutterSpan` ; le nœud `comp` passe à `drawComposition` les temps locaux de la composition imbriquée aux bords de l'obturateur (vitesse, départ, boucle et décalage des instances compris), et le moteur (`drawNested`, comme le rendu du bac à sable) évalue les mouvements à ces temps ; à la couture d'une boucle, rien n'est suivi. `layerPicture` garde le mouvement, pour qu'un matte reste aligné. Test : composition imbriquée jouée à vitesse 2 dans `render-velocity.test.ts`.
 
-- [ ] **B7 · Un même film doit être identique dans l'aperçu, l'export du navigateur, la ligne de commande et le rendu en ligne** `bug` `mesuré` `M`
+- [x] **B7 · Un même film doit être identique dans l'aperçu, l'export du navigateur, la ligne de commande et le rendu en ligne** `bug` `mesuré` `M`
   - **À faire** : un seul endroit décrit les profils (`fidèle`, `rapide`) : nombre de sous-images, mode de flou, `raster`, profondeur. L'éditeur, `packages/cli/src/jobs.ts` et `apps/renderer/server.ts` le lisent. Un test rend 6 images de chaque exemple par chaque chemin et les compare.
   - Dépend de A6, B5, B6. Décision DEC-1 pour la valeur par défaut.
+  - **Fait** : `packages/render/src/profiles.ts` décrit les profils une seule fois (`faithful` : sous-images de la composition ; `fast` : flou rapide ; même `raster` carte graphique) ; l'éditeur (`render-options.ts`, `webexport.ts`, rendu du bac à sable), la ligne de commande (`jobs.ts` `captureOptions`, `page.ts`, drapeau `--fast`) et le rendu en ligne (`render=fast` de l'API au conteneur) le lisent ; la profondeur reste celle de l'export. Valeur par défaut : `faithful`, selon la recommandation de DEC-1 (à confirmer). Test : `packages/cli/test/render-profiles.test.ts` (6 images de chaque exemple par la page de rendu de la ligne de commande et par le moteur de l'éditeur, identiques).
 
 - [ ] **B8 · Un grand calque incliné ou épinglé sur quatre coins est coupé** `bug` `mesuré` `L`
   - **Où** : `canvas2d.ts`, branche `warped` de `drawLayer` : le calque « à plat » est dessiné dans un canvas **de la taille de l'image**, donc tout ce qui dépasse est perdu avant d'être incliné.

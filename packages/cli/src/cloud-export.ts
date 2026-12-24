@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DOCUMENT, MANIFEST, checkProject, type Manifest } from '@tramme/project';
 
-export interface CloudExportOptions { app: string; token: string; out: string; comp?: string; profile?: 'master'; wait?: (ms: number) => Promise<void>; log?: (line: string) => void }
+export interface CloudExportOptions { app: string; token: string; out: string; comp?: string; profile?: 'master'; render?: 'fast'; wait?: (ms: number) => Promise<void>; log?: (line: string) => void }
 
 interface Job { id: string; status: 'queued' | 'rendering' | 'done' | 'failed'; file?: string; error?: string }
 
@@ -47,7 +47,7 @@ export async function cloudExport(files: Map<string, Uint8Array>, opts: CloudExp
   await ask(at(DOCUMENT), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: files.get(DOCUMENT) as BodyInit });
 
   let job = (await (await ask(`/api/projects/${encodeURIComponent(made.id)}/renders`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ comp: opts.comp, profile: opts.profile }),
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ comp: opts.comp, profile: opts.profile, ...(opts.render ? { render: opts.render } : {}) }),
   })).json()) as Job;
   log(`export ${job.id}: ${job.status}`);
   for (let said = job.status; job.status === 'queued' || job.status === 'rendering';) {

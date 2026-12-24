@@ -2,7 +2,7 @@
 // (frames.ts) and the export in the browser draw the same way, so the film exported is the one
 // seen. Written here once; each adds only what is its own (the preview's scale, its isolation).
 
-import type { RendererOptions } from '@tramme/render';
+import { RENDER_PROFILES, type RendererOptions } from '@tramme/render';
 import { filterModule } from './plugins/index.ts';
 import { declaredModule } from './plugins/sandbox-draw.ts';
 
@@ -16,7 +16,7 @@ export const LOCAL = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.
  */
 export function editorRenderer(sandboxed: boolean, compId?: string): RendererOptions {
   return {
-    compId, raster: 'gpu', freezeStates: LOCAL,
+    compId, raster: RENDER_PROFILES.faithful.raster, freezeStates: LOCAL,
     pluginModule: sandboxed ? undefined : filterModule, sandboxModules: sandboxed, sandboxDeclarations: sandboxed ? declaredModule : undefined,
   };
 }

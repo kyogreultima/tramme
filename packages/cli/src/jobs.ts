@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { Page } from 'puppeteer-core';
 import { chaptersOf, type TrammeDoc } from '@tramme/core';
 import type { RenderOptions } from '@tramme/render';
+import { profileFrameOptions, type RenderProfileName } from '@tramme/render/src/profiles.ts';
 import type { FrameParts } from '@tramme/render/src/timing.ts';
 import { openDoc, type DocInfo } from './browser.ts';
 import { forgetHardware, hardwareH264, type HardwareEncoder } from './hardware.ts';
@@ -25,6 +26,8 @@ export interface VideoJob {
   crf?: number;
   /** fast (default) or master (media.ts) */
   quality?: ExportQuality;
+  /** the render profile (packages/render/src/profiles.ts): the default's when omitted; --samples overrides its blur */
+  profile?: RenderProfileName;
   mute?: boolean;
   /** target file (a folder for png) */
   out: string;
@@ -75,9 +78,9 @@ async function hardwareFor(job: VideoJob): Promise<HardwareEncoder | null> {
   return (job.format ?? 'mp4') === 'mp4' && (job.quality ?? 'fast') === 'fast' && (job.depth ?? 8) === 8 && job.crf === undefined ? hardwareH264() : null;
 }
 
-function captureOptions(job: VideoJob): RenderOptions {
-  const velocity = job.samples === undefined && job.quality !== 'master' && job.depth !== 10 && job.format !== 'mov';
-  return velocity ? { motionBlur: 'velocity' } : { samples: job.samples };
+/** a frame's options: the job's render profile, the one the editor and the online render read too */
+export function captureOptions(job: Pick<VideoJob, 'profile' | 'samples'>): RenderOptions {
+  return profileFrameOptions(job.profile, job.samples);
 }
 
 export async function renderVideo(server: Server, page: Page, job: VideoJob, onProgress?: (done: number, total: number) => void) {

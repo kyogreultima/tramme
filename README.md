@@ -50,14 +50,14 @@ On Cloudflare, in personal mode (`pnpm deploy:personal`): a public deployment an
 tramme validate <doc>                                 structure, references, types, plugins included
 tramme check    <doc> [--comp id]                     the picture checks, issues folded by cause
 tramme still    <doc> --t 0.5,1.2 [--samples n]       PNG stills
-tramme render   <doc> [--format mp4|mov|webm|gif|png] [--from s --to s] [--samples n] [--mute] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master]
+tramme render   <doc> [--format mp4|mov|webm|gif|png] [--from s --to s] [--samples n] [--mute] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--fast]
 tramme export   <doc> --format lottie|svg|wav [--t s] vector export, or sound only
 tramme import   <animation.json> [--out folder]       Lottie to a Tramme project
 tramme pack     <folder> [--out project.tramme]        a project folder as a .tramme archive (checked)
 tramme unpack   <project.tramme> [--out folder]        a .tramme archive as a project folder (checked)
 tramme nodes    [<doc>]                               the available vocabulary
 tramme agent    [--origin https://…] [--port 4317]    the assistant's local companion
-tramme cloud-export <doc> [--app url] [--token tr_…] [--out film.mp4] [--master]   rendered in the cloud of an account (API token from your space)
+tramme cloud-export <doc> [--app url] [--token tr_…] [--out film.mp4] [--master] [--fast]   rendered in the cloud of an account (API token from your space)
 tramme compare  <ref> <test> [--diff folder]          PSNR and an image of the differences
 tramme check-export <doc> --format lottie|svg --t …   export read back (lottie-web, Chrome) against Tramme
 tramme check-media <file> [--width n --height n --fps n --frames n --duration s] [--json]   decode and verify MP4, MOV or WebM delivery
@@ -70,7 +70,7 @@ tramme schema                                         regenerates the JSON schem
 
 The CLI and cloud export use the fast profile by default. For 8-bit MP4, the CLI probes the machine's H.264 hardware encoders and retries with `libx264 veryfast` if the hardware fails. The cloud container uses software encoding. Set `TRAMME_HW_ENCODER=off` to use software locally.
 
-The fast profile draws each frame once and adds directional blur based on layer translation when the composition enables motion blur. `--master` keeps the composition's multisample blur and uses `libx264 slow` for 8-bit MP4. With `tramme render`, `--samples n` selects multisample blur explicitly and `--samples 1` renders a sharp frame. ProRes and 10-bit exports use software encoding and multisample blur by default.
+The command line, the editor's export and the online render share the same render profiles (`packages/render/src/profiles.ts`), so a film looks the same wherever it is made. By default, motion blur uses the composition's sub-frames (exact). `--fast` draws each frame once and blurs each layer along its real move (position, rotation, scale, camera; nested compositions included), about five times faster and very close to the exact blur. `--master` uses `libx264 slow` for 8-bit MP4. With `tramme render`, `--samples n` selects multisample blur explicitly and `--samples 1` renders a sharp frame. ProRes and 10-bit exports use software encoding.
 
 At 10 bits (`--depth 10`), the layers are drawn on canvases of half floats (Chrome's `float16` 2D canvas) and composited without an 8-bit step: a soft gradient keeps its in-between levels. `--hdr pq` or `--hdr hlg` writes an HDR signal at 10 bits in MP4 (H.265), MOV (ProRes) or WebM (VP9): the film in BT.2020, its white placed at HDR's reference white (203 cd/m² in PQ, with the HDR10 metadata; 75 % of the signal in HLG), so it sits at the right level beside HDR footage. Nothing is made brighter than the film's white. GLSL layer effects and a project drawn in its sandbox (`--isolate`) still reach the frame at 8 bits.
 

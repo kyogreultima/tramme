@@ -17,6 +17,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
 - When no voice is heard in a video, "Cut the silences" cuts by the sound level and says so, instead of asking for a transcript.
+- The editor's export, the command line and the online render now share the same render profiles, so a film looks the same wherever it is made. Motion blur is exact (sub-frames) by default everywhere; the command line's and the online render's new --fast option (and render=fast) uses the fast blur.
 
 ### Fixed
 

@@ -2,10 +2,11 @@
 //   tramme validate <doc>
 //   tramme check    <doc> [--comp id] [--isolate]                      the picture checks, issues folded by cause
 //   tramme still    <doc> --t 0.5,1.2 [--out dir] [--samples n] [--comp id]
-//   tramme cloud-export <doc|project.tramme> [--app url] [--token tr_…] [--out film.mp4] [--comp id] [--master]   rendered in the cloud of an account (cloud-export.ts)
-//   tramme render   <doc> [--format mp4|mov|webm|gif|png] [--out file] [--samples n] [--from s] [--to s] [--crf n] [--mute] [--comp id] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--isolate]
+//   tramme cloud-export <doc|project.tramme> [--app url] [--token tr_…] [--out film.mp4] [--comp id] [--master] [--fast]   rendered in the cloud of an account (cloud-export.ts)
+//   tramme render   <doc> [--format mp4|mov|webm|gif|png] [--out file] [--samples n] [--from s] [--to s] [--crf n] [--mute] [--comp id] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--fast] [--isolate]
 //                   --hdr: an HDR signal at 10 bits (mp4, mov, webm), the film's white at the reference white of HDR (203 cd/m²)
 //                   --master: the encoder's slow settings, the best picture for its size (default: fast, for the web)
+//                   --fast: the fast render profile, one picture a frame blurred along each layer's move (default: the composition's sub-frames, as the editor's export)
 //                   --isolate: a project with code drawn in its sandbox, not on the render page (slower)
 //   tramme export   <doc> --format lottie|svg|wav [--t s] [--comp id] [--out file]
 //   tramme premiere <doc> [--out folder] [--comp id] [--zip file]       a Premiere Pro timeline: XML, the footage and sounds, the drawings as ProRes clips with alpha, SRT (premiere.ts)
@@ -158,7 +159,7 @@ async function cmdRender(file: string) {
     const pages = num('pages') ?? defaultPages(s.info.width, s.info.height);
     console.log(`rendering ${stem(file)} (${format}): ${s.info.width}x${s.info.height} at ${s.info.fps} fps${pages > 1 ? `, up to ${pages} pages at once` : ''}`);
     const r = await renderVideo(s.server, s.page, {
-      docUrl: s.docUrl, doc, compId: str('comp'), format, samples: num('samples'), from: num('from'), to: num('to'), crf: num('crf'), quality: flags.master ? 'master' : 'fast', mute: !!flags.mute, out, pages, depth: num('depth') === 10 || str('hdr') ? 10 : 8, hdr: hdrOf(str('hdr')),
+      docUrl: s.docUrl, doc, compId: str('comp'), format, samples: num('samples'), from: num('from'), to: num('to'), crf: num('crf'), quality: flags.master ? 'master' : 'fast', ...(flags.fast ? { profile: 'fast' as const } : {}), mute: !!flags.mute, out, pages, depth: num('depth') === 10 || str('hdr') ? 10 : 8, hdr: hdrOf(str('hdr')),
     });
     console.log(`${r.frames} frames in ${r.seconds.toFixed(1)} s (${r.msPerFrame.toFixed(0)} ms/frame${'pages' in r ? `, ${r.pages} pages` : ''})${r.audio ? ', with sound' : ''} -> ${path.relative(process.cwd(), out)}`);
     console.log(`  per frame: ${formatParts(r.parts)}`);
@@ -374,7 +375,7 @@ const COMMANDS: Record<string, () => Promise<void> | void> = {
     const files = fs.statSync(src).isDirectory() ? readFolder(src) : unpackProject(new Uint8Array(fs.readFileSync(src)));
     const token = str('token') ?? process.env.TRAMME_TOKEN;
     if (!token) throw new Error('an API token is needed: --token tr_… or TRAMME_TOKEN (made in the app, Your space, API tokens)');
-    await cloudExport(files, { app: str('app') ?? process.env.TRAMME_APP_URL ?? 'https://app.tramme.dev', token, out: str('out') ?? `${path.basename(src).replace(/\.(tramme|trame|emotion)$/, '')}.mp4`, comp: str('comp'), ...(flags.master ? { profile: 'master' } : {}) });
+    await cloudExport(files, { app: str('app') ?? process.env.TRAMME_APP_URL ?? 'https://app.tramme.dev', token, out: str('out') ?? `${path.basename(src).replace(/\.(tramme|trame|emotion)$/, '')}.mp4`, comp: str('comp'), ...(flags.master ? { profile: 'master' } : {}), ...(flags.fast ? { render: 'fast' as const } : {}) });
   },
   nodes: () => cmdNodes(pos[0]),
   bench: async () => { const { bench } = await import('./bench.ts'); await bench(pos[0], { layer: str('layer'), t: num('t'), width: num('width'), height: num('height'), dpr: num('dpr') }); },

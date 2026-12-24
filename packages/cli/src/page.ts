@@ -11,7 +11,7 @@
 
 import { isolateExpressions, type TrammeDoc } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
-import { addParts, encodeWav, FIRST_SETTLE_LIMIT, formatParts, mixExportAudio, noParts, perFrame, Renderer, type FrameParts, type RenderOptions } from '@tramme/render';
+import { addParts, DEFAULT_RENDER_PROFILE, encodeWav, FIRST_SETTLE_LIMIT, formatParts, mixExportAudio, noParts, perFrame, Renderer, RENDER_PROFILES, type FrameParts, type RenderOptions } from '@tramme/render';
 import { blitSandboxFrame, declarationsModule, ensureDeclared, ensureSandboxDoc, moduleItemsOf, renderSandboxFrame, sandboxDeclaration, sandboxVector } from '../../../apps/editor/src/plugins/sandbox-draw.ts';
 import { browserHost, type PluginHost } from '../../../apps/editor/src/plugins/host.ts';
 import { needsIsolation } from '@tramme/project';
@@ -43,6 +43,8 @@ async function init() {
   }
   renderer = await Renderer.open(currentDoc, builtinRegistry(), docUrl, document.getElementById('out') as HTMLCanvasElement, {
     compId: q.get('comp') || currentDoc.root,
+    // drawn as the editor draws (packages/render/src/profiles.ts)
+    raster: RENDER_PROFILES[DEFAULT_RENDER_PROFILE].raster,
     sandboxModules: isolated,
     deep,
     sandboxDeclarations: isolated ? (id) => {

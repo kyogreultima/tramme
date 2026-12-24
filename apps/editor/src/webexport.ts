@@ -10,7 +10,7 @@ import { applyPalette, GIFEncoder, quantize } from 'gifenc';
 import { zipSync } from 'fflate';
 import type { TrammeDoc, Registry } from '@tramme/core';
 import { fetchAssetReader, toLottie, toSvg } from '@tramme/interop';
-import { deepCodec, encodeWav, ExportAudioError, i420p10, mixExportAudio, Renderer, SETTLE_LIMIT } from '@tramme/render';
+import { deepCodec, encodeWav, ExportAudioError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type RenderProfileName } from '@tramme/render';
 
 import { AVC_FROM_STREAM } from './avc.ts';
 import { deviceTarget, keepAwake } from './device.ts';
@@ -28,8 +28,10 @@ import { editorRenderer } from './render-options.ts';
 export interface WebExportOptions {
   compId: string;
   registry: Registry;
-  /** sub-frames; the composition's motion blur when omitted */
+  /** sub-frames; the composition's motion blur when omitted (overrides the profile's blur) */
   samples?: number;
+  /** the render profile (packages/render/src/profiles.ts): the default's when omitted */
+  profile?: RenderProfileName;
   /** time of the SVG */
   t?: number;
   onProgress?: (done: number, total: number) => void;
@@ -152,7 +154,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     const readCtx = readBack.getContext('2d', { willReadFrequently: true })!;
     // every video frame exact before reading it; a frame whose pictures never come stops the export rather than hang it
     const complete = async (f: number, toFbo: boolean) => {
-      await r.renderComplete(f / fps, { samples: opts.samples, toFbo, signal: opts.signal });
+      await r.renderComplete(f / fps, { ...profileFrameOptions(opts.profile, opts.samples), toFbo, signal: opts.signal });
       if (r.late) throw new Error(t('export.frameNeverReady', { frame: f, time: (f / fps).toFixed(2), s: SETTLE_LIMIT / 1000 }));
     };
     /** the sandbox's frame f: videos decoded here, then one renderFrame, read as pixels */
@@ -162,7 +164,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
       await r.bringImages(time);
       ensureSandboxDoc(sandboxHost(), { doc, docUrl: base, loaded: (id) => { try { return r.assets.get(id); } catch { return null; } } });
       const c = doc.compositions[r.compId];
-      const pic = await renderSandboxFrame(sandboxHost(), r, { compId: r.compId, t: time, scale: 1, width: c.width, height: c.height }, { export: true });
+      const pic = await renderSandboxFrame(sandboxHost(), r, { compId: r.compId, t: time, scale: 1, width: c.width, height: c.height, ...profileFrameOptions(opts.profile, opts.samples) }, { export: true });
       if (pic.err) throw new Error(pic.err);
       if (!pic.bitmap) throw new Error(t('export.frameNeverReady', { frame: f, time: time.toFixed(2), s: SETTLE_LIMIT / 1000 }));
       return pic.bitmap as ImageBitmap;
