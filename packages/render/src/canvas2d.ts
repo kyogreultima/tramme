@@ -11,7 +11,7 @@
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
 import { applyMat, DEFAULT_PERSPECTIVE, failureOf, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
-import { effectSteps, glChain, maxTextureSize, nodeContext, resizeNode, warpQuad } from './gpu.ts';
+import { effectSteps, glChain, maxTextureSize, nodeContext, resizeNode, seedOf, warpQuad, type LayerInfo } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
   normal: 'source-over', multiply: 'multiply', screen: 'screen', overlay: 'overlay',
@@ -832,7 +832,7 @@ function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLaye
         owner.push(...mine.map(() => n));
         return mine;
       });
-      glChain(off, steps, env.t ?? 0, k, L.layer.in ?? 0, lutsOf(env, L.id), env.onError ? (i, err) => fail(chain[owner[i]].e.type, err) : undefined);
+      glChain(off, steps, env.t ?? 0, k, layerInfo(off, L, env, at.place), lutsOf(env, L.id), env.onError ? (i, err) => fail(chain[owner[i]].e.type, err) : undefined);
     } catch (err) {
       fail(chain.map((x) => x.e.type).join(' + '), err);
     } finally {
@@ -847,6 +847,23 @@ function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLaye
     try { x.type!.canvas2d?.apply?.(off, x.e.props, k, env.host(L.id)); } catch (err) { fail(x.e.type, err); }
   }
   flush();
+}
+
+/** what a layer's GLSL effects read of it (plan B27): its box in the picture (`place`: its space there), its time, its seed */
+function layerInfo(off: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv, place: DOMMatrix): LayerInfo {
+  const host = env.host(L.id), { width: w, height: h } = off.canvas;
+  let box: [number, number, number, number] = [0, 0, w, h];
+  const b = (() => { try { return inkBox(L, env); } catch { return null; } })();
+  if (b) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) {
+      const p = place.transformPoint(new DOMPoint(x, y));
+      x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+    }
+    if (Number.isFinite(x0 + y0 + x1 + y1) && x1 > x0 && y1 > y0) box = [x0, y0, x1, y1];
+  }
+  const start = L.layer.in ?? 0;
+  return { in: start, aspect: host.width / host.height, frame: host.frame, duration: Math.max(0, (L.layer.out ?? host.duration) - start), seed: seedOf(L.id), box };
 }
 
 /** draw layers over what the context already holds (nested compositions) */

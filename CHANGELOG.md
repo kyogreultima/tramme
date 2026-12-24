@@ -17,6 +17,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Plugin effects can run in several GLSL passes, some at half or quarter size, reading the effect's input as uSource, and include a shared GLSL library (blur, noise, colour spaces, signed distances) by name.
 - Matte, displacement, parallax and depth blur can now take their source layer as following the treated layer (moving, turning, scaling and tilting with it) instead of staying in place; a source that stays in place is now read at the right spot under a tilted layer.
 - Gradients and colour animations can mix their colours in OKLab or OKLCh, so blue to yellow stays bright and coloured in the middle instead of going through grey; new gradients use OKLab, existing documents keep their look.
+- GLSL effects now know their layer's box, the frame number, the layer's duration, the composition's aspect and a stable per-layer seed, so a sweep or a gleam can follow the layer.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

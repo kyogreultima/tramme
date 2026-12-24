@@ -100,6 +100,22 @@ export function withIncludes(code: string): string {
 }
 
 /**
+ * What an effect reads of where it runs (plan B27): the composition's aspect (width over height),
+ * the frame's index, the layer's duration (the composition's for a finishing effect), a seed stable
+ * for the layer (from its id), and the layer's box in this picture (x0, y0, x1, y1 in its pixels, y
+ * down): uBox has it in uv (x0, y0, x1, y1, y up as uv runs), so a sweep or a gleam keys to the layer,
+ * not the whole picture.
+ */
+export interface LayerInfo { in?: number; aspect?: number; frame?: number; duration?: number; seed?: number; box?: [number, number, number, number] }
+
+/** a seed in [0, 1) from a layer's id: the same layer, the same seed, frame after frame */
+export function seedOf(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return (h >>> 0) / 4294967296;
+}
+
+/**
  * The whole fragment program of an effect. uDither (set on the last pass of a
  * chain written to 8 bits) adds less than one step of noise, so a smooth
  * gradient pushed by a grade does not band. uSource is the effect's input,
@@ -109,6 +125,7 @@ export const fragmentOf = (code: string, schema: PropSchema) => `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 fragColor;
 uniform sampler2D uImage; uniform sampler2D uSource; uniform vec2 uRes; uniform float uScale; uniform float uTime; uniform float uLayerTime; uniform float uDither;
+uniform float uAspect; uniform float uFrame; uniform float uDuration; uniform float uSeed; uniform vec4 uBox;
 ${uniformsOf(schema)}
 ${withIncludes(code)}
 void main() {
@@ -431,9 +448,12 @@ const PASS_THROUGH = 'vec4 effect(vec2 uv) { return texture(uImage, uv); }';
  * input as uSource. A step whose program does not compile is left out and
  * reported to `onError` (by its index); the others still run.
  */
-export function glChain(ctx: CanvasRenderingContext2D, steps: GlStep[], t: number, scale: number, layerIn = 0, lutOf: (name: string, value: unknown) => Lut3D | null = () => null, onError?: (index: number, err: Error) => void) {
+export function glChain(ctx: CanvasRenderingContext2D, steps: GlStep[], t: number, scale: number, layer: number | LayerInfo = 0, lutOf: (name: string, value: unknown) => Lut3D | null = () => null, onError?: (index: number, err: Error) => void) {
   const g = context(), { gl } = g, { width: w, height: h } = ctx.canvas;
   if (g.canvas.width !== w || g.canvas.height !== h) { g.canvas.width = w; g.canvas.height = h; }
+  const info: LayerInfo = typeof layer === 'number' ? { in: layer } : layer, layerIn = info.in ?? 0;
+  // the layer's box in uv as the passes sample it: x across, y up (its bottom edge first)
+  const [bx0, by0, bx1, by1] = info.box ?? [0, 0, w, h];
   const runs: { step: GlStep; p: WebGLProgram }[] = [];
   steps.forEach((step, i) => {
     try { runs.push({ step, p: program(g, fragmentOf(step.code, step.schema)) }); } catch (e) { if (!onError) throw e; onError(i, e as Error); }
@@ -466,6 +486,11 @@ export function glChain(ctx: CanvasRenderingContext2D, steps: GlStep[], t: numbe
       gl.uniform1f(gl.getUniformLocation(p, 'uLayerTime'), t - layerIn);
       gl.uniform1f(gl.getUniformLocation(p, 'uScale'), scale * (last ? 1 : k));
       gl.uniform1f(gl.getUniformLocation(p, 'uDither'), last && dither ? 1 : 0);
+      gl.uniform1f(gl.getUniformLocation(p, 'uAspect'), info.aspect ?? w / h);
+      gl.uniform1f(gl.getUniformLocation(p, 'uFrame'), info.frame ?? 0);
+      gl.uniform1f(gl.getUniformLocation(p, 'uDuration'), info.duration ?? 0);
+      gl.uniform1f(gl.getUniformLocation(p, 'uSeed'), info.seed ?? 0);
+      gl.uniform4f(gl.getUniformLocation(p, 'uBox'), bx0 / w, 1 - by1 / h, bx1 / w, 1 - by0 / h);
       setUniforms(gl, p, step.schema, step.props, 1, (key) => {
         const pic = step.layers?.[key];
         if (!pic) return null;

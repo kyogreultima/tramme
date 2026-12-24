@@ -687,7 +687,7 @@ export class Renderer {
     // finishing effects of plugins written in GLSL
     const passes: FinishPass[] = finishPasses(this.registry, frame.effects);
     const onError = this.isolate ? (e: Error) => { this.errors.set('$comp.effects', e.message); } : (e: Error) => { throw e; };
-    this.compositor.finish(fx, look, seed, { hud: opts.hud ?? this.stamp?.(frame.t) ?? null, toFbo: opts.toFbo, passes, t: frame.t, scale: (this.sx + this.sy) / 2, onError });
+    this.compositor.finish(fx, look, seed, { hud: opts.hud ?? this.stamp?.(frame.t) ?? null, toFbo: opts.toFbo, passes, t: frame.t, scale: (this.sx + this.sy) / 2, onError, frame: frame.frame, duration: frame.comp.duration, aspect: frame.comp.width / frame.comp.height });
     this.lastSeed = seed;
     return frame;
   }

@@ -399,7 +399,7 @@ export class Compositor {
   }
 
   /** the GLSL finishing effects in turn, each reading the previous result; returns the last picture */
-  private runPasses(passes: FinishPass[], t: number, scale: number, onError?: (e: Error) => void): WebGLTexture {
+  private runPasses(passes: FinishPass[], t: number, scale: number, onError?: (e: Error) => void, info: { frame?: number; duration?: number; aspect?: number } = {}): WebGLTexture {
     const gl = this.gl;
     if (!this.passTargets.length) this.passTargets = [this.fbo(this.w, this.h), this.fbo(this.w, this.h), this.fbo(this.w, this.h)];
     let src = this.accum.tex, source = src;
@@ -417,6 +417,12 @@ export class Compositor {
       gl.uniform2f(gl.getUniformLocation(p, 'uRes'), this.w, this.h);
       gl.uniform1f(gl.getUniformLocation(p, 'uTime'), t);
       gl.uniform1f(gl.getUniformLocation(p, 'uScale'), scale);
+      // what a finishing effect reads of the film (plan B27): the whole frame is its box
+      gl.uniform1f(gl.getUniformLocation(p, 'uAspect'), info.aspect ?? this.w / this.h);
+      gl.uniform1f(gl.getUniformLocation(p, 'uFrame'), info.frame ?? 0);
+      gl.uniform1f(gl.getUniformLocation(p, 'uDuration'), info.duration ?? 0);
+      gl.uniform1f(gl.getUniformLocation(p, 'uSeed'), 0);
+      gl.uniform4f(gl.getUniformLocation(p, 'uBox'), 0, 0, 1, 1);
       setUniforms(gl, p, pass.schema, pass.props, 1, () => null);
       this.draw();
       src = out.tex;
@@ -425,9 +431,9 @@ export class Compositor {
   }
 
   /** compose the accumulated frame: to the canvas (toFbo false, dithered) or to the float target for reading */
-  finish(fx: Finish, look: Look, seed: number, { hud = null as TexImageSource | null, toFbo = false, passes = [] as FinishPass[], t = 0, scale = 1, onError = undefined as ((e: Error) => void) | undefined } = {}) {
+  finish(fx: Finish, look: Look, seed: number, { hud = null as TexImageSource | null, toFbo = false, passes = [] as FinishPass[], t = 0, scale = 1, onError = undefined as ((e: Error) => void) | undefined, frame = 0, duration = 0, aspect = undefined as number | undefined } = {}) {
     const gl = this.gl, bl = this.bloom;
-    const scene = passes.length ? this.runPasses(passes, t, scale, onError) : this.accum.tex;
+    const scene = passes.length ? this.runPasses(passes, t, scale, onError, { frame, duration, aspect }) : this.accum.tex;
     let bloomGain = 1;
     if (fx.bloom > 0) {
       // the same reach in composition pixels at any render size: a smaller picture starts its halvings

@@ -271,7 +271,7 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
       const passes = finishPasses(reg, frame.effects);
       // video frames missing: the page decodes them and asks for this frame again
       if (need.size) return { need: [...need.values()].slice(0, 512) };
-      compositor.finish(fx, look, seed, { passes, t: frame.t, scale: (scaleX + scaleY) / 2, onError: (e: Error) => { throw e; } });
+      compositor.finish(fx, look, seed, { passes, t: frame.t, scale: (scaleX + scaleY) / 2, onError: (e: Error) => { throw e; }, frame: frame.frame, duration: frame.comp.duration, aspect: frame.comp.width / frame.comp.height });
       const bitmap = await createImageBitmap(output);
       return { bitmap, drew: [...drew.values()].slice(0, 512), transfer: [bitmap as unknown as Transferable] };
     } catch (e) {
