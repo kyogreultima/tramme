@@ -80,6 +80,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A counter that gains or loses a digit (99 → 100) keeps its units under its units, the new digit rolling in from nothing.
 - Kinetic text no longer breaks emoji, Arabic, Hindi or accented letters: joined scripts move by word in their reading direction, the landed line looks exactly like a Text layer, and a line too wide for the frame is fitted.
 - Duplicating several selected layers copies all of them in one step, in order, with the links between them, and selects the copies.
+- Dragging one layer of a multiple selection in the viewer moves all the selected layers together and keeps the selection.
 
 ## [0.39.1] - 2026-12-07
 

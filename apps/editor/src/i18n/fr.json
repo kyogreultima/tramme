@@ -1688,6 +1688,7 @@
     "nameIsDrivenBy": "{name} est piloté par un lien : modifiez-le dans l'inspecteur.",
     "nameIsDrivenByAn": "{name} est piloté par une expression : modifiez-le dans l'inspecteur.",
     "moveName": "Déplacer {name}",
+    "moveLayers": "Déplacer {n} calques",
     "scaleLayer": "Mettre à l'échelle",
     "rotate": "Pivoter",
     "fit": "Ajuster",

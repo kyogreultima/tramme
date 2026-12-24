@@ -9,9 +9,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { actionArea, DEFAULT_PERSPECTIVE, Evaluator, safeArea, getAt, isTilted, staticValue, tiltQuad, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
 import { localMatrix } from '@tramme/render';
+import { movedPositions, type Affine } from '../move-many.ts';
 import { comp, commit, draft, cancelDraft, S, select, viewDoc, previewDoc, toast, uiTime } from '../state.ts';
 import { decide } from '../ai/conversation.ts';
-import { editAtOps, flatTree, layerName, parentOf, propPath, rawProp } from '../model.ts';
+import { editAtOps, flatTree, layerName, parentOf, propPath, rawProp, topLayers } from '../model.ts';
 import { assetData, preview, previewInfo, previewReady } from '../preview.ts';
 import { prefs, setPrefs, settingsOpen, type Preferences } from '../settings.ts';
 import { sandboxedDoc } from '../installed.ts';
@@ -273,6 +274,21 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     }, () => { if (last) commit(t('viewport.moveName', { name: layerName(id, c.layers[id]) }), opsFor(id, 'transform.position', last)); else cancelDraft(); });
   };
 
+  /** every selected layer moved by one drag (plan C13): the selection kept, each position written as a single move writes it, one step to undo */
+  const dragMoveMany = (e: PointerEvent, ids: string[]) => {
+    const items = topLayers(c, ids).map((id) => ({ id, g: geometry(layerAt, c, id, now) })).filter((x): x is { id: string; g: Geo } => !!x.g && !c.layers[x.id]?.locked);
+    const movable = items.filter(({ id }) => canEdit(id, 'transform.position'));
+    if (!movable.length) return;
+    const starts = movable.map(({ g }) => ({ pos0: g.layer.transform.position as Vec2, parent: [g.parent.a, g.parent.b, g.parent.c, g.parent.d, g.parent.e, g.parent.f] as Affine }));
+    const p0 = toComp(e);
+    let last: Vec2[] | null = null;
+    const opsOf = (to: Vec2[]) => movable.flatMap(({ id }, i) => opsFor(id, 'transform.position', to[i]));
+    track((ev2) => {
+      last = movedPositions(starts, p0, toComp(ev2), ev2.shiftKey);
+      draft(opsOf(last));
+    }, () => { if (last) commit(t('viewport.moveLayers', { n: movable.length }), opsOf(last)); else cancelDraft(); });
+  };
+
   const dragScale = (e: PointerEvent, g: Geo, corner: Vec2) => {
     const id = selected[0];
     if (!canEdit(id, 'transform.scale')) return;
@@ -485,6 +501,8 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     if (!id && e.pointerType === 'touch') { dragPan(e, () => { if (!e.shiftKey) select([]); }); return; }
     if (!id) { if (!e.shiftKey) select([]); return; }
     if (e.shiftKey) { select(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]); return; }
+    // a layer of a selection of several: all of them move, the selection stays (plan C13)
+    if (selected.length > 1 && selected.includes(id) && !e.altKey) { dragMoveMany(e, selected); return; }
     select([id]);
     const g = geometry(layerAt, c, id, now);
     if (g) dragMove(e, id, g);

@@ -1688,6 +1688,7 @@
     "nameIsDrivenBy": "{name} is driven by a link: edit it in the inspector.",
     "nameIsDrivenByAn": "{name} is driven by an expression: edit it in the inspector.",
     "moveName": "Move {name}",
+    "moveLayers": "Move {n} layers",
     "scaleLayer": "Scale layer",
     "rotate": "Rotate",
     "fit": "Fit",
