@@ -8,8 +8,14 @@ const codes = (c: Composition, id: string) => presetIssues(c, preset(id)).map((i
 const doc = (c: Composition) => ({ schema: 'tramme/1', meta: { title: 't' }, tokens: {}, assets: {}, root: 'main', compositions: { main: c } }) as TrammeDoc;
 
 describe('the presets of a publication', () => {
-  it('are named, one each for a vertical short, a square, a landscape film, a 4K master and a GIF', () => {
-    expect(PUBLISH_PRESETS.map((p) => p.id)).toEqual(['short', 'square', 'landscape', 'master', 'gif']);
+  it('start with a vertical short, a square, a landscape film, a 4K master and a GIF, then the platforms of one data file, each with its source (plan D8)', () => {
+    expect(PUBLISH_PRESETS.slice(0, 5).map((p) => p.id)).toEqual(['short', 'square', 'landscape', 'master', 'gif']);
+    expect(PUBLISH_PRESETS.map((p) => p.id)).toEqual(expect.arrayContaining(['youtube-shorts', 'tiktok', 'reels', 'story', 'instagram-portrait', 'facebook', 'linkedin', 'x', 'whatsapp', 'discord', 'email', 'web-loop', 'banner']));
+    expect(new Set(PUBLISH_PRESETS.map((p) => p.id)).size).toBe(PUBLISH_PRESETS.length);
+    for (const p of PUBLISH_PRESETS) { expect(p.source.url).toMatch(/^https:\/\//); expect(p.source.checked).toMatch(/^\d{4}-\d{2}-\d{2}$/); }
+    // a message's weight is aimed at by the export; a website's loop has no sound
+    expect(exportTargetOf(comp({ width: 1280, height: 720 }), preset('whatsapp'))).toMatchObject({ width: 1280, height: 720, maxBytes: 15.5e6 });
+    expect(exportTargetOf(comp(), preset('web-loop'))).toMatchObject({ mute: true, format: 'mp4' });
     expect(preset('short')).toMatchObject({ width: 1080, height: 1920, format: 'mp4', maxSeconds: 60 });
   });
 });
@@ -35,9 +41,9 @@ describe('what stands between a film and a preset', () => {
   it('leaves the size and the rate to the export: a 720p film at 24 fps is rendered at 1080p and 30 fps, the composition unchanged (plan D1)', () => {
     const c = comp({ width: 1280, height: 720, fps: 24, sound: { loudness: -14 } });
     expect(presetIssues(c, preset('landscape'))).toEqual([]);
-    expect(exportTargetOf(c, preset('landscape'))).toEqual({ scale: 1.5, fps: 30, width: 1920, height: 1080 });
-    expect(exportTargetOf(comp(), preset('master'))).toEqual({ scale: 2, fps: 30, width: 3840, height: 2160 });
-    expect(exportTargetOf(comp(), preset('gif'))).toEqual({ scale: 1 / 3, fps: 15, width: 640, height: 360 });
+    expect(exportTargetOf(c, preset('landscape'))).toEqual({ scale: 1.5, fps: 30, width: 1920, height: 1080, format: 'mp4' });
+    expect(exportTargetOf(comp(), preset('master'))).toEqual({ scale: 2, fps: 30, width: 3840, height: 2160, format: 'mp4' });
+    expect(exportTargetOf(comp(), preset('gif'))).toEqual({ scale: 1 / 3, fps: 15, width: 640, height: 360, format: 'gif' });
   });
 
   it('makes a version of other proportions as a new composition holding the film, which stays as it was', () => {

@@ -179,7 +179,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   useEffect(() => { exportSettings.value = loadExportSettings(projectId); }, [projectId]);
   const chosen = exportOptionsOf(exportSettings.value, c, target, format);
   const fps = chosen.fps ?? c.fps;
-  const encode = { scale: chosen.scale, fps: chosen.fps, level: chosen.level, bitrate: chosen.bitrate, maxBytes: chosen.maxBytes, codec: chosen.codec, audioBitrate: chosen.audioBitrate, keyInterval: chosen.keyInterval, dither: chosen.dither, loop: chosen.loop, image: chosen.image, sound: chosen.sound };
+  const encode = { scale: chosen.scale, fps: chosen.fps, level: chosen.level, bitrate: chosen.bitrate, maxBytes: chosen.maxBytes ?? target?.maxBytes, mute: target?.mute, codec: chosen.codec, audioBitrate: chosen.audioBitrate, keyInterval: chosen.keyInterval, dither: chosen.dither, loop: chosen.loop, image: chosen.image, sound: chosen.sound };
   const video = VIDEO.has(format);
   // the part between the in mark and the out mark, when there are marks and it is asked for
   const marked = exportRangeOf(c), range = marked && expRange.value ? marked : undefined;
@@ -271,7 +271,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   const enqueue = () => exportQueue.add({
     id: `${Date.now()}-${exportQueue.jobs.length}`, label: t('topbar.queuedName', { name: S.project.peek().name, format }), format,
     doc: S.doc.peek(), base: new URL(S.docUrl.peek(), location.href).href, compId: S.compId.peek(), registry: S.registry.peek(), project: S.project.peek().name, projectId: S.project.peek().id,
-    samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value), depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, t: S.time.peek(), ...encode,
+    samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value), depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, t: S.time.peek(), ...encode, encode,
   });
   // a copy in the project's renders/ folder (kept out of .tramme archives)
   const keep = async (done: Done) => {

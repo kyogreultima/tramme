@@ -11,34 +11,41 @@
 
 import { signal } from '@preact/signals';
 import { mixColor, pointer, type Composition, type Op, type TrammeDoc } from '@tramme/core';
-import { m } from './i18n/index.ts';
+import { DESTINATIONS, type Destination } from './destinations.ts';
 import { freshId } from './model.ts';
 
-export interface PublishPreset {
-  id: string;
-  /** the name, a key of the catalog */
-  label: string;
-  width: number;
-  /** none: the film's own proportions at this width */
-  height?: number;
-  fps: number;
-  /** the longest film the place takes, s */
-  maxSeconds?: number;
-  format: 'mp4' | 'gif';
-  /** the loudness to aim at (LUFS); none for a picture alone */
-  loudness: number | null;
-}
+/** a place a film is published to: its figures are in destinations.ts (plan D8) */
+export type PublishPreset = Destination;
 
-export const PUBLISH_PRESETS: PublishPreset[] = [
-  { id: 'short', label: m('publish.short'), width: 1080, height: 1920, fps: 30, maxSeconds: 60, format: 'mp4', loudness: -14 },
-  { id: 'square', label: m('publish.square'), width: 1080, height: 1080, fps: 30, maxSeconds: 60, format: 'mp4', loudness: -14 },
-  { id: 'landscape', label: m('publish.landscape'), width: 1920, height: 1080, fps: 30, format: 'mp4', loudness: -14 },
-  { id: 'master', label: m('publish.master'), width: 3840, height: 2160, fps: 30, format: 'mp4', loudness: -23 },
-  { id: 'gif', label: m('publish.gif'), width: 640, fps: 15, maxSeconds: 15, format: 'gif', loudness: null },
-];
+/** every place offered, from the data file */
+export const PUBLISH_PRESETS: PublishPreset[] = DESTINATIONS;
+
+const MINE = 'tramme.destinations';
+/** the places the person saved on this device (plan D8) */
+export const myDestinations = signal<PublishPreset[]>(readMine());
+function readMine(): PublishPreset[] {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(MINE) ?? '[]') as unknown;
+    return Array.isArray(v) ? v.filter((d): d is PublishPreset => !!d && typeof d === 'object' && typeof d.id === 'string' && d.id.startsWith('mine-') && typeof d.width === 'number' && typeof d.fps === 'number') : [];
+  } catch { return []; }
+}
+function writeMine(list: PublishPreset[]) {
+  myDestinations.value = list;
+  try { localStorage.setItem(MINE, JSON.stringify(list)); } catch { /* private mode: kept for this session */ }
+}
+/** a place of one's own: a name, the film's size and rate now, its format, a weight not to pass */
+export function saveDestination(name: string, d: Omit<PublishPreset, 'id' | 'label' | 'group' | 'source'>): PublishPreset {
+  const id = `mine-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || Date.now().toString(36)}`;
+  const dest: PublishPreset = { ...d, id, label: name, group: 'video', source: { url: '', checked: new Date().toISOString().slice(0, 10) } };
+  writeMine([...myDestinations.peek().filter((x) => x.id !== id), dest]);
+  return dest;
+}
+export const forgetDestination = (id: string) => writeMine(myDestinations.peek().filter((x) => x.id !== id));
+/** every place: the data file's, then one's own */
+export const allDestinations = (): PublishPreset[] => [...PUBLISH_PRESETS, ...myDestinations.value];
 
 /** a place's size and rate the film is rendered at, for the composition it was chosen on; null: the composition's own (the export menu reads it) */
-export const expTarget = signal<{ scale: number; fps: number; width: number; height: number; compId: string } | null>(null);
+export const expTarget = signal<{ scale: number; fps: number; width: number; height: number; compId: string; maxBytes?: number; mute?: boolean } | null>(null);
 
 /** how a film of other proportions fills the place's frame: cropped to fill it, or whole over a blurred copy of itself, its colour, or a gradient of its colour */
 export type ReframeMode = 'fill' | 'blur' | 'plate' | 'gradient';
@@ -85,10 +92,10 @@ export const canRecompose = (c: Composition, p: PublishPreset) => !!p.height && 
  * size, as a scale of the composition, and at its rate; the document is not touched. Null when the
  * proportions differ (a version is made first: reframeOps).
  */
-export function exportTargetOf(c: Composition, p: PublishPreset): { scale: number; fps: number; width: number; height: number } | null {
+export function exportTargetOf(c: Composition, p: PublishPreset): { scale: number; fps: number; width: number; height: number; maxBytes?: number; mute?: boolean; format: PublishPreset['format'] } | null {
   if (!sameShape(c, p)) return null;
   const f = frameOf(c, p);
-  return { scale: f.width / c.width, fps: p.fps, ...f };
+  return { scale: f.width / c.width, fps: p.fps, ...f, format: p.format, ...(p.maxBytes ? { maxBytes: p.maxBytes } : {}), ...(p.loudness === null && p.format !== 'gif' ? { mute: true } : {}) };
 }
 
 /** the operations of a fix that changes the document: the length, the loudness aimed at */

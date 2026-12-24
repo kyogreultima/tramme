@@ -404,6 +404,15 @@
 .publish-issues li:has(.publish-reframe) { flex-wrap: wrap; }
 .publish-issues li:has(.publish-reframe) > span:first-child { flex-basis: 100%; }
 .publish-issues .publish-reframe { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 100%; }
+/* the other destinations, by group; several at once; one's own (plan D8) */
+.publish-more > summary { cursor: pointer; font-size: var(--fs-xs); color: var(--text-2); margin: 4px 0; }
+.publish-more[open] { display: flex; flex-direction: column; gap: 8px; }
+.publish-group { display: flex; flex-direction: column; gap: 4px; }
+.publish-mine { display: inline-flex; align-items: center; }
+.publish-name { display: flex; gap: 6px; }
+.publish-name .input { flex: 1; min-width: 0; }
+.publish-several { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-xs); }
+.publish-several span { flex: 1 1 160px; }
 .publish-ok { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--ok); }
 .publish-chapters { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); }
 .publish-chapters .faint { flex: 1; }

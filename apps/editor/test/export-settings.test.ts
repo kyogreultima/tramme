@@ -1,0 +1,30 @@
+import { describe, expect, it, vi } from 'vitest';
+import { estimateBytes, videoBitrate, type Composition } from '@tramme/core';
+import { DEFAULT_EXPORT_SETTINGS, estimateOf, exportOptionsOf, loadExportSettings, saveExportSettings } from '../src/export-settings.ts';
+
+const comp = { name: 'Film', width: 1920, height: 1080, fps: 30, duration: 10, background: null, layers: {}, order: [] } as Composition;
+
+describe('the export settings', () => {
+  it('a weight not to pass lowers the bitrate, never raises it (a platform\'s 4 GB is no aim)', () => {
+    const big = exportOptionsOf({ ...DEFAULT_EXPORT_SETTINGS, rateBy: 'weight', maxMb: 4000 }, comp, null, 'mp4');
+    expect(estimateOf('mp4', big, 30, 10, false)).toBe(estimateBytes(10, videoBitrate('max', 1920, 1080, 30)));
+    const small = exportOptionsOf({ ...DEFAULT_EXPORT_SETTINGS, rateBy: 'weight', maxMb: 8 }, comp, null, 'mp4');
+    expect(estimateOf('mp4', small, 30, 10, true)!).toBeLessThanOrEqual(8e6);
+  });
+
+  it('a size, ×2 for a picture, and a GIF\'s own weight', () => {
+    expect(exportOptionsOf({ ...DEFAULT_EXPORT_SETTINGS, size: '720p' }, comp, null, 'mp4')).toMatchObject({ width: 1280, height: 720 });
+    expect(exportOptionsOf({ ...DEFAULT_EXPORT_SETTINGS, imageScale: 2 }, comp, null, 'image')).toMatchObject({ width: 3840, scale: 2 });
+    expect(exportOptionsOf({ ...DEFAULT_EXPORT_SETTINGS, gifMaxMb: 5, maxMb: 50, rateBy: 'weight' }, comp, null, 'gif').maxBytes).toBe(5e6);
+  });
+
+  it('are kept for each project, the unreadable left out', () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) });
+    saveExportSettings('p1', { ...DEFAULT_EXPORT_SETTINGS, level: 'light', size: '480p', soundBits: 24 });
+    expect(loadExportSettings('p1')).toMatchObject({ level: 'light', size: '480p', soundBits: 24 });
+    expect(loadExportSettings('p2')).toEqual(DEFAULT_EXPORT_SETTINGS);
+    localStorage.setItem('tramme.export.p3', JSON.stringify({ level: 'huge', size: '9000p', fps: -1 }));
+    expect(loadExportSettings('p3')).toMatchObject({ level: 'max', size: 'own', fps: undefined });
+  });
+});

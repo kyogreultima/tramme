@@ -68,6 +68,8 @@ export interface WebExportOptions {
   sound?: { container: SoundContainer; bits?: 16 | 24 | 32; rate?: 44100 | 48000; stems?: boolean };
   /** Image (plan D6): its type and quality (JPEG, WebP, AVIF), or a contact sheet of this many frames across the film */
   image?: { type: ImageType; quality?: number; sheet?: number };
+  /** the film without its sound (a website's background, plan D8) */
+  mute?: boolean;
   /** GIF: the dithering (plan D5) */
   dither?: GifDither;
   /** GIF: times the film plays, 0 forever */
@@ -380,7 +382,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
 
     if (typeof VideoEncoder === 'undefined') throw new Error(t('export.webcodecsUnavailableInThis'));
     if (!encoderKnown(format === 'webm' ? 'webm' : 'mp4', W, H)) opts.onPreparing?.();
-    const sound = await mixAudio(r, opts.range && span);
+    const sound = opts.mute ? null : await mixAudio(r, opts.range && span);
     const audioFallback = format === 'mp4' && !!sound && !(await encodableAudio('aac', { numberOfChannels: sound.numberOfChannels, sampleRate: sound.sampleRate }));
     const webm = format === 'webm' || audioFallback;
     // 10 bits: a codec this browser encodes so, the frames read at 16 bits; a plugin's sandbox draws at 8, so its films stay at 8
@@ -399,7 +401,9 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     // the bitrate and the weight it makes (plan D3): a quality, a bitrate given, or a weight not to pass
     const level = opts.level ?? DEFAULT_EXPORT_LEVEL, seconds = frames / fps;
     const audioBps = sound ? opts.audioBitrate ?? audioBitrate(level, audioCodec) : 0;
-    const videoBps = opts.bitrate ?? (opts.maxBytes ? bitrateForBytes(opts.maxBytes, seconds, audioBps) : videoBitrate(level, W, H, fps, deep?.codec ?? codec));
+    // a weight not to pass lowers the quality's bitrate, never raises it (a platform's 4 GB is no aim)
+    const levelBps = videoBitrate(level, W, H, fps, deep?.codec ?? codec);
+    const videoBps = opts.bitrate ?? (opts.maxBytes ? Math.min(levelBps, bitrateForBytes(opts.maxBytes, seconds, audioBps)) : levelBps);
     const estimate = estimateBytes(seconds, videoBps, audioBps);
     const encode = async (hardwareAcceleration: 'no-preference' | 'prefer-software'): Promise<Blob> => {
       // on a phone the film goes to a file as it is encoded (a long one would not fit in memory): the MP4 is patched in place, so no fast start

@@ -105,6 +105,7 @@ export function exportOptionsOf(s: ExportSettings, c: Composition, target?: { sc
 export function estimateOf(format: WebFormat, o: ReturnType<typeof exportOptionsOf>, fps: number, seconds: number, sound: boolean): number | null {
   if (format !== 'mp4' && format !== 'webm') return null;
   const audioBps = sound ? o.audioBitrate ?? audioBitrate(o.level, format === 'webm' ? 'opus' : 'aac') : 0;
-  const videoBps = o.bitrate ?? (o.maxBytes ? bitrateForBytes(o.maxBytes, seconds, audioBps) : videoBitrate(o.level, o.width, o.height, fps, o.codec ?? (format === 'webm' ? 'vp9' : 'avc')));
+  const levelBps = videoBitrate(o.level, o.width, o.height, fps, o.codec ?? (format === 'webm' ? 'vp9' : 'avc'));
+  const videoBps = o.bitrate ?? (o.maxBytes ? Math.min(levelBps, bitrateForBytes(o.maxBytes, seconds, audioBps)) : levelBps);
   return estimateBytes(seconds, videoBps, audioBps);
 }
