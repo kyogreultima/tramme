@@ -89,6 +89,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Interface overflows: the inspector's word choices (like text alignment) shrink instead of being cut off, long assistant suggestions wrap, the export panel no longer shows what is behind it, opening Settings ends a running guided tour, and shortened labels and card subtitles show their full text on hover.
 - Ready-made layers (light leak, spotlight, neon title, frosted card, and the presets of the shipped plugins) now fit any composition size and shape instead of assuming one format; plugin presets can do the same with `relative: true`.
 - The split screen uses every picture or video you give it (up to six), picks a layout from their number and the film's shape, offers columns, bands, a grid or a picture in the picture, and says which media it left out.
+- Building the editor from its own folder no longer produces a blank page; a build that misses a file now fails with what is missing.
 
 ## [0.39.1] - 2026-12-07
 

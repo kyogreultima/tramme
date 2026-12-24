@@ -23,6 +23,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 // TRAMME_DIST: build elsewhere (benchmarks, without touching a running `pnpm dev`)
 const DIST = process.env.TRAMME_DIST ? path.resolve(process.env.TRAMME_DIST) : path.join(HERE, 'dist');
+// the paths esbuild reports are its working folder's: the build runs from the repository's root,
+// wherever it was started from (plan C22), and each build says so (absWorkingDir: esbuild's service
+// keeps the folder it started in)
+process.chdir(ROOT);
 const dev = process.argv.includes('--dev');
 const personal = process.argv.includes('--personal');
 // no Cloudflare account: the server mode without its remote bindings (Workers AI), everything stored on this machine
@@ -109,7 +113,9 @@ function writePage(meta: esbuild.Metafile) {
   // in dev, a new address at each rebuild, so no browser keeps an older bundle
   const v = dev ? `?v=${Date.now().toString(36)}` : '';
   for (const [entry, file, title, head, cover] of [['main', 'index.html', EDITOR_TITLE, EDITOR_HEAD, true], ['vault', 'vault.html', 'Tramme', VAULT_HEAD, false]] as const) {
-    const js = outs.find((p) => new RegExp(`^assets/${entry}(-[^/]+)?\\.js$`).test(p))!;
+    const js = outs.find((p) => new RegExp(`^assets/${entry}(-[^/]+)?\\.js$`).test(p));
+    // a page with no bundle would load nothing and say nothing: the build stops instead (plan C22)
+    if (!js) throw new Error(`build: no bundle for ${file} among ${outs.length} outputs (${outs.slice(0, 4).join(', ')}…)`);
     const css = outs.find((p) => new RegExp(`^assets/${entry}(-[^/]+)?\\.css$`).test(p));
     fs.writeFileSync(path.join(DIST, file), page(`${js}${v}`, css && `${css}${v}`, title, head, cover));
   }
@@ -169,6 +175,7 @@ function versionOf(name: string): string {
 }
 
 const options: esbuild.BuildOptions = {
+  absWorkingDir: ROOT,
   entryPoints: { main: path.join(HERE, 'src/main.tsx'), vault: path.join(HERE, 'src/vault/main.tsx') },
   outdir: path.join(DIST, 'assets'),
   // in dev, stable names: files are rewritten in place under the running `wrangler dev`
@@ -188,6 +195,7 @@ const options: esbuild.BuildOptions = {
  * offline (`__SHELL__`, in a cache named after `__BUILD__`; none in dev)
  */
 const workerOptions = (shell: string[], build: string): esbuild.BuildOptions => ({
+  absWorkingDir: ROOT,
   entryPoints: [path.join(HERE, 'src/sw.ts')], outfile: path.join(DIST, 'sw.js'),
   bundle: true, format: 'iife', platform: 'browser', target: 'chrome120',
   minify: !dev && !process.env.TRAMME_NOMINIFY, sourcemap: 'linked', logLevel: 'warning', legalComments: 'none',
@@ -227,6 +235,7 @@ const sandboxSize: esbuild.Plugin = {
   }),
 };
 const sandboxOptions: esbuild.BuildOptions = {
+  absWorkingDir: ROOT,
   entryPoints: [path.join(HERE, 'src/plugins/worker.ts')], outfile: path.join(DIST, 'plugin-worker.js'),
   bundle: true, format: 'esm', platform: 'browser', target: 'chrome120',
   minify: true, sourcemap: 'linked', logLevel: 'warning', legalComments: 'none', plugins: [sandboxSize],
@@ -234,6 +243,7 @@ const sandboxOptions: esbuild.BuildOptions = {
 
 /** the seek runtime web scenes import, a file of its own: the live preview puts it in each scene's document */
 const sceneRuntimeOptions: esbuild.BuildOptions = {
+  absWorkingDir: ROOT,
   entryPoints: [path.join(ROOT, 'packages/project/src/scene-runtime.ts')], outfile: path.join(DIST, 'scene-runtime.js'),
   bundle: true, format: 'esm', platform: 'browser', target: 'chrome120', minify: !dev && !process.env.TRAMME_NOMINIFY, logLevel: 'warning', legalComments: 'none',
 };
@@ -325,6 +335,9 @@ if (!dev) {
   // the service worker last: it names the files just written
   const { shell, build } = shellOf(r.metafile!);
   await esbuild.build(workerOptions(shell, build));
+  // every file the Worker serves is there, or the build fails rather than announcing a broken page
+  const missing = ['index.html', 'vault.html', 'sw.js', 'plugin-worker.js', 'scene-runtime.js'].filter((f) => !fs.existsSync(path.join(DIST, f)));
+  if (missing.length) throw new Error(`build: missing in ${DIST}: ${missing.join(', ')}`);
   const size = Object.values(r.metafile!.outputs).reduce((n, o) => n + o.bytes, 0);
   console.log(`editor built in ${path.relative(process.cwd(), DIST)} in ${((performance.now() - t0) / 1000).toFixed(1)} s (${(size / 1e6).toFixed(1)} MB with source maps, ${examples} example(s))`);
 } else {
