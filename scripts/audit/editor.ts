@@ -16,7 +16,7 @@ fs.mkdirSync(out, { recursive: true });
 type Job = [tool: string, input: string, at?: number, holds?: 'layers' | 'film'];
 const JOBS: Job[] = [
   ['title', `{ text: 'Une nouvelle façon de travailler ensemble' }`], ['keyword', `{ text: 'gratuit' }`, 0.7], ['lower-third', `{ text: 'Camille Dupont-Lajoie', subtitle: 'Directrice de la création' }`],
-  ['kinetic-title', `{ text: 'Le café du matin change tout', style: 'pop' }`], ['quote', `{ text: 'On ne voit bien qu’avec le cœur', author: 'Saint-Exupéry' }`], ['list', `{ items: 'Rapide\\nSimple et lisible\\nGratuit pour toujours', title: 'Pourquoi' }`],
+  ['progress', '{}', 4], ['end-card', `{ text: 'Merci de votre attention', at: 1 }`, 2], ['kinetic-title', `{ text: 'Le café du matin change tout', style: 'pop' }`], ['quote', `{ text: 'On ne voit bien qu’avec le cœur', author: 'Saint-Exupéry' }`], ['list', `{ items: 'Rapide\\nSimple et lisible\\nGratuit pour toujours', title: 'Pourquoi' }`],
   ['bar-chart', `{ data: 'Janvier: 12,5; Février: 30; Mars: 22', title: 'Ventes' }`], ['stat', `{ value: '1 200 €', label: 'par mois' }`], ['timeline', `{ data: '2019: Naissance; 2022: Croissance; 2026: International' }`],
   ['split-screen', `{ assets: ['photo', 'photo'] }`, 2, 'layers'], ['map-journey', `{ stops: '0.2,0.6; 0.5,0.3; 0.8,0.5', names: 'Paris; Rome; Le Caire' }`], ['logo-reveal', `{ logo: 'photo', name: 'Tramme', style: 'iris' }`, 2, 'layers'],
   ...['wipe', 'circle', 'bars', 'flash'].map((style): Job => ['transition', `{ at: 2, style: '${style}' }`, 2, 'layers']),

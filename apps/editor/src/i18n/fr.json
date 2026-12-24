@@ -1950,6 +1950,10 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Progress bar": "Barre de progression",
+    "a thin bar at the bottom that draws itself over the composition (default: its whole length)": "une fine barre en bas qui se dessine au fil de la composition (par défaut : sur toute sa durée)",
+    "End card": "Carton de fin",
+    "a plate in the brand's colours (the plate and ink tokens) with a line of text and the accent bar, for the end of a piece": "un fond aux couleurs de la marque (jetons plate et ink) avec une ligne de texte et la barre d'accent, pour la fin d'une pièce",
     "what it should sound like, in English or French: \"metal hit heavy\", \"whoosh\", \"riser\", \"click\", \"glitch\", \"logo sting\", « choc métallique »": "ce à quoi il doit ressembler, en français ou en anglais : « choc métallique lourd », « whoosh », « montée », « clic », « glitch », « générique », « metal hit heavy »",
     "By meaning": "Par le sens",
     "also search by what the sound means (closer to a description), with the CLAP model: downloaded once, its weight told and its progress shown, only when this is asked; used anyway once it is in the cache": "chercher aussi par ce que le son évoque (plus proche d'une description), avec le modèle CLAP : téléchargé une seule fois, son poids annoncé et sa progression affichée, seulement quand c'est demandé ; utilisé d'office une fois en cache",

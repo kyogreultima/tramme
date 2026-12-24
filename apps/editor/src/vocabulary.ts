@@ -77,6 +77,9 @@ export const EDITOR_TOOLS: ToolType[] = [
   templateTool('title', { text: { type: 'string', title: 'Text' }, subtitle: { type: 'string', title: 'Subtitle' }, at, duration, place }, ['text']),
   templateTool('keyword', { text: { type: 'string', title: 'Text' }, at, duration, place }, ['text']),
   templateTool('lower-third', { text: { type: 'string', title: 'Name' }, subtitle: { type: 'string', title: 'Role' }, at, duration }, ['text']),
+  // reachable from the "/" menu too, not only by the assistant and the shorts (plan C20)
+  templateTool('progress', { at, duration }),
+  templateTool('end-card', { text: { type: 'string', title: 'Text' }, at, duration }, ['text']),
 ];
 
 export const EDITOR_PROMPTS: PromptType[] = [
