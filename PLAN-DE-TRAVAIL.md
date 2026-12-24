@@ -428,10 +428,11 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **Fini quand** : un débit qui passe de 20 à 200 ne déplace aucune particule existante entre deux images voisines ; une rafale (0 → 500 → 0 en 3 images) fonctionne.
   - **Fait** : le débit porte `integral: 'rateElapsed'` ; une particule i naît quand le nombre émis (l'intégrale du débit, lue sur une grille fixe dans le temps du calque, donc la même à chaque image) atteint i, trouvée par dichotomie ; ses réglages (vie, direction, ouverture, vitesse, taille, couleur, opacité, rotation) sont ceux de sa naissance, lus par le nouvel `host.valueAt(prop, t)` (moteur et bac à sable). Un débit fixe donne exactement les mêmes images qu'avant. Documenté dans `docs/document.md`. Tests : `packages/nodes/test/particles.test.ts` (débit qui monte de 20 à 200 et qui descend : aucune particule ne bouge ni ne disparaît ; rafale 0 → 500 → 0 en 3 images).
 
-- [ ] **B15 · La force d'une lueur est arrondie à un nombre entier** `bug` `mesuré` `S`
+- [x] **B15 · La force d'une lueur est arrondie à un nombre entier** `bug` `mesuré` `S`
   - **Où** : `packages/nodes/src/effects.ts:73`, `Math.max(1, Math.min(4, Math.round(strength)))`. Une force de 0,35 ou de 0,5 est dessinée comme 1 ; animer la force fait des marches ; les presets « lueur douce » et « lisible partout » sont trop forts.
   - **À faire** : une seule lueur calculée sur la carte graphique, dont l'intensité est continue de 0 à 8 ; 0 = aucune. Garder l'aspect de 1, 2, 3 et 4 au plus près de l'existant (PSNR > 35 dB).
   - **Fini quand** : la luminosité ajoutée croît sans marche quand la force passe de 0 à 4. Noter le changement d'aspect dans le changelog.
+  - **Fait** : la lueur est une suite d'ombres sur la carte graphique (`glowPasses` : jusqu'à 8, chacune floutée depuis le calque et les précédentes, portée d'une passe à l'autre comme un seul nombre par pixel), d'intensité continue de 0 à 8 (0 : aucune ; la dernière ombre en partie). Le filtre du canvas donne la même somme (ombres entières, puis la dernière à l'opacité de sa part). Intensités 1 à 4 : plus de 35 dB face aux anciennes ombres empilées. Les préréglages à 0,5 et 0,35 sont désormais aussi doux qu'annoncé (changelog). Tests : `packages/cli/test/render-gl-filters.test.ts` (lumière qui croît sans marche de 0 à 4).
 
 - [x] **B16 · Un groupe à moitié transparent laisse voir ses calques les uns à travers les autres** `amélioration` `mesuré` `M`
   - **Constat** : deux carrés superposés dans un groupe à 50 % : la zone commune est un mélange des deux au lieu de n'être que celui du dessus. Même chose pour un mode de fusion posé sur un groupe : ses enfants se fondent entre eux.
@@ -473,9 +474,10 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **À faire** : dans la boucle d'export, attendre la restauration (événement `webglcontextrestored`), **refaire l'image en cours** et continuer. Si la carte ne revient pas en 10 s, arrêter proprement et garder ce qui est encodé (D4, D11). Même chose pour les vignettes et les images de l'assistant.
   - **Fini quand** : un export pendant lequel on provoque deux pertes donne, image par image, le même film. Dépend de A18.
 
-- [ ] **B25 · Effets absents dans Safari** `audit` `lu` `M`
+- [x] **B25 · Effets absents dans Safari** `audit` `lu` `M`
   - **Constat** : flou, ombre et lueur passent par `ctx.filter`, que Safari n'a pas toujours eu ; aucun repli n'existe dans le code.
   - **À faire** : détecter (`'filter' in CanvasRenderingContext2D.prototype`), et donner à ces trois effets une version GLSL utilisée partout. Une seule implémentation vaut mieux que deux : elle règle aussi B4, B15 et l'aspect différent d'un navigateur à l'autre. Tester en forçant l'absence de `filter`.
+  - **Fait** : flou, ombre et lueur ont une version GLSL en passes (`gauss`, `blur1d` de la bibliothèque, 64 lectures par côté au plus), choisie là où le canvas n'a pas de filtre (`CANVAS_FILTERS`, détection sur le prototype du contexte 2D ou hors écran) ; là où il en a, le filtre du canvas reste, au même résultat (plus de 35 dB) et bien plus rapide sur une machine sans carte graphique (rendu en ligne : 0,29 s contre 47 s par image en GLSL sur SwiftShader). Les effets GLSL ne passent plus que sur la boîte du calque. Option `canvasFilters: false` du moteur pour forcer l'absence de filtre. Le flou de profondeur (B4) reste en GLSL. Tests : `render-gl-filters.test.ts` (les sept cas forcés sans filtre, comparés au filtre du canvas), `packages/render/test/filter-box.test.ts`.
 
 - [x] **B26 · Un effet en plusieurs passes** `fonction` `lu` `M`
   - **Constat** : `EffectType.gl` ne permet qu'un seul fragment par effet : impossible de faire proprement un grand flou, une lueur à seuil ou une traînée. Plusieurs cases des lots G et H en ont besoin.

@@ -1,7 +1,7 @@
 // Finishing effects applied by the compositor to the whole frame, after the
 // sub-frames are averaged in linear light. Their props animate like any other.
 
-import type { EffectType } from '@tramme/core';
+import { parseColor, type EffectType } from '@tramme/core';
 import { WHEEL_GLSL } from './grading.ts';
 
 export const vignette: EffectType = {
@@ -33,11 +33,45 @@ export const exposure: EffectType = {
 
 // ── layer effects: the layer is drawn alone, then composited through these ──
 
+// Blur, shadow and glow run on the graphics card, in passes (GLSL_LIBRARY's gaussian): the same picture in
+// every browser (Safari's canvas had no filter), the same as Chrome's filters gave (their radius is the
+// gaussian's deviation), and a glow whose intensity goes smoothly from 0 to 8.
+
+/**
+ * GLSL that sums a gaussian of `value(p)` (a float read at uv p) along `dir`
+ * into `out`, the deviation `sigma` in pixels of uRes: the taps of the
+ * library's blur1d, for a value made from several textures.
+ */
+function gauss(out: string, value: (p: string) => string, dir: string, sigma: string): string {
+  return `
+  float ${out} = 0.0;
+  {
+    float sg = ${sigma};
+    if (sg < 0.3) ${out} = ${value('uv')};
+    else {
+      float n = min(64.0, ceil(3.0 * sg)), stepPx = 3.0 * sg / n, total = 1.0;
+      ${out} = ${value('uv')};
+      for (int i = 1; i <= 64; ++i) {
+        if (float(i) > n) break;
+        float x = float(i) * stepPx, w = exp(-0.5 * x * x / (sg * sg));
+        vec2 o = ${dir} * x / uRes;
+        if (insideUv(uv + o)) ${out} += ${value('(uv + o)')} * w;
+        if (insideUv(uv - o)) ${out} += ${value('(uv - o)')} * w;
+        total += 2.0 * w;
+      }
+      ${out} /= total;
+    }
+  }`;
+}
+
+/** three deviations hold all but a thousandth of a gaussian */
+const reachOf = (sigma: number) => Math.ceil(3 * Math.max(0, sigma)) + 2;
+
 export const blur: EffectType<{ radius: number }> = {
   type: 'fx.blur', title: 'Blur', category: 'Effects', stage: 'layer',
   props: { radius: { type: 'number', default: 12, min: 0, step: 0.5, unit: 'px', label: 'Radius' } },
-  // a CSS blur's radius is its standard deviation: three of them hold all but a 1/1000 of it
-  canvas2d: { filter: (p, k) => (p.radius > 0 ? `blur(${p.radius * k}px)` : ''), reach: (p, k) => Math.ceil(3 * Math.max(0, p.radius) * k) + 2 },
+  canvas2d: { filter: (p, k) => (p.radius > 0 ? `blur(${p.radius * k}px)` : ''), reach: (p, k) => reachOf(p.radius * k) },
+  gl: { passes: [['1.0, 0.0'], ['0.0, 1.0']].map(([d]) => ({ code: `#include <blur>\nvec4 effect(vec2 uv) { return blur1d(uImage, uv, vec2(${d}), u_radius * uScale, uRes); }` })) },
 };
 
 export const shadow: EffectType<{ color: string; blur: number; offset: [number, number] }> = {
@@ -50,6 +84,23 @@ export const shadow: EffectType<{ color: string; blur: number; offset: [number, 
   canvas2d: {
     filter: (p, k) => `drop-shadow(${p.offset[0] * k}px ${p.offset[1] * k}px ${p.blur * k}px ${p.color})`,
     reach: (p, k) => Math.ceil((Math.max(Math.abs(p.offset[0]), Math.abs(p.offset[1])) + 3 * Math.max(0, p.blur)) * k) + 2,
+  },
+  // the layer's coverage, moved by the offset, blurred across then down, laid under the layer in the colour
+  gl: {
+    passes: [
+      { code: `#include <blur>
+vec4 effect(vec2 uv) {
+  vec2 shift = vec2(u_offset.x, -u_offset.y) * uScale / uRes;
+  ${gauss('g', (q) => `(insideUv(${q} - shift) ? texture(uSource, ${q} - shift).a : 0.0)`, 'vec2(1.0, 0.0)', 'u_blur * uScale')}
+  return vec4(g, 0.0, 0.0, 0.0);
+}` },
+      { code: `#include <blur>
+vec4 effect(vec2 uv) {
+  ${gauss('b', (q) => `texture(uImage, ${q}).r`, 'vec2(0.0, 1.0)', 'u_blur * uScale')}
+  vec4 s = texture(uSource, uv), c = vec4(u_color.rgb * u_color.a, u_color.a);
+  return s + c * b * (1.0 - s.a);
+}` },
+    ],
   },
 };
 
@@ -70,20 +121,59 @@ export const pin: EffectType<{ tl: [number, number]; tr: [number, number]; br: [
   },
 };
 
-const glows = (strength: number) => Math.max(1, Math.min(4, Math.round(strength)));
+/** the most shadows a glow lays, one on another (its intensity) */
+const GLOW_MAX = 8;
+
+/**
+ * A glow of intensity s: s shadows in the colour, each blurred from the
+ * layer and the shadows before it, as the stacked drop-shadows it replaces
+ * (a whole intensity looks the same), the last one in part. Carried from
+ * pass to pass as one number a pixel, h: the picture is the layer plus the
+ * colour times h.
+ */
+function glowPasses(): { code: string }[] {
+  const passes: { code: string }[] = [];
+  for (let j = 1; j <= GLOW_MAX; j++) {
+    const h = (q: string) => (j === 1 ? '0.0' : `texture(uImage, ${q}).r`);
+    passes.push({ code: `#include <blur>
+vec4 effect(vec2 uv) {
+  float h = ${h('uv')};
+  if (u_strength <= ${(j - 1).toFixed(1)}) return vec4(h, 0.0, 0.0, 0.0);
+  ${gauss('g', (q) => `(texture(uSource, ${q}).a + u_color.a * ${h(q)})`, 'vec2(1.0, 0.0)', 'u_radius * uScale')}
+  return vec4(h, g, 0.0, 0.0);
+}` });
+    passes.push({ code: `#include <blur>
+vec4 effect(vec2 uv) {
+  float h = texture(uImage, uv).r, amount = clamp(u_strength - ${(j - 1).toFixed(1)}, 0.0, 1.0);
+  if (amount <= 0.0) return vec4(h, 0.0, 0.0, 0.0);
+  ${gauss('b', (q) => `texture(uImage, ${q}).g`, 'vec2(0.0, 1.0)', 'u_radius * uScale')}
+  float a = texture(uSource, uv).a + u_color.a * h;
+  return vec4(h + amount * b * (1.0 - a), 0.0, 0.0, 0.0);
+}` });
+  }
+  passes.push({ code: `vec4 effect(vec2 uv) { vec4 s = texture(uSource, uv); return s + vec4(u_color.rgb * u_color.a, u_color.a) * texture(uImage, uv).r; }` });
+  return passes;
+}
 
 export const glow: EffectType<{ color: string; radius: number; strength: number }> = {
   type: 'fx.glow', title: 'Glow', category: 'Effects', stage: 'layer',
   props: {
     color: { type: 'color', default: '#FFFFFF', label: 'Color' },
     radius: { type: 'number', default: 18, min: 0, step: 0.5, unit: 'px', label: 'Radius' },
-    strength: { type: 'number', default: 2, min: 1, max: 4, step: 1, label: 'Intensity' },
+    strength: { type: 'number', default: 2, min: 0, max: GLOW_MAX, step: 0.05, label: 'Intensity', description: '0: none; each step adds a shadow over the ones before it' },
   },
   canvas2d: {
-    filter: (p, k) => Array.from({ length: glows(p.strength) }, () => `drop-shadow(0 0 ${p.radius * k}px ${p.color})`).join(' '),
+    // whole shadows, then the last one's share in its colour's opacity: the same sum as the GLSL passes
+    filter: (p, k) => {
+      const s = Math.min(GLOW_MAX, Math.max(0, p.strength)), whole = Math.floor(s), part = s - whole;
+      const one = (c: string) => `drop-shadow(0 0 ${p.radius * k}px ${c})`;
+      const [r, g, b, a] = parseColor(p.color);
+      return [...Array.from({ length: whole }, () => one(p.color)), ...(part > 1e-3 ? [one(`rgba(${r},${g},${b},${a * part})`)] : [])].join(' ');
+    },
     // each shadow spreads the one before it
-    reach: (p, k) => glows(p.strength) * Math.ceil(3 * Math.max(0, p.radius) * k) + 2,
+    reach: (p, k) => Math.ceil(Math.min(GLOW_MAX, Math.max(0, p.strength))) * Math.ceil(3 * Math.max(0, p.radius) * k) + 2,
   },
+  gl: { passes: glowPasses() },
 };
 
 export const color: EffectType<{ brightness: number; contrast: number; saturation: number; hue: number }> = {

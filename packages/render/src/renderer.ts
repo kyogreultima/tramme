@@ -6,7 +6,8 @@
 import { assertValid, DocSchema, Evaluator, invertMat, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
 import { AssetStore } from './assets.ts';
 import { cameraPlace, CanvasPool, canvasOptions, scenePlate, drawComposed, drawFrame, drawLayers, type DrawEnv, type HostFactory } from './canvas2d.ts';
-import { Compositor, finishPasses, type Finish, type FinishPass, type Look } from './compositor.ts';
+import { Compositor, type Finish, type FinishPass, type Look } from './compositor.ts';
+import { finishPasses } from './passes.ts';
 import { noParts, type FrameParts } from './timing.ts';
 
 export interface RenderOptions {
@@ -139,6 +140,8 @@ export const LEAD = 0.6;
 export const AHEAD_FRAMES = 2;
 
 export interface RendererOptions {
+  /** false: blur, shadow and glow run as GLSL even where the canvas has filters (tests; how Safari draws them) */
+  canvasFilters?: boolean;
   compId?: string;
   /** 'cpu' (default): exact analytic anti-aliasing; 'gpu': faster, less precise on paths */
   raster?: 'cpu' | 'gpu';
@@ -211,6 +214,7 @@ export class Renderer {
   private shutterOffset = 0;
   private preserve = true;
   private isolate = false;
+  private canvasFilters: boolean | undefined;
   private pluginModule?: RendererOptions['pluginModule'];
   /** the sandbox owns the plugin's modules: the asset store skips them and the registry takes `sandboxDeclarations`; the editor flips it when the setting changes */
   sandboxModules = false;
@@ -241,6 +245,7 @@ export class Renderer {
     r.scale = opts.scale ?? 1;
     r.preserve = opts.preserve ?? true;
     r.isolate = opts.isolate ?? false;
+    r.canvasFilters = opts.canvasFilters;
     r.pluginModule = opts.pluginModule;
     r.sandboxModules = opts.sandboxModules ?? false;
     r.sandboxDeclarations = opts.sandboxDeclarations;
@@ -411,6 +416,7 @@ export class Renderer {
   private env(frame: { t: number; frame: number; instance?: Instance }, compId = this.compId): DrawEnv {
     return {
       host: this.hostFactory(frame, compId), registry: this.registry, pool: this.pool, scale: [this.sx, this.sy], t: frame.t,
+      ...(this.canvasFilters !== undefined ? { canvasFilters: this.canvasFilters } : {}),
       layerAt: (id) => this.layerOf(id, frame.t, compId, frame.instance),
       ...(this.isolate ? { onError: (id: string, e: Error) => { this.errors.set(id, e.message); } } : {}),
     };

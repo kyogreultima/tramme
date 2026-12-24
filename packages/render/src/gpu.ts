@@ -45,16 +45,21 @@ export function uniformsOf(schema: PropSchema): string {
  * once, so a blur, a noise or a colour space is the same in every effect.
  */
 export const GLSL_LIBRARY: Record<string, string> = {
-  // a gaussian along one direction (pixels of the texture read), from a centre tap out: 2 × 24 + 1 reads over ±3 sigma
+  // a gaussian along one direction, `sigma` in pixels of `res` (the texture read; transparent past its edges): up to 64 taps a
+  // side, one a pixel for a deviation up to 21 px, spread wider (each read bilinear) beyond
   blur: `
+bool insideUv(vec2 p) { return all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0))); }
 vec4 blur1d(sampler2D img, vec2 uv, vec2 dir, float sigma, vec2 res) {
-  float s = max(sigma, 0.001);
-  vec4 sum = vec4(0.0); float total = 0.0;
-  for (int i = -24; i <= 24; ++i) {
-    float w = exp(-0.5 * float(i * i) / 64.0);
-    vec2 p = uv + dir * (float(i) * s / 8.0) / res;
-    total += w;
-    if (all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0)))) sum += texture(img, p) * w;
+  if (sigma < 0.3) return texture(img, uv);
+  float n = min(64.0, ceil(3.0 * sigma)), stepPx = 3.0 * sigma / n;
+  vec4 sum = texture(img, uv); float total = 1.0;
+  for (int i = 1; i <= 64; ++i) {
+    if (float(i) > n) break;
+    float x = float(i) * stepPx, w = exp(-0.5 * x * x / (sigma * sigma));
+    vec2 o = dir * x / res;
+    if (insideUv(uv + o)) sum += texture(img, uv + o) * w;
+    if (insideUv(uv - o)) sum += texture(img, uv - o) * w;
+    total += 2.0 * w;
   }
   return sum / total;
 }`,

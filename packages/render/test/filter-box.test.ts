@@ -9,7 +9,8 @@ const fxOf = (t: string) => EFFECTS.find((e) => e.type === t)!;
 const blur = fxOf('fx.blur'), glow = fxOf('fx.glow'), shadow = fxOf('fx.shadow');
 const at = { a: 1, b: 0, c: 0, d: 1, e: 500, f: 300 } as DOMMatrix;
 const layer = (over: Record<string, unknown> = {}) => ({ id: 'l', layer: { type: 'shape.ellipse' }, props: {}, children: [], node: { render: { canvas2d: () => {} }, bounds: () => ({ x: -50, y: -50, w: 100, h: 100 }) }, ...over }) as never;
-const env = { host: () => ({}) } as never;
+// the canvas filters drawing blur, shadow and glow (a browser that has them; Node has no canvas)
+const env = { host: () => ({}), canvasFilters: true } as never;
 
 describe('the box a layer is filtered over', () => {
   it('is its box with a margin for ink, grown by each filter\'s reach, within the canvas', () => {
@@ -34,5 +35,11 @@ describe('the box a layer is filtered over', () => {
     expect(filterBox(layer({ node: { render: { canvas2d: () => {} }, bounds: () => null, simulate: {} } }), env, at, fx, 1, 1920, 1080)).toBeNull();
     expect(filterBox(layer(), env, at, [{ e: { props: {} }, type: { canvas2d: { filter: () => 'sepia(1)' } } }] as never, 1, 1920, 1080)).toBeNull();
     expect(filterBox(layer(), env, at, [{ e: { props: {} }, type: { canvas2d: { apply: () => {} } } }] as never, 1, 1920, 1080)).toBeNull();
+  });
+
+  it('runs as GLSL where the canvas has no filter: over the same box when asked for it, else the whole frame', () => {
+    const fx = [{ e: { props: { radius: 10 } }, type: blur }] as never, gl = { host: () => ({}), canvasFilters: false } as never;
+    expect(filterBox(layer(), gl, at, fx, 1, 1920, 1080)).toBeNull();
+    expect(filterBox(layer(), gl, at, fx, 1, 1920, 1080, 0, true)).toEqual(filterBox(layer(), env, at, fx, 1, 1920, 1080));
   });
 });

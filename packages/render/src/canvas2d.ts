@@ -93,6 +93,8 @@ export interface DrawEnv {
   motion?: (layer: EvaluatedLayer) => LayerMotion | undefined;
   /** the camera's depth of field on the root layer being drawn: a gaussian of this deviation, canvas pixels, over its finished picture */
   depthBlur?: number;
+  /** false: the effects that have both a canvas filter and GLSL (blur, shadow, glow) run as GLSL, as where the canvas has no filter (tests, Safari); this browser's by default */
+  canvasFilters?: boolean;
   /** drawFrame paints the composition's background under the layers (sRGB colours from the middle out, its vignette in them): a layer's blend mode then has something to blend with (scenePlate) */
   plate?: string[];
 }
@@ -338,7 +340,7 @@ function drawFlat(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv
   // effect sizes are in composition pixels: here a unit of the layer's space is r pixels, not the frame's
   const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
   runEffects(off, fx, L, env, (k * r) / plan.scaleAt);
-  const filter = fx.map(({ e, type }) => type!.canvas2d?.filter?.(e.props, k) ?? '').filter(Boolean).join(' ');
+  const filter = filterOf(fx, env, k);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha *= L.transform.opacity;
   if (L.layer.blend && L.layer.blend !== 'normal') ctx.globalCompositeOperation = BLEND[L.layer.blend];
@@ -456,14 +458,23 @@ function drawLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEn
     if (masks.length) applyMasks(off, masks, at, env);
     // effect sizes are in composition pixels: they follow the render scale
     const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
-    runEffects(off, fx, L, env, k);
+    // effects run as GLSL go over the layer's box grown by their reach, not the whole frame, when each says how far it reaches
+    const glBox = fx.some(({ type }) => usesGl(type!, env)) && !moving && !crop && fx.every(({ type }) => !Object.values(type!.props).some((d) => d.type === 'layer'))
+      ? filterBox(L, env, at, fx, k, w, h, 0, true) : null;
+    if (glBox && glBox.w > 0 && glBox.h > 0 && glBox.w * glBox.h < 0.6 * w * h) {
+      const part = env.pool.get(glBox.w, glBox.h);
+      part.drawImage(off.canvas, -glBox.x, -glBox.y);
+      runEffects(part, fx, L, env, k);
+      off.save(); off.setTransform(1, 0, 0, 1, 0, 0); off.clearRect(0, 0, w, h); off.drawImage(part.canvas, glBox.x, glBox.y); off.restore();
+      env.pool.release(part);
+    } else runEffects(off, fx, L, env, k);
     if (moving && moves) {
       const [A, B] = moves;
       const props = { pivot: [pivot!.x - x, pivot!.y - y], moveA: A.move, turnA: A.turn, sizeA: A.size, shearA: A.shear, moveB: B.move, turnB: B.turn, sizeB: B.size, shearB: B.shear };
       glChain(off, [{ code: MOTION_SHADER, schema: MOTION_SCHEMA as never, props }], env.t ?? 0, k);
     }
     if (depth) glChain(off, blurSteps(depth), env.t ?? 0, k);
-    const filter = fx.map(({ e, type }) => type!.canvas2d?.filter?.(e.props, k) ?? '').filter(Boolean).join(' ');
+    const filter = filterOf(fx, env, k);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha *= L.transform.opacity;
     if (L.layer.blend && L.layer.blend !== 'normal') ctx.globalCompositeOperation = BLEND[L.layer.blend];
@@ -624,10 +635,10 @@ function drawFrames(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, frames: Ev
  * when it falls outside); null for the whole frame, when a filter does not
  * say how far it reaches or an effect draws by code.
  */
-export function filterBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, fx: { e: { props: Record<string, unknown> }; type: { canvas2d?: { filter?: unknown; reach?: (p: any, k: number) => number; apply?: unknown }; gl?: unknown } | null }[], k: number, w: number, h: number, more = 0): Box | null {
+export function filterBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, fx: { e: { props: Record<string, unknown> }; type: { canvas2d?: { filter?: unknown; reach?: (p: any, k: number) => number; apply?: unknown }; gl?: unknown } | null }[], k: number, w: number, h: number, more = 0, glToo = false): Box | null {
   let reach = more;
   for (const { e, type } of fx) {
-    if (type!.gl || type!.canvas2d?.apply || !type!.canvas2d?.reach) return null;
+    if ((!glToo && usesGl(type!, env)) || type!.canvas2d?.apply || !type!.canvas2d?.reach) return null;
     reach += type!.canvas2d.reach(e.props, k);
   }
   const b = canvasBox(L, env, at);
@@ -638,6 +649,27 @@ export function filterBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, fx: { 
 }
 
 type LayerFx = { e: EvaluatedLayer['effects'][number]; type: EffectType | null }[];
+
+/** whether this browser's 2D canvas has filters (Safari's long had none) */
+export const CANVAS_FILTERS = typeof CanvasRenderingContext2D !== 'undefined' ? 'filter' in CanvasRenderingContext2D.prototype
+  : typeof OffscreenCanvasRenderingContext2D !== 'undefined' ? 'filter' in OffscreenCanvasRenderingContext2D.prototype : false;
+
+/**
+ * Whether an effect runs as GLSL: one written only in GLSL, or one that
+ * also has a canvas filter (blur, shadow, glow) where the canvas has none
+ * (DrawEnv.canvasFilters, this browser's by default). Where it has one,
+ * the filter draws it: on a machine without a graphics card (a render
+ * server) it is many times faster, and the GLSL gives the same picture.
+ */
+function usesGl(type: { gl?: unknown; canvas2d?: { filter?: unknown } }, env: DrawEnv): boolean {
+  if (!type.gl) return false;
+  return !type.canvas2d?.filter || !(env.canvasFilters ?? CANVAS_FILTERS);
+}
+
+/** the canvas filters of a layer's effects, laid with its picture (those that run as GLSL left out) */
+function filterOf(fx: LayerFx, env: DrawEnv, k: number): string {
+  return fx.filter(({ type }) => !usesGl(type!, env)).map(({ e, type }) => type!.canvas2d?.filter?.(e.props, k) ?? '').filter(Boolean).join(' ');
+}
 
 /**
  * A layer's effects on its picture, in order. The GLSL ones that follow each
@@ -680,7 +712,9 @@ function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLaye
     }
   };
   for (const x of fx) {
-    if (x.type!.gl) { run.push(x); continue; }
+    if (usesGl(x.type!, env)) { run.push(x); continue; }
+    // an effect drawn by the canvas's filter is laid with the picture (filterOf)
+    if (x.type!.canvas2d?.filter && !x.type!.canvas2d.apply) continue;
     flush();
     try { x.type!.canvas2d?.apply?.(off, x.e.props, k, env.host(L.id)); } catch (err) { fail(x.e.type, err); }
   }
@@ -712,7 +746,7 @@ function adjustOver(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
   // effect sizes are in composition pixels: they follow the render scale
   const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
   runEffects(off, fx, L, env, k);
-  const filter = fx.map(({ e, type }) => type!.canvas2d?.filter?.(e.props, k) ?? '').filter(Boolean).join(' ');
+  const filter = filterOf(fx, env, k);
   const a = ctx.globalAlpha * L.transform.opacity;
   // its masks say where it treats (a face darkened, a plate blurred): their coverage, in the layer's place
   let mask: CanvasRenderingContext2D | null = null;

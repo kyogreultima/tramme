@@ -20,6 +20,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
 - When no voice is heard in a video, "Cut the silences" cuts by the sound level and says so, instead of asking for a transcript.
 - The editor's export, the command line and the online render now share the same render profiles, so a film looks the same wherever it is made. Motion blur is exact (sub-frames) by default everywhere; the command line's and the online render's new --fast option (and render=fast) uses the fast blur.
+- Glow intensity is now continuous from 0 to 8 (0 means none): soft glows such as the Dreamy glow and Readable anywhere presets, set below 1, are now as subtle as intended, where they used to be drawn at full strength.
 
 ### Fixed
 
@@ -52,6 +53,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Thick strokes (wider than about 96 px) are no longer cut when the layer has an effect.
 - Particles are no longer cut when the layer has an effect such as a glow.
 - Particles no longer jump or vanish when their rate is animated, bursts work, and each particle keeps the speed, size and colour it was born with.
+- Blur, drop shadow and glow now render in browsers whose canvas has no filters (such as Safari), on the graphics card, with the same look.
 
 ## [0.39.1] - 2026-12-07
 
