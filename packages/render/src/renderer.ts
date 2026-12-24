@@ -3,9 +3,9 @@
 // with the Canvas2D backend, accumulate in linear light, then finish
 // (background plate, finishing effects, grain) in the compositor.
 
-import { assertValid, DocSchema, Evaluator, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
+import { assertValid, DocSchema, Evaluator, invertMat, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
 import { AssetStore } from './assets.ts';
-import { CanvasPool, canvasOptions, drawComposed, drawFrame, drawLayers, type DrawEnv, type HostFactory } from './canvas2d.ts';
+import { cameraPlace, CanvasPool, canvasOptions, drawComposed, drawFrame, drawLayers, type DrawEnv, type HostFactory } from './canvas2d.ts';
 import { Compositor, type Finish, type FinishPass, type Look } from './compositor.ts';
 import { noParts, type FrameParts } from './timing.ts';
 
@@ -47,40 +47,53 @@ export function subTimes(t: number, n: number, shutter: number, comp: Compositio
   return ts;
 }
 
-/** Evaluate the edges of the shutter for motion vectors without drawing them. */
-export function velocityOf(evaluator: Evaluator, frame: EvaluatedFrame, shutter: number): DrawEnv['motion'] {
+/**
+ * How each layer moves across the shutter, for the fast motion blur, from
+ * the frame evaluated at the shutter's two edges without drawing them: the
+ * layer's whole transform (position, rotation, scale, anchor; the camera's
+ * placement for a root layer) at each edge, relative to the frame's
+ * instant, in its parent's space. A layer whose content changes meanwhile
+ * (its props, effects or masks differ between the edges, or it simulates)
+ * cannot be carried as one picture: it is evaluated at `samples` sub-frames
+ * instead, drawn at each and averaged.
+ */
+export function velocityOf(evaluator: Evaluator, frame: EvaluatedFrame, shutter: number, samples = 8): DrawEnv['motion'] {
   const { comp, t, compId } = frame;
   const [lo, hi] = shutterLimits(t, comp);
   const half = shutter / comp.fps / 2;
-  const at = (ts: number) => {
-    const f = ts === t ? frame : evaluator.frame(ts, compId, frame.instance);
-    const positions = new Map<string, [number, number]>();
-    const visit = (layers: EvaluatedFrame['layers'], root: boolean) => {
-      for (const layer of layers) {
-        let [x, y] = layer.transform.position;
-        if (root && f.camera) {
-          const { pan, zoom, perspective } = f.camera;
-          const distance = perspective + layer.transform.depth;
-          if (distance <= 1) continue;
-          const k = zoom * perspective / distance;
-          x = comp.width / 2 + (x - comp.width / 2 - pan[0]) * k;
-          y = comp.height / 2 + (y - comp.height / 2 - pan[1]) * k;
-        }
-        positions.set(layer.id, [x, y]);
-        visit(layer.children, false);
+  const frameAt = (ts: number) => (ts === t ? frame : evaluator.frame(ts, compId, frame.instance));
+  /** every layer of a frame by id, a root one placed by the camera */
+  const layersOf = (f: EvaluatedFrame) => {
+    const all = new Map<string, EvaluatedLayer>();
+    const visit = (layers: EvaluatedLayer[], root: boolean) => {
+      for (const L of layers) {
+        const placed = root && f.camera ? cameraPlace(L, f.camera, comp.width, comp.height) : L;
+        if (placed) all.set(L.id, placed);
+        visit(L.children, false);
       }
     };
     visit(f.layers, true);
-    return positions;
+    return all;
   };
-  const before = at(Math.max(lo, t - half));
-  const after = at(Math.max(t, Math.min(hi, t + half)));
+  const now = layersOf(frame);
+  const before = layersOf(frameAt(Math.max(lo, t - half)));
+  const after = layersOf(frameAt(Math.max(t, Math.min(hi, t + half))));
+  const content = (L: EvaluatedLayer) => { try { return JSON.stringify([L.props, L.effects.map((e) => e.props), L.masks?.map((m) => m.props)]); } catch { return null; } };
+  let subs: Map<string, EvaluatedLayer>[] | null = null;
+  const framesOf = (id: string) => {
+    subs ??= subTimes(t, Math.max(2, samples), shutter, comp).map((ts) => layersOf(frameAt(ts)));
+    const frames = subs.map((m) => m.get(id)).filter((L): L is EvaluatedLayer => !!L);
+    return frames.length ? { frames } : undefined;
+  };
   return (layer) => {
-    const a = before.get(layer.id), b = after.get(layer.id);
-    if (!a || !b) return;
-    const [x, y] = layer.transform.position;
-    if (a[0] === x && a[1] === y && b[0] === x && b[1] === y) return;
-    return [[a[0] - x, a[1] - y], [b[0] - x, b[1] - y]];
+    const L = now.get(layer.id), a = before.get(layer.id), b = after.get(layer.id);
+    if (!L || !a || !b) return;
+    if (L.node.simulate || content(a) !== content(L) || content(b) !== content(L)) return framesOf(layer.id);
+    const inv = invertMat(layerMatrix(L.transform));
+    if (!inv) return;
+    const edges = [matMul(layerMatrix(a.transform), inv), matMul(layerMatrix(b.transform), inv)] as [Mat2D, Mat2D];
+    if (edges.every((e) => e.every((v, i) => Math.abs(v - [1, 0, 0, 1, 0, 0][i]) < 1e-9))) return;
+    return { edges };
   };
 }
 
@@ -532,7 +545,7 @@ export class Renderer {
     const frame = this.evaluator.frame(t, this.compId);
     const n = opts.samples ?? frame.motionBlur.samples;
     const shutter = opts.shutter ?? frame.motionBlur.shutter;
-    const motion = opts.motionBlur === 'velocity' && n > 1 && shutter > 0 ? velocityOf(this.evaluator, frame, shutter) : undefined;
+    const motion = opts.motionBlur === 'velocity' && n > 1 && shutter > 0 ? velocityOf(this.evaluator, frame, shutter, n) : undefined;
     this.times.evaluate += performance.now() - e0;
     const times = motion ? [t] : subTimes(t, n, shutter, this.comp);
     let i = 0;

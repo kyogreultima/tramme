@@ -245,7 +245,7 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
       // a request lowers the composition's samples (a fast preview), never raises them: a film without motion blur stays sharp
       const samples = Math.max(1, Math.min(frame0.motionBlur.samples, p.samples ?? frame0.motionBlur.samples));
       const shutter = p.shutter ?? frame0.motionBlur.shutter;
-      const motion = p.motionBlur === 'velocity' && samples > 1 && shutter > 0 ? velocityOf(evaluator, frame0, shutter) : undefined;
+      const motion = p.motionBlur === 'velocity' && samples > 1 && shutter > 0 ? velocityOf(evaluator, frame0, shutter, samples) : undefined;
       const times = motion ? [p.t] : subTimes(p.t, samples, shutter, comp);
       compositor.begin();
       for (const ts of times) {

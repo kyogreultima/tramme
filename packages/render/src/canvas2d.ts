@@ -10,7 +10,7 @@
 // When the environment isolates errors (the editor's preview), a layer that
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
-import { applyMat, DEFAULT_PERSPECTIVE, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
+import { applyMat, DEFAULT_PERSPECTIVE, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
 import { glChain, nodeContext, resizeNode, warpQuad } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
@@ -21,6 +21,24 @@ const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
 export const localMatrix = (tr: EvaluatedTransform): DOMMatrix => new DOMMatrix(layerMatrix(tr));
 
 export type HostFactory = (layerId: string) => Host;
+
+/**
+ * How a layer moves across the shutter, for the fast motion blur: the
+ * transforms that carry it from where it is at the frame's instant to where
+ * it is at each edge (`edges`, in its parent's space: before, after), or,
+ * when its content itself changes meanwhile (a size, a path, a simulation),
+ * the layer evaluated at each sub-frame (`frames`), drawn and averaged.
+ */
+export type LayerMotion = { edges: [Mat2D, Mat2D] } | { frames: EvaluatedLayer[] };
+
+/** a root layer as the composition's camera sees it (moved, scaled by its depth); null at or behind the eye */
+export function cameraPlace(L: EvaluatedLayer, cam: NonNullable<EvaluatedFrame['camera']>, W: number, H: number): EvaluatedLayer | null {
+  const d = L.transform.depth ?? 0;
+  if (cam.perspective + d <= 1) return null;
+  const s = (cam.zoom * cam.perspective) / (cam.perspective + d);
+  const [x, y] = L.transform.position, [sx, sy] = L.transform.scale;
+  return { ...L, transform: { ...L.transform, position: [W / 2 + (x - W / 2 - cam.pan[0]) * s, H / 2 + (y - H / 2 - cam.pan[1]) * s] as [number, number], scale: [sx * s, sy * s] as [number, number] } };
+}
 
 /**
  * A 2D context's options. Deep: its pixels kept as half floats (Chrome's
@@ -71,8 +89,8 @@ export interface DrawEnv {
   t?: number;
   /** the composition camera's perspective, px: the distance layers turned around x or y are seen from (1000 without a camera) */
   perspective?: number;
-  /** layer translation at the two edges of the shutter, relative to its current position */
-  motion?: (layer: EvaluatedLayer) => [[number, number], [number, number]] | undefined;
+  /** how a layer moves across the shutter (fast motion blur) */
+  motion?: (layer: EvaluatedLayer) => LayerMotion | undefined;
   /** the camera's depth of field on the root layer being drawn: a gaussian of this deviation, canvas pixels, over its finished picture */
   depthBlur?: number;
 }
@@ -255,15 +273,49 @@ function warpOf(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, parent: DOMMatri
   return { from, to: to as Quad };
 }
 
-const MOTION_SCHEMA = { start: { type: 'vec2', default: [0, 0] }, end: { type: 'vec2', default: [0, 0] } } as const;
+/**
+ * A move across the shutter as the shader follows it: about a pivot (the
+ * layer's position on the canvas, in the picture's pixels, y down), on each
+ * side the pivot's shift, a turn, a scale and a shear, each taken a fraction
+ * of the way at each tap, so a turn follows its arc.
+ */
+type Move = { move: [number, number]; turn: number; size: [number, number]; shear: number };
+const STILL: Move = { move: [0, 0], turn: 0, size: [1, 1], shear: 0 };
+function moveOf(r: DOMMatrix, pivot: DOMPoint): Move {
+  const sx = Math.hypot(r.a, r.b) || 1e-6, turn = Math.atan2(r.b, r.a);
+  const p = r.transformPoint(pivot);
+  return { move: [p.x - pivot.x, p.y - pivot.y], turn, size: [sx, (r.a * r.d - r.b * r.c) / sx], shear: (r.a * r.c + r.b * r.d) / sx };
+}
+/** where a point lands a fraction f of the way along a move */
+function moved(m: Move, pivot: [number, number], f: number, [x, y]: [number, number]): [number, number] {
+  const th = m.turn * f, c = Math.cos(th), s = Math.sin(th);
+  const sx = 1 + (m.size[0] - 1) * f, sy = 1 + (m.size[1] - 1) * f, sh = m.shear * f;
+  const u = (x - pivot[0]) * sx + (y - pivot[1]) * sh, v = (y - pivot[1]) * sy;
+  return [pivot[0] + m.move[0] * f + c * u - s * v, pivot[1] + m.move[1] * f + s * u + c * v];
+}
+const MOVE_PROPS = (side: string) => ({ [`move${side}`]: { type: 'vec2', default: [0, 0] }, [`turn${side}`]: { type: 'number', default: 0 }, [`size${side}`]: { type: 'vec2', default: [1, 1] }, [`shear${side}`]: { type: 'number', default: 0 } });
+const MOTION_SCHEMA = { pivot: { type: 'vec2', default: [0, 0] }, ...MOVE_PROPS('A'), ...MOVE_PROPS('B') } as Record<string, { type: 'vec2' | 'number'; default: unknown }>;
 const MOTION_SHADER = `
+// the point of the picture (at the frame's instant) that shows at q, a fraction f of the way along a move
+vec2 source(vec2 q, float f, vec2 move, float turn, vec2 size, float shear) {
+  float th = turn * f;
+  float sx = mix(1.0, size.x, f), sy = mix(1.0, size.y, f), sh = shear * f;
+  sx = abs(sx) < 1e-4 ? 1e-4 : sx; sy = abs(sy) < 1e-4 ? 1e-4 : sy;
+  vec2 r = q - u_pivot - move * f;
+  r = vec2(cos(th) * r.x + sin(th) * r.y, -sin(th) * r.x + cos(th) * r.y);
+  r = vec2(r.x / sx - sh * r.y / (sx * sy), r.y / sy);
+  return u_pivot + r;
+}
 vec4 effect(vec2 uv) {
+  vec2 q = vec2(uv.x, 1.0 - uv.y) * uRes;
   vec4 sum = vec4(0.0);
-  for (int i = 0; i < 12; ++i) {
-    vec2 p = uv - mix(u_start, u_end, (float(i) + 0.5) / 12.0) / uRes;
-    if (all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0)))) sum += texture(uImage, p);
+  for (int i = 0; i < 16; ++i) {
+    float s = (float(i) + 0.5) / 16.0;
+    vec2 p = s < 0.5 ? source(q, 1.0 - 2.0 * s, u_moveA, u_turnA, u_sizeA, u_shearA) : source(q, 2.0 * s - 1.0, u_moveB, u_turnB, u_sizeB, u_shearB);
+    vec2 st = vec2(p.x, uRes.y - p.y) / uRes;
+    if (all(greaterThanEqual(st, vec2(0.0))) && all(lessThanEqual(st, vec2(1.0)))) sum += texture(uImage, st);
   }
-  return sum / 12.0;
+  return sum / 16.0;
 }
 `;
 
@@ -308,17 +360,20 @@ function drawLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEn
   const masks = L.masks ?? [];
   // a layer turned around x or y, or pinned, is drawn alone as it would be flat, then carried onto its quad
   const warped = isTilted(L.transform) || !!pinOf(L, env);
-  const offsets = warped ? undefined : env.motion?.(L);
-  const parent = offsets || fx.length || masks.length || warped || depth ? ctx.getTransform() : null;
-  const motion = offsets?.map(([x, y]) => [parent!.a * x + parent!.c * y, -(parent!.b * x + parent!.d * y)]);
-  const moving = motion?.some(([x, y]) => Math.hypot(x, y) > 0.25);
+  const motion = warped ? undefined : env.motion?.(L);
+  if (motion && 'frames' in motion) { drawFrames(ctx, L, motion.frames, env, depth); ctx.restore(); return; }
+  const parent = motion || fx.length || masks.length || warped || depth ? ctx.getTransform() : null;
+  // the moves on the canvas: the parent-space transforms carried into canvas pixels, about the layer's position
+  const pivot = parent ? parent.transformPoint(new DOMPoint(L.transform.position[0], L.transform.position[1])) : null;
+  const moves = motion && parent ? motion.edges.map((e) => moveOf(parent.multiply(new DOMMatrix(e)).multiply(parent.inverse()), pivot!)) as [Move, Move] : null;
+  const moving = !!moves && movesFar(L, env, parent!.multiply(m), moves, [pivot!.x, pivot!.y]);
   if (fx.length || masks.length || warped || moving || depth) {
     const { width: w, height: h } = ctx.canvas;
     const at = parent!.multiply(m);
     // Keep the texture small for simple, bounded layers. Effects, masks and
     // children can read or draw outside those bounds and use the full canvas.
-    const crop = moving && motion && !fx.length && !masks.length && !L.children.length && !depth
-      ? motionBox(L, env, at, motion, w, h) : null;
+    const crop = moving && moves && !fx.length && !masks.length && !L.children.length && !depth
+      ? motionBox(L, env, at, moves, [pivot!.x, pivot!.y], w, h) : null;
     if (crop && (crop.w <= 0 || crop.h <= 0)) { ctx.restore(); return; }
     const x = crop?.x ?? 0, y = crop?.y ?? 0;
     const off = env.pool.get(crop?.w ?? w, crop?.h ?? h);
@@ -329,8 +384,10 @@ function drawLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEn
     // effect sizes are in composition pixels: they follow the render scale
     const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
     runEffects(off, fx, L, env, k);
-    if (moving && motion) {
-      glChain(off, [{ code: MOTION_SHADER, schema: MOTION_SCHEMA, props: { start: motion[0], end: motion[1] } }], env.t ?? 0, k);
+    if (moving && moves) {
+      const [A, B] = moves;
+      const props = { pivot: [pivot!.x - x, pivot!.y - y], moveA: A.move, turnA: A.turn, sizeA: A.size, shearA: A.shear, moveB: B.move, turnB: B.turn, sizeB: B.size, shearB: B.shear };
+      glChain(off, [{ code: MOTION_SHADER, schema: MOTION_SCHEMA as never, props }], env.t ?? 0, k);
     }
     if (depth) glChain(off, blurSteps(depth), env.t ?? 0, k);
     const filter = fx.map(({ e, type }) => type!.canvas2d?.filter?.(e.props, k) ?? '').filter(Boolean).join(' ');
@@ -388,16 +445,59 @@ function canvasBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix): Box | null {
   return x0 === Infinity ? { x: 0, y: 0, w: 0, h: 0 } : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-function motionBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, motion: number[][], w: number, h: number): Box | null {
+/** the corners of a box at taps along both moves (the arc of a turn included) */
+function sweep(b: Box, moves: [Move, Move], pivot: [number, number]): [number, number][] {
+  const corners: [number, number][] = [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]];
+  const out: [number, number][] = [];
+  for (const m of moves) for (let i = 0; i <= 8; i++) for (const c of corners) out.push(moved(m, pivot, i / 8, c));
+  return out;
+}
+
+/** whether the moves carry any part of the layer more than a quarter pixel (its box, or the canvas when it has none) */
+function movesFar(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, moves: [Move, Move], pivot: [number, number]): boolean {
+  const b = canvasBox(L, env, at) ?? { x: 0, y: 0, w: 0, h: 0 };
+  const corners: [number, number][] = [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h], pivot];
+  return moves.some((m) => corners.some((c) => { const [x, y] = moved(m, pivot, 1, c); return Math.hypot(x - c[0], y - c[1]) > 0.25; }));
+}
+
+/** the part of the canvas a moving layer covers across the shutter (the envelope of its box along both moves), in 64 px tiles */
+function motionBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix, moves: [Move, Move], pivot: [number, number], w: number, h: number): Box | null {
   if (!['shape.rect', 'shape.ellipse', 'text'].includes(L.layer.type) || Number(L.props.strokeWidth ?? 0) > INK) return null;
   const b = canvasBox(L, env, at);
   if (!b) return null;
-  const dx = Math.ceil(Math.max(...motion.map(([x]) => Math.abs(x)))) + 2;
-  const dy = Math.ceil(Math.max(...motion.map(([, y]) => Math.abs(y)))) + 2;
-  // Round to tiles so neighboring frames reuse sizes during a move.
-  const x = Math.max(-dx, Math.floor((b.x - dx) / 64) * 64);
-  const y = Math.max(-dy, Math.floor((b.y - dy) / 64) * 64);
-  return { x, y, w: Math.min(w + dx, Math.ceil((b.x + b.w + dx) / 64) * 64) - x, h: Math.min(h + dy, Math.ceil((b.y + b.h + dy) / 64) * 64) - y };
+  const pts = sweep(b, moves, pivot);
+  const x0 = Math.min(...pts.map((p) => p[0])) - 2, y0 = Math.min(...pts.map((p) => p[1])) - 2;
+  const x1 = Math.max(...pts.map((p) => p[0])) + 2, y1 = Math.max(...pts.map((p) => p[1])) + 2;
+  // Round to tiles so neighboring frames reuse sizes during a move; never much past the canvas.
+  const x = Math.max(-64, Math.floor(x0 / 64) * 64), y = Math.max(-64, Math.floor(y0 / 64) * 64);
+  return { x, y, w: Math.min(w + 64, Math.ceil(x1 / 64) * 64) - x, h: Math.min(h + 64, Math.ceil(y1 / 64) * 64) - y };
+}
+
+/**
+ * A layer whose content changes across the shutter (a size, a path, a
+ * simulation): drawn at each sub-frame, sharp, and averaged, then laid down
+ * with its blend mode.
+ */
+function drawFrames(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, frames: EvaluatedLayer[], env: DrawEnv, depth: number) {
+  const { width: w, height: h } = ctx.canvas;
+  const sum = env.pool.get(w, h), one = env.pool.get(w, h);
+  const still: DrawEnv = { ...env, motion: undefined, depthBlur: depth || undefined };
+  sum.globalCompositeOperation = 'lighter';
+  sum.globalAlpha = 1 / frames.length;
+  for (const F of frames) {
+    one.setTransform(1, 0, 0, 1, 0, 0);
+    one.clearRect(0, 0, w, h);
+    one.setTransform(ctx.getTransform());
+    drawLayer(one, { ...F, layer: { ...F.layer, blend: 'normal' } }, still);
+    sum.drawImage(one.canvas, 0, 0);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (L.layer.blend && L.layer.blend !== 'normal') ctx.globalCompositeOperation = BLEND[L.layer.blend];
+  ctx.drawImage(sum.canvas, 0, 0);
+  ctx.restore();
+  env.pool.release(one);
+  env.pool.release(sum);
 }
 
 /**
@@ -551,14 +651,7 @@ function adjustOver(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
 function drawThroughCamera(ctx: CanvasRenderingContext2D, frame: EvaluatedFrame, env: DrawEnv) {
   const cam = frame.camera!, { width: W, height: H } = frame.comp;
   const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
-  /** a root layer as the camera sees it; null at or behind the eye */
-  const place = (L: EvaluatedLayer): EvaluatedLayer | null => {
-    const d = L.transform.depth ?? 0;
-    if (cam.perspective + d <= 1) return null;
-    const s = (cam.zoom * cam.perspective) / (cam.perspective + d);
-    const [x, y] = L.transform.position, [sx, sy] = L.transform.scale;
-    return { ...L, transform: { ...L.transform, position: [W / 2 + (x - W / 2 - cam.pan[0]) * s, H / 2 + (y - H / 2 - cam.pan[1]) * s] as [number, number], scale: [sx * s, sy * s] as [number, number] } };
-  };
+  const place = (L: EvaluatedLayer) => cameraPlace(L, cam, W, H);
   // a root layer drawn alone for an effect (a matte, a displacement map) goes through the camera too, so it lines up with what it shapes
   const roots = new Set(frame.comp.order);
   const seen: DrawEnv = { ...env, perspective: cam.perspective, layerAt: (id) => { const L = env.layerAt?.(id) ?? null; return L && roots.has(id) ? place(L) : L; } };
