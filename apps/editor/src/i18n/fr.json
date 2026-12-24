@@ -1786,6 +1786,7 @@
     "pngFailed": "PNG impossible",
     "fromFpsBroughtDown": "{from} i/s ramenés à {to} i/s (limite du GIF)",
     "webcodecsUnavailableInThis": "WebCodecs indisponible dans ce navigateur",
+    "preparingEncoder": "Préparation de l’encodeur…",
     "noVideoCodecAvailable": "aucun codec vidéo disponible pour {w}×{h}"
   },
   "review": {

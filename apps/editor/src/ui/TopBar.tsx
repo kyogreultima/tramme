@@ -32,6 +32,7 @@ import { WindowControls, windowBar } from './WindowControls.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
 import { locale, m, t } from '../i18n/index.ts';
 import { go } from '../nav.ts';
+import { encodableDeep, warmEncoder } from '../encoders.ts';
 
 const FORMATS: [string, string, number, number][] = [
   ['9x16', '9:16 · 1080×1920', 1080, 1920],
@@ -144,7 +145,7 @@ function VersionsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
     </Popover>
   );
 }
-type ExpState = { done: number; total: number } | Done | { error: string; layer?: import('../webexport.ts').FailedLayer };
+type ExpState = { done: number; total: number; preparing?: boolean } | Done | { error: string; layer?: import('../webexport.ts').FailedLayer };
 
 // the export lives outside the popover: closing it (a click beside, the button
 // again) neither stops the export nor loses the finished file — opening the
@@ -180,7 +181,10 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
     if (!deepable) return;
     let live = true;
     setDeepLabel(undefined);
-    import('@tramme/render').then(({ deepCodec }) => deepCodec(format, target?.width ?? c.width, target?.height ?? c.height)).then((d) => { if (live) setDeepLabel(d?.label ?? null); }).catch(() => { if (live) setDeepLabel(null); });
+    const w = target?.width ?? c.width, h = target?.height ?? c.height;
+    // the encoder asked ahead: its first answer of a session can take seconds (plan D2)
+    warmEncoder(format, w, h);
+    encodableDeep(format, w, h).then((d) => { if (live) setDeepLabel(d?.label ?? null); }).catch(() => { if (live) setDeepLabel(null); });
     return () => { live = false; };
   }, [format, c.width, c.height, target?.width, target?.height]);
   // the shorts of the document, named short-* by the build: exported one by one, in the format chosen above
@@ -205,6 +209,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
         compId, registry, t: at, signal: expAbort.current.signal,
         samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value),
         depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, scale: target?.scale, fps: target?.fps,
+        onPreparing: () => { if (sameExportProject(project) && expState.value && 'total' in expState.value) expState.value = { ...expState.value, preparing: true }; },
         onProgress: (done, total) => { if (sameExportProject(project) && (done % 3 === 0 || done === total)) expState.value = { done, total }; },
       }));
       const stem = safeName(S.project.peek().name);
@@ -299,7 +304,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
       {deepable && !hdrCapability() && <div class="faint" style={{ fontSize: 11 }}>{t('topbar.hdrUnavailable')}</div>}
       {state && 'total' in state && video && <>
         <div class="progress"><i style={{ width: `${(100 * state.done) / Math.max(1, state.total)}%` }} /></div>
-        <div class="faint mono" style={{ fontSize: 11 }}>{t('common.frameDoneTotal', { done: state.done, total: state.total })}</div>
+        <div class="faint mono" style={{ fontSize: 11 }}>{state.preparing && state.done === 0 ? t('export.preparingEncoder') : t('common.frameDoneTotal', { done: state.done, total: state.total })}</div>
       </>}
       {state && 'blob' in state && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ color: 'var(--ok)' }}>{t('topbar.doneInSS', { s: state.seconds.toFixed(1) })}</div>

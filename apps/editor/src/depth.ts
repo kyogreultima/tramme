@@ -8,7 +8,8 @@
 // editor's vocabulary: the assistant runs them (use_tool), the user too
 // (/ menu).
 
-import { ALL_FORMATS, BufferTarget, CanvasSink, CanvasSource, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, Quality, UrlSource } from 'mediabunny';
+import { ALL_FORMATS, BufferTarget, CanvasSink, CanvasSource, Input, Mp4OutputFormat, Output, Quality, UrlSource } from 'mediabunny';
+import { encodableVideo } from './encoders.ts';
 import { pointer, staticValue, type Layer, type Op, type ToolContext, type ToolType, type TrammeDoc } from '@tramme/core';
 import { AVC_FROM_STREAM } from './avc.ts';
 import { t } from './i18n/index.ts';
@@ -105,7 +106,7 @@ async function depthVideo(url: string, from: number, to: number, signal: AbortSi
     const pic = canvas(pw, ph), map = canvas(2, 2), out = canvas(W, H);
     out.g.imageSmoothingQuality = 'high';
     const sink = new CanvasSink(track, { width: pw, height: ph, fit: 'fill', poolSize: 2 });
-    const codec = await getFirstEncodableVideoCodec(['avc', 'vp9', 'av1'], { width: W, height: H });
+    const codec = await encodableVideo(['avc', 'vp9', 'av1'], { width: W, height: H });
     if (!codec) throw new Error(`no video codec can encode ${W}×${H} in this browser`);
     const target = new BufferTarget();
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });

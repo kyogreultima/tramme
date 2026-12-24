@@ -93,6 +93,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The split screen uses every picture or video you give it (up to six), picks a layout from their number and the film's shape, offers columns, bands, a grid or a picture in the picture, and says which media it left out.
 - Building the editor from its own folder no longer produces a blank page; a build that misses a file now fails with what is missing.
 - Fixing the size for a publishing destination no longer breaks the film: a film of the same proportions is rendered at the destination's size and frame rate without changing the project, and a film of other proportions gets its own version (filled, or whole over a blurred copy, its colour or a gradient), the original left as it is
+- The first export of a session no longer waits silently for the video encoder to start: the export panel asks for it as soon as it opens, the answer is kept for the session, and the progress says the encoder is being prepared when it is not ready yet
 
 ## [0.39.1] - 2026-12-07
 

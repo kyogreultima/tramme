@@ -5,7 +5,8 @@
 // is estimated from the chunks done, and said with the progress; the chunks
 // are joined at the end without encoding them again.
 
-import { ALL_FORMATS, BufferTarget, CanvasSink, CanvasSource, EncodedPacketSink, EncodedVideoPacketSource, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, Quality, UrlSource, type VideoCodec } from 'mediabunny';
+import { ALL_FORMATS, BufferTarget, CanvasSink, CanvasSource, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, Quality, UrlSource, type VideoCodec } from 'mediabunny';
+import { encodableVideo } from './encoders.ts';
 import type { ToolContext } from '@tramme/core';
 import { AVC_FROM_STREAM } from './avc.ts';
 import { canvas } from './perception.ts';
@@ -68,7 +69,7 @@ export async function runVideoJob(ctx: ToolContext, job: VideoJob): Promise<{ bl
     try { m = JSON.parse((await ctx.readText(manifestPath)) ?? 'null'); } catch { m = null; }
     if (!m || m.width !== W || m.height !== H || Math.abs(m.duration - duration) > 1e-3) {
       // in-band parameters (VP9, or H.264 carrying them in its stream): the chunks join as they are
-      const codec = await getFirstEncodableVideoCodec(['vp9', 'avc', 'av1'], { width: W, height: H });
+      const codec = await encodableVideo(['vp9', 'avc', 'av1'], { width: W, height: H });
       if (!codec) throw new Error(`no video codec can encode ${W}×${H} in this browser`);
       m = { version: 1, id: job.id, codec, width: W, height: H, duration, chunk: job.chunk ?? 2, done: [] };
     }

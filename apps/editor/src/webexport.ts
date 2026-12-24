@@ -5,12 +5,13 @@
 // SVG come from @tramme/interop.
 
 import { frameSpan } from './exportspan.ts';
-import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSource, canEncodeAudio, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat } from 'mediabunny';
+import { encodableAudio, encodableDeep, encodableVideo, encoderKnown, videoCodecsOf } from './encoders.ts';
 import { applyPalette, GIFEncoder, quantize } from 'gifenc';
 import { zipSync } from 'fflate';
 import { LayerError, type TrammeDoc, type Registry } from '@tramme/core';
 import { fetchAssetReader, toLottie, toSvg } from '@tramme/interop';
-import { deepCodec, encodeWav, ExportAudioError, GpuLostError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type RenderProfileName } from '@tramme/render';
+import { encodeWav, ExportAudioError, GpuLostError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type RenderProfileName } from '@tramme/render';
 
 import { AVC_FROM_STREAM } from './avc.ts';
 import { deviceTarget, keepAwake } from './device.ts';
@@ -48,6 +49,8 @@ export interface WebExportOptions {
   scale?: number;
   /** frames a second of the file, the composition's when omitted; its keys are in seconds, nothing to convert (plan D1) */
   fps?: number;
+  /** the encoder is being started (its first answer of the session, plan D2): said before the frames come */
+  onPreparing?: () => void;
 }
 
 export interface WebExportResult { blob: Blob; ext: string; warnings: string[] }
@@ -255,16 +258,17 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     }
 
     if (typeof VideoEncoder === 'undefined') throw new Error(t('export.webcodecsUnavailableInThis'));
+    if (!encoderKnown(format === 'webm' ? 'webm' : 'mp4', W, H)) opts.onPreparing?.();
     const sound = await mixAudio(r, opts.range && span);
-    const audioFallback = format === 'mp4' && !!sound && !(await canEncodeAudio('aac', { numberOfChannels: sound.numberOfChannels, sampleRate: sound.sampleRate }));
+    const audioFallback = format === 'mp4' && !!sound && !(await encodableAudio('aac', { numberOfChannels: sound.numberOfChannels, sampleRate: sound.sampleRate }));
     const webm = format === 'webm' || audioFallback;
     // 10 bits: a codec this browser encodes so, the frames read at 16 bits; a plugin's sandbox draws at 8, so its films stay at 8
     const tenBit = opts.depth === 10 && (format === 'mp4' || webm);
-    const deep = tenBit && !sandboxed ? await deepCodec(webm ? 'webm' : 'mp4', W, H) : null;
+    const deep = tenBit && !sandboxed ? await encodableDeep(webm ? 'webm' : 'mp4', W, H) : null;
     if (tenBit && !sandboxed && !deep) throw new Error(t('export.noTenBit'));
     const deepWarn = tenBit && sandboxed ? [t('export.tenBitPlugins')] : [];
     const wide = deep ? new Uint16Array(W * H * 4) : null, planes = deep ? new Uint16Array(W * H * 1.5) : null;
-    const codec = await getFirstEncodableVideoCodec(webm ? ['vp9', 'vp8', 'av1'] : ['avc', 'vp9', 'av1'], { width: W, height: H });
+    const codec = await encodableVideo(videoCodecsOf(webm ? 'webm' : 'mp4'), { width: W, height: H });
     if (!codec) throw new Error(t('export.noVideoCodecAvailable', { w: W, h: H }));
     const audioCodec = webm ? 'opus' : 'aac';
     const encode = async (hardwareAcceleration: 'no-preference' | 'prefer-software'): Promise<Blob> => {

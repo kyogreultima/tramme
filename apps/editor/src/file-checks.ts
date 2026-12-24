@@ -3,7 +3,8 @@
 // some machines…) is refused at once with what to do; an animated GIF or WebP, which a picture
 // layer shows still, is offered as a video, made here from its frames.
 
-import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSource, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, Quality } from 'mediabunny';
+import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat, Output, Quality } from 'mediabunny';
+import { encodableVideo } from './encoders.ts';
 import { extensionOf } from '@tramme/project';
 import { AVC_FROM_STREAM } from './avc.ts';
 import { canvas } from './perception.ts';
@@ -120,7 +121,7 @@ export async function animatedToVideo(file: File, progress?: (done: number, tota
     const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
     const W = even(first.displayWidth), H = even(first.displayHeight);
     first.close();
-    const codec = await getFirstEncodableVideoCodec(['avc', 'vp9', 'av1'], { width: W, height: H });
+    const codec = await encodableVideo(['avc', 'vp9', 'av1'], { width: W, height: H });
     if (!codec) throw new Error(t('panel.cannotMakeVideoHere'));
     const out = canvas(W, H), target = new BufferTarget();
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });

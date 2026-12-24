@@ -4,7 +4,8 @@
 // the exports and the command line always read the original. Offered on
 // import when the machine decodes the file too slowly to play it (measured).
 
-import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSink, CanvasSource, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, Quality, UrlSource } from 'mediabunny';
+import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSink, CanvasSource, Input, Mp4OutputFormat, Output, Quality, UrlSource } from 'mediabunny';
+import { encodableVideo } from './encoders.ts';
 import { pointer, type ToolType, type TrammeDoc } from '@tramme/core';
 import { fetchVideoRange } from '@tramme/render';
 import { AVC_FROM_STREAM } from './avc.ts';
@@ -32,7 +33,7 @@ export async function encodeProxy(url: string, height: number, signal: AbortSign
     if (!size) return null;
     const [W, H] = size, duration = await input.computeDuration();
     const out = canvas(W, H), sink = new CanvasSink(track, { width: W, height: H, fit: 'fill', poolSize: 2 });
-    const codec = await getFirstEncodableVideoCodec(['avc', 'vp9', 'av1'], { width: W, height: H });
+    const codec = await encodableVideo(['avc', 'vp9', 'av1'], { width: W, height: H });
     if (!codec) throw new Error(`no video codec can encode ${W}×${H} in this browser`);
     const target = new BufferTarget();
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });

@@ -5,7 +5,8 @@
 // video layer gets fx.smooth through that mask, light. The render only reads
 // the mask: the same in the preview and in every export.
 
-import { ALL_FORMATS, BufferTarget, CanvasSink, CanvasSource, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, Quality, UrlSource } from 'mediabunny';
+import { ALL_FORMATS, BufferTarget, CanvasSink, CanvasSource, Input, Mp4OutputFormat, Output, Quality, UrlSource } from 'mediabunny';
+import { encodableVideo } from './encoders.ts';
 import { pointer, skinShape, type Op, type ToolType, type Vec2 } from '@tramme/core';
 import { AVC_FROM_STREAM } from './avc.ts';
 import { hubFile } from './cutout.ts';
@@ -80,7 +81,7 @@ async function skinVideo(url: string, from: number, to: number, signal: AbortSig
     const [lw, lh] = sized(LOOK), [W, H] = sized(MASK);
     const look = canvas(lw, lh), out = canvas(W, H);
     const sink = new CanvasSink(track, { width: lw, height: lh, fit: 'fill', poolSize: 2 });
-    const codec = await getFirstEncodableVideoCodec(['avc', 'vp9', 'av1'], { width: W, height: H });
+    const codec = await encodableVideo(['avc', 'vp9', 'av1'], { width: W, height: H });
     if (!codec) throw new Error(`no video codec can encode ${W}×${H} in this browser`);
     const target = new BufferTarget();
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });

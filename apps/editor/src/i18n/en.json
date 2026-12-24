@@ -1786,6 +1786,7 @@
     "pngFailed": "PNG failed",
     "fromFpsBroughtDown": "{from} fps brought down to {to} fps (GIF limit)",
     "webcodecsUnavailableInThis": "WebCodecs unavailable in this browser",
+    "preparingEncoder": "Preparing the encoder…",
     "noVideoCodecAvailable": "no video codec available for {w}×{h}"
   },
   "review": {
