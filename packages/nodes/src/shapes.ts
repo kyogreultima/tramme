@@ -5,7 +5,7 @@
 // around the shape; the fill stays whole.
 
 import type { NodeType, Paint, PathValue, PropSchema, Vec2 } from '@tramme/core';
-import { isTrimmed, pathLength } from '@tramme/core';
+import { isTrimmed, pathBounds, pathLength } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
 import { fillStroke, oneCoat, toPath2D } from './paint.ts';
 
@@ -105,12 +105,8 @@ export const path: NodeType<PathProps> = {
     ...TRIM,
   },
   path: (p) => toPath2D(p.path),
-  bounds({ path: { v } }) {
-    if (!v.length) return null;
-    const xs = v.map((q) => q[0]), ys = v.map((q) => q[1]);
-    const x = Math.min(...xs), y = Math.min(...ys);
-    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
-  },
+  // its curves' extrema, its stroke's half width, caps and mitred tips: everything it draws
+  bounds: (p) => pathBounds(p.path, p.stroke ? { width: p.strokeWidth, join: p.lineJoin, cap: p.lineCap } : undefined),
   render: {
     canvas2d(ctx, p) {
       ctx.lineCap = p.lineCap; ctx.lineJoin = p.lineJoin;

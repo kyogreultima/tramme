@@ -1,0 +1,38 @@
+// What a layer draws past its points is kept when it has effects (plan B11 to B13): an arc's top,
+// a thick stroke. Contributors without Chrome skip these (CHROME_PATH points to one).
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CHROME } from '../src/browser.ts';
+import type { AuditPage } from '../../../scripts/audit/units.ts';
+
+const W = 320, H = 180;
+export function inked(layer: Record<string, unknown>) {
+  return {
+    schema: 'tramme/1', meta: { title: 'ink' }, tokens: {}, assets: {}, root: 'main',
+    compositions: { main: { name: 'main', width: W, height: H, fps: 30, duration: 2, background: '#000000', motionBlur: { samples: 1, shutter: 0 },
+      layers: { it: { transform: { position: [160, 120] }, ...layer } }, order: ['it'] } },
+  };
+}
+const SHADOW = [{ id: 's', type: 'fx.shadow', props: { color: 'rgba(0,0,0,0.01)', blur: 4, offset: [0, 0] } }];
+
+describe.skipIf(!CHROME)('the ink of a layer with effects', () => {
+  let page: AuditPage;
+  beforeAll(async () => { page = await (await import('../../../scripts/audit/units.ts')).openAuditPage(); }, 120_000);
+  afterAll(async () => { await page?.close(); });
+  const grey = async (d: unknown, pts: [number, number][], t = 0.5) => {
+    await page.call('open', d, { raster: 'cpu' });
+    const r = await page.call('still', t);
+    expect(r.errors).toEqual([]);
+    const px = await page.pixels(r.url, W, H);
+    return pts.map(([x, y]) => px[(y * W + x) * 3]);
+  };
+
+  it('keeps the top of an arc', async () => {
+    // from (-100, 0) to (100, 0), its top 100 px above: (160, 20) on the frame
+    const arc = { type: 'shape.path', props: { path: { v: [[-100, 0], [100, 0]], o: [[0, -133], [0, 0]], i: [[0, 0], [0, -133]], closed: false }, fill: null, stroke: '#FFFFFF', strokeWidth: 8 } };
+    const [plain] = await grey(inked(arc), [[160, 21]]);
+    const [shadowed] = await grey(inked({ ...arc, effects: SHADOW }), [[160, 21]]);
+    expect(plain).toBeGreaterThan(200);
+    expect(shadowed).toBeGreaterThan(200);
+  }, 60_000);
+});

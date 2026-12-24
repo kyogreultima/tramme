@@ -46,6 +46,64 @@ const segment = (p: PathValue, a: number, b: number): [Vec2, Vec2, Vec2, Vec2] =
   return [A, [A[0] + o[0], A[1] + o[1]], [B[0] + i[0], B[1] + i[1]], B];
 };
 
+/**
+ * The exact box of a path: each cubic's extrema (the roots of its
+ * derivative), not only its points, so an arc keeps its top. With a stroke:
+ * half its width all round, the corners of square caps at the open ends,
+ * and the tips of mitred corners (as the canvas draws them, a tip longer
+ * than `miterLimit` half-widths cut to a bevel). Null for a path without
+ * points.
+ */
+export function pathBounds(pv: PathValue, stroke?: { width: number; join?: CanvasLineJoin; cap?: CanvasLineCap; miterLimit?: number }): { x: number; y: number; w: number; h: number } | null {
+  const n = pv.v.length;
+  if (!n) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x: number, y: number) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
+  for (const [x, y] of pv.v) add(x, y);
+  const count = n < 2 ? 0 : pv.closed ? n : n - 1;
+  for (let s = 0; s < count; s++) {
+    const [P0, P1, P2, P3] = segment(pv, s, (s + 1) % n);
+    const at = (u: number): Vec2 => { const w = 1 - u; return [0, 1].map((k) => w * w * w * P0[k] + 3 * w * w * u * P1[k] + 3 * w * u * u * P2[k] + u * u * u * P3[k]) as Vec2; };
+    for (const k of [0, 1]) {
+      // B'(u) / 3 = a u² + b u + c
+      const a = -P0[k] + 3 * P1[k] - 3 * P2[k] + P3[k], b = 2 * (P0[k] - 2 * P1[k] + P2[k]), c = P1[k] - P0[k];
+      const roots: number[] = [];
+      if (Math.abs(a) < 1e-12) { if (Math.abs(b) > 1e-12) roots.push(-c / b); }
+      else { const d = b * b - 4 * a * c; if (d >= 0) { const r = Math.sqrt(d); roots.push((-b + r) / (2 * a), (-b - r) / (2 * a)); } }
+      for (const u of roots) if (u > 0 && u < 1) { const p = at(u); add(p[0], p[1]); }
+    }
+  }
+  const half = stroke && stroke.width > 0 ? stroke.width / 2 : 0;
+  if (!half) return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  let pad = half;
+  // the direction a segment leaves a point (its tangent, or towards the next distinct control point)
+  const leaving = (s: number, from: 'start' | 'end'): Vec2 | null => {
+    const [P0, P1, P2, P3] = segment(pv, s, (s + 1) % n);
+    const pts = from === 'start' ? [P0, P1, P2, P3] : [P3, P2, P1, P0];
+    for (let j = 1; j < 4; j++) { const dx = pts[j][0] - pts[0][0], dy = pts[j][1] - pts[0][1], l = Math.hypot(dx, dy); if (l > 1e-9) return [dx / l, dy / l]; }
+    return null;
+  };
+  if (!pv.closed && stroke!.cap === 'square') pad = Math.max(pad, half * Math.SQRT2);
+  if ((stroke!.join ?? 'miter') === 'miter' && count > 0) {
+    const limit = stroke!.miterLimit ?? 10;
+    for (let k = 0; k < n; k++) {
+      // a corner: the segment coming in and the one going out
+      const into = k > 0 ? k - 1 : pv.closed ? n - 1 : -1, out = k < count ? k : -1;
+      if (into < 0 || out < 0 || into >= count) continue;
+      const a = leaving(into, 'end'), b = leaving(out, 'start');
+      if (!a || !b) continue;
+      // the angle between the two sides at the corner; the tip lies half-width / sin(θ/2) out along its bisector
+      const cos = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1])), sinHalf = Math.sqrt((1 - cos) / 2);
+      if (sinHalf < 1e-6 || 1 / sinHalf > limit) continue;
+      const bx = -(a[0] + b[0]), by = -(a[1] + b[1]), bl = Math.hypot(bx, by);
+      if (bl < 1e-9) continue;
+      const tip = half / sinHalf, [vx, vy] = pv.v[k];
+      add(vx + (bx / bl) * tip, vy + (by / bl) * tip);
+    }
+  }
+  return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
+}
+
 /** where q lands on the path: the segment and the progress along it, by sampling; null when there is no segment */
 export function nearestOnPath(p: PathValue, q: Vec2, steps = 40): { seg: number; u: number } | null {
   const n = p.v.length;

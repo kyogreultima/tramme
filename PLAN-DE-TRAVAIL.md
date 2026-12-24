@@ -405,10 +405,11 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **Fini quand** : le contour et le remplissage à 50 % sont chacun la moyenne exacte avec le fond ; le nombre de canvas temporaires n'augmente pas pour les calques à une couche.
   - **Fait** : un nœud déclare `flat` (`true` ou une fonction des props) quand il ne pose qu'une couche : image, vidéo, texte, forme sans contour ou sans remplissage (`oneCoat`). Tout autre nœud à une opacité partielle (ou avec un mode de fusion) est dessiné entier dans un canvas, dans sa boîte, puis posé à son opacité. Un calque à une couche garde le chemin direct, sans canvas temporaire. Une composition imbriquée se fond donc d'un bloc. Documenté dans `docs/document.md`. Test : `packages/cli/test/render-fade.test.ts` (contour à 50 % : (128, 0, 0) dedans et dehors).
 
-- [ ] **B11 · Une courbe est coupée par ses propres effets** `bug` `mesuré` `S`
+- [x] **B11 · Une courbe est coupée par ses propres effets** `bug` `mesuré` `S`
   - **Où** : `packages/nodes/src/shapes.ts:105` (`path.bounds`) ne regarde que les points, pas les tangentes. Un arc perd son sommet dès qu'il a une ombre, une lueur ou un flou ; sa boîte de sélection est fausse aussi.
   - **À faire** : extrema exacts de chaque segment cubique (racines de la dérivée), plus la moitié de l'épaisseur du contour, plus la pointe des angles vifs (`lineJoin: 'miter'`). Mets `pathBounds` dans `packages/core/src/path.ts`, à côté des autres calculs de tracé, et réutilise-la dans l'export SVG, les masques et la sélection.
   - **Fini quand** : la boîte d'une courbe quelconque contient tous les pixels dessinés (test sur 200 tracés tirés avec une graine).
+  - **Fait** : `pathBounds` dans `packages/core/src/path.ts` : extrema exacts de chaque segment cubique (racines de la dérivée), puis, avec un contour, sa demi-épaisseur, les coins des bouts carrés et la pointe des angles vifs (limite de 10 comme le canvas). Le nœud `shape.path` s'en sert pour sa boîte, que lisent la sélection, les effets, les vérifications et les exports. Tests : `packages/core/test/path-bounds.test.ts` (200 tracés tirés avec une graine, sans et avec contour), `packages/cli/test/render-ink.test.ts` (le sommet d'un arc avec une ombre).
 
 - [ ] **B12 · Un contour de plus de 96 px est coupé par les effets** `bug` `lu` `S`
   - **Où** : la marge fixe `INK = 48` (`canvas2d.ts:329`) couvre la moitié d'un contour, pas plus.
