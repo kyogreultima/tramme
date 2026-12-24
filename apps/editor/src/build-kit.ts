@@ -125,7 +125,8 @@ export function makeKit(data: BuildData, measure: Measure = estimate) {
   /** put layers in a group: they leave the root (or the group they were in) and are drawn in its space */
   const group = (children: string[], o: Record<string, any> = {}): string => {
     for (const c of children) if (!layers[c]) throw new Error(`group: no layer "${c}" in this build`);
-    const id = add('group', { name: o.name ?? 'Group', ...o });
+    // blended as one by default: a group that fades fades as a whole
+    const id = add('group', { name: o.name ?? 'Group', isolate: true, ...o });
     for (const c of children) {
       const from = parentOf.get(c);
       if (from) layers[from].children = layers[from].children!.filter((x) => x !== c);

@@ -17,7 +17,7 @@ export const box: NodeType = {
   render: noop,
 };
 
-export const group: NodeType = { type: 'group', title: 'Group', category: 'test', container: true, props: {}, render: noop };
+export const group: NodeType = { type: 'group', title: 'Group', category: 'test', container: true, props: { isolate: { type: 'bool', default: false } }, render: noop };
 
 export const grain = { type: 'look.grain', title: 'Grain', category: 'look', stage: 'finish' as const, props: { amount: { type: 'number' as const, default: 0 }, seed: { type: 'number' as const, default: 0 } } };
 

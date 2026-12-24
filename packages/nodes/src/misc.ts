@@ -5,7 +5,9 @@ import { MIX_PROPS, RATE_PROP, SOUND_PROPS } from './sound.ts';
 
 export const group: NodeType = {
   type: 'group', title: 'Group', category: 'Structure', container: true,
-  props: {},
+  props: {
+    isolate: { type: 'bool', default: false, label: 'Blend as one', animatable: false, description: 'its layers are put together first, then the group takes its opacity and blend mode as one picture: two shapes overlapping in a group at 50 % no longer show through each other' },
+  },
   render: {},
 };
 

@@ -22,6 +22,9 @@ export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w
 }
 
 /** fill then stroke a path with the node's paint props; a trim draws only the window's part of the stroke */
+/** a fill or a stroke, not both: one coat of paint (NodeType.flat) */
+export const oneCoat = (p: { fill: Paint; stroke: Paint; strokeWidth: number }): boolean => !p.fill || !p.stroke || !(p.strokeWidth > 0);
+
 export function fillStroke(ctx: CanvasRenderingContext2D, path: Path2D, p: { fill: Paint; stroke: Paint; strokeWidth: number }, trim?: TrimProps & { total: number }) {
   const fill = canvasPaint(ctx, p.fill);
   if (fill) { ctx.fillStyle = fill; ctx.fill(path); }

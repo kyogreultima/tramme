@@ -1898,6 +1898,8 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Blend as one": "Fondre d’un bloc",
+    "its layers are put together first, then the group takes its opacity and blend mode as one picture: two shapes overlapping in a group at 50 % no longer show through each other": "ses calques sont réunis d’abord, puis le groupe prend son opacité et son mode de fusion comme une seule image : deux formes superposées dans un groupe à 50 % ne se voient plus l’une à travers l’autre",
     "Close the gap": "Refermer le trou",
     "the layers after the piece move earlier by the time saved": "les calques qui suivent avancent du temps gagné",
     "Cue shift": "Décalage du son",

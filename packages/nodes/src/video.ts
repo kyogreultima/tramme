@@ -48,6 +48,7 @@ function source(p: VideoProps & { video: string }, host: Host): { src: VideoAsse
 
 export const video: NodeType<VideoProps> = {
   type: 'video', title: 'Video', category: 'Media',
+  flat: true,
   props: {
     video: { type: 'asset', default: null, nullable: true, assetType: 'video', label: 'File', animatable: false },
     start: { type: 'number', default: 0, min: 0, step: 0.01, unit: 's', label: 'Start in the file', animatable: false, description: "the video time shown at the layer's in point (used for cuts)" },

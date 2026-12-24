@@ -86,6 +86,7 @@ interface TextProps extends TypeProps { text: string; lineHeight: number; baseli
 
 export const text: NodeType<TextProps> = {
   type: 'text', title: 'Text', category: 'Text',
+  flat: true,
   props: {
     text: { type: 'text', default: 'Text', label: 'Text' },
     ...TYPE,

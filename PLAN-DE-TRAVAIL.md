@@ -399,10 +399,11 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **Fini quand** : pour chaque mode, un calque sur le fond `#406080` donne la même couleur que sur un rectangle `#406080` ; les images sans mode de fusion sont identiques à avant.
   - **Fait** : quand la composition a une couleur de fond et qu'un calque visible (ou l'enfant d'un groupe) a un mode de fusion, `drawFrame` peint le fond dans le canvas de la scène avant les calques (`scenePlate` : dégradé radial qui reprend la courbe de vignette du compositeur, en lumière linéaire) et le compositeur ne repose pas de plaque (`frameLook`, partagé par le moteur et le rendu du bac à sable ; conversions sRGB dans `core/color.ts`). Sans mode de fusion, ou sans fond, rien ne change. Test : `packages/cli/test/render-blend-plate.test.ts` (les sept modes sur le fond #406080 donnent la même couleur que sur un rectangle #406080 ; vignette gardée). Image de référence `preset-spotlight` acceptée à nouveau : le préréglage en « incrustation » s'éclaire désormais selon le fond, comme sur une image.
 
-- [ ] **B10 · Une forme avec contour montre deux teintes de contour pendant un fondu** `bug` `mesuré` `M`
+- [x] **B10 · Une forme avec contour montre deux teintes de contour pendant un fondu** `bug` `mesuré` `M`
   - **Où** : l'opacité est appliquée à chaque coup de pinceau. À 50 %, la moitié intérieure du contour laisse voir le remplissage : `128,0,0` dehors, `191,64,64` dedans. C'est visible à chaque apparition et disparition d'une forme, d'une carte d'interface, d'un graphique, d'une bulle.
   - **À faire** : quand l'opacité est entre 0 et 1 et que le nœud dessine plus d'une couche, dessiner le calque dans un canvas de sa boîte puis le poser à l'opacité voulue. Le nœud le déclare (`flat: true` pour ce qui n'a qu'une couche : image, vidéo, texte sans contour, forme sans contour ou sans remplissage), et tout le reste passe par le canvas.
   - **Fini quand** : le contour et le remplissage à 50 % sont chacun la moyenne exacte avec le fond ; le nombre de canvas temporaires n'augmente pas pour les calques à une couche.
+  - **Fait** : un nœud déclare `flat` (`true` ou une fonction des props) quand il ne pose qu'une couche : image, vidéo, texte, forme sans contour ou sans remplissage (`oneCoat`). Tout autre nœud à une opacité partielle (ou avec un mode de fusion) est dessiné entier dans un canvas, dans sa boîte, puis posé à son opacité. Un calque à une couche garde le chemin direct, sans canvas temporaire. Une composition imbriquée se fond donc d'un bloc. Documenté dans `docs/document.md`. Test : `packages/cli/test/render-fade.test.ts` (contour à 50 % : (128, 0, 0) dedans et dehors).
 
 - [ ] **B11 · Une courbe est coupée par ses propres effets** `bug` `mesuré` `S`
   - **Où** : `packages/nodes/src/shapes.ts:105` (`path.bounds`) ne regarde que les points, pas les tangentes. Un arc perd son sommet dès qu'il a une ombre, une lueur ou un flou ; sa boîte de sélection est fausse aussi.
@@ -428,9 +429,10 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **À faire** : une seule lueur calculée sur la carte graphique, dont l'intensité est continue de 0 à 8 ; 0 = aucune. Garder l'aspect de 1, 2, 3 et 4 au plus près de l'existant (PSNR > 35 dB).
   - **Fini quand** : la luminosité ajoutée croît sans marche quand la force passe de 0 à 4. Noter le changement d'aspect dans le changelog.
 
-- [ ] **B16 · Un groupe à moitié transparent laisse voir ses calques les uns à travers les autres** `amélioration` `mesuré` `M`
+- [x] **B16 · Un groupe à moitié transparent laisse voir ses calques les uns à travers les autres** `amélioration` `mesuré` `M`
   - **Constat** : deux carrés superposés dans un groupe à 50 % : la zone commune est un mélange des deux au lieu de n'être que celui du dessus. Même chose pour un mode de fusion posé sur un groupe : ses enfants se fondent entre eux.
   - **À faire** : une propriété `isolate` sur les groupes (« Fondre d'un bloc »), éteinte par défaut (décision DEC-4), activée d'office pour les groupes que créent les recettes, l'outil de regroupement et les presets d'apparition.
+  - **Fait** : propriété `isolate` des groupes (« Fondre d'un bloc »), éteinte par défaut comme le recommande DEC-4 (à confirmer), activée d'office pour les groupes des recettes, du kit de construction de l'assistant, du détachement d'un composant (qui garde ainsi l'aspect de la composition) et de la décomposition d'une composition ; aucun outil de regroupement ni preset d'apparition ne crée de groupe aujourd'hui. Test : deux carrés superposés dans un groupe à 50 % dans `render-fade.test.ts` ; « dessine une instance et sa copie détachée de la même façon » reste vert.
 
 - [ ] **B17 · Masque : contour progressif et extension mal combinés** `bug` `lu` `S`
   - **Où** : `canvas2d.ts:147` (`applyMasks`) : le remplissage flouté puis le contour flouté se superposent, ce qui laisse une bosse claire le long du bord.

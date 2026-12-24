@@ -21,6 +21,7 @@ interface ImageProps {
 
 export const image: NodeType<ImageProps> = {
   type: 'image', title: 'Image', category: 'Media',
+  flat: true,
   props: {
     image: { type: 'asset', default: null, nullable: true, assetType: 'image', label: 'Image' },
     size: { type: 'vec2', default: [400, 400], label: 'Frame', unit: 'px' },

@@ -486,6 +486,22 @@ function drawLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEn
     }
     else ctx.drawImage(off.canvas, x, y);
     env.pool.release(off);
+  } else if (asOne(L)) {
+    // a node of several coats (a fill and its stroke), or a group blended as one, fading or blending: drawn whole first, then laid down at its opacity and blend
+    const { width: w, height: h } = ctx.canvas, at = ctx.getTransform().multiply(m);
+    const box = canvasBox(L, env, at);
+    const x0 = box ? Math.max(0, Math.floor(box.x)) : 0, y0 = box ? Math.max(0, Math.floor(box.y)) : 0;
+    const x1 = box ? Math.min(w, Math.ceil(box.x + box.w)) : w, y1 = box ? Math.min(h, Math.ceil(box.y + box.h)) : h;
+    if (x1 > x0 && y1 > y0) {
+      const off = env.pool.get(w, h);
+      off.setTransform(at);
+      drawContent(off, L, env);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha *= L.transform.opacity;
+      if (L.layer.blend && L.layer.blend !== 'normal') ctx.globalCompositeOperation = BLEND[L.layer.blend];
+      ctx.drawImage(off.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+      env.pool.release(off);
+    }
   } else {
     ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
     ctx.globalAlpha *= L.transform.opacity;
@@ -493,6 +509,20 @@ function drawLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEn
     drawContent(ctx, L, env);
   }
   ctx.restore();
+}
+
+/** whether a layer is drawn whole before its opacity and blend apply: a node of several coats, a group blended as one ("isolate") */
+function asOne(L: EvaluatedLayer): boolean {
+  const blended = !!L.layer.blend && L.layer.blend !== 'normal';
+  if (L.children.length) return L.node.container === true && L.props.isolate === true && (L.transform.opacity < 1 || blended);
+  return (L.transform.opacity < 1 || blended) && !flatNode(L);
+}
+
+/** whether a layer's node lays a single coat of paint (NodeType.flat): drawn straight at a partial opacity */
+function flatNode(L: EvaluatedLayer): boolean {
+  const f = L.node.flat;
+  if (typeof f === 'function') { try { return f(L.props); } catch { return false; } }
+  return f === true || (!L.node.render.canvas2d && !L.node.render.gl);
 }
 
 type Box = { x: number; y: number; w: number; h: number };

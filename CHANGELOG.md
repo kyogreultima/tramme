@@ -13,6 +13,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - `pnpm dev:local` runs the editor and its local server with no Cloudflare account: everything stays on your machine, and transcription by Workers AI says it is not available there.
 - Audit commands for contributors (`pnpm audit:sheet`, `audit:fuzz`, `audit:rules`, `audit:tools`, `audit:list`): the whole catalogue drawn on a contact sheet, every setting tried at its ends, the editor's tools tried in the real editor.
 - Reference pictures of the whole catalogue, drawn again by the test suite: a default colour, a typeface or a margin changed by accident now fails a test that names the element.
+- Groups have a "Blend as one" option: their layers are put together first, then the group fades or blends as one picture. Groups made by recipes, by detaching a component or by decomposing a composition have it on.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -45,6 +46,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The fast motion blur now also blurs what moves inside nested compositions, at their own speed.
 - A large layer turned in perspective or pinned on four corners (a wide title, a floor, a 4K capture on a phone screen) is no longer cut to the frame, and floors seen at a grazing angle stay clean.
 - Blend modes (add, screen, multiply, overlay, darken, lighten) now blend with the composition's background colour; the light leak and spotlight presets look as intended over a plain background.
+- A shape with both a fill and a stroke, or any layer that draws several coats, now fades as one picture instead of showing two tints of stroke; a nested composition fades as a whole.
 
 ## [0.39.1] - 2026-12-07
 

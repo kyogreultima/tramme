@@ -7,7 +7,7 @@
 import type { NodeType, Paint, PathValue, PropSchema, Vec2 } from '@tramme/core';
 import { isTrimmed, pathLength } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
-import { fillStroke, toPath2D } from './paint.ts';
+import { fillStroke, oneCoat, toPath2D } from './paint.ts';
 
 const PAINT: PropSchema = {
   fill: { type: 'paint', default: '#FFFFFF', label: 'Fill', group: 'Appearance', nullable: true },
@@ -26,6 +26,7 @@ const TRIM: PropSchema = {
 interface RectProps extends PaintProps, TrimProps { size: Vec2; radius: number }
 export const rect: NodeType<RectProps> = {
   type: 'shape.rect', title: 'Rectangle', category: 'Shapes',
+  flat: oneCoat,
   props: {
     size: { type: 'vec2', default: [200, 200], label: 'Size', unit: 'px' },
     radius: { type: 'number', default: 0, label: 'Corner radius', min: 0, unit: 'px' },
@@ -67,6 +68,7 @@ function rectLength({ size: [w, h], radius }: RectProps): number {
 interface EllipseProps extends PaintProps, TrimProps { size: Vec2 }
 export const ellipse: NodeType<EllipseProps> = {
   type: 'shape.ellipse', title: 'Ellipse', category: 'Shapes',
+  flat: oneCoat,
   props: {
     size: { type: 'vec2', default: [200, 200], label: 'Size', unit: 'px' },
     ...PAINT,
@@ -94,6 +96,7 @@ function ellipseLength({ size: [w, h] }: EllipseProps): number {
 interface PathProps extends PaintProps, TrimProps { path: PathValue; lineCap: CanvasLineCap; lineJoin: CanvasLineJoin }
 export const path: NodeType<PathProps> = {
   type: 'shape.path', title: 'Path', category: 'Shapes',
+  flat: oneCoat,
   props: {
     path: { type: 'path', default: { v: [[-100, -100], [100, -100], [100, 100], [-100, 100]], closed: true }, label: 'Path' },
     ...PAINT,

@@ -150,7 +150,7 @@ function kineticOf(a: TitleArgs, ctx: ToolContext, times?: number[]) {
   });
   // the whole title leaves together
   add('kinetic-title', {
-    type: 'group', name: clip(a.text, 39), in: at, out: end,
+    type: 'group', props: { isolate: true }, name: clip(a.text, 39), in: at, out: end,
     transform: { position: [r(c.width / 2), r(y)], opacity: { $k: [{ t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } },
     children,
   });
@@ -329,7 +329,7 @@ const quote: ToolType<{ text: string; author?: string; at?: number; duration?: n
       }
     });
     if (a.author) children.push(add('quote-author', { type: 'text', name: a.author, transform: { position: [0, r((lines.length * lh) / 2 + size * 0.6)], opacity: { $k: [{ t: r(at + 0.25 + rank * s.stagger * 1.6 + s.pace * 0.4), v: 0, ease: s.enter }, { t: r(at + 0.25 + rank * s.stagger * 1.6 + s.pace * 1.2), v: 1 }] } }, props: { text: `— ${a.author}`, size: Math.round(size * 0.42), weight: 600, align: 'center', baseline: 'top', tracking: 0.04, color: s.ink, ...(s.font ? { font: s.font } : {}) } }, false));
-    add('quote', { type: 'group', name: clip(a.text, 39), in: at, out: end, transform: { position: [r(c.width / 2), r(y)], opacity: { $k: [{ t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, children });
+    add('quote', { type: 'group', props: { isolate: true }, name: clip(a.text, 39), in: at, out: end, transform: { position: [r(c.width / 2), r(y)], opacity: { $k: [{ t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] } }, children });
     return { ops: done(), label: `Quote${a.author ? ` — ${a.author}` : ''}`, text: `Quote of ${words.length} word(s) on ${lines.length} line(s), one word every ${r(s.stagger * 1.6)} s from ${at} s, on screen until ${end} s.` };
   },
 };
@@ -418,7 +418,7 @@ const listRecipe: ToolType<{ items: string; title?: string; marker?: 'check' | '
       }
       children.push(add(`list-text-${i + 1}`, { type: 'text', name: item, transform: { anchor: [0, 0], position: [r(x0 + mw * 1.9), y], opacity: { $k: [{ t: r(t0 + s.pace * 0.25), v: 0, ease: s.enter }, { t: r(t0 + s.pace * 0.9), v: 1 }] } }, props: { text: item, size, weight: 600, align: 'left', baseline: 'middle', color: s.ink, ...(s.font ? { font: s.font } : {}) } }, false));
     });
-    add('list', { type: 'group', name: clip(a.title ?? 'List', 39), in: at, out: end, transform: { position: [r(c.width / 2), r(top)], opacity: fadeOut }, children });
+    add('list', { type: 'group', props: { isolate: true }, name: clip(a.title ?? 'List', 39), in: at, out: end, transform: { position: [r(c.width / 2), r(top)], opacity: fadeOut }, children });
     return { ops: done(), label: `List of ${items.length} item(s)`, text: `List of ${items.length} item(s) (${marker} markers), one every ${r(step)} s from ${at} s, on screen until ${end} s.` };
   },
 };

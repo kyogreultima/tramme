@@ -183,6 +183,14 @@ export interface NodeType<P = any> {
   container?: boolean;
   /** composes the layers drawn under it instead of drawing (an adjustment layer: its effects apply to what is below) */
   composes?: 'adjust';
+  /**
+   * The node lays a single coat of paint (a picture, a fill alone, a stroke
+   * alone): at a partial opacity it is drawn straight onto the frame. A node
+   * that lays more (a fill and a stroke, a card and its text) is drawn alone
+   * first, then laid down at its opacity, so its coats do not show through
+   * each other during a fade. Without it, the node is taken as laying more.
+   */
+  flat?: boolean | ((props: P) => boolean);
   /** once per layer, before the first frame; props evaluated at the layer's in point */
   load?(props: P, host: Host): Promise<void> | void;
   /** a playback is about to show the layer at host.t (its next frames, or its first one before its in point): bring in what that frame shows, so it does not wait for it */

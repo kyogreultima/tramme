@@ -268,7 +268,8 @@ export function detachPlan(doc: TrammeDoc, registry: Registry, compId: string, l
   extra[content] = { type: 'group', name: inner.name, transform: { anchor: [w / 2, h / 2] }, ...(frame ? { clip: frame } : {}), children: inner.order.map(renamed) };
   children.push(content);
   const group: Layer = {
-    type: 'group', name: L.name ?? inner.name,
+    // blended as one, as the composition was: its opacity and blend apply to the whole
+    type: 'group', name: L.name ?? inner.name, props: { isolate: true },
     ...Object.fromEntries((['in', 'out', 'visible', 'locked', 'clip', 'blend', 'transform', 'effects', 'masks', 'styles'] as const).filter((k) => L[k] !== undefined).map((k) => [k, L[k]])),
     children,
   };

@@ -257,7 +257,8 @@ export function decompose() {
     ops.push({ op: 'add', path: pointer('compositions', compId, 'layers', nid), value: x });
   }
   const group: Layer = { ...structuredClone(l), type: 'group', transform: { ...l.transform, anchor: moved as Prop<Vec2> }, children: inner.order.map((o) => ids.get(o)!) };
-  delete group.props;
+  // blended as one, as the composition was: its opacity and blend apply to the whole
+  group.props = { isolate: true };
   ops.push({ op: 'replace', path: pointer('compositions', compId, 'layers', id), value: group });
   const shown = Object.entries(doc.compositions).some(([cid, k]) => Object.entries(k.layers).some(([lid, x]) => (cid !== compId || lid !== id) && x.type === 'comp' && x.props?.comp === innerId));
   if (!shown && innerId !== doc.root) ops.push({ op: 'remove', path: pointer('compositions', innerId) });
