@@ -9,7 +9,7 @@
 // (about, sources), so every later conversation starts from it.
 
 import type { ToolContext, ToolType, TrammeDoc } from '@tramme/core';
-import { srcPath } from '@tramme/project';
+import { formatOf, srcPath } from '@tramme/project';
 import { VideoFrames } from '@tramme/render';
 import { clip } from './model.ts';
 import { openPdf, pageImage, pageRange, pageText, pdfTitle, type PDFDocumentProxy } from './pdf.ts';
@@ -25,12 +25,12 @@ export type FileKind = 'image' | 'audio' | 'video' | 'document' | 'model' | 'fil
 
 /** what a file holds, by its type or its extension: a picture, a sound, a video, a document (PDF, markdown) */
 export function kindOf(f: { name: string; type?: string }): FileKind {
-  const ext = f.name.toLowerCase().split('.').pop() ?? '', type = f.type ?? '';
-  if (type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'svg'].includes(ext)) return 'image';
-  if (type.startsWith('audio/') || ['wav', 'mp3', 'ogg', 'm4a', 'flac'].includes(ext)) return 'audio';
-  if (type.startsWith('video/') || ['mp4', 'webm', 'mov'].includes(ext)) return 'video';
-  if (type === 'application/pdf' || ext === 'pdf' || ext === 'md' || ext === 'markdown') return 'document';
-  if (ext === 'glb' || ext === 'gltf') return 'model';
+  const kind = formatOf(f.name)?.kind, type = f.type ?? '';
+  if (type.startsWith('image/') || kind === 'image') return 'image';
+  if (type.startsWith('audio/') || kind === 'audio') return 'audio';
+  if (type.startsWith('video/') || kind === 'video') return 'video';
+  if (type === 'application/pdf' || kind === 'document') return 'document';
+  if (kind === 'model') return 'model';
   return 'file';
 }
 

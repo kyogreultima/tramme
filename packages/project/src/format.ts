@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { DocSchema } from '@tramme/core/schema';
 import { upgradeDoc, type TrammeDoc } from '@tramme/core/types';
 import { SceneSchema } from './scene.ts';
+import { ASSET_FORMATS, isAudioOrVideo } from './media-formats.ts';
 
 export const PROJECT_FORMAT = 'tramme-project/1';
 export const MANIFEST = 'tramme.json';
@@ -97,12 +98,13 @@ export const LIMITS = {
 
 /** a sound or a video of the project: may exceed one request, sent in parts */
 /** a sound, a video or a 3D model (.glb): sent in parts, up to the media limit */
-export const isMedia = (path: string) => /^(assets|renders)\/.+\.(wav|mp3|ogg|m4a|flac|mp4|webm|mov)$/i.test(path) || /^assets\/.+\.glb$/i.test(path);
+export const isMedia = (path: string) => (/^(assets|renders)\/.+\.[^./]+$/i.test(path) && isAudioOrVideo(path)) || /^assets\/.+\.glb$/i.test(path);
 /** the largest size admitted for a file at this path */
 export const maxSize = (path: string) => (isMedia(path) ? LIMITS.media : LIMITS.file);
 
 const EXT: Record<string, string[]> = {
-  assets: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'svg', 'ttf', 'otf', 'woff', 'woff2', 'wav', 'mp3', 'ogg', 'm4a', 'flac', 'mp4', 'webm', 'mov', 'json', 'js', 'mjs', 'pdf', 'md', 'markdown', 'cube', 'glb', 'gltf'],
+  // the files of assets/ are the one table's (media-formats.ts)
+  assets: Object.keys(ASSET_FORMATS),
   plugins: ['js', 'mjs'],
   scenes: ['html', 'css', 'js', 'mjs', 'json', 'txt', 'svg', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'woff', 'woff2', 'ttf', 'otf', 'glb', 'gltf', 'bin', 'mp4', 'webm', 'wav', 'mp3', 'ogg'],
   renders: ['mp4', 'webm', 'mov', 'gif', 'png', 'zip', 'json', 'svg', 'wav'],
@@ -118,6 +120,7 @@ export const MIME: Record<string, string> = {
   wav: 'audio/wav', mp3: 'audio/mpeg', ogg: 'audio/ogg', m4a: 'audio/mp4', flac: 'audio/flac',
   mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', zip: 'application/zip',
   glb: 'model/gltf-binary', gltf: 'model/gltf+json',
+  ...Object.fromEntries(Object.entries(ASSET_FORMATS).map(([e, f]) => [e, f.mime])),
 };
 export const mimeOf = (path: string) => MIME[path.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream';
 

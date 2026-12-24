@@ -84,6 +84,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Dragging one layer of a multiple selection in the viewer moves all the selected layers together and keeps the selection.
 - Searching for a sound answers at once from names and tags, in English or French; the 200 MB model that searches by meaning is only downloaded when you ask for it, with its progress, and the recordings search no longer shows a progress past its total.
 - When no local assistant is running, the editor looks for it less and less often (up to every 5 minutes), not at all in a hidden tab, and again at once when you come back or open the assistant.
+- Every place that takes files (resources, home screen, assistant, menus, the desktop app) accepts the same formats, MKV and M4V included; a video or sound this browser cannot decode is refused at import with what to do, and an animated GIF or WebP is offered as a video instead of silently becoming a still picture.
 
 ## [0.39.1] - 2026-12-07
 

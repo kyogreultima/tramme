@@ -9,6 +9,7 @@ import { t } from './i18n/index.ts';
 import { slug } from './model.ts';
 import { canvas, hex, jpegOf, loadImage, paletteOf } from './perception.ts';
 import { openVideo } from './reading/frames.ts';
+import { formatOf } from '@tramme/project';
 
 export const MOODBOARD_PATH = 'assets/moodboard.json';
 
@@ -113,7 +114,7 @@ function resolveRefUrl(ctx: ToolContext, ref: string): { url: string; kind: 'ima
     return null;
   }
   if (/^(assets|scenes|plugins)\//i.test(ref)) {
-    const kind = /\.(mp4|mov|webm|m4v|avi)$/i.test(ref) ? 'video' : 'image';
+    const kind = formatOf(ref)?.kind === 'video' ? 'video' : 'image';
     return { url: ctx.fileUrl(ref), kind };
   }
   return null;

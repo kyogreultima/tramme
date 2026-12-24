@@ -18,6 +18,7 @@ import { t } from '../i18n/index.ts';
 import { PICTURE_KINDS } from '../filmplan.ts';
 import { shotCamera } from './motion.ts';
 import { openGif, openVideo, type FrameSource } from './frames.ts';
+import { ASSET_FORMATS } from '@tramme/project';
 
 /** what the tool needs from the editor: kept apart so tests hand it stubs */
 export interface ReadingHost {
@@ -152,7 +153,7 @@ export function sharpest(diffs: { t: number; d: number }[], step: number): numbe
 export function kindOfLink(type: string, url: string): 'video' | 'gif' | 'lottie' | null {
   const mime = type.split(';')[0].trim().toLowerCase(), ext = /\.([a-z0-9]+)(?:$|[?#])/i.exec(url)?.[1]?.toLowerCase() ?? '';
   if (mime === 'image/gif' || (!mime.startsWith('video/') && ext === 'gif')) return 'gif';
-  if (mime.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'mkv'].includes(ext)) return 'video';
+  if (mime.startsWith('video/') || ASSET_FORMATS[ext]?.kind === 'video') return 'video';
   if (mime === 'application/json' || mime === 'application/lottie+json' || ext === 'json') return 'lottie';
   return null;
 }

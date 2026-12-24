@@ -3,9 +3,10 @@
 
 import { unzipSync, zipSync, type Zippable } from 'fflate';
 import { LEGACIES, LIMITS, MANIFEST, maxSize, migrateProject, pathIssue } from './format.ts';
+import { formatOf } from './media-formats.ts';
 
-/** media are already compressed: a zip stores them as they are */
-const STORED = /\.(png|jpe?g|webp|gif|avif|mp3|ogg|m4a|wav|mp4|webm|mov|woff2?)$/i;
+/** media are already compressed: a zip stores them as they are (the one table says which) */
+const STORED = { test: (path: string) => !!formatOf(path)?.packed };
 
 /** a plain zip of files (an export's folder), the media stored as they are */
 export function zipFiles(files: Map<string, Uint8Array>): Uint8Array {

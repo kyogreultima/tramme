@@ -7,7 +7,7 @@
 import { stringifyDoc, validate, type EffectType, type ModifierType, type NodeType, type TrammeDoc, type Registry } from '@tramme/core';
 import { fromLottie } from '@tramme/interop';
 import { builtinRegistry } from '@tramme/nodes';
-import { checkProject, codeInventory, DOCUMENT, MANIFEST, newProject, pathIssue, SceneSchema, srcPath, unpackProject, type CodeInventory, type Issue, type Manifest, type PluginCode, type Scene } from '@tramme/project';
+import { checkProject, codeInventory, DOCUMENT, MANIFEST, newProject, pathIssue, SceneSchema, srcPath, unpackProject, type CodeInventory, type Issue, type Manifest, type PluginCode, type Scene, formatOf } from '@tramme/project';
 import { probeVideo } from '@tramme/render';
 import { api } from './api.ts';
 import { confirmWith } from './confirm.ts';
@@ -20,6 +20,7 @@ import { applyKit, briefOfKit, FONT_FILE, KIT_PATH, namesOf, readKit, relink, ty
 import { kindOf, SOURCES_DIR } from './sources.ts';
 import { freshId, mediaLayer, slug } from './model.ts';
 import { t } from './i18n/index.ts';
+import { checkMedia } from './file-checks.ts';
 
 export class ImportError extends Error {
   issues: Issue[];
@@ -239,7 +240,7 @@ export async function importVideo(file: File, progress?: Progress, opts: { promp
   }
 }
 
-export const isVideoFile = (f: File) => f.type.startsWith('video/') || /\.(mp4|m4v|webm|mov|mkv)$/i.test(f.name);
+export const isVideoFile = (f: File) => f.type.startsWith('video/') || formatOf(f.name)?.kind === 'video';
 
 /** a file a video can be made from: a picture, a video, a sound, a document (PDF, markdown) */
 export const isSourceFile = (f: File) => kindOf(f) !== 'file';
@@ -354,6 +355,12 @@ export async function importSources(items: Picked[], progress?: Progress, opts: 
   for (const it of usable) {
     const bad = pathIssue(`${SOURCES_DIR}${safeName(it.file.name)}`);
     if (bad) throw new ImportError(`${it.file.name} : ${bad}`);
+    // a video or a sound this browser cannot decode: said before anything is made (plan C17)
+    const kind = kindOf(it.file);
+    if (kind === 'video' || kind === 'audio') {
+      const verdict = await checkMedia(it.file, kind);
+      if (verdict && 'refuse' in verdict) throw new ImportError(verdict.refuse);
+    }
   }
   // named by the kit, otherwise after the first document, otherwise after the first file or scene
   const lead = (usable.find((it) => kindOf(it.file) === 'document') ?? usable[0])?.file;

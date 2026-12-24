@@ -17,7 +17,7 @@ import { clipFromRange } from '../subclips.ts';
 import { binsOf, filterAssets, removeTagOps, setBinOps, type AssetFilter } from '../bins.ts';
 import { preview } from '../preview.ts';
 import { mediaDuration } from '../perception.ts';
-import { manifestOf } from '@tramme/project';
+import { acceptOf, AUDIO_ELSEWHERE, extensionOf, formatOf, manifestOf, VIDEO_ELSEWHERE } from '@tramme/project';
 import { copiesIn } from '../installed.ts';
 import { packBySrc, packContext, packFilesFor, packIdOf, packUpdates, shippedPacks, type PackEntry, type PackUpdate } from '../packs.ts';
 import { stackOps } from '../presets.ts';
@@ -33,6 +33,7 @@ import { m, t, tr } from '../i18n/index.ts';
 import { listCommands } from '../ai/commands.ts';
 import { projectAssetUrl } from '../project-asset-url.ts';
 import { runCommand } from '../ai/conversation.ts';
+import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts';
 
 const tab = signal<'layers' | 'assets' | 'tokens'>('layers');
 
@@ -439,31 +440,37 @@ function LayerTree() {
 }
 
 // ── assets ───────────────────────────────────────────────────
+/** what the resources' Import button offers: every file a project takes */
+const IMPORTABLE = acceptOf('image', 'font', 'audio', 'video', 'model', 'module', 'json', 'lut', 'document');
 const ASSET_ICON: Record<string, string> = { image: 'image', font: 'text', audio: 'audio', video: 'film', module: 'code', json: 'code', model: 'box' };
 const ASSET_LABEL: Record<string, string> = { image: m('panel.images'), font: m('panel.fonts'), audio: m('panel.sounds'), video: m('panel.videos'), module: m('panel.code'), json: m('panel.data'), model: m('panel.models'), lut: m('panel.luts') };
 
+/** the asset a file becomes, by the one table of formats (media-formats.ts in @tramme/project); null for a document or a file no asset holds */
 function typeOfFile(name: string): Asset['type'] | null {
-  const ext = name.toLowerCase().split('.').pop()!;
-  if (['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif', 'avif'].includes(ext)) return 'image';
-  if (['ttf', 'otf', 'woff', 'woff2'].includes(ext)) return 'font';
-  if (['wav', 'mp3', 'ogg', 'm4a', 'flac'].includes(ext)) return 'audio';
-  if (['mp4', 'webm', 'mov'].includes(ext)) return 'video';
-  if (['glb', 'gltf'].includes(ext)) return 'model';
-  if (['js', 'mjs'].includes(ext)) return 'module';
-  if (ext === 'json') return 'json';
-  if (ext === 'cube') return 'lut';
-  return null;
+  const kind = formatOf(name)?.kind;
+  return !kind || kind === 'document' ? null : kind;
 }
 
-/** videos and sounds a browser cannot read (Ogg Theora, AVI, MKV…): refused, with what to do instead */
-const VIDEO_ELSEWHERE = ['ogv', 'avi', 'mkv', 'wmv', 'flv', 'mpg', 'mpeg', 'm2ts', 'mts', '3gp', 'vob'];
-const AUDIO_ELSEWHERE = ['aif', 'aiff', 'wma', 'amr', 'ac3'];
+/** videos and sounds neither a browser nor the editor's player reads (AVI, WMV…): refused, with what to do instead */
 const unsupported = (name: string) => {
-  const ext = name.toLowerCase().split('.').pop()!;
+  const ext = extensionOf(name);
   if (VIDEO_ELSEWHERE.includes(ext)) return t('panel.videoFormatName', { name });
   if (AUDIO_ELSEWHERE.includes(ext)) return t('panel.audioFormatName', { name });
   return t('panel.unsupportedFormatName', { name });
 };
+
+/** an animated picture just imported: said so, and offered as a video made from its frames */
+async function offerAnimatedAsVideo(f: File) {
+  const anim = await animatedPicture(f).catch(() => null);
+  if (!anim) return;
+  toast(anim.alpha ? t('panel.animatedAlphaName', { name: f.name }) : t('panel.animatedName', { name: f.name }), 'info', 15000, {
+    label: t('panel.makeItVideo'),
+    run: () => {
+      toast(t('panel.makingVideoName', { name: f.name }), 'info');
+      animatedToVideo(f).then((video) => importFiles([video])).catch((e) => toast(t('panel.couldNotMakeVideo', { name: f.name, error: (e as Error).message }), 'error', 9000));
+    },
+  });
+}
 
 /** merge an imported document (Lottie) into this one: its compositions and assets, ids made unique */
 async function importLottie(f: File, project: FileProject) {
@@ -550,6 +557,12 @@ export async function importFiles(picked: FileList | File[] | Picked[]): Promise
     }
     const type = typeOfFile(f.name);
     if (!type) { toast(unsupported(f.name), 'error'); continue; }
+    // a video or a sound this browser cannot decode: refused now, with what to do, not imported to fail later (plan C17)
+    if (type === 'video' || type === 'audio') {
+      const verdict = await checkMedia(f, type);
+      if (verdict && 'refuse' in verdict) { toast(verdict.refuse, 'error', 12000); continue; }
+      if (verdict) toast(verdict.warn, 'info', 10000);
+    }
     let src: string, hash: string;
     try {
       hash = await contentHash(f);
@@ -567,6 +580,8 @@ export async function importFiles(picked: FileList | File[] | Picked[]): Promise
     const asset: Asset = { type, src, name: f.name.replace(/\.[^.]+$/, ''), hash };
     if (type === 'font') asset.family = asset.name;
     ops.push({ op: 'add' as const, path: pointer('assets', id), value: asset });
+    // an animated GIF or WebP shows still as a picture: offered as a video (plan C17)
+    if (type === 'image') void offerAnimatedAsVideo(f);
   }
   if (!sameFileProject(project)) return [];
   if (ops.length && commit(ops.length > 1 ? t('panel.importNFiles', { n: ops.length }) : t('panel.importName', { name: (ops[0].value as Asset).name ?? '' }), ops) && stem) {
@@ -703,7 +718,7 @@ function Assets() {
       {offline.length > 0 && <div class="missing-note"><Icon name="alert" size={13} /><span>{t('panel.mediaMissing', { n: offline.length })}</span><button class="btn sm" onClick={() => relink.current?.click()}>{t('panel.relinkMissing')}</button></div>}
       {Object.keys(doc.assets).length > 0 && <MediaBar doc={doc} filter={filter} onChange={setFilter} />}
       {Object.keys(doc.assets).length > 0 && shown.length === 0 && <div class="faint tree-none">{t('panel.noMediaMatches')}</div>}
-      <input ref={input} type="file" multiple hidden onChange={(e) => { const f = (e.target as HTMLInputElement).files; if (f) importFiles(f); (e.target as HTMLInputElement).value = ''; }} />
+      <input ref={input} type="file" multiple hidden accept={IMPORTABLE} onChange={(e) => { const f = (e.target as HTMLInputElement).files; if (f) importFiles(f); (e.target as HTMLInputElement).value = ''; }} />
       <input ref={folderInput} type="file" multiple hidden {...{ webkitdirectory: true }} onChange={(e) => { const f = (e.target as HTMLInputElement).files; if (f) importFiles(pickedOf(f)); (e.target as HTMLInputElement).value = ''; }} />
       {byType.size === 0 && <div class="empty"><Icon name="folder" />{t('panel.noAssetsDropFiles')}<button class="btn sm" onClick={() => input.current?.click()}><Icon name="plus" />{t('panel.import')}</button><button class="btn sm ghost" onClick={() => folderInput.current?.click()}><Icon name="folder" />{t('panel.importFolder')}</button></div>}
       {[...byType].map(([type, list]) => (

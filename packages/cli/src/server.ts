@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { WebSocketServer } from 'ws';
+import { ASSET_FORMATS } from '@tramme/project';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_SANDBOX = fs.readFileSync(path.join(HERE, '../../../apps/editor/project-sandbox.html'), 'utf8');
@@ -24,6 +25,8 @@ export const MIME: Record<string, string> = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif',
   '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff': 'font/woff', '.woff2': 'font/woff2', '.wav': 'audio/wav', '.mp3': 'audio/mpeg',
   '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.flac': 'audio/flac', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.wasm': 'application/wasm',
+  // every file a project takes, as the one table serves it (plan C17)
+  ...Object.fromEntries(Object.entries(ASSET_FORMATS).map(([e, f]) => [`.${e}`, f.mime])),
 };
 
 const PAGE = `<!doctype html>

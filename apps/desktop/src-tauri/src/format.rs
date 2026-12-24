@@ -84,8 +84,8 @@ const EXT: [(&str, &[&str]); 5] = [
         "assets",
         &[
             "png", "jpg", "jpeg", "webp", "gif", "avif", "svg", "ttf", "otf", "woff", "woff2",
-            "wav", "mp3", "ogg", "m4a", "flac", "mp4", "webm", "mov", "json", "js", "mjs", "pdf",
-            "md", "markdown", "cube", "glb", "gltf",
+            "wav", "mp3", "ogg", "m4a", "flac", "mp4", "m4v", "webm", "mov", "mkv", "glb", "gltf",
+            "js", "mjs", "json", "cube", "pdf", "md", "markdown",
         ],
     ),
     ("plugins", &["js", "mjs"]),
@@ -126,9 +126,10 @@ pub fn mime_of(path: &str) -> &'static str {
         "ogg" => "audio/ogg",
         "m4a" => "audio/mp4",
         "flac" => "audio/flac",
-        "mp4" => "video/mp4",
+        "mp4" | "m4v" => "video/mp4",
         "webm" => "video/webm",
         "mov" => "video/quicktime",
+        "mkv" => "video/x-matroska",
         "zip" => "application/zip",
         "glb" => "model/gltf-binary",
         "gltf" => "model/gltf+json",
@@ -217,7 +218,7 @@ pub fn is_media(path: &str) -> bool {
         Some((stem, ext)) if !stem.is_empty() => {
             let ext = ext.to_lowercase();
             // a 3D model (.glb) too, under assets/ only, as the web format says
-            matches!(ext.as_str(), "wav" | "mp3" | "ogg" | "m4a" | "flac" | "mp4" | "webm" | "mov")
+            matches!(ext.as_str(), "wav" | "mp3" | "ogg" | "m4a" | "flac" | "mp4" | "m4v" | "webm" | "mov" | "mkv")
                 || (ext == "glb" && path.starts_with("assets/"))
         }
         _ => false,

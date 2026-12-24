@@ -8,7 +8,7 @@
 // duplicates, saves the archive on the computer or deletes.
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { Manifest } from '@tramme/project';
+import { acceptOf, type Manifest } from '@tramme/project';
 import { api, ApiError } from '../api.ts';
 import { lastProjects } from '../project-list.ts';
 import { saveBlob } from '../download.ts';
@@ -279,7 +279,7 @@ export function DirectionBox({ busy, onStart }: { busy: boolean; onStart: (words
           <button type="button" class="btn sm ghost material" title={t('home.addMaterialHint')} aria-label={t('home.addMaterial')} onClick={() => files.current?.click()}><Icon name="attach" /><span class="label">{t('home.addMaterial')}</span></button>
           <button type="button" class="icon-btn sm" title={t('home.fromSourcesFolder')} onClick={() => folder.current?.click()}><Icon name="folder" /></button>
           <MicButton onText={(add) => writeInto(area.current, setWords, add)} />
-          <input ref={files} type="file" multiple hidden accept="image/*,video/*,audio/*,.pdf,application/pdf,.md,.markdown,.json,.ttf,.otf,.woff,.woff2,.glb,.gltf" onChange={chosen} />
+          <input ref={files} type="file" multiple hidden accept={acceptOf('image', 'video', 'audio', 'document', 'json', 'font', 'model')} onChange={chosen} />
           <input ref={folder} type="file" multiple hidden {...{ webkitdirectory: true }} onChange={chosen} />
           <span class="grow" />
           {styles.length > 0 && <Select value={style} options={[['', t('style.none')], ...styles.map((s) => [s, s.replace(/\.json$/, '')] as [string, string])]} onChange={setStyle} />}
@@ -427,7 +427,7 @@ export function Home() {
           { label: t('common.openAFile'), icon: 'upload', detail: t('home.openAFileDetail'), onClick: () => input.current?.click() },
         ])}><Icon name="plus" /><span class="label">{t('home.otherWays')}</span></button>
         <input ref={input} type="file" accept=".tramme,.trame,.emotion,.zip,.json,application/json" hidden onChange={(e) => openFiles(chosen(e))} />
-        <input ref={video} type="file" accept="video/*,.mp4,.mov,.webm,.mkv" hidden onChange={(e) => openFiles(chosen(e))} />
+        <input ref={video} type="file" accept={acceptOf('video')} hidden onChange={(e) => openFiles(chosen(e))} />
         {/* the account, at the far right (the native app's window buttons stay beyond it) */}
         <AccountMenu />
         <WindowControls />

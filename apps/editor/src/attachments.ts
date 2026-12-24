@@ -18,6 +18,7 @@ import { freshId } from './model.ts';
 import { transcriptIdOf, transcriptions } from './speech.ts';
 import { commit, S, toast } from './state.ts';
 import { t } from './i18n/index.ts';
+import { checkMedia } from './file-checks.ts';
 
 export interface Attachment {
   path: string;
@@ -51,6 +52,12 @@ export async function attachFiles(files: File[]) {
     if (kind === 'file' && !/\.(json|svg|js|mjs)$/i.test(f.name)) { toast(t('attachments.nameImageSoundVideo', { name: f.name }), 'error'); continue; }
     attaching.value++;
     try {
+      // a video or a sound this browser cannot decode: refused now, with what to do (plan C17)
+      if (kind === 'video' || kind === 'audio') {
+        const verdict = await checkMedia(f, kind);
+        if (verdict && 'refuse' in verdict) { toast(verdict.refuse, 'error', 12000); continue; }
+        if (verdict) toast(verdict.warn, 'info', 10000);
+      }
       const media = kind !== 'file' && kind !== 'document';
       const hash = media ? await contentHash(f) : undefined;
       if (!current()) throw new Error(t('common.projectChangedDuringFile'));

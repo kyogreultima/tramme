@@ -4,7 +4,7 @@
 // document and the other files.
 
 import { deflateSync, Zip, ZipPassThrough } from 'fflate';
-import { isMedia, upgradeFile, currentPath, LEGACIES, DOCUMENT, isChatPath, LIMITS, MANIFEST, ManifestSchema, mimeOf, newId, newProject, parseDocument, pathIssue, type Manifest } from '@tramme/project';
+import { formatOf, isMedia, upgradeFile, currentPath, LEGACIES, DOCUMENT, isChatPath, LIMITS, MANIFEST, ManifestSchema, mimeOf, newId, newProject, parseDocument, pathIssue, type Manifest } from '@tramme/project';
 import type { Bucket, StoredBody, StoredObject } from './bucket.ts';
 import { HttpError, json, readJson } from './http.ts';
 
@@ -195,7 +195,7 @@ export async function exportProject(bucket: Bucket, id: string) {
         if (!obj) continue;
         // media are already compressed: stored as they are, and streamed piece by piece, so a
         // video larger than the Worker's memory (128 MB) never has to be held whole
-        if (/\.(png|jpe?g|webp|gif|avif|mp3|ogg|m4a|mp4|webm|mov|woff2?)$/i.test(path)) {
+        if (formatOf(path)?.packed) {
           const file = new ZipPassThrough(path);
           zip.add(file);
           const reader = (obj.body as ReadableStream<Uint8Array>).getReader();
