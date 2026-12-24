@@ -338,20 +338,54 @@ export async function refreshStatus(quiet = false) {
   if (providerOf(aiSettings.peek().model) === 'openrouter' && next.remote.openrouter && !aiModels.peek().remote.openrouter) loadModels().catch(() => {});
 }
 
-/** the companion looked for whenever it may have started or stopped, on every screen and whatever route works: often while it is missing, rarely once it answers */
+/**
+ * How long to wait before looking for the companion again (plan C15): 15 s while it answers; while it
+ * is missing, 4 s, then twice as long after each look that misses, up to 5 minutes.
+ */
+export function companionWait(found: boolean, misses: number): number {
+  return found ? 15_000 : Math.min(300_000, 4000 * 2 ** Math.max(0, misses));
+}
+
+let wakeWatch: (() => void) | null = null;
+/** looked for again at once, the wait started over: the assistant's panel opened, a route asked for (plan C15) */
+export function lookForCompanion() { wakeWatch?.(); }
+
+/**
+ * The companion looked for whenever it may have started or stopped, on every screen and whatever
+ * route works: rarely once it answers; while it is missing, less and less often (companionWait); not
+ * at all while the tab is hidden; at once when the window comes back or the assistant opens (plan C15).
+ */
 export function watchCompanion(): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined, busy = false, stopped = false;
-  const wait = () => { if (!stopped) timer = setTimeout(look, aiStatus.peek().companion === 'ok' ? 15_000 : 4000); };
+  let timer: ReturnType<typeof setTimeout> | undefined, busy = false, stopped = false, misses = 0;
+  const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  const wait = () => {
+    clearTimeout(timer);
+    if (stopped || hidden()) return;
+    const found = aiStatus.peek().companion === 'ok';
+    timer = setTimeout(look, companionWait(found, misses));
+  };
   // never a second look while one is in flight: a companion that hangs would pile up requests
   const look = async () => {
     clearTimeout(timer);
-    if (busy) return;
+    if (busy || stopped) return;
     busy = true;
-    try { await refreshStatus(true); } catch { /* the next look tries again */ } finally { busy = false; wait(); }
+    try { await refreshStatus(true); } catch { /* the next look tries again */ } finally {
+      busy = false;
+      misses = aiStatus.peek().companion === 'ok' ? 0 : misses + 1;
+      wait();
+    }
   };
-  addEventListener('focus', look);
+  const again = () => { misses = 0; void look(); };
+  const shown = () => { if (hidden()) clearTimeout(timer); else again(); };
+  addEventListener('focus', again);
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', shown);
+  wakeWatch = again;
   wait();
-  return () => { stopped = true; clearTimeout(timer); removeEventListener('focus', look); };
+  return () => {
+    stopped = true; clearTimeout(timer); removeEventListener('focus', again);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', shown);
+    if (wakeWatch === again) wakeWatch = null;
+  };
 }
 
 // ── conversations ────────────────────────────────────────────

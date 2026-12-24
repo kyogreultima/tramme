@@ -5,10 +5,10 @@
 // themselves (ai/conversation.ts) and the pieces of the conversation
 // (chat.tsx, composer.tsx) are the studio's too.
 
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { ENGINE_MODELS, ENGINES, providerOf } from '@tramme/assistant';
 import { ModelPicker } from './ModelPicker.tsx';
-import { aiRoute, aiSettings, aiStatus, routeLabel, chat, chatId, chats, deleteChat, newChat, openChat, refreshStatus, remoteProviders, serverName, setAiSettings, statusLabels, type ChatMeta } from '../ai/index.ts';
+import { aiRoute, aiSettings, aiStatus, routeLabel, chat, chatId, chats, deleteChat, lookForCompanion, newChat, openChat, refreshStatus, remoteProviders, serverName, setAiSettings, statusLabels, type ChatMeta } from '../ai/index.ts';
 import { contextLine, running, send } from '../ai/conversation.ts';
 import { openSettings } from '../settings.ts';
 import { S, toast } from '../state.ts';
@@ -128,6 +128,8 @@ export function ConversationTools() {
 }
 
 export function Assistant({ style }: { style?: Record<string, string | number> }) {
+  // the assistant opened: the companion looked for at once, its wait started over (plan C15)
+  useEffect(() => { lookForCompanion(); }, []);
   const busy = running.value, full = S.assistantFull.value;
   const available = aiRoute.value !== null;
   useStatusWatch();
