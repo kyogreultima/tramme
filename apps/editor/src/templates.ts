@@ -5,7 +5,7 @@
 // clean and consistent; the user can edit every layer afterwards.
 
 import { pointer, safeArea, type ComponentParam, type Layer, type Op, type TrammeDoc } from '@tramme/core';
-import { fit } from './fit.ts';
+import { descent, fit } from './fit.ts';
 import { freshId, slug } from './model.ts';
 import { locale, t } from './i18n/index.ts';
 
@@ -94,9 +94,12 @@ export const TEMPLATES: Record<string, Template> = {
       const head = fit(doc, a.text ?? t('templates.title'), { width: area.w, lines: 2, max: Math.round(u * 0.085), min: Math.round(u * 0.045), weight: 800, font, tracking: -0.01 });
       const size = Math.round(head.size), lh = 1.2, rise = size * 0.4;
       const sub = a.subtitle ? fit(doc, a.subtitle, { width: area.w, lines: 2, max: Math.round(size * 0.42), min: Math.round(u * 0.03), weight: 500, font }) : null;
-      const below = (head.lines.length - 1) * size * lh, subAt = below + size * 1.1, subSize = sub ? Math.round(sub.size) : 0;
+      // the bar just under the descenders of the last line, measured with the title's font (plan C3)
+      const barH = Math.round(u * 0.008), barAt = descent(doc, size, 800, font) + Math.max(2, size * 0.08) + barH / 2;
+      const below = (head.lines.length - 1) * size * lh, subSize = sub ? Math.round(sub.size) : 0;
+      const subAt = Math.max(below + size * 1.1, below + barAt + barH / 2 + subSize * 0.95);
       // the block from the first line's cap to the last line under it, kept inside the safe area (the entrance's rise included)
-      const top = size * 0.8, bottom = sub ? subAt + subSize * (0.2 + (sub.lines.length - 1) * lh) + rise : below + size * 0.42 + rise;
+      const top = size * 0.8, bottom = sub ? subAt + subSize * (0.2 + (sub.lines.length - 1) * lh) + rise : below + barAt + barH / 2 + rise;
       const want = a.place === 'bottom' ? c.height * 0.72 : a.place === 'top' ? c.height * 0.2 : c.height * 0.45;
       const y = Math.min(Math.max(want, area.y + top), area.y + area.h - bottom);
       // centred on the safe area, which a vertical frame shifts left of the platforms' buttons
@@ -105,8 +108,8 @@ export const TEMPLATES: Record<string, Template> = {
       add('title', { type: 'text', name: t('templates.title'), in: a.at, out: end, transform: { position: lift(0), opacity: fade(a.at, end) }, props: { text: head.text, size, weight: 800, align: 'center', color: '#FFFFFF', tracking: -0.01, ...(font ? { font } : {}) } });
       add('bar', {
         type: 'shape.rect', name: t('templates.bar'), in: a.at, out: end,
-        transform: { position: [cx, Math.round(y + below + size * 0.42)], opacity: fade(a.at, end) },
-        props: { size: { $k: [{ t: a.at + 0.15, v: [0, Math.round(u * 0.008)], ease: OUT }, { t: a.at + 0.85, v: [Math.round(u * 0.16), Math.round(u * 0.008)] }] }, radius: Math.round(u * 0.004), fill: accent },
+        transform: { position: [cx, Math.round(y + below + barAt)], opacity: fade(a.at, end) },
+        props: { size: { $k: [{ t: a.at + 0.15, v: [0, barH], ease: OUT }, { t: a.at + 0.85, v: [Math.round(u * 0.16), barH] }] }, radius: Math.round(u * 0.004), fill: accent },
       });
       if (sub) add('subtitle', { type: 'text', name: t('templates.subtitle'), in: a.at + 0.2, out: end, transform: { position: lift(subAt), opacity: fade(a.at + 0.2, end) }, props: { text: sub.text, size: subSize, weight: 500, align: 'center', color: 'rgba(255,255,255,0.82)', ...(font ? { font } : {}) } });
       return { label: t('templates.titleText', { text: a.text ?? '' }), ops: done() };

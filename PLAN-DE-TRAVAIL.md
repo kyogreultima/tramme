@@ -512,9 +512,10 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **À faire** : `measure`, puis `fitText` à 70 % de la largeur, sur deux lignes au plus ; le bandeau suit.
   - **Fait** : Fait dans C1 : nom et rôle mesurés puis ajustés à 70 % de la largeur (et dans la zone de sécurité), deux lignes au plus ; le bandeau suit leur largeur mesurée. Couvert par `fit-dressings.test.ts`.
 
-- [ ] **C3 · Le trait sous un titre de section coupe les jambages (g, j, p, q, y)** `bug` `mesuré` `S`
+- [x] **C3 · Le trait sous un titre de section coupe les jambages (g, j, p, q, y)** `bug` `mesuré` `S`
   - **Où** : `templates.ts:98`, trait posé à `y + size × 0,42`.
   - **À faire** : le poser sous la ligne de base mesurée (`fontBoundingBoxDescent`) et sous la **dernière** ligne quand il y en a plusieurs.
+  - **Fait** : Le trait se pose sous la jambe mesurée de la **dernière** ligne (`descent` dans `apps/editor/src/fit.ts` : `fontBoundingBoxDescent` ou l'encre de « gjpqy » avec la police du titre, estimation sinon), avec un écart ; le sous-titre se décale d'autant. Test : `apps/editor/test/title-bar.test.ts`.
 
 - [ ] **C4 · Diagrammes : étiquettes trop hautes dans leur boîte, flèches presque invisibles sur fond sombre** `bug` `mesuré` `S`
   - **Où** : `plugins/diagram.js:432` environ : le texte est posé au centre de la boîte **sans** `baseline: 'middle'` (l'origine d'un texte est sa ligne de base), et un texte de plusieurs lignes descend d'autant ; `:340` : la couleur vient d'un jeton `ink` que les projets neufs n'ont pas (ils ont `text`), donc du repli `#1c1917`, presque noir sur un fond presque noir.

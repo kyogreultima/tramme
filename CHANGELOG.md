@@ -68,6 +68,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - An export no longer fails when the graphics card is briefly taken back (sleep, driver reset, too many tabs): it waits for the card and redoes the frame, and stops with a clear message only if the card does not come back within 10 seconds.
 - Recipes, templates and the diagram, charts, interface, chat and walkthrough packs fit long text: balanced lines, then a smaller size, then an ellipsis, always inside the safe area (clear of TikTok and Reels buttons in vertical frames).
 - The lower third's band now follows the measured name and role, on two lines at most.
+- The section title's bar no longer cuts through descenders (g, j, p, q, y): it sits under the last line, as deep as the font's descenders go.
 
 ## [0.39.1] - 2026-12-07
 
