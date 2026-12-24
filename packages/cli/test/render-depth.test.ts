@@ -28,8 +28,8 @@ describe.skipIf(!CHROME)('the camera depth of field', () => {
   beforeAll(async () => { page = await (await import('../../../scripts/audit/units.ts')).openAuditPage(); }, 120_000);
   afterAll(async () => { await page?.close(); });
 
-  const shot = async (d: unknown) => {
-    await page.call('open', d, { raster: 'cpu' });
+  const shot = async (d: unknown, opts: Record<string, unknown> = {}) => {
+    await page.call('open', d, { raster: 'cpu', ...opts });
     const r = await page.call('still', 0.5);
     expect(r.errors).toEqual([]);
     return page.pixels(r.url, W, H);
@@ -48,5 +48,9 @@ describe.skipIf(!CHROME)('the camera depth of field', () => {
 
   it('leaves a layer at the focus sharp to the pixel', async () => {
     expect(apart(await shot(scene('group', 0)), await shot(scene('group', 0, false)))).toBe(0);
+  }, 60_000);
+
+  it('blurs the same on the graphics card, where the canvas has no filter', async () => {
+    expect(apart(await shot(scene('group', 1000)), await shot(scene('group', 1000), { canvasFilters: false }))).toBeLessThan(0.5);
   }, 60_000);
 });

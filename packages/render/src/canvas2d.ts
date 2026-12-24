@@ -348,7 +348,7 @@ function drawFlat(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv
   if (depth) {
     const { width: w, height: h } = ctx.canvas, seen = env.pool.get(w, h);
     warpQuad(seen, off.canvas, plan.from, plan.to);
-    glChain(seen, blurSteps(depth), env.t ?? 0, k);
+    blurPicture(seen, depth, env);
     ctx.drawImage(seen.canvas, 0, 0);
     env.pool.release(seen);
   } else warpQuad(ctx, off.canvas, plan.from, plan.to);
@@ -406,6 +406,33 @@ const BLUR_SHADER = `
 vec4 effect(vec2 uv) { return blur1d(uImage, uv, u_dir, u_sigma, uRes); }
 `;
 const BLUR_SCHEMA = { sigma: { type: 'number', default: 0 }, dir: { type: 'vec2', default: [1, 0] } } as const;
+/**
+ * A picture blurred in place by a gaussian of `sigma` canvas pixels, over
+ * `box` grown by its reach when given: by the canvas's filter where it has
+ * one (much faster without a graphics card), else on the graphics card.
+ */
+function blurPicture(pic: CanvasRenderingContext2D, sigma: number, env: DrawEnv, box?: Box | null) {
+  const { width: w, height: h } = pic.canvas, r = Math.ceil(3 * sigma) + 2;
+  const x0 = box ? Math.max(0, Math.floor(box.x - r)) : 0, y0 = box ? Math.max(0, Math.floor(box.y - r)) : 0;
+  const x1 = box ? Math.min(w, Math.ceil(box.x + box.w + r)) : w, y1 = box ? Math.min(h, Math.ceil(box.y + box.h + r)) : h;
+  if (x1 <= x0 || y1 <= y0) return;
+  const part = env.pool.get(x1 - x0, y1 - y0);
+  part.drawImage(pic.canvas, -x0, -y0);
+  if (env.canvasFilters ?? CANVAS_FILTERS) {
+    const out = env.pool.get(x1 - x0, y1 - y0);
+    out.filter = `blur(${sigma}px)`;
+    out.drawImage(part.canvas, 0, 0);
+    out.filter = 'none';
+    env.pool.release(part);
+    pic.save(); pic.setTransform(1, 0, 0, 1, 0, 0); pic.clearRect(x0, y0, x1 - x0, y1 - y0); pic.drawImage(out.canvas, x0, y0); pic.restore();
+    env.pool.release(out);
+    return;
+  }
+  glChain(part, blurSteps(sigma), env.t ?? 0, 1);
+  pic.save(); pic.setTransform(1, 0, 0, 1, 0, 0); pic.clearRect(x0, y0, x1 - x0, y1 - y0); pic.drawImage(part.canvas, x0, y0); pic.restore();
+  env.pool.release(part);
+}
+
 const blurSteps = (sigma: number) => [[1, 0], [0, 1]].map((dir) => ({ code: BLUR_SHADER, schema: BLUR_SCHEMA, props: { sigma, dir } }));
 
 function drawLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv) {
@@ -473,7 +500,7 @@ function drawLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEn
       const props = { pivot: [pivot!.x - x, pivot!.y - y], moveA: A.move, turnA: A.turn, sizeA: A.size, shearA: A.shear, moveB: B.move, turnB: B.turn, sizeB: B.size, shearB: B.shear };
       glChain(off, [{ code: MOTION_SHADER, schema: MOTION_SCHEMA as never, props }], env.t ?? 0, k);
     }
-    if (depth) glChain(off, blurSteps(depth), env.t ?? 0, k);
+    if (depth) blurPicture(off, depth, env, canvasBox(L, env, at));
     const filter = filterOf(fx, env, k);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha *= L.transform.opacity;
