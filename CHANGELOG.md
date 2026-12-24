@@ -14,6 +14,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Audit commands for contributors (`pnpm audit:sheet`, `audit:fuzz`, `audit:rules`, `audit:tools`, `audit:list`): the whole catalogue drawn on a contact sheet, every setting tried at its ends, the editor's tools tried in the real editor.
 - Reference pictures of the whole catalogue, drawn again by the test suite: a default colour, a typeface or a margin changed by accident now fails a test that names the element.
 - Groups have a "Blend as one" option: their layers are put together first, then the group fades or blends as one picture. Groups made by recipes, by detaching a component or by decomposing a composition have it on.
+- Plugin effects can run in several GLSL passes, some at half or quarter size, reading the effect's input as uSource, and include a shared GLSL library (blur, noise, colour spaces, signed distances) by name.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

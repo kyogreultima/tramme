@@ -309,7 +309,17 @@ export interface EffectType<P = any> {
    * composed frame in linear light, before the glow and the grain.
    */
   gl?: {
-    code: string;
+    /** one pass (or give `passes`) */
+    code?: string;
+    /**
+     * Several passes, in order: each reads `uImage` (the previous pass's
+     * result, the effect's input for the first) and `uSource` (the effect's
+     * input), and may run at half or a quarter of the size (`uRes` is its
+     * own size): a large blur, a thresholded glow, a trail. A pass may
+     * include the shared GLSL library by name: `#include <blur>`, `<noise>`,
+     * `<color>`, `<sdf>`.
+     */
+    passes?: { code: string; scale?: 0.5 | 0.25 }[];
     /** on a layer, the 8-bit result smoothed by less than a step of noise, so a pushed gradient does not band (grades) */
     dither?: boolean;
   };

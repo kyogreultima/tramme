@@ -17,7 +17,7 @@
 import { Evaluator, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc } from '@tramme/core';
 import { quadAt } from '../quad.ts';
 import { builtinRegistry, setWebScenePlaceholder } from '@tramme/nodes';
-import { CanvasPool, Compositor, drawComposed, drawFrame, drawLayers, frameLook, subTimes, velocityOf } from '@tramme/render/src/index.ts';
+import { CanvasPool, Compositor, drawComposed, drawFrame, drawLayers, finishPasses, frameLook, subTimes, velocityOf } from '@tramme/render/src/index.ts';
 import { nodeContext, resizeNode } from '@tramme/render/src/gpu.ts';
 import { toLottie, toSvg } from '@tramme/interop';
 import { RecordingPath2D } from './recording-path.ts';
@@ -268,10 +268,7 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
         pool.release(scratch);
       }
       const frame = frame0;
-      const passes = frame.effects.flatMap((e) => {
-        const type = reg.hasEffect(e.type) ? reg.effect(e.type) : null;
-        return type?.stage === 'finish' && type.gl ? [{ code: type.gl.code, schema: type.props, props: e.props }] : [];
-      });
+      const passes = finishPasses(reg, frame.effects);
       // video frames missing: the page decodes them and asks for this frame again
       if (need.size) return { need: [...need.values()].slice(0, 512) };
       compositor.finish(fx, look, seed, { passes, t: frame.t, scale: (scaleX + scaleY) / 2, onError: (e: Error) => { throw e; } });

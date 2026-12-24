@@ -183,7 +183,18 @@ import type { PropSchema } from '@tramme/core';
 import { fragmentOf, program as customProgram, setUniforms } from './gpu.ts';
 
 /** a finishing effect written in GLSL, run on the accumulated frame (linear light, premultiplied) */
-export interface FinishPass { code: string; schema: PropSchema; props: Record<string, unknown> }
+/** a finishing effect's pass: `starts` its first (its input is uSource for its passes) */
+export interface FinishPass { code: string; schema: PropSchema; props: Record<string, unknown>; starts?: boolean }
+
+/** the GLSL finishing effects of a frame, as the compositor's passes (an effect in several passes gives each) */
+export function finishPasses(registry: { hasEffect(type: string): boolean; effect(type: string): import('@tramme/core').EffectType }, effects: { type: string; props: Record<string, unknown> }[]): FinishPass[] {
+  return effects.flatMap((e) => {
+    const type = registry.hasEffect(e.type) ? registry.effect(e.type) : null;
+    if (type?.stage !== 'finish' || !type.gl) return [];
+    const passes = type.gl.passes?.length ? type.gl.passes : type.gl.code ? [{ code: type.gl.code }] : [];
+    return passes.map((p, i) => ({ code: p.code, schema: type.props, props: e.props, starts: i === 0 }));
+  });
+}
 
 type Program = WebGLProgram & { u(name: string): WebGLUniformLocation | null };
 interface Target { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number }
@@ -394,16 +405,19 @@ export class Compositor {
   /** the GLSL finishing effects in turn, each reading the previous result; returns the last picture */
   private runPasses(passes: FinishPass[], t: number, scale: number, onError?: (e: Error) => void): WebGLTexture {
     const gl = this.gl;
-    if (!this.passTargets.length) this.passTargets = [this.fbo(this.w, this.h), this.fbo(this.w, this.h)];
-    let src = this.accum.tex, k = 0;
+    if (!this.passTargets.length) this.passTargets = [this.fbo(this.w, this.h), this.fbo(this.w, this.h), this.fbo(this.w, this.h)];
+    let src = this.accum.tex, source = src;
     for (const pass of passes) {
+      if (pass.starts) source = src;
       let p: WebGLProgram;
       // the compositor's vertex shader gives vUv 0..1 like the effects expect
       try { p = customProgram({ gl, programs: this.custom }, fragmentOf(pass.code, pass.schema), VS); }
       catch (e) { onError?.(e as Error); continue; }
-      const out = this.passTargets[k++ % 2];
-      gl.useProgram(p); this.target(out); this.bindTex(0, src);
+      // a target it does not read: neither the previous pass nor the effect's input
+      const out = this.passTargets.find((t) => t.tex !== src && t.tex !== source)!;
+      gl.useProgram(p); this.target(out); this.bindTex(15, source); this.bindTex(0, src);
       gl.uniform1i(gl.getUniformLocation(p, 'uImage'), 0);
+      gl.uniform1i(gl.getUniformLocation(p, 'uSource'), 15);
       gl.uniform2f(gl.getUniformLocation(p, 'uRes'), this.w, this.h);
       gl.uniform1f(gl.getUniformLocation(p, 'uTime'), t);
       gl.uniform1f(gl.getUniformLocation(p, 'uScale'), scale);

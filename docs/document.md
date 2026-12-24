@@ -358,6 +358,8 @@ export const tools = [{
 
 Effects can be written in GLSL: `gl: { code }` defines `vec4 effect(vec2 uv)`, reading `uImage` (premultiplied), `uRes` (pixels), `uScale` (pixels per composition pixel), `uTime`, and `u_<prop>` for each property (`float` for number, bool and enum (its rank), `vec2`, `vec4` for a colour, `sampler2D` for a `layer` prop). On a layer (`stage: 'layer'`) it runs on the layer drawn alone; as a finishing effect (`stage: 'finish'`), on the composed frame in linear light, before the glow and the grain.
 
+An effect may run in several passes: `gl: { passes: [{ code, scale }] }`. Each pass reads `uImage` (the previous pass's result; the effect's input for the first) and `uSource` (the effect's input), and may run at half or a quarter of the size (`scale: 0.5` or `0.25`; `uRes` is then its own size and `uScale` follows it): a large blur, a thresholded glow, a trail. A pass may include the shared GLSL library by name, on a line of its own: `#include <blur>` (`blur1d(img, uv, dir, sigma, res)`, a gaussian along one direction), `<noise>` (`hash12`, `valueNoise`), `<color>` (`srgbToLinear`, `linearToSrgb`, `linearToOklab`, `oklabToLinear`), `<sdf>` (`sdCircle`, `sdBox`, `sdRoundBox`). Passes work for layer and finishing effects, on the page and in the plugin sandbox.
+
 ```js
 export const effects = [{
   type: 'demo.scanlines', title: 'Scanlines', category: 'Finishing', stage: 'finish',

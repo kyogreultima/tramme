@@ -41,23 +41,78 @@ export function uniformsOf(schema: PropSchema): string {
 }
 
 /**
+ * The GLSL the effects share, included by name (`#include <blur>`): written
+ * once, so a blur, a noise or a colour space is the same in every effect.
+ */
+export const GLSL_LIBRARY: Record<string, string> = {
+  // a gaussian along one direction (pixels of the texture read), from a centre tap out: 2 × 24 + 1 reads over ±3 sigma
+  blur: `
+vec4 blur1d(sampler2D img, vec2 uv, vec2 dir, float sigma, vec2 res) {
+  float s = max(sigma, 0.001);
+  vec4 sum = vec4(0.0); float total = 0.0;
+  for (int i = -24; i <= 24; ++i) {
+    float w = exp(-0.5 * float(i * i) / 64.0);
+    vec2 p = uv + dir * (float(i) * s / 8.0) / res;
+    total += w;
+    if (all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0)))) sum += texture(img, p) * w;
+  }
+  return sum / total;
+}`,
+  noise: `
+float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float valueNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
+}`,
+  color: `
+vec3 srgbToLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 linearToSrgb(vec3 c) { c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+vec3 linearToOklab(vec3 c) {
+  vec3 l = vec3(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b, 0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b, 0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b);
+  l = pow(max(l, 0.0), vec3(1.0 / 3.0));
+  return vec3(0.2104542553 * l.x + 0.7936177850 * l.y - 0.0040720468 * l.z, 1.9779984951 * l.x - 2.4285922050 * l.y + 0.4505937099 * l.z, 0.0259040371 * l.x + 0.7827717662 * l.y - 0.8086757660 * l.z);
+}
+vec3 oklabToLinear(vec3 c) {
+  vec3 l = vec3(c.x + 0.3963377774 * c.y + 0.2158037573 * c.z, c.x - 0.1055613458 * c.y - 0.0638541728 * c.z, c.x - 0.0894841775 * c.y - 1.2914855480 * c.z);
+  l = l * l * l;
+  return vec3(4.0767416621 * l.x - 3.3077115913 * l.y + 0.2309699292 * l.z, -1.2684380046 * l.x + 2.6097574011 * l.y - 0.3413193965 * l.z, -0.0041960863 * l.x - 0.7034186147 * l.y + 1.7076147010 * l.z);
+}`,
+  sdf: `
+float sdCircle(vec2 p, float r) { return length(p) - r; }
+float sdBox(vec2 p, vec2 half) { vec2 d = abs(p) - half; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
+float sdRoundBox(vec2 p, vec2 half, float r) { return sdBox(p, half - r) - r; }`,
+};
+
+/** the code with each `#include <name>` replaced by that part of the library, once; an unknown name fails to compile, said by name */
+export function withIncludes(code: string): string {
+  const seen = new Set<string>();
+  return code.replace(/^[ \t]*#include\s*<([\w-]+)>[ \t]*$/gm, (_, name: string) => {
+    if (!Object.hasOwn(GLSL_LIBRARY, name)) throw new Error(`unknown GLSL include <${name}> (${Object.keys(GLSL_LIBRARY).join(', ')})`);
+    if (seen.has(name)) return '';
+    seen.add(name);
+    return GLSL_LIBRARY[name];
+  });
+}
+
+/**
  * The whole fragment program of an effect. uDither (set on the last pass of a
  * chain written to 8 bits) adds less than one step of noise, so a smooth
- * gradient pushed by a grade does not band.
+ * gradient pushed by a grade does not band. uSource is the effect's input,
+ * for the later passes of an effect in several.
  */
 export const fragmentOf = (code: string, schema: PropSchema) => `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 fragColor;
-uniform sampler2D uImage; uniform vec2 uRes; uniform float uScale; uniform float uTime; uniform float uLayerTime; uniform float uDither;
+uniform sampler2D uImage; uniform sampler2D uSource; uniform vec2 uRes; uniform float uScale; uniform float uTime; uniform float uLayerTime; uniform float uDither;
 ${uniformsOf(schema)}
-${code}
+${withIncludes(code)}
 void main() {
   vec4 c = effect(vUv);
   if (uDither > 0.5 && c.a > 0.0) c.rgb = clamp(c.rgb + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0, 0.0, c.a);
   fragColor = c;
 }`;
 
-interface GL { canvas: OffscreenCanvas | HTMLCanvasElement; gl: WebGL2RenderingContext; programs: Map<string, WebGLProgram | Error>; vao: WebGLVertexArrayObject; textures: WebGLTexture[]; float?: boolean; between?: { w: number; h: number; targets: { fb: WebGLFramebuffer; tex: WebGLTexture }[] } }
+interface GL { canvas: OffscreenCanvas | HTMLCanvasElement; gl: WebGL2RenderingContext; programs: Map<string, WebGLProgram | Error>; vao: WebGLVertexArrayObject; textures: WebGLTexture[]; float?: boolean; targets?: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number }[] }
 let shared: GL | null = null;
 
 /** a canvas for WebGL2, where the platform makes one (null in a bare runtime) */
@@ -324,35 +379,52 @@ export interface GlStep {
   layers?: Record<string, CanvasImageSource | null>;
   /** the effect smooths its 8-bit result with a step of noise (grades) */
   dither?: boolean;
+  /** this pass runs at this fraction of the size (an effect's pass at half or a quarter) */
+  scale?: number;
+  /** the first pass of an effect: its input is uSource for it and the passes after it, until the next effect's first */
+  starts?: boolean;
 }
 
-/** the two targets a chain passes between, half floats where the GPU renders to them */
-function between(g: GL, w: number, h: number) {
-  const { gl } = g;
-  if (g.between && g.between.w === w && g.between.h === h) return g.between.targets;
-  for (const t of g.between?.targets ?? []) { gl.deleteFramebuffer(t.fb); gl.deleteTexture(t.tex); }
-  g.float ??= !!gl.getExtension('EXT_color_buffer_float');
-  const targets = [0, 1].map(() => {
-    const tex = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, g.float ? gl.RGBA16F : gl.RGBA8, w, h);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    const fb = gl.createFramebuffer()!;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    return { fb, tex };
-  });
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  g.between = { w, h, targets };
-  return targets;
+/** an effect's GLSL as steps of a chain: its passes, or its one code */
+export function effectSteps(gl: { code?: string; passes?: { code: string; scale?: number }[]; dither?: boolean }, schema: PropSchema, props: Record<string, unknown>, layers?: Record<string, CanvasImageSource | null>): GlStep[] {
+  const passes = gl.passes?.length ? gl.passes : gl.code ? [{ code: gl.code }] : [];
+  return passes.map((p, i) => ({ code: p.code, schema, props, layers, dither: gl.dither && i === passes.length - 1, scale: p.scale, starts: i === 0 }));
 }
+
+interface PassTarget { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number }
+
+/** a target of this size the chain may write, none of `busy` (what it still reads): half floats where the GPU renders to them, kept from frame to frame */
+function targetOf(g: GL, w: number, h: number, busy: WebGLTexture[]): PassTarget {
+  const { gl } = g;
+  g.targets ??= [];
+  const free = g.targets.find((t) => t.w === w && t.h === h && !busy.includes(t.tex));
+  if (free) return free;
+  // the ones of other sizes are let go first, so a chain at a new size does not pile them up
+  if (g.targets.length >= 6) { const old = g.targets.findIndex((t) => (t.w !== w || t.h !== h) && !busy.includes(t.tex)); if (old >= 0) { const [t] = g.targets.splice(old, 1); gl.deleteFramebuffer(t.fb); gl.deleteTexture(t.tex); } }
+  g.float ??= !!gl.getExtension('EXT_color_buffer_float');
+  const tex = gl.createTexture()!;
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, g.float ? gl.RGBA16F : gl.RGBA8, w, h);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  const fb = gl.createFramebuffer()!;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const t = { fb, tex, w, h };
+  g.targets.push(t);
+  return t;
+}
+
+/** the last pass of a chain run smaller is carried back to the frame's size by this one */
+const PASS_THROUGH = 'vec4 effect(vec2 uv) { return texture(uImage, uv); }';
 
 /**
  * Runs effects' fragments over the pixels of a 2D canvas, in place, one after
  * the other: the canvas is read once as premultiplied sRGB, the passes hand
  * their result to each other in half floats, and the canvas gets the last
- * one's. A step whose program does not compile is left out and reported to
- * `onError` (by its index); the others still run.
+ * one's. A pass may run smaller (GlStep.scale); each effect's passes read its
+ * input as uSource. A step whose program does not compile is left out and
+ * reported to `onError` (by its index); the others still run.
  */
 export function glChain(ctx: CanvasRenderingContext2D, steps: GlStep[], t: number, scale: number, layerIn = 0, lutOf: (name: string, value: unknown) => Lut3D | null = () => null, onError?: (index: number, err: Error) => void) {
   const g = context(), { gl } = g, { width: w, height: h } = ctx.canvas;
@@ -362,28 +434,35 @@ export function glChain(ctx: CanvasRenderingContext2D, steps: GlStep[], t: numbe
     try { runs.push({ step, p: program(g, fragmentOf(step.code, step.schema)) }); } catch (e) { if (!onError) throw e; onError(i, e as Error); }
   });
   if (!runs.length) return;
+  // a chain that ends on a smaller pass is carried back to full size
+  if ((runs[runs.length - 1].step.scale ?? 1) !== 1) runs.push({ step: { code: PASS_THROUGH, schema: {}, props: {} }, p: program(g, fragmentOf(PASS_THROUGH, {})) });
   const made: WebGLTexture[] = [];
-  const targets = runs.length > 1 ? between(g, w, h) : [];
   const dither = runs.some((r) => r.step.dither);
   try {
-    gl.viewport(0, 0, w, h);
     const image = texture(gl, ctx.canvas as TexImageSource);
     made.push(image);
-    let src = image;
+    let src = image, source = image;
     runs.forEach(({ step, p }, i) => {
-      const last = i === runs.length - 1, target = last ? null : targets[i % 2];
+      if (step.starts) source = src;
+      const last = i === runs.length - 1, k = step.scale ?? 1;
+      const pw = last ? w : Math.max(1, Math.round(w * k)), ph = last ? h : Math.max(1, Math.round(h * k));
+      const target = last ? null : targetOf(g, pw, ph, [src, source]);
       gl.bindFramebuffer(gl.FRAMEBUFFER, target?.fb ?? null);
+      gl.viewport(0, 0, pw, ph);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(p);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src);
       gl.uniform1i(gl.getUniformLocation(p, 'uImage'), 0);
-      gl.uniform2f(gl.getUniformLocation(p, 'uRes'), w, h);
+      gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, source);
+      gl.uniform1i(gl.getUniformLocation(p, 'uSource'), 15);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform2f(gl.getUniformLocation(p, 'uRes'), pw, ph);
       gl.uniform1f(gl.getUniformLocation(p, 'uTime'), t);
       gl.uniform1f(gl.getUniformLocation(p, 'uLayerTime'), t - layerIn);
-      gl.uniform1f(gl.getUniformLocation(p, 'uScale'), scale);
+      gl.uniform1f(gl.getUniformLocation(p, 'uScale'), scale * (last ? 1 : k));
       gl.uniform1f(gl.getUniformLocation(p, 'uDither'), last && dither ? 1 : 0);
-      setUniforms(gl, p, step.schema, step.props, 1, (k) => {
-        const pic = step.layers?.[k];
+      setUniforms(gl, p, step.schema, step.props, 1, (key) => {
+        const pic = step.layers?.[key];
         if (!pic) return null;
         const tex = texture(gl, pic as TexImageSource);
         made.push(tex);
@@ -394,6 +473,7 @@ export function glChain(ctx: CanvasRenderingContext2D, steps: GlStep[], t: numbe
       if (target) src = target.tex;
     });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'copy';

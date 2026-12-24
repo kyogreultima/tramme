@@ -11,7 +11,7 @@
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
 import { applyMat, DEFAULT_PERSPECTIVE, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
-import { glChain, maxTextureSize, nodeContext, resizeNode, warpQuad } from './gpu.ts';
+import { effectSteps, glChain, maxTextureSize, nodeContext, resizeNode, warpQuad } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
   normal: 'source-over', multiply: 'multiply', screen: 'screen', overlay: 'overlay',
@@ -400,19 +400,8 @@ vec4 effect(vec2 uv) {
 
 /** a gaussian blur of `sigma` canvas pixels, in two passes (across, then down), on the graphics card: Safari's canvas has no filter */
 const BLUR_SHADER = `
-vec4 effect(vec2 uv) {
-  float s = max(u_sigma, 0.001);
-  vec4 sum = vec4(0.0);
-  float total = 0.0;
-  for (int i = -24; i <= 24; ++i) {
-    float x = float(i) * s / 8.0;
-    float w = exp(-0.5 * float(i * i) / 64.0);
-    vec2 p = uv + u_dir * x / uRes;
-    total += w;
-    if (all(greaterThanEqual(p, vec2(0.0))) && all(lessThanEqual(p, vec2(1.0)))) sum += texture(uImage, p) * w;
-  }
-  return sum / total;
-}
+#include <blur>
+vec4 effect(vec2 uv) { return blur1d(uImage, uv, u_dir, u_sigma, uRes); }
 `;
 const BLUR_SCHEMA = { sigma: { type: 'number', default: 0 }, dir: { type: 'vec2', default: [1, 0] } } as const;
 const blurSteps = (sigma: number) => [[1, 0], [0, 1]].map((dir) => ({ code: BLUR_SHADER, schema: BLUR_SCHEMA, props: { sigma, dir } }));
@@ -669,7 +658,9 @@ function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLaye
     // the layers named by the effects' layer props, drawn alone beside it
     const held: CanvasRenderingContext2D[] = [];
     try {
-      const steps = chain.map(({ e, type }) => {
+      // each effect's passes, and which effect each step is (a step that fails is told by its effect)
+      const owner: number[] = [];
+      const steps = chain.flatMap(({ e, type }, n) => {
         const layers: Record<string, CanvasImageSource | null> = {};
         for (const [name, d] of Object.entries(type!.props)) {
           if (d.type !== 'layer' || typeof e.props[name] !== 'string' || e.props[name] === L.id) continue;
@@ -677,9 +668,11 @@ function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLaye
           if (c) held.push(c);
           layers[name] = c?.canvas ?? null;
         }
-        return { code: type!.gl!.code, schema: type!.props, props: e.props, layers, dither: type!.gl!.dither };
+        const mine = effectSteps(type!.gl!, type!.props, e.props, layers);
+        owner.push(...mine.map(() => n));
+        return mine;
       });
-      glChain(off, steps, env.t ?? 0, k, L.layer.in ?? 0, lutsOf(env, L.id), env.onError ? (i, err) => fail(chain[i].e.type, err) : undefined);
+      glChain(off, steps, env.t ?? 0, k, L.layer.in ?? 0, lutsOf(env, L.id), env.onError ? (i, err) => fail(chain[owner[i]].e.type, err) : undefined);
     } catch (err) {
       fail(chain.map((x) => x.e.type).join(' + '), err);
     } finally {

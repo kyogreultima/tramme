@@ -6,7 +6,7 @@
 import { assertValid, DocSchema, Evaluator, invertMat, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
 import { AssetStore } from './assets.ts';
 import { cameraPlace, CanvasPool, canvasOptions, scenePlate, drawComposed, drawFrame, drawLayers, type DrawEnv, type HostFactory } from './canvas2d.ts';
-import { Compositor, type Finish, type FinishPass, type Look } from './compositor.ts';
+import { Compositor, finishPasses, type Finish, type FinishPass, type Look } from './compositor.ts';
 import { noParts, type FrameParts } from './timing.ts';
 
 export interface RenderOptions {
@@ -605,10 +605,7 @@ export class Renderer {
   private finishFrame(frame: EvaluatedFrame, opts: RenderOptions): EvaluatedFrame {
     const { fx, seed, look } = frameLook(frame, opts.checker);
     // finishing effects of plugins written in GLSL
-    const passes: FinishPass[] = frame.effects.flatMap((e) => {
-      const type = this.registry.hasEffect(e.type) ? this.registry.effect(e.type) : null;
-      return type?.stage === 'finish' && type.gl ? [{ code: type.gl.code, schema: type.props, props: e.props }] : [];
-    });
+    const passes: FinishPass[] = finishPasses(this.registry, frame.effects);
     const onError = this.isolate ? (e: Error) => { this.errors.set('$comp.effects', e.message); } : (e: Error) => { throw e; };
     this.compositor.finish(fx, look, seed, { hud: opts.hud ?? this.stamp?.(frame.t) ?? null, toFbo: opts.toFbo, passes, t: frame.t, scale: (this.sx + this.sy) / 2, onError });
     this.lastSeed = seed;
