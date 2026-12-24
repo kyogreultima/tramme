@@ -30,21 +30,25 @@ const halftone = {
       vec4 effect(vec2 uv) {
         vec4 c = texture(uImage, uv);
         vec3 d = c.rgb / max(c.a, 1e-4); // linear
-        float lum = sqrt(dot(d, vec3(0.2126, 0.7152, 0.0722))); // perceived
         float a = radians(u_angle);
         float cell = u_cell * uScale;
-        // the frame in pixels, turned into the screen's grid
-        vec2 px = uv * uRes;
-        vec2 rot = vec2(px.x * cos(a) + px.y * sin(a), -px.x * sin(a) + px.y * cos(a));
-        vec2 nearest = (floor(rot / cell) + 0.5) * cell;
-        vec2 centre = vec2(nearest.x * cos(a) - nearest.y * sin(a), nearest.x * sin(a) + nearest.y * cos(a));
-        float dist = length(px - centre) / (cell * 0.5);
+        // the frame in pixels, turned into the screen's grid; the dots' ink over the whole pixel
+        // (4 × 4 points in it), so a smaller render carries the same ink, not harder dots
         // the ink coverage asks a dot of this radius: the AM screen
-        float want = 1.0 - lum;
-        float r = sqrt(want * 1.6);
+        float lum = sqrt(dot(d, vec3(0.2126, 0.7152, 0.0722))); // perceived
+        float r = sqrt((1.0 - lum) * 1.6) * 1.414;
+        float cover = 0.0;
+        for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) {
+          vec2 px = uv * uRes + (vec2(float(i), float(j)) + 0.5) / 4.0 - 0.5;
+          vec2 rot = vec2(px.x * cos(a) + px.y * sin(a), -px.x * sin(a) + px.y * cos(a));
+          vec2 nearest = (floor(rot / cell) + 0.5) * cell;
+          vec2 centre = vec2(nearest.x * cos(a) - nearest.y * sin(a), nearest.x * sin(a) + nearest.y * cos(a));
+          // each point a quarter pixel wide: its share of the dot's edge, not all or nothing
+          cover += clamp((r * cell * 0.5 - length(px - centre)) * 4.0 + 0.5, 0.0, 1.0);
+        }
         vec3 ink = u_ink.rgb / max(u_ink.a, 1e-4); ink *= ink;
         vec3 paper = vec3(0.96) * vec3(0.96);
-        vec3 printed = mix(paper, ink, step(dist, r * 1.414));
+        vec3 printed = mix(paper, ink, cover / 16.0);
         vec3 outc = mix(d, printed, clamp(u_strength, 0.0, 1.0));
         return vec4(outc * c.a, c.a);
       }
@@ -140,7 +144,7 @@ const duotone = {
   },
 };
 
-export const meta = { id: 'tramme/print', name: 'print', version: '1.0.0', description: 'Print looks: halftone, riso inks, grain and duotone — as GLSL passes and stacked presets', api: 1 };
+export const meta = { id: 'tramme/print', name: 'print', version: '1.0.1', description: 'Print looks: halftone, riso inks, grain and duotone — as GLSL passes and stacked presets', api: 1 };
 export const effects = [halftone, riso, grain, duotone];
 export const presets = [
   { name: 'risograph', title: 'Risograph', category: 'Print', description: 'two inks a little off register, over paper grain', effects: [{ type: 'print.riso', props: { inkA: '@accent', inkB: '#F25022', misregister: 3, grain: 0.35 } }] },

@@ -58,6 +58,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Blur, drop shadow and glow now render in browsers whose canvas has no filters (such as Safari), on the graphics card, with the same look.
 - A mask with both expansion and feather now has a smooth edge, without a bright ridge or shelf.
 - A layer that fails no longer breaks the whole frame: the preview shows the rest and marks that layer, and an export stops with a message naming the layer, the time and the cause, with an option to export without that layer.
+- Halftone dots and bloom now look the same in the reduced preview as in the full-size export; halftone dots no longer shimmer or form a moiré at small sizes.
 
 ## [0.39.1] - 2026-12-07
 

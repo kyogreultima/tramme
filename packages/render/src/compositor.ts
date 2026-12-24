@@ -422,7 +422,12 @@ export class Compositor {
   finish(fx: Finish, look: Look, seed: number, { hud = null as TexImageSource | null, toFbo = false, passes = [] as FinishPass[], t = 0, scale = 1, onError = undefined as ((e: Error) => void) | undefined } = {}) {
     const gl = this.gl, bl = this.bloom;
     const scene = passes.length ? this.runPasses(passes, t, scale, onError) : this.accum.tex;
+    let bloomGain = 1;
     if (fx.bloom > 0) {
+      // the same reach in composition pixels at any render size: a smaller picture starts its halvings
+      // nearer the coarsest, so it keeps that many fewer levels (plan B20)
+      const fewer = Math.max(0, Math.min(bl.length - 1, Math.round(Math.log2(1 / Math.max(scale, 1e-3)))));
+      const levels = bl.length - fewer;
       let p = this.p.prefilter;
       gl.useProgram(p); this.target(bl[0]); this.bindTex(0, scene);
       gl.uniform1i(p.u('uTex'), 0);
@@ -430,19 +435,24 @@ export class Compositor {
       gl.uniform1f(p.u('uThresh'), fx.bloomThreshold); gl.uniform1f(p.u('uKnee'), 0.25);
       this.draw();
       p = this.p.down; gl.useProgram(p); gl.uniform1i(p.u('uTex'), 0);
-      for (let i = 1; i < bl.length; i++) {
+      for (let i = 1; i < levels; i++) {
         this.target(bl[i]); this.bindTex(0, bl[i - 1].tex);
         gl.uniform2f(p.u('uTexel'), 1 / bl[i - 1].w, 1 / bl[i - 1].h);
         this.draw();
       }
       p = this.p.up; gl.useProgram(p); gl.uniform1i(p.u('uTex'), 0);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-      for (let i = bl.length - 1; i > 0; i--) {
+      for (let i = levels - 1; i > 0; i--) {
         this.target(bl[i - 1]); this.bindTex(0, bl[i].tex);
         gl.uniform2f(p.u('uTexel'), 0.5 / bl[i].w, 0.5 / bl[i].h);
+        // the levels finer than this picture can hold give light like its finest one: that one counts for
+        // them too (it is weighted up in the final pass, the coarser ones added at their share)
+        if (i === 1 && fewer) { gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE); gl.blendColor(0, 0, 0, 1 / (1 + fewer)); }
         this.draw();
       }
+      gl.blendFunc(gl.ONE, gl.ONE);
       gl.disable(gl.BLEND);
+      bloomGain = 1 + fewer;
     }
     if (hud) this.upload(this.hudTex, hud, false);
     const p = this.p.final; gl.useProgram(p); this.target(toFbo ? this.finalFbo : null);
@@ -451,7 +461,7 @@ export class Compositor {
     gl.uniform2f(p.u('uRes'), this.w, this.h);
     gl.uniform3fv(p.u('uBg'), look.bg || [0, 0, 0]);
     gl.uniform1f(p.u('uBgOn'), look.bg ? 1 : 0);
-    gl.uniform1f(p.u('uBloomStr'), fx.bloom);
+    gl.uniform1f(p.u('uBloomStr'), fx.bloom * bloomGain);
     gl.uniform1f(p.u('uVignette'), look.bg ? fx.vignette : 0);
     gl.uniform1f(p.u('uGrain'), fx.grain);
     gl.uniform1f(p.u('uSeed'), seed);
