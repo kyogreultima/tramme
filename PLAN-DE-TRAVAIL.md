@@ -522,7 +522,7 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - **À faire** : centrer le bloc de lignes (hauteur mesurée), chercher `ink` puis `text` puis une couleur contrastée avec le fond (fonction de A3) ; même recherche pour `plate`. Test sur fond clair et sombre, étiquettes de 1, 2 et 3 lignes.
   - **Fait** : Les étiquettes posent leur bloc de lignes au centre de la boîte (des capitales de la première ligne à la ligne de base de la dernière). Couleurs : `readableColor` dans `packages/core/src/readable.ts` (avec `colourOf` et `backdropOf`, sortis de `model.ts` ; `layerColors` de A3 s'en sert) cherche `ink` puis `text` puis une couleur à 4,5:1 du fond, et `plate` à 4,5:1 de l'encre ; offerte aux outils par `ctx.readableColor`. Le contrôle de lisibilité du pack retrouve la boîte d'une étiquette par son nom. Pack diagram 1.0.2. Test : `apps/editor/test/diagram-labels.test.ts` (fond clair, sombre, jeton `ink` sombre ; 1, 2 et 3 lignes).
 
-- [ ] **C5 · Sous-titres : un mot plus long que le cadre sort des deux côtés** `bug` `mesuré` `M`
+- [x] **C5 · Sous-titres : un mot plus long que le cadre sort des deux côtés** `bug` `mesuré` `M`
   - **Où** : `packages/nodes/src/captions.ts`. En majuscules ou en grande taille, « anticonstitutionnellement » est coupé à gauche et à droite.
   - **À faire** : réduire la taille du **groupe entier** pour que le mot tienne (jamais mot par mot). Et aussi :
     - la boîte (`bounds`) compte deux lignes en dur : la calculer d'après les groupes de la transcription ;
@@ -531,6 +531,7 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
     - lignes équilibrées (« 3 mots / 3 mots » plutôt que « 5 / 1 ») ;
     - l'ordre des mots en arabe et en hébreu.
   - **Fini quand** : `transcriptions` de test en français, allemand (mots composés), arabe et japonais, en 9:16, tailles 60 à 140 : rien ne sort de `width`.
+  - **Fait** : `layoutCaption` dans `packages/nodes/src/captions.ts` : le groupe entier rétrécit pour que son mot le plus large tienne (surlignage, contour et fond compris), puis lignes équilibrées ; ponctuation double française et signes fermants collés au mot d'avant ; langues de droite à gauche posées depuis la droite ; japonais, chinois, thaï : pas d'espace et coupure entre caractères. Majuscules dans la langue de la transcription. `bounds` d'après le groupe qui a le plus de lignes. Tests : `packages/nodes/test/captions.test.ts` et `packages/cli/test/render-captions-fit.test.ts` (fr, de, ar, ja en 9:16, tailles 60, 100, 140, mesuré dans Chrome ; échoue sur l'ancien code).
 
 - [ ] **C6 · Des calques ajoutés qui n'affichent rien** `bug` `mesuré` `M`
   - **Constat** : légende, étiquette d'événement, reçu, sous-titres, formule, carte, papier et décalage temporel restent vides tant qu'on ne leur a pas donné de données ; l'utilisateur croit que ça ne marche pas.

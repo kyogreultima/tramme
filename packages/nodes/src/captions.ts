@@ -6,8 +6,9 @@
 // layer, the words keep that layer's file time instead: its start, its loop
 // and its speed curve.
 
-import { captionGroups, isTranscript, mediaTime, type CaptionGroup, type NodeType, type Paint, type Transcript, type Vec2 } from '@tramme/core';
+import { captionGroups, estimateLineWidth, isTranscript, mediaTime, type CaptionGroup, type Host, type NodeType, type Paint, type Transcript, type Vec2 } from '@tramme/core';
 import { canvasPaint, roundRect } from './paint.ts';
+import { measureCtx } from './text.ts';
 
 interface CaptionProps {
   transcript: string | null;
@@ -42,6 +43,84 @@ function groupsOf(t: Transcript, maxWords: number, maxChars: number): CaptionGro
   return g;
 }
 
+/** languages written right to left: their words go from the right */
+const RTL = /^(ar|he|fa|ur|yi|ps|sd|ug|dv)\b/i;
+/** languages written without spaces between words: a word may break between any two characters */
+const UNSPACED = /^(ja|zh|th|lo|km|my)\b/i;
+/** French double punctuation and closing signs, which never start a line (« mot ! », « 50 % ») */
+const GLUED = /^[!?:;»%\u00BB\u203A)\]}…]+$/;
+
+/** a word of a caption placed on its line: its index in the group, its text, its width, and its left edge (the line centred on 0) */
+export interface PlacedWord { i: number; w: string; width: number; x: number }
+/** a group laid out: its lines, and the scale that fits the longest word in the width (1 when it fits) */
+export interface CaptionLayout { lines: PlacedWord[][]; scale: number }
+
+/**
+ * A group of caption words laid out in `width` (plan C5). The whole group shrinks, never word by word,
+ * until its widest word (with `pad`, what the highlight, outline and background add to a line) fits;
+ * then the words wrap at the width, and the lines are balanced (« 3 / 3 » rather than « 5 / 1 »).
+ * French double punctuation stays with the word before it; in a right-to-left language the words go
+ * from the right; in a language written without spaces, words join with none and a word wider than
+ * the line breaks between characters. `measure` is at the caption's size.
+ */
+export function layoutCaption(words: string[], measure: (s: string) => number, o: { width: number; pad: number; padPerWidth?: number; language?: string }): CaptionLayout {
+  const rtl = RTL.test(o.language ?? '') || words.some((w) => /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(w));
+  const unspaced = UNSPACED.test(o.language ?? '');
+  const space = unspaced ? 0 : measure(' ');
+  // units that never break inside: a word with the punctuation glued after it
+  type Piece = { i: number; w: string; width: number };
+  const units: Piece[][] = [];
+  words.forEach((w, i) => {
+    const piece = { i, w, width: measure(w) };
+    if (units.length && GLUED.test(w)) units[units.length - 1].push(piece); else units.push([piece]);
+  });
+  const unitW = (u: Piece[]) => u.reduce((n, x) => n + x.width, 0) + space * (u.length - 1);
+  const k = o.padPerWidth ?? 0;
+  let widest = Math.max(1, ...units.map(unitW));
+  let scale = 1;
+  if (unspaced) {
+    // a long word breaks between characters instead of shrinking the group
+    const room = (o.width - o.pad) / (1 + k);
+    const split: Piece[][] = [];
+    for (const u of units) {
+      if (unitW(u) <= room) { split.push(u); continue; }
+      for (const piece of u) for (const ch of [...piece.w]) split.push([{ i: piece.i, w: ch, width: measure(ch) }]);
+    }
+    units.splice(0, units.length, ...split);
+    widest = Math.max(1, ...units.map(unitW));
+  }
+  scale = Math.min(1, o.width / (widest * (1 + k) + o.pad));
+  const room = o.width / scale - o.pad - widest * k;
+  const wrap = (target: number) => {
+    const lines: Piece[][][] = [[]];
+    let w = 0;
+    for (const u of units) {
+      const uw = unitW(u), line = lines[lines.length - 1];
+      if (line.length && w + space + uw > target + 1e-6) { lines.push([u]); w = uw; }
+      else { line.push(u); w += (line.length > 1 ? space : 0) + uw; }
+    }
+    return lines;
+  };
+  // the fewest lines at the full width, then the narrowest width that keeps that many
+  const n = wrap(room).length;
+  let lo = widest, hi = Math.max(widest, room);
+  for (let step = 0; step < 24 && hi - lo > 0.5; step++) { const mid = (lo + hi) / 2; if (wrap(mid).length <= n) hi = mid; else lo = mid; }
+  const lines = wrap(hi).map((line) => {
+    const pieces = line.flat();
+    // the characters of a broken word follow each other with no space; words (a glued sign too) are spaced
+    const gaps = pieces.map((piece, j) => (j === 0 || pieces[j - 1].i === piece.i ? 0 : space));
+    const width = pieces.reduce((acc, x, j) => acc + x.width + gaps[j], 0);
+    let x = rtl ? width / 2 : -width / 2;
+    return pieces.map((piece, j) => {
+      const gap = gaps[j];
+      const at = rtl ? x - gap - piece.width : x + gap;
+      x = rtl ? at : at + piece.width;
+      return { i: piece.i, w: piece.w, width: piece.width, x: at };
+    });
+  });
+  return { lines, scale };
+}
+
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const easeOut = (x: number) => 1 - Math.pow(1 - x, 3);
 const back = (x: number) => { const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
@@ -52,6 +131,43 @@ function transcriptTime(p: CaptionProps, host: Parameters<NonNullable<NodeType<C
   if (L) return mediaTime(L.props as never, host.t, L.in);
   return p.start + (host.t - (host.layerIn ?? 0));
 }
+
+/** the font a caption sets its words in */
+const fontOf = (p: CaptionProps, host: Host) => {
+  const family = p.font ? host.asset<string>(p.font) : null;
+  return `${Math.round(p.weight)} ${p.size}px ${family ? `"${family}", ` : ''}Inter, "Segoe UI", system-ui, sans-serif`;
+};
+
+/** what the highlight, the outline and the background add to the width of a line, at the caption's size */
+const padOf = (p: CaptionProps) => ({
+  pad: (p.highlight === 'box' ? p.size * 0.28 : 0) + (p.stroke && p.strokeWidth > 0 ? p.strokeWidth * 2 : 0) + (p.box ? p.boxPadding[0] * 2 : 0),
+  padPerWidth: p.highlight === 'scale' ? 0.12 : 0,
+});
+
+const layoutCache = new WeakMap<CaptionGroup, Map<string, CaptionLayout>>();
+/** a group laid out with the caption's type, measured on a canvas (estimated where there is none), kept while nothing changes */
+function groupLayout(g: CaptionGroup, p: CaptionProps, host: Host, language: string | undefined, ctx?: CanvasRenderingContext2D): CaptionLayout {
+  const font = fontOf(p, host), { pad, padPerWidth } = padOf(p);
+  const key = `${font}|${p.width}|${pad}|${padPerWidth}|${p.uppercase}|${language}`;
+  let byKey = layoutCache.get(g);
+  if (!byKey) { byKey = new Map(); layoutCache.set(g, byKey); }
+  const hit = byKey.get(key);
+  if (hit) return hit;
+  let measure: (s: string) => number;
+  try {
+    const m = ctx ?? measureCtx();
+    m.font = font;
+    measure = (s) => m.measureText(s).width;
+  } catch { measure = (s) => estimateLineWidth(s, p.size, p.weight); }
+  // capitals in the transcript's own language (the Turkish dotted i)
+  const text = (w: string) => (p.uppercase ? w.toLocaleUpperCase(language || undefined) : w);
+  const out = layoutCaption(g.words.map((w) => text(w.w)), measure, { width: p.width, pad, padPerWidth, language });
+  byKey.set(key, out);
+  return out;
+}
+
+/** how far above and below the middle a group's lines reach, scaled with the group */
+const halfHeight = (p: CaptionProps, L: CaptionLayout) => L.scale * (p.size * p.lineHeight * (L.lines.length - 1) / 2 + p.size * 0.9 + (p.box ? p.boxPadding[1] : 0) + (p.stroke ? p.strokeWidth : 0));
 
 export const captions: NodeType<CaptionProps> = {
   type: 'captions', title: 'Captions', category: 'Text',
@@ -78,7 +194,16 @@ export const captions: NodeType<CaptionProps> = {
     stroke: { type: 'color', default: null, nullable: true, label: 'Stroke', group: 'Appearance' },
     strokeWidth: { type: 'number', default: 0, min: 0, unit: 'px', label: 'Stroke width', group: 'Appearance' },
   },
-  bounds: (p) => ({ x: -p.width / 2, y: -p.size * 1.2, w: p.width, h: p.size * p.lineHeight * 2 + p.size * 0.4 }),
+  // as tall as the group with the most lines (plan C5), two lines before the transcript is there
+  bounds(p, host) {
+    const t = p.transcript ? host.asset<unknown>(p.transcript) : null;
+    let half = p.size * p.lineHeight + p.size * 0.2;
+    if (isTranscript(t)) {
+      const groups = groupsOf(t, Math.round(p.maxWords), Math.round(p.maxChars));
+      if (groups.length) half = Math.max(...groups.map((g) => halfHeight(p, groupLayout(g, p, host, t.language))));
+    }
+    return { x: -p.width / 2, y: -half, w: p.width, h: half * 2 };
+  },
   render: {
     canvas2d(ctx, p, host) {
       if (!p.transcript) return;
@@ -89,20 +214,11 @@ export const captions: NodeType<CaptionProps> = {
       const g = groups.find((x) => T >= x.s - 0.05 && T < x.e);
       if (!g) return;
 
-      const family = p.font ? host.asset<string>(p.font) : null;
-      ctx.font = `${Math.round(p.weight)} ${p.size}px ${family ? `"${family}", ` : ''}Inter, "Segoe UI", system-ui, sans-serif`;
+      // the group laid out in the width: shrunk as a whole for its widest word, balanced lines (plan C5)
+      const layout = groupLayout(g, p, host, t.language, ctx);
+      ctx.font = fontOf(p, host);
       ctx.textBaseline = 'alphabetic';
-      const text = (w: string) => (p.uppercase ? w.toLocaleUpperCase('fr') : w);
-      const space = ctx.measureText(' ').width;
-      // lines: words wrapped to the width
-      const lines: { i: number; w: string; width: number }[][] = [[]];
-      let lineW = 0;
-      g.words.forEach((word, i) => {
-        const w = text(word.w), width = ctx.measureText(w).width;
-        if (lines[lines.length - 1].length && lineW + space + width > p.width) { lines.push([]); lineW = 0; }
-        lines[lines.length - 1].push({ i, w, width });
-        lineW += (lineW ? space : 0) + width;
-      });
+      const lines = layout.lines;
       const lh = p.size * p.lineHeight, total = lh * (lines.length - 1);
 
       // entrance of the group, short fade at its end
@@ -120,18 +236,18 @@ export const captions: NodeType<CaptionProps> = {
       ctx.save();
       ctx.globalAlpha *= alpha;
       ctx.translate(0, dy);
-      ctx.scale(scale, scale);
+      ctx.scale(scale * layout.scale, scale * layout.scale);
       lines.forEach((line, li) => {
-        const width = line.reduce((n, x) => n + x.width, 0) + space * (line.length - 1);
+        const left = Math.min(...line.map((x) => x.x)), width = Math.max(...line.map((x) => x.x + x.width)) - left;
         const y = li * lh - total / 2 + p.size * 0.35;
         if (p.box) {
           const [px, py] = p.boxPadding;
           ctx.fillStyle = canvasPaint(ctx, p.box) as string;
-          roundRect(ctx, -width / 2 - px, y - p.size * 0.82 - py, width + 2 * px, p.size + 2 * py, p.boxRadius);
+          roundRect(ctx, left - px, y - p.size * 0.82 - py, width + 2 * px, p.size + 2 * py, p.boxRadius);
           ctx.fill();
         }
-        let x = -width / 2;
         for (const word of line) {
+          const x = word.x;
           const on = word.i === active && p.highlight !== 'none';
           ctx.save();
           if (on && p.highlight === 'scale') {
@@ -155,7 +271,6 @@ export const captions: NodeType<CaptionProps> = {
           ctx.fillStyle = !on ? p.color : p.highlight === 'color' ? p.activeColor : p.highlight === 'box' ? '#0B0F12' : p.color;
           ctx.fillText(word.w, x, y);
           ctx.restore();
-          x += word.width + space;
         }
       });
       ctx.restore();

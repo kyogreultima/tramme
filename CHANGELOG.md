@@ -71,6 +71,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The lower third's band now follows the measured name and role, on two lines at most.
 - The section title's bar no longer cuts through descenders (g, j, p, q, y): it sits under the last line, as deep as the font's descenders go.
 - Diagram labels are centred in their boxes, and diagram lines, boxes and labels stay readable on a dark background.
+- Captions never go past their width: a word too long shrinks the whole group, lines are balanced, French « ! ? : ; » never start a line, Arabic and Hebrew read right to left, Japanese and Chinese break between characters, and uppercase follows the transcript's language.
 
 ## [0.39.1] - 2026-12-07
 
