@@ -1338,7 +1338,7 @@
     "resume": "Reprendre après une coupure réseau",
     "resumeHint": "Une tâche coupée par le réseau ou un serveur surchargé repart seule, en attendant un peu plus à chaque fois (de 2 s à 1 min, 6 essais). Jamais après un quota épuisé ou une clé refusée.",
     "scenesApart": "Scènes construites à part",
-    "scenesApartHint": "Un film de trois scènes ou plus est construit scène par scène, chacune dans un contexte neuf qui ne garde que le plan et le document, puis assemblé. Le coût d’une scène reste stable dans un long film.",
+    "scenesApartHint": "Un film long (plus de 30 s ou plus de 6 scènes) est construit scène par scène, chacune dans un contexte neuf qui ne garde que le plan et le document, puis assemblé. Les films courts restent dans un seul contexte pour une meilleure continuité.",
     "scenesApartAuto": "Automatique",
     "scenesApartOff": "Jamais",
     "criticRounds": "Tours du critique",
@@ -1758,6 +1758,19 @@
   },
   "brief": {
     "written": "Brief du projet écrit (assets/brief.json)."
+  },
+  "moodboard": {
+    "title": "Moodboard & directions visuelles",
+    "pickText": "Choisissez la direction créative à valider avant de construire, ou ajoutez une note pour explorer un autre univers.",
+    "typeLabel": "Typo",
+    "materialsLabel": "Matières",
+    "motionLabel": "Mouvement",
+    "notesPlaceholder": "Notes optionnelles (palette, ambiance, rythme, mélange de directions…)",
+    "exploreOther": "Explorer d’autres directions",
+    "validate": "Valider cette direction",
+    "validated": "Moodboard validé : {name}",
+    "declined": "Retours enregistrés : exploration d’autres directions.",
+    "extracted": "ADN visuel extrait de {count} référence(s)"
   },
   "reading": {
     "label": "Lecture de {name}",
@@ -2312,6 +2325,9 @@
     "center": "centre",
     "Check the composition": "Vérifier la composition",
     "checks the key moments and fixes what is wrong": "contrôle les moments clés et corrige ce qui ne va pas",
+    "Angle": "Angle",
+    "directional optical motion blur across the whole frame: animate on fast cuts, whip pans and camera punches": "flou de mouvement directionnel sur toute l'image : à animer sur les coupes rapides, filés et coups de caméra",
+    "Whip blur": "Flou de filé",
     "Chromatic aberration": "Aberration chromatique",
     "circle": "cercle",
     "Color": "Couleur",

@@ -66,6 +66,13 @@ export function packLines(packs: PackEntry[]): string[] {
   return packs.flatMap((p) => (p.entries ?? []).map((e) => `${e.name} (${p.name}): ${e.line}`));
 }
 
+/** UI/walkthrough widget packs kept out of the assistant's default prompt so it designs custom interfaces instead of generic templates; still reachable when explicitly searched via list_nodes */
+export const PRESCRIPTIVE_PACKS = new Set(['interface.js', 'walkthrough.js']);
+
+export function assistantPackLines(packs: PackEntry[]): string[] {
+  return packLines(packs.filter((p) => !PRESCRIPTIVE_PACKS.has(p.file)));
+}
+
 /** a pack file's stem: its data folder beside the module, and its meta id (tramme/<stem>) */
 export const packStem = (file: string) => file.replace(/\.(js|mjs)$/i, '');
 export const packIdOf = (file: string) => `tramme/${packStem(file)}`;

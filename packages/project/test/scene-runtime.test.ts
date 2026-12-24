@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sceneController, type SeekableScene } from '../src/scene-runtime.ts';
+import { beatGrid, clamp, cubicBezier, ease, fitCanvas, invLerp, lerp, remap, sceneController, seededRandom, smoothstep, spring, type SeekableScene } from '../src/scene-runtime.ts';
 
 describe('absolute-time scene adapters', () => {
   it('seeks CSS/WAAPI, SVG, GSAP, Lottie and Three forward and backward', () => {
@@ -111,5 +111,49 @@ describe('scene video', () => {
 
   it('needs the rate and the count with its pictures', () => {
     expect(() => sceneController(1).video(element({ frames: '/__media/0/' }))).toThrow('data-fps and data-frame-count');
+  });
+});
+
+describe('Studio Kit deterministic helpers', () => {
+  it('interpolates, remaps and smoothsteps cleanly', () => {
+    expect(clamp(12, 0, 10)).toBe(10);
+    expect(lerp(10, 20, 0.25)).toBe(12.5);
+    expect(invLerp(10, 20, 15)).toBe(0.5);
+    expect(remap(15, 10, 20, 0, 100)).toBe(50);
+    expect(remap(30, 10, 20, 0, 100)).toBe(100);
+    expect(smoothstep(0, 1, 0)).toBe(0);
+    expect(smoothstep(0, 1, 0.5)).toBe(0.5);
+    expect(smoothstep(0, 1, 1)).toBe(1);
+  });
+
+  it('solves cubic-bezier curves and named eases accurately', () => {
+    const lin = cubicBezier(0, 0, 1, 1);
+    expect(lin(0.35)).toBeCloseTo(0.35, 3);
+    expect(ease.out(0)).toBe(0);
+    expect(ease.out(1)).toBe(1);
+    expect(ease.out(0.25)).toBeGreaterThan(0.5);
+    expect(ease.overshoot(0.7)).toBeGreaterThan(1);
+  });
+
+  it('computes analytic damped springs and musical beat grids', () => {
+    expect(spring(-0.1)).toBe(0);
+    expect(spring(0)).toBe(0);
+    expect(spring(0.18, { freq: 2.5, damping: 0.45 })).toBeGreaterThan(1);
+    expect(spring(3, { freq: 2.5, damping: 0.55 })).toBeCloseTo(1, 3);
+    expect(spring(2, { freq: 2, damping: 1 })).toBeCloseTo(1, 3);
+    expect(spring(2, { freq: 2, damping: 1.5 })).toBeCloseTo(1, 3);
+    const g = beatGrid(1.0, 120, 4);
+    expect(g.beat).toBeCloseTo(2, 6);
+    expect(g.beatIndex).toBe(2);
+    expect(g.barPhase).toBeCloseTo(0.5, 6);
+    expect(g.pulse).toBeCloseTo(1, 6);
+  });
+
+  it('provides deterministic seeded random and canvas sizing', () => {
+    const a = seededRandom(42), b = seededRandom(42);
+    expect([a(), a(), a()]).toEqual([b(), b(), b()]);
+    const c = { width: 100, height: 100 };
+    fitCanvas(c, 1920, 1080);
+    expect(c).toEqual({ width: 1920, height: 1080 });
   });
 });

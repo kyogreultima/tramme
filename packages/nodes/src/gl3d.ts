@@ -81,6 +81,32 @@ export function uploadMesh(gl: WebGL2RenderingContext, mesh: { positions: Float3
 // ── the environment ──────────────────────────────────────────
 
 const envs = new WeakMap<WebGL2RenderingContext, WeakMap<object, { tex: WebGLTexture; lod: number }>>();
+export const MAX_ENV_W = 2048;
+export const MAX_ENV_H = 1024;
+
+/** clamp oversized equirectangular HDRIs (e.g. 16K) so mipmapped uploads never blow GPU VRAM */
+export function envFitSize(w: number, h: number, maxTex = MAX_ENV_W): { width: number; height: number; scaled: boolean } {
+  const capW = Math.min(MAX_ENV_W, Math.max(1, maxTex));
+  const capH = Math.min(MAX_ENV_H, Math.max(1, maxTex));
+  if (w <= 0 || h <= 0) return { width: 1, height: 1, scaled: false };
+  if (w <= capW && h <= capH) return { width: w, height: h, scaled: false };
+  const s = Math.min(capW / w, capH / h);
+  return { width: Math.max(1, Math.round(w * s)), height: Math.max(1, Math.round(h * s)), scaled: true };
+}
+
+function downscaleEnv(src: TexImageSource, w: number, h: number): TexImageSource {
+  const c = typeof OffscreenCanvas !== 'undefined'
+    ? new OffscreenCanvas(w, h)
+    : typeof document !== 'undefined'
+      ? Object.assign(document.createElement('canvas'), { width: w, height: h })
+      : null;
+  const ctx = c?.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null | undefined;
+  if (!c || !ctx) return src;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src as CanvasImageSource, 0, 0, w, h);
+  return c;
+}
 
 /** an equirectangular picture as a mipmapped texture that wraps around, made once per picture and context (the node's `texture` has no mips) */
 export function envTexture(gl: WebGL2RenderingContext, src: TexImageSource & object): { tex: WebGLTexture; lod: number } {
@@ -88,17 +114,23 @@ export function envTexture(gl: WebGL2RenderingContext, src: TexImageSource & obj
   if (!per) envs.set(gl, per = new WeakMap());
   let hit = per.get(src);
   if (!hit) {
-    const tex = gl.createTexture()!;
+    if (gl.isContextLost()) throw new Error('WebGL2 context lost');
+    const tex = gl.createTexture();
+    if (!tex) throw new Error('WebGL2 failed to allocate environment texture');
+    const rawW = (src as { naturalWidth?: number; width?: number }).naturalWidth || (src as { width?: number }).width || 1;
+    const rawH = (src as { naturalHeight?: number; height?: number }).naturalHeight || (src as { height?: number }).height || 1;
+    const maxTex = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || MAX_ENV_W;
+    const fit = envFitSize(rawW, rawH, maxTex);
+    const uploadSrc = fit.scaled ? downscaleEnv(src, fit.width, fit.height) : src;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uploadSrc);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    const w = (src as { width?: number }).width || 1, h = (src as { height?: number }).height || 1;
-    hit = { tex, lod: Math.floor(Math.log2(Math.max(w, h))) };
+    hit = { tex, lod: Math.floor(Math.log2(Math.max(fit.width, fit.height))) };
     per.set(src, hit);
   }
   return hit;

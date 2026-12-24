@@ -19,8 +19,16 @@ it('classifies isolated scene forms from worker placements', async () => {
   try {
     prefs.value = { ...previous, sandboxPreview: true };
     const ctx = { doc: project.doc, compId: project.doc.root, registry: builtinRegistry() } as ToolContext;
-    const lines = await formLinesForReview(ctx, null);
+    const plan = {
+      version: 1 as const, kind: 'film-plan' as const, updated: '', idea: 'x',
+      kinds: ['interface' as const, 'object' as const], directions: [],
+      scenes: [
+        { id: 'first', name: 'First', kind: 'interface' as const, idea: 'a' },
+        { id: 'second', name: 'Second', kind: 'object' as const, idea: 'b' },
+      ],
+    };
+    const lines = await formLinesForReview(ctx, plan);
     expect(sampled).toHaveBeenCalledWith(ctx, project.doc.root, [1, 3]);
-    expect(lines[0]).toContain('"First" and "Second" are all built as interface');
+    expect(lines[0]).toContain('"Second" is planned as object but built as interface');
   } finally { prefs.value = previous; }
 });

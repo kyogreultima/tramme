@@ -81,7 +81,7 @@ export function doneIssues(doc: TrammeDoc, compId: string, registry: Registry, p
   // ending: the last scene closes the film
   const last = parts.at(-1);
   if (last) {
-    const closes = last.layers.some(({ id, layer: l }) => WORDS.has(l.type) || l.type === 'image' || /logo/i.test(l.name ?? id));
+    const closes = last.layers.some(({ id, layer: l }) => WORDS.has(l.type) || l.type === 'image' || l.type === 'webscene' || /logo/i.test(l.name ?? id));
     if (last.scene.to - last.scene.from < 1.5) out.push({ id: 'ending', scene: last.scene.name, line: `${last.scene.name} lasts under 1.5 s: the ending needs time to land` });
     else if (!closes) out.push({ id: 'ending', scene: last.scene.name, line: `${last.scene.name} closes on no words and no logo or picture: end on a line, a logo or a held picture` });
   }

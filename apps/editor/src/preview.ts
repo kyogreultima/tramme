@@ -113,7 +113,7 @@ class Preview {
     disposeSceneCapture();
     setSceneLiveView(() => {
       const projectId = S.project.peek()?.id, doc = this.applied;
-      return projectId && doc ? { projectId, doc } : null;
+      return projectId && doc ? { projectId, doc, scale: this.renderer?.scale ?? 1, playing: S.playing.peek() } : null;
     });
     // a new project on the same page: what crossed for the old one is dropped
     resetSandbox();

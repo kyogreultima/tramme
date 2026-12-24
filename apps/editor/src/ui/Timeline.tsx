@@ -55,12 +55,27 @@ function snapShift(edges: number[], targets: number[], tol: number): { d: number
   return { d, at };
 }
 
+/** timecode display isolated from Transport so playback updates don't re-render the whole bar 60×/s */
+function TransportTimecode({ c }: { c: Composition }) {
+  const now = S.time.value;
+  const [text, setText] = useState<string | null>(null);
+  const frames = Math.round(c.duration * c.fps);
+  return (
+    <div class="timecode">
+      <input value={text ?? timecode(now, c.fps)} title={t('timeline.timeSFrame8')}
+        onFocus={(e) => (e.target as HTMLInputElement).select()}
+        onInput={(e) => setText((e.target as HTMLInputElement).value)}
+        onBlur={() => { if (text !== null) { const v = parseTime(text, c.fps); if (v !== null) setTime(v); } setText(null); }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') setText(null); (e.target as HTMLInputElement).blur(); } }} />
+      <span class="total">{t('common.frameDoneTotal', { done: Math.min(frames, Math.round(now * c.fps) + 1), total: frames })}<span class="fps"> · {t('common.nFps', { n: c.fps })}</span></span>
+    </div>
+  );
+}
+
 // ── transport ────────────────────────────────────────────────
 export function Transport() {
-  const c = comp.value, now = S.time.value, playing = S.playing.value;
-  const [text, setText] = useState<string | null>(null);
+  const c = comp.value, playing = S.playing.value;
   const [voiceover, setVoiceover] = useState<HTMLElement | null>(null);
-  const frames = Math.round(c.duration * c.fps);
   const tab = S.bottomTab.value;
   // the bar drops its least useful items while it is too narrow (atelier.css, "transport")
   const bar = useFit<HTMLDivElement>(9);
@@ -80,14 +95,7 @@ export function Transport() {
         {recording.value && <span class="rec-state mono">{recording.value.stage === 'count' ? t('timeline.countIn', { n: recording.value.n }) : recording.value.stage === 'record' ? t('timeline.recordingNow') : t('timeline.savingTake')}</span>}
       </div>
       <Tabs />
-      <div class="timecode">
-        <input value={text ?? timecode(now, c.fps)} title={t('timeline.timeSFrame8')}
-          onFocus={(e) => (e.target as HTMLInputElement).select()}
-          onInput={(e) => setText((e.target as HTMLInputElement).value)}
-          onBlur={() => { if (text !== null) { const v = parseTime(text, c.fps); if (v !== null) setTime(v); } setText(null); }}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') setText(null); (e.target as HTMLInputElement).blur(); } }} />
-        <span class="total">{t('common.frameDoneTotal', { done: Math.min(frames, Math.round(now * c.fps) + 1), total: frames })}<span class="fps"> · {t('common.nFps', { n: c.fps })}</span></span>
-      </div>
+      <TransportTimecode c={c} />
       <span class="grow" />
       <Seg value={tab} role="tablist"
         options={[

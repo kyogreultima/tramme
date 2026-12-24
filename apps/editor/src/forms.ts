@@ -63,8 +63,6 @@ export function formOfPlaced(doc: TrammeDoc, compId: string, layers: PlacedSampl
   return best ? { kind: best[0], why: [...best[1].why].join(', ') } : NONE;
 }
 
-const quoted = (names: string[]) => names.map((n) => `"${n}"`).join(', ').replace(/, ([^,]*)$/, ' and $1');
-
 /** whether a built scene is the planned one: by its id, its slug or its name */
 export const planMatches = (p: PlanScene, s: Scene) => p.id === s.id || p.id === slug(s.name) || p.name.toLowerCase() === s.name.toLowerCase();
 
@@ -97,12 +95,6 @@ export async function formLinesForReview(ctx: ToolContext, plan: FilmPlan | null
 
 function linesForForms(scenes: Scene[], forms: Form[], plan: FilmPlan | null): string[] {
   const out: string[] = [];
-  for (let i = 0; i < scenes.length;) {
-    let j = i + 1;
-    while (j < scenes.length && forms[i].kind && forms[j].kind === forms[i].kind) j++;
-    if (j - i >= 2) out.push(`${quoted(scenes.slice(i, j).map((s) => s.name))} are all built as ${forms[i].kind} (${forms[i].why}), one after another: change the kind of some of them, not the colours (see the film plan, assets/film-plan.json).`);
-    i = j;
-  }
   if (plan) {
     scenes.forEach((s, i) => {
       const planned = plan.scenes.find((p) => planMatches(p, s));

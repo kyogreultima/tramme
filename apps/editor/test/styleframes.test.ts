@@ -167,7 +167,7 @@ describe('the style-frames tool', () => {
     expect(ops.map((o) => o.path)).toEqual(expect.arrayContaining(['/tokens/plate', '/tokens/ink', '/tokens/accent']));
     expect(ops.filter((o) => o.path.startsWith('/assets/') && o.path !== '/assets/film-plan')).toEqual([]);
     expect(ops.filter((o) => o.path.includes('/layers/'))).toEqual([]);
-    const order = ['retype', 'typefaces', 'compare', 'generate-image', 'remove-bg', 'rebuild the scene', 'animate'].map((w) => out.text!.indexOf(w));
+    const order = ['visual moodboard anchor', 'never placed', 'palette tokens', 'webscene', 'shaders'].map((w) => out.text!.indexOf(w));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(out.text).toContain('assets/frames/the-app-paper.jpg');

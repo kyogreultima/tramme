@@ -233,6 +233,54 @@ const BOOTSTRAP = `(function(){
     clone.style.width = width + 'px'; clone.style.height = height + 'px';
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '"><foreignObject x="0" y="0" width="' + width + '" height="' + height + '">' + new XMLSerializer().serializeToString(clone) + '</foreignObject></svg>';
   }
+  function directCanvas(width, height, outW, outH) {
+    var canvases = document.querySelectorAll('canvas');
+    if (!canvases.length) return null;
+    if (document.querySelector('img, svg, video, input, textarea, select, button')) return null;
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    var node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && node.nodeValue.trim()) {
+        var p = node.parentElement;
+        if (p && p.tagName !== 'SCRIPT' && p.tagName !== 'STYLE' && p.tagName !== 'NOSCRIPT') return null;
+      }
+    }
+    var els = document.body.querySelectorAll('*');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.tagName === 'CANVAS' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') continue;
+      var st = getComputedStyle(el);
+      if (st.backgroundImage && st.backgroundImage !== 'none') return null;
+      if (st.backgroundColor && st.backgroundColor !== 'rgba(0, 0, 0, 0)' && st.backgroundColor !== 'transparent') return null;
+      if (parseFloat(st.borderTopWidth) || parseFloat(st.borderRightWidth) || parseFloat(st.borderBottomWidth) || parseFloat(st.borderLeftWidth)) return null;
+      if (st.boxShadow && st.boxShadow !== 'none') return null;
+    }
+    var out = document.createElement('canvas');
+    out.width = outW; out.height = outH;
+    var ctx = out.getContext('2d');
+    ctx.scale(outW / width, outH / height);
+    var rootBg = getComputedStyle(document.documentElement).backgroundColor;
+    var bodyBg = getComputedStyle(document.body).backgroundColor;
+    var bg = (bodyBg && bodyBg !== 'rgba(0, 0, 0, 0)' && bodyBg !== 'transparent') ? bodyBg : (rootBg && rootBg !== 'rgba(0, 0, 0, 0)' && rootBg !== 'transparent' ? rootBg : '');
+    if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, width, height); }
+    for (var j = 0; j < canvases.length; j++) {
+      var live = canvases[j];
+      var cs = getComputedStyle(live);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      if (cs.transform && cs.transform !== 'none') return null;
+      var op = parseFloat(cs.opacity);
+      if (op <= 0) continue;
+      var r = live.getBoundingClientRect();
+      var w = r.width || live.width || width, h = r.height || live.height || height;
+      if (w <= 0 || h <= 0) continue;
+      ctx.save();
+      ctx.globalAlpha = isNaN(op) ? 1 : op;
+      if (cs.mixBlendMode && cs.mixBlendMode !== 'normal') ctx.globalCompositeOperation = cs.mixBlendMode;
+      ctx.drawImage(live, r.left, r.top, w, h);
+      ctx.restore();
+    }
+    return createImageBitmap(out);
+  }
   async function snapshot(d) {
     var h = window.__hf;
     if (!h) throw new Error('the scene installed no window.__hf (sceneController(...).install(window))');
@@ -242,13 +290,23 @@ const BOOTSTRAP = `(function(){
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     // drawn again right before the copy: a WebGL canvas keeps its picture only until it is presented
     h.seek(d.t);
+    var outW = d.outWidth > 0 ? d.outWidth : d.width;
+    var outH = d.outHeight > 0 ? d.outHeight : d.height;
+    var fast = directCanvas(d.width, d.height, outW, outH);
+    if (fast) return fast;
     var svg = frozen(d.width, d.height);
+    var isBlob = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function';
+    var url = isBlob ? URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })) : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     var img = new Image();
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    await img.decode();
+    try {
+      img.src = url;
+      await img.decode();
+    } finally {
+      if (isBlob) URL.revokeObjectURL(url);
+    }
     var canvas = document.createElement('canvas');
-    canvas.width = d.width; canvas.height = d.height;
-    canvas.getContext('2d').drawImage(img, 0, 0, d.width, d.height);
+    canvas.width = outW; canvas.height = outH;
+    canvas.getContext('2d').drawImage(img, 0, 0, outW, outH);
     return createImageBitmap(canvas);
   }
   addEventListener('message', function (e) {

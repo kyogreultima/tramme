@@ -69,23 +69,11 @@ export function parsePlan(raw: string | null | undefined): FilmPlan | null {
 
 const FIELDS = ['type', 'palette', 'light', 'materials', 'framing'] as const;
 
-/** what is wrong with the variety of a plan: empty when the scenes alternate enough */
+/** structural check on a film plan: empty when kinds are declared and each scene uses one of them (no artificial variety bans) */
 export function planIssues(plan: Pick<FilmPlan, 'kinds' | 'scenes' | 'example' | 'reference'>): string[] {
-  const { kinds, scenes, example } = plan, n = scenes.length, out: string[] = [];
-  // a film made from a reference alternates as the reference does: only its scenes' kinds are checked
-  if (plan.reference) {
-    for (const s of scenes) if (!kinds.includes(s.kind)) out.push(`The scene "${s.name}" is a ${s.kind}, which the plan's kinds do not list.`);
-    return out;
-  }
-  const least = n === 1 ? 1 : 2;
-  if (kinds.length < least || kinds.length > 5) out.push(`Name ${least} to 5 kinds of picture (there are ${kinds.length}).`);
+  const { kinds, scenes } = plan, out: string[] = [];
+  if (!kinds.length) out.push('Name at least 1 kind of picture (there are 0).');
   for (const s of scenes) if (!kinds.includes(s.kind)) out.push(`The scene "${s.name}" is a ${s.kind}, which the plan's kinds do not list.`);
-  for (let i = 1; i < n; i++) if (scenes[i].kind === scenes[i - 1].kind) out.push(`"${scenes[i - 1].name}" and "${scenes[i].name}" are both ${scenes[i].kind}: change the kind of one.`);
-  const used = new Set(scenes.map((s) => s.kind)).size, want = Math.min(3, n - 1);
-  if (n >= 3 && used < want) out.push(`The film alternates ${used} kinds over ${n} scenes: use at least ${want} kinds.`);
-  const count = (k: PictureKind) => scenes.filter((s) => s.kind === k).length;
-  if (n >= 4) for (const k of new Set(scenes.map((s) => s.kind))) if (count(k) > Math.ceil(n / 2)) out.push(`${k} covers more than half the ${n} scenes (${count(k)}): give some of them another kind.`);
-  if (n > 1 && example && count(example.kind) > Math.ceil(n / 3)) out.push(`The example (${example.what}) is one kind among the others: ${example.kind} is on ${count(example.kind)} scenes, at most ${Math.ceil(n / 3)} here.`);
   return out;
 }
 
@@ -257,16 +245,16 @@ const SCENE_ITEM = {
 };
 
 const filmPlan: ToolType<FilmPlanInput> = {
-  name: 'film-plan', title: 'Film plan', description: `writes the plan of a film (assets/film-plan.json): its idea, the 2 to 5 kinds of picture it alternates (${PICTURE_KINDS.map((k) => `${k}: ${KIND_LINE[k]}`).join('; ')}), each scene with its kind and its idea, and one to three directions written precisely (type, palette, light, materials, framing); it says when the scenes would look alike`,
+  name: 'film-plan', title: 'Film plan', description: `writes the plan of a film (assets/film-plan.json): its idea, the kinds of picture it uses (${PICTURE_KINDS.map((k) => `${k}: ${KIND_LINE[k]}`).join('; ')}), each scene with its kind and its idea, and one to three directions written precisely (type, palette, light, materials, framing)`,
   input: {
     type: 'object',
     properties: {
       idea: { type: 'string', title: 'Idea', description: 'the idea of the film in two or three sentences: the story it tells and why it is worth watching' },
-      kinds: { type: 'array', items: kindProp, title: 'Kinds', description: 'the 2 to 5 kinds of picture the film alternates; one kind is enough for a single shot' },
+      kinds: { type: 'array', items: kindProp, title: 'Kinds', description: 'the kinds of picture used in the film (1 or more, matching the visual world)' },
       loop: { type: 'boolean', title: 'Loop', description: 'a seamless loop: the last moment continues into the first' },
       reference: { type: 'string', title: 'Reference', description: "the asset id of a reading (read-reference): the plan follows it, one scene per scene of the reading, timed on the user's music, its direction from the reference unless you give one; give the idea, and scenes only to set their ideas and briefs" },
       scenes: {
-        type: 'array', title: 'Scenes', description: 'the scenes in order, each with the kind of picture it is and what happens in it; no kind twice in a row, none on more than half the scenes',
+        type: 'array', title: 'Scenes', description: 'the scenes in order, each with the kind of picture it is and what happens in it',
         items: SCENE_ITEM,
       },
       change: {
@@ -287,14 +275,14 @@ const filmPlan: ToolType<FilmPlanInput> = {
         },
       },
       example: {
-        type: 'object', title: 'Example', description: 'an example the user gave (an animation, a video to match): its kind is limited to a third of the scenes',
+        type: 'object', title: 'Example', description: 'an example the user gave (an animation, a video to match)',
         properties: { kind: kindProp, what: { type: 'string' } }, required: ['kind', 'what'],
       },
     },
   },
   ai: {
-    when: 'before building a film or dressing a video, after reading the sources and the brief; again when the user changes the story, then with only what changes (change for some scenes)',
-    avoid: 'one kind of picture for every scene; a kind used as a layout (a kind says what the picture is, not where things sit)',
+    when: 'before building a film or dressing a video, after exploring references/moodboard; again when the user changes the story, then with only what changes (change for some scenes)',
+    avoid: 'a kind used as a fixed layout (a kind says what the picture is, not where things sit)',
   },
   async run(input, ctx) {
     const prev = parsePlan(await ctx.readText(FILM_PLAN_PATH).catch(() => null));
@@ -343,7 +331,7 @@ const filmPlan: ToolType<FilmPlanInput> = {
     const issues = [...planIssues(written), ...directionIssues(written.directions)];
     return {
       ops: [planOp(ctx.doc)], label: t('filmPlan.written'),
-      text: `The film plan is at ${path}${prev ? ' (the style frames and the target kept before are kept)' : ''}:\n${planText(written)}\n${issues.length ? `To fix:\n${issues.map((l) => `- ${l}`).join('\n')}\nCall film-plan again with only what changes to fix them.\n` : ''}Next: have the directions drawn (style-frames), then build each scene in its kind.`,
+      text: `The film plan is at ${path}${prev ? ' (the style frames and the target kept before are kept)' : ''}:\n${planText(written)}\n${issues.length ? `To fix:\n${issues.map((l) => `- ${l}`).join('\n')}\nCall film-plan again with only what changes to fix them.\n` : ''}Next: present/validate the moodboard (use_tool "moodboard") or draw style frames (style-frames) if helpful, then build each scene.`,
     };
   },
 };

@@ -250,6 +250,7 @@ export class Compositor {
   readonly halfFloat: boolean;
   /** where an ImageBitmap is drawn before its upload, made the first time one comes */
   private bitmapPad: OffscreenCanvasRenderingContext2D | null = null;
+  private onLost: (() => void) | null = null;
 
   /**
    * preserve: keep the picture after it is shown (reading the canvas later);
@@ -265,6 +266,11 @@ export class Compositor {
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('EXT_color_buffer_float unavailable');
     gl.getExtension('OES_texture_float_linear');
     this.gl = gl;
+    if (typeof (canvas as EventTarget).addEventListener === 'function') {
+      const prevent = (e: Event) => { e.preventDefault(); };
+      (canvas as EventTarget).addEventListener('webglcontextlost', prevent);
+      this.onLost = () => (canvas as EventTarget).removeEventListener('webglcontextlost', prevent);
+    }
     this.software = softwareGl(gl);
     this.vao = gl.createVertexArray()!;
     this.p = {
@@ -273,6 +279,8 @@ export class Compositor {
     };
     this.allocate(w, h);
   }
+
+  get lost(): boolean { return this.gl.isContextLost(); }
 
   /** another size: new textures, same programs (no shader compiled again) */
   resize(w: number, h: number) {
@@ -306,6 +314,8 @@ export class Compositor {
 
   /** free the GPU resources */
   dispose() {
+    this.onLost?.();
+    this.onLost = null;
     const gl = this.gl;
     this.release();
     for (const p of Object.values(this.p)) gl.deleteProgram(p);

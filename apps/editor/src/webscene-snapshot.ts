@@ -18,8 +18,12 @@ import { liveScenes, sceneDocument, sceneRevision } from './webscene-preview.ts'
 /** how long a scene may take to load, then to give one picture */
 const LOAD_LIMIT = 30_000;
 const SHOT_LIMIT = 20_000;
-/** pictures kept (an export asks for each frame once; a still asks again for the same instant), about 8 MB each in 1080p */
-const KEEP = 12;
+/** pictures kept (live preview captures at preview scale so 24 frames use less RAM than 12 full-res frames) */
+const KEEP = 24;
+/** how long a failed live snapshot is held before retrying (ms) */
+const ERROR_TTL = 2000;
+/** max sub-frames queued while paused (covers motion-blur refine in one pass) */
+const MAX_PAUSED_QUEUE = 8;
 
 interface Frame { el: HTMLIFrameElement; loaded: Promise<void>; style: string }
 
@@ -79,17 +83,19 @@ function frameFor(projectId: string, doc: TrammeDoc, folder: string, size: [numb
   return frame;
 }
 
-/** the scene's picture at t with these parameters, at the layer's size */
-export async function snapshotScene(projectId: string, doc: TrammeDoc, ask: WebSceneAsk): Promise<ImageBitmap> {
+/** the scene's picture at t with these parameters, at the layer's logical size scaled by `scale` for output */
+export async function snapshotScene(projectId: string, doc: TrammeDoc, ask: WebSceneAsk, scale = 1): Promise<ImageBitmap> {
   listen();
   const size: [number, number] = [Math.round(ask.size[0]), Math.round(ask.size[1])];
+  const s = Math.min(1, Math.max(0.25, scale));
+  const outWidth = Math.max(1, Math.round(size[0] * s)), outHeight = Math.max(1, Math.round(size[1] * s));
   const frame = frameFor(projectId, doc, ask.folder, size);
   await frame.loaded;
   const id = ++seq;
   return new Promise<ImageBitmap>((resolve, reject) => {
     const timer = setTimeout(() => { waiting.delete(id); reject(new Error('the scene gave no picture in time')); }, SHOT_LIMIT);
     waiting.set(id, { resolve, reject, timer });
-    frame.el.contentWindow!.postMessage({ kind: 'snapshot', id, t: ask.t, params: ask.params, width: size[0], height: size[1] }, '*');
+    frame.el.contentWindow!.postMessage({ kind: 'snapshot', id, t: ask.t, params: ask.params, width: size[0], height: size[1], outWidth, outHeight }, '*');
   });
 }
 
@@ -118,27 +124,37 @@ export async function sceneStills(projectId: string, doc: TrammeDoc, folder: str
 
 // ── the source the webscene node reads ──
 
+type ShotEntry = ImageBitmap | { error: Error; at: number };
+interface LiveRequest { view: LiveView; ask: WebSceneAsk; key: string; scale: number }
+
 let scope: { projectId: string; doc: TrammeDoc } | null = null;
 let depth = 0;
-const shots = new Map<string, ImageBitmap | Error>();
+const shots = new Map<string, ShotEntry>();
 const coming = new Map<string, Promise<void>>();
 /** per scene (project|folder): the key of the last picture it gave, drawn while the next is on its way */
 const lastOf = new Map<string, string>();
-/** per scene: the picture the live view wants next (only the latest counts), and whether one is being made */
-const nextOf = new Map<string, { view: LiveView; ask: WebSceneAsk; key: string }>();
+/** per scene: pending live requests (1 latest during playback, up to MAX_PAUSED_QUEUE while paused for motion-blur refine) */
+const queueOf = new Map<string, LiveRequest[]>();
 const making = new Map<string, Promise<void>>();
 
-/** what the live view gives: the open project and the document on screen */
-export interface LiveView { projectId: string; doc: TrammeDoc }
+/** what the live view gives: the open project, document, preview scale and playback state */
+export interface LiveView { projectId: string; doc: TrammeDoc; scale?: number; playing?: boolean }
 let liveView: (() => LiveView | null) | null = null;
 /** the preview says what it shows (preview.ts) */
 export function setSceneLiveView(view: (() => LiveView | null) | null) { liveView = view; }
 
-const shotKey = (projectId: string, a: WebSceneAsk) =>
-  `${projectId}|${a.folder}|${sceneRevision.peek()}|${a.t.toFixed(4)}|${Math.round(a.size[0])}x${Math.round(a.size[1])}|${JSON.stringify(a.params)}`;
+const outputDims = (size: [number, number], scale = 1): [number, number] => {
+  const s = Math.min(1, Math.max(0.25, scale));
+  return [Math.max(1, Math.round(Math.round(size[0]) * s)), Math.max(1, Math.round(Math.round(size[1]) * s))];
+};
+
+const shotKey = (projectId: string, a: WebSceneAsk, scale = 1) => {
+  const [ow, oh] = outputDims(a.size, scale);
+  return `${projectId}|${a.folder}|${sceneRevision.peek()}|${a.t.toFixed(4)}|${Math.round(a.size[0])}x${Math.round(a.size[1])}@${ow}x${oh}|${JSON.stringify(a.params)}`;
+};
 
 function keep(key: string, value: ImageBitmap | Error) {
-  shots.set(key, value);
+  shots.set(key, value instanceof Error ? { error: value, at: performance.now() } : value);
   // the oldest go first, except a scene's last picture: the live view still draws it
   const lasts = new Set(lastOf.values());
   for (const [k, v] of shots) {
@@ -149,14 +165,14 @@ function keep(key: string, value: ImageBitmap | Error) {
   }
 }
 
-/** an export or a still: the picture at that very instant, waited for */
+/** an export or a still: the picture at that very instant, full resolution, waited for */
 function exactShot(projectId: string, doc: TrammeDoc, ask: WebSceneAsk): WebSceneShot {
-  const key = shotKey(projectId, ask);
+  const key = shotKey(projectId, ask, 1);
   const have = shots.get(key);
-  if (have) return have;
+  if (have) return have instanceof ImageBitmap ? have : have.error;
   let wait = coming.get(key);
   if (!wait) {
-    wait = snapshotScene(projectId, doc, ask)
+    wait = snapshotScene(projectId, doc, ask, 1)
       .then((bitmap) => { keep(key, bitmap); lastOf.set(`${projectId}|${ask.folder}`, key); }, (error: Error) => keep(key, error))
       .finally(() => coming.delete(key));
     coming.set(key, wait);
@@ -169,23 +185,40 @@ function exactShot(projectId: string, doc: TrammeDoc, ask: WebSceneAsk): WebScen
  * time: its placeholder) with the wait for the new one, so the view is drawn again when it comes.
  */
 function liveShot(view: LiveView, ask: WebSceneAsk): WebSceneShot {
-  const key = shotKey(view.projectId, ask);
+  const scale = view.scale ?? 1;
+  const key = shotKey(view.projectId, ask, scale);
   const have = shots.get(key);
-  if (have) return have;
+  if (have) {
+    if (have instanceof ImageBitmap) return have;
+    if (performance.now() - have.at < ERROR_TTL) return have.error;
+    shots.delete(key);
+  }
   const scene = `${view.projectId}|${ask.folder}`;
-  nextOf.set(scene, { view, ask, key });
+  const req: LiveRequest = { view, ask, key, scale };
+  if (view.playing) {
+    queueOf.set(scene, [req]);
+  } else {
+    const q = queueOf.get(scene) ?? [];
+    if (!q.some((item) => item.key === key)) {
+      if (q.length >= MAX_PAUSED_QUEUE) q.shift();
+      q.push(req);
+      queueOf.set(scene, q);
+    }
+  }
   let wait = making.get(scene);
   if (!wait) { wait = make(scene).finally(() => making.delete(scene)); making.set(scene, wait); }
   const last = lastOf.get(scene), stale = last ? shots.get(last) : undefined;
   return { last: stale instanceof ImageBitmap ? stale : null, wait };
 }
 
-/** one picture at a time per scene, always the latest asked: a playback skips the instants it has passed */
+/** one picture at a time per scene: skips passed frames during playback, drains motion-blur sub-frames in one pass when paused */
 async function make(scene: string) {
-  for (let n = nextOf.get(scene); n; n = nextOf.get(scene)) {
-    nextOf.delete(scene);
+  for (;;) {
+    const q = queueOf.get(scene);
+    const n = q?.shift();
+    if (!n) { queueOf.delete(scene); break; }
     if (shots.has(n.key)) continue;
-    try { keep(n.key, await snapshotScene(n.view.projectId, n.view.doc, n.ask)); lastOf.set(scene, n.key); }
+    try { keep(n.key, await snapshotScene(n.view.projectId, n.view.doc, n.ask, n.scale)); lastOf.set(scene, n.key); }
     catch (error) { keep(n.key, error as Error); }
   }
 }
@@ -211,7 +244,7 @@ export async function withSceneCapture<T>(projectId: string, doc: TrammeDoc, run
     depth--;
     scope = depth ? scope : before;
     // a failed picture is asked again next time (the scene may have been fixed)
-    for (const [k, v] of shots) if (v instanceof Error) shots.delete(k);
+    for (const [k, v] of shots) if (!(v instanceof ImageBitmap)) shots.delete(k);
   }
 }
 
@@ -222,5 +255,5 @@ export function disposeSceneCapture() {
   for (const v of shots.values()) if (v instanceof ImageBitmap) v.close();
   shots.clear();
   lastOf.clear();
-  nextOf.clear();
+  queueOf.clear();
 }
