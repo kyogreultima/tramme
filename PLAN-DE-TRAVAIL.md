@@ -310,10 +310,11 @@ Le patch de l'**annexe 1** (35 fichiers, environ 240 lignes ajoutées) corrige t
   - **À compléter** : `LeftPanel.tsx` (`newLayer`, `assetLayer`), `montage-tools.ts` (`layerOf`), `stock.ts`, `images.ts`, `videos.ts` et `shorts.ts` construisent chacun leur calque à leur façon. Mets une seule fonction `mediaLayer(doc, compId, asset)` dans `apps/editor/src/model.ts`, utilisée partout, avec un test par origine.
   - **Fait** : le patch, puis une seule fonction `mediaLayer` dans `apps/editor/src/model.ts`, utilisée par la bibliothèque (`assetLayer`), l'insertion de clip (`montage-tools.ts`), `placeMedia` (photos et vidéos de stock, images et clips générés : `stock.ts`, `images.ts`, `videos.ts` passent par elle), l'import d'une vidéo (`importer.ts`) et les courts (`shorts.ts`). Une image de la bibliothèque prend désormais la taille du cadre (contenue) au lieu de 600 × 600. Tests : `mediaLayer`, `placeMedia` (`model.test.ts`) et l'insertion d'une image (`montage-tools.test.ts`) ; la bibliothèque et l'import passent par l'interface et l'API, couverts par la fonction commune.
 
-- [ ] **A16 · Un menu ouvert au clavier s'affiche en haut à gauche de l'écran** `bug` `mesuré` `S`
+- [x] **A16 · Un menu ouvert au clavier s'affiche en haut à gauche de l'écran** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/ui/controls.tsx:55` (`openMenu`).
   - **Test à écrire** : un clic sans coordonnées ouvre le menu sous le bouton ; un vrai clic, à la souris.
   - **À compléter** : le premier élément du menu reçoit le focus, Échap le rend au bouton (voir T2).
+  - **Fait** : correctif du patch ; le premier élément recevait déjà le focus ; Échap le rend maintenant au bouton qui a ouvert le menu (`closeMenu`, l'ouvreur gardé dans l'état du menu). Tests `apps/editor/test/menu-open.test.ts` (clic sans coordonnées sous le bouton, vrai clic au pointeur, Échap).
 
 - [ ] **A17 · Fins de ligne selon le système** `outillage` `mesuré` `S`
   - **Où** : `.gitattributes:2`. Sur Windows, `node scripts/packs/index.ts --check` échoue toujours parce que les fichiers sont en CRLF.

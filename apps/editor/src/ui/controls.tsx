@@ -26,7 +26,15 @@ export interface MenuEntry {
 }
 export type MenuItem = MenuEntry | { section: string } | 'sep';
 
-const menuState = signal<{ x: number; y: number; items: MenuItem[] } | null>(null);
+/** the open menu, with the control that opened it (focus goes back to it when the menu closes from the keyboard) */
+export const menuState = signal<{ x: number; y: number; items: MenuItem[]; opener?: HTMLElement | null } | null>(null);
+
+/** close the open menu; `refocus`: give the focus back to the control that opened it (Escape) */
+export function closeMenu(refocus = false) {
+  const opener = menuState.peek()?.opener;
+  menuState.value = null;
+  if (refocus && opener?.isConnected) opener.focus();
+}
 
 /** beyond this many entries a menu gets a search field, and its height is capped */
 const LONG_MENU = 14;
@@ -53,9 +61,12 @@ export function filterMenu(items: MenuItem[], query: string): MenuItem[] {
 }
 
 export function openMenu(e: { clientX: number; clientY: number } | DOMRect, items: MenuItem[]) {
-  const x = 'clientX' in e ? e.clientX : e.left;
-  const y = 'clientY' in e ? e.clientY : e.bottom + 4;
-  menuState.value = { x, y, items };
+  // a button pressed with the keyboard gives no place of the pointer: the menu opens under the button
+  const from = 'currentTarget' in e && e.currentTarget instanceof Element && 'clientX' in e && !e.clientX && !e.clientY ? e.currentTarget.getBoundingClientRect() : e;
+  const x = 'clientX' in from ? from.clientX : from.left;
+  const y = 'clientY' in from ? from.clientY : from.bottom + 4;
+  const opener = 'currentTarget' in e && e.currentTarget instanceof HTMLElement ? e.currentTarget : typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  menuState.value = { x, y, items, opener };
 }
 
 /** the browser's menu kept out of a work area (the timeline, the curves), except where one types (copy, paste) */
@@ -143,7 +154,7 @@ export function MenuHost() {
     if (!m) return;
     const close = (e: Event) => { if (!ref.current?.contains(e.target as Node)) menuState.value = null; };
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { menuState.value = null; }
+      if (e.key === 'Escape') closeMenu(true);
       else menuKeys(m.items)(e);
     };
     setTimeout(() => { addEventListener('pointerdown', close); addEventListener('keydown', key); });

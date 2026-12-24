@@ -33,6 +33,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A rectangle, ellipse, path or text added from the menu always shows on the background: it takes the project's accent or text colour when they read, otherwise another colour of the project or white or black, never the colour of the background.
 - An effect stack can be applied to a layer that already has effects, or twice; print looks and other finishing effects go to the whole picture and say so, with no selection needed.
 - "Insert a clip" places a picture or a video centred, at the size of the frame, like every other way of adding a picture or a video.
+- A menu opened with the keyboard appears under its button instead of the top left corner of the screen, and Escape gives the focus back to the button.
 
 ## [0.39.1] - 2026-12-07
 
