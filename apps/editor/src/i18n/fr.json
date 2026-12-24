@@ -1898,6 +1898,8 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Close the gap": "Refermer le trou",
+    "the layers after the piece move earlier by the time saved": "les calques qui suivent avancent du temps gagné",
     "Cue shift": "Décalage du son",
     "where the audible peak lands relative to the visual cue": "où tombe le pic audible par rapport au repère visuel",
     "Path deformer": "Déformeur de tracé",
@@ -3562,7 +3564,9 @@
     "doneMany": "{n} fonds détourés."
   },
   "cuts": {
-    "done": "« {name} » resserré : {saved} gagnées."
+    "done": "« {name} » resserré : {saved} gagnées.",
+    "noVoice": "Aucune voix entendue dans cette vidéo, et son son n'a pas pu être lu pour une coupe d'après le niveau.",
+    "doneByLevel": "Aucune voix entendue dans cette vidéo : « {name} » resserrée d'après son niveau sonore, {saved} gagnées."
   },
   "takes": {
     "done": "{kept} phrases du script sur {total} gardées, leur dernière bonne prise"

@@ -9,7 +9,7 @@
 // the tool's input.
 
 import { pointer, type Op, type ToolContext, type ToolType, type TranscriptWord } from '@tramme/core';
-import { spliceLayer } from './cuts.ts';
+import { captionsFollow, spliceLayer } from './cuts.ts';
 import { t } from './i18n/index.ts';
 
 /** a word as it is compared: lower case, no accents, no punctuation */
@@ -117,6 +117,7 @@ export const TAKES_TOOLS: ToolType[] = [
       if (!spans.length) throw new Error(`${asset}: none of the script's sentences was found in what is said`);
       const missing = chosen.filter((c) => !c.kept).map((c) => c.sentence);
       const { ops, end } = spliceLayer(ctx, lid, spans);
+      ops.push(...await captionsFollow(ctx, asset, spans, comp.layers[lid].in ?? 0, 1));
       const meta: Op[] = given ? [{ op: ctx.doc.meta.script === undefined ? 'add' : 'replace', path: pointer('meta', 'script'), value: given }] : [];
       const before = (Number(comp.layers[lid].out ?? comp.duration) - (comp.layers[lid].in ?? 0));
       const repeats = chosen.reduce((n, c) => n + Math.max(0, c.takes.length - 1), 0);

@@ -16,6 +16,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
+- When no voice is heard in a video, "Cut the silences" cuts by the sound level and says so, instead of asking for a transcript.
 
 ### Fixed
 
@@ -35,6 +36,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - "Insert a clip" places a picture or a video centred, at the size of the frame, like every other way of adding a picture or a video.
 - A menu opened with the keyboard appears under its button instead of the top left corner of the screen, and Escape gives the focus back to the button.
 - On Windows, a fresh clone checks text files out with LF line endings, so the packs' index check passes.
+- "Cut the silences", "Cut the hesitations" and the takes chosen against a script cut the sound with the picture, and each piece keeps its own link: they no longer drift apart. The captions follow the cut, the animation of a piece moves with it, a locked track is left alone, and the gap after the piece can be closed.
 
 ## [0.39.1] - 2026-12-07
 

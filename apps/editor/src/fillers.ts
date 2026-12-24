@@ -7,11 +7,12 @@
 // captions reconnected to it. Each cut is listed with its moment, and put
 // back by its number (restore).
 
-import { energySpeech, hesitationsOf, joinAcross, keepsAround, pointer, remapTranscript, spansOf, transcriptIdOf, type Layer, type Op, type Span, type ToolContext, type ToolType, type Transcript } from '@tramme/core';
+import { energySpeech, hesitationsOf, joinAcross, keepsAround, linkedIds, pointer, remapTranscript, spansOf, transcriptIdOf, type Layer, type Op, type Span, type ToolContext, type ToolType, type Transcript } from '@tramme/core';
 import { hubFile } from './cutout.ts';
 import { chosenModel } from './settings.ts';
 import { madeBy } from './models.ts';
 import { freshId } from './model.ts';
+import { spliceLinked } from './splice.ts';
 import { t } from './i18n/index.ts';
 
 /** the words a transcription model writes for a hesitation (when it writes them) */
@@ -58,7 +59,7 @@ function sileroVad(): Promise<(x: Float32Array) => Promise<Float32Array>> {
 }
 
 /** where someone speaks in a file (file seconds), and what found it (the silences cut by it too, cuts.ts) */
-export async function speechOf(ctx: ToolContext, asset: string): Promise<{ spans: Span[]; by: string }> {
+export async function speechOf(ctx: ToolContext, asset: string): Promise<{ spans: Span[]; by: string; level?: Span[] }> {
   const bytes = await (await fetch(ctx.assetUrl(asset))).arrayBuffer();
   const buf = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(bytes);
   const x = new Float32Array(buf.length);
@@ -70,7 +71,9 @@ export async function speechOf(ctx: ToolContext, asset: string): Promise<{ spans
     const on: boolean[] = [];
     let speaking = false;
     for (const p of probs) { speaking = speaking ? p > 0.35 : p > 0.5; on.push(speaking); }
-    return { spans: spansOf(on, 512 / 16000, 0.1, 0.08), by: madeBy(chosenModel('vad')) };
+    const spans = spansOf(on, 512 / 16000, 0.1, 0.08);
+    // no voice heard: where the sound is louder, for a cut by its level instead
+    return { spans, by: madeBy(chosenModel('vad')), ...(spans.length ? {} : { level: energySpeech(x, 16000) }) };
   } catch {
     return { spans: energySpeech(x, 16000), by: 'the energy of the sound (the voice detector could not load)' };
   }
@@ -85,10 +88,12 @@ const fileSpan = (l: Layer, compDuration: number) => {
 /**
  * The operations that lay the parts `keeps` of a file back to back from the
  * layer `lid`'s in point: it plays the first, copies of it the others, right
- * after it in the stack; `drop` are the layers of an earlier edit replaced.
+ * after it in the stack; `drop` are the layers of an earlier edit replaced. The
+ * clips linked to it (its sound) are laid the same way.
  */
-function layChain(ctx: ToolContext, lid: string, keeps: Span[], drop: string[] = []): { ops: Op[]; ids: string[]; end: number } {
+export function layChain(ctx: ToolContext, lid: string, keeps: Span[], replaced: string[] = []): { ops: Op[]; ids: string[]; end: number } {
   const comp = ctx.doc.compositions[ctx.compId], layer = comp.layers[lid], { rate, lin } = fileSpan(layer, comp.duration);
+  const own = linkedIds(comp, lid), drop = [...new Set(replaced.flatMap((id) => linkedIds(comp, id)))].filter((id) => !own.includes(id) || replaced.includes(id));
   const ops: Op[] = drop.map((id) => ({ op: 'remove' as const, path: pointer('compositions', ctx.compId, 'layers', id) }));
   const taken: Record<string, unknown> = Object.fromEntries(Object.keys(comp.layers).filter((id) => !drop.includes(id)).map((id) => [id, 1]));
   const ids: string[] = [];
@@ -107,14 +112,15 @@ function layChain(ctx: ToolContext, lid: string, keeps: Span[], drop: string[] =
     }
     cursor = out;
   });
-  const order = comp.order.filter((id) => !drop.includes(id));
-  order.splice(order.indexOf(lid) + 1, 0, ...ids);
+  const linked = spliceLinked(ctx, lid, keeps, [lid, ...ids], drop);
+  ops.push(...linked.ops);
+  const order = comp.order.filter((id) => !drop.includes(id)).flatMap((id) => [id, ...(id === lid ? ids : linked.after[id] ?? [])]);
   ops.push({ op: 'replace', path: pointer('compositions', ctx.compId, 'order'), value: order });
   return { ops, ids: [lid, ...ids], end: cursor };
 }
 
 /** the transcript of the edit (composition time from `at`), the captions reconnected to it */
-async function editTranscript(ctx: ToolContext, asset: string, tr: Transcript, keeps: Span[], at: number): Promise<Op[]> {
+export async function editTranscript(ctx: ToolContext, asset: string, tr: Transcript, keeps: Span[], at: number): Promise<Op[]> {
   const remapped = remapTranscript(tr, keeps, at);
   const srcId = transcriptIdOf(asset), editId = `${srcId}-edit`.slice(0, 64);
   const path = await ctx.writeFile(`assets/transcripts/${asset}-edit.json`, JSON.stringify(remapped));

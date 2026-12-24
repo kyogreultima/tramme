@@ -2098,7 +2098,9 @@
     "doneMany": "{n} backgrounds cut out."
   },
   "cuts": {
-    "done": "\"{name}\" tightened: {saved} saved."
+    "done": "\"{name}\" tightened: {saved} saved.",
+    "noVoice": "No voice heard in this video, and its sound could not be read for a cut by level.",
+    "doneByLevel": "No voice heard in this video: \"{name}\" tightened by its sound level, {saved} saved."
   },
   "takes": {
     "done": "{kept} of {total} sentences of the script kept, their last good take"
