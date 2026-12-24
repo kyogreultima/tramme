@@ -1,0 +1,70 @@
+// The quality, size and rate of an export (plan D3): a simple setting (the
+// quality and the size, with the weight and the length they make), and an
+// advanced part (the codec, a bitrate or a weight not to pass, the rate, the
+// sound's bitrate, the key frames, and the 10 bits the caller puts there).
+
+import type { ComponentChildren } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { EXPORT_LEVELS, type Composition } from '@tramme/core';
+import { CODEC_CHOICES, estimateOf, exportOptionsOf, exportSettings, FPS_CHOICES, saveExportSettings, SIZE_CHOICES, type ExportSettings as Settings, type RateBy } from '../export-settings.ts';
+import { encodableVideo } from '../encoders.ts';
+import { fmtSeconds } from '../model.ts';
+import { m, t } from '../i18n/index.ts';
+import type { WebFormat } from '../formats.ts';
+import { NumberField, Seg, Select } from './controls.tsx';
+
+const LEVEL_TEXT = { light: m('export.level.light'), normal: m('export.level.normal'), high: m('export.level.high'), max: m('export.level.max') };
+const mb = (bytes: number) => t('topbar.nMb', { n: bytes >= 1e7 ? Math.round(bytes / 1e6) : (bytes / 1e6).toFixed(1) });
+
+export function ExportSettings({ c, format, projectId, target, seconds, sound, disabled, children }: {
+  c: Composition; format: WebFormat; projectId: string; target: { scale: number; fps: number } | null; seconds: number; sound: boolean; disabled: boolean; children?: ComponentChildren;
+}) {
+  const s = exportSettings.value;
+  const set = (p: Partial<Settings>) => saveExportSettings(projectId, { ...exportSettings.peek(), ...p });
+  const bitrated = format === 'mp4' || format === 'webm';
+  const o = exportOptionsOf(s, c, target), fps = o.fps ?? c.fps;
+  const estimate = estimateOf(format, o, fps, seconds, sound);
+  // the codecs this browser encodes in this container at this size
+  const [codecs, setCodecs] = useState<typeof CODEC_CHOICES>([]);
+  useEffect(() => {
+    if (!bitrated || typeof VideoEncoder === 'undefined') { setCodecs([]); return; }
+    let live = true;
+    const offered = CODEC_CHOICES.filter((x) => x.containers.includes(format));
+    Promise.all(offered.map((x) => encodableVideo([x.codec], { width: o.width, height: o.height }).catch(() => null)))
+      .then((found) => { if (live) setCodecs(offered.filter((_, i) => found[i])); });
+    return () => { live = false; };
+  }, [format, o.width, o.height]);
+  const sizeLabel = (v: string) => (v === 'own' ? t('export.size.own', { size: `${Math.round(c.width * (target?.scale ?? 1))}×${Math.round(c.height * (target?.scale ?? 1))}` }) : v.endsWith('p') ? (v === '2160p' ? '4K · 2160p' : v) : v);
+  return (
+    <div class="export-settings">
+      {bitrated && <div class="row"><span class="muted">{t('export.quality')}</span>
+        <Seg size="sm" value={s.rateBy === 'quality' ? s.level : ''} options={EXPORT_LEVELS.map((l) => [l, t(LEVEL_TEXT[l])] as [string, string])} onChange={(v) => set({ level: v as Settings['level'], rateBy: 'quality' })} ariaLabel={t('export.quality')} />
+      </div>}
+      {format !== 'wav' && format !== 'lottie' && format !== 'svg' && <div class="row"><span class="muted">{t('export.size')}</span>
+        <Select value={s.size} options={SIZE_CHOICES.map((v) => [v, sizeLabel(v)] as [string, string])} onChange={(v) => set({ size: v })} title={t('export.size')} />
+      </div>}
+      {estimate !== null && <div class="faint export-estimate">{t('export.estimate', { size: `${o.width}×${o.height}`, fps, weight: mb(estimate), length: fmtSeconds(seconds) })}</div>}
+      {bitrated && (
+        <details class="export-advanced">
+          <summary>{t('export.advanced')}</summary>
+          {codecs.length > 0 && <div class="row"><span class="muted">{t('export.codec')}</span>
+            <Select value={s.codec && codecs.some((x) => x.codec === s.codec) ? s.codec : codecs[0].codec} options={codecs.map((x) => [x.codec, x.label] as [string, string])} onChange={(v) => set({ codec: v as Settings['codec'] })} title={t('export.codec')} />
+          </div>}
+          <div class="row"><span class="muted">{t('export.rateBy')}</span>
+            <Seg size="sm" value={s.rateBy} options={[['quality', t('export.rateBy.quality')], ['bitrate', t('export.rateBy.bitrate')], ['weight', t('export.rateBy.weight')]]} onChange={(v) => set({ rateBy: v as RateBy })} ariaLabel={t('export.rateBy')} />
+          </div>
+          {s.rateBy === 'bitrate' && <div class="row"><span class="muted">{t('export.mbps')}</span><NumberField value={s.mbps ?? 8} step={0.5} min={0.1} max={500} unit="Mb/s" disabled={disabled} onCommit={(v) => set({ mbps: +v.toFixed(2) })} /></div>}
+          {s.rateBy === 'weight' && <div class="row"><span class="muted">{t('export.maxWeight')}</span><NumberField value={s.maxMb ?? 25} step={1} min={0.1} unit={t('export.mbUnit')} disabled={disabled} onCommit={(v) => set({ maxMb: +v.toFixed(1) })} /></div>}
+          <div class="row"><span class="muted">{t('common.frameRate')}</span>
+            <Select value={String(s.fps ?? 'own')} options={[['own', t('export.fps.own', { n: target?.fps ?? c.fps })], ...FPS_CHOICES.map((f) => [String(f), t('common.nFps', { n: f })] as [string, string])]} onChange={(v) => set({ fps: v === 'own' ? undefined : Number(v) })} title={t('common.frameRate')} />
+          </div>
+          {sound && <div class="row"><span class="muted">{t('export.audioBitrate')}</span>
+            <Select value={String(s.audioKbps ?? 'auto')} options={[['auto', t('export.audioAuto')], ...[96, 128, 160, 192].map((k) => [String(k), `${k} kb/s`] as [string, string])]} onChange={(v) => set({ audioKbps: v === 'auto' ? undefined : Number(v) })} title={t('export.audioBitrate')} />
+          </div>}
+          <div class="row"><span class="muted">{t('export.keyInterval')}</span><NumberField value={s.keyInterval ?? 2} step={0.5} min={0.1} max={60} unit="s" disabled={disabled} onCommit={(v) => set({ keyInterval: +v.toFixed(2) })} /></div>
+          {children}
+        </details>
+      )}
+    </div>
+  );
+}

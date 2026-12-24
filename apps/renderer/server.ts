@@ -24,6 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lastReason } from '../../packages/cli/src/plain-error.ts';
+import { isExportLevel, type ExportLevel } from '../../packages/core/src/export-levels.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CLI = path.join(ROOT, 'packages/cli/src/main.ts');
@@ -49,14 +50,14 @@ function cli(args: string[]): Promise<void> {
 export type Format = 'mp4' | 'premiere';
 
 /** a project's archive rendered into `dir`: unpacked (and checked) by the CLI, then rendered as the desktop export does, or as a Premiere Pro timeline; the file made */
-export async function render(dir: string, archive: Buffer, comp?: string, format: Format = 'mp4', profile?: 'master', fast = false): Promise<string> {
+export async function render(dir: string, archive: Buffer, comp?: string, format: Format = 'mp4', profile?: 'master', fast = false, level?: ExportLevel): Promise<string> {
   const file = path.join(dir, 'project.tramme'), folder = path.join(dir, 'project'), out = path.join(dir, format === 'premiere' ? 'premiere.zip' : 'film.mp4');
   fs.writeFileSync(file, archive);
   // the archive's issues are named by its project, not by the folder it was unpacked into here
   await cli(['unpack', file, '--out', folder]).catch((e: Error) => { throw new Error(e.message.replaceAll(file, 'the project')); });
   const on = comp ? ['--comp', comp] : [];
   if (format === 'premiere') await cli(['premiere', folder, '--out', path.join(dir, 'premiere'), '--zip', out, ...on]);
-  else await cli(['render', folder, '--format', 'mp4', '--out', out, ...on, ...(profile === 'master' ? ['--master'] : []), ...(fast ? ['--fast'] : [])]);
+  else await cli(['render', folder, '--format', 'mp4', '--out', out, ...on, ...(profile === 'master' ? ['--master'] : []), ...(fast ? ['--fast'] : []), ...(level ? ['--quality', level] : [])]);
   return out;
 }
 
@@ -99,10 +100,12 @@ export const server = http.createServer(async (req, res) => {
       const format: Format = url.searchParams.get('format') === 'premiere' ? 'premiere' : 'mp4';
       const profile = url.searchParams.get('profile') === 'master' ? 'master' : undefined;
       const fast = url.searchParams.get('render') === 'fast';
+      const level = url.searchParams.get('level') ?? undefined;
+      if (level !== undefined && !isExportLevel(level)) { res.writeHead(400).end('invalid quality'); return; }
       const archive = await body(req);
       const r: Render = { id: randomUUID(), status: 'rendering', dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tramme-render-')), format };
       renders.set(r.id, r);
-      render(r.dir, archive, comp, format, profile, fast)
+      render(r.dir, archive, comp, format, profile, fast, level)
         .then((file) => Object.assign(r, { status: 'done', file }))
         .catch((e: Error) => Object.assign(r, { status: 'failed', error: e.message || 'the render failed' }))
         .finally(() => { r.over = Date.now(); });

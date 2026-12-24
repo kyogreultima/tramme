@@ -364,6 +364,9 @@ importers:
       '@tramme/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@tramme/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@tramme/plans':
         specifier: workspace:*
         version: link:../../packages/plans

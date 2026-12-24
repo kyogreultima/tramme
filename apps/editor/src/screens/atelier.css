@@ -635,6 +635,14 @@ svg.i.flip { transform: rotate(180deg); }
 .export-options .export-formats { margin-inline: 0; }
 .export-pop > .export-go, .export-pop > .btn { flex: none; }
 .export-pop .row { display: grid; grid-template-columns: 90px 1fr; gap: 8px; align-items: center; }
+/* the quality, size and rate of an export (plan D3) */
+.export-settings { display: flex; flex-direction: column; gap: 10px; }
+.export-settings .seg { min-width: 0; }
+.export-estimate { font-size: var(--fs-xs); }
+.export-advanced { display: flex; flex-direction: column; gap: 10px; }
+.export-advanced > summary { cursor: pointer; font-size: var(--fs-xs); color: var(--text-2); list-style-position: inside; }
+.export-advanced[open] > summary { margin-bottom: 10px; }
+.export-advanced > .row + .row, .export-advanced > .row + div { margin-top: 10px; }
 
 /* ── narrow screens: tabs in a bar along the bottom, above the safe area ── */
 .mobile-tabs { display: none; }

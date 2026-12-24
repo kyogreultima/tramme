@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
-import { pointer, stringifyDoc, type TrammeDoc } from '@tramme/core';
+import { audioClips, pointer, stringifyDoc, type TrammeDoc } from '@tramme/core';
 import { DOCUMENT } from '@tramme/project';
 import { api } from '../api.ts';
 import { confirmWith } from '../confirm.ts';
@@ -33,6 +33,8 @@ import { AccountMenu } from './AccountMenu.tsx';
 import { locale, m, t } from '../i18n/index.ts';
 import { go } from '../nav.ts';
 import { encodableDeep, warmEncoder } from '../encoders.ts';
+import { exportOptionsOf, exportSettings, loadExportSettings } from '../export-settings.ts';
+import { ExportSettings } from './ExportSettings.tsx';
 
 const FORMATS: [string, string, number, number][] = [
   ['9x16', '9:16 · 1080×1920', 1080, 1920],
@@ -145,7 +147,7 @@ function VersionsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
     </Popover>
   );
 }
-type ExpState = { done: number; total: number; preparing?: boolean } | Done | { error: string; layer?: import('../webexport.ts').FailedLayer };
+type ExpState = { done: number; total: number; preparing?: boolean; weight?: import('../webexport.ts').ExportWeight } | Done | { error: string; layer?: import('../webexport.ts').FailedLayer };
 
 // the export lives outside the popover: closing it (a click beside, the button
 // again) neither stops the export nor loses the finished file — opening the
@@ -170,7 +172,12 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   const setFormat = (id: WebFormat) => { expFormat.value = id; expState.value = null; };
   // the place's size and rate, for the composition it was chosen on
   const target = expTarget.value?.compId === S.compId.value ? expTarget.value : null;
-  const fps = target?.fps ?? c.fps;
+  // the quality, size and rate chosen for this project (plan D3), over the destination's
+  const projectId = S.project.value.id;
+  useEffect(() => { exportSettings.value = loadExportSettings(projectId); }, [projectId]);
+  const chosen = exportOptionsOf(exportSettings.value, c, target);
+  const fps = chosen.fps ?? c.fps;
+  const encode = { scale: chosen.scale, fps: chosen.fps, level: chosen.level, bitrate: chosen.bitrate, maxBytes: chosen.maxBytes, codec: chosen.codec, audioBitrate: chosen.audioBitrate, keyInterval: chosen.keyInterval };
   const video = VIDEO.has(format);
   // the part between the in mark and the out mark, when there are marks and it is asked for
   const marked = exportRangeOf(c), range = marked && expRange.value ? marked : undefined;
@@ -181,12 +188,12 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
     if (!deepable) return;
     let live = true;
     setDeepLabel(undefined);
-    const w = target?.width ?? c.width, h = target?.height ?? c.height;
+    const w = chosen.width, h = chosen.height;
     // the encoder asked ahead: its first answer of a session can take seconds (plan D2)
     warmEncoder(format, w, h);
     encodableDeep(format, w, h).then((d) => { if (live) setDeepLabel(d?.label ?? null); }).catch(() => { if (live) setDeepLabel(null); });
     return () => { live = false; };
-  }, [format, c.width, c.height, target?.width, target?.height]);
+  }, [format, chosen.width, chosen.height]);
   // the shorts of the document, named short-* by the build: exported one by one, in the format chosen above
   const shorts = shortsOf(S.doc.value);
   // time left empty after the last layer: the composition can be brought back to its content before the export
@@ -208,9 +215,9 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
           projectId: project.id,
         compId, registry, t: at, signal: expAbort.current.signal,
         samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value),
-        depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, scale: target?.scale, fps: target?.fps,
+        depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, ...encode,
         onPreparing: () => { if (sameExportProject(project) && expState.value && 'total' in expState.value) expState.value = { ...expState.value, preparing: true }; },
-        onProgress: (done, total) => { if (sameExportProject(project) && (done % 3 === 0 || done === total)) expState.value = { done, total }; },
+        onProgress: (done, total, weight) => { if (sameExportProject(project) && (done % 3 === 0 || done === total)) expState.value = { done, total, weight }; },
       }));
       const stem = safeName(S.project.peek().name);
       const name = format === 'svg' ? `${stem}_${at.toFixed(2)}.svg` : `${stem}.${r.ext}`;
@@ -240,7 +247,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
         const r = await waitExportProject(project, exportInBrowser(doc, base, format, {
           projectId: project.id,
           compId: cid, registry, signal: expAbort.current.signal,
-          samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value),
+          samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value), ...encode, scale: exportOptionsOf(exportSettings.peek(), doc.compositions[cid]).scale,
         }));
         const file = `${safeName(name)}.${r.ext}`;
         await saveBlob(r.blob, file);
@@ -255,7 +262,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   const enqueue = () => exportQueue.add({
     id: `${Date.now()}-${exportQueue.jobs.length}`, label: t('topbar.queuedName', { name: S.project.peek().name, format }), format,
     doc: S.doc.peek(), base: new URL(S.docUrl.peek(), location.href).href, compId: S.compId.peek(), registry: S.registry.peek(), project: S.project.peek().name, projectId: S.project.peek().id,
-    samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value), depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, t: S.time.peek(), scale: target?.scale, fps: target?.fps,
+    samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value), depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, t: S.time.peek(), ...encode,
   });
   // a copy in the project's renders/ folder (kept out of .tramme archives)
   const keep = async (done: Done) => {
@@ -280,8 +287,15 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
           </button>
         ))}
       </div>
-      <div class="row"><span class="muted">{t('common.image')}</span><span class="mono">{target ? `${target.width}×${target.height}` : `${c.width}×${c.height}`} · {t('common.nFps', { n: fps })} · {fmtSeconds(c.duration)}</span></div>
+      <div class="row"><span class="muted">{t('common.image')}</span><span class="mono">{chosen.width}×{chosen.height} · {t('common.nFps', { n: fps })} · {fmtSeconds(c.duration)}</span></div>
       {target && <div class="faint" style={{ fontSize: 11 }}>{t('publish.renderedAt', { size: `${target.width}×${target.height}`, fps: target.fps })} <button class="btn ghost sm" onClick={() => { expTarget.value = null; }}>{t('publish.ownSize')}</button></div>}
+      <ExportSettings c={c} format={format} projectId={projectId} target={target} seconds={range ? range[1] - range[0] : c.duration} sound={audioClips(S.doc.value, S.compId.value).length > 0} disabled={running()}>
+        {deepable && <div class="row"><span class="muted">{t('topbar.tenBit')}</span>
+          {deepLabel
+            ? <span title={deepLabel} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Toggle on={expDeep.value} onChange={(v) => { expDeep.value = v; }} /><span class="faint" style={{ fontSize: 11 }}>{deepLabel}</span></span>
+            : <span class="faint" style={{ fontSize: 11 }}>{deepLabel === null ? t('topbar.tenBitUnavailable') : t('common.searching')}</span>}
+        </div>}
+      </ExportSettings>
       {marked && video && <label class="row export-range"><span class="muted">{t('topbar.onlyMarked', { from: fmtSeconds(marked[0]), to: fmtSeconds(marked[1]) })}</span><Toggle on={expRange.value} onChange={(v) => { expRange.value = v; }} /></label>}
       {empty && <div class="export-trim"><span>{t('topbar.contentEndsAt', { end: fmtSeconds(end), duration: fmtSeconds(c.duration) })}</span><button class="btn sm" disabled={running()} onClick={trim}>{t('topbar.trimToContent')}</button></div>}
       {shorts.length > 1 && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -296,15 +310,11 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
       {video && <div class="row"><span class="muted">{t('topbar.blur')}</span>
         <Select value={samples} options={[['doc', t('topbar.documentSetting')], ['1', t('topbar.noBlurFast')], ['8', t('topbar.nSubFrames', { n: 8 })], ['16', t('topbar.nSubFrames', { n: 16 })]]} onChange={(v) => { expSamples.value = v; }} />
       </div>}
-      {deepable && <div class="row"><span class="muted">{t('topbar.tenBit')}</span>
-        {deepLabel
-          ? <span title={deepLabel} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Toggle on={expDeep.value} onChange={(v) => { expDeep.value = v; }} /><span class="faint" style={{ fontSize: 11 }}>{deepLabel}</span></span>
-          : <span class="faint" style={{ fontSize: 11 }}>{deepLabel === null ? t('topbar.tenBitUnavailable') : t('common.searching')}</span>}
-      </div>}
       {deepable && !hdrCapability() && <div class="faint" style={{ fontSize: 11 }}>{t('topbar.hdrUnavailable')}</div>}
       {state && 'total' in state && video && <>
         <div class="progress"><i style={{ width: `${(100 * state.done) / Math.max(1, state.total)}%` }} /></div>
         <div class="faint mono" style={{ fontSize: 11 }}>{state.preparing && state.done === 0 ? t('export.preparingEncoder') : t('common.frameDoneTotal', { done: state.done, total: state.total })}</div>
+        {state.weight && <div class="faint mono" style={{ fontSize: 11 }}>{t('export.weightSoFar', { written: (state.weight.bytes / 1e6).toFixed(1), expected: (state.weight.estimate / 1e6).toFixed(1) })}</div>}
       </>}
       {state && 'blob' in state && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ color: 'var(--ok)' }}>{t('topbar.doneInSS', { s: state.seconds.toFixed(1) })}</div>

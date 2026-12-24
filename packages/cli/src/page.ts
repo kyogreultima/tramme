@@ -27,6 +27,10 @@ const isolate = q.get('isolate') === '1';
 const deep = q.get('deep') === '1';
 /** the frames read as an HDR signal (PQ or HLG in BT.2020) */
 const hdr = q.get('hdr') === 'pq' || q.get('hdr') === 'hlg' ? q.get('hdr') as 'pq' | 'hlg' : undefined;
+/** the film's size and rate when they are not the composition's (--size, --fps): the document stays as it is (plan D3) */
+const scale = Number(q.get('scale')) > 0 ? Number(q.get('scale')) : 1;
+const fpsAsked = Number(q.get('fps')) > 0 ? Number(q.get('fps')) : 0;
+const rate = () => fpsAsked || renderer.comp.fps;
 /** whether this document is drawn by the sandbox: asked for, and code in it */
 const isolatedDoc = (doc: TrammeDoc) => isolate && needsIsolation(doc);
 // isolated, this page never runs a project's expression: they run in the sandbox
@@ -47,6 +51,7 @@ async function init() {
     raster: RENDER_PROFILES[DEFAULT_RENDER_PROFILE].raster,
     sandboxModules: isolated,
     deep,
+    scale,
     sandboxDeclarations: isolated ? (id) => {
       const decl = sandboxDeclaration(id);
       if (!decl) throw new Error(`plugin declaration missing: ${id}`);
@@ -73,13 +78,13 @@ async function sandboxReady(): Promise<PluginHost | null> {
 
 /** the sandbox's finished picture for frame f, its videos decoded on the page */
 async function sandboxFrame(f: number, { samples, shutter, motionBlur }: RenderOptions = {}): Promise<OffscreenCanvas> {
-  const time = f / renderer.comp.fps;
+  const time = f / rate();
   // the pictures this frame shows, brought in first (a project heavier than the room keeps some aside): the sandbox only has those kept
   await renderer.bringImages(time);
   const sb = await sandboxReady();
   if (!sb) throw new Error('the sandbox is off');
   const c = currentDoc!.compositions[renderer.compId];
-  const pic = await renderSandboxFrame(sb, renderer, { compId: renderer.compId, t: time, scale: 1, width: c.width, height: c.height, samples, shutter, motionBlur }, { export: true });
+  const pic = await renderSandboxFrame(sb, renderer, { compId: renderer.compId, t: time, scale, width: canvas().width, height: canvas().height, samples, shutter, motionBlur }, { export: true });
   if (pic.err) throw new Error(pic.err);
   if (!pic.bitmap) throw new Error(`frame ${f} drew nothing in the sandbox`);
   return pic.bitmap as OffscreenCanvas;
@@ -99,11 +104,11 @@ const api = {
   /** the watermark over the frames: off for a comparison with another player (check-export), never for a film */
   async watermark(on: boolean) { renderer.stamp = on ? await watermarkStamp(canvas().width, canvas().height) : null; },
   info() {
-    const c = renderer.comp;
+    const c = renderer.comp, fps = rate();
     return {
       title: renderer.doc.meta.title, comp: renderer.compId,
-      width: c.width, height: c.height, fps: c.fps, duration: c.duration,
-      frames: Math.round(c.duration * c.fps), markers: c.markers || [],
+      width: canvas().width, height: canvas().height, fps, duration: c.duration,
+      frames: Math.round(c.duration * fps), markers: c.markers || [],
     };
   },
   /** switch to another version of the document (validated, new assets loaded) */
@@ -126,7 +131,7 @@ const api = {
   /** PNG of one frame as a data URL; maxWidth scales it down (previews for the assistant) */
   async still(t: number, opts: RenderOptions = {}, maxWidth?: number): Promise<string> {
     if (await sandboxReady()) {
-      blitSandboxFrame(renderer, await sandboxFrame(Math.round(t * renderer.comp.fps), opts), t, false);
+      blitSandboxFrame(renderer, await sandboxFrame(Math.round(t * rate()), opts), t, false);
       const out = canvas();
       if (!maxWidth || out.width <= maxWidth) return dataUrl(out);
       const k = maxWidth / out.width, small = document.createElement('canvas');
@@ -164,7 +169,7 @@ const api = {
   },
   /** stream frames [f0, f1) over the WebSocket: 'yuv' (4:2:0 BT.709) or 'rgba' (straight alpha); returns ms per frame, and its parts */
   async capture(f0: number, f1: number, opts: RenderOptions = {}, kind: 'yuv' | 'rgba' | 'rgba64' = 'yuv', sink?: string): Promise<{ ms: number; parts: FrameParts }> {
-    const { width: W, height: H, fps } = renderer.comp;
+    const { width: W, height: H } = canvas(), fps = rate();
     const ws = new WebSocket(`ws://${location.host}/__tramme/ws${sink ? `?sink=${encodeURIComponent(sink)}` : ''}`);
     ws.binaryType = 'arraybuffer';
     let waiting: ((error?: string) => void) | null = null;

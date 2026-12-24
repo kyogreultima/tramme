@@ -16,6 +16,7 @@ import { internal } from './accounts.ts';
 
 import { DurableObject } from 'cloudflare:workers';
 import { HttpError, json, prefixedBucket, readJson, storageRoute, workspacePrefix, type Bucket, type Edge } from '@tramme/api';
+import { isExportLevel, type ExportLevel } from '@tramme/core/export-levels';
 import { termsOf } from '@tramme/plans';
 import type { Env } from './http.ts';
 import { limitsOn } from './limits.ts';
@@ -32,6 +33,8 @@ export interface Job {
   profile?: 'master';
   /** the render profile (packages/render/src/profiles.ts): fast, or faithful when absent */
   render?: 'fast';
+  /** a quality as the editor names it (light, normal, high, max): the film at its bitrate; the encoder's own when absent */
+  level?: ExportLevel;
   comp?: string;
   status: 'queued' | 'rendering' | 'done' | 'failed';
   createdAt: string;
@@ -68,7 +71,7 @@ export async function renderRoute(req: Request, env: Env, edge: Pick<Edge, 'work
     // the project must be there (its manifest), read through the storage routes
     const info = await storageRoute(new Request(new URL(`/api/projects/${project}`, url)), files, new URL(`/api/projects/${project}`, url)).catch(() => null);
     if (!info?.ok) throw new HttpError(404, 'project not found');
-    const body = await readJson<{ comp?: unknown; format?: unknown; profile?: unknown; render?: unknown }>(req);
+    const body = await readJson<{ comp?: unknown; format?: unknown; profile?: unknown; render?: unknown; level?: unknown }>(req);
     // the film is rendered at the project's size: above 1080p, it is a 4K export
     const { manifest } = (await info.json()) as { manifest: { width?: number; height?: number } };
     const quality: Quality = (manifest.width ?? 0) * (manifest.height ?? 0) > 1920 * 1080 ? '4k' : '1080p';
@@ -79,6 +82,7 @@ export async function renderRoute(req: Request, env: Env, edge: Pick<Edge, 'work
       id: newJob(), project, quality, ...(body.format === 'premiere' ? { format: 'premiere' as const } : {}), ...(typeof body.comp === 'string' && /^[\w-]{1,64}$/.test(body.comp) ? { comp: body.comp } : {}),
       ...(body.profile === 'master' && body.format !== 'premiere' ? { profile: 'master' as const } : {}),
       ...(body.render === 'fast' && body.format !== 'premiere' ? { render: 'fast' as const } : {}),
+      ...(isExportLevel(body.level) && body.format !== 'premiere' ? { level: body.level } : {}),
       status: 'queued', createdAt: now, updatedAt: now, priority: terms.priorityQueue, ...(edge.userId ? { userId: edge.userId } : {}),
     };
     await writeJob(files, job);
@@ -252,7 +256,7 @@ export function rendererOf(env: Env): Renderer {
   const refused = async (res: Response) => new Error((await res.text()).trim().slice(0, 480) || `the renderer answered ${res.status}`);
   return {
     async start(archive, job) {
-      const q = new URLSearchParams({ quality: job.quality, ...(job.format ? { format: job.format } : {}), ...(job.profile ? { profile: job.profile } : {}), ...(job.render ? { render: job.render } : {}), ...(job.comp ? { comp: job.comp } : {}) });
+      const q = new URLSearchParams({ quality: job.quality, ...(job.format ? { format: job.format } : {}), ...(job.profile ? { profile: job.profile } : {}), ...(job.render ? { render: job.render } : {}), ...(job.level ? { level: job.level } : {}), ...(job.comp ? { comp: job.comp } : {}) });
       const res = await call(`/render?${q}`, { method: 'POST', body: archive });
       if (!res.ok) throw await refused(res);
       return ((await res.json()) as { id: string }).id;

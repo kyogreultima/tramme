@@ -27,6 +27,8 @@ import { nextWait } from '../render-pace.ts';
 import { S, toast } from '../state.ts';
 import { tauri } from '../tauri.ts';
 import { Icon } from './icons.tsx';
+import { loadExportSettings } from '../export-settings.ts';
+
 
 interface Job { id: string; project: string; status: 'queued' | 'rendering' | 'done' | 'failed'; file?: string; error?: string; format?: 'mp4' | 'premiere' }
 /** a job followed from this browser, with the name of its project for the notification and its id as this page knows it (an app shows the account's under its own) */
@@ -95,7 +97,8 @@ async function start(format: 'mp4' | 'premiere' = 'mp4') {
   const project = S.project.peek();
   try {
     const job = await answered(await fetch(`/api/projects/${encodeURIComponent(project.id)}/renders`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ comp: S.compId.peek(), ...(format === 'premiere' ? { format } : {}) }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, // the film at the quality chosen in the export panel (plan D3), its name the same as on the command line
+      body: JSON.stringify({ comp: S.compId.peek(), ...(format === 'premiere' ? { format } : { level: loadExportSettings(project.id).level }) }),
     }));
     keep([...followed.peek().filter((f) => projectOf(f) !== project.id || under(f.job)), { job, name: project.name, project: project.id }]);
     // a new job: asked about soon again

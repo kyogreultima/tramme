@@ -1,0 +1,87 @@
+// The export's quality, size and rate, as the panel sets them (plan D3): kept
+// for each project on this device, never in the document (the export renders the
+// same document otherwise). The options the export takes, and the weight they
+// make, come from the same settings.
+
+import { signal } from '@preact/signals';
+import { audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, exportSizeOf, isExportLevel, videoBitrate, type Composition, type ExportLevel } from '@tramme/core';
+import type { VideoCodec } from 'mediabunny';
+import type { WebFormat } from './formats.ts';
+
+/** how the bitrate is chosen: by the quality, in Mb/s, or by a weight not to pass */
+export type RateBy = 'quality' | 'bitrate' | 'weight';
+
+export interface ExportSettings {
+  level: ExportLevel;
+  /** 'own': the composition's size (or the destination's); else 2160p…480p, or a percentage */
+  size: string;
+  codec?: VideoCodec;
+  rateBy: RateBy;
+  mbps?: number;
+  maxMb?: number;
+  /** frames a second; none: the composition's (or the destination's) */
+  fps?: number;
+  audioKbps?: number;
+  /** seconds between key frames */
+  keyInterval?: number;
+}
+
+export const DEFAULT_EXPORT_SETTINGS: ExportSettings = { level: DEFAULT_EXPORT_LEVEL, size: 'own', rateBy: 'quality' };
+
+/** the sizes the panel offers, by their short side, then percentages */
+export const SIZE_CHOICES = ['own', '2160p', '1440p', '1080p', '720p', '480p', '200%', '150%', '75%', '50%', '25%'] as const;
+export const FPS_CHOICES = [24, 25, 30, 50, 60] as const;
+export const CODEC_CHOICES: { codec: VideoCodec; label: string; containers: WebFormat[] }[] = [
+  { codec: 'avc', label: 'H.264', containers: ['mp4'] },
+  { codec: 'hevc', label: 'HEVC (H.265)', containers: ['mp4'] },
+  { codec: 'av1', label: 'AV1', containers: ['mp4', 'webm'] },
+  { codec: 'vp9', label: 'VP9', containers: ['mp4', 'webm'] },
+];
+
+export const exportSettings = signal<ExportSettings>(DEFAULT_EXPORT_SETTINGS);
+
+const key = (projectId: string) => `tramme.export.${projectId}`;
+
+/** a project's settings as last chosen on this device; the defaults otherwise (and for anything unreadable) */
+export function loadExportSettings(projectId: string): ExportSettings {
+  try {
+    const v = JSON.parse(localStorage.getItem(key(projectId)) ?? 'null') as Partial<ExportSettings> | null;
+    if (!v || typeof v !== 'object') return DEFAULT_EXPORT_SETTINGS;
+    const num = (x: unknown, lo: number, hi: number) => (typeof x === 'number' && x >= lo && x <= hi ? x : undefined);
+    return {
+      level: isExportLevel(v.level) ? v.level : DEFAULT_EXPORT_LEVEL,
+      size: typeof v.size === 'string' && (SIZE_CHOICES as readonly string[]).includes(v.size) ? v.size : 'own',
+      codec: CODEC_CHOICES.some((c) => c.codec === v.codec) ? v.codec : undefined,
+      rateBy: v.rateBy === 'bitrate' || v.rateBy === 'weight' ? v.rateBy : 'quality',
+      mbps: num(v.mbps, 0.1, 500), maxMb: num(v.maxMb, 0.1, 100_000), fps: num(v.fps, 1, 240), audioKbps: num(v.audioKbps, 32, 512), keyInterval: num(v.keyInterval, 0.1, 60),
+    };
+  } catch { return DEFAULT_EXPORT_SETTINGS; }
+}
+
+export function saveExportSettings(projectId: string, s: ExportSettings) {
+  exportSettings.value = s;
+  try { localStorage.setItem(key(projectId), JSON.stringify(s)); } catch { /* private mode, or full: the defaults next time */ }
+}
+
+/** the export's options from the settings, for a composition (and a destination's size and rate, plan D1) */
+export function exportOptionsOf(s: ExportSettings, c: Composition, target?: { scale: number; fps: number } | null) {
+  const sized = s.size === 'own' ? null : exportSizeOf(c.width, c.height, s.size);
+  const scale = sized?.scale ?? target?.scale ?? 1;
+  return {
+    scale: scale === 1 ? undefined : scale,
+    fps: s.fps ?? target?.fps,
+    width: sized?.width ?? Math.round(c.width * scale), height: sized?.height ?? Math.round(c.height * scale),
+    level: s.level, codec: s.codec, keyInterval: s.keyInterval,
+    audioBitrate: s.audioKbps ? s.audioKbps * 1000 : undefined,
+    bitrate: s.rateBy === 'bitrate' && s.mbps ? Math.round(s.mbps * 1e6) : undefined,
+    maxBytes: s.rateBy === 'weight' && s.maxMb ? Math.round(s.maxMb * 1e6) : undefined,
+  };
+}
+
+/** the weight a film of `seconds` would have with these options, bytes (null for a format whose weight is not a bitrate) */
+export function estimateOf(format: WebFormat, o: ReturnType<typeof exportOptionsOf>, fps: number, seconds: number, sound: boolean): number | null {
+  if (format !== 'mp4' && format !== 'webm') return null;
+  const audioBps = sound ? o.audioBitrate ?? audioBitrate(o.level, format === 'webm' ? 'opus' : 'aac') : 0;
+  const videoBps = o.bitrate ?? (o.maxBytes ? bitrateForBytes(o.maxBytes, seconds, audioBps) : videoBitrate(o.level, o.width, o.height, fps, o.codec ?? (format === 'webm' ? 'vp9' : 'avc')));
+  return estimateBytes(seconds, videoBps, audioBps);
+}

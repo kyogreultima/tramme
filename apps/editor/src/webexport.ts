@@ -5,8 +5,9 @@
 // SVG come from @tramme/interop.
 
 import { frameSpan } from './exportspan.ts';
-import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
 import { encodableAudio, encodableDeep, encodableVideo, encoderKnown, videoCodecsOf } from './encoders.ts';
+import { audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, videoBitrate, type ExportLevel } from '@tramme/core';
 import { applyPalette, GIFEncoder, quantize } from 'gifenc';
 import { zipSync } from 'fflate';
 import { LayerError, type TrammeDoc, type Registry } from '@tramme/core';
@@ -35,7 +36,7 @@ export interface WebExportOptions {
   profile?: RenderProfileName;
   /** time of the SVG */
   t?: number;
-  onProgress?: (done: number, total: number) => void;
+  onProgress?: (done: number, total: number, weight?: ExportWeight) => void;
   signal?: AbortSignal;
   /** MP4 and WebM: 10 bits a channel when this browser encodes it (deepCodec), read from the half-float frame */
   depth?: 8 | 10;
@@ -51,9 +52,28 @@ export interface WebExportOptions {
   fps?: number;
   /** the encoder is being started (its first answer of the session, plan D2): said before the frames come */
   onPreparing?: () => void;
+  /** MP4 and WebM: the quality, a bitrate (plan D3); the highest by default, as before */
+  level?: ExportLevel;
+  /** the video's bits a second, over the quality's */
+  bitrate?: number;
+  /** a file of at most this many bytes (a message's limit): the bitrate follows from it */
+  maxBytes?: number;
+  /** the codec tried first, when this browser encodes it in the container */
+  codec?: VideoCodec;
+  /** the sound's bits a second, over the quality's */
+  audioBitrate?: number;
+  /** seconds between key frames (2 by default) */
+  keyInterval?: number;
 }
 
-export interface WebExportResult { blob: Blob; ext: string; warnings: string[] }
+export interface WebExportResult {
+  blob: Blob; ext: string; warnings: string[];
+  /** a film's weight as estimated before its frames (plan D3), bytes */
+  estimate?: number;
+}
+
+/** what an export says of the film's weight as it goes: the bytes encoded so far, and the weight it now expects (corrected by the real rate after 60 frames) */
+export interface ExportWeight { bytes: number; estimate: number }
 
 /** the layer that stopped an export: which, in which composition, when, and why */
 export interface FailedLayer { id: string; name?: string; compId: string; t: number; reason: string }
@@ -268,25 +288,38 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     if (tenBit && !sandboxed && !deep) throw new Error(t('export.noTenBit'));
     const deepWarn = tenBit && sandboxed ? [t('export.tenBitPlugins')] : [];
     const wide = deep ? new Uint16Array(W * H * 4) : null, planes = deep ? new Uint16Array(W * H * 1.5) : null;
-    const codec = await encodableVideo(videoCodecsOf(webm ? 'webm' : 'mp4'), { width: W, height: H });
+    // the codec asked for first, when the container takes it
+    const fits = (c: VideoCodec) => (webm ? ['vp9', 'vp8', 'av1'] : ['avc', 'hevc', 'vp9', 'av1']).includes(c);
+    const codecs = videoCodecsOf(webm ? 'webm' : 'mp4');
+    const codec = (opts.codec && fits(opts.codec) && opts.codec !== codecs[0] ? await encodableVideo([opts.codec], { width: W, height: H }) : null)
+      ?? await encodableVideo(codecs, { width: W, height: H });
     if (!codec) throw new Error(t('export.noVideoCodecAvailable', { w: W, h: H }));
     const audioCodec = webm ? 'opus' : 'aac';
+    // the bitrate and the weight it makes (plan D3): a quality, a bitrate given, or a weight not to pass
+    const level = opts.level ?? DEFAULT_EXPORT_LEVEL, seconds = frames / fps;
+    const audioBps = sound ? opts.audioBitrate ?? audioBitrate(level, audioCodec) : 0;
+    const videoBps = opts.bitrate ?? (opts.maxBytes ? bitrateForBytes(opts.maxBytes, seconds, audioBps) : videoBitrate(level, W, H, fps, deep?.codec ?? codec));
+    const estimate = estimateBytes(seconds, videoBps, audioBps);
     const encode = async (hardwareAcceleration: 'no-preference' | 'prefer-software'): Promise<Blob> => {
       // on a phone the film goes to a file as it is encoded (a long one would not fit in memory): the MP4 is patched in place, so no fast start
       const device = platform === 'android' ? await deviceTarget(`export-${Date.now().toString(36)}.${webm ? 'webm' : 'mp4'}`) : null;
       const target = device?.target ?? new BufferTarget();
       const output = new Output({ format: webm ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: device ? false : 'in-memory' }), target });
-      const quality = new Quality('very-high');
+      const quality = new Quality({ bitrate: videoBps }), keyFrameInterval = opts.keyInterval ?? 2;
+      // the bytes encoded so far: the weight expected is corrected by them after 60 frames
+      let bytes = 0;
+      const onEncodedPacket = (packet: { data: Uint8Array }) => { bytes += packet.data.byteLength; };
+      const weight = (done: number): ExportWeight => ({ bytes, estimate: done >= 60 && bytes > 0 ? Math.round((bytes / done) * frames * 1.01 + (audioBps * seconds) / 8) : estimate });
       // 10 bits: I420P10 planes from the 16-bit frame; MP4: the visible canvas (opaque); WebM: straight RGBA frames, alpha kept
       const video = deep
-        ? new VideoSampleSource({ codec: deep.codec, fullCodecString: deep.full, quality, keyFrameInterval: 2, hardwareAcceleration })
+        ? new VideoSampleSource({ codec: deep.codec, fullCodecString: deep.full, quality, keyFrameInterval, hardwareAcceleration, onEncodedPacket })
         : webm
-        ? new VideoSampleSource({ codec, quality, keyFrameInterval: 2, alpha: 'keep', hardwareAcceleration })
-        : new CanvasSource(canvas, { codec, quality, keyFrameInterval: 2, hardwareAcceleration, ...(codec === 'avc' ? AVC_FROM_STREAM : {}) });
+        ? new VideoSampleSource({ codec, quality, keyFrameInterval, alpha: 'keep', hardwareAcceleration, onEncodedPacket })
+        : new CanvasSource(canvas, { codec, quality, keyFrameInterval, hardwareAcceleration, onEncodedPacket, ...(codec === 'avc' ? AVC_FROM_STREAM : {}) });
       output.addVideoTrack(video, { frameRate: fps });
       let audio: AudioBufferSource | null = null;
       if (sound) {
-        audio = new AudioBufferSource({ codec: audioCodec, quality: new Quality('high') });
+        audio = new AudioBufferSource({ codec: audioCodec, quality: new Quality({ bitrate: audioBps }) });
         output.addAudioTrack(audio);
       }
       await output.start();
@@ -312,7 +345,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
             }
             await encoderStep(video.add(k / fps, 1 / fps), opts.signal);
           }
-          opts.onProgress?.(k + 1, frames);
+          opts.onProgress?.(k + 1, frames, weight(k + 1));
         }
         if (audio && sound) await encoderStep(audio.add(sound), opts.signal);
         await encoderStep(output.finalize(), opts.signal);
@@ -328,12 +361,12 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     const ext = webm ? 'webm' : 'mp4';
     const audioWarn = audioFallback ? [t('export.webmForSound')] : [];
     try {
-      return { blob: await encode('no-preference'), ext, warnings: [...audioWarn, ...deepWarn, ...(deep ? [t('export.tenBitWith', { codec: deep.label })] : [])] };
+      return { blob: await encode('no-preference'), ext, estimate, warnings: [...audioWarn, ...deepWarn, ...(deep ? [t('export.tenBitWith', { codec: deep.label })] : [])] };
     } catch (e) {
       if (!(e instanceof EncoderStalled)) throw e;
       // the hardware encoder stalled: the whole film again, encoded in software (slower, but it finishes)
       opts.onProgress?.(0, frames);
-      return { blob: await encode('prefer-software'), ext, warnings: [...audioWarn, ...deepWarn, t('export.softwareEncoder', { s: ENCODE_LIMIT / 1000 })] };
+      return { blob: await encode('prefer-software'), ext, estimate, warnings: [...audioWarn, ...deepWarn, t('export.softwareEncoder', { s: ENCODE_LIMIT / 1000 })] };
     }
   } finally {
     // the graphics card given back at once: a page holds only so many contexts, and the preview needs its own

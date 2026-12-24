@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
-import { ffmetadata, type Chapter } from '@tramme/core';
+import { audioBitrate, ffmetadata, videoBitrate, type Chapter, type ExportLevel } from '@tramme/core';
 import type { HardwareEncoder } from './hardware.ts';
 
 export const FFMPEG = ffmpegPath as unknown as string;
@@ -62,6 +62,8 @@ export interface EncoderJob {
   depth?: 8 | 10;
   /** an HDR signal (10 bits only): the frames come as PQ or HLG in BT.2020 and are tagged so */
   hdr?: HdrSignal;
+  /** a quality as the editor names it (plan D3): the video and the sound at its bitrates, in place of the CRF */
+  level?: ExportLevel;
 }
 
 /** the sound's codec in each container */
@@ -72,14 +74,17 @@ const AUDIO_CODEC: Partial<Record<VideoFormat, string[]>> = {
 };
 
 /** ffmpeg's arguments to encode raw frames read on stdin */
-export function encoderArgs({ format, W, H, fps, frames, out, audio, crf, startNumber = 0, depth = 8, quality = 'fast', hardware, hdr }: EncoderJob): string[] {
+export function encoderArgs({ format, W, H, fps, frames, out, audio, crf, startNumber = 0, depth = 8, quality = 'fast', hardware, hdr, level }: EncoderJob): string[] {
   if (depth === 10 && !DEEP_FORMATS.includes(format)) throw new Error(`${format} has no 10-bit form (${DEEP_FORMATS.join(', ')})`);
   if (hdr && (depth !== 10 || !HDR_FORMATS.includes(format))) throw new Error(`HDR is written at 10 bits in ${HDR_FORMATS.join(', ')}`);
   const color = hdr ? hdrColor(hdr) : COLOR;
   const deep = depth === 10;
   const dur = (frames / fps).toFixed(6);
   const pix = deep ? ['-pix_fmt', 'rgba64le'] : format === 'mp4' ? ['-pix_fmt', 'yuv420p', ...COLOR] : ['-pix_fmt', 'rgba'];
-  const accelerated = format === 'mp4' && !deep && quality === 'fast' && crf === undefined ? hardware : null;
+  const accelerated = format === 'mp4' && !deep && quality === 'fast' && crf === undefined && level === undefined ? hardware : null;
+  // a quality: the bitrate the editor gives it, held within a buffer of two seconds' worth (a CRF given wins)
+  const rated = level && crf === undefined ? (codec: string) => { const b = videoBitrate(level, W, H, fps, codec); return ['-b:v', String(b), '-maxrate', String(Math.round(b * 1.5)), '-bufsize', String(b * 2)]; } : null;
+  const sound = (container: 'mp4' | 'webm') => (level ? [...AUDIO_CODEC[container]!.filter((_, i, a) => a[i - 1] !== '-b:a' && a[i] !== '-b:a'), '-b:a', `${audioBitrate(level, container === 'webm' ? 'opus' : 'aac') / 1000}k`] : AUDIO_CODEC[container]!);
   const args = ['-y', '-hide_banner', '-loglevel', 'error', ...(accelerated?.inputArgs ?? []), '-f', 'rawvideo', ...pix, '-s', `${W}x${H}`, '-r', String(fps), '-i', '-'];
   const withAudio = !!audio && (format === 'mp4' || format === 'mov' || format === 'webm');
   if (withAudio) args.push('-i', audio, '-map', '0:v', '-map', '1:a');
@@ -89,14 +94,14 @@ export function encoderArgs({ format, W, H, fps, frames, out, audio, crf, startN
   switch (format) {
     case 'mp4':
       // 10 bits: H.265 Main 10, tagged hvc1 (QuickTime, Safari)
-      if (deep) { args.push(...toTv, '-c:v', 'libx265', '-preset', quality === 'master' ? 'slow' : 'fast', '-crf', String(crf ?? 16), '-profile:v', 'main10', '-pix_fmt', 'yuv420p10le', ...color, '-tag:v', 'hvc1', '-x265-params', `log-level=error${hdr ? x265Hdr(hdr) : ''}`, ...(withAudio ? AUDIO_CODEC.mp4! : []), '-t', dur, '-movflags', '+faststart', out); break; }
+      if (deep) { args.push(...toTv, '-c:v', 'libx265', '-preset', quality === 'master' ? 'slow' : 'fast', ...(rated?.('hevc') ?? ['-crf', String(crf ?? 16)]), '-profile:v', 'main10', '-pix_fmt', 'yuv420p10le', ...color, '-tag:v', 'hvc1', '-x265-params', `log-level=error${hdr ? x265Hdr(hdr) : ''}`, ...(withAudio ? sound('mp4') : []), '-t', dur, '-movflags', '+faststart', out); break; }
       if (accelerated) {
         args.push('-c:v', accelerated.name, ...accelerated.args, '-pix_fmt', accelerated.pixFmt, ...COLOR, '-g', String(fps * 2),
           ...(withAudio ? AUDIO_CODEC.mp4! : []), '-t', dur, '-movflags', '+faststart', out);
         break;
       }
-      args.push('-c:v', 'libx264', '-preset', H264[quality].preset, '-crf', String(crf ?? H264[quality].crf), '-profile:v', 'high', '-pix_fmt', 'yuv420p', ...COLOR, '-g', String(fps * 2), '-bf', '2',
-        ...(withAudio ? AUDIO_CODEC.mp4! : []), '-t', dur, '-movflags', '+faststart', out);
+      args.push('-c:v', 'libx264', '-preset', H264[quality].preset, ...(rated?.('avc') ?? ['-crf', String(crf ?? H264[quality].crf)]), '-profile:v', 'high', '-pix_fmt', 'yuv420p', ...COLOR, '-g', String(fps * 2), '-bf', '2',
+        ...(withAudio ? sound('mp4') : []), '-t', dur, '-movflags', '+faststart', out);
       break;
     case 'mov':
       args.push(...toTv, '-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', '-alpha_bits', '16', '-vendor', 'apl0', ...color,
@@ -104,8 +109,8 @@ export function encoderArgs({ format, W, H, fps, frames, out, audio, crf, startN
       break;
     case 'webm':
       // 10 bits: VP9 profile 2, without its alpha (VP9 carries no 10-bit alpha)
-      args.push(...toTv, '-c:v', 'libvpx-vp9', ...(deep ? ['-profile:v', '2', '-pix_fmt', 'yuv420p10le'] : ['-pix_fmt', 'yuva420p']), '-b:v', '0', '-crf', '22', '-deadline', 'good', '-cpu-used', VP9_CPU[quality], '-row-mt', '1', ...color,
-        ...(withAudio ? AUDIO_CODEC.webm! : []), '-t', dur, out);
+      args.push(...toTv, '-c:v', 'libvpx-vp9', ...(deep ? ['-profile:v', '2', '-pix_fmt', 'yuv420p10le'] : ['-pix_fmt', 'yuva420p']), ...(rated?.('vp9') ?? ['-b:v', '0', '-crf', '22']), '-deadline', 'good', '-cpu-used', VP9_CPU[quality], '-row-mt', '1', ...color,
+        ...(withAudio ? sound('webm') : []), '-t', dur, out);
       break;
     case 'gif':
       args.push('-filter_complex', '[0:v]split[a][b];[a]palettegen=reserve_transparent=1:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle', '-loop', '0', out);

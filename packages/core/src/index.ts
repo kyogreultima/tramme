@@ -50,6 +50,7 @@ export * from './faces.ts';
 export * from './interpolate.ts';
 export * from './timing.ts';
 export * from './fit-content.ts';
+export * from './export-levels.ts';
 export * from './montage.ts';
 export * from './chapters.ts';
 export * from './syncoffset.ts';

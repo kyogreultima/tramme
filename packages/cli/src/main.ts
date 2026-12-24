@@ -2,10 +2,12 @@
 //   tramme validate <doc>
 //   tramme check    <doc> [--comp id] [--isolate]                      the picture checks, issues folded by cause
 //   tramme still    <doc> --t 0.5,1.2 [--out dir] [--samples n] [--comp id]
-//   tramme cloud-export <doc|project.tramme> [--app url] [--token tr_…] [--out film.mp4] [--comp id] [--master] [--fast]   rendered in the cloud of an account (cloud-export.ts)
-//   tramme render   <doc> [--format mp4|mov|webm|gif|png] [--out file] [--samples n] [--from s] [--to s] [--crf n] [--mute] [--comp id] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--fast] [--isolate]
+//   tramme cloud-export <doc|project.tramme> [--app url] [--token tr_…] [--out film.mp4] [--comp id] [--master] [--fast] [--quality light|normal|high|max]   rendered in the cloud of an account (cloud-export.ts)
+//   tramme render   <doc> [--format mp4|mov|webm|gif|png] [--out file] [--samples n] [--from s] [--to s] [--crf n] [--mute] [--comp id] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--fast] [--isolate] [--quality light|normal|high|max] [--size 720p|50%] [--fps n]
 //                   --hdr: an HDR signal at 10 bits (mp4, mov, webm), the film's white at the reference white of HDR (203 cd/m²)
 //                   --master: the encoder's slow settings, the best picture for its size (default: fast, for the web)
+//                   --quality light|normal|high|max: a bitrate, named as in the editor (4, 8, 14, 26 Mb/s in 1080p30); the weight expected is printed
+//                   --size 720p|1080p|4k|50%: the film's size (its short side, or a percentage); --fps n: its rate. The document is not changed
 //                   --fast: the fast render profile, one picture a frame blurred along each layer's move (default: the composition's sub-frames, as the editor's export)
 //                   --isolate: a project with code drawn in its sandbox, not on the render page (slower)
 //   tramme export   <doc> --format lottie|svg|wav [--t s] [--comp id] [--out file]
@@ -25,7 +27,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { isolateExpressions, upgradeDoc, documentJsonSchema, stringifyDoc, validate, type TrammeDoc } from '@tramme/core';
+import { audioBitrate, estimateBytes, EXPORT_LEVELS, exportSizeOf, isExportLevel, isolateExpressions, upgradeDoc, documentJsonSchema, stringifyDoc, validate, videoBitrate, type ExportLevel, type TrammeDoc } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { fromLottie, toLottie, toSvg } from '@tramme/interop';
 import { fileAssetReader } from '@tramme/interop/node';
@@ -66,6 +68,12 @@ const str = (k: string) => (typeof flags[k] === 'string' ? (flags[k] as string) 
 const hdrOf = (v: string | undefined): 'pq' | 'hlg' | undefined => {
   if (v === undefined) return undefined;
   if (v !== 'pq' && v !== 'hlg') throw new Error(`--hdr takes pq or hlg, not ${v}`);
+  return v;
+};
+/** --quality: a quality as the editor names it (light, normal, high, max) */
+const levelOf = (v: string | undefined): ExportLevel | undefined => {
+  if (v === undefined) return undefined;
+  if (!isExportLevel(v)) throw new Error(`--quality takes ${EXPORT_LEVELS.join(', ')}, not ${v}`);
   return v;
 };
 // a project's code runs on the render page unless asked otherwise (browser.ts)
@@ -157,12 +165,20 @@ async function cmdRender(file: string) {
     const out = path.resolve(str('out') ?? path.join('out', format === 'png' ? `${stem(file)}_png` : `${stem(file)}.${format}`));
     // pages rendering segments at once: as many as the machine takes, unless --pages says otherwise (1: one after the other)
     const pages = num('pages') ?? defaultPages(s.info.width, s.info.height);
-    console.log(`rendering ${stem(file)} (${format}): ${s.info.width}x${s.info.height} at ${s.info.fps} fps${pages > 1 ? `, up to ${pages} pages at once` : ''}`);
+    const level = levelOf(str('quality')), sized = str('size') ? exportSizeOf(s.info.width, s.info.height, str('size')!) : null, fps = num('fps') ?? s.info.fps;
+    const width = sized?.width ?? s.info.width, height = sized?.height ?? s.info.height;
+    console.log(`rendering ${stem(file)} (${format}): ${width}x${height} at ${fps} fps${level ? `, ${level} quality` : ''}${pages > 1 ? `, up to ${pages} pages at once` : ''}`);
     const r = await renderVideo(s.server, s.page, {
       docUrl: s.docUrl, doc, compId: str('comp'), format, samples: num('samples'), from: num('from'), to: num('to'), crf: num('crf'), quality: flags.master ? 'master' : 'fast', ...(flags.fast ? { profile: 'fast' as const } : {}), mute: !!flags.mute, out, pages, depth: num('depth') === 10 || str('hdr') ? 10 : 8, hdr: hdrOf(str('hdr')),
+      size: str('size'), fps: num('fps'), level: levelOf(str('quality')),
     });
     console.log(`${r.frames} frames in ${r.seconds.toFixed(1)} s (${r.msPerFrame.toFixed(0)} ms/frame${'pages' in r ? `, ${r.pages} pages` : ''})${r.audio ? ', with sound' : ''} -> ${path.relative(process.cwd(), out)}`);
     console.log(`  per frame: ${formatParts(r.parts)}`);
+    // the weight a quality was to make, beside the file's (plan D3)
+    if (level && (format === 'mp4' || format === 'webm') && fs.existsSync(out)) {
+      const seconds = r.frames / fps, estimate = estimateBytes(seconds, videoBitrate(level, width, height, fps, format === 'webm' ? 'vp9' : 'avc'), r.audio ? audioBitrate(level, format === 'webm' ? 'opus' : 'aac') : 0);
+      console.log(`  weight: ${(fs.statSync(out).size / 1e6).toFixed(1)} MB (about ${(estimate / 1e6).toFixed(1)} MB expected at ${level})`);
+    }
     console.log(r.verification ? '  Delivery checked: decoded dimensions, cadence, frame count and duration match the render.' : '  Delivery check skipped: GIF and PNG sequences use different timing rules.');
   } finally { await s.close(); scenes.cleanup(); }
 }
@@ -375,7 +391,7 @@ const COMMANDS: Record<string, () => Promise<void> | void> = {
     const files = fs.statSync(src).isDirectory() ? readFolder(src) : unpackProject(new Uint8Array(fs.readFileSync(src)));
     const token = str('token') ?? process.env.TRAMME_TOKEN;
     if (!token) throw new Error('an API token is needed: --token tr_… or TRAMME_TOKEN (made in the app, Your space, API tokens)');
-    await cloudExport(files, { app: str('app') ?? process.env.TRAMME_APP_URL ?? 'https://app.tramme.dev', token, out: str('out') ?? `${path.basename(src).replace(/\.(tramme|trame|emotion)$/, '')}.mp4`, comp: str('comp'), ...(flags.master ? { profile: 'master' } : {}), ...(flags.fast ? { render: 'fast' as const } : {}) });
+    await cloudExport(files, { app: str('app') ?? process.env.TRAMME_APP_URL ?? 'https://app.tramme.dev', token, out: str('out') ?? `${path.basename(src).replace(/\.(tramme|trame|emotion)$/, '')}.mp4`, comp: str('comp'), ...(flags.master ? { profile: 'master' } : {}), ...(flags.fast ? { render: 'fast' as const } : {}), level: levelOf(str('quality')) });
   },
   nodes: () => cmdNodes(pos[0]),
   bench: async () => { const { bench } = await import('./bench.ts'); await bench(pos[0], { layer: str('layer'), t: num('t'), width: num('width'), height: num('height'), dpr: num('dpr') }); },

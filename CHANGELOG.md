@@ -25,6 +25,8 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The progress bar and the end card can be added from the "/" menu, like the title and the lower third.
 - A fuller layer menu, the same on the picture, in the layer list and in the timeline: cut, copy, paste, paste attributes, group and ungroup, lock, stacking order, align, reset transform, replace media, save as preset and show in the list, with their shortcuts.
 - Changing a composition's size in the inspector asks whether to fit the content to the new frame or change the frame only
+- The export panel has a quality (Light, Normal, High, Maximum) and a size (4K to 480p, or a percentage), with the estimated weight and length, and an Advanced part for the codec, a bitrate or a maximum weight, the frame rate, the sound's bitrate and the key frame interval; the choice is remembered for each project and the default stays the quality of before
+- The command line takes --quality light|normal|high|max, --size and --fps for tramme render, and --quality for cloud-export; online renders use the quality chosen in the export panel
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

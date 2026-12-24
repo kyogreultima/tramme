@@ -129,6 +129,26 @@ describe('export on a server of one', () => {
     expect(((await (await local(env, `/api/renders/${job.id}`)).json()) as Job).status).toBe('done');
   });
 
+  it('passes a quality named as in the editor to the renderer, and leaves out one that is not (plan D3)', async () => {
+    const { env, files } = server();
+    const id = ((await (await local(env, '/api/projects', { method: 'POST', body: JSON.stringify({ name: 'Film' }) })).json()) as { id: string }).id;
+    const light = await (await local(env, `/api/projects/${id}/renders`, { method: 'POST', body: JSON.stringify({ level: 'light' }) })).json() as Job;
+    const odd = await (await local(env, `/api/projects/${id}/renders`, { method: 'POST', body: JSON.stringify({ level: 'huge' }) })).json() as Job;
+    expect(light.level).toBe('light');
+    expect(odd.level).toBeUndefined();
+    const asked: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+      asked.push(`${init.method ?? 'GET'} ${url}`);
+      if (init.method === 'POST') return Response.json({ id: 'r1' }, { status: 202 });
+      if (init.method === 'DELETE') return new Response(null, { status: 204 });
+      if (url.endsWith('/film')) return new Response(new Uint8Array([7]));
+      return Response.json({ status: 'done' });
+    }) as typeof fetch;
+    try { await runJob(files, SERVER, light.id, rendererOf(env), 1); } finally { globalThis.fetch = real; }
+    expect(asked[0]).toMatch(/^POST http:\/\/127\.0\.0\.1:8080\/render\?quality=1080p&level=light/);
+  });
+
   it('fails a job whose renderer restarted during it, with that reason, and leaves a renderer that does not answer for a while be', async () => {
     const { env, files } = server();
     const id = ((await (await local(env, '/api/projects', { method: 'POST', body: JSON.stringify({ name: 'Film' }) })).json()) as { id: string }).id;

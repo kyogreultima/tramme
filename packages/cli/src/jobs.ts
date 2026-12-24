@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Page } from 'puppeteer-core';
-import { chaptersOf, type TrammeDoc } from '@tramme/core';
+import { chaptersOf, exportSizeOf, type ExportLevel, type TrammeDoc } from '@tramme/core';
 import type { RenderOptions } from '@tramme/render';
 import { profileFrameOptions, type RenderProfileName } from '@tramme/render/src/profiles.ts';
 import type { FrameParts } from '@tramme/render/src/timing.ts';
@@ -37,6 +37,21 @@ export interface VideoJob {
   depth?: 8 | 10;
   /** an HDR signal (with depth 10): PQ or HLG in BT.2020, SDR white at the reference white */
   hdr?: HdrSignal;
+  /** the film's size: 720p, 4k, 50% (plan D3); the composition's when omitted */
+  size?: string;
+  /** frames a second of the film; the composition's when omitted (its keys are in seconds) */
+  fps?: number;
+  /** a quality, as the editor names them: a bitrate (media.ts); the CRF of before when omitted */
+  level?: ExportLevel;
+}
+
+/** the scale a job's --size asks of its composition (1 when none), an error for a size that is not one */
+export function jobScale(job: Pick<VideoJob, 'doc' | 'compId' | 'size'>): number {
+  if (!job.size) return 1;
+  const c = job.doc.compositions[job.compId ?? job.doc.root];
+  const sized = c && exportSizeOf(c.width, c.height, job.size);
+  if (!sized) throw new Error(`unknown size: ${job.size} (720p, 1080p, 4k, 50%...)`);
+  return sized.scale;
 }
 
 /**
@@ -75,7 +90,7 @@ async function mixTo(page: Page, from: number, to: number, out: string): Promise
 
 /** the machine's video chip for a fast 8-bit H.264 whose CRF was not given by hand (hardware.ts), else the software encoder */
 async function hardwareFor(job: VideoJob): Promise<HardwareEncoder | null> {
-  return (job.format ?? 'mp4') === 'mp4' && (job.quality ?? 'fast') === 'fast' && (job.depth ?? 8) === 8 && job.crf === undefined ? hardwareH264() : null;
+  return (job.format ?? 'mp4') === 'mp4' && (job.quality ?? 'fast') === 'fast' && (job.depth ?? 8) === 8 && job.crf === undefined && job.level === undefined ? hardwareH264() : null;
 }
 
 /** a frame's options: the job's render profile, the one the editor and the online render read too */
@@ -109,7 +124,7 @@ export async function renderVideo(server: Server, page: Page, job: VideoJob, onP
 
 async function renderFilm(server: Server, page: Page, job: VideoJob, hardware: HardwareEncoder | null, onProgress?: (done: number, total: number) => void) {
   const format = job.format ?? 'mp4';
-  const info: DocInfo = await openDoc(page, server.port, job.docUrl, job.compId, { deep: job.depth === 10, hdr: job.hdr });
+  const info: DocInfo = await openDoc(page, server.port, job.docUrl, job.compId, { deep: job.depth === 10, hdr: job.hdr, scale: jobScale(job), fps: job.fps });
   const f0 = Math.round((job.from ?? 0) * info.fps);
   const f1 = job.to !== undefined ? Math.min(info.frames, Math.round(job.to * info.fps)) : info.frames;
   const mix = path.join(os.tmpdir(), `tramme-mix-${process.pid}-${Date.now()}.wav`);
@@ -120,7 +135,7 @@ async function renderFilm(server: Server, page: Page, job: VideoJob, hardware: H
     try { return await renderSegments(server, page, job, info, format, f0, f1, n, audio, hardware, onProgress); }
     finally { if (audio) fs.rmSync(mix, { force: true }); }
   }
-  const enc = encoder({ format, W: info.width, H: info.height, fps: info.fps, frames: f1 - f0, out: job.out, audio, crf: job.crf, depth: job.depth, hdr: job.hdr, quality: job.quality, hardware });
+  const enc = encoder({ format, W: info.width, H: info.height, fps: info.fps, frames: f1 - f0, out: job.out, audio, crf: job.crf, depth: job.depth, hdr: job.hdr, quality: job.quality, level: job.level, hardware });
   server.sink = enc.write;
   const progress = onProgress && await page.exposeFunction('__trammeProgress', onProgress).then(() => true, () => false);
   const t0 = Date.now();
@@ -159,11 +174,11 @@ async function renderSegments(server: Server, first: Page, job: VideoJob, info: 
   const active = new Set<ReturnType<typeof encoder>>();
   let failure: { error: unknown } | undefined;
   try {
-    await Promise.all(pages.slice(1).map((p) => openDoc(p, server.port, job.docUrl, job.compId, { deep: job.depth === 10, hdr: job.hdr })));
+    await Promise.all(pages.slice(1).map((p) => openDoc(p, server.port, job.docUrl, job.compId, { deep: job.depth === 10, hdr: job.hdr, scale: jobScale(job), fps: job.fps })));
     const settled = await Promise.allSettled(spans.map(async ([a, b], i) => {
       const p = pages[i], name = `segment-${process.pid}-${i}`;
       const out = format === 'png' ? job.out : path.join(tmp, `${String(i).padStart(3, '0')}.${format}`);
-      const enc = encoder({ format, W: info.width, H: info.height, fps: info.fps, frames: b - a, out, crf: job.crf, startNumber: a - f0, depth: job.depth, hdr: job.hdr, quality: job.quality, hardware });
+      const enc = encoder({ format, W: info.width, H: info.height, fps: info.fps, frames: b - a, out, crf: job.crf, startNumber: a - f0, depth: job.depth, hdr: job.hdr, quality: job.quality, level: job.level, hardware });
       active.add(enc);
       server.sinks.set(name, enc.write);
       const progress = onProgress && await p.exposeFunction('__trammeProgress', (d: number) => { done[i] = d; onProgress(done.reduce((x, y) => x + y, 0), f1 - f0); }).then(() => true, () => false);
