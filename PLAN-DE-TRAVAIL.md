@@ -417,9 +417,10 @@ Fichiers principaux : `packages/render/src/canvas2d.ts` (dessin des calques), `r
   - Dépend de B11.
   - **Fait** : ajout facultatif `inkBounds` au contrat de `NodeType` (null : le nœud peut dessiner partout) ; sans lui, le moteur prend la boîte plus la moitié de `strokeWidth` et la marge actuelle (`inkBox`, partagé par `canvasBox` et le dessin à plat de B8). Rectangle (onglet des coins compris), ellipse et tracé (`pathBounds`) donnent leur encre exacte. Documenté dans `docs/document.md`. Test : contour de 160 px avec une ombre dans `render-ink.test.ts`.
 
-- [ ] **B13 · Les particules sont coupées dès qu'on leur met un effet** `bug` `mesuré` `S`
+- [x] **B13 · Les particules sont coupées dès qu'on leur met un effet** `bug` `mesuré` `S`
   - **Où** : `packages/nodes/src/particles.ts:58` : la boîte est celle de l'émetteur. Avec une lueur, 35,6 % de l'encre disparaît.
   - **À faire** : `inkBounds` (B12) non borné pour ce nœud, la boîte de sélection restant l'émetteur. Mieux : la calculer (vitesse maximale × durée de vie + gravité), pour ne pas filtrer l'image entière.
+  - **Fait** : `particleReach` calcule la boîte où toutes les particules peuvent se trouver (émetteur, vitesses et directions extrêmes permises par l'ouverture, gravité et traînée échantillonnées sur la plus longue vie, plus grande taille) et sert d'`inkBounds` ; la boîte de sélection reste l'émetteur. Tests : `packages/nodes/test/particles.test.ts` (60 réglages tirés au hasard, chaque particule dans la boîte), particules sous une lueur dans `render-ink.test.ts`.
 
 - [ ] **B14 · Les particules sautent quand le débit est animé** `bug` `lu` `M`
   - **Où** : `particles.ts:71`, `born = i / p.rate` : changer le débit change l'heure de naissance de **toutes** les particules déjà en vol.

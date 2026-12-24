@@ -43,4 +43,20 @@ describe.skipIf(!CHROME)('the ink of a layer with effects', () => {
     expect(await grey(inked(box), pts)).toEqual([255, 255, 255, 255]);
     expect(await grey(inked({ ...box, effects: SHADOW }), pts)).toEqual([255, 255, 255, 255]);
   }, 60_000);
+
+  it('keeps every particle under a glow', async () => {
+    const spray = { type: 'particles', transform: { position: [160, 150] }, props: { rate: 120, speed: 500, spread: 120, size: 6, seed: 4, fadeOut: 0, fadeIn: 0 } };
+    const lit = async (d: unknown) => {
+      await page.call('open', d, { raster: 'cpu' });
+      const r = await page.call('still', 1.5);
+      expect(r.errors).toEqual([]);
+      const px = await page.pixels(r.url, W, H);
+      let n = 0;
+      for (let i = 0; i < px.length; i += 3) if (px[i] > 128) n++;
+      return n;
+    };
+    const plain = await lit(inked(spray)), glowing = await lit(inked({ ...spray, effects: [{ id: 'g', type: 'fx.glow', props: { color: '#FFFFFF', radius: 2, strength: 1 } }] }));
+    expect(plain).toBeGreaterThan(200);
+    expect(glowing).toBeGreaterThanOrEqual(plain);
+  }, 60_000);
 });

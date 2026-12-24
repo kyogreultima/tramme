@@ -49,6 +49,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A shape with both a fill and a stroke, or any layer that draws several coats, now fades as one picture instead of showing two tints of stroke; a nested composition fades as a whole.
 - A curved path no longer loses its top or sides when it has a shadow, glow or blur, and its selection box fits the curve.
 - Thick strokes (wider than about 96 px) are no longer cut when the layer has an effect.
+- Particles are no longer cut when the layer has an effect such as a glow.
 
 ## [0.39.1] - 2026-12-07
 

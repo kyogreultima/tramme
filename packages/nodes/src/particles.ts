@@ -25,6 +25,45 @@ function travel(p0: number, v: number, g: number, k: number, tau: number): numbe
   return p0 + (v * e) / k + g * (tau / k - e / (k * k));
 }
 
+/** the lowest and highest of cos (or sin, `phase` −π/2) over [a, b] radians */
+function cosRange(a: number, b: number, phase = 0): [number, number] {
+  const f = (x: number) => Math.cos(x + phase);
+  let lo = Math.min(f(a), f(b)), hi = Math.max(f(a), f(b));
+  if (b - a >= 2 * Math.PI) return [-1, 1];
+  // the peaks and troughs inside the interval
+  for (let k = Math.ceil((a + phase) / Math.PI); k * Math.PI <= b + phase; k++) { const v = k % 2 === 0 ? 1 : -1; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  return [lo, hi];
+}
+
+/**
+ * The box every particle stays in (local space): the emitter, the farthest
+ * each axis can travel over the longest life (the extreme speeds and
+ * directions the opening allows, gravity and drag, sampled along the way),
+ * and the largest size; null when it is not finite.
+ */
+export function particleReach(p: ParticleProps): { x: number; y: number; w: number; h: number } | null {
+  const maxLife = p.life * (1 + p.lifeVar), lo = p.speed * (1 - p.speedVar), hi = p.speed * (1 + p.speedVar);
+  const from = (p.direction - p.spread / 2) * DEG, to = (p.direction + p.spread / 2) * DEG;
+  const axis = (range: [number, number], g: number, half: number): [number, number] => {
+    const vs = [range[0] * lo, range[0] * hi, range[1] * lo, range[1] * hi];
+    const vmin = Math.min(...vs), vmax = Math.max(...vs);
+    let a = 0, b = 0;
+    for (let i = 0; i <= 64; i++) {
+      const tau = (i / 64) * maxLife;
+      for (const v of [vmin, vmax]) { const x = travel(0, v, g, p.drag, tau); a = Math.min(a, x); b = Math.max(b, x); }
+    }
+    return [a - half, b + half];
+  };
+  const [ew, eh] = p.emitterSize;
+  const size = Math.max(p.size, p.sizeEnd) * (1 + p.sizeVar);
+  const [x0, x1] = axis(cosRange(from, to), p.gravity[0], Math.abs(ew) / 2);
+  const [y0, y1] = axis(cosRange(from, to, -Math.PI / 2), p.gravity[1], Math.abs(eh) / 2);
+  // between samples a path bends a little further: 3 % and the particle's size
+  const m = size + 0.03 * Math.max(x1 - x0, y1 - y0);
+  const box = { x: x0 - m, y: y0 - m, w: x1 - x0 + 2 * m, h: y1 - y0 + 2 * m };
+  return [box.x, box.y, box.w, box.h].every(Number.isFinite) ? box : null;
+}
+
 export const particles: NodeType<ParticleProps> = {
   type: 'particles', title: 'Particles', category: 'Generative',
   description: 'deterministic emitter: each frame is a pure function of time',
@@ -56,6 +95,8 @@ export const particles: NodeType<ParticleProps> = {
     max: { type: 'number', default: 4000, min: 1, step: 100, label: 'Max particles', animatable: false, group: 'Emission' },
   },
   bounds: (p) => ({ x: -Math.max(40, p.emitterSize[0] / 2), y: -Math.max(40, p.emitterSize[1] / 2), w: Math.max(80, p.emitterSize[0]), h: Math.max(80, p.emitterSize[1]) }),
+  // where its particles can be, over their longest life: effects (a glow) run over all of it, the selection keeps the emitter
+  inkBounds: (p) => particleReach(p),
   render: {
     canvas2d(ctx, p, host) {
       if (p.rate <= 0) return;
