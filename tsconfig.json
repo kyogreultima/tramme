@@ -27,7 +27,8 @@
     "packages/*/test",
     "apps/*/src",
     "apps/editor/build.ts",
-    "apps/editor/test"
+    "apps/editor/test",
+    "scripts/audit"
   ],
   "exclude": [
     "apps/worker",

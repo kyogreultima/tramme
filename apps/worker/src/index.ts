@@ -66,6 +66,8 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
   }
   const res = await storageRoute(req, bucket(env), url);
   if (res) return res;
+  // a server without Workers AI (pnpm dev:local) and without a provider key for it
+  if ((parts[0] === 'transcribe' && m === 'POST') || (parts[0] === 'listen' && m === 'GET')) throw new HttpError(503, 'not available here: transcription needs Workers AI or a provider key on this server');
   throw new HttpError(404, `unknown route: ${m} ${url.pathname}`);
 }
 

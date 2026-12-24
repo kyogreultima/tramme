@@ -14,6 +14,7 @@
     "build": "node apps/editor/build.ts",
     "dev": "node apps/editor/build.ts --dev",
     "dev:personal": "node apps/editor/build.ts --dev --personal",
+    "dev:local": "node apps/editor/build.ts --dev --local",
     "renderer": "node apps/renderer/server.ts",
     "deploy:personal": "node apps/editor/build.ts && wrangler deploy -c apps/worker/wrangler.jsonc --env personal",
     "site": "pnpm --filter ./apps/site dev",
@@ -33,7 +34,12 @@
     "schema": "node packages/cli/src/main.ts schema",
     "packs:index": "node scripts/packs/index.ts",
     "typefaces:catalogue": "node scripts/typefaces/catalogue.ts",
-    "companion:build": "node packages/companion/build.ts"
+    "companion:build": "node packages/companion/build.ts",
+    "audit:sheet": "node scripts/audit/catalogue.ts sheet",
+    "audit:fuzz": "node scripts/audit/catalogue.ts fuzz",
+    "audit:rules": "node scripts/audit/catalogue.ts rules",
+    "audit:tools": "node scripts/audit/editor.ts",
+    "audit:list": "node scripts/audit/inventory.ts"
   },
   "engines": {
     "node": ">=24"

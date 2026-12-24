@@ -6,6 +6,7 @@
 //   node apps/editor/build.ts                     build once (minified)
 //   node apps/editor/build.ts --dev               rebuild on change, run `wrangler dev` (R2 simulated, no Access) and the assistant's companion
 //   node apps/editor/build.ts --dev --personal    the same in personal mode: projects in the browser, the vault on 127.0.0.1
+//   node apps/editor/build.ts --dev --local       the server mode without a Cloudflare account (pnpm dev:local): no Workers AI
 
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -24,6 +25,8 @@ const ROOT = path.resolve(HERE, '../..');
 const DIST = process.env.TRAMME_DIST ? path.resolve(process.env.TRAMME_DIST) : path.join(HERE, 'dist');
 const dev = process.argv.includes('--dev');
 const personal = process.argv.includes('--personal');
+// no Cloudflare account: the server mode without its remote bindings (Workers AI), everything stored on this machine
+const local = process.argv.includes('--local');
 // the website of this environment (local, beta, production), for the app's links to it (brand/environments.ts)
 const ORIGINS = originsFromEnv(process.env, dev);
 
@@ -280,16 +283,36 @@ fs.copyFileSync(createRequire(import.meta.url).resolve('pdfjs-dist/build/pdf.wor
  * signed-in person's projects go to the cloud there (apps/worker/src/cloud.ts)
  */
 function personalDevConfig(): string {
+  return devConfig('personal-dev.json', (config) => {
+    delete config.env.personal.routes;
+    config.env.personal.r2_buckets = config.r2_buckets;
+  });
+}
+
+/**
+ * the server mode with no Cloudflare account (`pnpm dev:local`): the Worker's
+ * config without its remote bindings (Workers AI asks to sign in to an account
+ * even under `wrangler dev`), the projects in the simulated R2 bucket. What the
+ * missing bindings did answers "not available here" (apps/worker/src/index.ts)
+ */
+function localDevConfig(): string {
+  return devConfig('local-dev.json', (config) => {
+    delete config.ai;
+    delete config.observability;
+  });
+}
+
+/** the Worker's config (JSON with comments), changed, written beside the Worker with its paths made absolute */
+function devConfig(name: string, change: (config: any) => void): string {
   const worker = path.join(ROOT, 'apps/worker');
   // JSON with comments: the strings kept, the comments dropped
   const text = fs.readFileSync(path.join(worker, 'wrangler.jsonc'), 'utf8').replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === '"' ? m : ''));
   const config = JSON.parse(text);
   delete config.$schema;
-  delete config.env.personal.routes;
-  config.env.personal.r2_buckets = config.r2_buckets;
+  change(config);
   config.main = path.join(worker, config.main);
   for (const c of [config, config.env.personal]) c.assets.directory = DIST;
-  const file = path.join(worker, '.wrangler', 'personal-dev.json');
+  const file = path.join(worker, '.wrangler', name);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(config, null, 2));
   return file;
@@ -321,7 +344,7 @@ if (!dev) {
   // personal mode: the editor on localhost, the key vault on 127.0.0.1 (another origin, as cles.<domain> in production)
   const mode = personal
     ? ['-c', personalDevConfig(), '--env', 'personal', '--var', `APP_ORIGIN:http://localhost:${port}`, '--var', `VAULT_ORIGIN:http://127.0.0.1:${port}`]
-    : ['-c', 'apps/worker/wrangler.jsonc', '--var', 'DEV_OPEN:1'];
+    : ['-c', local ? localDevConfig() : 'apps/worker/wrangler.jsonc', '--var', 'DEV_OPEN:1'];
   const wrangler = spawn('pnpm', ['exec', 'wrangler', 'dev', '--port', port, ...mode, '--persist-to', state], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
   // the assistant's local companion, paired by itself with this editor (TRAMME_NO_COMPANION=1: without it)
   let companion: ReturnType<typeof spawn> | null = null, elsewhere = false;
@@ -343,5 +366,5 @@ if (!dev) {
   wrangler.on('exit', async (code) => { companion?.kill(); await Promise.all([ctx.dispose(), sw.dispose()]); process.exit(code ?? 0); });
   console.log(personal
     ? `[build] editor on http://localhost:${port}/ in personal mode (projects in the browser, the key vault on http://127.0.0.1:${port})`
-    : `[build] editor on http://localhost:${port}/ (projects in ${state})`);
+    : `[build] editor on http://localhost:${port}/ (projects in ${state}${local ? ', no Cloudflare account: transcription by Workers AI not available here' : ''})`);
 }

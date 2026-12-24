@@ -66,7 +66,10 @@ What a malicious plugin of a shared project could still do: spend the visitor's 
 ```sh
 pnpm dev           # the server mode, on http://localhost:8787/
 pnpm dev:personal  # the personal mode: the editor on http://localhost:8787/, the vault on http://127.0.0.1:8787/
+pnpm dev:local     # the server mode with no Cloudflare account: no Workers AI binding, nothing asked
 ```
+
+`pnpm dev` keeps the Workers AI binding of `wrangler.jsonc` (speech to text), which `wrangler dev` reaches through a Cloudflare account and asks you to sign in for. `pnpm dev:local` writes the same configuration without it (`apps/worker/.wrangler/local-dev.json`) and serves the editor from it: transcription and live listening answer "not available here" unless a provider key is connected. `PORT` and `TRAMME_STATE` choose the port and the folder of the simulated storage, as for `pnpm dev`.
 
 The Worker runs in `wrangler dev`: R2 simulated in `.wrangler/state` (the bucket name of `wrangler.jsonc` only names the simulated one), the Access check lifted (the `DEV_OPEN` variable, honored only on `localhost`).
 

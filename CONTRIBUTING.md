@@ -23,6 +23,20 @@ pnpm dev   # the editor on http://localhost:8787/
 
 `pnpm dev` runs the Worker locally with simulated storage in `.wrangler/state`. Model keys for the assistant go in `apps/worker/.dev.vars` (copy `apps/worker/.dev.vars.example`), which git ignores. More in [docs/deploy.md](docs/deploy.md).
 
+### Looking at the whole catalogue
+
+Most rendering faults are seen before they are measured. The audit scripts in `scripts/audit/` draw what a user can add and say what looks wrong; they need Chrome (as the render tests) and, for the editor's tools, a running editor (`pnpm dev:local`).
+
+```sh
+pnpm audit:sheet --part 0/3 --out /tmp/sheet   # every layer, effect and preset on a contact sheet (also 1/3 and 2/3)
+pnpm audit:fuzz --part 0/6                     # every setting at its ends: numbers that are not finite, colours that are not colours
+pnpm audit:rules --part 0/5                    # the same frame alone and after others, at half size, on the processor
+pnpm audit:tools --url http://127.0.0.1:8787   # the tools of the / menu in the real editor, each in a new project, photographed
+pnpm audit:list > /tmp/inventory.md            # everything that exists, packs included
+```
+
+"nothing to see" is not a fault by itself: it is what a layer that needs a file, or an effect at neutral settings, draws. Look at the sheets yourself whenever a change touches rendering, and keep the one from before to compare.
+
 ## Where things are
 
 | Folder | Content |

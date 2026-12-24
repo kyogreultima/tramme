@@ -428,3 +428,14 @@ describe('sounds made by a provider', () => {
     } finally { p.restore(); }
   });
 });
+
+describe('worker: without Workers AI (pnpm dev:local)', () => {
+  it('says so in its config and answers "not available here" where Workers AI would have', async () => {
+    const { call } = setup();
+    const config = (await (await call('/api/config')).json()) as { transcribe: boolean; listen: boolean };
+    expect(config).toMatchObject({ transcribe: false, listen: false });
+    const res = await call('/api/listen?language=fr');
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { error: string }).error).toMatch(/^not available here/);
+  });
+});

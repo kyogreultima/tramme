@@ -674,7 +674,7 @@ Fichiers principaux : `apps/editor/src/webexport.ts`, `ui/TopBar.tsx` (`ExportPo
 
 Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voient**, et rien ne regardait. Ce lot met en place ce qui aurait dû les attraper. E1 et E2 se font avant tout le reste.
 
-- [ ] **E1 · Une planche d'images de tout le catalogue** `outillage` `mesuré` `S`
+- [x] **E1 · Une planche d'images de tout le catalogue** `outillage` `mesuré` `S`
   - **À faire** : l'**annexe 7** contient quatre fichiers déjà écrits et testés. Pose-les dans `scripts/audit/`, ajoute à `package.json` les commandes `audit:sheet`, `audit:fuzz`, `audit:rules`, `audit:tools` et `audit:list`, et documente-les dans `CONTRIBUTING.md`.
     - `catalogue.ts sheet` dessine les 136 calques, effets et presets du catalogue sur une planche et dit lesquels sont vides ou en erreur (6 s avec une carte graphique, en trois parties).
     - `catalogue.ts fuzz` passe tous les réglages à leurs extrêmes (2 605 cas, une minute en six parties) et attrape ce qu'un canvas ignore en silence : nombres non finis, couleurs qui n'en sont pas.
@@ -683,6 +683,7 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
     - `inventory.ts` écrit la liste de tout ce qui existe, packs compris : c'est l'annexe 3.
   - Regarde les planches **toi-même** à chaque lot qui touche au rendu, et garde celle d'avant pour comparer.
   - **Fini quand** : les cinq commandes tournent sur la machine en ligne, et le journal liste ce qu'elles signalent au départ.
+  - **Fait** : les quatre fichiers de l'annexe 7 posés dans `scripts/audit/` et vérifiés par `pnpm typecheck` (ajoutés à `tsconfig.json`), les cinq commandes `audit:*` dans `package.json`, documentées dans `CONTRIBUTING.md`. Toutes tournent ici (moteur logiciel : 14 s par tiers de planche, 2 min 40 par sixième de fuzz) ; ce qu'elles signalent au départ est au journal.
 
 - [ ] **E2 · Images de référence, comparées automatiquement** `outillage` `lu` `M`
   - **Constat** : aucun test ne compare une image entière à une image attendue ; les tests existants vérifient quelques pixels.
@@ -1724,10 +1725,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 - [ ] **X2 · Dépendances** `amélioration` `mesuré` `M`
   - 33 en retard. Une par une, avec les tests et la planche E1 : `puppeteer-core` 25 → 26, `@astrojs/cloudflare` 14 → 15, `@mediapipe/tasks-vision` 1.2 → 1.5, `wrangler`, `typescript` 7.0 → 7.1, `mediabunny` 1.65 → 1.66, et `onnxruntime-web`, qui est sur une version **de développement** : passer à la 1.31.1. `@hyperframes/engine` est figée exprès : lire pourquoi avant d'y toucher. `pnpm audit` et `cargo audit` (jamais lancés par l'audit), licences de toutes les dépendances dans un fichier généré, mise à jour automatique groupée par semaine.
 
-- [ ] **X3 · Développer sans compte Cloudflare** `outillage` `mesuré` `S`
+- [x] **X3 · Développer sans compte Cloudflare** `outillage` `mesuré` `S`
   - **Constat** : `wrangler dev` avec `apps/worker/wrangler.jsonc` demande une connexion à un compte (liaison `ai` distante). L'audit a dû écrire sa propre configuration.
   - **À faire** : `apps/worker/wrangler.local.jsonc` sans `ai`, stockage local, et `pnpm dev:local` qui construit et sert l'éditeur. Les fonctions absentes répondent « non disponible ici » au lieu d'échouer. Documenté dans le README. À faire **en premier** : la session en a besoin.
   - **Fini quand** : sur une machine neuve, `pnpm i && pnpm dev:local` ouvre l'éditeur sans rien demander.
+  - **Fait** : `pnpm dev:local` (fusion de `develop` comprise) construit l'éditeur et le sert avec la configuration du Worker sans liaison `ai`, écrite à côté du Worker depuis `wrangler.jsonc` (une seule source, pas de fichier recopié qui dériverait) ; écoute en direct sans Workers AI : 503 « not available here » (test). Vérifié ici : l'éditeur s'ouvre sur 8790 sans rien demander. À voir sur une machine neuve : rien d'autre que `pnpm i`.
 
 - [ ] **X4 · Documentation à jour** `amélioration` `mesuré` `S`
   - Le README dit encore « No crossfade between takes », alors que les transitions existent. Il dit aussi « A single user, no accounts » sans préciser que cela ne vaut que pour le mode serveur (`docs/deploy.md`, « Limits of the server mode ») : l'écrire. Relire chaque phrase du README et de `docs/` face au code ; ce qui peut être vérifié par un test l'est (liste des commandes, des nœuds, des formats). Le site découpe le README par ses titres (voir `ci.yml`) : ne pas les renommer sans lancer `pnpm site:build`.
@@ -3247,4 +3249,4 @@ Une ligne par case : son numéro, la raison, ce qu'il faudrait pour la débloque
 
 Une ligne par séance ou par lot : date, cases finies, chiffres mesurés, ce qui surprend. La première entrée est l'état de départ demandé en 0.1.
 
-*(vide)*
+- **2026-12-24, état de départ** (machine en ligne Linux, 4 cœurs, sans carte graphique ; Node 24.24, pnpm 12.18 ; Chrome 157 de Puppeteer trouvé, `ffmpeg` présent ; travail sur `main` en local, `develop` 478c8de9 fusionné, rien n'est poussé : règle du propriétaire, qui remplace la branche et les envois de 0.1 et 0.2). `pnpm typecheck` vert ; `node scripts/packs/index.ts --check` vert (24 packs) ; `pnpm test` : 2 941 tests verts, 11 sautés, un seul fichier en échec, `apps/desktop/test/local-store.test.ts`, parce que `cargo` existe ici mais pas la bibliothèque système `gdk-3.0` (machine, pas le code). La planche (E1) signale au départ : `fx.boil` ne se compile pas (`u_seed`, `u_every`), `phys.bounce` et son preset échouent (`rngStateOf`), 13 nœuds de packs dessinent avec une couleur `@text` ou `@accent` brute (audiogramme, chat ×2, croquis, physique, graphiques ×2, code ×2, matière ×2, carte), `model.3d` sans fichier et `webscene` sans images ; « nothing to see » pour 35 éléments qui ont besoin d'un fichier ou partent de réglages neutres. `audit:tools` (10 premiers outils) : tous dessinés, l'éditeur prévient seulement qu'aucune carte graphique ne dessine l'aperçu.

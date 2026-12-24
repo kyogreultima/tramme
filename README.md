@@ -21,11 +21,12 @@ pnpm test  # the engine, the operations, the format, the interop, the editor's l
 pnpm typecheck
 
 pnpm dev          # the editor on http://localhost:8787/ (local Worker, projects in .wrangler/state)
+pnpm dev:local    # the same with no Cloudflare account (no transcription by Workers AI)
 pnpm site         # the landing page and the docs (Astro) on http://localhost:4321/
 pnpm desktop:dev  # the editor as a native window (Tauri 2), projects in Documents/Tramme
 ```
 
-`pnpm dev` rebuilds the editor on every change and runs the Worker locally (`wrangler dev`): R2 storage simulated on disk, no Cloudflare Access. It also starts the assistant's companion, which pairs with this editor by itself (`TRAMME_NO_COMPANION=1` to go without it). The home screen starts a film from words: describe it, add its material if there is any, pick a format, and the project opens in the studio with the assistant at work. A blank project, a video, a `.tramme` file, a Lottie animation and the examples are there too.
+`pnpm dev` rebuilds the editor on every change and runs the Worker locally (`wrangler dev`): R2 storage simulated on disk, no Cloudflare Access. It also starts the assistant's companion, which pairs with this editor by itself (`TRAMME_NO_COMPANION=1` to go without it). Its transcription goes through Workers AI, which asks for a Cloudflare account even locally: `pnpm dev:local` runs without it, everything on this machine, and what Workers AI did answers "not available here" (a provider key still transcribes). The home screen starts a film from words: describe it, add its material if there is any, pick a format, and the project opens in the studio with the assistant at work. A blank project, a video, a `.tramme` file, a Lottie animation and the examples are there too.
 
 For the assistant with another local page, in a second terminal:
 
