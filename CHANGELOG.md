@@ -23,6 +23,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Plugin nodes can give an example for the menu (`added`), name the data file beside a pack an asset setting holds (`packFile`), and say which setting they wait for (`prop` on a `choose` error).
 - Files dragged from your desktop can be dropped anywhere in the editor: on the picture they land under the pointer, on a track at the time you point at (several one after another), elsewhere into the resources, and a veil says what will happen.
 - The progress bar and the end card can be added from the "/" menu, like the title and the lower third.
+- A fuller layer menu, the same on the picture, in the layer list and in the timeline: cut, copy, paste, paste attributes, group and ungroup, lock, stacking order, align, reset transform, replace media, save as preset and show in the list, with their shortcuts.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

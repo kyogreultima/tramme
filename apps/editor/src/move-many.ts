@@ -26,3 +26,27 @@ export function movedPositions(layers: { pos0: Vec2; parent: Affine }[], p0: Vec
     return [Math.round((pos0[0] + ex) * 10) / 10, Math.round((pos0[1] + ey) * 10) / 10];
   });
 }
+
+export type Align = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom';
+
+/**
+ * The moves that align layers (plan C23), in the composition's space: one layer to the frame,
+ * several to the box around them all. `boxes`: where each covers the picture.
+ */
+export function alignMoves(boxes: { x: number; y: number; w: number; h: number }[], how: Align, frame: { width: number; height: number }): Vec2[] {
+  const to = boxes.length === 1 ? { x: 0, y: 0, w: frame.width, h: frame.height } : (() => {
+    const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y));
+    return { x: x0, y: y0, w: Math.max(...boxes.map((b) => b.x + b.w)) - x0, h: Math.max(...boxes.map((b) => b.y + b.h)) - y0 };
+  })();
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  return boxes.map((b) => {
+    switch (how) {
+      case 'left': return [r1(to.x - b.x), 0];
+      case 'right': return [r1(to.x + to.w - (b.x + b.w)), 0];
+      case 'hcenter': return [r1(to.x + to.w / 2 - (b.x + b.w / 2)), 0];
+      case 'top': return [0, r1(to.y - b.y)];
+      case 'bottom': return [0, r1(to.y + to.h - (b.y + b.h))];
+      default: return [0, r1(to.y + to.h / 2 - (b.y + b.h / 2))];
+    }
+  });
+}

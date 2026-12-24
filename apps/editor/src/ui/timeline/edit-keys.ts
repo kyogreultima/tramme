@@ -14,7 +14,8 @@ import { chosenAsset } from './assets-drag.ts';
 /** the clips copied (of this session: it is not the system's clipboard) */
 export const clipboard = signal<Clipboard | null>(null);
 
-function run(cmd: EditCommand): boolean {
+/** an editing command run as its key would run it (the layer menu's Copy, Paste…): true when it did something */
+export function runEdit(cmd: EditCommand): boolean {
   if (cmd === 'insertSource' || cmd === 'overwriteSource') {
     const c = comp.peek(), id = chosenAsset.peek(), a = id ? S.doc.peek().assets[id] : undefined;
     if (!id || !a || !c.tracks) return false;
@@ -33,7 +34,7 @@ function run(cmd: EditCommand): boolean {
 /** an editing key: true when it did something (and the browser's own action is held back) */
 export function runEditKey(e: KeyboardEvent): boolean {
   const cmd = commandFor(e);
-  if (!cmd || !run(cmd)) return false;
+  if (!cmd || !runEdit(cmd)) return false;
   e.preventDefault();
   return true;
 }
@@ -42,5 +43,5 @@ export function runEditKey(e: KeyboardEvent): boolean {
 export function rippleOnMagnetic(): boolean {
   const c = comp.peek(), sel = S.selection.peek();
   const magnetic = sel.length > 0 && sel.every((id) => c.tracks?.find((x) => x.id === c.layers[id]?.track)?.magnetic);
-  return magnetic && run('rippleDelete');
+  return magnetic && runEdit('rippleDelete');
 }

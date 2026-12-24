@@ -6,9 +6,8 @@
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { actionArea, DEFAULT_PERSPECTIVE, Evaluator, safeArea, getAt, isTilted, staticValue, tiltQuad, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
+import { actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
-import { localMatrix } from '@tramme/render';
 import { movedPositions, type Affine } from '../move-many.ts';
 import { comp, commit, draft, cancelDraft, S, select, viewDoc, previewDoc, toast, uiTime } from '../state.ts';
 import { decide } from '../ai/conversation.ts';
@@ -27,48 +26,14 @@ import { grading, Scopes } from './Scopes.tsx';
 import { Loader } from './Logo.tsx';
 import { plainRenderMessage, readyRenderer } from '../render-message.ts';
 import { WebSceneFrames } from './WebSceneFrames.tsx';
+import { apply, corners, geometry, outline, poly, type Geo } from './geometry.ts';
+import { openLayerMenu } from './LeftPanel.tsx';
 import { carriesFiles, draggedCount, dropOnPicture, takeDrag } from './file-drop.tsx';
 
 /** a finger rather than a mouse: bigger handles */
 const coarse = handheld();
 const zoom = signal<'fit' | number>('fit');
 const pan = signal<Vec2>([0, 0]);
-
-interface Geo { matrix: DOMMatrix; parent: DOMMatrix; bounds: Rect; layer: EvaluatedLayer }
-
-/** world matrix and local bounds of a layer at time t */
-function geometry(layerAt: (id: string) => EvaluatedLayer | null, c: Composition, id: string, t: number): Geo | null {
-  if (!preview.renderer) return null;
-  let parent = new DOMMatrix();
-  const chain: string[] = [];
-  for (let p = parentOf(c, id); p; p = parentOf(c, p)) chain.unshift(p);
-  try {
-    for (const p of chain) {
-      const layer = layerAt(p);
-      if (!layer) return null;
-      parent = parent.multiply(localMatrix(layer.transform));
-    }
-    const L = layerAt(id);
-    if (!L) return null;
-    const host = preview.renderer.hostFactory({ t, frame: Math.round(t * c.fps) })(id);
-    const bounds = L.node.bounds?.(L.props, host) ?? (L.node.render.canvas2d ? { x: 0, y: 0, w: c.width, h: c.height } : null);
-    if (!bounds) return null;
-    return { matrix: parent.multiply(localMatrix(L.transform)), parent, bounds, layer: L };
-  } catch { return null; }
-}
-
-const corners = (b: Rect): Vec2[] => [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];
-const apply = (m: DOMMatrix, [x, y]: Vec2): Vec2 => { const p = m.transformPoint(new DOMPoint(x, y)); return [p.x, p.y]; };
-const poly = (pts: Vec2[]) => pts.map((p) => p.join(',')).join(' ');
-
-/** where a layer's box lands on the stage: through its 2D matrix, or its projected quad when it is turned around x or y */
-function outline(g: Geo, c: Composition): Vec2[] {
-  if (isTilted(g.layer.transform)) {
-    const q = tiltQuad(g.bounds, g.layer.transform, [g.parent.a, g.parent.b, g.parent.c, g.parent.d, g.parent.e, g.parent.f], Number(staticValue(c.camera?.perspective)) || DEFAULT_PERSPECTIVE);
-    if (q) return q;
-  }
-  return corners(g.bounds).map((p) => apply(g.matrix, p));
-}
 
 function inside(g: Geo, p: Vec2): boolean {
   const q = g.matrix.inverse().transformPoint(new DOMPoint(p[0], p[1]));
@@ -573,7 +538,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
         <span class="sep" />
         <QualityButton />
       </div>}
-      <div class={`stage${picking.value ? ' picking' : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+      <div class={`stage${picking.value ? ' picking' : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={(e) => { const id = pick(toComp(e)); if (id) openLayerMenu(e, id); }} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         <WebSceneFrames doc={doc} compId={compId} now={now} scale={scale} projectId={projectId} layerAt={layerAt} />
         <svg class="overlay" ref={svgRef} viewBox={`0 0 ${c.width} ${c.height}`} preserveAspectRatio="none">
           {grid && <g>

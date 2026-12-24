@@ -34,6 +34,8 @@ import { listCommands } from '../ai/commands.ts';
 import { projectAssetUrl } from '../project-asset-url.ts';
 import { runCommand } from '../ai/conversation.ts';
 import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts';
+import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteLayers, replaceMediaMenu, resetTransform, revealInList, saveAsPreset, toggleLock, ungroupSelection } from './layer-actions.ts';
+import { mediaPropOf } from '../layer-ops.ts';
 
 const tab = signal<'layers' | 'assets' | 'tokens'>('layers');
 
@@ -306,28 +308,50 @@ function CompTrail() {
 }
 
 /**
- * The menu of a layer, the same in the layer list and on its clip in the
- * timeline: `before` first (what only that place offers), rename when the
- * place can rename in line.
+ * The menu of a layer, the same on the picture, in the layer list and on its clip in the timeline
+ * (plan C23): `before` first (what only that place offers), rename when the place can rename in
+ * line; the shortcuts shown at the right.
  */
-export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number }, id: string, opts: { rename?: () => void; before?: MenuItem[] } = {}) {
+export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number }, id: string, opts: { rename?: () => void; before?: MenuItem[]; inList?: boolean } = {}) {
   if ('preventDefault' in e) e.preventDefault();
   const c = comp.peek(), l = c.layers[id];
   if (!l) return;
   if (!S.selection.peek().includes(id)) select([id]);
+  const at = { clientX: e.clientX, clientY: e.clientY };
   const lp = pointer('compositions', S.compId.peek(), 'layers', id);
-  const media = mediaOf(l);
+  const media = mediaOf(l), sel = S.selection.peek(), locked = sel.every((x) => c.layers[x]?.locked);
   openMenu(e, [
     ...(opts.before?.length ? [...opts.before, 'sep' as const] : []),
     ...(opts.rename ? [{ label: t('common.rename'), icon: 'text' as const, onClick: opts.rename }] : []),
+    { label: t('panel.cut'), icon: 'cut', hint: 'Ctrl+X', disabled: !!l.children, onClick: () => cutLayers(deleteSelection) },
+    { label: t('common.copy'), icon: 'copy', hint: 'Ctrl+C', disabled: !!l.children, onClick: copyLayers },
+    { label: t('panel.paste'), icon: 'paste', hint: 'Ctrl+V', disabled: !canPaste(), onClick: pasteLayers },
+    { label: t('panel.pasteAttributes'), icon: 'paste', hint: 'Ctrl+Alt+V', disabled: !canPaste(), onClick: pasteAttributes },
     { label: t('common.duplicate'), icon: 'copy', hint: 'Ctrl+D', onClick: duplicateSelection },
-    { label: l.visible === false ? t('common.show') : t('common.hide'), icon: l.visible === false ? 'eye' : 'eyeOff', onClick: () => commit(t('panel.visibility'), l.visible === false ? [{ op: 'remove', path: `${lp}/visible` }] : [{ op: 'add', path: `${lp}/visible`, value: false }]) },
-    { label: t('panel.goToInPoint'), icon: 'start', onClick: () => { S.time.value = l.in ?? 0; } },
+    'sep',
+    { label: t('panel.group'), icon: 'group', hint: 'Ctrl+G', onClick: groupSelection },
+    ...(l.type === 'group' ? [{ label: t('panel.ungroup'), icon: 'group' as const, hint: 'Ctrl+Shift+G', onClick: ungroupSelection }] : []),
     { label: t('panel.precompose'), icon: 'comp', onClick: precompose },
     ...(l.type === 'comp' && typeof l.props?.comp === 'string' ? [
       { label: t('panel.openComposition'), icon: 'comp' as const, onClick: () => { S.compId.value = l.props!.comp as string; select([]); } },
       { label: t('panel.decompose'), icon: 'group' as const, onClick: decompose },
     ] : []),
+    'sep',
+    { label: l.visible === false ? t('common.show') : t('common.hide'), icon: l.visible === false ? 'eye' : 'eyeOff', onClick: () => commit(t('panel.visibility'), l.visible === false ? [{ op: 'remove', path: `${lp}/visible` }] : [{ op: 'add', path: `${lp}/visible`, value: false }]) },
+    { label: locked ? t('panel.unlock') : t('panel.lock'), icon: 'lock', hint: 'Ctrl+Shift+L', onClick: toggleLock },
+    { label: t('panel.bringToFront'), hint: 'Ctrl+Shift+]', onClick: () => arrange('front') },
+    { label: t('panel.bringForward'), hint: 'Ctrl+]', onClick: () => arrange('forward') },
+    { label: t('panel.sendBackward'), hint: 'Ctrl+[', onClick: () => arrange('backward') },
+    { label: t('panel.sendToBack'), hint: 'Ctrl+Shift+[', onClick: () => arrange('back') },
+    ...(l.transform ? [
+      { label: t('panel.alignMenu'), icon: 'grid' as const, onClick: () => alignMenu(at) },
+      { label: t('panel.resetTransform'), icon: 'loop' as const, onClick: resetTransform },
+    ] : []),
+    'sep',
+    ...(mediaPropOf(l) ? [{ label: t('panel.replaceMediaMenu'), icon: 'image' as const, onClick: () => replaceMediaMenu(at, id) }] : []),
+    { label: t('panel.saveAsPreset'), icon: 'star', onClick: () => { void saveAsPreset(id); } },
+    ...(opts.inList ? [] : [{ label: t('panel.revealInList'), icon: 'layers' as const, onClick: () => revealInList(id, () => { tab.value = 'layers'; }) }]),
+    { label: t('panel.goToInPoint'), icon: 'start', onClick: () => { S.time.value = l.in ?? 0; } },
     ...(l.type === 'audio' && c.order.includes(id) ? [{ label: t('panel.groupSounds'), icon: 'audio' as const, onClick: groupSounds }] : []),
     ...(media ? [transcribeItem(media)] : []),
     'sep',
@@ -389,7 +413,7 @@ function LayerTree() {
     addEventListener('pointermove', move); addEventListener('pointerup', up);
   };
 
-  const rowMenu = (e: MouseEvent | { clientX: number; clientY: number }, id: string) => openLayerMenu(e, id, { rename: () => setRenaming(id) });
+  const rowMenu = (e: MouseEvent | { clientX: number; clientY: number }, id: string) => openLayerMenu(e, id, { rename: () => setRenaming(id), inList: true });
 
   if (!Object.keys(c.layers).length) {
     return <div class="empty"><Icon name="layers" />{t('panel.noLayers')}<button class="btn sm" onClick={(e) => addLayerMenu(e)}><Icon name="plus" />{t('panel.addALayer')}</button></div>;

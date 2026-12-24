@@ -24,6 +24,7 @@ import { cancelVoiceover } from '../voiceover-run.ts';
 import { setRangeOps } from '../exportspan.ts';
 import { t } from '../i18n/index.ts';
 import { SaveHeldDialog } from './SaveHeld.tsx';
+import { arrange, cutLayers, groupSelection, toggleLock, ungroupSelection } from './layer-actions.ts';
 
 /** the shortcuts of a project open, the same in the studio and the atelier */
 export function useShortcuts() {
@@ -39,6 +40,11 @@ export function useShortcuts() {
       if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
       if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelection(); return; }
       if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); selectAll(); return; }
+      // the layer menu's keys (plan C23); Ctrl+C, Ctrl+V and Ctrl+Alt+V are the editing keys' (runEditKey)
+      if (mod && !e.altKey && e.key.toLowerCase() === 'x' && S.selection.peek().length) { e.preventDefault(); cutLayers(deleteSelection); return; }
+      if (mod && !e.altKey && e.key.toLowerCase() === 'g') { e.preventDefault(); if (e.shiftKey) ungroupSelection(); else groupSelection(); return; }
+      if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l') { e.preventDefault(); toggleLock(); return; }
+      if (mod && !e.altKey && (e.code === 'BracketRight' || e.code === 'BracketLeft')) { e.preventDefault(); arrange(e.code === 'BracketRight' ? (e.shiftKey ? 'front' : 'forward') : (e.shiftKey ? 'back' : 'backward')); return; }
       if (runEditKey(e)) return;
       // I and O: the start and the end of what an export renders (two marks on the ruler)
       if (!mod && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'i' || e.key.toLowerCase() === 'o')) {
