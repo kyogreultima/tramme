@@ -299,6 +299,13 @@ export interface PresetType {
   description?: string;
   /** the layer to add (centred in the composition when it has no position); its children are not supported */
   layer?: Omit<Layer, 'children'>;
+  /**
+   * true: the layer's numbers are shares of the composition, so it fits any size (plan C19): its
+   * position (and keys) as fractions of the width and the height ([0.5, 0.5] the middle); every length
+   * (a prop or an effect setting in px, a gradient's centre and radius, a position wiggle's amplitude)
+   * as a fraction of the composition's shorter side. presetLayerOf turns them into pixels.
+   */
+  relative?: boolean;
   /** instead of a layer: effects pushed onto every selected layer at once (their ids are made at apply time) */
   effects?: { type: string; props?: Record<string, unknown> }[];
 }

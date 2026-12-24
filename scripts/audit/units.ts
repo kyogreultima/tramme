@@ -6,6 +6,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { builtinRegistry } from '../../packages/nodes/src/index.ts';
+import { presetLayerOf } from '../../packages/core/src/index.ts';
 import { launch } from '../../packages/cli/src/browser.ts';
 import { Server } from '../../packages/cli/src/server.ts';
 import { EDITOR_PRESETS } from '../../apps/editor/src/presets.ts';
@@ -13,13 +14,13 @@ import { EDITOR_PRESETS } from '../../apps/editor/src/presets.ts';
 const ROOT = path.resolve(import.meta.dirname, '../..');
 
 // ── the units ────────────────────────────────────────────────
-export type Unit = { kind: 'node' | 'effect' | 'preset'; name: string; def: any; pack?: string };
+export type Unit = { kind: 'node' | 'effect' | 'preset'; name: string; def: any; pack?: string; mod?: any };
 const reg: any = builtinRegistry();
 export const units: Unit[] = [];
 const take = (m: any, pack?: string) => {
   for (const def of m.nodes ?? []) units.push({ kind: 'node', name: def.type, def, pack });
   for (const def of m.effects ?? []) units.push({ kind: 'effect', name: def.type, def, pack });
-  for (const def of m.presets ?? []) units.push({ kind: 'preset', name: def.name, def, pack });
+  for (const def of m.presets ?? []) units.push({ kind: 'preset', name: def.name, def, pack, mod: pack ? m : undefined });
 };
 take({ nodes: reg.listNodes(), effects: reg.listEffects(), presets: EDITOR_PRESETS });
 for (const f of fs.readdirSync(path.join(ROOT, 'plugins')).filter((x) => x.endsWith('.js')).sort()) take(await import(pathToFileURL(path.join(ROOT, 'plugins', f)).href), f);
@@ -39,7 +40,9 @@ const under = {
   word: { type: 'text', transform: { position: [600, 320] }, props: { text: 'Tramme', size: 120, color: '#FFFFFF', align: 'center' } },
 };
 export function docOf(u: Unit, props: Record<string, unknown> = {}) {
-  const layer: any = u.kind === 'node' ? { type: u.name, ...(u.def.container ? { children: [] } : {}), props } : u.def.layer && structuredClone(u.def.layer);
+  // a preset's layer as the editor adds it: centred, its shares of the composition in pixels (plan C19)
+  const presetReg = () => (u.mod ? builtinRegistry().use(u.mod, u.pack!) : reg);
+  const layer: any = u.kind === 'node' ? { type: u.name, ...(u.def.container ? { children: [] } : {}), props } : u.def.layer && presetLayerOf(u.def, { width: W, height: H }, presetReg());
   if (layer) layer.transform = { position: [W / 2, H / 2], ...layer.transform };
   const list = (u.kind === 'effect' ? [{ type: u.name, props }] : u.def.effects ?? []).map((e: any, i: number) => ({ id: `e${i}`, ...e }));
   const finish = list.filter((e: any) => finishing.has(e.type)), own = list.filter((e: any) => !finishing.has(e.type));

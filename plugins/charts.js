@@ -858,13 +858,13 @@ const priceNode = {
   },
 };
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.2.1', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.2.2', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
 export const nodes = [barNode, lineNode, donutNode, raceNode, scatterNode, functionNode, candlesNode, priceNode];
 export const tools = [chartTool];
 export const checks = [chartCheck];
 export const presets = [
-  { name: 'chart-bar', title: 'Bar chart', category: 'Charts', description: 'four quarters, on the accent', layer: { type: 'chart.bar', name: 'Bar chart', props: { size: [900, 500] } } },
-  { name: 'chart-donut', title: 'Donut chart', category: 'Charts', description: 'four shares with their percents', layer: { type: 'chart.donut', name: 'Donut chart', props: { size: [520, 520] } } },
+  { name: 'chart-bar', title: 'Bar chart', category: 'Charts', description: 'four quarters, on the accent', relative: true, layer: { type: 'chart.bar', name: 'Bar chart', props: { size: [0.8333, 0.463] } } },
+  { name: 'chart-donut', title: 'Donut chart', category: 'Charts', description: 'four shares with their percents', relative: true, layer: { type: 'chart.donut', name: 'Donut chart', props: { size: [0.4815, 0.4815] } } },
 ];
 export const messages = {
   fr: {

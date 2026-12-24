@@ -532,13 +532,13 @@ function dropWorld(p, widths) {
   return { gravity: [0, 2600], bodies };
 }
 
-export const meta = { id: 'tramme/physics', name: 'physics', version: '1.1.1', description: 'Confetti, bouncing balls, a rope, letters that drop and bodies that pile up: five simulated nodes', api: 1 };
+export const meta = { id: 'tramme/physics', name: 'physics', version: '1.1.2', description: 'Confetti, bouncing balls, a rope, letters that drop and bodies that pile up: five simulated nodes', api: 1 };
 export const nodes = [confetti, bounce, rope, textDrop, bodiesNode];
 export const presets = [
-  { name: 'phys-confetti', title: 'Confetti burst', category: 'Physics', description: '120 pieces falling with wind', layer: { type: 'phys.confetti', name: 'Confetti', props: { size: [1200, 800] } } },
-  { name: 'phys-bounce', title: 'Bouncing balls', category: 'Physics', description: 'ten balls loose in a box', layer: { type: 'phys.bounce', name: 'Balls', props: { size: [900, 600] } } },
-  { name: 'phys-rope', title: 'Rope', category: 'Physics', description: 'a sagging rope pinned at both ends', layer: { type: 'phys.rope', name: 'Rope', props: { size: [1000, 500] } } },
-  { name: 'phys-text-drop', title: 'Text drop', category: 'Physics', description: 'a word that falls and settles', layer: { type: 'phys.text-drop', name: 'Text drop', props: { text: 'BOOM' } } },
+  { name: 'phys-confetti', title: 'Confetti burst', category: 'Physics', description: '120 pieces falling with wind', relative: true, layer: { type: 'phys.confetti', name: 'Confetti', props: { size: [1.1111, 0.7407] } } },
+  { name: 'phys-bounce', title: 'Bouncing balls', category: 'Physics', description: 'ten balls loose in a box', relative: true, layer: { type: 'phys.bounce', name: 'Balls', props: { size: [0.8333, 0.5556] } } },
+  { name: 'phys-rope', title: 'Rope', category: 'Physics', description: 'a sagging rope pinned at both ends', relative: true, layer: { type: 'phys.rope', name: 'Rope', props: { size: [0.9259, 0.463] } } },
+  { name: 'phys-text-drop', title: 'Text drop', category: 'Physics', description: 'a word that falls and settles', relative: true, layer: { type: 'phys.text-drop', name: 'Text drop', props: { text: 'BOOM' } } },
 ];
 export const messages = {
   fr: {

@@ -3,7 +3,7 @@
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { addLayer, applyOps, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext } from '@tramme/core';
+import { addLayer, applyOps, presetLayerOf, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
 import { duplicateOps, fitCompOps, fitOnAdd, flatTree, freshId, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
 import { ColorField, longPress, menuMatches, openMenu, phoneLayout, Seg, Swatch, useFit, TextInput, resolveColor, type MenuEntry, type MenuItem } from './controls.tsx';
@@ -40,14 +40,13 @@ const tab = signal<'layers' | 'assets' | 'tokens'>('layers');
 // ── new layers ───────────────────────────────────────────────
 // newLayer and mediaLayer live in model.ts (tested without the interface)
 
-/** a preset as a layer of the open composition: centred when it has no position */
+/** a preset as a layer of the open composition: centred when it has no position, its shares of the composition in pixels (plan C19) */
 function presetLayer(p: PresetType): Layer {
-  const doc = S.doc.peek(), compId = S.compId.peek(), c = doc.compositions[compId];
-  const tr0 = p.layer!.transform ?? {};
-  const layer = { ...structuredClone(p.layer!), name: tr(p.title ?? p.name), transform: { ...structuredClone(tr0), position: tr0.position ?? [c.width / 2, c.height / 2] } } as Layer;
+  const doc = S.doc.peek(), compId = S.compId.peek(), c = doc.compositions[compId], reg = S.registry.peek();
+  const layer = { ...presetLayerOf(p, c, reg), name: tr(p.title ?? p.name) } as Layer;
   // its colours, theme and sizes made to fit this composition, as a layer from the menu (plan C7)
-  const reg = S.registry.peek();
-  if (reg.hasNode(layer.type)) layer.props = fitOnAdd(doc, compId, reg.node(layer.type), { ...(layer.props ?? {}) });
+  // (a relative preset's sizes are the composition's already: not scaled a second time)
+  if (reg.hasNode(layer.type)) { const node = reg.node(layer.type); layer.props = fitOnAdd(doc, compId, p.relative ? { ...node, sized: undefined } : node, { ...(layer.props ?? {}) }); }
   return layer;
 }
 

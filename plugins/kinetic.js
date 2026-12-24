@@ -251,13 +251,13 @@ const node = {
   },
 };
 
-export const meta = { id: 'tramme/kinetic', name: 'kinetic', version: '1.1.2', description: 'Text that moves letter by letter: typewriter, wave, scatter, drop, mask, scramble, a split-flap board', api: 1 };
+export const meta = { id: 'tramme/kinetic', name: 'kinetic', version: '1.1.3', description: 'Text that moves letter by letter: typewriter, wave, scatter, drop, mask, scramble, a split-flap board', api: 1 };
 export const nodes = [node];
 export const presets = [
-  { name: 'kinetic-scatter', title: 'Kinetic text · scatter', category: 'Text', description: 'a line gathering from a scatter', layer: { type: 'text.kinetic', name: 'Kinetic text', props: { text: 'Make it move', mode: 'scatter' } } },
-  { name: 'kinetic-typewriter', title: 'Kinetic text · typewriter', category: 'Text', description: 'a line typed on', layer: { type: 'text.kinetic', name: 'Kinetic text', props: { text: 'Written as you watch.', mode: 'typewriter', align: 'left' } } },
-  { name: 'kinetic-scramble', title: 'Kinetic text · scramble', category: 'Text', description: 'a word decoding itself, left to right', layer: { type: 'text.kinetic', name: 'Kinetic text', props: { text: 'DECODED', mode: 'scramble', stagger: 0.07, duration: 0.5 } } },
-  { name: 'kinetic-flap', title: 'Kinetic text · split-flap', category: 'Text', description: 'a departures board flipping to its word', layer: { type: 'text.kinetic', name: 'Kinetic text', props: { text: 'GATE 12', mode: 'flap', stagger: 0.06 } } },
+  { name: 'kinetic-scatter', title: 'Kinetic text · scatter', category: 'Text', description: 'a line gathering from a scatter', relative: true, layer: { type: 'text.kinetic', name: 'Kinetic text', props: { text: 'Make it move', mode: 'scatter' } } },
+  { name: 'kinetic-typewriter', title: 'Kinetic text · typewriter', category: 'Text', description: 'a line typed on', relative: true, layer: { type: 'text.kinetic', name: 'Kinetic text', props: { text: 'Written as you watch.', mode: 'typewriter', align: 'left' } } },
+  { name: 'kinetic-scramble', title: 'Kinetic text · scramble', category: 'Text', description: 'a word decoding itself, left to right', relative: true, layer: { type: 'text.kinetic', name: 'Kinetic text', props: { text: 'DECODED', mode: 'scramble', stagger: 0.07, duration: 0.5 } } },
+  { name: 'kinetic-flap', title: 'Kinetic text · split-flap', category: 'Text', description: 'a departures board flipping to its word', relative: true, layer: { type: 'text.kinetic', name: 'Kinetic text', props: { text: 'GATE 12', mode: 'flap', stagger: 0.06 } } },
 ];
 export const messages = {
   fr: {

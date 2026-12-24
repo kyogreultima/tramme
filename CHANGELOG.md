@@ -86,6 +86,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - When no local assistant is running, the editor looks for it less and less often (up to every 5 minutes), not at all in a hidden tab, and again at once when you come back or open the assistant.
 - Every place that takes files (resources, home screen, assistant, menus, the desktop app) accepts the same formats, MKV and M4V included; a video or sound this browser cannot decode is refused at import with what to do, and an animated GIF or WebP is offered as a video instead of silently becoming a still picture.
 - Interface overflows: the inspector's word choices (like text alignment) shrink instead of being cut off, long assistant suggestions wrap, the export panel no longer shows what is behind it, opening Settings ends a running guided tour, and shortened labels and card subtitles show their full text on hover.
+- Ready-made layers (light leak, spotlight, neon title, frosted card, and the presets of the shipped plugins) now fit any composition size and shape instead of assuming one format; plugin presets can do the same with `relative: true`.
 
 ## [0.39.1] - 2026-12-07
 

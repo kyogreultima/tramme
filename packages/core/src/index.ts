@@ -13,6 +13,7 @@ export * from './graphemes.ts';
 export * from './bounded.ts';
 export * from './ops.ts';
 export * from './edit.ts';
+export * from './preset-layer.ts';
 export * from './path.ts';
 export * from './schema.ts';
 export * from './audio-effects.ts';

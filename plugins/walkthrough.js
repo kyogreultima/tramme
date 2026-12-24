@@ -255,13 +255,13 @@ const deviceScreen = {
   },
 };
 
-export const meta = { id: 'tramme/walkthrough', name: 'walkthrough', version: '1.2.2', description: 'A phone, browser or window frame for screenshots or for an interface built in layers, a clicking cursor, and tools that lay out the walkthrough and the frame', api: 1 };
+export const meta = { id: 'tramme/walkthrough', name: 'walkthrough', version: '1.2.3', description: 'A phone, browser or window frame for screenshots or for an interface built in layers, a clicking cursor, and tools that lay out the walkthrough and the frame', api: 1 };
 export const nodes = [device, cursor];
 export const tools = [walkthrough, deviceScreen];
 export const presets = [
-  { name: 'ui-phone', title: 'Phone with screenshot', category: 'UI', description: 'a phone frame, its screen to fill', layer: { type: 'ui.device', name: 'Phone', props: { device: 'phone', size: [560, 1120] } } },
-  { name: 'ui-browser', title: 'Browser with screenshot', category: 'UI', description: 'a browser window with its address bar', layer: { type: 'ui.device', name: 'Browser', props: { device: 'browser', size: [1100, 720], url: 'tramme.app' } } },
-  { name: 'ui-cursor', title: 'Cursor', category: 'UI', description: 'a pointer with its click ripple', layer: { type: 'ui.cursor', name: 'Cursor', props: {} } },
+  { name: 'ui-phone', title: 'Phone with screenshot', category: 'UI', description: 'a phone frame, its screen to fill', relative: true, layer: { type: 'ui.device', name: 'Phone', props: { device: 'phone', size: [0.5185, 1.037] } } },
+  { name: 'ui-browser', title: 'Browser with screenshot', category: 'UI', description: 'a browser window with its address bar', relative: true, layer: { type: 'ui.device', name: 'Browser', props: { device: 'browser', size: [1.0185, 0.6667], url: 'tramme.app' } } },
+  { name: 'ui-cursor', title: 'Cursor', category: 'UI', description: 'a pointer with its click ripple', relative: true, layer: { type: 'ui.cursor', name: 'Cursor', props: {} } },
 ];
 export const messages = {
   fr: {
