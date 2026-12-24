@@ -5,7 +5,7 @@
 // SVG come from @tramme/interop.
 
 import { frameSpan } from './exportspan.ts';
-import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSource, Mp3OutputFormat, StreamTarget, Input, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
+import { AudioBufferSource, BufferTarget, CanvasSource, Mp3OutputFormat, StreamTarget, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
 import { encodableAudio, encodableDeep, encodableVideo, encoderKnown, videoCodecsOf } from './encoders.ts';
 import { SOUND_ROLES, audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, videoBitrate, type ExportLevel } from '@tramme/core';
 import { LayerError, type TrammeDoc, type Registry } from '@tramme/core';
@@ -23,6 +23,7 @@ import { blitSandboxFrame, ensureDeclared, ensureSandboxDoc, moduleItemsOf, prim
 import { prefs } from './settings.ts';
 import { sandboxedDoc } from './installed.ts';
 import { t } from './i18n/index.ts';
+import { sampledFrames, thumbOf, verifyExport, type ExportCheck, type ExportThumb } from './verify-export.ts';
 import { watermarkStamp } from './watermark-draw.ts';
 import { withSceneCapture } from './webscene-snapshot.ts';
 import { editorRenderer } from './render-options.ts';
@@ -52,6 +53,10 @@ export interface WebExportOptions {
   fps?: number;
   /** the encoder is being started (its first answer of the session, plan D2): said before the frames come */
   onPreparing?: () => void;
+  /** the film is being read back to be checked (plan D10) */
+  onVerifying?: () => void;
+  /** encode in software from the start (an export made again after a check found a difference) */
+  software?: boolean;
   /** MP4 and WebM: the quality, a bitrate (plan D3); the highest by default, as before */
   level?: ExportLevel;
   /** the video's bits a second, over the quality's */
@@ -86,6 +91,8 @@ export interface WebExportResult {
   estimate?: number;
   /** the name of the file the person chose, written already (plan D4) */
   savedAs?: string;
+  /** a film read back and set beside the render (plan D10) */
+  check?: ExportCheck;
 }
 
 /** what an export says of the film's weight as it goes: the bytes encoded so far, and the weight it now expects (corrected by the real rate after 60 frames) */
@@ -120,18 +127,6 @@ const mixAudio = async (r: Renderer, span?: { from: number; to: number }) => {
   try { return await mixExportAudio(r, span); }
   catch (e) { if (e instanceof ExportAudioError) throw new Error(t('export.soundSourceUnreadable', { asset: e.asset }), { cause: e }); throw e; }
 };
-
-async function verifySound(blob: Blob, codec: 'aac' | 'opus') {
-  const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
-  try {
-    const track = await input.getPrimaryAudioTrack();
-    if (track && track.codec === codec) {
-      for await (const { buffer } of new AudioBufferSink(track).buffers()) if (buffer.length > 0) return;
-    }
-  } catch (e) { throw new Error(t('export.soundVerificationFailed'), { cause: e }); }
-  finally { input.dispose(); }
-  throw new Error(t('export.soundVerificationFailed'));
-}
 
 export type SoundContainer = 'wav' | 'm4a' | 'mp3';
 
@@ -508,6 +503,8 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
       // the bytes encoded so far: the weight expected is corrected by them after 60 frames
       let bytes = 0;
       const onEncodedPacket = (packet: { data: Uint8Array }) => { bytes += packet.data.byteLength; };
+      // pictures of the render, kept to be set beside the file's (plan D10; a 10-bit film is checked without them)
+      const sampled = new Set(deep ? [] : sampledFrames(frames)), thumbs: ExportThumb[] = [];
       const weight = (done: number): ExportWeight => ({ bytes, estimate: done >= 60 && bytes > 0 ? Math.round((bytes / done) * frames * 1.01 + (audioBps * seconds) / 8) : estimate });
       // 10 bits: I420P10 planes from the 16-bit frame; MP4: the visible canvas (opaque); WebM: straight RGBA frames, alpha kept
       const video = deep
@@ -532,7 +529,9 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
             await encoderStep((video as VideoSampleSource).add(sample), opts.signal);
             sample.close();
           } else if (video instanceof VideoSampleSource) {
-            const sample = new VideoSample(await readFrame(f), { format: 'RGBA', codedWidth: W, codedHeight: H, timestamp: k / fps, duration: 1 / fps });
+            const rgba = await readFrame(f);
+            if (sampled.has(k)) thumbs.push({ frame: k, rgb: thumbOf({ rgba, width: W, height: H }, W, H) });
+            const sample = new VideoSample(rgba, { format: 'RGBA', codedWidth: W, codedHeight: H, timestamp: k / fps, duration: 1 / fps });
             await encoderStep(video.add(sample), opts.signal);
             sample.close();
           } else {
@@ -542,6 +541,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
             } else {
               await complete(f, false, () => null);
             }
+            if (sampled.has(k)) thumbs.push({ frame: k, rgb: thumbOf(canvas, W, H) });
             await encoderStep(video.add(k / fps, 1 / fps), opts.signal);
           }
           opts.onProgress?.(k + 1, frames, weight(k + 1));
@@ -555,21 +555,24 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
       }
       const blob = device ? await device.finish() : sink ? await sink.finish() : new Blob([(target as BufferTarget).buffer!], { type: webm ? 'video/webm' : 'video/mp4' });
       savedAs = sink?.savedAs;
-      if (audio) await encoderStep(verifySound(blob, audioCodec), opts.signal);
+      // the file read back: a difference is said and the file kept (plan D10)
+      opts.onVerifying?.();
+      check = await verifyExport(blob, { width: W, height: H, fps, frames, sound: !!sound, thumbs });
+      aborted(opts.signal);
       return blob;
     };
     const ext = webm ? 'webm' : 'mp4';
-    let savedAs: string | undefined;
+    let savedAs: string | undefined, check: ExportCheck | undefined;
     const audioWarn = audioFallback ? [t('export.webmForSound')] : [];
+    const done = (blob: Blob, warnings: string[]): WebExportResult => ({ blob, ext, estimate, ...(savedAs ? { savedAs } : {}), ...(check ? { check } : {}), warnings: [...audioWarn, ...deepWarn, ...warnings] });
+    if (opts.software) return done(await encode('prefer-software'), [t('export.softwareChosen')]);
     try {
-      const blob = await encode('no-preference');
-      return { blob, ext, estimate, ...(savedAs ? { savedAs } : {}), warnings: [...audioWarn, ...deepWarn, ...(deep ? [t('export.tenBitWith', { codec: deep.label })] : [])] };
+      return done(await encode('no-preference'), deep ? [t('export.tenBitWith', { codec: deep.label })] : []);
     } catch (e) {
       if (!(e instanceof EncoderStalled)) throw e;
       // the hardware encoder stalled: the whole film again, encoded in software (slower, but it finishes)
       opts.onProgress?.(0, frames);
-      const blob = await encode('prefer-software');
-      return { blob, ext, estimate, ...(savedAs ? { savedAs } : {}), warnings: [...audioWarn, ...deepWarn, t('export.softwareEncoder', { s: ENCODE_LIMIT / 1000 })] };
+      return done(await encode('prefer-software'), [t('export.softwareEncoder', { s: ENCODE_LIMIT / 1000 })]);
     }
   } finally {
     // the graphics card given back at once: a page holds only so many contexts, and the preview needs its own

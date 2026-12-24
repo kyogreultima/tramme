@@ -44,7 +44,7 @@ const FORMATS: [string, string, number, number][] = [
   ['4k', '16:9 · 3840×2160', 3840, 2160],
 ];
 
-interface Done { blob: Blob; name: string; seconds: number; warnings: string[]; project: ExportProject; saved?: string; savedAs?: string }
+interface Done { blob: Blob; name: string; seconds: number; warnings: string[]; project: ExportProject; saved?: string; savedAs?: string; check?: import('../verify-export.ts').ExportCheck }
 
 /** a film just exported, on its way to the gallery (accounts in the cloud only): its dialog outlives the export popover */
 const galleryVideo = signal<Blob | null>(null);
@@ -147,7 +147,7 @@ function VersionsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
     </Popover>
   );
 }
-type ExpState = { done: number; total: number; preparing?: boolean; weight?: import('../webexport.ts').ExportWeight } | Done | { error: string; layer?: import('../webexport.ts').FailedLayer };
+type ExpState = { done: number; total: number; preparing?: boolean; verifying?: boolean; weight?: import('../webexport.ts').ExportWeight } | Done | { error: string; layer?: import('../webexport.ts').FailedLayer };
 
 // the export lives outside the popover: closing it (a click beside, the button
 // again) neither stops the export nor loses the finished file — opening the
@@ -202,7 +202,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   const end = snap(contentEnd(c), c.fps), empty = format !== 'svg' && end > 0 && end < c.duration - 0.5 / c.fps;
   const trim = () => commit(t('topbar.trimToContent'), [{ op: 'replace', path: pointer('compositions', S.compId.peek(), 'duration'), value: end }]);
   // `skip`: layers left out of this export only (one that stopped the last one), the document left as it is
-  const run = async (skip: import('../webexport.ts').FailedLayer[] = []) => {
+  const run = async (skip: import('../webexport.ts').FailedLayer[] = [], software = false) => {
     const t0 = performance.now(), at = S.time.peek();
     const project = exportProject(), base = new URL(project.docUrl, location.href).href;
     const compId = S.compId.peek(), registry = S.registry.peek(), format = expFormat.value;
@@ -224,13 +224,14 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
           projectId: project.id,
         compId, registry, t: at, signal: expAbort.current.signal,
         samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value),
-        depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, ...encode, picked,
+        depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, ...encode, picked, software,
         onPreparing: () => { if (sameExportProject(project) && expState.value && 'total' in expState.value) expState.value = { ...expState.value, preparing: true }; },
+        onVerifying: () => { if (sameExportProject(project) && expState.value && 'total' in expState.value) expState.value = { ...expState.value, verifying: true }; },
         onProgress: (done, total, weight) => { if (sameExportProject(project) && (done % 3 === 0 || done === total)) expState.value = { done, total, weight }; },
       }));
       const stem = safeName(S.project.peek().name);
       const name = format === 'svg' ? `${stem}_${at.toFixed(2)}.svg` : `${stem}.${r.ext}`;
-      expState.value = { blob: r.blob, name: r.savedAs ?? name, seconds: (performance.now() - t0) / 1000, warnings: r.warnings, project, ...(r.savedAs ? { savedAs: r.savedAs } : {}) };
+      expState.value = { blob: r.blob, name: r.savedAs ?? name, seconds: (performance.now() - t0) / 1000, warnings: r.warnings, project, ...(r.savedAs ? { savedAs: r.savedAs } : {}), ...(r.check ? { check: r.check } : {}) };
     } catch (e) {
       const failed = (e as { layer?: import('../webexport.ts').FailedLayer }).layer;
       expState.value = (e as Error).name === 'AbortError' ? null : { error: (e as Error).message, ...(failed ? { layer: failed } : {}) };
@@ -322,13 +323,19 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
       {deepable && !hdrCapability() && <div class="faint" style={{ fontSize: 11 }}>{t('topbar.hdrUnavailable')}</div>}
       {state && 'total' in state && video && <>
         <div class="progress"><i style={{ width: `${(100 * state.done) / Math.max(1, state.total)}%` }} /></div>
-        <div class="faint mono" style={{ fontSize: 11 }}>{state.preparing && state.done === 0 ? t('export.preparingEncoder') : t('common.frameDoneTotal', { done: state.done, total: state.total })}</div>
+        <div class="faint mono" style={{ fontSize: 11 }}>{state.verifying ? t('export.verifying') : state.preparing && state.done === 0 ? t('export.preparingEncoder') : t('common.frameDoneTotal', { done: state.done, total: state.total })}</div>
         {state.weight && <div class="faint mono" style={{ fontSize: 11 }}>{t('export.weightSoFar', { written: (state.weight.bytes / 1e6).toFixed(1), expected: (state.weight.estimate / 1e6).toFixed(1) })}</div>}
       </>}
       {state && 'blob' in state && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ color: 'var(--ok)' }}>{t('topbar.doneInSS', { s: state.seconds.toFixed(1) })}</div>
         <div class="mono faint" style={{ fontSize: 11, userSelect: 'text', wordBreak: 'break-all' }}>{state.name} · {t('topbar.nMb', { n: (state.blob.size / 1e6).toFixed(2) })}</div>
         {state.warnings.length > 0 && <ul class="export-warn">{state.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+        {state.check?.ok && <div class="faint" style={{ fontSize: 11 }}>{t('export.checked')}</div>}
+        {state.check && !state.check.ok && <div class="export-trim export-check">
+          <div>{t('export.checkFailed')}</div>
+          <ul class="export-warn">{state.check.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+          <button class="btn sm" disabled={running()} onClick={() => run([], true)}>{t('export.retrySoftware')}</button>
+        </div>}
         <div class="export-saves">
           {state.savedAs
             ? <span class="faint" style={{ fontSize: 11 }}>{t('export.savedAs', { name: state.savedAs })}</span>

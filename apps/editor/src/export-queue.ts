@@ -7,6 +7,7 @@ import type { Registry, TrammeDoc } from '@tramme/core';
 import { ExportQueue, type ExportJob } from './exports.ts';
 import { safeName } from './files.ts';
 import type { WebFormat } from './formats.ts';
+import { t } from './i18n/index.ts';
 
 /** what a queued export needs, taken when it was asked for */
 export interface QueuedExport extends ExportJob {
@@ -40,6 +41,6 @@ export const exportQueue = new ExportQueue<Exported>(async (job, signal, progres
   const { exportInBrowser } = await import('./webexport.ts');
   const r = await exportInBrowser(j.doc, j.base, j.format, { compId: j.compId, registry: j.registry, samples: j.samples, depth: j.depth, range: j.range, t: j.t, projectId: j.projectId, ...j.encode, scale: j.scale ?? j.encode?.scale, fps: j.fps ?? j.encode?.fps, signal, onProgress: progress });
   const stem = safeName(j.project);
-  return { blob: r.blob, name: j.format === 'svg' ? `${stem}_${j.t.toFixed(2)}.svg` : `${stem}.${r.ext}`, seconds: (performance.now() - t0) / 1000, warnings: r.warnings };
+  return { blob: r.blob, name: j.format === 'svg' ? `${stem}_${j.t.toFixed(2)}.svg` : `${stem}.${r.ext}`, seconds: (performance.now() - t0) / 1000, warnings: r.check && !r.check.ok ? [...r.warnings, t('export.checkFailed'), ...r.check.problems] : r.warnings };
 });
 exportQueue.onChange = () => { queueVersion.value++; };
