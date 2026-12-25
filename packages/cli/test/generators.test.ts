@@ -97,4 +97,39 @@ describe.skipIf(!CHROME)('generators', () => {
     expect(near(a[0] > b[0] ? a : b, [255, 0, 0])).toBe(true);
     expect(near(a[0] > b[0] ? b : a, [0, 0, 0])).toBe(true);
   }, 60_000);
+
+  /** how many sample points of a frame differ between two stills, and the spread of the red channel in the first */
+  const change = (a: Buffer, b: Buffer) => {
+    let differs = 0, lo = 255, hi = 0;
+    for (let y = 4; y < H; y += 8) for (let x = 4; x < W; x += 8) { const v = px(a, x, y); lo = Math.min(lo, v[0] + v[1] + v[2]); hi = Math.max(hi, v[0] + v[1] + v[2]); differs += Math.abs(v[0] + v[1] + v[2] - (px(b, x, y)[0] + px(b, x, y)[1] + px(b, x, y)[2])) > 24 ? 1 : 0; }
+    return { differs, spread: hi - lo };
+  };
+
+  it('draws a sunburst, clouds, stars, water, fire, electricity and plasma that move', async () => {
+    for (const [type, props] of [['gen.rays', { speed: 0.2 }], ['gen.clouds', {}], ['gen.stars', { drift: [40, 0], twinkle: 1 }], ['gen.water', {}], ['gen.fire', {}], ['gen.electric', {}], ['gen.plasma', {}]] as const) {
+      const a = await still(film({ g: gen(type, props) }), 0.5), b = await still(film({ g: gen(type, props) }), 1.3);
+      const c = change(a, b);
+      expect(c.spread, type).toBeGreaterThan(type === 'gen.stars' ? 200 : 120);
+      expect(c.differs, type).toBeGreaterThan(type === 'gen.stars' || type === 'gen.electric' ? 2 : 30);
+    }
+    // the sunburst alternates its two colours around the centre
+    const r = await still(film({ g: gen('gen.rays', { colorA: '#000000', colorB: '#FFFFFF', count: 4, speed: 0 }) }), 0);
+    let flips = 0, last = -1;
+    for (let k = 0; k < 64; k++) { const a = k / 64 * Math.PI * 2, v = px(r, Math.round(160 + 60 * Math.cos(a)), Math.round(90 + 60 * Math.sin(a)))[0] > 128 ? 1 : 0; if (last >= 0 && v !== last) flips++; last = v; }
+    expect(flips).toBeGreaterThanOrEqual(7);
+    // fire: hot at the bottom, nothing at the top
+    const f = await still(film({ g: gen('gen.fire', { height: 0.5 }) }));
+    let bottom = 0, top = 0; for (let x = 20; x < W; x += 20) { bottom += px(f, x, 172)[0]; top += px(f, x, 6)[0]; }
+    expect(bottom).toBeGreaterThan(top + 15 * 60);
+    expect(top).toBe(0);
+  }, 120_000);
+
+  it('serves as the displacement map of another layer', async () => {
+    const stripes = { type: 'shape.rect', transform: { position: [W / 2, H / 2] }, props: { size: [W, H], fill: '#000000' } };
+    const bar = (fx: boolean) => ({ type: 'shape.rect', transform: { position: [W / 2, H / 2] }, props: { size: [W, 10], fill: '#FFFFFF' }, ...(fx ? { effects: [{ id: 'd', type: 'fx.displace', props: { source: 'n', amount: 40 } }] } : {}) });
+    const plain = await still(film({ bg: stripes, n: gen('gen.noise', { scale: 30, contrast: 2 }, { visible: false }), b: bar(false) }));
+    const bent = await still(film({ bg: stripes, n: gen('gen.noise', { scale: 30, contrast: 2 }, { visible: false }), b: bar(true) }));
+    let moved = 0; for (let x = 0; x < W; x += 4) for (let y = 60; y < 120; y++) moved += (px(plain, x, y)[0] > 128) !== (px(bent, x, y)[0] > 128) ? 1 : 0;
+    expect(moved).toBeGreaterThan(40);
+  }, 60_000);
 });

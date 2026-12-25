@@ -121,6 +121,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Light rays, light sweep, loading shimmer, spotlight and neon effects.
 - Lens flare, anamorphic streaks, halation and volumetric light effects.
 - Generator layers: gradient (linear, radial, conic, mesh), noise (Perlin, simplex, cells, fractal), stripes, dots, grid, checker and waves.
+- Sunburst, clouds, stars, water, fire, electricity and plasma generator layers.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -31,14 +31,17 @@ float simplex(vec2 p) {
   vec3 n = h * h * h * h * vec3(dot(a, grad(i)), dot(b, grad(i + o)), dot(c, grad(i + 1.0)));
   return 0.5 + 35.0 * (n.x + n.y + n.z);
 }
-float cells(vec2 p, float t) {
-  vec2 i = floor(p), f = fract(p); float d = 8.0;
+/** the distances to the nearest and second nearest of points that wander in cells (their edges are where the two are equal) */
+vec2 cells2(vec2 p, float t) {
+  vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
     vec2 o = vec2(float(x), float(y)), h = hash2(i + o);
-    d = min(d, length(o + 0.5 + 0.45 * sin(t + 6.2831853 * h) - f));
+    float d = length(o + 0.5 + 0.45 * sin(t + 6.2831853 * h) - f);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
   }
-  return d;
+  return vec2(d1, d2);
 }
+float cells(vec2 p, float t) { return cells2(p, t).x; }
 float fbm(vec2 p, int octaves) { float a = 0.5, s = 0.0, n = 0.0; for (int i = 0; i < 8; i++) { if (i >= octaves) break; s += a * perlin(p); n += a; p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s / max(n, 0.001); }
 /** a pixel position, from the top left, turned by an angle (degrees) about the frame's middle */
 vec2 turned(vec2 uv, float deg) { vec2 p = (uv - 0.5) * uSize; float a = radians(deg); return mat2(cos(a), sin(a), -sin(a), cos(a)) * p; }
@@ -263,4 +266,187 @@ export const genWaves = generator({
 }`,
 });
 
-export const GENERATORS = [genGradient, genNoise, genStripes, genDots, genGrid, genChecker, genWaves];
+export const genRays = generator({
+  type: 'gen.rays', title: 'Sunburst',
+  description: 'rays of two colours from a point, as a sunburst or a comic backdrop, turning if it moves',
+  props: {
+    colorA: color('#E5B965', 'Color A'),
+    colorB: color('#F2D49B', 'Color B'),
+    count: num(16, 'Rays', { min: 2, step: 1, description: 'how many rays of each colour' }),
+    center: { type: 'vec2', default: [0.5, 0.5], label: 'Center', description: 'where the rays start: 0, 0 the top left, 1, 1 the bottom right' },
+    softness: num(0, 'Softness', { min: 0, max: 1, step: 0.01, description: 'how softly one ray fades into the next' }),
+    fade: num(0, 'Fade', { min: 0, max: 1, step: 0.01, description: 'how much the rays fade to colour A away from the centre' }),
+    speed: speed(0.05, 'turns per second, 0 stills them'),
+  },
+  code: `vec4 shade(vec2 uv) {
+  vec2 d = (uv - u_center) * uSize;
+  float k = fract((atan(d.y, d.x) / 6.2831853 + uTime * u_speed) * u_count);
+  // half of each pair is colour B; the edge one pixel wide at this distance unless softened
+  float w = max(u_softness * 0.5, 0.7 / max(length(d) * 6.2831853 / u_count, 1.0));
+  float b = smoothstep(0.5 - w, 0.5 + w, abs(k - 0.5) * 2.0);
+  b *= 1.0 - u_fade * clamp(length(d) / length(uSize) * 1.6, 0.0, 1.0);
+  return mix(u_colorA, u_colorB, 1.0 - b);
+}`,
+});
+
+export const genClouds = generator({
+  type: 'gen.clouds', title: 'Clouds',
+  description: 'soft clouds drifting across a sky, with lit tops and shaded bellies',
+  props: {
+    colorA: color('#5B8FD1', 'Sky'),
+    colorB: color('#FFFFFF', 'Clouds'),
+    shade: color('#B8C4D6', 'Shade', 'the clouds\' undersides'),
+    cover: num(0.5, 'Cover', { min: 0, max: 1, step: 0.01, description: 'how much of the sky is cloud' }),
+    scale: num(320, 'Scale', { unit: 'px', min: 10, step: 1, description: 'the size of one cloud' }),
+    softness: num(0.25, 'Softness', { min: 0.01, max: 1, step: 0.01 }),
+    speed: num(30, 'Wind', { unit: 'px', step: 1, description: 'how far they drift each second' }),
+    seed: num(0, 'Seed', { step: 1, description: 'another sky of the same look' }),
+  },
+  code: `float cloud(vec2 p) { return fbm(p, 6); }
+vec4 shade(vec2 uv) {
+  vec2 p = ((uv - 0.5) * uSize - vec2(u_speed * uTime, 0.0)) / u_scale + u_seed * 13.7;
+  // the clouds turn slowly as they go, and their tops catch the light (their density a little higher up is lower)
+  float n = cloud(p + vec2(0.0, uTime * 0.02)), up = cloud(p + vec2(0.0, uTime * 0.02) - vec2(0.0, 0.08));
+  float edge0 = 1.0 - u_cover, a = smoothstep(edge0 - u_softness * 0.5, edge0 + u_softness * 0.5, n);
+  vec3 c = mix(u_shade.rgb, u_colorB.rgb, clamp(0.5 + (n - up) * 6.0, 0.0, 1.0));
+  return vec4(mix(u_colorA.rgb, c, a), 1.0);
+}`,
+});
+
+export const genStars = generator({
+  type: 'gen.stars', title: 'Stars',
+  description: 'a night sky of stars of different sizes, twinkling, drifting if it moves',
+  props: {
+    colorA: color('#05070D', 'Sky'),
+    colorB: color('#FFFFFF', 'Stars'),
+    density: num(0.35, 'Density', { min: 0, max: 1, step: 0.01, description: 'how many of the places have a star' }),
+    starSize: num(1.6, 'Star size', { unit: 'px', min: 0.3, step: 0.1 }),
+    twinkle: num(0.5, 'Twinkle', { min: 0, max: 1, step: 0.01 }),
+    drift: { type: 'vec2', default: [0, 0], unit: 'px', label: 'Drift', description: 'how far they slide each second (the near ones faster)' },
+    seed: num(0, 'Seed', { step: 1, description: 'another sky of the same look' }),
+  },
+  code: `vec4 shade(vec2 uv) {
+  float a = 0.0;
+  // three layers of stars, far ones small and slow, near ones larger and faster
+  for (int l = 0; l < 3; l++) {
+    float fl = float(l), cell = 26.0 + 22.0 * fl, k = 0.5 + 0.5 * fl;
+    vec2 p = (uv * uSize - u_drift * uTime * k) / cell + fl * 31.7 + u_seed * 7.3, i = floor(p);
+    float h = hash(i);
+    if (h > u_density) continue;
+    vec2 at = (i + 0.2 + 0.6 * hash2(i + 3.1)) * cell;
+    float r = u_starSize * k * (0.5 + hash(i + 9.4)), d = length(p * cell - at);
+    float tw = 1.0 - u_twinkle * (0.5 + 0.5 * sin(uTime * (1.5 + 3.0 * hash(i + 5.5)) + 6.2831853 * h));
+    a += (clamp(r + 0.5 - d, 0.0, 1.0) + 0.35 * exp(-d * d / (r * r * 6.0))) * tw * (0.55 + 0.45 * k);
+  }
+  return vec4(mix(u_colorA.rgb, u_colorB.rgb, clamp(a, 0.0, 1.0)), 1.0);
+}`,
+});
+
+export const genWater = generator({
+  type: 'gen.water', title: 'Water',
+  description: 'the dancing light of water, as on the floor of a pool, in two colours',
+  props: {
+    colorA: color('#0B5E7A', 'Water'),
+    colorB: color('#BDF3FF', 'Light'),
+    scale: num(180, 'Scale', { unit: 'px', min: 10, step: 1, description: 'the size of one cell of light' }),
+    sharpness: num(0.5, 'Sharpness', { min: 0, max: 1, step: 0.01, description: 'thin bright lines, or soft ones' }),
+    speed: num(0.5, 'Speed', { step: 0.05, description: 'how fast the light moves, 0 stills it' }),
+  },
+  code: `vec4 shade(vec2 uv) {
+  vec2 p = (uv - 0.5) * uSize / u_scale;
+  float t = uTime * u_speed;
+  // the light gathers along the edges of the cells of a warped surface: two of them, one turned, finer, added
+  vec2 w = p + 0.35 * vec2(perlin(p * 0.7 + t * 0.25), perlin(p * 0.7 - t * 0.25 + 5.0));
+  vec2 a = cells2(w, t * 2.0), b = cells2(mat2(0.8, 0.6, -0.6, 0.8) * w * 1.7 + 4.0, -t * 1.7);
+  float lw = mix(0.35, 0.06, u_sharpness);
+  float l = pow(1.0 - smoothstep(0.0, lw, a.y - a.x), 2.0) + 0.5 * pow(1.0 - smoothstep(0.0, lw, b.y - b.x), 2.0);
+  return vec4(mix(u_colorA.rgb, u_colorB.rgb, clamp(l, 0.0, 1.0)), 1.0);
+}`,
+});
+
+export const genFire = generator({
+  type: 'gen.fire', title: 'Fire',
+  description: 'flames rising from the bottom of the frame, from a hot core to dark tips; transparent above',
+  props: {
+    colorA: color('#3A0A00', 'Tips'),
+    colorB: color('#FF6A00', 'Flame'),
+    colorC: color('#FFF1A8', 'Core'),
+    height: num(0.6, 'Height', { min: 0.05, max: 1.5, step: 0.01, description: 'how high the flames reach, part of the frame\'s height' }),
+    scale: num(120, 'Scale', { unit: 'px', min: 10, step: 1, description: 'the size of the tongues of flame' }),
+    turbulence: num(0.6, 'Turbulence', { min: 0, max: 1.5, step: 0.01 }),
+    speed: num(1, 'Speed', { step: 0.05, description: 'how fast the flames rise, 0 stills them' }),
+  },
+  code: `vec4 shade(vec2 uv) {
+  float t = uTime * u_speed;
+  vec2 p = vec2((uv.x - 0.5) * uSize.x, (1.0 - uv.y) * uSize.y) / u_scale;
+  // the noise climbs, bent sideways by a slower noise; the heat falls off with height
+  vec2 q = p - vec2(0.0, t * 1.6);
+  q.x += u_turbulence * (perlin(q * 0.5 + t * 0.2) - 0.5) * 2.0;
+  float n = fbm(q, 5), y = (1.0 - uv.y) / u_height;
+  float heat = clamp(n * 1.6 - y * 1.1 + 0.25, 0.0, 1.0);
+  vec3 c = heat < 0.5 ? mix(u_colorA.rgb, u_colorB.rgb, heat * 2.0) : mix(u_colorB.rgb, u_colorC.rgb, (heat - 0.5) * 2.0);
+  return vec4(c, smoothstep(0.02, 0.25, heat));
+}`,
+});
+
+export const genElectric = generator({
+  type: 'gen.electric', title: 'Electricity',
+  description: 'arcs of lightning crackling across the frame, a bright core and a coloured glow; transparent around',
+  props: {
+    colorA: color('#7FB2FF', 'Glow'),
+    colorB: color('#FFFFFF', 'Core'),
+    count: num(3, 'Arcs', { min: 1, max: 8, step: 1 }),
+    thickness: num(2, 'Thickness', { unit: 'px', min: 0.5, step: 0.25 }),
+    glow: num(18, 'Glow', { unit: 'px', min: 0, step: 1 }),
+    jitter: num(0.5, 'Jitter', { min: 0, max: 1, step: 0.01, description: 'how jagged the arcs are' }),
+    angle,
+    speed: num(12, 'Crackle', { min: 0, step: 1, description: 'how many times a second the arcs change shape' }),
+  },
+  code: `/** the height of arc i at x (part of the width, from the middle), in px: noise of a few scales, new at each tick */
+float arc(float x, float tick, float fi) {
+  float y = 0.0, a = 0.5;
+  for (int o = 0; o < 5; o++) { y += a * (perlin(vec2(x * 3.0 * pow(2.0, float(o)), tick * 1.37 + fi * 11.3 + float(o) * 3.1)) - 0.5); a *= 0.5; }
+  return (y * u_jitter * 1.6 + (fi - (u_count - 1.0) * 0.5) * 0.12) * uSize.y;
+}
+vec4 shade(vec2 uv) {
+  vec2 p = turned(uv, -u_angle);
+  float tick = floor(uTime * u_speed), core = 0.0, halo = 0.0;
+  for (int i = 0; i < 8; i++) {
+    if (float(i) >= u_count) break;
+    float fi = float(i), x = p.x / uSize.x;
+    // a jagged line across: noise of a few scales, new at each tick, pinned at both ends a little
+    float y = arc(x, tick, fi), slope = arc(x + 1.0 / uSize.x, tick, fi) - y;
+    float d = abs(p.y - y) / sqrt(1.0 + slope * slope);
+    core += edge(d - u_thickness * 0.5);
+    // the glow by the nearest of points along the arc (the slope alone misjudges it far from a jagged arc)
+    float far = 1e4, st = max(u_glow, 2.0) / 4.0;
+    for (int k = -6; k <= 6; k++) { float dx = float(k) * st; far = min(far, length(vec2(dx, p.y - arc(x + dx / uSize.x, tick, fi)))); }
+    halo += exp(-far * far / max(u_glow * u_glow * 0.5, 0.01)) * 0.8;
+  }
+  float flick = 0.75 + 0.25 * hash(vec2(tick, 3.3));
+  vec3 c = mix(u_colorA.rgb, u_colorB.rgb, clamp(core, 0.0, 1.0));
+  return vec4(c, clamp((core + halo) * flick, 0.0, 1.0));
+}`,
+});
+
+export const genPlasma = generator({
+  type: 'gen.plasma', title: 'Plasma',
+  description: 'flowing blobs of colour cycling through three colours, a classic demo look',
+  props: {
+    colorA: color('#1B0A3C', 'Color A'),
+    colorB: color('#E0457B', 'Color B'),
+    colorC: color('#F7C548', 'Color C'),
+    scale: num(260, 'Scale', { unit: 'px', min: 10, step: 1 }),
+    speed: speed(0.6),
+  },
+  code: `vec4 shade(vec2 uv) {
+  vec2 p = (uv - 0.5) * uSize / u_scale;
+  float t = uTime * u_speed;
+  float v = sin(p.x * 2.0 + t) + sin(p.y * 2.3 - t * 1.3) + sin((p.x + p.y) * 1.7 + t * 0.7) + sin(length(p + vec2(sin(t * 0.5), cos(t * 0.4))) * 3.0);
+  float k = 0.5 + 0.5 * sin(v * 1.2);
+  vec3 c = k < 0.5 ? mix(u_colorA.rgb, u_colorB.rgb, k * 2.0) : mix(u_colorB.rgb, u_colorC.rgb, (k - 0.5) * 2.0);
+  return vec4(c, 1.0);
+}`,
+});
+
+export const GENERATORS = [genGradient, genNoise, genStripes, genDots, genGrid, genChecker, genWaves, genRays, genClouds, genStars, genWater, genFire, genElectric, genPlasma];
