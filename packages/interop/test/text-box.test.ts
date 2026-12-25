@@ -72,3 +72,24 @@ describe('outlines and lines in the exports (plan I2)', () => {
     expect(r.warnings.join(' ')).toMatch(/underline/);
   });
 });
+
+describe('runs in the exports (plan I3)', () => {
+  const RUNS = [{ text: 'Les mots ' }, { text: 'en gras', style: { weight: 800, color: '#E5402A' } }, { text: ' et ' }, { text: '2', style: { size: 0.6, shift: 0.4 } }, { text: ' le reste du titre qui se coupe' }];
+  it('sets each run in a tspan of its style, at the preview\'s places', () => {
+    const props = { text: RUNS, width: 360 };
+    const want = preview(props);
+    const { svg } = toSvg(doc(props), reg, 0, { code });
+    // the bold run's tspan: its weight and colour
+    expect(svg).toMatch(/<tspan [^>]*font-weight="800"[^>]*fill="#e5402a"[^>]*>en<\/tspan>/i);
+    // the raised one: smaller, above its line
+    const two = /<tspan x="[\d.-]+" y="([\d.-]+)" font-size="24"[^>]*>2<\/tspan>/.exec(svg);
+    expect(two).not.toBeNull();
+    expect(Number(two![1])).toBeLessThan(want.lines.find((l) => /\b2\b/.test(l.text))!.y);
+    // the words, in the preview's order and lines
+    const words = [...svg.matchAll(/<tspan[^>]*>([^<]*)<\/tspan>/g)].map((m) => m[1]).join(' ');
+    expect(words).toBe(want.lines.map((l) => l.text).join(' ').split(/\s+/).join(' '));
+    const r = toLottie(doc(props), reg, { code });
+    expect(r.warnings.join(' ')).toMatch(/styles of its runs/);
+    expect((r.lottie as any).layers.find((l: any) => l.ty === 5).t.d.k[0].s.t.split('\r')).toEqual(want.lines.map((l) => l.text));
+  });
+});

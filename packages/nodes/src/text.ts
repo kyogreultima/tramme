@@ -2,7 +2,7 @@
 // (the tracking added after the last glyph is not counted). Weight is a
 // number so variable fonts animate continuously.
 
-import { cachedMeasure, fitText, isRuns, layoutTextBox, lineWords, runsBetween, textBackgrounds, textDecorations, typeTop, type TextRun, type TextRunStyle, type Handle, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
+import { cachedMeasure, fitText, isRuns, layoutTextBox, lineWords, runChunks, runsWidthBetween, textBackgrounds, textDecorations, typeTop, type TextRun, type TextRunStyle, type Handle, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
 import { canvasPaint, roundRect } from './paint.ts';
 
 export const TYPE: PropSchema = {
@@ -138,7 +138,7 @@ export function textLayout(ctx: CanvasRenderingContext2D, p: TextProps, host?: H
   const base = cachedMeasure(`${ctx.font}|${p.tracking}`, (s: string) => runWidth(ctx, s, p));
   // runs in several styles (plan I3): each piece of a line measured in its own type
   const runs = isRuns(p.text) ? p.text : null;
-  return layoutTextBox(p, (s, size) => base(s) * (size / p.size), runs ? (from, to, hyphen, size) => runsWidth(runs, p, host, size, from, to, hyphen) : undefined);
+  return layoutTextBox(p, (s, size) => base(s) * (size / p.size), runs ? (from, to, hyphen, size) => runsWidth(ctx, runs, p, host, size, from, to, hyphen) : undefined);
 }
 
 /** the type of a run: the layer's, changed by the run's style (its size relative, at the size the lines are set at) */
@@ -151,22 +151,18 @@ const SOFT = /\u00AD/g;
 const plainHost = { asset: () => 'sans-serif' } as unknown as Host;
 
 /** how far a run's piece moves the pen, in its own type (its tracking after each letter counted) */
-function runAdvance(p: TextProps, st: TextRunStyle, size: number, host: Host | undefined, text: string): number {
-  const ctx = measureCtx(), t = runType(p, st, size);
-  setType(ctx, t, host ?? plainHost);
-  return cachedMeasure(`${ctx.font}|${ctx.letterSpacing}`, (x: string) => ctx.measureText(x).width)(text.replace(SOFT, ''));
+function runAdvance(ctx: CanvasRenderingContext2D, p: TextProps, st: TextRunStyle, size: number, host: Host | undefined, text: string): number {
+  // measured on the drawing's own context, its type put back after
+  const font = ctx.font, spacing = ctx.letterSpacing, fill = ctx.fillStyle;
+  setType(ctx, runType(p, st, size), host ?? plainHost);
+  const w = cachedMeasure(`${ctx.font}|${ctx.letterSpacing}`, (x: string) => ctx.measureText(x).width)(text.replace(SOFT, ''));
+  ctx.font = font; ctx.letterSpacing = spacing; ctx.fillStyle = fill;
+  return w;
 }
 
 /** the width of the text between two places, each piece in its run's type, the tracking after the last letter not counted */
-function runsWidth(runs: TextRun[], p: TextProps, host: Host | undefined, size: number, from: number, to: number, hyphen: boolean): number {
-  const pieces = runsBetween(runs, from, to);
-  if (!pieces.length) return 0;
-  let w = 0;
-  for (const r of pieces) w += runAdvance(p, r.style, size, host, r.text);
-  const last = pieces[pieces.length - 1].style;
-  if (hyphen) w += runAdvance(p, last, size, host, '-');
-  return w - runType(p, last, size).tracking * runType(p, last, size).size;
-}
+const runsWidth = (ctx: CanvasRenderingContext2D, runs: TextRun[], p: TextProps, host: Host | undefined, size: number, from: number, to: number, hyphen: boolean) =>
+  runsWidthBetween(runs, from, to, hyphen, (st, t) => runAdvance(ctx, p, st, size, host, t), (st) => { const t = runType(p, st, size); return t.tracking * t.size; });
 
 /**
  * A text in runs drawn line by line (plan I3): each piece in its run's type, colour, outline and background, raised by
@@ -174,27 +170,9 @@ function runsWidth(runs: TextRun[], p: TextProps, host: Host | undefined, size: 
  * shows whole letters in reading order.
  */
 function drawRuns(ctx: CanvasRenderingContext2D, p: TextProps, host: Host, l: TextBox, runs: TextRun[], reveal: number[]) {
-  const spread = p.justify && l.column != null, behind = p.strokePosition !== 'front', w1 = Math.max(0, p.strokeWidth);
+  const behind = p.strokePosition !== 'front', w1 = Math.max(0, p.strokeWidth);
   type Chunk = { text: string; x: number; y: number; st: TextRunStyle };
-  const chunks: Chunk[] = [];
-  l.lines.forEach((line, i) => {
-    let left = reveal[i];
-    if (left <= 0) return;
-    const pieces = runsBetween(runs, line.from, line.to);
-    if (line.hyphen && pieces.length) pieces[pieces.length - 1] = { ...pieces[pieces.length - 1], text: pieces[pieces.length - 1].text + '-' };
-    if (line.ellipsis && pieces.length) pieces[pieces.length - 1] = { ...pieces[pieces.length - 1], text: pieces[pieces.length - 1].text + '…' };
-    const gaps = (line.text.match(/\s+/gu) ?? []).length, extra = spread && !line.end && gaps > 0 ? (l.column! - line.width) / gaps : 0;
-    let x = line.x;
-    for (const r of pieces) {
-      for (const part of r.text.replace(SOFT, '').split(/(\s+)/u)) {
-        if (!part) continue;
-        const g = graphemes(part), shown = left >= g.length ? part : g.slice(0, Math.max(0, left)).join('');
-        if (left > 0 && /\S/u.test(part)) chunks.push({ text: shown, x, y: line.y - (r.style.shift ?? 0) * l.size, st: r.style });
-        left -= g.length;
-        x += runAdvance(p, r.style, l.size, host, part) + (/\s/u.test(part) ? extra : 0);
-      }
-    }
-  });
+  const chunks: Chunk[] = runChunks(l, runs, p.justify, (st, t) => runAdvance(ctx, p, st, l.size, host, t), reveal).map((c) => ({ text: c.text, x: c.x, y: c.y - (c.style.shift ?? 0) * l.size, st: c.style }));
   const each = (draw: (c: Chunk) => void) => { for (const c of chunks) { setType(ctx, runType(p, c.st, l.size), host); draw(c); } };
   // the runs' own backgrounds, behind everything
   each((c) => { if (!c.st.box) return; const f = canvasPaint(ctx, c.st.box); if (!f) return; const keep = ctx.fillStyle, sz = l.size * (c.st.size ?? 1); ctx.fillStyle = f; ctx.fillRect(c.x - sz * 0.08, c.y + l.top + (l.size - sz) * 0.8, runWidth(ctx, c.text, { tracking: runType(p, c.st, l.size).tracking, size: sz }) + sz * 0.16, sz); ctx.fillStyle = keep; });

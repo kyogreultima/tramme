@@ -11,7 +11,7 @@
 // otherwise, the weight reported. What Lottie cannot express otherwise
 // (finishing effects, motion blur) is left out and reported in `warnings`.
 
-import { drawingAt, Evaluator, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry } from '@tramme/core';
+import { drawingAt, Evaluator, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
 import { exportedTextBox, isBoxText } from './text-box.ts';
@@ -364,7 +364,7 @@ class Exporter {
     if (isBoxText(props)) {
       const l = exportedTextBox({ ...(props as any), text: words, size, lineHeight: v('lineHeight'), align: v('align'), weight, tracking: v('tracking') }, family, this.opts.code);
       size = l.size; words = l.lines.map((x) => x.text).join('\n');
-      const what = [props.box && 'background', props.justify && 'justification', (l.lines[0]?.y ?? 0) !== 0 && 'vertical alignment', props.stroke2 && 'second stroke', props.underline && 'underline', props.strike && 'strikethrough', props.highlight && 'highlight'].filter(Boolean);
+      const what = [props.box && 'background', props.justify && 'justification', (l.lines[0]?.y ?? 0) !== 0 && 'vertical alignment', props.stroke2 && 'second stroke', props.underline && 'underline', props.strike && 'strikethrough', props.highlight && 'highlight', isRuns(props.text) && 'styles of its runs (drawn in the layer\'s)'].filter(Boolean);
       if (what.length) this.warn(`"${layer.name ?? id}": Lottie keeps its lines but not its ${what.join(', ')}`);
     }
     const doc: Json = {

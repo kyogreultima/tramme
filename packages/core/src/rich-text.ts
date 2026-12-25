@@ -3,6 +3,7 @@
 // recipes, the components, the exports) reads it through plainText, so both forms read the same.
 
 import type { Paint } from './registry.ts';
+import { graphemes } from './graphemes.ts';
 
 /** what a run changes from the layer's own type: its size is relative (1.5: half again as large), its shift vertical in em (up) */
 export interface TextRunStyle {
@@ -114,5 +115,52 @@ export function runsBetween(runs: TextRun[], from: number, to: number): RunPiece
     const s = Math.max(a, from), e = Math.min(b, to);
     if (e > s) out.push({ text: r.text.slice(s - a, e - a), from: s, to: e, style: r.style ?? {} });
   }
+  return out;
+}
+
+/**
+ * The width of a text in runs between two places: each piece's advance in its own type (`advance`), a hyphen in the
+ * last piece's type when the line breaks on a soft hyphen, less the tracking after the last letter (`trailing`).
+ */
+export function runsWidthBetween(runs: TextRun[], from: number, to: number, hyphen: boolean, advance: (st: TextRunStyle, text: string) => number, trailing: (st: TextRunStyle) => number): number {
+  const pieces = runsBetween(runs, from, to);
+  if (!pieces.length) return 0;
+  let w = 0;
+  for (const r of pieces) w += advance(r.style, r.text.replace(SOFT_HYPHENS, ''));
+  const last = pieces[pieces.length - 1].style;
+  if (hyphen) w += advance(last, '-');
+  return w - trailing(last);
+}
+
+const SOFT_HYPHENS = /\u00AD/g;
+
+/** a word (or the end of one) of a laid text in runs: where it is drawn, in which run's style */
+export interface RunChunk { text: string; x: number; y: number; style: TextRunStyle }
+
+/**
+ * Where each word of a laid text in runs goes (plan I3): pieces in their runs' styles, a justified line spread at its
+ * spaces, a hyphen or an ellipsis on a line's last piece; `shown` (letters per line) cuts it for a typewriter. The
+ * shift is left to the caller (it is in em of the type size).
+ */
+export function runChunks(l: { size: number; column: number | null; lines: { text: string; x: number; y: number; width: number; end: boolean; from: number; to: number; hyphen?: boolean; ellipsis?: boolean }[] }, runs: TextRun[], justify: boolean, advance: (st: TextRunStyle, text: string) => number, shown?: number[]): RunChunk[] {
+  const out: RunChunk[] = [], spread = justify && l.column != null;
+  l.lines.forEach((line, i) => {
+    let left = shown ? shown[i] : Infinity;
+    if (left <= 0) return;
+    const pieces = runsBetween(runs, line.from, line.to);
+    const tail = line.hyphen ? '-' : line.ellipsis ? '…' : '';
+    if (tail && pieces.length) pieces[pieces.length - 1] = { ...pieces[pieces.length - 1], text: pieces[pieces.length - 1].text + tail };
+    const gaps = (line.text.match(/\s+/gu) ?? []).length, extra = spread && !line.end && gaps > 0 ? (l.column! - line.width) / gaps : 0;
+    let x = line.x;
+    for (const r of pieces) {
+      for (const part of r.text.replace(SOFT_HYPHENS, '').split(/(\s+)/u)) {
+        if (!part) continue;
+        const g = graphemes(part);
+        if (left > 0 && /\S/u.test(part)) out.push({ text: left >= g.length ? part : g.slice(0, left).join(''), x, y: line.y, style: r.style });
+        left -= g.length;
+        x += advance(r.style, part) + (/\s/u.test(part) ? extra : 0);
+      }
+    }
+  });
   return out;
 }
