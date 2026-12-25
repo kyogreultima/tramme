@@ -2091,6 +2091,60 @@ describe('the device frame around built layers', () => {
   });
 });
 
+describe('the mockup frames (plan F10.1)', () => {
+  const device = walkthrough.nodes[0];
+  const NEW = ['phone-punch', 'phone-home', 'tablet', 'laptop', 'monitor', 'watch', 'browser-light', 'desktop', 'card', 'poster', 'box', 'mug', 'tshirt'];
+  const host = { asset: () => { throw new Error('no asset'); } } as never;
+  const propsOf = (kind: string, size: [number, number]) => ({ screen: null, device: kind, scroll: 0, url: 'Tramme', bezel: '#12171D', shadow: true, size, font: null, fill: '#FFFFFF', part: 'whole' });
+  const presetOf = (kind: string) => (walkthrough.presets as unknown as { layer?: { props: { device?: string; size: [number, number] } } }[]).find((x) => x.layer?.props.device === kind);
+
+  it('are the three of before and thirteen more, each with a preset of the library', () => {
+    expect((device.props as unknown as { device: { options: string[] } }).device.options).toEqual(['phone', 'browser', 'window', ...NEW]);
+    for (const kind of NEW) expect(presetOf(kind), kind).toBeDefined();
+  });
+
+  it('each has its screen or printed area inside its box, and draws its parts apart, the over part never clipping', () => {
+    for (const kind of NEW) {
+      const [rw, rh] = presetOf(kind)!.layer!.props.size, size: [number, number] = [Math.round(rw * 1000), Math.round(rh * 1000)];
+      const s = walkthrough.screenOf({ size, device: kind });
+      expect(s.w > 0 && s.h > 0, kind).toBe(true);
+      expect(s.x >= -size[0] / 2 - 0.01 && s.y >= -size[1] / 2 - 0.01 && s.x + s.w <= size[0] / 2 + 0.01 && s.y + s.h <= size[1] / 2 + 0.01, kind).toBe(true);
+      for (const part of ['whole', 'under', 'over']) {
+        const ctx = recorder();
+        device.render.canvas2d!(ctx, { ...propsOf(kind, size), part } as never, host);
+        if (part === 'over') expect(ctx.calls.some((c) => c.startsWith('clip(')), kind).toBe(false);
+        else expect(ctx.calls.some((c) => c.startsWith('clip(')), kind).toBe(true);
+      }
+    }
+  });
+
+  it('device-screen frames each one in both orientations, never wider than the composition', async () => {
+    for (const kind of NEW) for (const [W, H] of [[1920, 1080], [1080, 1920]]) {
+      const { doc } = newProject({ name: 'T', width: W, height: H, fps: 30, duration: 6 });
+      const out = await runTool(walkthrough.tools[1], doc, { device: kind });
+      const next = applyOps(doc, out.ops as never).doc, comp = next.compositions[next.root];
+      const frame = Object.values(comp.layers).find((l) => l.type === 'ui.device')!;
+      const [w, h] = frame.props!.size as number[];
+      expect(w <= W * 0.92 + 1 && h <= H * 0.86 + 1, `${kind} ${W}x${H}: ${w}x${h}`).toBe(true);
+      expect(validate(next, registryOf()), kind).toEqual([]);
+    }
+  });
+
+  it('walkthrough lays its screens in every screen frame, a tall film for the tall ones', async () => {
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 6 });
+    doc.assets.shot = { type: 'image', src: 'assets/shot.png' } as never;
+    for (const kind of ['phone-punch', 'phone-home', 'tablet', 'laptop', 'monitor', 'watch', 'browser-light', 'desktop']) {
+      const out = await runTool(walkthrough.tools[0], doc, { screens: ['shot'], device: kind });
+      const next = applyOps(doc, out.ops as never).doc, comp = Object.values(next.compositions).find((c) => c.name.startsWith('Walkthrough'))!;
+      expect(comp.height > comp.width, kind).toBe(['phone-punch', 'phone-home', 'watch'].includes(kind));
+      const [w, h] = Object.values(comp.layers)[0].props!.size as number[];
+      expect(w <= comp.width && h <= comp.height, kind).toBe(true);
+      expect(validate(next, registryOf()), kind).toEqual([]);
+    }
+    await expect(runTool(walkthrough.tools[0], doc, { screens: ['shot'], device: 'mug' })).rejects.toThrow(/unknown device/);
+  });
+});
+
 describe('interface pieces', () => {
   const node = (type: string) => iface.nodes.find((n) => n.type === type)!;
   /** a node's props at their defaults, then the given ones */

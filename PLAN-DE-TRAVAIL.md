@@ -925,6 +925,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **F10 · Maquettes d'écrans** `fonction` `lu` `M`
   - `ui.device` existe (pack `walkthrough`). Ajouter : téléphones (3), tablette, portable, écran, montre, navigateur (clair, sombre), fenêtre de bureau, carte bancaire, affiche, boîte, tasse, tee-shirt ; en 2D et en 3D légère (O3) ; on y glisse une image, une vidéo ou une composition, qui épouse l'écran (B8).
+  - Découpage (case découpée avant d'être faite) :
+    - [x] **F10.1** Les cadres en 2D, dessinés par `ui.device` : trois téléphones (encoche, trou, bouton), tablette, portable, écran, montre, navigateur clair, fenêtre de bureau, carte bancaire, affiche, boîte, tasse, tee-shirt, à côté des trois d'avant ; chacun avec son écran ou sa zone d'impression, dans la galerie et dans les outils `device-screen` et `walkthrough`. Test : chaque cadre se dessine dans sa boîte, son écran est dedans, rendu dans Chrome regardé.
+      - **Fait** : 13 cadres ajoutés à ui.device (pack walkthrough 1.3.0) : téléphones à trou et à bouton, tablette, portable, écran, montre, navigateur clair, fenêtre de bureau, carte bancaire, affiche, boîte, tasse, tee-shirt ; un preset chacun dans la galerie ; device-screen et walkthrough les prennent (walkthrough : les cadres à écran). Tests dans packs.test.ts ; rendu dans Chrome regardé, avec et sans image.
+    - [ ] **F10.2** On glisse une image, une vidéo ou une composition sur un cadre : elle remplit son écran (couverte, découpée par l'écran), en une annulation. Tests unitaire et navigateur.
+    - [ ] **F10.3** Les cadres en 3D légère. Dépend de O3.
 
 - [ ] **F11 · Incrustations et textures** `fonction` `lu` `S`
   - Poussière, rayures, grain, lumières de film, reflets, fuites de lumière, papier, fumée, étincelles, pluie : générées (aucun fichier vidéo à livrer), en boucle, en mode « écran » ou « produit ». Dépend de B9.

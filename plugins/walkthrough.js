@@ -3,16 +3,16 @@
 // a sequence of screens as cuts, each with its caption; the cursor is added
 // and keyed by hand (or by the assistant) where the taps happen.
 
-function drawBrowserBar(ctx, w, barH, url, font) {
-  ctx.fillStyle = '#12171D';
+function drawBrowserBar(ctx, w, barH, url, font, light = false) {
+  ctx.fillStyle = light ? '#EEF0F3' : '#12171D';
   ctx.beginPath(); ctx.roundRect(0, 0, w, barH, [barH * 0.35, barH * 0.35, 0, 0]); ctx.fill();
   const dots = ['#FF5F57', '#FEBC2E', '#28C840'];
   dots.forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(barH * 0.5 + i * barH * 0.42, barH * 0.5, barH * 0.11, 0, Math.PI * 2); ctx.fill(); });
   if (url) {
-    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillStyle = light ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.14)';
     ctx.beginPath(); ctx.roundRect(w * 0.24, barH * 0.2, w * 0.52, barH * 0.6, barH * 0.3); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.font = `500 ${Math.round(barH * 0.4)}px ${font ? `"${font}", ` : ''}system-ui, sans-serif`;
+    ctx.fillStyle = light ? 'rgba(0,0,0,0.62)' : 'rgba(255,255,255,0.75)';
+    ctx.font = `500 ${Math.round(barH * 0.4)}px ${font || ''}system-ui, sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(url, w / 2, barH * 0.52);
   }
@@ -28,7 +28,7 @@ function drawWindowBar(ctx, w, barH, title, font) {
     ctx.beginPath(); ctx.roundRect(x, barH * 0.16, tabW, barH * 0.84, [barH * 0.18, barH * 0.18, 0, 0]); ctx.fill();
     if (label) {
       ctx.fillStyle = active ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.4)';
-      ctx.font = `500 ${Math.round(barH * 0.32)}px ${font ? `"${font}", ` : ''}system-ui, sans-serif`;
+      ctx.font = `500 ${Math.round(barH * 0.32)}px ${font || ''}system-ui, sans-serif`;
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(String(label).slice(0, 24), x + barH * 0.22, barH * 0.62, tabW - barH * 0.4);
     }
@@ -37,6 +37,177 @@ function drawWindowBar(ctx, w, barH, title, font) {
   tab(barH * 0.55 + tabW + barH * 0.08, '', false);
 }
 
+/** a colour lightened (k > 0) or darkened (k < 0) toward white or black: the faces of a box, the deck of a laptop */
+function shade(hex, k) {
+  const m = /^#?([0-9a-f]{6})/i.exec(String(hex ?? ''));
+  const n = m ? parseInt(m[1], 16) : 0x12171d;
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => Math.round(k >= 0 ? c + (255 - c) * k : c * (1 + k)));
+  return `rgb(${ch.join(',')})`;
+}
+
+/**
+ * The frames added by plan F10, each in its box (the layer's size, its centre the origin): `screen` gives the
+ * screen or the printed area, `body` draws what is under it, `over` what goes over it (a camera, a chip, the
+ * curve of a mug). `cover`: a picture fills the area whole (a print), instead of fitting its width and scrolling.
+ * `ratio` is the frame's width over its height when only its height is given.
+ */
+const KINDS = {
+  'phone-punch': {
+    ratio: 0.5,
+    screen: (w, h) => ({ x: -w / 2 + w * 0.035, y: -h / 2 + w * 0.035, w: w * 0.93, h: h - w * 0.07, radius: w * 0.065 }),
+    body(ctx, w, h, p) { ctx.fillStyle = p.bezel; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, w * 0.09); ctx.fill(); },
+    over(ctx, w, h, p) { ctx.fillStyle = p.bezel; ctx.beginPath(); ctx.arc(0, -h / 2 + w * 0.075, w * 0.025, 0, Math.PI * 2); ctx.fill(); },
+  },
+  'phone-home': {
+    ratio: 0.5,
+    screen: (w, h) => ({ x: -w / 2 + w * 0.06, y: -h / 2 + h * 0.11, w: w * 0.88, h: h * 0.78, radius: w * 0.01 }),
+    body(ctx, w, h, p) {
+      ctx.fillStyle = p.bezel; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, w * 0.13); ctx.fill();
+      ctx.strokeStyle = shade(p.bezel, 0.25); ctx.lineWidth = Math.max(1, w * 0.008);
+      ctx.beginPath(); ctx.arc(0, h / 2 - h * 0.055, w * 0.07, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = shade(p.bezel, 0.2); ctx.beginPath(); ctx.roundRect(-w * 0.09, -h / 2 + h * 0.05, w * 0.18, w * 0.022, w * 0.011); ctx.fill();
+    },
+  },
+  tablet: {
+    ratio: 4 / 3,
+    screen: (w, h) => { const b = Math.min(w, h) * 0.055; return { x: -w / 2 + b, y: -h / 2 + b, w: w - b * 2, h: h - b * 2, radius: Math.min(w, h) * 0.02 }; },
+    body(ctx, w, h, p) { ctx.fillStyle = p.bezel; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(w, h) * 0.06); ctx.fill(); },
+    over(ctx, w, h, p) { const b = Math.min(w, h) * 0.055; ctx.fillStyle = shade(p.bezel, 0.2); ctx.beginPath(); ctx.arc(0, -h / 2 + b / 2, b * 0.14, 0, Math.PI * 2); ctx.fill(); },
+  },
+  laptop: {
+    ratio: 1.6,
+    screen: (w, h) => { const lw = w * 0.82, lh = h * 0.86, b = lw * 0.025; return { x: -lw / 2 + b, y: -h / 2 + b * 1.6, w: lw - b * 2, h: lh - b * 1.6 - b * 2.2, radius: 0 }; },
+    body(ctx, w, h, p) {
+      const lw = w * 0.82, lh = h * 0.86, top = -h / 2;
+      ctx.fillStyle = p.bezel; ctx.beginPath(); ctx.roundRect(-lw / 2, top, lw, lh, [lw * 0.03, lw * 0.03, 0, 0]); ctx.fill();
+      // the deck: wider than the lid, with the notch the lid opens from
+      const y = top + lh, dh = h - lh;
+      ctx.fillStyle = shade(p.bezel, 0.55);
+      ctx.beginPath(); ctx.moveTo(-lw / 2, y); ctx.lineTo(lw / 2, y); ctx.lineTo(w / 2, y + dh * 0.7); ctx.quadraticCurveTo(w / 2, y + dh, w / 2 - dh * 0.3, y + dh); ctx.lineTo(-w / 2 + dh * 0.3, y + dh); ctx.quadraticCurveTo(-w / 2, y + dh, -w / 2, y + dh * 0.7); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = shade(p.bezel, 0.35); ctx.beginPath(); ctx.roundRect(-w * 0.08, y, w * 0.16, dh * 0.28, [0, 0, dh * 0.14, dh * 0.14]); ctx.fill();
+    },
+    over(ctx, w, h, p) { const lw = w * 0.82, b = lw * 0.025; ctx.fillStyle = shade(p.bezel, 0.2); ctx.beginPath(); ctx.arc(0, -h / 2 + b * 0.8, b * 0.25, 0, Math.PI * 2); ctx.fill(); },
+  },
+  monitor: {
+    ratio: 1.45,
+    screen: (w, h) => { const ph = h * 0.8, b = w * 0.018; return { x: -w / 2 + b, y: -h / 2 + b, w: w - b * 2, h: ph - b - b * 2.4, radius: 0 }; },
+    body(ctx, w, h, p) {
+      const ph = h * 0.8, top = -h / 2;
+      ctx.fillStyle = shade(p.bezel, 0.3);
+      ctx.beginPath(); ctx.moveTo(-w * 0.05, top + ph); ctx.lineTo(w * 0.05, top + ph); ctx.lineTo(w * 0.04, h / 2 - h * 0.035); ctx.lineTo(-w * 0.04, h / 2 - h * 0.035); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-w * 0.17, h / 2 - h * 0.045, w * 0.34, h * 0.045, h * 0.02); ctx.fill();
+      ctx.fillStyle = p.bezel; ctx.beginPath(); ctx.roundRect(-w / 2, top, w, ph, w * 0.012); ctx.fill();
+    },
+  },
+  watch: {
+    ratio: 0.6,
+    screen: (w, h) => { const cw = w * 0.88, ch = h * 0.5, b = cw * 0.08; return { x: -w / 2 + b, y: -ch / 2 + b, w: cw - b * 2, h: ch - b * 2, radius: cw * 0.2 }; },
+    body(ctx, w, h, p) {
+      const cw = w * 0.88, ch = h * 0.5, sw = cw * 0.72, cx = -w / 2 + cw / 2;
+      ctx.fillStyle = shade(p.bezel, 0.18);
+      ctx.beginPath(); ctx.roundRect(cx - sw / 2, -h / 2, sw, h / 2, sw * 0.18); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(cx - sw / 2, 0, sw, h / 2, sw * 0.18); ctx.fill();
+      ctx.fillStyle = p.bezel; ctx.beginPath(); ctx.roundRect(-w / 2, -ch / 2, cw, ch, cw * 0.28); ctx.fill();
+      ctx.fillStyle = shade(p.bezel, 0.3); ctx.beginPath(); ctx.roundRect(-w / 2 + cw - cw * 0.02, -ch * 0.16, w - cw + cw * 0.02, ch * 0.2, ch * 0.04); ctx.fill();
+    },
+  },
+  'browser-light': {
+    ratio: 1100 / 720, bar: true,
+    screen: (w, h) => ({ x: -w / 2, y: -h / 2 + h * 0.075, w, h: h - h * 0.075, radius: w * 0.012 }),
+    body(ctx, w, h, p) { ctx.fillStyle = '#D9DDE3'; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, w * 0.012); ctx.fill(); },
+    over(ctx, w, h, p, font) { ctx.save(); ctx.translate(-w / 2, -h / 2); drawBrowserBar(ctx, w, h * 0.075, p.url, font, true); ctx.restore(); },
+  },
+  desktop: {
+    ratio: 1100 / 720, bar: true,
+    screen: (w, h) => ({ x: -w / 2, y: -h / 2 + h * 0.06, w, h: h - h * 0.06, radius: w * 0.008 }),
+    body(ctx, w, h, p) { ctx.fillStyle = p.bezel; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, w * 0.008); ctx.fill(); },
+    over(ctx, w, h, p, font) {
+      const bh = h * 0.06;
+      ctx.fillStyle = p.bezel; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, bh, [w * 0.008, w * 0.008, 0, 0]); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = Math.max(1, bh * 0.06);
+      const y = -h / 2 + bh / 2, s = bh * 0.16;
+      // minimise, maximise, close: three plain glyphs on the right
+      let x = w / 2 - bh * 2.6; ctx.beginPath(); ctx.moveTo(x - s, y); ctx.lineTo(x + s, y); ctx.stroke();
+      x = w / 2 - bh * 1.7; ctx.strokeRect(x - s, y - s, s * 2, s * 2);
+      x = w / 2 - bh * 0.8; ctx.beginPath(); ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y + s); ctx.moveTo(x + s, y - s); ctx.lineTo(x - s, y + s); ctx.stroke();
+      if (p.url) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.font = `500 ${Math.round(bh * 0.42)}px ${font}system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(String(p.url).slice(0, 40), -w / 2 + bh * 0.5, y, w - bh * 3.6); }
+    },
+  },
+  card: {
+    ratio: 85.6 / 54, cover: true,
+    screen: (w, h) => ({ x: -w / 2, y: -h / 2, w, h, radius: w * 0.045 }),
+    body(ctx, w, h, p) { ctx.fillStyle = p.fill; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, w * 0.045); ctx.fill(); },
+    over(ctx, w, h) {
+      const cx = -w * 0.32, cy = -h * 0.04, cw = w * 0.13, ch = h * 0.17;
+      ctx.fillStyle = '#D6B25E'; ctx.beginPath(); ctx.roundRect(cx - cw / 2, cy - ch / 2, cw, ch, cw * 0.15); ctx.fill();
+      ctx.strokeStyle = 'rgba(110,80,20,0.55)'; ctx.lineWidth = Math.max(1, w * 0.003);
+      ctx.beginPath(); ctx.moveTo(cx - cw / 2, cy); ctx.lineTo(cx + cw / 2, cy); ctx.moveTo(cx - cw * 0.15, cy - ch / 2); ctx.lineTo(cx - cw * 0.15, cy + ch / 2); ctx.moveTo(cx + cw * 0.15, cy - ch / 2); ctx.lineTo(cx + cw * 0.15, cy + ch / 2); ctx.stroke();
+      // the waves of contactless payment beside the chip
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = Math.max(1, w * 0.006);
+      for (let i = 1; i <= 3; i++) { ctx.beginPath(); ctx.arc(cx + cw * 0.9, cy, w * 0.018 * i, -0.6, 0.6); ctx.stroke(); }
+    },
+  },
+  poster: {
+    ratio: 1 / Math.SQRT2, cover: true,
+    screen: (w, h) => { const m = w * 0.045; return { x: -w / 2 + m, y: -h / 2 + m, w: w - m * 2, h: h - m * 2, radius: 0 }; },
+    body(ctx, w, h) { ctx.fillStyle = '#FBFAF7'; ctx.fillRect(-w / 2, -h / 2, w, h); },
+    over(ctx, w, h) {
+      ctx.fillStyle = 'rgba(235,228,205,0.75)';
+      for (const sx of [-1, 1]) { ctx.save(); ctx.translate(sx * (w / 2 - w * 0.06), -h / 2 + w * 0.015); ctx.rotate(sx * -0.6); ctx.fillRect(-w * 0.09, -w * 0.022, w * 0.18, w * 0.044); ctx.restore(); }
+    },
+  },
+  box: {
+    ratio: 1, cover: true,
+    screen: (w, h) => ({ x: -w / 2, y: -h / 2 + h * 0.22, w: w * 0.74, h: h * 0.78, radius: 0 }),
+    body(ctx, w, h, p) {
+      const fx = -w / 2, fy = -h / 2 + h * 0.22, fw = w * 0.74, fh = h * 0.78, dx = w * 0.26, dy = h * 0.22;
+      ctx.fillStyle = shade(p.bezel, 0.25); ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + dx, fy - dy); ctx.lineTo(fx + fw + dx, fy - dy); ctx.lineTo(fx + fw, fy); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = shade(p.bezel, -0.3); ctx.beginPath(); ctx.moveTo(fx + fw, fy); ctx.lineTo(fx + fw + dx, fy - dy); ctx.lineTo(fx + fw + dx, fy + fh - dy); ctx.lineTo(fx + fw, fy + fh); ctx.closePath(); ctx.fill();
+    },
+    over(ctx, w, h) {
+      const fx = -w / 2, fy = -h / 2 + h * 0.22, fw = w * 0.74, fh = h * 0.78;
+      ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = Math.max(1, w * 0.003); ctx.strokeRect(fx, fy, fw, fh);
+    },
+  },
+  mug: {
+    ratio: 1.15, cover: true,
+    screen: (w, h) => { const bw = w * 0.72, bh = h * 0.86; return { x: -w / 2 + bw * 0.12, y: -h / 2 + (h - bh) + bh * 0.16, w: bw * 0.76, h: bh * 0.62, radius: 0 }; },
+    body(ctx, w, h, p) {
+      const bw = w * 0.72, bh = h * 0.86, x = -w / 2, y = -h / 2 + (h - bh);
+      ctx.strokeStyle = p.bezel; ctx.lineWidth = w * 0.07;
+      ctx.beginPath(); ctx.ellipse(x + bw, y + bh * 0.47, w * 0.15, bh * 0.25, 0, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+      ctx.fillStyle = p.bezel; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + bw, y); ctx.lineTo(x + bw, y + bh - bw * 0.06); ctx.quadraticCurveTo(x + bw, y + bh, x + bw - bw * 0.08, y + bh); ctx.lineTo(x + bw * 0.08, y + bh); ctx.quadraticCurveTo(x, y + bh, x, y + bh - bw * 0.06); ctx.closePath(); ctx.fill();
+    },
+    over(ctx, w, h, p) {
+      const bw = w * 0.72, bh = h * 0.86, x = -w / 2, y = -h / 2 + (h - bh);
+      // the round of the cup: its sides darker, a highlight left of the middle, the rim and the coffee
+      const g = ctx.createLinearGradient(x, 0, x + bw, 0);
+      g.addColorStop(0, 'rgba(0,0,0,0.28)'); g.addColorStop(0.18, 'rgba(0,0,0,0.05)'); g.addColorStop(0.32, 'rgba(255,255,255,0.22)'); g.addColorStop(0.45, 'rgba(255,255,255,0)'); g.addColorStop(0.82, 'rgba(0,0,0,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0.32)');
+      ctx.fillStyle = g; ctx.fillRect(x, y, bw, bh);
+      ctx.fillStyle = shade(p.bezel, -0.25); ctx.beginPath(); ctx.ellipse(x + bw / 2, y, bw / 2, bh * 0.06, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#3B2418'; ctx.beginPath(); ctx.ellipse(x + bw / 2, y + bh * 0.012, bw * 0.44, bh * 0.045, 0, 0, Math.PI * 2); ctx.fill();
+    },
+  },
+  tshirt: {
+    ratio: 1, cover: true,
+    screen: (w, h) => ({ x: -w * 0.19, y: -h * 0.2, w: w * 0.38, h: h * 0.4, radius: 0 }),
+    body(ctx, w, h, p) {
+      ctx.fillStyle = p.bezel; ctx.beginPath();
+      ctx.moveTo(-w * 0.14, -h / 2); ctx.quadraticCurveTo(0, -h / 2 + h * 0.12, w * 0.14, -h / 2);
+      ctx.lineTo(w * 0.34, -h / 2 + h * 0.06); ctx.lineTo(w / 2, -h / 2 + h * 0.28); ctx.lineTo(w * 0.36, -h / 2 + h * 0.38); ctx.lineTo(w * 0.3, -h / 2 + h * 0.31);
+      ctx.lineTo(w * 0.3, h / 2); ctx.lineTo(-w * 0.3, h / 2); ctx.lineTo(-w * 0.3, -h / 2 + h * 0.31); ctx.lineTo(-w * 0.36, -h / 2 + h * 0.38); ctx.lineTo(-w / 2, -h / 2 + h * 0.28); ctx.lineTo(-w * 0.34, -h / 2 + h * 0.06);
+      ctx.closePath(); ctx.fill();
+    },
+    over(ctx, w, h, p) {
+      ctx.strokeStyle = shade(p.bezel, -0.25); ctx.lineWidth = Math.max(1, w * 0.012);
+      ctx.beginPath(); ctx.moveTo(-w * 0.14, -h / 2); ctx.quadraticCurveTo(0, -h / 2 + h * 0.12, w * 0.14, -h / 2); ctx.stroke();
+      const g = ctx.createLinearGradient(-w * 0.3, 0, w * 0.3, 0);
+      g.addColorStop(0, 'rgba(0,0,0,0.16)'); g.addColorStop(0.3, 'rgba(0,0,0,0)'); g.addColorStop(0.7, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.16)');
+      ctx.fillStyle = g; ctx.fillRect(-w * 0.3, -h / 2 + h * 0.06, w * 0.6, h * 0.94);
+    },
+  },
+};
+
 /**
  * The screen of a frame of this size, in the frame's local space (its centre is
  * the origin): its rectangle, its corner radius, and the numbers the drawing
@@ -44,6 +215,8 @@ function drawWindowBar(ctx, w, barH, title, font) {
  * frame's own radius).
  */
 export function screenOf({ size: [w, h], device }) {
+  const kind = KINDS[device];
+  if (kind) { const s = kind.screen(w, h); return { ...s, inset: 0, bar: 0, frame: s.radius }; }
   const isPhone = device === 'phone';
   const inset = isPhone ? w * 0.035 : 0, bar = isPhone ? 0 : h * 0.075;
   const frame = isPhone ? w * 0.09 : w * 0.02;
@@ -57,7 +230,7 @@ const device = {
   ai: { when: 'a phone, browser or window frame around an interface: a screenshot in screen, scrolled slowly while the voice speaks (one layer per screen, cut between them), or an interface built in layers, laid with the device-screen tool', avoid: 'scrolling faster than the eye can follow; a screenshot wider than the frame\'s screen (it fits by width)' },
   props: {
     screen: { type: 'asset', assetType: 'image', default: null, nullable: true, label: 'Screenshot', animatable: false },
-    device: { type: 'enum', default: 'phone', options: ['phone', 'browser', 'window'], label: 'Device', animatable: false },
+    device: { type: 'enum', default: 'phone', options: ['phone', 'browser', 'window', ...Object.keys(KINDS)], label: 'Device', animatable: false },
     scroll: { type: 'number', default: 0, min: 0, max: 1, step: 0.001, label: 'Scroll', description: '0: the top of the screenshot; animate it for the pan' },
     url: { type: 'string', default: '', label: 'Address', animatable: false, description: 'browser: the address in the bar; window: the title in the bar' },
     bezel: { type: 'color', default: '#12171D', label: 'Frame', animatable: false },
@@ -79,6 +252,26 @@ const device = {
       const iw = img ? (img.naturalWidth || img.width) : 0, ih = img ? (img.naturalHeight || img.height) : 0;
       let family = '';
       if (p.font) { try { family = `"${host.asset(p.font)}", `; } catch { family = ''; } }
+      const kind = KINDS[p.device];
+      if (kind) {
+        const sc = kind.screen(w, h);
+        if (drawUnder) {
+          ctx.save();
+          if (p.shadow) { ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = Math.min(w, h) * 0.07; ctx.shadowOffsetY = Math.min(w, h) * 0.018; }
+          kind.body(ctx, w, h, p);
+          ctx.restore();
+          ctx.save();
+          ctx.beginPath(); ctx.roundRect(sc.x, sc.y, sc.w, sc.h, sc.radius); ctx.clip();
+          if (iw && ih) {
+            // a print is covered whole; a screen fits the width and scrolls
+            if (kind.cover) { const k = Math.max(sc.w / iw, sc.h / ih); ctx.drawImage(img, sc.x + (sc.w - iw * k) / 2, sc.y + (sc.h - ih * k) / 2, iw * k, ih * k); }
+            else { const scale = sc.w / iw, total = ih * scale; ctx.drawImage(img, sc.x, sc.y - Math.max(0, total - sc.h) * clamp01(p.scroll), sc.w, total); }
+          } else { ctx.fillStyle = p.fill; ctx.fillRect(sc.x, sc.y, sc.w, sc.h); }
+          ctx.restore();
+        }
+        if (drawOver && kind.over) { ctx.save(); kind.over(ctx, w, h, p, family); ctx.restore(); }
+        return;
+      }
       const isPhone = p.device === 'phone';
       const { x: sx, y: sy, w: screenW, h: screenH, inset, bar: barH, frame: radius } = screenOf(p);
 
@@ -150,6 +343,13 @@ const cursor = {
   },
 };
 
+/** the frame's proportions when only its height is given: a phone's 1:2, a browser's 1100:720 */
+const FRAME_RATIO = { phone: 0.5, browser: 1100 / 720, window: 1100 / 720, ...Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.ratio])) };
+const FRAME_NAME = { phone: 'Phone', browser: 'Browser', window: 'Window', 'phone-punch': 'Phone', 'phone-home': 'Phone', tablet: 'Tablet', laptop: 'Laptop', monitor: 'Monitor', watch: 'Watch', 'browser-light': 'Browser', desktop: 'Window', card: 'Card', poster: 'Poster', box: 'Box', mug: 'Mug', tshirt: 'T-shirt' };
+/** the frames that show a screen a walkthrough scrolls, and those whose bar is drawn over the content */
+const SCREENS = ['phone', 'phone-punch', 'phone-home', 'tablet', 'laptop', 'monitor', 'watch', 'browser', 'browser-light', 'window', 'desktop'];
+const BARRED = new Set(['browser', 'window', 'browser-light', 'desktop']);
+
 const walkthrough = {
   name: 'walkthrough', title: 'Lay out a walkthrough',
   description: 'a sequence of screenshots in a phone or a browser frame, one composition, a cut per screen, each with an optional caption and a slow scroll',
@@ -157,7 +357,7 @@ const walkthrough = {
     type: 'object',
     properties: {
       screens: { type: 'array', title: 'Screens', description: 'the screenshots, in the order they are shown', items: { type: 'string', format: 'asset', assetType: 'image' } },
-      device: { enum: ['phone', 'browser'], title: 'Device', description: 'phone by default' },
+      device: { enum: SCREENS, title: 'Device', description: 'phone by default; a phone, a tablet, a watch: a vertical film; the others: a horizontal one' },
       seconds: { type: 'number', title: 'Seconds per screen', description: '2.5 by default' },
       captions: { type: 'array', title: 'Captions', description: 'one line per screen, said under it (same order)', items: { type: 'string' } },
     },
@@ -166,7 +366,15 @@ const walkthrough = {
   async run({ screens, device = 'phone', seconds = 2.5, captions }, ctx) {
     const ids = (screens ?? []).filter((s) => ctx.doc.assets[s]?.type === 'image');
     if (!ids.length) throw new Error('at least one image asset of the project is expected in screens');
-    const [w, h] = device === 'phone' ? [1080, 1920] : [1920, 1080];
+    if (!SCREENS.includes(device)) throw new Error(`unknown device: ${device} (${SCREENS.join(', ')})`);
+    const tall = FRAME_RATIO[device] < 1, [w, h] = tall ? [1080, 1920] : [1920, 1080];
+    // the frame: the phone's and the browser's sizes of before, the others fitted in the same room
+    const sizeOf = () => {
+      if (device === 'phone') return [Math.round(w * 0.52), Math.round(w * 1.04)];
+      if (device === 'browser') return [Math.round(w * 0.5), Math.round(h * 0.62)];
+      const r = FRAME_RATIO[device], [bw, bh] = tall ? [w * 0.8, h * 0.585] : [w * 0.62, h * 0.66];
+      return bw / bh > r ? [Math.round(bh * r), Math.round(bh)] : [Math.round(bw), Math.round(bw / r)];
+    };
     const fps = ctx.doc.compositions[ctx.compId]?.fps ?? 30;
     const dur = +((ids.length * seconds) + 0.4).toFixed(3);
     const taken = { ...ctx.doc.compositions };
@@ -181,7 +389,7 @@ const walkthrough = {
       layers[id] = {
         type: 'ui.device', name: `Screen ${i + 1}`, in: from, out: to,
         transform: { position: [w / 2, h / 2] },
-        props: { screen: asset, device, size: device === 'phone' ? [Math.round(w * 0.52), Math.round(w * 1.04)] : [Math.round(w * 0.5), Math.round(h * 0.62)] },
+        props: { screen: asset, device, size: sizeOf() },
       };
       order.push(id);
       if (captions?.[i]) {
@@ -190,7 +398,7 @@ const walkthrough = {
         const area = ctx.safeArea?.(w, h), size0 = Math.round(Math.min(w, h) * 0.045);
         const fitted = ctx.fitText?.(String(captions[i]), { width: area ? area.w : w * 0.9, lines: 2, max: size0, min: Math.round(size0 * 0.6), weight: 700 });
         const size = fitted ? Math.round(fitted.size) : size0, rows = fitted ? fitted.lines.length : 1;
-        const y = Math.round(Math.min(h * (device === 'phone' ? 0.88 : 0.9), area ? area.y + area.h - size * (0.2 + (rows - 1) * 1.2) : h));
+        const y = Math.round(Math.min(h * (tall ? 0.88 : 0.9), area ? area.y + area.h - size * (0.2 + (rows - 1) * 1.2) : h));
         layers[tid] = { type: 'text', name: `Step ${i + 1}`, in: from + 0.15, out: to, transform: { position: [area ? Math.round(area.x + area.w / 2) : w / 2, y] }, props: { text: fitted ? fitted.text : String(captions[i]), size, weight: 700, align: 'center', color: '#FFFFFF' } };
         order.push(tid);
       }
@@ -204,9 +412,6 @@ const walkthrough = {
   },
 };
 
-/** the frame's proportions when only its height is given: a phone's 1:2, a browser's 1100:720 */
-const FRAME_RATIO = { phone: 0.5, browser: 1100 / 720, window: 1100 / 720 };
-const FRAME_NAME = { phone: 'Phone', browser: 'Browser', window: 'Window' };
 
 const deviceScreen = {
   name: 'device-screen', title: 'Frame for an interface built in layers',
@@ -214,7 +419,7 @@ const deviceScreen = {
   input: {
     type: 'object',
     properties: {
-      device: { enum: ['phone', 'browser', 'window'], title: 'Device', description: 'phone by default' },
+      device: { enum: Object.keys(FRAME_RATIO), title: 'Device', description: 'phone by default; also a tablet, a laptop, a monitor, a watch, a light browser, a desktop window, a bank card, a poster, a box, a mug or a T-shirt (their printed area is the screen)' },
       height: { type: 'number', minimum: 100, title: 'Height (px)', description: '86 % of the composition by default' },
       name: { type: 'string', title: 'Name', description: 'the group\'s name; the device\'s by default' },
       at: { type: 'number', minimum: 0, title: 'Starts at (s)' },
@@ -226,11 +431,14 @@ const deviceScreen = {
     const cid = ctx.compId, comp = ctx.doc.compositions[cid];
     if (!comp) throw new Error(`unknown composition: ${cid}`);
     const label = String(name || FRAME_NAME[device] || 'Device');
-    const h = Math.round(height ?? comp.height * 0.86), w = Math.round(h * FRAME_RATIO[device]);
+    if (!FRAME_RATIO[device]) throw new Error(`unknown device: ${device} (${Object.keys(FRAME_RATIO).join(', ')})`);
+    // as tall as asked (86 % of the composition by default), never wider than 92 % of it
+    let h = Math.round(height ?? comp.height * 0.86), w = Math.round(h * FRAME_RATIO[device]);
+    if (height === undefined && w > comp.width * 0.92) { w = Math.round(comp.width * 0.92); h = Math.round(w / FRAME_RATIO[device]); }
     const s = screenOf({ size: [w, h], device });
     const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
     // a browser's clip reaches up under its bar, which is drawn over the content, so the screen's top corners are never cut into the interface
-    const reach = device === 'phone' ? 0 : s.radius;
+    const reach = BARRED.has(device) ? s.radius : 0;
     const fresh = (base) => { let id = base, n = 2; while (comp.layers[id] || ids.includes(id)) id = `${base}-${n++}`; ids.push(id); return id; };
     const ids = [];
     const key = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'device';
@@ -255,12 +463,25 @@ const deviceScreen = {
   },
 };
 
-export const meta = { id: 'tramme/walkthrough', name: 'walkthrough', version: '1.2.3', description: 'A phone, browser or window frame for screenshots or for an interface built in layers, a clicking cursor, and tools that lay out the walkthrough and the frame', api: 1 };
+export const meta = { id: 'tramme/walkthrough', name: 'walkthrough', version: '1.3.0', description: 'Frames for screenshots or for an interface built in layers (phones, a tablet, a laptop, a monitor, a watch, browsers and windows) and mockups whose print is filled (a bank card, a poster, a box, a mug, a T-shirt), a clicking cursor, and tools that lay out the walkthrough and the frame', api: 1 };
 export const nodes = [device, cursor];
 export const tools = [walkthrough, deviceScreen];
 export const presets = [
   { name: 'ui-phone', title: 'Phone with screenshot', category: 'UI', description: 'a phone frame, its screen to fill', relative: true, layer: { type: 'ui.device', name: 'Phone', props: { device: 'phone', size: [0.5185, 1.037] } } },
   { name: 'ui-browser', title: 'Browser with screenshot', category: 'UI', description: 'a browser window with its address bar', relative: true, layer: { type: 'ui.device', name: 'Browser', props: { device: 'browser', size: [1.0185, 0.6667], url: 'tramme.app' } } },
+  { name: 'ui-phone-punch', title: 'Phone with a camera hole', category: 'UI', description: 'a phone with a round camera in its screen, the screen to fill', relative: true, layer: { type: 'ui.device', name: 'Phone', props: { device: 'phone-punch', size: [0.5185, 1.037] } } },
+  { name: 'ui-phone-home', title: 'Phone with a home button', category: 'UI', description: 'a phone with wide borders and a round button, the screen to fill', relative: true, layer: { type: 'ui.device', name: 'Phone', props: { device: 'phone-home', size: [0.5185, 1.037] } } },
+  { name: 'ui-tablet', title: 'Tablet', category: 'UI', description: 'a tablet held across, the screen to fill', relative: true, layer: { type: 'ui.device', name: 'Tablet', props: { device: 'tablet', size: [0.8, 0.6] } } },
+  { name: 'ui-laptop', title: 'Laptop', category: 'UI', description: 'an open laptop, the screen to fill', relative: true, layer: { type: 'ui.device', name: 'Laptop', props: { device: 'laptop', size: [0.9, 0.5625] } } },
+  { name: 'ui-monitor', title: 'Monitor', category: 'UI', description: 'a desk monitor on its stand, the screen to fill', relative: true, layer: { type: 'ui.device', name: 'Monitor', props: { device: 'monitor', size: [0.85, 0.586] } } },
+  { name: 'ui-watch', title: 'Watch', category: 'UI', description: 'a smart watch on its strap, the screen to fill', relative: true, layer: { type: 'ui.device', name: 'Watch', props: { device: 'watch', size: [0.36, 0.6] } } },
+  { name: 'ui-browser-light', title: 'Light browser', category: 'UI', description: 'a light browser window with its address bar', relative: true, layer: { type: 'ui.device', name: 'Browser', props: { device: 'browser-light', size: [1.0185, 0.6667], url: 'tramme.app' } } },
+  { name: 'ui-desktop', title: 'Desktop window', category: 'UI', description: 'a desktop window with its title and its three buttons', relative: true, layer: { type: 'ui.device', name: 'Window', props: { device: 'desktop', size: [1.0185, 0.6667], url: 'Tramme' } } },
+  { name: 'ui-card', title: 'Bank card', category: 'UI', description: 'a payment card with its chip, its face to fill', relative: true, layer: { type: 'ui.device', name: 'Card', props: { device: 'card', size: [0.6, 0.378], fill: '#1F3A5F' } } },
+  { name: 'ui-poster', title: 'Poster', category: 'UI', description: 'a poster taped to the wall, its print to fill', relative: true, layer: { type: 'ui.device', name: 'Poster', props: { device: 'poster', size: [0.55, 0.778], fill: '#2E4057', shadow: true } } },
+  { name: 'ui-box', title: 'Box', category: 'UI', description: 'a cardboard box seen at an angle, its front to fill', relative: true, layer: { type: 'ui.device', name: 'Box', props: { device: 'box', size: [0.6, 0.6], bezel: '#C89B6A', fill: '#D9B98C' } } },
+  { name: 'ui-mug', title: 'Mug', category: 'UI', description: 'a mug of coffee, its print to fill', relative: true, layer: { type: 'ui.device', name: 'Mug', props: { device: 'mug', size: [0.7, 0.609], bezel: '#F2F2EF', fill: '#F2F2EF' } } },
+  { name: 'ui-tshirt', title: 'T-shirt', category: 'UI', description: 'a T-shirt laid flat, its chest print to fill', relative: true, layer: { type: 'ui.device', name: 'T-shirt', props: { device: 'tshirt', size: [0.8, 0.8], bezel: '#2B3A55', fill: '#2B3A55' } } },
   { name: 'ui-cursor', title: 'Cursor', category: 'UI', description: 'a pointer with its click ripple', relative: true, layer: { type: 'ui.cursor', name: 'Cursor', props: {} } },
 ];
 export const messages = {
@@ -293,5 +514,33 @@ export const messages = {
     'Browser with screenshot': 'Navigateur avec capture',
     'a browser window with its address bar': 'une fenêtre de navigateur avec sa barre d\'adresse',
     'a pointer with its click ripple': 'un pointeur avec l\'onde de son clic',
+    'phone by default; also a tablet, a laptop, a monitor, a watch, a light browser, a desktop window, a bank card, a poster, a box, a mug or a T-shirt (their printed area is the screen)': 'téléphone par défaut ; aussi une tablette, un portable, un écran, une montre, un navigateur clair, une fenêtre de bureau, une carte bancaire, une affiche, une boîte, une tasse ou un tee-shirt (leur zone imprimée est l’écran)',
+    'phone by default; a phone, a tablet, a watch: a vertical film; the others: a horizontal one': 'téléphone par défaut ; un téléphone, une tablette, une montre : un film vertical ; les autres : un film horizontal',
+    'Phone with a camera hole': 'Téléphone à caméra ronde',
+    'a phone with a round camera in its screen, the screen to fill': 'un téléphone avec une caméra ronde dans l’écran, l’écran à remplir',
+    'Phone with a home button': 'Téléphone à bouton',
+    'a phone with wide borders and a round button, the screen to fill': 'un téléphone à larges bords et bouton rond, l’écran à remplir',
+    'Tablet': 'Tablette',
+    'a tablet held across, the screen to fill': 'une tablette tenue en largeur, l’écran à remplir',
+    'Laptop': 'Ordinateur portable',
+    'an open laptop, the screen to fill': 'un ordinateur portable ouvert, l’écran à remplir',
+    'Monitor': 'Écran',
+    'a desk monitor on its stand, the screen to fill': 'un écran de bureau sur son pied, l’écran à remplir',
+    'Watch': 'Montre',
+    'a smart watch on its strap, the screen to fill': 'une montre connectée sur son bracelet, l’écran à remplir',
+    'Light browser': 'Navigateur clair',
+    'a light browser window with its address bar': 'une fenêtre de navigateur claire avec sa barre d’adresse',
+    'Desktop window': 'Fenêtre de bureau',
+    'a desktop window with its title and its three buttons': 'une fenêtre de bureau avec son titre et ses trois boutons',
+    'Bank card': 'Carte bancaire',
+    'a payment card with its chip, its face to fill': 'une carte de paiement avec sa puce, sa face à remplir',
+    'Poster': 'Affiche',
+    'a poster taped to the wall, its print to fill': 'une affiche scotchée au mur, son impression à remplir',
+    'Box': 'Boîte',
+    'a cardboard box seen at an angle, its front to fill': 'une boîte en carton vue de biais, sa face avant à remplir',
+    'Mug': 'Tasse',
+    'a mug of coffee, its print to fill': 'une tasse de café, son impression à remplir',
+    'T-shirt': 'Tee-shirt',
+    'a T-shirt laid flat, its chest print to fill': 'un tee-shirt à plat, son impression sur la poitrine à remplir',
   },
 };
