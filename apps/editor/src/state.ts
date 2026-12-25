@@ -83,6 +83,14 @@ export const previewDoc = computed(() => {
   try { return applyOps(S.doc.value, p.ops).doc; } catch { return null; }
 });
 export const viewDoc = computed<TrammeDoc>(() => S.draft.value ?? (S.showProposal.value ? previewDoc.value : null) ?? S.doc.value);
+/** the preview shows the composition without its background, as an export with a transparent background makes it (plan D15) */
+export const transparentView = signal(false);
+/** the document the preview draws: the one on screen, its background left out while the export asks for transparency */
+export const screenDoc = computed<TrammeDoc>(() => {
+  const doc = viewDoc.value, id = doc.compositions[S.compId.value] ? S.compId.value : doc.root;
+  if (!transparentView.value || !doc.compositions[id]?.background) return doc;
+  return { ...doc, compositions: { ...doc.compositions, [id]: { ...doc.compositions[id], background: null } } };
+});
 /** the composition shown: the chosen one, or the main one when the document no longer has it */
 export const compIdOf = (doc: TrammeDoc) => (doc.compositions[S.compId.peek()] ? S.compId.peek() : doc.root);
 export const comp = computed<Composition>(() => viewDoc.value.compositions[S.compId.value] ?? viewDoc.value.compositions[viewDoc.value.root]);

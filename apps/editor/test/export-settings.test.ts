@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { estimateBytes, videoBitrate, type Composition } from '@tramme/core';
-import { DEFAULT_EXPORT_SETTINGS, estimateOf, exportOptionsOf, loadExportSettings, saveExportSettings } from '../src/export-settings.ts';
+import { DEFAULT_EXPORT_SETTINGS, keepsAlpha, transparentDoc, estimateOf, exportOptionsOf, loadExportSettings, saveExportSettings } from '../src/export-settings.ts';
 
 const comp = { name: 'Film', width: 1920, height: 1080, fps: 30, duration: 10, background: null, layers: {}, order: [] } as Composition;
 
@@ -31,5 +31,15 @@ describe('the export settings', () => {
     expect(exportOptionsOf(loadExportSettings('p4'), comp, null, 'animated').animated).toEqual({ type: 'avif', quality: 0.7, loop: 2 });
     localStorage.setItem('tramme.export.p5', JSON.stringify({ animatedType: 'hevc', animatedQuality: 4 }));
     expect(exportOptionsOf(loadExportSettings('p5'), comp, null, 'animated').animated).toEqual({ type: 'webp', quality: undefined, loop: undefined });
+  });
+
+  it('keeps transparency only in the formats that hold it, and leaves the background out of a copy (plan D15)', () => {
+    expect(['webm', 'png', 'gif', 'animated', 'mp4'].map((f) => keepsAlpha(f as never, {}))).toEqual([true, true, true, true, false]);
+    expect([keepsAlpha('image', {}), keepsAlpha('image', { imageType: 'jpeg' }), keepsAlpha('webm', {}, 10)]).toEqual([true, false, false]);
+    const doc = { compositions: { main: { background: '#123456', name: 'x' }, other: { background: '#fff' } } };
+    const out = transparentDoc(doc, 'main');
+    expect(out.compositions.main).toEqual({ background: null, name: 'x' });
+    expect(out.compositions.other.background).toBe('#fff');
+    expect(doc.compositions.main.background).toBe('#123456');
   });
 });

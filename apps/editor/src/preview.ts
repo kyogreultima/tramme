@@ -20,7 +20,7 @@ import { effect, signal } from '@preact/signals';
 import { audioClips, clipFileTime, curveAt, needsPitch, soundMix, type TrammeDoc, type EvaluatedFrame } from '@tramme/core';
 import { editorRegistry } from './vocabulary.ts';
 import { clipChain, liveMaster, loadPitch, masterGainDb, mixTracks, playClip, Renderer } from '@tramme/render';
-import { comp, compIdOf, S, setRegistry, setTime, toast, viewDoc } from './state.ts';
+import { comp, compIdOf, S, screenDoc, setRegistry, setTime, toast } from './state.ts';
 import { attachInstalled, attachIsolated, onSandboxStopped, pluginHost, pluginToolHost, SandboxClosed } from './plugins/index.ts';
 import { copiesIn, copyId, counted, installed, installedFor, installedTypes, offIn, permitted, sandboxedDoc, stopped, STRIKES } from './installed.ts';
 import { bindSandbox, blitPicture, blitSandboxFrame, declarationsModule, ensureDeclared, ensureSandboxDoc, moduleItemsOf, renderSandboxFrame, resetSandbox, sandboxDeclaration, type SandboxContext } from './plugins/sandbox-draw.ts';
@@ -156,7 +156,7 @@ class Preview {
       S.renderError.value = (e as Error).message;
       return;
     }
-    effect(() => { this.wanted = viewDoc.value; void S.compId.value; this.sync(); });
+    effect(() => { this.wanted = screenDoc.value; void S.compId.value; this.sync(); });
     let lastT = -1;
     effect(() => {
       const t = S.time.value, playing = S.playing.value;
@@ -169,7 +169,7 @@ class Preview {
     // fader drafts leave it running instead of repeatedly cutting the sound.
     let audioKey = '';
     effect(() => {
-      const playing = S.playing.value, solo = [...S.solo.value].sort(), doc = viewDoc.value;
+      const playing = S.playing.value, solo = [...S.solo.value].sort(), doc = screenDoc.value;
       void S.compId.value;
       if (!playing) { audioKey = ''; this.stopAudio(); return; }
       const key = JSON.stringify([solo, audioEffectsKey(doc, compIdOf(doc))]);
@@ -647,7 +647,7 @@ class Preview {
     // the clock starts at once, before the sounds load: the frames drawn meanwhile read the new start, not the last playback
     // (the audio context runs on while paused: its old clock would land past the end, wrap and start the sound again)
     this.clock = { at: performance.now() / 1000, t0: from, audio: false };
-    const doc = viewDoc.peek();
+    const doc = screenDoc.peek();
     // audio layers and the sound of videos, each from its in point to its out point (the cuts)
     const solo = S.solo.peek();
     const clips = audioClips(doc, compIdOf(doc)).filter((c) => c.at + c.duration > from && (!solo.size || solo.has(c.layerId)));
@@ -716,7 +716,7 @@ class Preview {
     const w = scrubWindow(t, this.scrubPlayedAt, performance.now());
     if (!w) return;
     this.scrubPlayedAt = performance.now();
-    const doc = viewDoc.peek(), solo = S.solo.peek();
+    const doc = screenDoc.peek(), solo = S.solo.peek();
     const clips = audioClips(doc, compIdOf(doc)).filter((c) => t >= c.at && t < c.at + c.duration && doc.assets[c.asset].type !== 'video' && (!solo.size || solo.has(c.layerId)));
     if (!clips.length) return;
     // the drag is a gesture: the sound can start before the first playback

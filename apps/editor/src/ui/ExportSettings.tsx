@@ -6,9 +6,10 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { EXPORT_LEVELS, type Composition } from '@tramme/core';
-import { CODEC_CHOICES, estimateOf, exportOptionsOf, exportSettings, FPS_CHOICES, saveExportSettings, SIZE_CHOICES, type ExportSettings as Settings, type RateBy } from '../export-settings.ts';
+import { CODEC_CHOICES, keepsAlpha, estimateOf, exportOptionsOf, exportSettings, FPS_CHOICES, saveExportSettings, SIZE_CHOICES, type ExportSettings as Settings, type RateBy } from '../export-settings.ts';
 import { encodableAudio, encodableVideo } from '../encoders.ts';
 import { fmtSeconds } from '../model.ts';
+import { transparentView } from '../state.ts';
 import { animatedSupported, type AnimatedType } from '../webexport.ts';
 import { m, t } from '../i18n/index.ts';
 import type { WebFormat } from '../formats.ts';
@@ -61,6 +62,13 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
     return () => { live = false; };
   }, [format, o.width, o.height]);
   const kind: AnimatedType = s.animatedType && kinds.includes(s.animatedType) ? s.animatedType : kinds[0] ?? 'apng';
+  // a transparent background (plan D15): the preview shows it (a checkerboard behind) while the panel is open
+  const alpha = keepsAlpha(format, s), pictured = format !== 'wav' && format !== 'lottie' && format !== 'svg';
+  const clear = pictured && (!!s.transparent || !c.background);
+  useEffect(() => {
+    transparentView.value = pictured && alpha && !!s.transparent && !!c.background;
+    return () => { transparentView.value = false; };
+  }, [pictured, alpha, s.transparent, c.background]);
   const sizeLabel = (v: string) => (v === 'own' ? t('export.size.own', { size: `${Math.round(c.width * (target?.scale ?? 1))}×${Math.round(c.height * (target?.scale ?? 1))}` }) : v.endsWith('p') ? (v === '2160p' ? '4K · 2160p' : v) : v);
   return (
     <div class="export-settings">
@@ -70,6 +78,9 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
       {format !== 'wav' && format !== 'lottie' && format !== 'svg' && <div class="row"><span class="muted">{t('export.size')}</span>
         <Select value={s.size} options={SIZE_CHOICES.map((v) => [v, sizeLabel(v)] as [string, string])} onChange={(v) => set({ size: v })} title={t('export.size')} />
       </div>}
+      {pictured && c.background && <label class="row"><span class="muted">{t('export.transparent')}</span><Toggle on={!!s.transparent} onChange={(v) => set({ transparent: v || undefined })} /></label>}
+      {clear && !alpha && <div class="export-trim"><span>{format === 'image' ? t('export.noAlphaJpeg') : t('export.noAlpha', { format: format.toUpperCase() })}</span>{onFormat && format !== 'image' && <button class="btn sm" disabled={disabled} onClick={() => onFormat('webm')}>{t('export.useWebm')}</button>}</div>}
+      {clear && alpha && pictured && <div class="faint export-estimate">{c.background ? t('export.transparentShown') : t('export.transparentKept')}</div>}
       {format === 'wav' && <>
         <div class="row"><span class="muted">{t('export.soundKind')}</span>
           <Seg size="sm" value={s.soundContainer ?? 'wav'} options={[['wav', 'WAV'], ...(m4a ? [['m4a', 'M4A'] as [string, string]] : []), ...(mp3 ? [['mp3', 'MP3'] as [string, string]] : [])]} onChange={(v) => set({ soundContainer: v === 'wav' ? undefined : v as Settings['soundContainer'] })} ariaLabel={t('export.soundKind')} />

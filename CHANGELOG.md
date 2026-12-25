@@ -35,6 +35,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Exports run in the queue with the panel closed: time left, a small picture of the frame under way, the percentage in the tab title, a notification at the end, pause and resume, and an export interrupted by a closed page is taken up again at its last segment.
 - The export panel looks the film over first and says what to look at (text past the safe zone, contrast, empty layers, a frozen end, missing files, a sound too loud or a silence), without ever blocking the export.
 - Export one file per section between markers, per scene, per composition or per language, each named from a pattern ({project}-{composition}-{size}-{n}…) that Windows accepts too.
+- A Transparent background option in the export: the preview shows the checkerboard, and formats that cannot keep transparency (MP4, JPEG) say so.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -45,6 +45,8 @@ export interface ExportSettings {
   animatedType?: AnimatedType;
   animatedQuality?: number;
   animatedLoop?: number;
+  /** a transparent background (plan D15): the composition's background left out of the export, in the formats that keep alpha */
+  transparent?: boolean;
   /** several files (plan D14): cut by markers, scenes, compositions or languages, named from a pattern */
   batchBy?: BatchBy;
   namePattern?: string;
@@ -82,6 +84,7 @@ export function loadExportSettings(projectId: string): ExportSettings {
       imageType: v.imageType === 'jpeg' || v.imageType === 'webp' || v.imageType === 'avif' ? v.imageType : undefined, imageScale: num(v.imageScale, 1, 3), imageQuality: num(v.imageQuality, 0.3, 1), sheet: num(v.sheet, 0, 64),
       soundContainer: v.soundContainer === 'm4a' || v.soundContainer === 'mp3' ? v.soundContainer : undefined, soundBits: v.soundBits === 24 || v.soundBits === 32 ? v.soundBits : undefined, soundRate: v.soundRate === 44100 ? 44100 : undefined, stems: v.stems === true ? true : undefined,
       animatedType: v.animatedType === 'avif' || v.animatedType === 'apng' || v.animatedType === 'sprites' ? v.animatedType : undefined, animatedQuality: num(v.animatedQuality, 0.3, 1), animatedLoop: num(v.animatedLoop, 0, 100),
+      transparent: v.transparent === true ? true : undefined,
       batchBy: BATCH_BY.includes(v.batchBy as BatchBy) ? v.batchBy : undefined, namePattern: typeof v.namePattern === 'string' && v.namePattern.length <= 200 ? v.namePattern : undefined,
     };
   } catch { return DEFAULT_EXPORT_SETTINGS; }
@@ -119,4 +122,18 @@ export function estimateOf(format: WebFormat, o: ReturnType<typeof exportOptions
   const levelBps = videoBitrate(o.level, o.width, o.height, fps, o.codec ?? (format === 'webm' ? 'vp9' : 'avc'));
   const videoBps = o.bitrate ?? (o.maxBytes ? Math.min(levelBps, bitrateForBytes(o.maxBytes, seconds, audioBps)) : levelBps);
   return estimateBytes(seconds, videoBps, audioBps);
+}
+
+/** whether a format keeps transparency as chosen: WebM (8 bits), PNG, GIF, the animated pictures, an image but JPEG; never MP4 */
+export function keepsAlpha(format: WebFormat, s: Pick<ExportSettings, 'imageType'>, depth: 8 | 10 = 8): boolean {
+  if (format === 'webm') return depth === 8;
+  if (format === 'image') return (s.imageType ?? 'png') !== 'jpeg';
+  return format === 'png' || format === 'gif' || format === 'animated';
+}
+
+/** the document with a composition's background left out (a copy; the document itself is left as it is) */
+export function transparentDoc<D extends { compositions: Record<string, { background?: unknown }> }>(doc: D, compId: string): D {
+  const c = doc.compositions[compId];
+  if (!c?.background) return doc;
+  return { ...doc, compositions: { ...doc.compositions, [compId]: { ...c, background: null } } };
 }

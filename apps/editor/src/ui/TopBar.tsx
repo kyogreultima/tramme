@@ -40,7 +40,7 @@ import { AccountMenu } from './AccountMenu.tsx';
 import { locale, m, t } from '../i18n/index.ts';
 import { go } from '../nav.ts';
 import { encodableDeep, warmEncoder } from '../encoders.ts';
-import { exportOptionsOf, exportSettings, loadExportSettings } from '../export-settings.ts';
+import { exportOptionsOf, exportSettings, keepsAlpha, loadExportSettings, transparentDoc } from '../export-settings.ts';
 import { ExportSettings } from './ExportSettings.tsx';
 
 const FORMATS: [string, string, number, number][] = [
@@ -233,6 +233,9 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
       base: new URL(S.docUrl.peek(), location.href).href, compId, registry: S.registry.peek(), project: S.project.peek().name, projectId: S.project.peek().id, where: exportProject(),
       samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value), depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, t: S.time.peek(), ...encode, encode,
       ...extra,
+      // a transparent background (plan D15): the composition's left out, in a format that keeps alpha
+      ...(exportSettings.peek().transparent && keepsAlpha(format, exportSettings.peek(), expDeep.value && deepable && deepLabel ? 10 : 8)
+        ? { doc: transparentDoc(extra.doc ?? S.doc.peek(), extra.compId ?? compId) } : {}),
     };
   };
   const run = async (skip: FailedLayer[] = [], software = false) => {
