@@ -7,7 +7,8 @@ import { prefs, setPrefs } from '../../settings.ts';
 import { fileLength } from '../../preview.ts';
 import { t, tr } from '../../i18n/index.ts';
 import { TRANSITION_PACKS, wantPacks } from '../../packs.ts';
-import { applyOps, staticValue, type Op } from '@tramme/core';
+import { applyOps, pointer, staticValue, type Op } from '@tramme/core';
+import { followsShots, shotsMotion } from '../../shot-motion.ts';
 import { choiceName, choiceOf, choiceOfWord, choiceWord, cutsAmong, nearestCut, onEveryCut, transitionFamilies, transitionOf, transitionPlan, varied, withoutTransitionOps, type ShortFiles, type TransitionChoice } from '../../transitions.ts';
 import { openMenu, type MenuItem } from '../controls.tsx';
 
@@ -29,11 +30,38 @@ export async function defaultAtPlayhead(): Promise<boolean> {
   return putOnCuts([id], await defaultTransition());
 }
 
+/**
+ * The shots' own movement read at these cuts and given to their moving transitions (push, slide, whip, zoom: plan
+ * G11), one commit; false when none of them moves (quiet: without a word, as after laying one)
+ */
+export async function followShots(compId: string, ids: readonly string[], quiet = true): Promise<boolean> {
+  const doc = S.doc.peek(), reg = S.registry.peek(), base = new URL(S.docUrl.peek(), location.href).href, c = doc.compositions[compId];
+  const read: { id: string; fx: string; motion: [number, number]; zoom: number }[] = [];
+  for (const id of ids) {
+    const l = c?.layers[id], fx = l ? transitionOf(l) : undefined;
+    if (!fx || !followsShots(fx)) continue;
+    const m = await shotsMotion(doc, compId, id, reg, base);
+    // a shot that holds (under 2 % of the frame a second, and as good as no growth) leaves the transition as it was
+    if (m && (Math.hypot(m.motion[0], m.motion[1]) >= 0.02 * c.width || Math.abs(m.zoom) >= 0.05)) read.push({ id, fx: fx.id, ...m });
+  }
+  if (!read.length) { if (!quiet) toast(t('timeline.shotsHold'), 'info'); return false; }
+  // the film as it is now: a transition taken off meanwhile is left alone
+  const now = S.doc.peek(), ops: Op[] = [];
+  for (const r of read) {
+    const effects = now.compositions[compId]?.layers[r.id]?.effects ?? [], i = effects.findIndex((e) => e.id === r.fx);
+    if (i < 0) continue;
+    const at = pointer('compositions', compId, 'layers', r.id, 'effects', String(i), 'props');
+    if (!effects[i].props) ops.push({ op: 'add', path: at, value: {} });
+    ops.push({ op: 'add', path: `${at}/motion`, value: r.motion }, { op: 'add', path: `${at}/motionZoom`, value: r.zoom });
+  }
+  return ops.length ? commit(t('timeline.followShots'), ops) : false;
+}
+
 /** a transition on each cut, as `pick` chooses: one commit, and a word for the cuts left as they were */
 function putOnCuts(cuts: string[], d: { choice: TransitionChoice; duration: number }, pick?: (i: number, before: TransitionChoice | null) => TransitionChoice): boolean {
   const reg = S.registry.peek(), r = onEveryCut(S.doc.peek(), S.compId.peek(), cuts, pick ?? (() => d.choice), d.duration, fileLength, reg);
   if (!r.done.length) { toast(t('timeline.noHandleAnywhere'), 'error'); return false; }
-  commit(cuts.length === 1 ? t('timeline.transitionName', { name: choiceName(d.choice, reg) }) : t('timeline.transitionsOnCuts', { n: r.done.length }), r.ops);
+  if (commit(cuts.length === 1 ? t('timeline.transitionName', { name: choiceName(d.choice, reg) }) : t('timeline.transitionsOnCuts', { n: r.done.length }), r.ops)) void followShots(S.compId.peek(), r.done);
   if (r.skipped.length) toast(t('timeline.cutsWithoutHandle', { n: r.skipped.length }), 'info');
   return true;
 }
@@ -47,7 +75,7 @@ export function shortFilesChoice(compId: string, id: string, choice: TransitionC
   const plan = (short: ShortFiles) => transitionPlan(doc, compId, id, choice, duration, fileLength, reg, { short, ...(cutAt === undefined ? {} : { cutAt }) });
   const shorter = plan('shorten');
   const el = document.querySelector(`.timeline [data-layer="${CSS.escape(id)}"]`), at = el?.getBoundingClientRect() ?? { clientX: innerWidth / 2, clientY: innerHeight / 2 };
-  const take = (short: ShortFiles) => { const p = plan(short); if ('error' in p) toast(t('timeline.noHandleLeft', { missing: missing.toFixed(2) }), 'error'); else commit(label, p.ops); };
+  const take = (short: ShortFiles) => { const p = plan(short); if ('error' in p) toast(t('timeline.noHandleLeft', { missing: missing.toFixed(2) }), 'error'); else if (commit(label, p.ops)) void followShots(compId, [id]); };
   openMenu(at, [
     { section: t('timeline.shortFiles', { missing: missing.toFixed(2) }) },
     { label: t('timeline.shortenTransition'), icon: 'minus', disabled: 'error' in shorter, detail: 'error' in shorter ? t('timeline.nothingFits') : t('timeline.shortenTo', { seconds: shorter.duration.toFixed(2) }), onClick: () => take('shorten') },

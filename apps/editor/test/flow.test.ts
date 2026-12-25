@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flowBetween, flowLines, type Pixels } from '../src/flow.ts';
+import { flowBetween, flowLines, shotMotion, type Pixels } from '../src/flow.ts';
 
 /** a plaid texture: x stripes of a 24 px period, y stripes of a 12 px one, so every block has structure on both axes and matches uniquely */
 const stripes = (shift: number) => (x: number, y: number) => ((x + shift) % 24 < 12 ? 200 : 30) + (y % 12 < 6 ? 15 : 0);
@@ -48,5 +48,25 @@ describe('the flow of pixels', () => {
     expect(f.dissent.y).toBeLessThan(0.45);
     const lines = flowLines(a, b, 0.125, 1080)!;
     expect(lines.join(' ')).toContain('upper left');
+  });
+});
+
+describe('how a shot moves (plan G11)', () => {
+  // cells of 6 px of their own grey, which a block can only match where it belongs
+  const speckle = (x: number, y: number) => { const cx = Math.floor(x / 6), cy = Math.floor(y / 6); return 40 + ((cx * 73856093) ^ (cy * 19349663)) % 180; };
+  it('reads its pan, and no growth', () => {
+    const a = paint(160, 90, speckle), b = paint(160, 90, (x, y) => speckle(x - 8, y + 4));
+    const m = shotMotion(a, b, 0.1, 1920)!;
+    // 8 px right and 4 up at 160 wide: 4 and 2 sample px of 80, at 1920 / 80 = 24 composition px each, over 0.1 s
+    expect(m.vx).toBeCloseTo(960, -1);
+    expect(m.vy).toBeCloseTo(-480, -1);
+    expect(Math.abs(m.zoom)).toBeLessThan(0.05);
+  });
+  it('reads its growth, from the middle', () => {
+    const k = 1.08, a = paint(320, 180, speckle), b = paint(320, 180, (x, y) => speckle(160 + (x - 160) / k, 90 + (y - 90) / k));
+    const m = shotMotion(a, b, 0.1, 1920)!;
+    expect(m.zoom).toBeGreaterThan(0.5);
+    expect(m.zoom).toBeLessThan(1.1);
+    expect(Math.abs(m.vx)).toBeLessThan(30);
   });
 });

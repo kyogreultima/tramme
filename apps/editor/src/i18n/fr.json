@@ -1982,6 +1982,9 @@
     "viewHint": "Le studio : vous dirigez le film avec des mots, Tramme le met en scène, le fabrique et le revoit. L'atelier : les calques, la timeline et l'inspecteur, pour le détail. Le même projet dans les deux cas."
   },
   "timeline": {
+    "followShots": "Suivre le mouvement des plans",
+    "followShotsHint": "son sens et son allure, lus sur les images",
+    "shotsHold": "Les deux plans ne bougent pas ici : la transition reste comme elle était",
     "overlapShots": "Faire se chevaucher les plans",
     "overlapShotsHint": "Le plan suivant commence pendant celui-ci : lui et ce qui suit arrivent {seconds} s plus tôt",
     "entranceTransition": "Transition d’entrée…",

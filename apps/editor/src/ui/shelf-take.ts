@@ -15,7 +15,7 @@ import { markUsed, pairedSound, presetEntry, shelfOps, type ShelfEntry } from '.
 import { installed } from '../installed.ts';
 import { cancelDraft, commit, draft, S, select, setTime, toast } from '../state.ts';
 import { addNodeLayer, importFiles } from './LeftPanel.tsx';
-import { shortFilesChoice } from './timeline/transition-actions.ts';
+import { followShots, shortFilesChoice } from './timeline/transition-actions.ts';
 import { linkSfxOps } from '../transitions.ts';
 
 /** the drag data type of a Library entry (its id; the entry itself is in `shelfDragged`) */
@@ -59,6 +59,8 @@ export async function takeShelf(e: ShelfEntry, input: Record<string, unknown> = 
     return false;
   }
   if (!commit(r.label, r.ops)) return false;
+  // a moving transition takes the shots' own movement (plan G11)
+  if (a.kind === 'transition' && ctx.selection[0]) void followShots(ctx.compId, [ctx.selection[0]]);
   if (r.select) select(r.select);
   markUsed(e.id);
   // its sound, when the box says so (plan F13.2): placed the way of the / menu, as a change of its own that can be undone alone

@@ -37,7 +37,8 @@ import { carriesFiles, draggedCount, dropHint, dropOnTrack, takeDrag } from './f
 import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged, takeAtMoment } from './shelf-take.ts';
 import { showLibrary } from './LeftPanel.tsx';
 import { prefs } from '../settings.ts';
-import { defaultTransition, everyCutItems, makeDefault, removeTransitions, shortFilesChoice } from './timeline/transition-actions.ts';
+import { followsShots } from '../shot-motion.ts';
+import { defaultTransition, everyCutItems, followShots, makeDefault, removeTransitions, shortFilesChoice } from './timeline/transition-actions.ts';
 
 export const pps = signal(0);              // pixels per second (0: fit)
 const expanded = signal<Set<string>>(new Set());
@@ -391,7 +392,7 @@ export function Timeline() {
             // the morph, only between two scenes (plan G9)
             const fits = (choice: TransitionChoice) => choiceFits(d0, compId, id, choice);
             openMenu(e, [
-              ...transitionChoices(reg).filter((choice) => fits(choice) && (!lazy(choice) || (now && sameChoice(choiceOf(now), choice)))).map((choice) => ({ label: choiceName(choice, reg), icon: now && sameChoice(choiceOf(now), choice) ? 'check' as const : undefined, onClick: () => { const ops = putTransition(compId, id, choice, had); if (ops) commit(t('timeline.transitionName', { name: choiceName(choice, reg) }), ops); } })),
+              ...transitionChoices(reg).filter((choice) => fits(choice) && (!lazy(choice) || (now && sameChoice(choiceOf(now), choice)))).map((choice) => ({ label: choiceName(choice, reg), icon: now && sameChoice(choiceOf(now), choice) ? 'check' as const : undefined, onClick: () => { const ops = putTransition(compId, id, choice, had); if (ops && commit(t('timeline.transitionName', { name: choiceName(choice, reg) }), ops)) void followShots(compId, [id]); } })),
               'sep' as const,
               { label: t('timeline.moreTransitions'), icon: 'grid4' as const, onClick: () => { select([id]); showLibrary('transitions'); } },
               // this one as the default, or taken off (plan G4)
@@ -796,6 +797,8 @@ function TransitionBand({ compId, id, layer, k }: { compId: string; id: string; 
       ...([[0.5, t('timeline.centredOnCut')], [1, t('timeline.beforeCut')], [0, t('timeline.afterCut')]] as const).map(([f, label]) => ({ label, check: Math.abs(f0 - f) < 0.02, onClick: () => place(f, label) })),
       'sep',
       { label: t('timeline.transitionSettings'), icon: 'sliders', onClick: settings },
+      // a push, a slide, a whip or a zoom: the shots' own movement read again (plan G11)
+      ...(followsShots(tr0) ? [{ label: t('timeline.followShots'), icon: 'arrow' as const, detail: t('timeline.followShotsHint'), onClick: () => { void followShots(compId, [id], false); } }] : []),
       { label: t('timeline.moreTransitions'), icon: 'grid4', onClick: () => { select([id]); showLibrary('transitions'); } },
       { label: t('timeline.makeDefaultTransition'), icon: 'star', onClick: () => makeDefault(id) },
       { label: t('timeline.removeTransition'), icon: 'x', onClick: () => removeTransitions([id]) },

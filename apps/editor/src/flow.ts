@@ -74,17 +74,40 @@ export interface Flow {
   dissent: { n: number; x: number; y: number };
 }
 
-/** the flow of pixels between two stills `dt` s apart, or null when the pixels hold still */
-export function flowBetween(a: Pixels, b: Pixels, dt: number, compWidth: number): Flow | null {
-  if (!(dt > 0)) return null;
-  const ga = gray(a), gb = gray(b);
+const median = (xs: number[]) => [...xs].sort((p, q) => p - q)[Math.floor(xs.length / 2)];
+
+/** the blocks of the grid that said something, each with its place (0..1 of the frame) and its shift (sample px) */
+function cellsBetween(ga: ReturnType<typeof gray>, gb: ReturnType<typeof gray>): { x: number; y: number; dx: number; dy: number }[] {
   const cells: { x: number; y: number; dx: number; dy: number }[] = [];
   for (let y = 0; y + CELL <= ga.h; y += CELL) for (let x = 0; x + CELL <= ga.w; x += CELL) {
     const m = blockMatch(ga, gb, x, y);
     if (m) cells.push({ x: (x + CELL / 2) / ga.w, y: (y + CELL / 2) / ga.h, dx: m.dx, dy: m.dy });
   }
+  return cells;
+}
+
+/**
+ * How a shot moves between two of its stills `dt` s apart (plan G11): its pan (`vx`, `vy`, composition px/s, the
+ * median of the blocks) and how fast it grows (`zoom`, times its size a second: the blocks moving away from the
+ * middle once the pan is taken off); null when too little in it says anything
+ */
+export function shotMotion(a: Pixels, b: Pixels, dt: number, compWidth: number): { vx: number; vy: number; zoom: number } | null {
+  if (!(dt > 0)) return null;
+  const ga = gray(a), gb = gray(b), cells = cellsBetween(ga, gb);
   if (cells.length < 4) return null;
-  const median = (xs: number[]) => [...xs].sort((p, q) => p - q)[Math.floor(xs.length / 2)];
+  const dx = median(cells.map((c) => c.dx)), dy = median(cells.map((c) => c.dy));
+  // the growth: the shift left once the pan is taken off, along each block's distance from the middle, the median
+  // of the blocks well away from it (one at an edge, where the picture comes in, says little)
+  const grows = cells.map((c) => { const rx = (c.x - 0.5) * ga.w, ry = (c.y - 0.5) * ga.h, r2 = rx * rx + ry * ry; return r2 > (ga.h / 4) ** 2 ? (rx * (c.dx - dx) + ry * (c.dy - dy)) / r2 : null; }).filter((g): g is number => g !== null);
+  const scale = compWidth / ga.w;
+  return { vx: (dx / dt) * scale, vy: (dy / dt) * scale, zoom: grows.length >= 4 ? median(grows) / dt : 0 };
+}
+
+/** the flow of pixels between two stills `dt` s apart, or null when the pixels hold still */
+export function flowBetween(a: Pixels, b: Pixels, dt: number, compWidth: number): Flow | null {
+  if (!(dt > 0)) return null;
+  const ga = gray(a), gb = gray(b), cells = cellsBetween(ga, gb);
+  if (cells.length < 4) return null;
   const dx = median(cells.map((c) => c.dx)), dy = median(cells.map((c) => c.dy));
   const mag = Math.hypot(dx, dy);
   // blocks that move differently from the whole: a crossing, an element of its own

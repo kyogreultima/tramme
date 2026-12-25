@@ -1982,6 +1982,9 @@
     "viewHint": "The studio: you direct the film in words, Tramme stages it, builds it and reviews it. The atelier: the layers, the timeline and the inspector, for the detail. The same project either way."
   },
   "timeline": {
+    "followShots": "Follow the shots' movement",
+    "followShotsHint": "its way and its pace, read from the pictures",
+    "shotsHold": "The two shots hold still here: the transition stays as it was",
     "overlapShots": "Make the shots overlap",
     "overlapShotsHint": "The next shot starts during this one: it and what follows come {seconds} s earlier",
     "entranceTransition": "Entrance transition…",
