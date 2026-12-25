@@ -1375,6 +1375,21 @@
     "clear": "Sans style",
     "clearHint": "Retirer tous les styles des mots choisis"
   },
+  "fontPicker": {
+    "search": "Chercher par nom, ou taper des lettres pour trouver les polices qui les ont",
+    "inProject": "Dans le projet",
+    "favourites": "Favorites",
+    "recent": "Récentes",
+    "pairs": "Va bien avec {name}",
+    "found": "Trouvées",
+    "nothing": "Aucune police trouvée",
+    "loading": "Chargement du catalogue…",
+    "bringing": "Ajout en cours…",
+    "brought": "Police {name}",
+    "star": "Marquer comme favorite",
+    "unstar": "Retirer des favorites",
+    "none": "Aucune police"
+  },
   "inspector": {
     "wrapWords": "Mots",
     "wrapLetters": "Lettres",

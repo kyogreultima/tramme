@@ -308,3 +308,20 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .rich-color { position: relative; overflow: hidden; }
 .rich-color input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .rich-preview { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* choosing a font (plan I4) */
+.font-field { width: 100%; }
+.font-current { width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.font-picker { width: min(340px, calc(100vw - 16px)); display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.font-search { width: 100%; }
+.font-section { display: flex; flex-direction: column; gap: 2px; }
+.font-head { font-size: var(--fs-xs); color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; padding: 4px 2px 2px; }
+.font-row { display: flex; align-items: stretch; gap: 4px; border-radius: var(--r-sm, 6px); }
+.font-row.on { outline: 1px solid var(--accent); }
+.font-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 4px 6px; background: none; border: 0; color: var(--text); cursor: pointer; text-align: left; }
+.font-pick:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.font-name { font-size: var(--fs-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.font-sample { font-size: var(--fs-sm); color: var(--text-2); }
+.font-star { background: none; border: 0; color: var(--text-2); cursor: pointer; font-size: var(--fs-md); padding: 0 6px; }
+.font-star.on { color: var(--accent); }
+.font-empty, .font-error { font-size: var(--fs-sm); color: var(--text-2); padding: 4px; }

@@ -1375,6 +1375,21 @@
     "clear": "Plain",
     "clearHint": "Take every style off the chosen words"
   },
+  "fontPicker": {
+    "search": "Search by name, or type letters to find fonts that have them",
+    "inProject": "In the project",
+    "favourites": "Favourites",
+    "recent": "Recent",
+    "pairs": "Goes well with {name}",
+    "found": "Found",
+    "nothing": "No font found",
+    "loading": "Loading the catalogue…",
+    "bringing": "Bringing it in…",
+    "brought": "Typeface {name}",
+    "star": "Mark as a favourite",
+    "unstar": "Take off the favourites",
+    "none": "No font"
+  },
   "inspector": {
     "wrapWords": "Words",
     "wrapLetters": "Letters",

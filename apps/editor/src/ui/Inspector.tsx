@@ -23,6 +23,7 @@ import { SceneCode, sceneFolder } from './SceneCode.tsx';
 import { TimeVolumeView, type VolumeRows } from './TimeVolume.tsx';
 import { CodeEditor } from './CodeEditor.tsx';
 import { RichTextField } from './RichTextField.tsx';
+import { FontField } from './FontField.tsx';
 import { effectAdvice } from '../effect-advice.ts';
 import { GLSL_EXAMPLES } from '../glsl.ts';
 import { distributionVolume, modifierVolume } from '../field-volume.ts';
@@ -561,6 +562,8 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: {
     case 'assets':
       return <AssetsField def={def} value={value} ctx={ctx} onCommit={onCommit} />;
     case 'asset': {
+      // a font: chosen in its own face, from the project or the catalogue (plan I4)
+      if (def.assetType === 'font') return <FontField value={(value as string | null) ?? null} doc={ctx.doc} nullable={def.nullable} onCommit={onCommit} />;
       const opts = Object.entries(ctx.doc.assets).filter(([, a]) => !a.reference && (!def.assetType || a.type === def.assetType)).map(([id, a]) => [id, a.name || id] as [string, string]);
       return <Select value={String(value ?? '')} options={[...(def.nullable ? [['', t('inspector.none')] as [string, string]] : []), ...opts]} onChange={(v) => onCommit(v || null)} />;
     }

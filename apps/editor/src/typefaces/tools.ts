@@ -5,7 +5,7 @@
 // them (use_tool), the user too (/ menu); the document changes only through
 // the operations they return.
 
-import type { Op, ToolType } from '@tramme/core';
+import type { Op, ToolType, TrammeDoc } from '@tramme/core';
 import { pointer } from '@tramme/core';
 import { t } from '../i18n/index.ts';
 import { loadCatalogue, type Typeface } from './catalogue.ts';
@@ -103,48 +103,59 @@ const typefaceUse: ToolType<{ family: string; role: 'display' | 'text'; weights?
     const catalogue = await loadCatalogue();
     const found = findFamily(catalogue, a.family);
     if (!found.font) return { text: `No family called "${a.family}" in the catalogue. The closest ids: ${found.closest.join(', ')}. Use the id the typefaces tool gave.` };
-    const font = found.font;
-    const subset = a.script ?? (font.subsets.includes('latin') ? 'latin' : font.subsets[0]);
-    if (!font.subsets.includes(subset)) return { text: `${font.family} has no ${subset} letters (it has ${font.subsets.join(', ')}). Search again with the text so only families that cover it come back.` };
-
-    const files = fontFiles(font, { weights: a.weights ?? defaultWeights(font, a.role), italic: a.italic, subset }).map((file) => ({ file, id: assetIdOf(font, file, subset) }));
-    const fresh = files.filter((x) => !ctx.doc.assets[x.id]);
-    if (!fresh.length) return { text: `${font.family} is already in the project as ${files.map((x) => x.id).join(', ')}; nothing was fetched.` };
-
-    // every file is downloaded before any is written: a family is either all there or not at all
-    let blobs: Blob[];
-    try {
-      blobs = await Promise.all(fresh.map(async ({ file }) => {
-        const r = await fetch(file.url, { signal: ctx.signal });
-        if (!r.ok) throw new Error(`${file.path.split('/').pop()}: HTTP ${r.status}`);
-        return r.blob();
-      }));
-    } catch (e) {
-      return { text: `${font.family} could not be brought in (${(e as Error).message}). Nothing was changed; try again, or choose another family.` };
-    }
-
-    const ops: Op[] = [];
-    const written: string[] = [];
-    for (const [i, { file, id }] of fresh.entries()) {
-      const src = await ctx.writeFile(file.path, blobs[i]);
-      written.push(src);
-      ops.push({ op: 'add', path: pointer('assets', id), value: { type: 'font', src, family: font.family, name: `${font.family} (${a.role})`, weight: file.weight, ...(file.style === 'italic' ? { style: 'italic' } : {}) } });
-    }
-    const recordPath = `assets/fonts/${slugOf(font.family)}.json`;
-    const before: FontRecord | null = await ctx.readText(recordPath).then((s) => (s ? JSON.parse(s) : null), () => null);
-    const record: FontRecord = {
-      family: font.family, id: font.id, license: font.license, source: 'fontsource', version: FONTSOURCE_PIN,
-      files: [...(before?.files ?? []).filter((x) => !fresh.some(({ file }) => file.path === x.path)), ...fresh.map(({ file }) => ({ path: file.path, weight: file.weight, style: file.style, subset }))],
-      roles: [...new Set([...(before?.roles ?? []), a.role])],
-    };
-    await ctx.writeFile(recordPath, JSON.stringify(record, null, 2));
-
-    const ids = fresh.map((x) => x.id);
-    return {
-      ops, label: `Typeface ${font.family}`,
-      text: `${font.family} brought in as the ${a.role} face: ${ids.map((id, i) => `${id} (weight ${fresh[i].file.weight}${fresh[i].file.style === 'italic' ? ', italic' : ''})`).join(', ')}. Files ${written.join(', ')}; licence ${font.license}, recorded in ${recordPath}.${font.note ? ` Note: ${font.note}.` : ''} Set a layer's font property to the asset id (a display face for titles, a text face for the rest); a text layer in a weight whose asset is another id needs that id as its font.`,
-    };
+    const r = await bringTypeface(found.font, a.role, { doc: ctx.doc, writeFile: ctx.writeFile, readText: ctx.readText, signal: ctx.signal }, { weights: a.weights, italic: a.italic, script: a.script });
+    return r.ops.length ? { ops: r.ops, label: r.label, text: `${r.text} Set a layer's font property to the asset id (a display face for titles, a text face for the rest); a text layer in a weight whose asset is another id needs that id as its font.` } : { text: r.text };
   },
 };
+
+/** what bringing a family in needs: the document (for the assets it has), and the project's files */
+export interface BringIo { doc: TrammeDoc; writeFile: (path: string, data: Blob | string) => Promise<string>; readText: (path: string) => Promise<string | null>; signal?: AbortSignal }
+
+/**
+ * A family brought into the project (the typeface-use tool and the font picker: plan I4): its files fetched at the
+ * pinned version, written under assets/fonts with a record of where they come from, and the operations that add
+ * them as font assets. Nothing is written unless every file came; no operations when the family is already there.
+ */
+export async function bringTypeface(font: Typeface, role: 'display' | 'text', io: BringIo, o: { weights?: number[]; italic?: boolean; script?: string } = {}): Promise<{ ops: Op[]; ids: string[]; label: string; text: string }> {
+  const subset = o.script ?? (font.subsets.includes('latin') ? 'latin' : font.subsets[0]);
+  if (!font.subsets.includes(subset)) return { ops: [], ids: [], label: '', text: `${font.family} has no ${subset} letters (it has ${font.subsets.join(', ')}). Search again with the text so only families that cover it come back.` };
+  const files = fontFiles(font, { weights: o.weights ?? defaultWeights(font, role), italic: o.italic, subset }).map((file) => ({ file, id: assetIdOf(font, file, subset) }));
+  const fresh = files.filter((x) => !io.doc.assets[x.id]);
+  if (!fresh.length) return { ops: [], ids: files.map((x) => x.id), label: '', text: `${font.family} is already in the project as ${files.map((x) => x.id).join(', ')}; nothing was fetched.` };
+
+  // every file is downloaded before any is written: a family is either all there or not at all
+  let blobs: Blob[];
+  try {
+    blobs = await Promise.all(fresh.map(async ({ file }) => {
+      const r = await fetch(file.url, { signal: io.signal });
+      if (!r.ok) throw new Error(`${file.path.split('/').pop()}: HTTP ${r.status}`);
+      return r.blob();
+    }));
+  } catch (e) {
+    return { ops: [], ids: [], label: '', text: `${font.family} could not be brought in (${(e as Error).message}). Nothing was changed; try again, or choose another family.` };
+  }
+
+  const ops: Op[] = [];
+  const written: string[] = [];
+  for (const [i, { file, id }] of fresh.entries()) {
+    const src = await io.writeFile(file.path, blobs[i]);
+    written.push(src);
+    ops.push({ op: 'add', path: pointer('assets', id), value: { type: 'font', src, family: font.family, name: `${font.family} (${role})`, weight: file.weight, ...(file.style === 'italic' ? { style: 'italic' } : {}) } });
+  }
+  const recordPath = `assets/fonts/${slugOf(font.family)}.json`;
+  const before: FontRecord | null = await io.readText(recordPath).then((s) => (s ? JSON.parse(s) : null), () => null);
+  const record: FontRecord = {
+    family: font.family, id: font.id, license: font.license, source: 'fontsource', version: FONTSOURCE_PIN,
+    files: [...(before?.files ?? []).filter((x) => !fresh.some(({ file }) => file.path === x.path)), ...fresh.map(({ file }) => ({ path: file.path, weight: file.weight, style: file.style, subset }))],
+    roles: [...new Set([...(before?.roles ?? []), role])],
+  };
+  await io.writeFile(recordPath, JSON.stringify(record, null, 2));
+
+  const ids = fresh.map((x) => x.id);
+  return {
+    ops, ids, label: `Typeface ${font.family}`,
+    text: `${font.family} brought in as the ${role} face: ${ids.map((id, i) => `${id} (weight ${fresh[i].file.weight}${fresh[i].file.style === 'italic' ? ', italic' : ''})`).join(', ')}. Files ${written.join(', ')}; licence ${font.license}, recorded in ${recordPath}.${font.note ? ` Note: ${font.note}.` : ''}`,
+  };
+}
 
 export const TYPEFACE_TOOLS: ToolType[] = [typefaces, typefaceUse];
