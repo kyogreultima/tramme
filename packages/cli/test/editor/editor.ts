@@ -47,10 +47,11 @@ export async function startEditor(): Promise<Editor> {
 }
 
 /** a page of the editor on a new project, its guided tours off, the errors of its console kept */
-export async function openProject(url: string, size: { width: number; height: number; duration?: number } = { width: 640, height: 360 }, viewport = { width: 1400, height: 900, touch: false }) {
+/** launchWith: more for Chrome (the memory tests' garbage collection) */
+export async function openProject(url: string, size: { width: number; height: number; duration?: number } = { width: 640, height: 360 }, viewport = { width: 1400, height: 900, touch: false }, launchWith: { args?: string[] } = {}) {
   const made = await fetch(`${url}/api/projects`, { method: 'POST', headers: { 'content-type': 'application/json', origin: url }, body: JSON.stringify({ name: 'Gestures', fps: 30, duration: 4, ...size }) });
   const { id } = await made.json() as { id: string };
-  const { browser, page } = await launch({ quiet: true });
+  const { browser, page } = await launch({ quiet: true, ...launchWith });
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource|net::ERR_|proxy/i.test(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push((e as Error).message));

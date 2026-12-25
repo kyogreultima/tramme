@@ -72,13 +72,14 @@ export function chromeArgs(root = process.getuid?.() === 0, offline = process.en
   ];
 }
 
-export async function launch({ quiet = true } = {}): Promise<{ browser: Browser; page: Page }> {
+/** args: more for Chrome (the memory tests' --js-flags=--expose-gc) */
+export async function launch({ quiet = true, args = [] as string[] } = {}): Promise<{ browser: Browser; page: Page }> {
   if (!CHROME) throw new Error('Chrome not found (set CHROME_PATH to point to it)');
   const browser = await puppeteer.launch({
     executablePath: CHROME,
     headless: true,
     protocolTimeout: 0,
-    args: chromeArgs(),
+    args: [...chromeArgs(), ...args],
     defaultViewport: { width: 1920, height: 1080, deviceScaleFactor: 1 },
   });
   const page = await browser.newPage();

@@ -188,6 +188,12 @@ export class AssetStore {
     return true;
   }
 
+  /** every decoded picture closed and every video let go (the renderer that owned them is done: plan E14) */
+  dispose(): void {
+    for (const { entry, value } of this.loaded.values()) this.release(entry, value);
+    this.loaded.clear(); this.cold.clear(); this.touched.clear();
+  }
+
   private release(entry: Asset, value: unknown): void {
     if (entry.type === 'image') (value as { close?: () => void } | null)?.close?.();
     if (entry.type === 'video') (value as { dispose?: () => void } | null)?.dispose?.();

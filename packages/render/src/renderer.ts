@@ -329,9 +329,8 @@ export class Renderer {
     this.resize();
   }
 
-  /** free the GPU resources (an export's renderer, once done) */
-  /** free the graphics card's resources; `giveBack` (an export, whose canvas is not drawn on again): its context too, at once */
-  dispose(giveBack = false) { this.compositor?.dispose(giveBack); }
+  /** free the graphics card's resources and the decoded media; `giveBack` (an export, whose canvas is not drawn on again): its context too, at once. The renderer is not drawn with again */
+  dispose(giveBack = false) { this.compositor?.dispose(giveBack); this.assets.dispose(); this.sims.clear(); }
 
   /** canvases and compositor at the render size (width multiple of 8, even height) */
   private resize() {

@@ -111,4 +111,5 @@ it.skipIf(!CHROME)('a 1080p film in 720p at the light quality: its size, its wei
     server.close();
     await rm(files, { recursive: true, force: true });
   }
-}, 180_000);
+  // two minutes alone; the whole suite runs four browsers on four cores, so its time is given room, not its checks
+}, 600_000);

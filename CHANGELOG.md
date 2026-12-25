@@ -128,6 +128,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Recipes and dressings: labels, list items, subtitles and other secondary text no longer shrink below the size a phone can read; a text too long ends with an ellipsis instead.
 - GIF export: a film at 30 frames a second kept its length (it played 10 % fast before).
 - Undoing a deletion now gives back the project file exactly as it was: a removed item no longer comes back at the end of its list.
+- Closing a renderer (an export, a still) now frees its decoded pictures and videos instead of keeping them in memory.
 
 ## [0.39.1] - 2026-12-07
 

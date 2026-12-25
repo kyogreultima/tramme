@@ -142,4 +142,5 @@ it.skipIf(!CHROME || !ffmpeg)('keeps overlapping 4K video and sound in sync when
     server.close();
     await rm(files, { recursive: true, force: true });
   }
-}, 180_000);
+  // two minutes alone; the whole suite runs four browsers on four cores, so its time is given room, not its checks
+}, 600_000);
