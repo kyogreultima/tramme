@@ -127,6 +127,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Matte choke, edge feather, light wrap, luma, difference and multi-colour keys, gradient and depth masks.
 - The react modifier follows a band of frequencies, with a threshold, an attack and a release.
 - Music presets (pulse on the kick, glow on the highs, shake on impact) and the react modifier's curve in the inspector.
+- The audiogram wave draws particles and can play with its layer as a spectrum, with three spectrum presets.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

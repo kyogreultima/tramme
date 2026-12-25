@@ -517,7 +517,7 @@
     "file": "audiogram.js",
     "name": "Audiogram",
     "description": "Audiograms: the wave of a sound moving with the voice, a cover, a name, a progress bar — a clip for the feeds",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "commands": [
       {
         "name": "audiogram",

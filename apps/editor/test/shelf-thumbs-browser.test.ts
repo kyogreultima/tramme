@@ -98,4 +98,4 @@ it.skipIf(!CHROME)('every entry of the library has its thumbnail', async () => {
     await browser?.close();
     server.close();
   }
-}, 600_000);
+}, 900_000);

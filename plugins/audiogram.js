@@ -53,16 +53,17 @@ export function soundTime(p, duration) {
 
 const wave = {
   type: 'audiogram.wave', title: 'Wave', category: 'Audiogram',
-  description: 'the sound of an analysis as bars, a mirrored wave, a line or a ring, moving with the voice, a playhead crossing it',
+  description: 'the sound of an analysis as bars, a mirrored wave, a line, a ring or particles rising, moving with the voice, a playhead crossing it',
   ai: { when: 'the sound made visible on an audiogram: under the speaker\'s picture, around a quote, at the foot of the clip; the bars read the analysis\' bands, so they follow the voice', avoid: 'a wave on screen without its sound playing, more than one wave on a frame, a ring around nothing (it wants a picture or a name in the middle)' },
   props: {
     analysis: { type: 'asset', assetType: 'json', default: null, nullable: true, label: 'Analysis', animatable: false, description: 'the analysis of the sound (the beats tool writes it, bands included)' },
-    style: { type: 'enum', default: 'mirror', options: ['bars', 'mirror', 'line', 'ring'], label: 'Style', animatable: false },
+    style: { type: 'enum', default: 'mirror', options: ['bars', 'mirror', 'line', 'ring', 'particles'], label: 'Style', animatable: false },
     count: { type: 'number', default: 48, step: 1, min: 8, max: 96, label: 'Bars', animatable: false },
     fill: { type: 'paint', default: '@accent', label: 'Wave' },
     ink: { type: 'paint', default: '@text', label: 'Playhead' },
     from: { type: 'number', default: 0, min: 0, step: 0.01, unit: 's', label: 'From', animatable: false, description: 'the extract\'s start in the sound' },
     span: { type: 'number', default: 0, min: 0, step: 0.01, unit: 's', label: 'Length', animatable: false, description: 'the extract\'s length; 0: to the end of the sound' },
+    follow: { type: 'enum', default: 'progress', options: ['progress', 'time'], label: 'Reads', animatable: false, description: 'progress: the sound where the playhead is; time: the sound as it plays with the layer, from its start, with no playhead' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'the playhead\'s walk over the extract, in step with its sound; 1 holds it at the end' },
     size: { type: 'vec2', default: [900, 240], label: 'Size', unit: 'px' },
   },
@@ -77,7 +78,8 @@ const wave = {
       const duration = analysis?.duration ?? 1;
       const u = Math.min(w, h);
       const n = Math.round(p.count ?? 48);
-      const bars = bands ? meterAt(bands, rate, soundTime(p, duration), n) : new Array(n).fill(0);
+      const at = p.follow === 'time' ? Math.max(0, Math.min(Math.max(0, duration - 0.01), (Number(p.from) || 0) + host.t - (host.layerIn ?? 0))) : soundTime(p, duration);
+      const bars = bands ? meterAt(bands, rate, at, n) : new Array(n).fill(0);
       const progress = Math.min(1, Math.max(0, p.progress ?? 1));
       ctx.fillStyle = p.fill;
       if (p.style === 'line') {
@@ -100,6 +102,20 @@ const wave = {
           ctx.lineTo(Math.cos(a) * (r + len), Math.sin(a) * (r + len));
           ctx.stroke();
         }
+      } else if (p.style === 'particles') {
+        // in each column, a few sparks rising from the bottom as high as the sound is loud, each on its own clock (a pure function of t)
+        const slot = w / n, t = host.t;
+        for (let k = 0; k < n; k++) {
+          const v = Math.min(1, Math.max(0, bars[k]));
+          for (let j = 0; j < 4; j++) {
+            const seed = Math.sin(k * 12.9898 + j * 78.233) * 43758.5453, h0 = seed - Math.floor(seed);
+            const age = (t * (0.6 + h0 * 0.8) + h0) % 1;
+            const y = h / 2 - age * v * h, r = Math.max(1, slot * (0.18 + 0.22 * v) * (1 - age * 0.6));
+            ctx.globalAlpha = (1 - age) * (0.35 + 0.65 * v);
+            ctx.beginPath(); ctx.arc(-w / 2 + (k + 0.5) * slot + (h0 - 0.5) * slot * 0.5, y, r, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
       } else {
         const slot = w / n, bw = slot * 0.62;
         const radius = Math.min(bw / 2, 3);
@@ -112,7 +128,8 @@ const wave = {
           ctx.fill();
         }
       }
-      // the playhead
+      // the playhead (none when the wave plays with the layer)
+      if (p.follow === 'time') return;
       ctx.strokeStyle = p.ink;
       ctx.lineWidth = Math.max(2, u * 0.008);
       ctx.lineCap = 'round';
@@ -233,19 +250,30 @@ const audiogram = {
   },
 };
 
-export const meta = { id: 'tramme/audiogram', name: 'audiogram', version: '1.0.1', description: 'Audiograms: the wave of a sound moving with the voice, a cover, a name, the words said, a progress bar — a clip for the feeds', api: 1 };
+export const meta = { id: 'tramme/audiogram', name: 'audiogram', version: '1.1.0', description: 'Audiograms: the wave of a sound moving with the voice, a cover, a name, the words said, a progress bar — a clip for the feeds', api: 1 };
 export const nodes = [wave];
 export const tools = [audiogram];
+// the spectrum alone, without the audiogram's layout (plan H14.3): give it the sound's analysis
+export const presets = [
+  { name: 'spectrum-bars', title: 'Spectrum · bars', category: 'Audiogram', description: 'the sound\'s frequencies as bars that rise with it', relative: true, layer: { type: 'audiogram.wave', name: 'Spectrum', props: { style: 'bars', follow: 'time', size: [0.9, 0.25] } } },
+  { name: 'spectrum-ring', title: 'Spectrum · ring', category: 'Audiogram', description: 'the frequencies around a circle, for a picture or a name in the middle', relative: true, layer: { type: 'audiogram.wave', name: 'Spectrum', props: { style: 'ring', follow: 'time', size: [0.6, 0.6] } } },
+  { name: 'spectrum-particles', title: 'Spectrum · particles', category: 'Audiogram', description: 'sparks rising in each column as high as the sound is loud', relative: true, layer: { type: 'audiogram.wave', name: 'Spectrum', props: { style: 'particles', follow: 'time', size: [0.9, 0.35] } } },
+];
 export const messages = {
   fr: {
     'Wave': 'Onde', 'Make an audiogram': 'Faire un audiogramme',
+    'Reads': 'Lit', 'particles': 'particules', 'progress': 'progression', 'time': 'temps', 'progress: the sound where the playhead is; time: the sound as it plays with the layer, from its start, with no playhead': 'progress : le son là où est la tête de lecture ; time : le son tel qu’il joue avec le calque, depuis son début, sans tête de lecture',
+    'Spectrum': 'Spectre', 'Audiogram': 'Audiogramme', 'Spectrum · bars': 'Spectre · barres', 'Spectrum · ring': 'Spectre · anneau', 'Spectrum · particles': 'Spectre · particules',
+    'the sound\'s frequencies as bars that rise with it': 'les fréquences du son en barres qui montent avec lui',
+    'the frequencies around a circle, for a picture or a name in the middle': 'les fréquences autour d’un cercle, pour une image ou un nom au milieu',
+    'sparks rising in each column as high as the sound is loud': 'des étincelles qui montent dans chaque colonne aussi haut que le son est fort',
+    'the sound of an analysis as bars, a mirrored wave, a line, a ring or particles rising, moving with the voice, a playhead crossing it': 'le son d’une analyse en barres, onde en miroir, ligne, anneau ou particules qui montent, qui bouge avec la voix, une tête de lecture qui le traverse',
     'Analysis': 'Analyse', 'Style': 'Style', 'Bars': 'Barres', 'Playhead': 'Tête de lecture', 'Progress': 'Progression', 'Size': 'Taille',
     'Sound': 'Son', 'Name': 'Nom', 'Cover': 'Pochette', 'From': 'Depuis', 'Seconds': 'Secondes', 'Length': 'Longueur', 'Seed': 'Graine',
     'the analysis of the sound (the beats tool writes it, bands included)': 'l’analyse du son (l’outil beats l’écrit, bandes comprises)',
     'the extract\'s start in the sound': 'le début de l’extrait dans le son',
     'the extract\'s length; 0: to the end of the sound': 'la longueur de l’extrait ; 0 : jusqu’à la fin du son',
     'the playhead\'s walk over the extract, in step with its sound; 1 holds it at the end': 'la marche de la tête de lecture sur l’extrait, au pas de son son ; 1 la tient à la fin',
-    'the sound of an analysis as bars, a mirrored wave, a line or a ring, moving with the voice, a playhead crossing it': 'le son d’une analyse en barres, onde en miroir, ligne ou anneau, qui bouge avec la voix, une tête de lecture qui le traverse',
     'the sound made visible on an audiogram: under the speaker\'s picture, around a quote, at the foot of the clip; the bars read the analysis\' bands, so they follow the voice': 'le son rendu visible sur un audiogramme : sous la photo de l’intervenant, autour d’une citation, au pied de l’extrait ; les barres lisent les bandes de l’analyse, elles suivent la voix',
     'a wave on screen without its sound playing, more than one wave on a frame, a ring around nothing (it wants a picture or a name in the middle)': 'une onde à l’écran sans son son joué, plus d’une onde par image, un anneau autour de rien (il veut une image ou un nom au milieu)',
     'an extract of a podcast or an interview as a clip: the cover, the name, the wave moving with the voice, the words said, a progress bar — laid out for the format': 'un extrait de podcast ou d’entretien en clip : la pochette, le nom, l’onde qui bouge avec la voix, les mots dits, une barre de progression — disposé pour le format',
