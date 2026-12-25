@@ -80,6 +80,8 @@ export interface DrawEnv {
   onWaiting?: (layerId: string, prop: string) => void;
   /** a layer of the composition evaluated at this instant, even hidden (layer inputs of effects) */
   layerAt?: (layerId: string) => EvaluatedLayer | null;
+  /** a morph between two scenes drawn at p, in the incoming scene's frame (plan G9): false when it cannot be */
+  morph?: (ctx: CanvasRenderingContext2D, into: EvaluatedLayer, fromId: string, p: number, links: string) => boolean;
   /** the composition time of the frame (GLSL effects' uTime) */
   t?: number;
   /** the composition camera's perspective, px: the distance layers turned around x or y are seen from (1000 without a camera) */
@@ -905,7 +907,25 @@ function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLaye
       for (const c of held) env.pool.release(c);
     }
   };
+  /** a morph (plan G9): the layer's picture is the two scenes blended, drawn in its place as its own composition would be */
+  const morph = ({ e }: LayerFx[number]) => {
+    const from = e.props.from, d = Number(e.props.duration) || 0, size = env.host(L.id).compositionSize?.(String(L.props.comp ?? ''));
+    if (typeof from !== 'string' || !env.morph || !size) return;
+    const lt = (env.t ?? 0) - (L.layer.in ?? 0);
+    // outside its window the layer is its own scene, as drawn
+    if (lt < 0 || lt >= d) return;
+    const p = transitionProgress(lt, d, { curve: e.props.curve, reversed: e.props.reversed });
+    const copy = env.pool.get(off.canvas.width, off.canvas.height);
+    try {
+      copy.setTransform(1, 0, 0, 1, 0, 0); copy.clearRect(0, 0, copy.canvas.width, copy.canvas.height);
+      copy.setTransform(at.place.multiply(new DOMMatrix().translate(-size.width / 2, -size.height / 2)));
+      if (!env.morph(copy, L, from, p, String(e.props.links ?? ''))) return;
+      copy.setTransform(1, 0, 0, 1, 0, 0);
+      off.save(); off.setTransform(1, 0, 0, 1, 0, 0); off.clearRect(0, 0, off.canvas.width, off.canvas.height); off.drawImage(copy.canvas, 0, 0); off.restore();
+    } catch (err) { fail(e.type, err); } finally { env.pool.release(copy); }
+  };
   for (const x of fx) {
+    if (x.e.type === 'fx.morph') { flush(); morph(x); continue; }
     if (usesGl(x.type!, env) && isTransitionType(x.e.type) && x.type!.transition) { flush(); transition(x); continue; }
     if (usesGl(x.type!, env)) { run.push(x); continue; }
     // an effect drawn by the canvas's filter is laid with the picture (filterOf)

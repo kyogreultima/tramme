@@ -145,4 +145,32 @@ describe.skipIf(!CHROME)('the transitions, drawn', () => {
     expect(gap(mid, first)).toBeGreaterThan(24);
     expect(gap(mid, second)).toBeGreaterThan(24);
   }, 120_000);
+
+  it('morphs between two scenes: the box of the same name carried across, exact at both ends (plan G9)', async () => {
+    const box = (x: number, y: number, w: number, h: number, fill: string) => ({ type: 'shape.rect', name: 'Box', transform: { position: [x, y] }, props: { size: [w, h], fill } });
+    const scene = (bg: string, layers: Record<string, unknown>) => ({ name: 'S', width: W, height: H, fps: 40, duration: 2, background: bg, order: Object.keys(layers), layers });
+    const doc = (fx: boolean, keep: 'both' | 'a' | 'b' = 'both') => {
+      const layers: Record<string, unknown> = {
+        a: { type: 'comp', in: 0, out: 2, transform: { position: [W / 2, H / 2] }, props: { comp: 'sa' } },
+        b: { type: 'comp', in: 2 - D, out: 4 - D, transform: { position: [W / 2, H / 2] }, props: { comp: 'sb' }, effects: fx ? [{ id: 't', type: 'fx.morph', props: { from: 'a', duration: D } }] : [] },
+      };
+      const order = keep === 'both' ? ['a', 'b'] : [keep];
+      return { ...film(null), compositions: { main: { ...film(null).compositions.main, duration: 4, order, layers: Object.fromEntries(order.map((k) => [k, layers[k]])) },
+        sa: scene('#101820', { k1: box(60, 50, 60, 40, '#E03020'), dot: { type: 'shape.ellipse', transform: { position: [260, 140] }, props: { size: [30, 30], fill: '#FFFFFF' } } }),
+        sb: scene('#202838', { k2: box(240, 120, 120, 80, '#2050E0') }) } };
+    };
+    await page.call('open', doc(false, 'a'), { raster: 'gpu' });
+    const first = await still(2 - D);
+    await page.call('open', doc(false, 'b'), { raster: 'gpu' });
+    const second = await still(2);
+    await page.call('open', doc(true), { raster: 'gpu' });
+    expect([gap(await still(2 - D), first), gap(await still(2), second)]).toEqual([0, 0]);
+    // halfway: the box between its two places, its colour between its two
+    const mid = await still(2 - D / 2), px = (x: number, y: number) => [mid[(y * W + x) * 3], mid[(y * W + x) * 3 + 1], mid[(y * W + x) * 3 + 2]];
+    const c = px(150, 85);
+    expect(c[0]).toBeGreaterThan(70);
+    expect(c[2]).toBeGreaterThan(70);
+    // where neither scene's box is, it is the background
+    expect(gap(mid, first)).toBeGreaterThan(24);
+  }, 120_000);
 });

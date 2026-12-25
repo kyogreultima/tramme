@@ -2681,6 +2681,12 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Pairs": "Paires",
+    "Transitions": "Transitions",
+    "Morph": "Morphing",
+    "between two scenes, the layers of the same name carried from one to the other: place, size, turn, colour, shape; the rest dissolves": "entre deux scènes, les calques de même nom portés de l'une à l'autre : place, taille, rotation, couleur, forme ; le reste se fond",
+    "layers paired by hand, a layer of the scene before = one of this scene: \"logo = mark, title = heading\"; the others by the same name": "calques appariés à la main, un calque de la scène d'avant = un de cette scène : « logo = marque, titre = entête » ; les autres par leur nom",
+    "the scene before, a composition layer this one overlaps": "la scène d'avant, un calque composition que celui-ci chevauche",
     "Sound effect": "Effet sonore",
     "Sound fade": "Fondu du son",
     "Sound offset": "Décalage du son",

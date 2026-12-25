@@ -3,7 +3,7 @@
 // with the Canvas2D backend, accumulate in linear light, then finish
 // (background plate, finishing effects, grain) in the compositor.
 
-import { assertValid, DocSchema, Evaluator, fitText, graphemes, textUnits, gpuLosses, invertMat, type LayerError, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
+import { morphFrame, morphLinks, nestedTime, type NestedTiming, assertValid, DocSchema, Evaluator, fitText, graphemes, textUnits, gpuLosses, invertMat, type LayerError, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry } from '@tramme/core';
 import { AssetStore } from './assets.ts';
 import { liveContexts } from './gpu.ts';
 import { cameraPlace, CanvasPool, canvasOptions, scenePlate, drawComposed, drawFrame, drawLayers, type DrawEnv, type FailureLabels, type HostFactory } from './canvas2d.ts';
@@ -462,8 +462,22 @@ export class Renderer {
       ...(this.canvasFilters !== undefined ? { canvasFilters: this.canvasFilters } : {}),
       ...(this.failureLabels ? { failureLabels: this.failureLabels } : {}),
       layerAt: (id) => this.layerOf(id, frame.t, compId, frame.instance),
+      morph: (ctx, L, fromId, p, links) => this.drawMorph(ctx, L, fromId, p, links, frame, compId),
       ...(this.isolate ? { onError: (id: string, e: Error) => { this.errors.set(id, e.message); }, onWaiting: (id: string, prop: string) => { this.waiting.set(id, prop); } } : {}),
     };
+  }
+
+  /** the morph between two scenes at p (plan G9): both compositions at their own times, blended (core's morphFrame), drawn in the incoming one's frame */
+  private drawMorph(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, fromId: string, p: number, links: string, frame: { t: number; instance?: Instance }, compId: string): boolean {
+    const A = this.layerOf(fromId, frame.t, compId, frame.instance);
+    const ca = String(A?.props.comp ?? ''), cb = String(L.props.comp ?? ''), sa = this.doc.compositions[ca], sb = this.doc.compositions[cb];
+    if (!A || A.layer.type !== 'comp' || L.layer.type !== 'comp' || !sa || !sb) return false;
+    const fa = this.evaluator.frame(nestedTime(A.props as unknown as NestedTiming, frame.t, A.layer.in ?? 0, sa.duration), ca);
+    const fb = this.evaluator.frame(nestedTime(L.props as unknown as NestedTiming, frame.t, L.layer.in ?? 0, sb.duration), cb);
+    const m = morphFrame(fa, fb, p, morphLinks(links));
+    if (m.background) { ctx.fillStyle = m.background; ctx.fillRect(0, 0, sb.width, sb.height); }
+    drawComposed(ctx, m, this.env(m, cb));
+    return true;
   }
 
   /** a nested composition at its local time: background plate, then its layers (through its own camera) */

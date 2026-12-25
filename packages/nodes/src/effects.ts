@@ -678,6 +678,23 @@ vec4 effect(vec2 uv) {
 };
 
 /**
+ * A morph between two scenes (plan G9): on a composition layer that follows another (from), over the
+ * overlap, the layers at the top of the two compositions paired by name or by the links written here are
+ * carried from one scene to the other, the rest dissolving. Drawn by the renderer (it reads both scenes);
+ * where none can, the incoming scene shows as it is.
+ */
+export const morph: EffectType<{ from: string | null; duration: number; links: string }> = {
+  type: 'fx.morph', title: 'Morph', category: 'Transitions', stage: 'layer', transition: true,
+  description: 'between two scenes, the layers of the same name carried from one to the other: place, size, turn, colour, shape; the rest dissolves',
+  props: {
+    from: { type: 'layer', default: null, nullable: true, label: 'From', animatable: false, description: 'the scene before, a composition layer this one overlaps' },
+    duration: { type: 'number', default: 1, min: 0.04, step: 0.01, unit: 's', label: 'Duration', animatable: false, description: "from the layer's in point" },
+    links: { type: 'string', default: '', label: 'Pairs', animatable: false, description: 'layers paired by hand, a layer of the scene before = one of this scene: "logo = mark, title = heading"; the others by the same name' },
+  },
+  canvas2d: { apply() { /* the renderer draws it from the two scenes (canvas2d.ts, morph) */ } },
+};
+
+/**
  * A chroma key: the layer made transparent where its colour is near the key
  * colour, measured on the chroma alone (Cb, Cr in BT.709), so a green screen
  * in shade keys like one in light. Spill takes the key's colour out of what

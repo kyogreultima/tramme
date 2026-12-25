@@ -95,6 +95,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Any transition can be a clip's, a title's or a group's entrance or exit alone, from nothing, a colour or the layer under it.
 - A transition's sounds cross at equal power, straight, in an S or as a plain cut, can start before or run on after the picture, and its sound effect goes when it goes.
 - A transition can join two whole scenes: the next scene starts during the one before, and what follows, the markers and the length move with it.
+- A morph between two scenes carries each layer of the same name from one to the other, its place, size, turn, colour and shape, the rest dissolving.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
