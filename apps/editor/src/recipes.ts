@@ -520,26 +520,50 @@ const timeline: ToolType<{ data: string; title?: string; at?: number; duration?:
 };
 
 // ── a split screen ───────────────────────────────────────────
-type SplitLayout = 'auto' | 'columns' | 'rows' | 'grid' | 'pip' | 'half' | 'thirds';
+/** the eight layouts of a split screen (plan F14.4), beside auto, the picture in the picture, and the former half and thirds (columns) */
+export const SPLIT_LAYOUTS = ['columns', 'rows', 'grid', 'mainLeft', 'mainRight', 'mainTop', 'mainBottom', 'triptych'] as const;
+type SplitLayout = 'auto' | (typeof SPLIT_LAYOUTS)[number] | 'pip' | 'half' | 'thirds';
+/** where a picture in the picture sits, inside the safe area (plan F14.4) */
+export const PIP_PLACES = ['bottomRight', 'bottomLeft', 'topRight', 'topLeft', 'middleRight', 'middleLeft'] as const;
+export type PipPlace = (typeof PIP_PLACES)[number];
 interface Cell { x: number; y: number; w: number; h: number }
 
 /** the most panels a split screen holds */
 const SPLIT_MAX = 6;
 
 /**
- * The panels of a split screen for n media (plan C21): side by side, in bands, in a grid (rows of
- * the same height, the last one centred when shorter), or one picture over another in a corner.
- * 'auto' picks by the count and the shape: two or three side by side in a landscape film, in bands
- * in a portrait one, a grid from four. Centres and sizes, in pixels.
+ * The panels of a split screen for n media (plan C21, F14.4): side by side, in bands, in a grid (rows of the same
+ * height, the last one centred when shorter), one large panel with the others stacked beside it, under it or above
+ * it, a triptych (the middle one wider), or one picture over another (in one of six places inside the safe area).
+ * 'auto' picks by the count and the shape: two or three side by side in a landscape film, in bands in a portrait one,
+ * a grid from four. Centres and sizes, in pixels.
  */
-export function splitCells(n: number, layout: SplitLayout, W: number, H: number, gap: number): { layout: Exclude<SplitLayout, 'auto' | 'half' | 'thirds'>; cells: Cell[] } {
+export function splitCells(n: number, layout: SplitLayout, W: number, H: number, gap: number, place: PipPlace = 'bottomRight'): { layout: Exclude<SplitLayout, 'auto' | 'half' | 'thirds'>; cells: Cell[] } {
   const kind = layout === 'half' || layout === 'thirds' ? 'columns' : layout !== 'auto' ? layout : n >= 4 ? 'grid' : W >= H ? 'columns' : 'rows';
   if (kind === 'pip') {
-    const w = r(W * 0.32), h = r(H * 0.32), m = r(Math.min(W, H) * 0.05);
-    return { layout: kind, cells: [{ x: r(W / 2), y: r(H / 2), w: W, h: H }, { x: r(W - m - w / 2), y: r(H - m - h / 2), w, h }].slice(0, n) };
+    const w = r(W * 0.32), h = r(H * 0.32), A = safeArea(W, H);
+    const x = place.endsWith('Left') ? r(A.x + w / 2) : r(A.x + A.w - w / 2);
+    const y = place.startsWith('top') ? r(A.y + h / 2) : place.startsWith('middle') ? r(A.y + A.h / 2) : r(A.y + A.h - h / 2);
+    return { layout: kind, cells: [{ x: r(W / 2), y: r(H / 2), w: W, h: H }, { x, y, w, h }].slice(0, n) };
+  }
+  // one large panel (two thirds of the frame) and the others stacked in the rest
+  if (kind === 'mainLeft' || kind === 'mainRight' || kind === 'mainTop' || kind === 'mainBottom') {
+    const across = kind === 'mainLeft' || kind === 'mainRight', first = kind === 'mainLeft' || kind === 'mainTop';
+    const L = across ? W : H, big = n > 1 ? (L - gap) * (2 / 3) : L, small = L - gap - big, rest = Math.max(1, n - 1);
+    const other = across ? H : W, each = (other - gap * (rest - 1)) / rest;
+    const at = (main: number, size: number, o: number, os: number): Cell => (across ? { x: r(main + size / 2), y: r(o + os / 2), w: r(size), h: r(os) } : { x: r(o + os / 2), y: r(main + size / 2), w: r(os), h: r(size) });
+    const bigAt = first ? 0 : small + gap, smallAt = first ? big + gap : 0;
+    const cells = [at(bigAt, n > 1 ? big : L, 0, other), ...Array.from({ length: n - 1 }, (_, i) => at(smallAt, small, i * (each + gap), each))];
+    return { layout: kind, cells };
+  }
+  // a triptych: three side by side, the middle one as wide as the two others (any other count: side by side)
+  if (kind === 'triptych' && n === 3) {
+    const side = (W - 2 * gap) / 4, mid = side * 2;
+    return { layout: kind, cells: [{ x: r(side / 2), y: r(H / 2), w: r(side), h: H }, { x: r(side + gap + mid / 2), y: r(H / 2), w: r(mid), h: H }, { x: r(W - side / 2), y: r(H / 2), w: r(side), h: H }] };
   }
   // rows of columns: one row (columns), one column (rows), or a grid as square as the film allows
-  const cols = kind === 'columns' ? n : kind === 'rows' ? 1 : gridColumns(n, W, H);
+  const grid = kind === 'triptych' ? 'columns' : kind;
+  const cols = grid === 'columns' ? n : grid === 'rows' ? 1 : gridColumns(n, W, H);
   const rows = Math.ceil(n / cols);
   const cw = (W - gap * (cols - 1)) / cols, ch = (H - gap * (rows - 1)) / rows;
   const cells: Cell[] = [];
@@ -549,7 +573,7 @@ export function splitCells(n: number, layout: SplitLayout, W: number, H: number,
     const x0 = (W - (inRow * cw + gap * (inRow - 1))) / 2;
     cells.push({ x: r(x0 + col * (cw + gap) + cw / 2), y: r(row * (ch + gap) + ch / 2), w: r(cw), h: r(ch) });
   }
-  return { layout: kind, cells };
+  return { layout: kind === 'triptych' ? 'columns' : kind, cells };
 }
 
 /** a grid's columns: the panels as close to the film's own shape as the count allows (a tie: wider in a landscape film) */
@@ -562,13 +586,16 @@ function gridColumns(n: number, W: number, H: number): number {
   return best;
 }
 
-const splitScreen: ToolType<{ assets?: string[]; layout?: SplitLayout; gap?: number; at?: number; duration?: number }> = {
+const splitScreen: ToolType<{ assets?: string[]; layout?: SplitLayout; place?: PipPlace; border?: number; shadow?: boolean; gap?: number; at?: number; duration?: number }> = {
   name: 'split-screen', title: 'Split screen', description: 'two to six pictures or videos at once: side by side, in bands, in a grid, or one in a corner of another; their panels sliding in one after the other with a gap between them',
   input: {
     type: 'object',
     properties: {
       assets: { type: 'array', items: { type: 'string', format: 'asset', assetType: ['image', 'video'] }, title: 'Media', description: 'two to six assets, all used; picked from the selection or the project otherwise' },
-      layout: { enum: ['auto', 'columns', 'rows', 'grid', 'pip'], title: 'Layout', description: 'auto: by how many there are and the shape of the film; pip: the second in a corner of the first' },
+      layout: { enum: ['auto', ...SPLIT_LAYOUTS, 'pip'], title: 'Layout', description: 'auto: by how many there are and the shape of the film; mainLeft, mainRight, mainTop, mainBottom: the first large, the others stacked beside it; triptych: three, the middle one wider; pip: the second over the first' },
+      place: { enum: [...PIP_PLACES], title: 'Place', description: 'where the picture in the picture sits, inside the safe area (bottomRight by default)' },
+      border: { type: 'number', minimum: 0, maximum: 40, title: 'Border (px)', description: 'a frame around the picture in the picture, in the ink colour (none by default)' },
+      shadow: { type: 'boolean', title: 'Shadow', description: 'a shadow under the picture in the picture (yes by default)' },
       gap: { type: 'number', title: 'Gap (px)' },
       at: { type: 'number', minimum: 0, title: 'Start (s)' },
       duration: { type: 'number', minimum: 1, title: 'Duration (s)' },
@@ -584,20 +611,21 @@ const splitScreen: ToolType<{ assets?: string[]; layout?: SplitLayout; gap?: num
     // the media given are used as given (the same one twice is a choice); those picked here, once each
     const all = a.assets?.length ? a.assets : (selected.length >= 2 ? selected : [...selected, ...usable.map(([mid]) => mid)]).filter((id, i, list) => list.indexOf(id) === i);
     // how many: every medium given or selected (up to six); the layout's own count otherwise (two by default)
-    const want = a.assets?.length || selected.length >= 2 ? all.length : a.layout === 'thirds' ? 3 : a.layout === 'grid' ? 4 : 2;
-    const room = a.layout === 'pip' ? 2 : a.layout === 'half' ? 2 : a.layout === 'thirds' ? 3 : SPLIT_MAX;
+    const want = a.assets?.length || selected.length >= 2 ? all.length : a.layout === 'thirds' || a.layout === 'triptych' || a.layout?.startsWith('main') ? 3 : a.layout === 'grid' ? 4 : 2;
+    const room = a.layout === 'pip' ? 2 : a.layout === 'half' ? 2 : a.layout === 'thirds' || a.layout === 'triptych' ? 3 : SPLIT_MAX;
     const ids = all.slice(0, Math.min(want, room));
     const left = a.assets?.length || selected.length >= 2 ? all.slice(ids.length) : [];
     if (ids.length < 2) throw new Error(`split-screen: two media at least are needed (${ids.length} found)`);
     const n = ids.length, u = Math.min(c.width, c.height), gap = r(a.gap ?? Math.max(3, u * 0.008));
-    const { layout, cells } = splitCells(n, a.layout ?? 'auto', c.width, c.height, gap);
+    const { layout, cells } = splitCells(n, a.layout ?? 'auto', c.width, c.height, gap, a.place ?? 'bottomRight');
+    const border = r(a.border ?? 0), shadowed = a.shadow !== false;
     const { add, done } = adder(doc, ctx.compId);
     add('split-bg', { type: 'shape.rect', name: 'Split · background', in: at, out: end, transform: { position: [r(c.width / 2), r(c.height / 2)] }, props: { size: [c.width, c.height], fill: s.plate ?? '#000000' } });
     const every = r(Math.max(s.stagger * 2, 0.12));
     ids.forEach((id, i) => {
       const kind = (doc.assets[id]?.type ?? 'image') as 'image' | 'video', cell = cells[i], t0 = r(at + i * every);
       // each panel comes in from the nearest edge: the sides for columns and grids, the top or the bottom for bands
-      const from: Vec2 = layout === 'rows'
+      const from: Vec2 = layout === 'rows' || layout === 'mainTop' || layout === 'mainBottom'
         ? [cell.x, cell.y < c.height / 2 ? r(cell.y - c.height) : r(cell.y + c.height)]
         : [cell.x < c.width / 2 ? r(cell.x - c.width) : r(cell.x + c.width), cell.y];
       const size: Vec2 = [cell.w, cell.h];
@@ -607,9 +635,12 @@ const splitScreen: ToolType<{ assets?: string[]; layout?: SplitLayout; gap?: num
         ? { position: [cell.x, cell.y] as Vec2, scale: { $k: [{ t: t0, v: [0.6, 0.6], ease: s.emphasized }, { t: r(t0 + s.pace * 1.8), v: [1, 1] }] }, opacity: { $k: [{ t: t0, v: 0 }, { t: r(t0 + s.pace), v: 1 }] } }
         : layout === 'pip' ? { position: [cell.x, cell.y] as Vec2 }
           : { position: { $k: [{ t: t0, v: from, ease: s.emphasized }, { t: r(t0 + s.pace * 1.8), v: [cell.x, cell.y] }] } };
-      add(`split-panel-${i + 1}`, { type: kind, name: doc.assets[id]?.name ?? id, in: at, out: end, transform, props, ...(inset ? { effects: [{ id: 'shadow', type: 'fx.shadow', props: { color: 'rgba(0,0,0,0.45)', blur: r(u * 0.03), offset: [0, r(u * 0.01)] } }] } : {}) });
+      const shadow = { id: 'shadow', type: 'fx.shadow', props: { color: 'rgba(0,0,0,0.45)', blur: r(u * 0.03), offset: [0, r(u * 0.01)] } };
+      // a frame around the picture in the picture: a plate of the ink behind it, moving with it, the shadow under the frame
+      if (inset && border > 0) add('split-border', { type: 'shape.rect', name: 'Split · border', in: at, out: end, transform: structuredClone(transform), props: { size: [cell.w + 2 * border, cell.h + 2 * border], fill: s.ink }, ...(shadowed ? { effects: [shadow] } : {}) });
+      add(`split-panel-${i + 1}`, { type: kind, name: doc.assets[id]?.name ?? id, in: at, out: end, transform, props, ...(inset && shadowed && !(border > 0) ? { effects: [shadow] } : {}) });
     });
-    const words = { columns: 'side by side', rows: 'in bands', grid: 'in a grid', pip: 'the second in a corner of the first' }[layout];
+    const words = { columns: 'side by side', rows: 'in bands', grid: 'in a grid', mainLeft: 'the first large on the left, the others stacked on the right', mainRight: 'the first large on the right, the others stacked on the left', mainTop: 'the first large on top, the others in a row under it', mainBottom: 'the first large at the bottom, the others in a row above it', triptych: 'as a triptych, the middle one wider', pip: `the second over the first (${a.place ?? 'bottomRight'})` }[layout];
     const out = left.length ? ` Left out (a split screen holds ${room === SPLIT_MAX ? 'six' : room} at most${layout === 'pip' ? ' with a picture in the picture' : ''}): ${left.join(', ')}.` : '';
     return { ops: done(), label: `Split screen (${n} panels)`, text: `Split screen of ${n} panel(s) ${words} (${ids.join(', ')}), sliding in from ${at} s every ${every} s, until ${end} s. The first panel keeps its sound, the others are muted.${out}` };
   },
