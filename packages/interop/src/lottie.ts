@@ -35,6 +35,8 @@ export const LOTTIE_PICTURE_FRAMES = 1800;
 export interface LottieResult { lottie: Json; warnings: string[] }
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
+/** a path's first contour as Lottie's path */
+const lottiePath = (p: PathValue) => { const z = p.v.map(() => [0, 0]); return { c: !!p.closed, v: p.v.map((q) => q.map(r3)), i: (p.i ?? z).map((q) => q.map(r3)), o: (p.o ?? z).map((q) => q.map(r3)) }; };
 const rgba01 = (css: string) => { const [r, g, b, a] = parseColor(css); return [r3(r / 255), r3(g / 255), r3(b / 255), r3(a)]; };
 
 class Exporter {
@@ -175,6 +177,9 @@ class Exporter {
           : layer.type === 'shape.ellipse'
             ? { ty: 'el', d: 1, p: { a: 0, k: [0, 0] }, s: this.prop(compId, `${id}.size`, P('size'), def('size'), (v) => (v as number[]).map(r3), range) }
             : { ty: 'sh', d: 1, ks: this.pathProp(compId, id, P('path'), range) };
+        // a path's other contours (plan I7): more paths in the same group, filled with it as one shape
+        const more: Json[] = layer.type === 'shape.path' ? ((this.ev.value(`${id}.path`, range[0], compId) as PathValue).contours ?? []).map((c) => ({ ty: 'sh', d: 1, ks: { a: 0, k: lottiePath(c) } })) : [];
+        if (more.length && propKind(P('path')) !== 'static') this.warn(`"${name}": its other contours stay as they are at its first frame in Lottie`);
         const fill = this.paint(compId, id, 'fill', range, false);
         const stroke = this.paint(compId, id, 'stroke', range, true);
         const trItem = (): Json => ({ ty: 'tr', p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 } });
@@ -187,8 +192,8 @@ class Exporter {
         // before the trim existed. Trimmed: the trim would cut the fill too, so the fill keeps a group of its
         // own, under the stroke's
         const shapes: Json[] = tm
-          ? [{ ty: 'gr', nm: name, it: [geo, ...(stroke ? [stroke] : []), tm, trItem()] }, ...(fill ? [{ ty: 'gr', nm: name, it: [geo, fill, trItem()] }] : [])]
-          : [{ ty: 'gr', nm: name, it: [geo, ...(stroke ? [stroke] : []), ...(fill ? [fill] : []), trItem()] }];
+          ? [{ ty: 'gr', nm: name, it: [geo, ...more, ...(stroke ? [stroke] : []), tm, trItem()] }, ...(fill ? [{ ty: 'gr', nm: name, it: [geo, ...more, fill, trItem()] }] : [])]
+          : [{ ty: 'gr', nm: name, it: [geo, ...more, ...(stroke ? [stroke] : []), ...(fill ? [fill] : []), trItem()] }];
         return { ...this.base(compId, id, layer, range, ind, 4), ks: this.transform(compId, id, layer, range), shapes };
       }
       case 'text': return this.text(compId, id, layer, range, ind);
@@ -284,10 +289,7 @@ class Exporter {
   }
 
   pathProp(compId: string, id: string, raw: unknown, range: [number, number]): Json {
-    const toL = (v: unknown) => {
-      const p = v as PathValue, z = p.v.map(() => [0, 0]);
-      return { c: !!p.closed, v: p.v.map((q) => q.map(r3)), i: (p.i ?? z).map((q) => q.map(r3)), o: (p.o ?? z).map((q) => q.map(r3)) };
-    };
+    const toL = (v: unknown) => lottiePath(v as PathValue);
     if (raw === undefined || propKind(raw) === 'static') return { a: 0, k: toL(this.ev.value(`${id}.path`, range[0], compId)) };
     const kf = (raw as { $k?: Keyframe[] }).$k;
     if (propKind(raw) === 'keyframes' && kf && !(raw as any).$expr && !modsOf(raw)) {

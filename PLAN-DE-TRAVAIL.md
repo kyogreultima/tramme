@@ -1298,6 +1298,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **I7 · Texte en tracés** `fonction` `lu` `M`
   - « Convertir en tracés » (une forme par lettre ou un seul tracé), pour morpher (J8), découper, extruder (O5), exporter sans la police. `opentype.js` ou `harfbuzzjs` (MIT), à la demande.
+  - [x] **I7.1** Le moteur : un tracé peut avoir plusieurs contours (les trous d'un « o », d'un « A »), dessinés, mesurés, exportés en SVG et en Lottie, le premier seul se modifiant à la main ; les lettres d'un texte (ses lignes laid out comme l'aperçu) en contours depuis le fichier de sa police, avec `opentype.js` déjà présent. Test : les contours d'une lettre et leurs trous, un tracé à plusieurs contours dessiné et exporté.
+    - **Fait** : PathValue gagne contours (les autres contours, remplis avec le premier comme une seule forme) : dessin (pathD), boîte, interpolation contour par contour, validation, SVG (un seul d) et Lottie (plusieurs sh dans le groupe) ; les poignées modifient le premier. Interop text-paths.ts : textToPaths lit les lettres depuis le fichier de la police avec opentype.js (crénage et interlettrage comme l'aperçu, quadratiques passées en cubiques, trous en contours), onePath les réunit. Tests : interop text-paths.test.ts, packages/cli/test/path-contours.test.ts (le trou d'un « o » reste ouvert dans Chrome).
+  - [ ] **I7.2** L'éditeur : « Convertir en tracés » au menu du calque Texte, une forme par lettre (dans un groupe) ou un seul tracé, à la place du texte avec son temps, sa transformation et sa couleur, `opentype.js` chargé à la demande ; un texte sans fichier de police le dit. Test dans l'éditeur : l'image des tracés recouvre celle du texte.
 
 - [ ] **I8 · Sous-titres : remplissage progressif et mots choisis** `fonction` `mesuré` `M`
   - **Où** : `packages/nodes/src/captions.ts` : 4 mises en valeur (`color`, `box`, `scale`, `none`) et 4 entrées.

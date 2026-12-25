@@ -57,6 +57,8 @@ export function pathData(p: PathValue): string {
   };
   for (let k = 0; k < p.v.length - 1; k++) seg(k, k + 1);
   if (p.closed) { if (p.v.length > 1) seg(p.v.length - 1, 0); d += 'Z'; }
+  // its other contours, in the same shape (plan I7)
+  for (const c of p.contours ?? []) d += pathData(c);
   return d;
 }
 

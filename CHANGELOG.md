@@ -148,6 +148,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Thirty text animations (16 entrances, 8 exits, 6 loops) built on text animators, in the Library's Animations tab; animators can now run as an exit or loop.
 - Text animations show as bands on their clip in the timeline (drag to move, drag the edge to change the length), and export to Lottie as real text animators.
 - Text can follow a circle, an arc or a path layer, with an animatable offset, a side, upright letters and spacing spread over the path; it exports as an SVG textPath and as Lottie text on a path.
+- A path can hold several contours (a letter's holes), drawn, bounded, interpolated and exported to SVG and Lottie; text can be read as letter paths from its font file.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

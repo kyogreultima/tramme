@@ -104,7 +104,10 @@ function lerpPaint(a: Paint, b: Paint, p: number, space: ColorSpace): Paint {
 function lerpPath(a: PathValue, b: PathValue, p: number): PathValue {
   if (a.v.length !== b.v.length) return p < 1 ? a : b;
   const mix = (x?: Vec2[], y?: Vec2[]) => (x || y ? a.v.map((_, k) => lerpVec(x?.[k] ?? [0, 0], y?.[k] ?? [0, 0], p) as Vec2) : undefined);
-  return { v: a.v.map((v, k) => lerpVec(v, b.v[k], p) as Vec2), i: mix(a.i, b.i), o: mix(a.o, b.o), closed: a.closed };
+  const out: PathValue = { v: a.v.map((v, k) => lerpVec(v, b.v[k], p) as Vec2), i: mix(a.i, b.i), o: mix(a.o, b.o), closed: a.closed };
+  // the other contours, each with its pair when both have as many (plan I7); else the nearer end's
+  if (a.contours?.length || b.contours?.length) out.contours = a.contours?.length === b.contours?.length ? a.contours!.map((c, k) => lerpPath(c, b.contours![k], p)) : (p < 0.5 ? a : b).contours;
+  return out;
 }
 
 /** value between a and b at eased progress p (colours mixed in `space`); types that do not interpolate hold a until the next key */

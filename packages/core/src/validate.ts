@@ -465,6 +465,10 @@ class Checker {
         for (const k of ['i', 'o'] as const) {
           if (v[k] !== undefined && (!Array.isArray(v[k]) || v[k].length !== v.v.length || !v[k].every(isVec2))) return `${k}: one tangent per vertex`;
         }
+        if (v.contours !== undefined) {
+          if (!Array.isArray(v.contours)) return 'contours: a list of paths';
+          for (const c of v.contours) { const e = this.valueIssue({ type: 'path' } as PropDef, c); if (e) return `contours: ${e}`; }
+        }
         return null;
       }
     }

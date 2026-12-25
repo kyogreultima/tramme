@@ -55,6 +55,13 @@ const segment = (p: PathValue, a: number, b: number): [Vec2, Vec2, Vec2, Vec2] =
  * points.
  */
 export function pathBounds(pv: PathValue, stroke?: { width: number; join?: CanvasLineJoin; cap?: CanvasLineCap; miterLimit?: number }): { x: number; y: number; w: number; h: number } | null {
+  // several contours (plan I7): the box around all of them
+  if (pv.contours?.length) {
+    const boxes = [{ ...pv, contours: undefined }, ...pv.contours].map((c) => pathBounds(c, stroke)).filter((b): b is NonNullable<typeof b> => !!b);
+    if (!boxes.length) return null;
+    const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y)), x1 = Math.max(...boxes.map((b) => b.x + b.w)), y1 = Math.max(...boxes.map((b) => b.y + b.h));
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
   const n = pv.v.length;
   if (!n) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -138,6 +145,8 @@ export function pathD(pv: PathValue): string {
   };
   for (let k = 0; k < n - 1; k++) seg(k, k + 1);
   if (pv.closed) { if (n > 1) seg(n - 1, 0); d += 'Z'; }
+  // its other contours, in the same shape (plan I7)
+  for (const c of pv.contours ?? []) d += pathD(c);
   return d;
 }
 

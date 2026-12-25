@@ -10,3 +10,4 @@ export { frameInLayer, plainHost, type CodeDrawing, type LayerPicture } from './
 export { isVariableFont, textOutline, type OutlineLayout } from './text-outline.ts';
 export { ANIMATED_SAMPLES, animatedSvgProblem, problemText, toAnimatedSvg, type AnimatedSvgProblem } from './animated-svg.ts';
 export { hasCaptions, subtitleFile, subtitleTrack, toAss, toTxt, toVtt, trackLanguage, withoutCaptions, type SubtitleFormat, type SubtitleTrack } from './subtitles.ts';
+export * from './text-paths.ts';

@@ -102,6 +102,8 @@ export interface PathValue {
   i?: Vec2[];
   o?: Vec2[];
   closed?: boolean;
+  /** its other contours, filled with it as one shape (the holes of a letter, plan I7): the first contour alone is edited by hand */
+  contours?: PathValue[];
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }
