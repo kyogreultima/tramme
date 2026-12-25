@@ -1,0 +1,191 @@
+{
+ "name": "mistakes",
+ "source": "scripted",
+ "prompt": "Ajoute un texte qui bouge",
+ "doc": {
+  "schema": "tramme/1",
+  "meta": {
+   "title": "mistakes"
+  },
+  "tokens": {
+   "background": {
+    "type": "color",
+    "value": "#0E0F12"
+   },
+   "text": {
+    "type": "color",
+    "value": "#F4F5F7"
+   },
+   "accent": {
+    "type": "color",
+    "value": "#2EC4B6"
+   },
+   "smooth": {
+    "type": "ease",
+    "value": [
+     0.42,
+     0,
+     0.58,
+     1
+    ]
+   },
+   "snappy": {
+    "type": "ease",
+    "value": [
+     0.16,
+     1,
+     0.3,
+     1
+    ]
+   }
+  },
+  "assets": {},
+  "root": "main",
+  "compositions": {
+   "main": {
+    "name": "mistakes",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "duration": 4,
+    "background": "@background",
+    "motionBlur": {
+     "samples": 8,
+     "shutter": 0.5
+    },
+    "layers": {},
+    "order": []
+   }
+  }
+ },
+ "calls": [
+  {
+   "tool": "propose_changes",
+   "input": {
+    "label": "Texte",
+    "ops": [
+     {
+      "op": "add",
+      "path": "/compositions/main/layers/words",
+      "value": {
+       "type": "text",
+       "props": {
+        "text": "Bonjour",
+        "size": "big"
+       }
+      }
+     },
+     {
+      "op": "add",
+      "path": "/compositions/main/order/-",
+      "value": "words"
+     }
+    ]
+   },
+   "result": {
+    "text": "invalid document after these operations, nothing is proposed:\n/compositions/main/layers/words/props/size: number expected",
+    "isError": true
+   }
+  },
+  {
+   "tool": "evaluate",
+   "input": {
+    "address": "nothing.transform.position",
+    "t": 1
+   },
+   "result": {
+    "text": "nothing.transform.position : unknown layer \"nothing\"",
+    "isError": true
+   }
+  },
+  {
+   "tool": "propose_changes",
+   "input": {
+    "label": "Texte",
+    "ops": [
+     {
+      "op": "add",
+      "path": "/compositions/main/layers/words",
+      "value": {
+       "type": "text",
+       "props": {
+        "text": "Bonjour",
+        "size": 96
+       },
+       "transform": {
+        "position": {
+         "$k": [
+          {
+           "t": 0,
+           "v": [
+            200,
+            360
+           ]
+          },
+          {
+           "t": 2,
+           "v": [
+            1080,
+            360
+           ]
+          }
+         ]
+        }
+       }
+      }
+     },
+     {
+      "op": "add",
+      "path": "/compositions/main/order/-",
+      "value": "words"
+     }
+    ]
+   },
+   "result": {
+    "text": "Proposal \"Texte\" ready (2 operations in all). The user sees it as a preview.\nChecks of \"main\" with it: 3 warning(s), 0 note(s).\n- [warning] \"words\" moves at a constant speed from 0 to 2 s (words.transform.position): ease it (ease out on an entrance, ease in on an exit). (layers: words)\n- [warning] \"words\" enters at full speed at 0 s (words.transform.position): ease it in (start gently, land softly), about 300 ms. (layers: words)\n- [warning] \"words\" goes past the safe zone at 1.5 s: box x 860..1188, y 283..379; the safe area is x 128..1152, y 72..648 in a 1280x720 frame. (layers: words)"
+   }
+  }
+ ],
+ "ops": [
+  {
+   "op": "add",
+   "path": "/compositions/main/layers/words",
+   "value": {
+    "type": "text",
+    "props": {
+     "text": "Bonjour",
+     "size": 96
+    },
+    "transform": {
+     "position": {
+      "$k": [
+       {
+        "t": 0,
+        "v": [
+         200,
+         360
+        ]
+       },
+       {
+        "t": 2,
+        "v": [
+         1080,
+         360
+        ]
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "op": "add",
+   "path": "/compositions/main/order/-",
+   "value": "words"
+  }
+ ],
+ "pictures": {
+  "1.20": "pictures/mistakes_1.20.png",
+  "2.40": "pictures/mistakes_2.40.png"
+ }
+}

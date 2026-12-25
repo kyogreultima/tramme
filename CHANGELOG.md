@@ -47,6 +47,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Tests: 25 difficult texts (emoji, right-to-left and Asian scripts, combining marks, markup, empty) go through every recipe, dressing and layer that shows text.
 - A project saved by a newer version of Tramme opens read-only with a message, so nothing in it is lost; old projects from every published version are checked to look the same.
 - Tests: the work of a frame (passes, canvases, filtered pixels, layers, decoded video frames, memory) is counted on the examples and load cases, and a rise over 10 % fails.
+- Tests: turns of the assistant are played again without a model, from recordings, so a tool can change without paying for a trial.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

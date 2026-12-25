@@ -1,0 +1,192 @@
+{
+ "name": "countdown",
+ "source": "scripted",
+ "prompt": "Un compte à rebours de 10 à 0",
+ "doc": {
+  "schema": "tramme/1",
+  "meta": {
+   "title": "countdown"
+  },
+  "tokens": {
+   "background": {
+    "type": "color",
+    "value": "#0E0F12"
+   },
+   "text": {
+    "type": "color",
+    "value": "#F4F5F7"
+   },
+   "accent": {
+    "type": "color",
+    "value": "#2EC4B6"
+   },
+   "smooth": {
+    "type": "ease",
+    "value": [
+     0.42,
+     0,
+     0.58,
+     1
+    ]
+   },
+   "snappy": {
+    "type": "ease",
+    "value": [
+     0.16,
+     1,
+     0.3,
+     1
+    ]
+   }
+  },
+  "assets": {},
+  "root": "main",
+  "compositions": {
+   "main": {
+    "name": "countdown",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration": 10,
+    "background": "@background",
+    "motionBlur": {
+     "samples": 8,
+     "shutter": 0.5
+    },
+    "layers": {},
+    "order": []
+   }
+  }
+ },
+ "calls": [
+  {
+   "tool": "list_nodes",
+   "input": {
+    "query": "counter"
+   },
+   "result": {
+    "text": "Nodes (type, title, category):\n- text.counter \"Counter\" [Text]\n  props: from:string=\"00\", to:string=\"99\", progress:number=1, turns:number=1, direction:up|down=\"up\", font:asset=null, size:number=64, weight:number=400, italic:bool=false, tracking:number=-0.02, color:paint=\"#FFFFFF\", align:left|center|right=\"left\", ascent:number=0.86, lineHeight:number=1.02\n  when: numbers that roll up (stats, prices, years); animate progress 0 to 1 with an ease out over 0.8 to 1.6 s; a running total of an event list rolls at each change (the event-counter tool drives from, to, progress and direction with events())\n- events.tag \"Event tag\" [Text]\n  props: events:asset=null, key:string=\"\", show:change|total|label=\"change\", hold:number=1.4, animation:pop|snap|rise|fade=\"pop\", font:asset=null, size:number=32, weight:number=700, italic:bool=false, tracking:number=0.04, color:paint=\"#FFFFFF\", align:left|center|right=\"left\", uppercase:bool=true, fill:paint=\"#E5402A\", padding:vec2=[0.45,0.3], radius:number=3, gap:number=1.2\n  when: a tag at each event of an event list (\"PETROL −£18.00\"), right above the counters; key keeps the events of one total; show total for measures (\"WEIGH-IN 73.5 kg\"); it pops in on the event (a quick scale that settles) and cuts when the next arrives\n  avoid: hold longer than the gap between events (each tag cuts the previous one)\n\nTools (run with use_tool; name(input), from):\n- stat(value:string, label?:string, at?:number, duration?:number, place?:top|center|bottom) [tramme]: a big number rolling up like a counter, with a line of text below it\n  when: one striking number said in the voice-over or the key result of a story\n- events(events:string|array, totals?:string|object, name?:string) [tramme]: saves what happens in a story and when: timed events with a label, a detail and what each one does to running totals (money in any currency, laughs, points, kilometres, a weight, a time), as a JSON asset that counters, tags, a receipt and expressions read\n  when: a story that keeps score (money spent, laughs, points, kilometres): write its events once, then show them with event-counter, event-tags and event-receipt, or read them in expressions with events(); a value measured rather than added (a weight, a temperature) is set with =value; to move or change an event, save the list again under the same name rather than editing the layers\n  avoid: one list per composition when one story runs through several\n- event-counter(events?:string, key?:string, place?:bottom-right|bottom-left|top-right|top-left, digits?:integer, roll?:number) [tramme]: the running totals of an event list in a corner of the frame (CASH £05.67, LAUGHS 09), the digits rolling at each change; the counters read the list, so they follow it when it changes\n  when: keeping score on screen through a story: one counter per total in a corner, then event-tags puts a tag above them at each event\n  avoid: more than three totals in one corner\n- event-tags(events?:string, key?:string, show?:change|total|label, color?:string, hold?:number, animation?:pop|snap|rise|fade, place?:bottom-right|bottom-left|top-right|top-left) [tramme]: a tag that pops up at each event of an event list with what it changes (PETROL −£18.00), right above the counters when they are there; one layer that reads the list\n  when: making each event of a story land (the money spent, a point scored); key keeps the events of one total, the others then go without a tag\n  avoid: a red tag over red footage: give it a light colour there\n- film-plan(idea?:string, kinds?:array, loop?:boolean, reference?:string, scenes?:array, change?:array, directions?:array, example?:object) [tramme]: writes the plan of a film (assets/film-plan.json): its idea, the kinds of picture it uses (interface: a product's screen up close, built in layers; type: kinetic type, a title or a figure set large; object: an object or an illustration standing for a noun of the script; data: a chart, a counter, a table; diagram: a balance, a flow, a comparison, a price line; photo: a photo or footage on screen; 3d: a solid or a model; character: a person or a mascot, drawn or made; map: a place, a route), each scene with its kind and its idea, and one to three directions written precisely (type, palette, light, materials, framing)\n  when: before building a film or dressing a video, after exploring references/moodboard; again when the user changes the story, then with only what changes (change for some scenes)\n  avoid: a kind used as a fixed layout (a kind says what the picture is, not where things sit)\n\nlist_nodes with types gives the full entries: descriptions, ranges, defaults, examples, tool input schemas."
+   }
+  },
+  {
+   "tool": "list_nodes",
+   "input": {
+    "types": [
+     "text.counter"
+    ]
+   },
+   "result": {
+    "text": "{\"nodes\":[{\"type\":\"text.counter\",\"title\":\"Counter\",\"category\":\"Text\",\"container\":false,\"ai\":{\"when\":\"numbers that roll up (stats, prices, years); animate progress 0 to 1 with an ease out over 0.8 to 1.6 s; a running total of an event list rolls at each change (the event-counter tool drives from, to, progress and direction with events())\"},\"props\":{\"from\":{\"type\":\"string\",\"default\":\"00\",\"label\":\"Start value\"},\"to\":{\"type\":\"string\",\"default\":\"99\",\"label\":\"End value\"},\"progress\":{\"type\":\"number\",\"default\":1,\"min\":0,\"max\":1},\"turns\":{\"type\":\"number\",\"default\":1,\"label\":\"Extra turns\",\"min\":0},\"direction\":{\"type\":\"enum\",\"default\":\"up\",\"options\":[\"up\",\"down\"],\"description\":\"up rolls the digits forward like an odometer; down rolls them back, for a value that goes down\"},\"font\":{\"type\":\"asset\",\"default\":null,\"nullable\":true,\"assetType\":\"font\"},\"size\":{\"type\":\"number\",\"default\":64,\"label\":\"Font size\",\"min\":1,\"unit\":\"px\"},\"weight\":{\"type\":\"number\",\"default\":400,\"min\":1,\"max\":1000},\"italic\":{\"type\":\"bool\",\"default\":false},\"tracking\":{\"type\":\"number\",\"default\":-0.02,\"unit\":\"em\"},\"color\":{\"type\":\"paint\",\"default\":\"#FFFFFF\"},\"align\":{\"type\":\"enum\",\"default\":\"left\",\"options\":[\"left\",\"center\",\"right\"],\"label\":\"Alignment\"},\"ascent\":{\"type\":\"number\",\"default\":0.86,\"label\":\"Window top\",\"unit\":\"em\"},\"lineHeight\":{\"type\":\"number\",\"default\":1.02,\"label\":\"Window height\",\"unit\":\"em\"}}}],\"effects\":[],\"modifiers\":[],\"tools\":[]}"
+   }
+  },
+  {
+   "tool": "propose_changes",
+   "input": {
+    "label": "Compte à rebours",
+    "ops": [
+     {
+      "op": "add",
+      "path": "/compositions/main/layers/count",
+      "value": {
+       "type": "text.counter",
+       "name": "Compte",
+       "props": {
+        "from": 10,
+        "to": 0,
+        "size": 300
+       }
+      }
+     },
+     {
+      "op": "add",
+      "path": "/compositions/main/order/-",
+      "value": "count"
+     }
+    ]
+   },
+   "result": {
+    "text": "invalid document after these operations, nothing is proposed:\n/compositions/main/layers/count/props/from: text expected\n/compositions/main/layers/count/props/to: text expected",
+    "isError": true
+   }
+  },
+  {
+   "tool": "propose_changes",
+   "input": {
+    "label": "Compte à rebours",
+    "ops": [
+     {
+      "op": "add",
+      "path": "/compositions/main/layers/count",
+      "value": {
+       "type": "text.counter",
+       "name": "Compte",
+       "props": {
+        "from": "10",
+        "to": "00",
+        "direction": "down",
+        "size": 300,
+        "progress": {
+         "$k": [
+          {
+           "t": 0,
+           "v": 0
+          },
+          {
+           "t": 10,
+           "v": 1
+          }
+         ]
+        }
+       }
+      }
+     },
+     {
+      "op": "add",
+      "path": "/compositions/main/order/-",
+      "value": "count"
+     }
+    ]
+   },
+   "result": {
+    "text": "Proposal \"Compte à rebours\" ready (2 operations in all). The user sees it as a preview.\nChecks of \"main\" with it: No issue found by the checks."
+   }
+  }
+ ],
+ "ops": [
+  {
+   "op": "add",
+   "path": "/compositions/main/layers/count",
+   "value": {
+    "type": "text.counter",
+    "name": "Compte",
+    "props": {
+     "from": "10",
+     "to": "00",
+     "direction": "down",
+     "size": 300,
+     "progress": {
+      "$k": [
+       {
+        "t": 0,
+        "v": 0
+       },
+       {
+        "t": 10,
+        "v": 1
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "op": "add",
+   "path": "/compositions/main/order/-",
+   "value": "count"
+  }
+ ],
+ "pictures": {
+  "3.00": "pictures/countdown_3.00.png",
+  "6.00": "pictures/countdown_6.00.png"
+ }
+}

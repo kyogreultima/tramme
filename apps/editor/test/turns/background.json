@@ -1,0 +1,131 @@
+{
+ "name": "background",
+ "source": "scripted",
+ "prompt": "Un fond bleu nuit derrière tout",
+ "doc": {
+  "schema": "tramme/1",
+  "meta": {
+   "title": "background"
+  },
+  "tokens": {
+   "background": {
+    "type": "color",
+    "value": "#0E0F12"
+   },
+   "text": {
+    "type": "color",
+    "value": "#F4F5F7"
+   },
+   "accent": {
+    "type": "color",
+    "value": "#2EC4B6"
+   },
+   "smooth": {
+    "type": "ease",
+    "value": [
+     0.42,
+     0,
+     0.58,
+     1
+    ]
+   },
+   "snappy": {
+    "type": "ease",
+    "value": [
+     0.16,
+     1,
+     0.3,
+     1
+    ]
+   }
+  },
+  "assets": {},
+  "root": "main",
+  "compositions": {
+   "main": {
+    "name": "background",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "duration": 6,
+    "background": "@background",
+    "motionBlur": {
+     "samples": 8,
+     "shutter": 0.5
+    },
+    "layers": {},
+    "order": []
+   }
+  }
+ },
+ "calls": [
+  {
+   "tool": "list_nodes",
+   "input": {
+    "types": [
+     "shape.rect"
+    ]
+   },
+   "result": {
+    "text": "{\"nodes\":[{\"type\":\"shape.rect\",\"title\":\"Rectangle\",\"category\":\"Shapes\",\"container\":false,\"ai\":{\"when\":\"cards, bars, bands behind text, wipes, progress bars; radius for pills; bars and progress bars draw along their x, eased out over 0.3 to 0.6 s\",\"avoid\":\"pure white or pure black fills on a dark/light plate: use the tokens\"},\"props\":{\"size\":{\"type\":\"vec2\",\"default\":[200,200],\"unit\":\"px\"},\"radius\":{\"type\":\"number\",\"default\":0,\"label\":\"Corner radius\",\"min\":0,\"unit\":\"px\"},\"fill\":{\"type\":\"paint\",\"default\":\"#FFFFFF\",\"nullable\":true},\"stroke\":{\"type\":\"paint\",\"default\":null,\"nullable\":true},\"strokeWidth\":{\"type\":\"number\",\"default\":2,\"label\":\"Thickness\",\"min\":0,\"unit\":\"px\"},\"trimStart\":{\"type\":\"number\",\"default\":0,\"min\":0,\"max\":1,\"description\":\"the stroke drawn from this fraction of the outline's length; draw it on by animating this from 0, or the end from 0\"},\"trimEnd\":{\"type\":\"number\",\"default\":1,\"min\":0,\"max\":1,\"description\":\"the stroke drawn up to this fraction; under the start, the two swap (as in Lottie)\"},\"trimOffset\":{\"type\":\"number\",\"default\":0,\"min\":0,\"max\":1,\"description\":\"shifts the window along the outline; keyframed, a run chases itself around the shape\"}}}],\"effects\":[],\"modifiers\":[],\"tools\":[]}"
+   }
+  },
+  {
+   "tool": "propose_changes",
+   "input": {
+    "label": "Fond bleu nuit",
+    "ops": [
+     {
+      "op": "add",
+      "path": "/compositions/main/layers/bg",
+      "value": {
+       "type": "shape.rect",
+       "name": "Fond",
+       "props": {
+        "size": [
+         1920,
+         1080
+        ],
+        "fill": "#0B1B3A"
+       }
+      }
+     },
+     {
+      "op": "add",
+      "path": "/compositions/main/order/0",
+      "value": "bg"
+     }
+    ]
+   },
+   "result": {
+    "text": "Proposal \"Fond bleu nuit\" ready (2 operations in all). The user sees it as a preview.\nChecks of \"main\" with it: 0 warning(s), 1 note(s)."
+   }
+  }
+ ],
+ "ops": [
+  {
+   "op": "add",
+   "path": "/compositions/main/layers/bg",
+   "value": {
+    "type": "shape.rect",
+    "name": "Fond",
+    "props": {
+     "size": [
+      1920,
+      1080
+     ],
+     "fill": "#0B1B3A"
+    }
+   }
+  },
+  {
+   "op": "add",
+   "path": "/compositions/main/order/0",
+   "value": "bg"
+  }
+ ],
+ "pictures": {
+  "1.80": "pictures/background_1.80.png",
+  "3.60": "pictures/background_3.60.png"
+ }
+}
