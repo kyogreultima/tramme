@@ -94,11 +94,13 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   }
   // the dressings and recipes the / menu offers, by kind
   const TITLES = new Set(['title', 'keyword', 'lower-third', 'end-card', 'kinetic-title', 'quote', 'logo-reveal', 'progress', 'captions']);
-  const MODELS = new Set(['bar-chart', 'stat', 'list', 'timeline', 'split-screen', 'map-journey', 'transition']);
+  const MODELS = new Set(['bar-chart', 'stat', 'list', 'timeline', 'split-screen', 'map-journey']);
+  // the transition recipe (a shape that covers the frame at a cut) sits with the transitions
+  const CUTS = new Set(['transition']);
   for (const [name, tool] of tools) {
-    if (!TITLES.has(name) && !MODELS.has(name)) continue;
+    if (!TITLES.has(name) && !MODELS.has(name) && !CUTS.has(name)) continue;
     const required = ((tool.input as { required?: string[] } | undefined)?.required ?? []).filter((k) => k !== 'at');
-    out.push({ id: `tool:${name}`, category: TITLES.has(name) ? 'titles' : 'models', title: tool.title ?? name, detail: tool.description, words: words(tool.title ?? name, tool.description, name), action: { kind: 'tool', tool: name, input: {}, required } });
+    out.push({ id: `tool:${name}`, category: TITLES.has(name) ? 'titles' : CUTS.has(name) ? 'transitions' : 'models', title: tool.title ?? name, detail: tool.description, words: words(tool.title ?? name, tool.description, name), action: { kind: 'tool', tool: name, input: {}, required } });
   }
   // backgrounds: the surfaces, through their tool
   if (tools.has('surface')) for (const kind of Object.keys(SURFACES) as SurfaceKind[]) {

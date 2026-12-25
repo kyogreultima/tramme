@@ -377,7 +377,8 @@ function waveform(buffer: AudioBuffer, figures: SoundFigures, label: string): st
 }
 
 /** a sound of the library as samples: its file decoded, or its code rendered */
-async function samplesOf(e: SoundEntry, signal?: AbortSignal): Promise<AudioBuffer> {
+/** a sound of the library decoded (or, written as code, made): its waveform, its measures, a thumbnail of the library (plan F1.2) */
+export async function samplesOf(e: SoundEntry, signal?: AbortSignal): Promise<AudioBuffer> {
   if (e.code) return renderSynth(e.code, { duration: e.duration, signal });
   return (await measure(await fileOf(e, signal))).buffer;
 }
