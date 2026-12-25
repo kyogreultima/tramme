@@ -18,6 +18,7 @@ export * from './path.ts';
 export * from './schema.ts';
 export * from './audio-effects.ts';
 export * from './validate.ts';
+export * from './doc-version.ts';
 export * from './format.ts';
 export * from './modifiers.ts';
 export * from './sequence.ts';

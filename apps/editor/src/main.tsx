@@ -12,7 +12,7 @@ import './install.ts';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import { DOCUMENT } from '@tramme/project';
-import { upgradeDoc, type TrammeDoc } from '@tramme/core';
+import { fromLaterVersion, upgradeDoc, type TrammeDoc } from '@tramme/core';
 import { api } from './api.ts';
 import { preview } from './preview.ts';
 import { comp, commit, hooks, load, S, select, setTime, undo } from './state.ts';
@@ -92,7 +92,8 @@ async function openProject(id: string) {
   const info = await api.info(id);
   const doc = await api.readText(id, DOCUMENT);
   if (!doc) throw new Error(t('app.projectIdHasNo', { id }));
-  load(upgradeDoc(JSON.parse(doc.text)) as TrammeDoc, info.manifest, api.fileUrl(id, DOCUMENT), doc.etag);
+  const raw = upgradeDoc(JSON.parse(doc.text));
+  load(raw as TrammeDoc, info.manifest, api.fileUrl(id, DOCUMENT), doc.etag, fromLaterVersion(raw));
   document.title = `${info.manifest.name} · Tramme`;
   render(<App />, root);
   lift();

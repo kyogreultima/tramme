@@ -10,7 +10,7 @@
 import { useState } from 'preact/hooks';
 import { messageFor, signIn } from '../accounts.ts';
 import { t } from '../i18n/index.ts';
-import { keepThisVersion, resumeSaving, saveHeld, takeTheOtherVersion, toast } from '../state.ts';
+import { keepThisVersion, laterDoc, resumeSaving, saveHeld, takeTheOtherVersion, toast } from '../state.ts';
 import { Modal } from './controls.tsx';
 
 export function SaveHeldDialog() {
@@ -18,6 +18,12 @@ export function SaveHeldDialog() {
   if (why === 'conflict') return <Conflict />;
   if (why === 'signedOut') return <SignedOut />;
   return null;
+}
+
+/** a project saved by a later Tramme: shown read-only, said once and kept in view (state.ts, laterDoc) */
+export function LaterDocNotice() {
+  if (!laterDoc.value.length) return null;
+  return <div class="later-doc" role="status"><strong>{t('laterDoc.title')}</strong> <span>{t('laterDoc.lead')}</span></div>;
 }
 
 /** closing a question leaves the saves waiting: it comes back with the next change's try */

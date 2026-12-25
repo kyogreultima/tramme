@@ -116,7 +116,11 @@ export function toast(text: string, kind: Toast['kind'] = 'info', ms = 4200, act
 /** version of the document in storage: a save is refused if it changed elsewhere (another tab) */
 let docEtag = '';
 
-export function load(doc: TrammeDoc, project: Manifest, docUrl: string, etag: string) {
+/** what in the open document comes from a later version of Tramme (core doc-version.ts): not empty, the project is read-only and never written, so nothing it holds is lost (plan E11) */
+export const laterDoc = signal<string[]>([]);
+
+export function load(doc: TrammeDoc, project: Manifest, docUrl: string, etag: string, later: string[] = []) {
+  laterDoc.value = later;
   history = new History(doc, check);
   docEtag = etag;
   batch(() => {
@@ -132,6 +136,7 @@ export function load(doc: TrammeDoc, project: Manifest, docUrl: string, etag: st
 /** apply a transaction; returns false (and tells the user) when the document would become invalid */
 export function commit(label: string, ops: Op[], source = 'user'): boolean {
   if (!history || !ops.length) { S.draft.value = null; return false; }
+  if (laterDoc.peek().length) { S.draft.value = null; toast(t('laterDoc.cannotEdit'), 'info', 7000); return false; }
   // a layer, an effect or a modifier of an installed plugin: the plugin is copied into the project in the same step (one undo removes both)
   const copies = hooks.copies?.(history.doc, ops);
   if (copies) {
@@ -276,6 +281,7 @@ function write(doc: TrammeDoc): Promise<void> {
 }
 
 async function writeNow(doc: TrammeDoc) {
+  if (laterDoc.peek().length) throw new Error(t('laterDoc.cannotEdit'));
   const p = S.project.peek();
   try {
     const r = await api.write(p.id, DOCUMENT, stringifyDoc(doc), { ifMatch: docEtag || undefined, type: 'application/json' });
@@ -290,7 +296,7 @@ async function writeNow(doc: TrammeDoc) {
 
 effect(() => {
   const doc = S.doc.value, state = S.save.value;
-  if (state !== 'dirty' || !doc || saveHeld.value) return;
+  if (state !== 'dirty' || !doc || saveHeld.value || laterDoc.value.length) return;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     S.save.value = 'saving';
@@ -308,7 +314,7 @@ effect(() => {
 
 export async function saveNow() {
   if (saveTimer) clearTimeout(saveTimer);
-  if (S.save.peek() === 'saved') return;
+  if (S.save.peek() === 'saved' || laterDoc.peek().length) return;
   S.save.value = 'saving';
   try { await write(S.doc.peek()); S.save.value = 'saved'; hooks.afterSave?.(); }
   catch (e) {

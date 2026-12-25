@@ -408,6 +408,11 @@
       "privateProjects": "Private projects are not part of your plan: this project stays public."
     }
   },
+  "laterDoc": {
+    "title": "Opened read-only.",
+    "lead": "A newer version of Tramme saved this project. You can look at it and export it; update Tramme to edit it, so nothing in it is lost.",
+    "cannotEdit": "This project was saved by a newer version of Tramme: update Tramme to edit it."
+  },
   "saveHeld": {
     "conflictTitle": "Another version of this project",
     "conflictLead": "This project was saved from another tab or another device since you opened it. Which version should stay?",

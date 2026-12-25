@@ -40,7 +40,8 @@
     "audit:rules": "node scripts/audit/catalogue.ts rules",
     "audit:tools": "node scripts/audit/editor.ts",
     "audit:list": "node scripts/audit/inventory.ts",
-    "audit:accept": "node scripts/audit/references.ts accept"
+    "audit:accept": "node scripts/audit/references.ts accept",
+    "audit:old-docs": "node scripts/old-docs/make.ts"
   },
   "engines": {
     "node": ">=24"

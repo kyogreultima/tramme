@@ -9,6 +9,7 @@
     "./export-levels": "./src/export-levels.ts",
     "./export-settings": "./src/export-settings.ts",
     "./ops": "./src/ops.ts",
+    "./doc-version": "./src/doc-version.ts",
     "./schema": "./src/schema.ts",
     "./types": "./src/types.ts"
   },

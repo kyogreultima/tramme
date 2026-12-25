@@ -30,7 +30,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { audioBitrate, cloudFile, readCloudSettings, estimateBytes, type CloudSettings, EXPORT_LEVELS, exportSizeOf, isExportLevel, isolateExpressions, keepsTransparency, transparentDoc, upgradeDoc, documentJsonSchema, stringifyDoc, validate, videoBitrate, type ExportLevel, type TrammeDoc } from '@tramme/core';
+import { audioBitrate, cloudFile, readCloudSettings, estimateBytes, fromLaterVersion, type CloudSettings, EXPORT_LEVELS, exportSizeOf, isExportLevel, isolateExpressions, keepsTransparency, transparentDoc, upgradeDoc, documentJsonSchema, stringifyDoc, validate, videoBitrate, type ExportLevel, type TrammeDoc } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { fromLottie } from '@tramme/interop';
 import { isolateProjects, launch, openDoc } from './browser.ts';
@@ -131,6 +131,8 @@ function registryOf(file: string, doc: TrammeDoc) {
 
 async function cmdValidate(file: string) {
   const doc = readDoc(file);
+  const later = fromLaterVersion(doc);
+  if (later.length) throw new Error(`${file}: saved by a newer version of Tramme, which this one cannot fully read (${later.slice(0, 5).join(', ')}${later.length > 5 ? ', …' : ''}); update Tramme`);
   const issues = validate(doc, await registryOf(file, doc).registry);
   if (!issues.length) { console.log(`${file} : valide`); return; }
   for (const i of issues) console.log(`  ${i.path || '/'} : ${i.message}`);

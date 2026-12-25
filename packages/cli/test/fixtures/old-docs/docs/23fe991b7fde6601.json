@@ -1,0 +1,159 @@
+{
+ "schema": "tramme/1",
+ "meta": {
+  "title": "Old"
+ },
+ "tokens": {
+  "background": {
+   "type": "color",
+   "value": "#0E0F12"
+  },
+  "text": {
+   "type": "color",
+   "value": "#F4F5F7"
+  },
+  "accent": {
+   "type": "color",
+   "value": "#2EC4B6"
+  },
+  "smooth": {
+   "type": "ease",
+   "value": [
+    0.42,
+    0,
+    0.58,
+    1
+   ]
+  },
+  "snappy": {
+   "type": "ease",
+   "value": [
+    0.16,
+    1,
+    0.3,
+    1
+   ]
+  }
+ },
+ "assets": {},
+ "root": "main",
+ "compositions": {
+  "main": {
+   "name": "Old",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "duration": 6,
+   "background": "@background",
+   "motionBlur": {
+    "samples": 8,
+    "shutter": 0.5
+   },
+   "layers": {
+    "keyword": {
+     "type": "text",
+     "name": "Keyword · Une version publiée",
+     "in": 0.5,
+     "out": 2.1,
+     "transform": {
+      "position": [
+       640,
+       302
+      ],
+      "scale": {
+       "$k": [
+        {
+         "t": 0.5,
+         "v": [
+          0.6,
+          0.6
+         ],
+         "ease": [
+          0.34,
+          1.56,
+          0.64,
+          1
+         ]
+        },
+        {
+         "t": 0.8200000000000001,
+         "v": [
+          1,
+          1
+         ]
+        }
+       ]
+      },
+      "opacity": {
+       "$k": [
+        {
+         "t": 0.5,
+         "v": 0,
+         "ease": [
+          0.16,
+          1,
+          0.3,
+          1
+         ]
+        },
+        {
+         "t": 0.85,
+         "v": 1
+        },
+        {
+         "t": 1.8,
+         "v": 1,
+         "ease": [
+          0.7,
+          0,
+          0.84,
+          0
+         ]
+        },
+        {
+         "t": 2.1,
+         "v": 0
+        }
+       ]
+      },
+      "rotation": {
+       "$v": 0,
+       "$mod": [
+        {
+         "type": "wiggle",
+         "freq": 0.8,
+         "amp": 0.8
+        }
+       ]
+      }
+     },
+     "props": {
+      "text": "UNE VERSION PUBLIÉE",
+      "size": 94,
+      "weight": 900,
+      "align": "center",
+      "color": "@accent",
+      "tracking": -0.02
+     },
+     "effects": [
+      {
+       "id": "shadow",
+       "type": "fx.shadow",
+       "props": {
+        "color": "rgba(0,0,0,0.45)",
+        "blur": 22,
+        "offset": [
+         0,
+         7
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "order": [
+    "keyword"
+   ]
+  }
+ }
+}

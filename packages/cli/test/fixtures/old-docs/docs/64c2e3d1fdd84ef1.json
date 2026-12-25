@@ -1,0 +1,435 @@
+{
+ "schema": "tramme/1",
+ "meta": {
+  "title": "Old"
+ },
+ "tokens": {
+  "background": {
+   "type": "color",
+   "value": "#0E0F12"
+  },
+  "text": {
+   "type": "color",
+   "value": "#F4F5F7"
+  },
+  "accent": {
+   "type": "color",
+   "value": "#2EC4B6"
+  },
+  "smooth": {
+   "type": "ease",
+   "value": [
+    0.42,
+    0,
+    0.58,
+    1
+   ]
+  },
+  "snappy": {
+   "type": "ease",
+   "value": [
+    0.16,
+    1,
+    0.3,
+    1
+   ]
+  }
+ },
+ "assets": {},
+ "root": "main",
+ "compositions": {
+  "main": {
+   "name": "Old",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "duration": 6,
+   "background": "@background",
+   "motionBlur": {
+    "samples": 8,
+    "shutter": 0.5
+   },
+   "layers": {
+    "lower-third-band": {
+     "type": "shape.rect",
+     "name": "Lower third",
+     "in": 0.5,
+     "out": 4.5,
+     "transform": {
+      "anchor": [
+       -234,
+       0
+      ],
+      "position": {
+       "$k": [
+        {
+         "t": 0.5,
+         "v": [
+          18,
+          576
+         ],
+         "ease": [
+          0.16,
+          1,
+          0.3,
+          1
+         ]
+        },
+        {
+         "t": 1.05,
+         "v": [
+          90,
+          576
+         ]
+        },
+        {
+         "t": 4.15,
+         "v": [
+          90,
+          576
+         ],
+         "ease": [
+          0.7,
+          0,
+          0.84,
+          0
+         ]
+        },
+        {
+         "t": 4.5,
+         "v": [
+          18,
+          576
+         ]
+        }
+       ]
+      },
+      "opacity": {
+       "$k": [
+        {
+         "t": 0.5,
+         "v": 0,
+         "ease": [
+          0.16,
+          1,
+          0.3,
+          1
+         ]
+        },
+        {
+         "t": 0.85,
+         "v": 1
+        },
+        {
+         "t": 4.2,
+         "v": 1,
+         "ease": [
+          0.7,
+          0,
+          0.84,
+          0
+         ]
+        },
+        {
+         "t": 4.5,
+         "v": 0
+        }
+       ]
+      }
+     },
+     "props": {
+      "size": [
+       468,
+       90
+      ],
+      "radius": 7,
+      "fill": "rgba(11,15,18,0.78)"
+     }
+    },
+    "lower-third-bar": {
+     "type": "shape.rect",
+     "name": "Lower third · bar",
+     "in": 0.5,
+     "out": 4.5,
+     "transform": {
+      "anchor": [
+       -3,
+       0
+      ],
+      "position": {
+       "$k": [
+        {
+         "t": 0.5,
+         "v": [
+          18,
+          576
+         ],
+         "ease": [
+          0.16,
+          1,
+          0.3,
+          1
+         ]
+        },
+        {
+         "t": 1.05,
+         "v": [
+          90,
+          576
+         ]
+        },
+        {
+         "t": 4.15,
+         "v": [
+          90,
+          576
+         ],
+         "ease": [
+          0.7,
+          0,
+          0.84,
+          0
+         ]
+        },
+        {
+         "t": 4.5,
+         "v": [
+          18,
+          576
+         ]
+        }
+       ]
+      },
+      "opacity": {
+       "$k": [
+        {
+         "t": 0.5,
+         "v": 0,
+         "ease": [
+          0.16,
+          1,
+          0.3,
+          1
+         ]
+        },
+        {
+         "t": 0.85,
+         "v": 1
+        },
+        {
+         "t": 4.2,
+         "v": 1,
+         "ease": [
+          0.7,
+          0,
+          0.84,
+          0
+         ]
+        },
+        {
+         "t": 4.5,
+         "v": 0
+        }
+       ]
+      }
+     },
+     "props": {
+      "size": [
+       6,
+       90
+      ],
+      "fill": "@accent"
+     }
+    },
+    "lower-third-name": {
+     "type": "text",
+     "name": "Lower third · name",
+     "in": 0.6,
+     "out": 4.5,
+     "transform": {
+      "position": {
+       "$k": [
+        {
+         "t": 0.6,
+         "v": [
+          39.599999999999994,
+          576
+         ],
+         "ease": [
+          0.16,
+          1,
+          0.3,
+          1
+         ]
+        },
+        {
+         "t": 1.15,
+         "v": [
+          111.6,
+          576
+         ]
+        },
+        {
+         "t": 4.15,
+         "v": [
+          111.6,
+          576
+         ],
+         "ease": [
+          0.7,
+          0,
+          0.84,
+          0
+         ]
+        },
+        {
+         "t": 4.5,
+         "v": [
+          39.599999999999994,
+          576
+         ]
+        }
+       ]
+      },
+      "opacity": {
+       "$k": [
+        {
+         "t": 0.6,
+         "v": 0,
+         "ease": [
+          0.16,
+          1,
+          0.3,
+          1
+         ]
+        },
+        {
+         "t": 0.95,
+         "v": 1
+        },
+        {
+         "t": 4.2,
+         "v": 1,
+         "ease": [
+          0.7,
+          0,
+          0.84,
+          0
+         ]
+        },
+        {
+         "t": 4.5,
+         "v": 0
+        }
+       ]
+      }
+     },
+     "props": {
+      "text": "Une version publiée",
+      "size": 36,
+      "weight": 700,
+      "color": "#FFFFFF",
+      "baseline": "bottom"
+     }
+    },
+    "lower-third-role": {
+     "type": "text",
+     "name": "Lower third · role",
+     "in": 0.7,
+     "out": 4.5,
+     "transform": {
+      "position": {
+       "$k": [
+        {
+         "t": 0.7,
+         "v": [
+          39.599999999999994,
+          576
+         ],
+         "ease": [
+          0.16,
+          1,
+          0.3,
+          1
+         ]
+        },
+        {
+         "t": 1.25,
+         "v": [
+          111.6,
+          576
+         ]
+        },
+        {
+         "t": 4.15,
+         "v": [
+          111.6,
+          576
+         ],
+         "ease": [
+          0.7,
+          0,
+          0.84,
+          0
+         ]
+        },
+        {
+         "t": 4.5,
+         "v": [
+          39.599999999999994,
+          576
+         ]
+        }
+       ]
+      },
+      "opacity": {
+       "$k": [
+        {
+         "t": 0.7,
+         "v": 0,
+         "ease": [
+          0.16,
+          1,
+          0.3,
+          1
+         ]
+        },
+        {
+         "t": 1.0499999999999998,
+         "v": 1
+        },
+        {
+         "t": 4.2,
+         "v": 1,
+         "ease": [
+          0.7,
+          0,
+          0.84,
+          0
+         ]
+        },
+        {
+         "t": 4.5,
+         "v": 0
+        }
+       ]
+      }
+     },
+     "props": {
+      "text": "Tramme, projet ancien",
+      "size": 22,
+      "weight": 500,
+      "color": "rgba(255,255,255,0.78)",
+      "baseline": "top"
+     }
+    }
+   },
+   "order": [
+    "lower-third-band",
+    "lower-third-bar",
+    "lower-third-name",
+    "lower-third-role"
+   ]
+  }
+ }
+}

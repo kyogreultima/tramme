@@ -16,6 +16,7 @@
 
 import { z } from 'zod';
 import { DocSchema } from '@tramme/core/schema';
+import { fromLaterVersion } from '@tramme/core/doc-version';
 import { upgradeDoc, type TrammeDoc } from '@tramme/core/types';
 import { SceneSchema } from './scene.ts';
 import { ASSET_FORMATS, isAudioOrVideo } from './media-formats.ts';
@@ -254,6 +255,7 @@ export function newProject(opts: { name: string; width: number; height: number; 
 /** the document must parse before anything is written */
 export function parseDocument(text: string): TrammeDoc {
   const raw = upgradeDoc(JSON.parse(text));
+  if (fromLaterVersion(raw).length) throw new Error('invalid document: saved by a newer version of Tramme (update Tramme to write it)');
   const r = DocSchema.safeParse(raw);
   if (!r.success) throw new Error(`invalid document: ${r.error.issues[0]?.path.join('/')} ${r.error.issues[0]?.message}`);
   return raw as TrammeDoc;

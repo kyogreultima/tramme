@@ -1,0 +1,204 @@
+{
+ "schema": "tramme/1",
+ "meta": {
+  "title": "Old"
+ },
+ "tokens": {
+  "background": {
+   "type": "color",
+   "value": "#0E0F12"
+  },
+  "text": {
+   "type": "color",
+   "value": "#F4F5F7"
+  },
+  "accent": {
+   "type": "color",
+   "value": "#2EC4B6"
+  },
+  "smooth": {
+   "type": "ease",
+   "value": [
+    0.42,
+    0,
+    0.58,
+    1
+   ]
+  },
+  "snappy": {
+   "type": "ease",
+   "value": [
+    0.16,
+    1,
+    0.3,
+    1
+   ]
+  }
+ },
+ "assets": {},
+ "root": "main",
+ "compositions": {
+  "main": {
+   "name": "Old",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "duration": 6,
+   "background": "@background",
+   "motionBlur": {
+    "samples": 8,
+    "shutter": 0.5
+   },
+   "layers": {
+    "end-card-plate": {
+     "type": "shape.rect",
+     "name": "End card",
+     "in": 0.5,
+     "out": 3,
+     "transform": {
+      "position": [
+       640,
+       360
+      ]
+     },
+     "props": {
+      "size": [
+       1280,
+       720
+      ],
+      "fill": "#0B0F12"
+     }
+    },
+    "end-card-bar": {
+     "type": "shape.rect",
+     "name": "Bar",
+     "in": 0.6,
+     "out": 3,
+     "transform": {
+      "position": [
+       640,
+       311
+      ],
+      "opacity": {
+       "$k": [
+        {
+         "t": 0.6,
+         "v": 0,
+         "ease": [
+          0.16,
+          1,
+          0.3,
+          1
+         ]
+        },
+        {
+         "t": 0.95,
+         "v": 1
+        },
+        {
+         "t": 2.7,
+         "v": 1,
+         "ease": [
+          0.7,
+          0,
+          0.84,
+          0
+         ]
+        },
+        {
+         "t": 3,
+         "v": 0
+        }
+       ]
+      }
+     },
+     "props": {
+      "size": {
+       "$k": [
+        {
+         "t": 0.6,
+         "v": [
+          0,
+          6
+         ],
+         "ease": [
+          0.16,
+          1,
+          0.3,
+          1
+         ]
+        },
+        {
+         "t": 1.2,
+         "v": [
+          101,
+          6
+         ]
+        }
+       ]
+      },
+      "radius": 3,
+      "fill": "@accent"
+     }
+    },
+    "end-card-text": {
+     "type": "text",
+     "name": "End card · Une version publiée",
+     "in": 0.65,
+     "out": 3,
+     "transform": {
+      "position": [
+       640,
+       365
+      ],
+      "opacity": {
+       "$k": [
+        {
+         "t": 0.65,
+         "v": 0,
+         "ease": [
+          0.16,
+          1,
+          0.3,
+          1
+         ]
+        },
+        {
+         "t": 1,
+         "v": 1
+        },
+        {
+         "t": 2.7,
+         "v": 1,
+         "ease": [
+          0.7,
+          0,
+          0.84,
+          0
+         ]
+        },
+        {
+         "t": 3,
+         "v": 0
+        }
+       ]
+      }
+     },
+     "props": {
+      "text": "Une version publiée",
+      "size": 54,
+      "weight": 800,
+      "align": "center",
+      "color": "#FFFFFF",
+      "tracking": -0.01
+     }
+    }
+   },
+   "order": [
+    "end-card-plate",
+    "end-card-bar",
+    "end-card-text"
+   ]
+  }
+ }
+}

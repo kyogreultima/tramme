@@ -1,0 +1,65 @@
+{
+ "schema": "tramme/1",
+ "meta": {
+  "title": "Old"
+ },
+ "tokens": {
+  "background": {
+   "type": "color",
+   "value": "#0E0F12"
+  },
+  "text": {
+   "type": "color",
+   "value": "#F4F5F7"
+  },
+  "accent": {
+   "type": "color",
+   "value": "#2EC4B6"
+  },
+  "smooth": {
+   "type": "ease",
+   "value": [
+    0.42,
+    0,
+    0.58,
+    1
+   ]
+  },
+  "snappy": {
+   "type": "ease",
+   "value": [
+    0.16,
+    1,
+    0.3,
+    1
+   ]
+  }
+ },
+ "assets": {},
+ "root": "main",
+ "compositions": {
+  "main": {
+   "name": "Old",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "duration": 4,
+   "background": "@background",
+   "motionBlur": {
+    "samples": 8,
+    "shutter": 0.5
+   },
+   "layers": {
+    "layer": {
+     "type": "flock",
+     "name": "Flock",
+     "in": 0,
+     "out": 4
+    }
+   },
+   "order": [
+    "layer"
+   ]
+  }
+ }
+}

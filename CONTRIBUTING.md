@@ -38,6 +38,8 @@ pnpm audit:accept                              # draw the reference pictures aga
 
 The reference pictures (`packages/cli/test/references/`, 320 × 180, lossless WebP) are every layer, effect and preset that draws something, each transition at its middle and three frames of each example. `packages/cli/test/references.test.ts` draws them again and compares (structure and colours: SSIM above 0.985, under 0.5 % of pixels off by more than 24 levels, since a graphics card and the processor's engine disagree on the last bits). A failure names the element and leaves the picture drawn, the one expected and their difference in `TRAMME_REFERENCE_OUT` (the CI keeps them). When a change is meant to show, run `pnpm audit:accept`, look at the sheet it prints, and commit the pictures with the change.
 
+Old projects (`packages/cli/test/fixtures/old-docs/`) are the projects each published version saved, made again by that version's own code and drawn by its own `tramme still`. `packages/cli/test/old-docs.test.ts` opens them with today's code: they must read in full, pass the checks and give the same pictures. After a release, `pnpm audit:old-docs` adds the new version's projects (it checks out each release tag in a temporary folder). A project saved by a newer version than the one opening it (a later `schema`, or settings this version does not know) opens read-only in the editor and is never written back.
+
 "nothing to see" is not a fault by itself: it is what a layer that needs a file, or an effect at neutral settings, draws. Look at the sheets yourself whenever a change touches rendering, and keep the one from before to compare.
 
 ## Where things are
