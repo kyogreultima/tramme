@@ -1544,6 +1544,128 @@ vec4 effect(vec2 uv) {
   },
 };
 
+/**
+ * Distortions (plan H8.1): a point of the picture read from somewhere else. Places in render pixels, y up; a centre
+ * in fractions of the layer's box; a radius in halves of the box's larger side (1: the box)
+ */
+const WARP = `${BOX_POINT}
+float boxRadius(float r) { vec2 s = (uBox.zw - uBox.xy) * uRes; return max(r * 0.5 * max(s.x, s.y), 1e-3); }
+vec4 readPx(vec2 p) { vec2 q = p / uRes; return insideUv(q) ? texture(uImage, q) : vec4(0.0); }`;
+
+export const wave: EffectType<{ amplitude: number; wavelength: number; speed: number; angle: number }> = {
+  type: 'fx.wave', title: 'Wave', category: 'Distort', stage: 'layer',
+  description: 'the layer rippling in waves, as a flag or a reflection on water',
+  props: {
+    amplitude: { type: 'number', default: 10, min: 0, max: 200, step: 0.5, unit: 'px', label: 'Amplitude' },
+    wavelength: { type: 'number', default: 120, min: 4, max: 2000, step: 1, unit: 'px', label: 'Wavelength' },
+    speed: { type: 'number', default: 1, min: -10, max: 10, step: 0.05, label: 'Speed', description: 'waves a second; 0, still' },
+    angle: { type: 'number', default: 0, min: -180, max: 180, step: 1, unit: 'deg', label: 'Angle', description: 'which way the waves run: 0 across, 90 up' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.amplitude * k) + 1 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  float a = radians(u_angle);
+  vec2 p = uv * uRes, d = vec2(cos(a), sin(a)), n = vec2(-d.y, d.x);
+  float s = sin(6.2831853 * (dot(p, d) / max(u_wavelength * uScale, 1e-3) - u_speed * uTime));
+  return readPx(p + n * u_amplitude * uScale * s);
+}`,
+  },
+};
+
+export const ripple: EffectType<{ center: [number, number]; amplitude: number; wavelength: number; speed: number; radius: number }> = {
+  type: 'fx.ripple', title: 'Ripple', category: 'Distort', stage: 'layer',
+  description: 'rings spreading from a point, as a drop falling in water',
+  props: {
+    center: { type: 'vec2', default: [0.5, 0.5], step: 0.01, label: 'Centre', description: 'in the layer\'s box: 0, 0 its top left, 1, 1 its bottom right' },
+    amplitude: { type: 'number', default: 8, min: 0, max: 100, step: 0.5, unit: 'px', label: 'Amplitude' },
+    wavelength: { type: 'number', default: 40, min: 4, max: 1000, step: 1, unit: 'px', label: 'Wavelength' },
+    speed: { type: 'number', default: 1, min: -10, max: 10, step: 0.05, label: 'Speed', description: 'rings a second; 0, still' },
+    radius: { type: 'number', default: 1, min: 0.05, max: 4, step: 0.01, label: 'Size', description: 'how far the rings reach: 1 the layer\'s box' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.amplitude * k) + 1 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec2 c = boxPoint(u_center), p = uv * uRes, v = p - c;
+  float r = length(v), R = boxRadius(u_radius);
+  if (r < 1e-3 || r > R) return readPx(p);
+  float fade = 1.0 - smoothstep(0.6, 1.0, r / R);
+  float s = sin(6.2831853 * (r / max(u_wavelength * uScale, 1e-3) - u_speed * uTime));
+  return readPx(p + v / r * u_amplitude * uScale * s * fade);
+}`,
+  },
+};
+
+export const twirl: EffectType<{ center: [number, number]; angle: number; radius: number }> = {
+  type: 'fx.twirl', title: 'Twirl', category: 'Distort', stage: 'layer',
+  description: 'the picture turned around a point, more at its middle than at its edge: a whirlpool',
+  props: {
+    center: { type: 'vec2', default: [0.5, 0.5], step: 0.01, label: 'Centre', description: 'in the layer\'s box: 0, 0 its top left, 1, 1 its bottom right' },
+    angle: { type: 'number', default: 180, min: -1440, max: 1440, step: 1, unit: 'deg', label: 'Angle' },
+    radius: { type: 'number', default: 1, min: 0.05, max: 4, step: 0.01, label: 'Size', description: 'how far it reaches: 1 the layer\'s box' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec2 c = boxPoint(u_center), p = uv * uRes, v = p - c;
+  float r = length(v), R = boxRadius(u_radius);
+  if (r >= R) return readPx(p);
+  float f = 1.0 - r / R, a = radians(u_angle) * f * f, s = sin(a), co = cos(a);
+  return readPx(c + vec2(co * v.x - s * v.y, s * v.x + co * v.y));
+}`,
+  },
+};
+
+export const bulge: EffectType<{ center: [number, number]; amount: number; radius: number }> = {
+  type: 'fx.bulge', title: 'Bulge', category: 'Distort', stage: 'layer',
+  description: 'a dome that magnifies the picture under it, or a dimple that shrinks it',
+  props: {
+    center: { type: 'vec2', default: [0.5, 0.5], step: 0.01, label: 'Centre', description: 'in the layer\'s box: 0, 0 its top left, 1, 1 its bottom right' },
+    amount: { type: 'number', default: 0.5, min: -1, max: 0.95, step: 0.01, label: 'Amount', description: 'above 0 a dome, below 0 a dimple' },
+    radius: { type: 'number', default: 0.8, min: 0.05, max: 4, step: 0.01, label: 'Size', description: 'how far it reaches: 1 the layer\'s box' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec2 c = boxPoint(u_center), p = uv * uRes, v = p - c;
+  float r = length(v), R = boxRadius(u_radius);
+  if (r >= R) return readPx(p);
+  float f = 1.0 - r / R;
+  return readPx(c + v * (1.0 - u_amount * f * f));
+}`,
+  },
+};
+
+export const pinch: EffectType<{ center: [number, number]; amount: number; radius: number }> = {
+  type: 'fx.pinch', title: 'Pinch', category: 'Distort', stage: 'layer',
+  description: 'the picture pulled in toward a point, as cloth pinched between two fingers; below 0, pushed out',
+  props: {
+    center: { type: 'vec2', default: [0.5, 0.5], step: 0.01, label: 'Centre', description: 'in the layer\'s box: 0, 0 its top left, 1, 1 its bottom right' },
+    amount: { type: 'number', default: 0.5, min: -1, max: 1, step: 0.01, label: 'Amount' },
+    radius: { type: 'number', default: 0.8, min: 0.05, max: 4, step: 0.01, label: 'Size', description: 'how far it reaches: 1 the layer\'s box' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec2 c = boxPoint(u_center), p = uv * uRes, v = p - c;
+  float r = length(v), R = boxRadius(u_radius);
+  if (r >= R || r < 1e-3) return readPx(p);
+  // the distance from the point raised to a power: the middle reads further out (pinched), or nearer (pushed)
+  float f = r / R, g = pow(f, 1.0 / (1.0 + 1.5 * max(u_amount, -0.6)));
+  return readPx(c + v / r * g * R);
+}`,
+  },
+};
+
 export const shadow: EffectType<{ color: string; blur: number; offset: [number, number] }> = {
   type: 'fx.shadow', title: 'Drop shadow', category: 'Effects', stage: 'layer',
   props: {

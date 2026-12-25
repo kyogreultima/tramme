@@ -114,6 +114,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - RGB split, scanlines, interlace and CRT screen effects.
 - Glitch (in bursts), VHS, old TV and Super 8 film effects.
 - Datamosh effect: the picture stops renewing and is dragged along the shot's movement, which the editor measures when you add it.
+- Wave, ripple, twirl, bulge and pinch distortions.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
