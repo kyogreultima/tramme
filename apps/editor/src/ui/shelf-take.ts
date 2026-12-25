@@ -15,6 +15,7 @@ import { markUsed, pairedSound, presetEntry, shelfOps, type ShelfEntry } from '.
 import { installed } from '../installed.ts';
 import { cancelDraft, commit, draft, S, select, setTime, toast } from '../state.ts';
 import { addNodeLayer, importFiles } from './LeftPanel.tsx';
+import { shortFilesChoice } from './timeline/transition-actions.ts';
 
 /** the drag data type of a Library entry (its id; the entry itself is in `shelfDragged`) */
 export const SHELF_MIME = 'application/x-tramme-shelf';
@@ -52,6 +53,7 @@ export async function takeShelf(e: ShelfEntry, input: Record<string, unknown> = 
   const r = await shelfOps(e, ctx, input);
   if ('needs' in r) {
     if (r.needs === 'input' && a.kind === 'tool') { shelfAsking.value = { e, fields: a.required, values: {} }; return false; }
+    if (r.needs === 'handles' && a.kind === 'transition') { shortFilesChoice(S.compId.peek(), S.selection.peek()[0], a.transition, 0.5, undefined, tr(e.title), r.missing ?? 0); return false; }
     toast(r.said ?? (r.needs === 'selection' ? t('shelf.needsSelection') : r.needs === 'cut' ? t('shelf.needsCut') : t('shelf.nothingHere')), 'info');
     return false;
   }

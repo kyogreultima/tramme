@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { audioClips, gainAt, gainMoves, monoLoss, soundFigures, type TrammeDoc } from '../src/index.ts';
+import { audioClips, gainAt, gainMoves, mediaTime, monoLoss, soundFigures, type TrammeDoc } from '../src/index.ts';
 
 describe('mono compatibility', () => {
   const sine = (phase = 1) => Float32Array.from({ length: 48000 }, (_, i) => phase * 0.5 * Math.sin(2 * Math.PI * 440 * i / 48000));
@@ -157,4 +157,20 @@ describe('a muted copy of a composition (plan D1)', () => {
     } } } } as unknown as TrammeDoc;
     expect(audioClips(d, 'v')).toHaveLength(1);
   });
+});
+
+it('a start before the file holds its first frame, and its sound waits for it (plan G5.3)', () => {
+  const doc = {
+    schema: 'tramme/1', meta: { title: 'held' }, tokens: {}, root: 'main', assets: { take: { type: 'video', src: 'take.mp4' } },
+    compositions: { main: { name: 'Main', width: 64, height: 36, fps: 25, duration: 4, background: null, order: ['v'], layers: {
+      v: { type: 'video', in: 1, out: 4, props: { video: 'take', start: -0.4 } },
+    } } },
+  } as unknown as TrammeDoc;
+  const [clip] = audioClips(doc, 'main');
+  expect(clip.at).toBeCloseTo(1.4, 9);
+  expect(clip.offset).toBeCloseTo(0, 9);
+  expect(clip.duration).toBeCloseTo(2.6, 9);
+  // the picture holds the first frame until then
+  expect(mediaTime({ start: -0.4 }, 1.2, 1)).toBe(0);
+  expect(mediaTime({ start: -0.4 }, 1.9, 1)).toBeCloseTo(0.5, 9);
 });

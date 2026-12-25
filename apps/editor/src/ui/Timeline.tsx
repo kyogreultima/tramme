@@ -36,7 +36,7 @@ import { placeAsset, placeComp } from './timeline/place.ts';
 import { carriesFiles, draggedCount, dropHint, dropOnTrack, takeDrag } from './file-drop.tsx';
 import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged, takeAtMoment } from './shelf-take.ts';
 import { showLibrary } from './LeftPanel.tsx';
-import { everyCutItems, makeDefault, removeTransitions } from './timeline/transition-actions.ts';
+import { everyCutItems, makeDefault, removeTransitions, shortFilesChoice } from './timeline/transition-actions.ts';
 
 export const pps = signal(0);              // pixels per second (0: fit)
 const expanded = signal<Set<string>>(new Set());
@@ -720,7 +720,9 @@ const TOOL_LABEL = { roll: m('timeline.roll'), slip: m('timeline.slip'), slide: 
 function putTransition(compId: string, id: string, choice: TransitionChoice, duration: number, quiet = false, cutAt?: number): Op[] | null {
   const plan = transitionPlan(S.doc.peek(), compId, id, choice, duration, fileLength, S.registry.peek(), cutAt === undefined ? {} : { cutAt });
   if ('error' in plan) {
-    if (!quiet) toast(plan.error === 'no-handle' ? t('timeline.noHandleLeft', { missing: (plan.missing ?? 0).toFixed(2) }) : t('timeline.noCutHere'), 'error');
+    // the files short of frames: what to do is asked beside the clip (plan G5.3)
+    if (!quiet && plan.error === 'no-handle') shortFilesChoice(compId, id, choice, duration, cutAt, t('timeline.transitionName', { name: choiceName(choice, S.registry.peek()) }), plan.missing ?? 0);
+    else if (!quiet) toast(t('timeline.noCutHere'), 'error');
     return null;
   }
   return plan.ops;

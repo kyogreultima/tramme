@@ -113,6 +113,9 @@ export function cutNear(doc: TrammeDoc, compId: string, id: string, time: number
 
 export interface TransitionPlan { ops: Op[]; from: string; duration: number }
 
+/** what to do when the files are short of frames for a transition (plan G5.3) */
+export type ShortFiles = 'shorten' | 'freeze' | 'anyway';
+
 /**
  * The operations that put a transition of `duration` seconds on the cut into
  * `id`: the overlap made from the handles (centred on the cut, the other side
@@ -120,13 +123,14 @@ export interface TransitionPlan { ops: Op[]; from: string; duration: number }
  * video's length when known; unknown, its end is taken as long enough.
  * Returns an error to show when the files have no handle left.
  */
-export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choice: TransitionChoice, duration: number, fileLength: (asset: string) => number | undefined = () => undefined, reg?: Pick<Registry, 'hasEffect' | 'effect'>, opts: { cutAt?: number } = {}): TransitionPlan | { error: 'no-cut' | 'no-handle'; missing?: number } {
+export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choice: TransitionChoice, duration: number, fileLength: (asset: string) => number | undefined = () => undefined, reg?: Pick<Registry, 'hasEffect' | 'effect'>, opts: { cutAt?: number; short?: ShortFiles } = {}): TransitionPlan | { error: 'no-cut' | 'no-handle'; missing?: number } {
   const c = doc.compositions[compId], l = c.layers[id], from = outgoingOf(doc, compId, id);
   if (!l || !from) return { error: 'no-cut' };
   const o = c.layers[from];
   // in whole frames, like every time the timeline writes
   const frame = (x: number) => Math.round(x * c.fps) / c.fps;
-  const tin = l.in ?? 0, oout = o.out ?? c.duration, d = Math.max(1, Math.round(duration * c.fps)) / c.fps;
+  const tin = l.in ?? 0, oout = o.out ?? c.duration;
+  let d = Math.max(1, Math.round(duration * c.fps)) / c.fps;
   // a transition already there: its cut is where it falls in its window; otherwise the middle of the overlap (a plain cut: the cut)
   const had = transitionOf(l), hadD = Number(staticValue(had?.props?.duration)) || 0;
   const cut = had ? tin + hadD * cutFraction(had) : (tin + Math.max(tin, oout)) / 2;
@@ -139,15 +143,30 @@ export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choic
   const len = o.type === 'video' ? fileLength(String(staticValue(o.props?.video) ?? '')) : undefined;
   const postOut = len === undefined ? Infinity : Math.max(0, (len - (startOf(o) + (oout - (o.in ?? 0)) * rateOf(o))) / rateOf(o));
   // the window [a, a + d]: centred on the cut, moved to what the handles allow
-  const lo = tin - preIn, hi = oout + postOut - d;
-  if (lo > hi + 0.5 / c.fps) return { error: 'no-handle', missing: r4(lo - hi) };
+  let lo = tin - preIn, hi = oout + postOut - d;
+  // the files short of frames for it (plan G5.3): refused, unless asked to shorten it to what fits, to hold the
+  // incoming shot's first frame and the outgoing one's last (freeze), or to lay it where asked anyway (the
+  // incoming shot then plays from its file's start, a little later in its picture than before)
+  let held = false;
+  if (lo > hi + 0.5 / c.fps) {
+    const missing = r4(lo - hi);
+    if (opts.short === 'shorten') {
+      const fit = Math.floor((hi + d - lo) * c.fps + 1e-6) / c.fps;
+      if (fit < 1 / c.fps) return { error: 'no-handle', missing };
+      d = fit; hi = oout + postOut - d;
+    } else if (opts.short === 'freeze' || opts.short === 'anyway') {
+      held = opts.short === 'freeze';
+      lo = -Infinity; hi = Infinity;
+    } else return { error: 'no-handle', missing };
+  }
   let a = Math.min(Math.max(cut - d * f, lo), Math.max(lo, hi));
-  a = r4(Math.min(Math.max(frame(a), Math.ceil(lo * c.fps - 1e-6) / c.fps), Math.max(lo, Math.floor(hi * c.fps + 1e-6) / c.fps)));
+  a = Number.isFinite(lo) ? r4(Math.min(Math.max(frame(a), Math.ceil(lo * c.fps - 1e-6) / c.fps), Math.max(lo, Math.floor(hi * c.fps + 1e-6) / c.fps))) : r4(frame(a));
   const lp = pointer('compositions', compId, 'layers', id), op = pointer('compositions', compId, 'layers', from);
   const ops: Op[] = [];
   if (Math.abs(a - tin) > 1e-6) {
     ops.push({ op: 'add', path: `${lp}/in`, value: a });
-    if (l.type === 'video' || l.type === 'audio') ops.push({ op: 'add', path: `${lp}/props/start`, value: r4(Math.max(0, (Number(staticValue(l.props?.start)) || 0) - (tin - a) * rateOf(l))) });
+    // held: a start before the file's holds its first frame that long, its sound starting with its frames
+    if (l.type === 'video' || l.type === 'audio') ops.push({ op: 'add', path: `${lp}/props/start`, value: r4((held ? (x: number) => x : (x: number) => Math.max(0, x))((Number(staticValue(l.props?.start)) || 0) - (tin - a) * rateOf(l))) });
   }
   // the outgoing shot ends with the window: lengthened to it, or, when the overlap was the transition's own (one
   // already there, its edge pulled in: plan G5.2), shortened to it

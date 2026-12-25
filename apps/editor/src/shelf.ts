@@ -85,7 +85,7 @@ export interface ShelfEntry {
 export interface ShelfContext { doc: TrammeDoc; compId: string; selection: readonly string[]; time: number; reg: Registry; at?: Vec2 }
 
 /** what an entry does on this document: its operations and what to select after, or what it still needs */
-export type ShelfResult = { label: string; ops: Op[]; select?: string[] } | { needs: 'selection' | 'cut' | 'input' | 'nothing'; tool?: string; said?: string };
+export type ShelfResult = { label: string; ops: Op[]; select?: string[] } | { needs: 'selection' | 'cut' | 'input' | 'nothing' | 'handles'; tool?: string; said?: string; missing?: number };
 
 const words = (...texts: (string | undefined)[]) => [...new Set(texts.filter((x): x is string => !!x).flatMap((x) => inEveryLanguage(x)))];
 
@@ -275,7 +275,8 @@ export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<s
     const id = selection[0];
     if (!id) return { needs: 'selection' };
     const plan = transitionPlan(doc, compId, id, a.transition, 0.5, undefined, reg);
-    return 'error' in plan ? { needs: 'cut' } : { label: tr(e.title), ops: plan.ops };
+    // the files short of frames for it: what to do is asked (plan G5.3)
+    return 'error' in plan ? (plan.error === 'no-handle' ? { needs: 'handles', missing: plan.missing } : { needs: 'cut' }) : { label: tr(e.title), ops: plan.ops };
   }
   const full = { ...a.input, ...input };
   if (a.required.some((k) => full[k] === undefined || full[k] === '')) return { needs: 'input', tool: a.tool };

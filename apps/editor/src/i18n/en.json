@@ -1947,6 +1947,14 @@
     "viewHint": "The studio: you direct the film in words, Tramme stages it, builds it and reviews it. The atelier: the layers, the timeline and the inspector, for the detail. The same project either way."
   },
   "timeline": {
+    "shortFiles": "The files lack {missing} s of frames for it",
+    "shortenTransition": "Shorten it to what fits",
+    "shortenTo": "{seconds} s",
+    "nothingFits": "Not even a frame fits",
+    "holdFrames": "Hold the first and last frames",
+    "holdFramesHint": "The shots keep their timing; a frame repeats where a file ends",
+    "layAnyway": "Lay it anyway",
+    "layAnywayHint": "The incoming shot plays from its file’s start, its picture a little later than now",
     "transitionPlace": "Place",
     "centredOnCut": "Centred on the cut",
     "beforeCut": "Before the cut",

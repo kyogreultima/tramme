@@ -203,6 +203,14 @@ export function audioClips(doc: TrammeDoc, compId: string, seen: ReadonlySet<str
       at = Math.max(at, g.in ?? 0); end = Math.min(end, g.out ?? comp.duration);
     }
     if (hidden || end <= at) continue;
+    // a start before the file's holds its first frame that long (a transition laid where the file has no frames:
+    // plan G5.3): its sound starts with its frames
+    const before = num(staticValue(props.start), 0), plainRate = props.rate === undefined || typeof props.rate === 'number';
+    if (before < 0 && plainRate) {
+      const r = clamp(num(staticValue(props.rate), 1), 0, 4);
+      if (r > 0) at = Math.max(at, (layer.in ?? 0) - before / r);
+      if (end <= at) continue;
+    }
     const rateCurve = envelopeOf(props.rate, layer.in ?? 0, end, doc)?.map(([t, v]) => [t, clamp(v, 0, 4)] as [number, number]) ?? null;
     const duration = end - at, rate = rateCurve ? curveAt(rateCurve, at) : clamp(num(staticValue(props.rate), 1), 0, 4);
     const own = envelopeOf(props.gain, at, end, doc), lowCutCurve = envelopeOf(props.lowCut, at, end, doc);
@@ -214,7 +222,7 @@ export function audioClips(doc: TrammeDoc, compId: string, seen: ReadonlySet<str
     // looping: the section [start, loopEnd] wraps as long as the layer runs
     const loopEnd = num(staticValue(props.loopEnd), 0), loops = staticValue(props.loop) === true && loopEnd > start + 0.01;
     // where the clip starts in its file: the video node's clock, so picture and sound agree
-    const offset = mediaTime({ start, rate, loop: loops, loopEnd, ...(rateCurve ? { rateElapsed: curveIntegral(rateCurve, layer.in ?? 0, at) } : {}) }, at, layer.in ?? 0);
+    const offset = mediaTime({ start: before < 0 && plainRate ? before : start, rate, loop: loops, loopEnd, ...(rateCurve ? { rateElapsed: curveIntegral(rateCurve, layer.in ?? 0, at) } : {}) }, at, layer.in ?? 0);
     // a cleaned voice beside its source: both play in step, mixed by the layer's clean amount
     const cleanAmount = clamp(num(staticValue(props.clean), 0), 0, 1), cleaned = doc.assets[asset].clean;
     const withClean = cleanAmount > 0 && !!cleaned && doc.assets[cleaned]?.type === 'audio';

@@ -1947,6 +1947,14 @@
     "viewHint": "Le studio : vous dirigez le film avec des mots, Tramme le met en scène, le fabrique et le revoit. L'atelier : les calques, la timeline et l'inspecteur, pour le détail. Le même projet dans les deux cas."
   },
   "timeline": {
+    "shortFiles": "Il manque {missing} s d’images aux fichiers pour elle",
+    "shortenTransition": "La raccourcir à ce qui tient",
+    "shortenTo": "{seconds} s",
+    "nothingFits": "Pas même une image ne tient",
+    "holdFrames": "Figer la première et la dernière image",
+    "holdFramesHint": "Les plans gardent leur minutage ; une image se répète là où un fichier s’arrête",
+    "layAnyway": "La poser quand même",
+    "layAnywayHint": "Le plan entrant part du début de son fichier, son image un peu plus tard qu’aujourd’hui",
     "transitionPlace": "Place",
     "centredOnCut": "Centrée sur la coupe",
     "beforeCut": "Avant la coupe",

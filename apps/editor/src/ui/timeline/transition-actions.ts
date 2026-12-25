@@ -8,7 +8,7 @@ import { fileLength } from '../../preview.ts';
 import { t, tr } from '../../i18n/index.ts';
 import { TRANSITION_PACKS, wantPacks } from '../../packs.ts';
 import { applyOps, staticValue, type Op } from '@tramme/core';
-import { choiceName, choiceOf, choiceOfWord, choiceWord, cutsAmong, nearestCut, onEveryCut, transitionFamilies, transitionOf, varied, withoutTransitionOps, type TransitionChoice } from '../../transitions.ts';
+import { choiceName, choiceOf, choiceOfWord, choiceWord, cutsAmong, nearestCut, onEveryCut, transitionFamilies, transitionOf, transitionPlan, varied, withoutTransitionOps, type ShortFiles, type TransitionChoice } from '../../transitions.ts';
 import { openMenu, type MenuItem } from '../controls.tsx';
 
 /** the default transition, its pack read first when it comes from one not yet read */
@@ -36,6 +36,24 @@ function putOnCuts(cuts: string[], d: { choice: TransitionChoice; duration: numb
   commit(cuts.length === 1 ? t('timeline.transitionName', { name: choiceName(d.choice, reg) }) : t('timeline.transitionsOnCuts', { n: r.done.length }), r.ops);
   if (r.skipped.length) toast(t('timeline.cutsWithoutHandle', { n: r.skipped.length }), 'info');
   return true;
+}
+
+/**
+ * The files of a cut short of frames for a transition (plan G5.3): instead of a refusal, the choice, beside the
+ * clip: shorten it to what fits, hold the first and last frames, or lay it where asked anyway
+ */
+export function shortFilesChoice(compId: string, id: string, choice: TransitionChoice, duration: number, cutAt: number | undefined, label: string, missing: number) {
+  const doc = S.doc.peek(), reg = S.registry.peek();
+  const plan = (short: ShortFiles) => transitionPlan(doc, compId, id, choice, duration, fileLength, reg, { short, ...(cutAt === undefined ? {} : { cutAt }) });
+  const shorter = plan('shorten');
+  const el = document.querySelector(`.timeline [data-layer="${CSS.escape(id)}"]`), at = el?.getBoundingClientRect() ?? { clientX: innerWidth / 2, clientY: innerHeight / 2 };
+  const take = (short: ShortFiles) => { const p = plan(short); if ('error' in p) toast(t('timeline.noHandleLeft', { missing: missing.toFixed(2) }), 'error'); else commit(label, p.ops); };
+  openMenu(at, [
+    { section: t('timeline.shortFiles', { missing: missing.toFixed(2) }) },
+    { label: t('timeline.shortenTransition'), icon: 'minus', disabled: 'error' in shorter, detail: 'error' in shorter ? t('timeline.nothingFits') : t('timeline.shortenTo', { seconds: shorter.duration.toFixed(2) }), onClick: () => take('shorten') },
+    { label: t('timeline.holdFrames'), icon: 'pause', detail: t('timeline.holdFramesHint'), onClick: () => take('freeze') },
+    { label: t('timeline.layAnyway'), icon: 'check', detail: t('timeline.layAnywayHint'), onClick: () => take('anyway') },
+  ]);
 }
 
 /** the transition a clip carries, its length too, made the default */

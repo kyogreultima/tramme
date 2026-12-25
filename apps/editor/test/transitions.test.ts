@@ -294,3 +294,36 @@ it('a transition shortened by its right edge ends the outgoing shot with it (pla
   const short = apply(doc, transitionPlan(doc, 'main', 'two', 'crossfade', 0.7, undefined, reg, { cutAt: 0.5 / 0.7 }));
   expect(short.compositions.main.layers.one.out).toBeCloseTo(4.2, 6);
 });
+
+describe('files short of frames for a transition (plan G5.3)', () => {
+  const reg = builtinRegistry();
+  /** the second shot plays its file from 0, the first ends where its file ends (4 s long): no frame on either side */
+  const tight = (): TrammeDoc => cut(0);
+  const len = (a: string) => (a === 'take' ? 4 : undefined);
+  it('is refused unless asked what to do', () => {
+    expect(transitionPlan(tight(), 'main', 'two', 'crossfade', 1, len, reg)).toMatchObject({ error: 'no-handle' });
+  });
+  it('shortened, fits what the files hold, or is refused when nothing fits', () => {
+    const d = tight();
+    d.compositions.main.layers.two.props!.start = 0.2;
+    const r = transitionPlan(d, 'main', 'two', 'crossfade', 1, len, reg, { short: 'shorten' });
+    if ('error' in r) throw new Error(r.error);
+    expect(r.duration).toBeCloseTo(0.2, 6);
+    const doc = applyOps(d, r.ops).doc;
+    expect(doc.compositions.main.layers.two.in).toBeCloseTo(3.8, 6);
+    expect(transitionPlan(tight(), 'main', 'two', 'crossfade', 1, len, reg, { short: 'shorten' })).toMatchObject({ error: 'no-handle' });
+  });
+  it('frozen, holds the incoming shot\'s first frame (a start before its file) and the outgoing one\'s last', () => {
+    const r = transitionPlan(tight(), 'main', 'two', 'crossfade', 1, len, reg, { short: 'freeze' });
+    if ('error' in r) throw new Error(r.error);
+    const doc = applyOps(tight(), r.ops).doc, l = doc.compositions.main.layers;
+    expect([l.two.in, l.two.props!.start, l.one.out]).toEqual([3.5, -0.5, 4.5]);
+    expect(validate(doc, reg)).toEqual([]);
+  });
+  it('laid anyway, where asked: the incoming shot plays from its file\'s start', () => {
+    const r = transitionPlan(tight(), 'main', 'two', 'crossfade', 1, len, reg, { short: 'anyway' });
+    if ('error' in r) throw new Error(r.error);
+    const l = applyOps(tight(), r.ops).doc.compositions.main.layers;
+    expect([l.two.in, l.two.props!.start, l.one.out]).toEqual([3.5, 0, 4.5]);
+  });
+});
