@@ -1346,6 +1346,7 @@
     "noProjectNamed": "Rien qui s'appelle « {query} »."
   },
   "inspector": {
+    "reactCurve": "Ce que donne le son, deux secondes avant et après maintenant",
     "signalBeat": "Temps",
     "signalBar": "Mesure",
     "signalHit": "Impact",
@@ -1634,6 +1635,7 @@
     "camera": "Caméra (2,5D)"
   },
   "panel": {
+    "music": "Musique",
     "colourLooks": "Looks couleur",
     "keepInLibrary": "Garder dans la bibliothèque",
     "componentWith": "Un composant : {params}",
@@ -2771,6 +2773,12 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Pulse on the kick": "Pulsation sur la grosse caisse",
+    "the layer swells a little on each kick drum, read in the lowest frequencies of the sound": "le calque gonfle un peu à chaque grosse caisse, lue dans les fréquences les plus graves du son",
+    "Glow on the highs": "Lueur sur les aigus",
+    "a glow that lights up with the cymbals and the bright sounds": "une lueur qui s'allume avec les cymbales et les sons brillants",
+    "Shake on impact": "Secousse sur l'impact",
+    "a jolt on each hit of the sound: the layer kicks and tilts, then settles": "un sursaut à chaque impact du son : le calque sursaute et penche, puis se pose",
     "Attack": "Attaque",
     "From (Hz)": "De (Hz)",
     "Release": "Relâchement",

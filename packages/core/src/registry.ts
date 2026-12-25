@@ -334,6 +334,12 @@ export interface PresetType {
   tree?: { root: string; layers: Record<string, Layer> };
   /** instead of a layer: animations given to every selected layer (the animate tool's entrance, exit or loop) */
   motion?: { role: 'in' | 'out' | 'loop'; kind: string; settings?: Record<string, unknown> }[];
+  /**
+   * instead of a layer: properties moved by the music on every selected layer (plan H14): `prop` a transform property
+   * (scale, rotation, opacity, position), or with `effect` that effect's setting (the effect added first); `react` the
+   * react modifier's settings, its sound the composition's first sound or video layer
+   */
+  music?: { prop: string; effect?: { type: string; props?: Record<string, unknown> }; react: Record<string, unknown> }[];
   /** instead of a layer: a text style, the type settings set on every selected layer that has them */
   text?: Record<string, unknown>;
   /** instead of a layer: a colour set as the fill (or the text's colour) of every selected layer */
@@ -641,7 +647,9 @@ export class Registry {
       // a group (its root among its layers), animations, a text style, a colour (plan F3)
       const tree = !!p?.tree && typeof p.tree.root === 'string' && !!p.tree.layers && typeof p.tree.layers[p.tree.root]?.type === 'string' && Object.values(p.tree.layers).every((l) => l && typeof l.type === 'string');
       const motion = Array.isArray(p?.motion) && p.motion.length > 0 && p.motion.every((x) => x && typeof x.kind === 'string' && ['in', 'out', 'loop'].includes(x.role));
-      const style = motion || (!!p?.text && typeof p.text === 'object' && !Array.isArray(p.text)) || typeof p?.color === 'string';
+      // properties moved by the music (plan H14)
+      const music = Array.isArray(p?.music) && p.music.length > 0 && p.music.every((x) => x && typeof x.prop === 'string' && !!x.react && typeof x.react === 'object');
+      const style = motion || music || (!!p?.text && typeof p.text === 'object' && !Array.isArray(p.text)) || typeof p?.color === 'string';
       if (!p || typeof p.name !== 'string' || !TOOL_NAME.test(p.name) || ((!p.layer || typeof p.layer.type !== 'string') && !stack && !tree && !style)) throw new Error(`plugin ${from}: malformed preset${p && typeof p.name === 'string' ? ` "${p.name}"` : ''}`);
       this.presets.set(p.name, { preset: p, from });
     }

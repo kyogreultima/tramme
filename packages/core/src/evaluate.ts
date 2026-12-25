@@ -294,6 +294,12 @@ export class Evaluator {
     return this.integralOf(this.ctxAt(compId, comp, t), layerId, prop);
   }
 
+  /** what a sound says at composition time t (a sound or video layer of the composition, or an analysis asset): the react modifier's curve in the editor */
+  soundAt(compId: string, source: string, t: number): AudioReader {
+    const comp = this.doc.compositions[compId];
+    return comp ? this.audioAt({ compId, comp, t, frame: 0, memo: new Map(), stack: [], at: new Map() }, source, t) : audioReader(null, t);
+  }
+
   /** one layer at time t, whether or not it is active then (node loading, editor) */
   layerAt(id: string, t: number, compId = this.doc.root, inst?: Instance): EvaluatedLayer {
     const comp = this.comp(compId);

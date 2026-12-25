@@ -93,7 +93,44 @@ export const EDITOR_PRESETS: PresetType[] = [
   ] as [string, string, string, { type: string; props: Record<string, unknown> }[]][]).map(([name, title, description, effects]): PresetType => ({ name, title, description, category: m('panel.colourLooks'), folder: m('looks.essentials'), effects })),
   // forty more, by family (plan F9)
   ...LOOK_PRESETS,
+  // the selected layers moved by the music (plan H14): the composition's first sound, once it has its analysis
+  { name: 'music-kick-pulse', title: 'Pulse on the kick', category: m('panel.music'), description: 'the layer swells a little on each kick drum, read in the lowest frequencies of the sound', music: [{ prop: 'scale', react: { signal: 'band', low: 40, high: 120, amount: 0.08, threshold: 0.45, release: 0.15 } }] },
+  { name: 'music-highs-glow', title: 'Glow on the highs', category: m('panel.music'), description: 'a glow that lights up with the cymbals and the bright sounds', music: [{ prop: 'strength', effect: { type: 'fx.glow', props: { radius: 24, strength: 0 } }, react: { signal: 'band', low: 4000, high: 16000, amount: 3, threshold: 0.3, attack: 0.02, release: 0.2 } }] },
+  { name: 'music-impact-shake', title: 'Shake on impact', category: m('panel.music'), description: 'a jolt on each hit of the sound: the layer kicks and tilts, then settles', music: [{ prop: 'rotation', react: { signal: 'hit', amount: 3, decay: 0.12 } }, { prop: 'position', react: { signal: 'hit', amount: 10, decay: 0.1 } }] },
 ];
+
+/** the transform's values at rest, where a layer has none of its own */
+const AT_REST: Record<string, unknown> = { scale: [1, 1], rotation: 0, opacity: 1, position: [0, 0] };
+
+/** a value with one more modifier: a plain value becomes { $v, $mod }, an animated one keeps its keys */
+function withModifier(v: unknown, mod: Record<string, unknown>): unknown {
+  if (v && typeof v === 'object' && !Array.isArray(v) && ('$v' in v || '$k' in v)) { const o = v as { $mod?: unknown[] }; return { ...o, $mod: [...(o.$mod ?? []), mod] }; }
+  return { $v: structuredClone(v), $mod: [mod] };
+}
+
+/** the music presets' operations on one layer: each property moved by the composition's first sound (plan H14) */
+function musicOps(doc: TrammeDoc, compId: string, id: string, reg: Registry, list: NonNullable<PresetType['music']>): Op[] {
+  const c = doc.compositions[compId], l = c.layers[id], lp = pointer('compositions', compId, 'layers', id);
+  const sound = c.order.find((k) => c.layers[k]?.type === 'audio' || c.layers[k]?.type === 'video') ?? '';
+  const ops: Op[] = [];
+  let effects = [...(l.effects ?? [])];
+  const transform: Record<string, unknown> = { ...(l.transform ?? {}) };
+  for (const item of list) {
+    const mod = { type: 'react', source: sound, ...item.react };
+    if (item.effect) {
+      if (!reg.hasEffect(item.effect.type)) continue;
+      const def = reg.effect(item.effect.type).props[item.prop];
+      if (!def) continue;
+      const taken = Object.fromEntries(effects.map((e) => [e.id, 1]));
+      const props: Record<string, unknown> = structuredClone(item.effect.props ?? {});
+      props[item.prop] = withModifier(props[item.prop] ?? def.default, mod);
+      effects = [...effects, { id: freshId(taken, `${item.effect.type.split('.').pop()}-music`), type: item.effect.type, props }];
+    } else if (item.prop in AT_REST) transform[item.prop] = withModifier(transform[item.prop] ?? (item.prop === 'position' ? [c.width / 2, c.height / 2] : AT_REST[item.prop]), mod);
+  }
+  if (effects.length !== (l.effects ?? []).length) ops.push({ op: 'add', path: `${lp}/effects`, value: effects });
+  if (Object.keys(transform).some((k) => transform[k] !== l.transform?.[k as keyof typeof l.transform])) ops.push({ op: 'add', path: `${lp}/transform`, value: transform });
+  return ops;
+}
 
 /**
  * An effect-stack preset as operations: its layer effects pushed onto each selected layer, one
@@ -141,6 +178,7 @@ export function styleOps(doc: TrammeDoc, compId: string, selection: readonly str
   const ops: Op[] = [];
   const add = (more: Op[]) => { ops.push(...more); now = applyOps(now, more).doc; };
   for (const m of p.motion ?? []) if (motionInfo(m.kind)) add(animateOps(now, compId, sel, { role: m.role, kind: m.kind as MotionKind, settings: m.settings as Partial<MotionSettings> }, reg));
+  if (p.music?.length) for (const id of sel) add(musicOps(now, compId, id, reg, p.music));
   for (const id of sel) {
     const l = now.compositions[compId].layers[id], schema = reg.hasNode(l.type) ? reg.node(l.type).props : {};
     const lp = pointer('compositions', compId, 'layers', id);

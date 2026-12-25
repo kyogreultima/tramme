@@ -1346,6 +1346,7 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "reactCurve": "What the sound gives, two seconds before and after now",
     "signalBeat": "Beat",
     "signalBar": "Bar",
     "signalHit": "Hit",
@@ -1634,6 +1635,7 @@
     "camera": "Camera (2.5D)"
   },
   "panel": {
+    "music": "Music",
     "colourLooks": "Colour looks",
     "keepInLibrary": "Keep in the library",
     "componentWith": "A component: {params}",

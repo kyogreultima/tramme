@@ -308,11 +308,11 @@ const isColourLook = (reg: Registry, p: PresetType) => p.category === 'panel.col
 
 /** a preset's entry: its category (the person's own under My presets), its name, what it does; null when this vocabulary cannot show it */
 export function presetEntry(reg: Registry, preset: PresetType, from?: string): ShelfEntry | null {
-  const style = !!(preset.motion?.length || preset.text || preset.color);
+  const style = !!(preset.motion?.length || preset.music?.length || preset.text || preset.color);
   if (preset.layer ? !reg.hasNode(preset.layer.type) : !preset.effects?.length && !preset.tree && !style) return null;
   const colour = preset.category === 'panel.colourLooks';
   // the person's own presets sit together under My presets, each with its folder as its detail
-  const category: ShelfCategory = preset.kept ? 'mine' : preset.layer ? (preset.layer.type.startsWith('text') ? 'titles' : 'layers') : colour || preset.color ? 'colours' : preset.motion?.length ? 'animations' : preset.text ? 'titles' : preset.tree ? 'layers' : 'effects';
+  const category: ShelfCategory = preset.kept ? 'mine' : preset.layer ? (preset.layer.type.startsWith('text') ? 'titles' : 'layers') : colour || preset.color ? 'colours' : preset.motion?.length || preset.music?.length ? 'animations' : preset.text ? 'titles' : preset.tree ? 'layers' : 'effects';
   return {
     id: `preset:${preset.name}`, category, from, title: preset.title ?? preset.name, detail: preset.kept ? preset.folder ?? preset.description : preset.description, group: preset.folder, words: words(preset.title ?? preset.name, preset.description, preset.category, preset.name, preset.folder),
     action: preset.layer

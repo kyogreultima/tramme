@@ -126,6 +126,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Levels, channel mixer, colour balance, temperature, invert, replace colour, selective colour, bleach bypass, cross process and skin tone effects.
 - Matte choke, edge feather, light wrap, luma, difference and multi-colour keys, gradient and depth masks.
 - The react modifier follows a band of frequencies, with a threshold, an attack and a release.
+- Music presets (pulse on the kick, glow on the highs, shake on impact) and the react modifier's curve in the inspector.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

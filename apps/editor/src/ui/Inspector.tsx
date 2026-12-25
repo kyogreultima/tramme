@@ -13,7 +13,7 @@ import { ensureDeclared, ensureSandboxDoc, moduleItemsOf } from '../plugins/sand
 import { fileProject, sameFileProject } from '../files.ts';
 import { prefs } from '../settings.ts';
 import { addModifierOps, editAtOps, fixedOps, folderOf, imagesIn, keyAtOps, keyIndexAt, keysOf, removeKeyOps, removeModifierOps, setAtOps, snap, freshId, cutEndOps, fmtSeconds } from '../model.ts';
-import { addressDef, componentOf, detachPlan, modsOf, modifierParams, paramDef, sceneParamDef, sceneParams } from '@tramme/core';
+import { addressDef, componentOf, detachPlan, modsOf, modifierParams, paramDef, reactSignal, sceneParamDef, sceneParams, type ReactShape } from '@tramme/core';
 import { SceneSchema } from '@tramme/project';
 import { readProjectText } from '../plugins/read-project-text.ts';
 import { sceneSyncOps } from '../scene-tools.ts';
@@ -376,6 +376,23 @@ const MOD_LABEL: Record<string, string> = {
   beat: m('inspector.signalBeat'), bar: m('inspector.signalBar'), hit: m('inspector.signalHit'), rms: m('inspector.signalRms'), low: m('inspector.signalLow'), mid: m('inspector.signalMid'), high: m('inspector.signalHigh'), band: m('inspector.signalBand'),
 };
 
+/** what the react modifier gives two seconds either side of now, the curve its threshold, attack and release shape (plan H14) */
+function ReactCurve({ ev, compId, params, now }: { ev: Evaluator; compId: string; params: Record<string, unknown>; now: number }) {
+  const W = 240, H = 44, span = 2, n = 120;
+  const points = useMemo(() => {
+    const source = String(params.source ?? '');
+    const at = (t: number) => ev.soundAt(compId, source, t);
+    return Array.from({ length: n + 1 }, (_, i) => { const t = now - span + (2 * span * i) / n; return [(i / n) * W, H - 2 - Math.min(1, Math.max(0, reactSignal(at, params as unknown as ReactShape, t))) * (H - 4)]; });
+  }, [ev, compId, JSON.stringify(params), Math.round(now * 30)]);
+  return (
+    <svg class="react-curve" viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={t('inspector.reactCurve')}>
+      <title>{t('inspector.reactCurve')}</title>
+      <line x1={W / 2} x2={W / 2} y1={0} y2={H} stroke="currentColor" stroke-opacity="0.3" />
+      <polyline points={points.map((q) => q.join(',')).join(' ')} fill="none" stroke="var(--accent, currentColor)" stroke-width="1.5" />
+    </svg>
+  );
+}
+
 /** a time field's volume, opened on demand: it reads the property of every element at many instants */
 function Volume({ read, deps, now, angle, onAngle }: { read: () => VolumeRows | null; deps: unknown[]; now: number; angle?: number; onAngle: (deg: number, live: boolean) => void }) {
   const [open, setOpen] = useState(false);
@@ -431,6 +448,7 @@ function ModStack({ ctx, path, raw, label, address }: { ctx: Ctx; path: string; 
                       onDraft={(v) => setParam(i, k, v, '', true)} onCommit={(v) => setParam(i, k, v, `${title} : ${tr(d.label) || k}`)} onCancel={cancelDraft} />}
               </div>
             ))}
+            {m.type === 'react' && <ReactCurve ev={ctx.ev} compId={ctx.compId} params={params as Record<string, unknown>} now={ctx.t} />}
             {m.type === 'timeField' && (
               <Volume read={() => modifierVolume(ctx.ev, ctx.doc, ctx.compId, address, params as never)} deps={[ctx.ev, address, JSON.stringify(params)]} now={ctx.t}
                 angle={params.mode === 'angle' ? Number(params.angle) || 0 : undefined}

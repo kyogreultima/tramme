@@ -86,6 +86,11 @@ export async function presetProblems(p: PresetType, reg: Registry, opts: PresetC
     out.push(...settingProblems(fx.props, reg.effect(fx.type).props, fx.type, true));
   }
   for (const mo of p.motion ?? []) if (!MOTION_KINDS.has(mo.kind)) out.push(`unknown animation "${mo.kind}"`);
+  for (const mu of p.music ?? []) {
+    if (mu.effect) { if (!reg.hasEffect(mu.effect.type)) out.push(`music: unknown effect "${mu.effect.type}"`); else if (!reg.effect(mu.effect.type).props[mu.prop]) out.push(`music: ${mu.effect.type} has no setting "${mu.prop}"`); }
+    else if (!['scale', 'rotation', 'opacity', 'position'].includes(mu.prop)) out.push(`music: "${mu.prop}" is not a transform property`);
+    if (reg.hasModifier('react')) out.push(...settingProblems(mu.react, reg.modifier('react').params, 'react', true));
+  }
   if (p.text) {
     const known = new Set(reg.listNodes().flatMap((n) => Object.keys(n.props)));
     for (const k of Object.keys(p.text)) if (!known.has(k)) out.push(`text style: unknown setting "${k}"`);
