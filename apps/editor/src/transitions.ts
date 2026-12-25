@@ -94,6 +94,21 @@ export function outgoingOf(doc: TrammeDoc, compId: string, id: string): string |
   return best;
 }
 
+/**
+ * The cut nearest `time` around the clip `id` (plan G3: a transition dragged onto a clip goes on the cut it is
+ * dropped nearest): the clip that comes in there, `id` itself for the cut into it, or the sibling that comes in
+ * where `id` ends; null when `id` has no cut at either end.
+ */
+export function cutNear(doc: TrammeDoc, compId: string, id: string, time: number): string | null {
+  const c = doc.compositions[compId], l = c?.layers[id];
+  if (!l) return null;
+  const cuts: [string, number][] = [];
+  if (outgoingOf(doc, compId, id)) cuts.push([id, l.in ?? 0]);
+  for (const o of stackOf(c, id).ids) if (o !== id && c.layers[o] && outgoingOf(doc, compId, o) === id) cuts.push([o, c.layers[o].in ?? 0]);
+  cuts.sort((a, b) => Math.abs(a[1] - time) - Math.abs(b[1] - time));
+  return cuts[0]?.[0] ?? null;
+}
+
 export interface TransitionPlan { ops: Op[]; from: string; duration: number }
 
 /**

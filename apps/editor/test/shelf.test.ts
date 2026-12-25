@@ -35,6 +35,8 @@ describe('the library\'s catalogue', () => {
     for (const k of Object.keys(SURFACES)) expect(ids.has(`surface:${k}`), k).toBe(true);
     for (const { kit } of reg.listKits()) expect(ids.has(`kit:${kit.name}`), kit.name).toBe(true);
     for (const k of TRANSITION_KINDS) expect(ids.has(`transition:${k}`), k).toBe(true);
+    // by family (plan G3): the engine's own under one heading
+    for (const k of TRANSITION_KINDS) expect(entries.find((e) => e.id === `transition:${k}`)?.group).toBe('shelf.groupEssentialTransitions');
     for (const s of SOUND_PRESETS) expect(ids.has(`sound:${s.id}`), s.id).toBe(true);
     for (const name of ['title', 'keyword', 'lower-third', 'end-card', 'progress']) expect(ids.has(`tool:${name}`), name).toBe(true);
     // every tab has something but mine (F3)

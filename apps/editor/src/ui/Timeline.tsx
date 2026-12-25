@@ -26,7 +26,7 @@ import { GraphEditor } from './GraphEditor.tsx';
 import { addLayerMenu, FoldButtons, openLayerMenu } from './LeftPanel.tsx';
 import { peaksOf, wavePath, wavesReady } from '../waveforms.ts';
 import { m, t, tr } from '../i18n/index.ts';
-import { choiceName, choiceOf, outgoingOf, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
+import { choiceName, choiceOf, cutNear, outgoingOf, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
 import { laneHeight, TrackHeader } from './timeline/Tracks.tsx';
 import { VolumeBlocks } from './timeline/VolumeBlocks.tsx';
 import { addTrackOps, clipsOn, laneOrder } from './timeline/tracks.ts';
@@ -544,7 +544,10 @@ export function Timeline() {
             // a Library entry that acts on layers, dropped on a clip: it goes on that clip's layer (plan F1.4)
             const shelf = shelfDragged.peek(), clip = (e.target as HTMLElement).closest?.('[data-layer]') as HTMLElement | null;
             if (!shelf || !actsOnLayers(shelf) || !clip || !e.dataTransfer?.types.includes(SHELF_MIME)) return;
-            takeDrag(e, t('shelf.dropOnClip', { name: layerName(clip.dataset.layer!, c.layers[clip.dataset.layer!]) }));
+            // a transition goes on the cut it is dropped nearest (plan G3)
+            const cut = shelf.action.kind === 'transition' ? cutNear(S.doc.peek(), compId, clip.dataset.layer!, timeAt(e.clientX)) : null;
+            const into = cut ?? clip.dataset.layer!;
+            takeDrag(e, cut ? t('shelf.dropOnCut', { name: layerName(into, c.layers[into]) }) : t('shelf.dropOnClip', { name: layerName(into, c.layers[into]) }));
           }}
           onDrop={(e) => {
             const media = shelfDragged.peek();
@@ -556,7 +559,8 @@ export function Timeline() {
             const shelf = shelfDragged.peek(), clip = (e.target as HTMLElement).closest?.('[data-layer]') as HTMLElement | null;
             if (!shelf || !actsOnLayers(shelf) || !clip || !e.dataTransfer?.types.includes(SHELF_MIME)) return;
             e.preventDefault(); e.stopPropagation(); dropHint.value = null;
-            void dropShelf(shelf, [0, 0], clip.dataset.layer!);
+            const cut = shelf.action.kind === 'transition' ? cutNear(S.doc.peek(), compId, clip.dataset.layer!, timeAt(e.clientX)) : null;
+            void dropShelf(shelf, [0, 0], cut ?? clip.dataset.layer!);
           }}>
           {rows.map((r) => {
             if (r.kind === 'track') {
@@ -740,8 +744,13 @@ function TransitionBand({ compId, id, layer, k }: { compId: string; id: string; 
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
   };
+  // a click: the clip chosen and the transition's settings shown in the inspector; a double click: the Library's
+  // transitions, played on this cut, to change it (plan G3)
+  const settings = () => { select([id]); S.focusProp.value = `${id}.effects.${tr0.id}.duration`; };
   return (
-    <span class="tr-band" style={{ width: d0 * k }} title={t('timeline.transitionBand', { name, seconds: d0.toFixed(2) })}>
+    <span class="tr-band" style={{ width: d0 * k }} role="button" tabIndex={-1} title={t('timeline.transitionBand', { name, seconds: d0.toFixed(2) })}
+      onPointerDown={(e) => { if (e.button === 0) e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); settings(); }}
+      onDblClick={(e) => { e.stopPropagation(); select([id]); showLibrary('transitions'); }}>
       <span class="tr-edge" onPointerDown={drag} />
     </span>
   );

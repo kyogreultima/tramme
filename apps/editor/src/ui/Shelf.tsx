@@ -11,7 +11,7 @@ import { m, num, t, tr } from '../i18n/index.ts';
 import type { SoundEntry } from '@tramme/core';
 import { exportQueue } from '../export-queue.ts';
 import { shapeOf, SHELF_CATEGORIES, shelfEntries, shelfMarks, shelfShown, soundEntries, toggleFavourite, type ShelfCategory, type ShelfEntry } from '../shelf.ts';
-import { drawThumb, lookSubject, thumbId, soundThumb, ThumbQueue, type LookSubject, type Thumb } from '../shelf-thumbs.ts';
+import { cutSubject, drawThumb, lookSubject, thumbId, soundThumb, ThumbQueue, type LookSubject, type Thumb } from '../shelf-thumbs.ts';
 import { samplesOf, soundLibrary } from '../sound.ts';
 import { hear, stopHearing } from './hear.ts';
 import { prefs, setPrefs } from '../settings.ts';
@@ -29,6 +29,7 @@ import { Icon, kindIcon } from './icons.tsx';
 import { SHELF_MIME, shelfAsking, shelfDragged, takeShelf, tryShelf, untryShelf } from './shelf-take.ts';
 import { MediaBar, MediaTiles } from './MediaShelf.tsx';
 import { TRANSITION_PACKS, wantedPacks, wantPacks } from '../packs.ts';
+import { choiceOf, sameChoice, transitionOf } from '../transitions.ts';
 
 export type ShelfTab = ShelfCategory | 'favourites' | 'recent';
 type Tab = ShelfTab;
@@ -66,9 +67,18 @@ const lookOn = computed(() => {
   return (lastOn = on && lastOn?.key === on.key ? lastOn : on);
 });
 
+/** the chosen clip's cut the transitions are shown on, played around it (plan G3) */
+let lastCut: LookSubject | null = null;
+const cutOn = computed(() => {
+  const on = cutSubject(S.doc.value, S.compId.value, S.selection.value);
+  return (lastCut = on && lastCut?.key === on.key ? lastCut : on);
+});
+/** the person's own pictures an entry is shown on, if any */
+const subjectOf = (e: ShelfEntry, peek = false) => (e.category === 'colours' ? (peek ? lookOn.peek() : lookOn.value) : e.category === 'transitions' ? (peek ? cutOn.peek() : cutOn.value) : null);
+
 /** asks for an entry's thumbnail while its tile is on screen */
 function want(e: ShelfEntry) {
-  const base = new URL(S.docUrl.peek(), location.href).href, on = lookOn.peek();
+  const base = new URL(S.docUrl.peek(), location.href).href, on = subjectOf(e, true);
   thumbs().want(thumbId(e, on), soundById.get(e.id) ?? (() => drawThumb(e, S.registry.peek(), base, on)));
 }
 
@@ -155,17 +165,32 @@ export function ShelfPanel() {
       <div class="shelf-grid" role="list" ref={grid} onKeyDown={keys}>
         {tab.value === 'media' && <MediaTiles query={query.value} setQuery={(q) => { query.value = q; }} tile={(e, similar) => <Tile key={e.id} e={e} favourite={false} onTake={() => void takeShelf(e)} onSimilar={similar} />} />}
         {tab.value !== 'media' && !shown.length && <div class="empty">{tab.value === 'mine' && !query.value ? t('shelf.mineEmpty') : t('common.noMatch')}</div>}
-        {tab.value === 'media' ? null : (tab.value === 'mine' || tab.value === 'colours' || tab.value === 'backgrounds' || tab.value === 'sounds' || tab.value === 'titles' || tab.value === 'animations') && !query.value
+        {tab.value === 'media' ? null : (tab.value === 'mine' || tab.value === 'colours' || tab.value === 'backgrounds' || tab.value === 'sounds' || tab.value === 'titles' || tab.value === 'animations' || tab.value === 'transitions') && !query.value
           // my presets by folder, the ones in none last; the colour looks by family, in the order they come
           ? byFolder(shown, tab.value === 'mine').map(([folder, list]) => [
             // a tab's entries in no folder (the titles of the cards) come last, under no heading
-            (tab.value === 'mine' || folder || tab.value === 'colours') && <div key={`folder:${folder}`} class="shelf-folder" role="presentation">{tab.value === 'mine' ? folder || t('myPresets.noFolder') : tr(folder) || t('shelf.otherLooks')}</div>,
+            (tab.value === 'mine' || folder || tab.value === 'colours') && (tab.value === 'transitions'
+              // a family of transitions, and one of it at random on the chosen cut (plan G3)
+              ? <div key={`folder:${folder}`} class="shelf-folder shelf-family"><span>{familyName(folder)}</span>
+                <button class="icon-btn xs" title={t('shelf.randomInFamily', { family: familyName(folder) })} aria-label={t('shelf.randomInFamily', { family: familyName(folder) })} onClick={() => { const e = randomIn(list); if (e) void takeShelf(e); }}><Icon name="shuffle" /></button></div>
+              : <div key={`folder:${folder}`} class="shelf-folder" role="presentation">{tab.value === 'mine' ? folder || t('myPresets.noFolder') : tr(folder) || t('shelf.otherLooks')}</div>),
             ...list.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} />),
           ])
           : shown.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} />)}
       </div>
     </div>
   );
+}
+
+/** a family of transitions as the tab names it: its category without the « Transitions · » all of them share */
+const familyName = (folder: string) => tr(folder).split(' · ').pop()!;
+
+/** a transition of the family at random, never the one the chosen clip already carries */
+function randomIn(list: ShelfEntry[]): ShelfEntry | undefined {
+  const l = comp.peek().layers[S.selection.peek()[0]], had = l ? transitionOf(l) : undefined;
+  const now = had ? choiceOf(had) : null;
+  const pool = list.filter((e) => e.action.kind === 'transition' && !(now && sameChoice(e.action.transition, now)));
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 /** entries grouped by their folder, the ones in none last; the folders in alphabetical order, or in the order they come */
@@ -179,7 +204,7 @@ function Tile({ e, favourite, onTake, onSimilar }: { e: ShelfEntry; favourite: b
   const ref = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const id = e.category === 'colours' ? thumbId(e, lookOn.value) : e.id, pic = e.thumb ? { urls: [e.thumb], blank: false } : pictures.value.get(id);
+  const id = thumbId(e, subjectOf(e)), pic = e.thumb ? { urls: [e.thumb], blank: false } : pictures.value.get(id);
   // made while on screen, let go when scrolled away
   useEffect(() => {
     const el = ref.current;

@@ -4,11 +4,12 @@
 // still ones keep one. A sound shows its waveform. 320 × 180, WebP, made on demand, one at a time when
 // nothing plays, and kept in the browser's cache under the app's version (a new version draws them again).
 
-import { applyOps, motionSettings, type MotionKind, type MotionRole, type Registry, type TrammeDoc } from '@tramme/core';
+import { applyOps, isTransition, motionSettings, staticValue, type Layer, type MotionKind, type MotionRole, type Registry, type TrammeDoc } from '@tramme/core';
 import { STAGGER } from './motion-tool.ts';
 import { Renderer } from '@tramme/render';
 import { canvas as soundCanvas, caption, drawWave, INK } from './sound-pictures.ts';
 import { sampleInput, shelfOps, type ShelfEntry } from './shelf.ts';
+import { outgoingOf } from './transitions.ts';
 
 export const THUMB_W = 320, THUMB_H = 180;
 /** a layer alone is drawn in a film of this size, then framed on what it draws */
@@ -61,8 +62,12 @@ export function sampleFilm(kind: 'empty' | 'subject' | 'cut' | 'picture', width 
   return { doc, selection: [] };
 }
 
-/** the person's own picture a colour look is shown on (plan F9.2): the chosen video or image layer of the film, at the playhead */
-export interface LookSubject { key: string; doc: TrammeDoc; layer: string; time: number }
+/**
+ * The person's own pictures an entry is shown on: a colour look on the chosen video or image layer, at the
+ * playhead (plan F9.2, `kind` look); a transition on the two shots of the chosen clip's cut, around it (plan G3,
+ * `kind` cut, `time` the cut)
+ */
+export interface LookSubject { key: string; doc: TrammeDoc; layer: string; time: number; kind?: 'look' | 'cut' }
 
 /**
  * The chosen video or image layer as a film of its own: the layer alone, as it is (its timing, its own
@@ -83,8 +88,34 @@ export function lookSubject(doc: TrammeDoc, compId: string, selection: readonly 
   return { key: `${id}:${asset}:${print}:${t}`, doc: film, layer: id, time: t };
 }
 
-/** the id a thumbnail is kept under: a colour look's is its own on the person's picture */
-export const thumbId = (e: ShelfEntry, on: LookSubject | null) => (on && e.category === 'colours' && e.action.kind === 'stack' ? `${e.id}@${on.key}` : e.id);
+/**
+ * The chosen clip's cut as a film of its own (plan G3): the outgoing shot and the chosen one, at the root of the
+ * composition, as they are (their timing, their own corrections) but without the transition the cut may carry,
+ * in a frame of the composition's size, with the files they read; null when the chosen clip has no cut before it
+ * (or sits in a group). Its key changes with either shot and their files; `time` is the cut.
+ */
+export function cutSubject(doc: TrammeDoc, compId: string, selection: readonly string[], fps?: number): LookSubject | null {
+  const c = doc.compositions[compId], id = selection.length === 1 ? selection[0] : undefined;
+  const from = id && c?.order.includes(id) ? outgoingOf(doc, compId, id) : null;
+  if (!c || !id || !from || !c.order.includes(from)) return null;
+  // a shot and everything it holds (a group's children)
+  const layers: Record<string, Layer> = {};
+  const take = (x: string) => { const l = c.layers[x]; if (!l || layers[x]) return; layers[x] = structuredClone(l); for (const k of l.children ?? []) take(k); };
+  take(from); take(id);
+  const had = (layers[id].effects ?? []).find((e) => isTransition(e)), d = Number(staticValue(had?.props?.duration)) || 0;
+  layers[id].effects = (layers[id].effects ?? []).filter((e) => e !== had);
+  const tin = c.layers[id].in ?? 0, oout = c.layers[from].out ?? c.duration;
+  const time = Math.round((had ? tin + d / 2 : (tin + Math.max(tin, oout)) / 2) * (fps ?? c.fps)) / (fps ?? c.fps);
+  const text = JSON.stringify(layers), used = Object.fromEntries(Object.entries(doc.assets).filter(([k]) => text.includes(JSON.stringify(k))));
+  const film: TrammeDoc = {
+    schema: 'tramme/1', meta: { title: 'Thumbnail' }, tokens: doc.tokens ?? {}, assets: used, root: 'main',
+    compositions: { main: { name: 'Thumbnail', width: c.width, height: c.height, fps: c.fps, duration: Math.max(c.duration, time + 1), background: c.background ?? BACKGROUND, layers, order: [from, id] } },
+  } as TrammeDoc;
+  return { key: `cut:${id}:${hashText(JSON.stringify([layers, used, time]))}`, doc: film, layer: id, time, kind: 'cut' };
+}
+
+/** the id a thumbnail is kept under: a colour look's is its own on the person's picture, a transition's its own on the cut */
+export const thumbId = (e: ShelfEntry, on: LookSubject | null) => (on && ((on.kind !== 'cut' && e.category === 'colours' && e.action.kind === 'stack') || (on.kind === 'cut' && e.category === 'transitions' && e.action.kind === 'transition')) ? `${e.id}@${on.key}` : e.id);
 
 /** the film a thumbnail is drawn from and the instants it is drawn at; null: the entry shows no picture (a sound) or does nothing here */
 export async function thumbFilm(e: ShelfEntry, reg: Registry, on: LookSubject | null = null): Promise<{ doc: TrammeDoc; times: number[] } | null> {
@@ -93,7 +124,9 @@ export async function thumbFilm(e: ShelfEntry, reg: Registry, on: LookSubject | 
   // a colour look on the person's own picture, at the playhead
   if (on && thumbId(e, on) !== e.id) {
     const r = await shelfOps(e, { doc: on.doc, compId: on.doc.root, selection: [on.layer], time: on.time, reg });
-    return 'needs' in r ? null : { doc: applyOps(on.doc, r.ops).doc, times: [on.time] };
+    // a cut whose shots have no handle left for it is shown on the sample shots
+    if (!('needs' in r)) return { doc: applyOps(on.doc, r.ops).doc, times: on.kind === 'cut' ? AROUND.map((x) => on.time + x - CUT) : [on.time] };
+    if (on.kind !== 'cut') return null;
   }
   const cut = e.category === 'transitions';
   const kind = a.kind === 'stack' || a.kind === 'motion' || a.kind === 'style' ? 'subject' : cut ? 'cut' : a.kind === 'tool' && a.tool === 'camera-move' ? 'picture' : 'empty';

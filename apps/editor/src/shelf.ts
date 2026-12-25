@@ -157,12 +157,13 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   }
   // the style kits, through the kit tool
   if (tools.has('kit')) for (const { kit } of reg.listKits()) out.push({ id: `kit:${kit.name}`, category: 'models', title: kit.title ?? kit.name, detail: kit.description, words: words(kit.title ?? kit.name, kit.description, kit.name, m('shelf.kit')), action: { kind: 'tool', tool: 'kit', input: { kit: kit.name }, required: [] } });
-  for (const kind of TRANSITION_KINDS) out.push({ id: `transition:${kind}`, category: 'transitions', title: TRANSITION_NAMES[kind], words: words(TRANSITION_NAMES[kind], kind), action: { kind: 'transition', transition: kind } });
+  // by family (plan G3): the engine's own first, then each plugin's by its category
+  for (const kind of TRANSITION_KINDS) out.push({ id: `transition:${kind}`, category: 'transitions', group: m('shelf.groupEssentialTransitions'), title: TRANSITION_NAMES[kind], words: words(TRANSITION_NAMES[kind], kind), action: { kind: 'transition', transition: kind } });
   // the transitions plugins bring (plan G1), beside the built-in ones
   for (const c of transitionChoices(reg)) {
     if (typeof c === 'string' || !reg.hasEffect(c.effect)) continue;
     const fx = reg.effect(c.effect);
-    out.push({ id: `transition:${c.effect}`, category: 'transitions', title: fx.title, detail: fx.description, words: words(fx.title, fx.category, fx.type, fx.description, 'transition'), action: { kind: 'transition', transition: c } });
+    out.push({ id: `transition:${c.effect}`, category: 'transitions', group: fx.category, title: fx.title, detail: fx.description, words: words(fx.title, fx.category, fx.type, fx.description, 'transition'), action: { kind: 'transition', transition: c } });
   }
   // the title cards (plan F5): each asks its words, its thumbnail shows its sample
   if (tools.has('title-card')) for (const card of CARDS) out.push({ id: `card:${card.id}`, category: 'titles', group: m('shelf.groupCards'), title: CARD_NAMES[card.id], detail: card.kind, words: words(CARD_NAMES[card.id], card.kind, card.id, card.title), action: { kind: 'tool', tool: 'title-card', input: { card: card.id }, required: CARD_FIELDS[card.kind], sample: CARD_SAMPLES[card.kind] } });

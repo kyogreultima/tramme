@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyOps, splitLayerOps, validate, type TrammeDoc } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
-import { choiceName, choiceOf, outgoingOf, TRANSITION_KINDS, transitionChoices, transitionPlan } from '../src/transitions.ts';
+import { choiceName, choiceOf, cutNear, outgoingOf, TRANSITION_KINDS, transitionChoices, transitionPlan } from '../src/transitions.ts';
 import { duplicateOps } from '../src/model.ts';
 
 /** two shots of one take cut at 4 s: the first plays the file from 0, the second from 10 s */
@@ -130,5 +130,29 @@ describe('a transition of a plugin', () => {
     const { ops, copies } = duplicateOps(doc, 'main', ['one', 'two'], reg, (n) => `${n} copy`);
     const after = applyOps(doc, ops).doc;
     expect(after.compositions.main.layers[copies[1]].effects![0].props!.from).toBe(copies[0]);
+  });
+});
+
+describe('the cut a transition is dropped nearest (plan G3)', () => {
+  /** three shots cut at 4 s and 8 s */
+  const three = (): TrammeDoc => {
+    const d = cut();
+    d.compositions.main.duration = 12;
+    d.compositions.main.layers.three = { type: 'video', in: 8, out: 12, props: { video: 'take', start: 20 } };
+    d.compositions.main.order.push('three');
+    return d;
+  };
+  it('is the cut into the clip near its start, the cut out of it near its end', () => {
+    expect(cutNear(three(), 'main', 'two', 4.6)).toBe('two');
+    expect(cutNear(three(), 'main', 'two', 7.2)).toBe('three');
+    // the first clip has only the cut out of it, the last only the cut into it
+    expect(cutNear(three(), 'main', 'one', 0.5)).toBe('two');
+    expect(cutNear(three(), 'main', 'three', 11)).toBe('three');
+  });
+  it('is none for a clip alone', () => {
+    const d = cut();
+    d.compositions.main.order = ['one'];
+    delete (d.compositions.main.layers as Record<string, unknown>).two;
+    expect(cutNear(d, 'main', 'one', 3)).toBeNull();
   });
 });

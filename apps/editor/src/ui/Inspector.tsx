@@ -709,8 +709,11 @@ function PaintField({ value, ctx, onCommit, onDraft }: { value: Paint; ctx: Ctx;
 }
 
 // ── sections ─────────────────────────────────────────────────
-function Section({ title, children, right, id }: { title: string; children: preact.ComponentChildren; right?: preact.ComponentChildren; id: string }) {
+function Section({ title, children, right, id, holds }: { title: string; children: preact.ComponentChildren; right?: preact.ComponentChildren; id: string; holds?: string }) {
   const [open, setOpen] = useState(() => { try { return localStorage.getItem('tramme.sec.' + id) !== '0'; } catch { return true; } });
+  // folded, it opens when a row it holds is asked for (the transition band's settings: plan G3)
+  const asked = !!holds && !!S.focusProp.value?.startsWith(`${holds}.`);
+  useEffect(() => { if (asked && !open) setOpen(true); }, [asked]);
   const toggle = () => { setOpen(!open); try { localStorage.setItem('tramme.sec.' + id, open ? '0' : '1'); } catch { /* private */ } };
   return (
     <div class="section">
@@ -980,7 +983,7 @@ function EffectsSection({ ctx, base, address, effects, stage, title }: { ctx: Ct
     openMenu(e, byCategory.size > 1 ? [...byCategory].flatMap(([section, items]): MenuItem[] => [{ section }, ...items]) : [...byCategory.values()].flat());
   };
   return (
-    <Section id={`fx.${stage}`} title={title} right={<button class="icon-btn sm" title={t('inspector.addAnEffect')} onClick={add}><Icon name="plus" /></button>}>
+    <Section id={`fx.${stage}`} holds={address} title={title} right={<button class="icon-btn sm" title={t('inspector.addAnEffect')} onClick={add}><Icon name="plus" /></button>}>
       {effects.length === 0 && <div class="faint" style={{ padding: '2px 0 4px' }}>{t('inspector.noEffects')}</div>}
       {effects.map((fx, i) => {
         const def = reg.hasEffect(fx.type) ? reg.effect(fx.type) : null;
