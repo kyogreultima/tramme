@@ -42,6 +42,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Online render: the export panel's format, quality, size, frame rate, range and transparent background now go with the film, what it does not take is named, and the panel suggests it for a film that is long for this device.
 - Tests: the basics of drawing (opacity, blend modes, masks, camera, groups, cuts, adjustments, gradients, anchors) are checked against pixel values worked out by hand.
 - Tests: every simulation, the packs' included, is checked to keep nothing from one frame to the next, and every element of the catalogue to draw the same frame after others.
+- Tests: the editor is now played for real in Chrome (adding, moving, turning, scaling, grouping, undoing, cutting, trimming, transitions, keyframes, text, importing, dropping, exporting and reopening, with the mouse, the keyboard and a finger).
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
