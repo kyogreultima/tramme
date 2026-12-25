@@ -931,6 +931,15 @@ async function fetchedCredits(ctx: ToolContext): Promise<string[]> {
   if (emoji.length) lines.push(`- Emoji (${[...new Set(emoji)].join(', ')}): Fluent Emoji Flat, Microsoft, MIT <https://github.com/microsoft/fluentui-emoji>`);
   const icons = new Set(Object.values(ctx.doc.compositions).flatMap((c) => Object.values(c.layers).flatMap((l) => (l.type === 'group' && l.name?.startsWith('icon:') ? [l.name.slice(5)] : []))));
   if (icons.size) lines.push(`- Icons (${[...icons].join(', ')}): Lucide, ISC <https://lucide.dev>`);
+  // the effects made by others that a pack brought (the transitions of gl-transitions: plan G2.2), by author and licence
+  const credited = new Map<string, Set<string>>();
+  for (const c of Object.values(ctx.doc.compositions)) for (const l of [...Object.values(c.layers), { effects: c.effects ?? [] }]) for (const e of l.effects ?? []) {
+    const fx = ctx.registry.hasEffect(e.type) ? ctx.registry.effect(e.type) : null;
+    if (!fx?.credit) continue;
+    const key = `${fx.credit.source ? `${fx.credit.source}, ` : ''}${fx.credit.author}, ${fx.credit.licence}`;
+    credited.set(key, (credited.get(key) ?? new Set()).add(fx.title));
+  }
+  for (const [who, titles] of credited) lines.push(`- ${[...titles].join(', ')}: ${who}`);
   for (const [id, a] of Object.entries(ctx.doc.assets)) {
     if (!['image', 'video', 'model'].includes(a.type) || !a.src || a.src.startsWith('assets/emoji/')) continue;
     for (const suffix of RECORDS) {

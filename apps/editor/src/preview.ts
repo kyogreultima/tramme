@@ -32,7 +32,7 @@ import { MASTER_METER_ID, previewMeters } from './audio-meters.ts';
 import { audioEffectsKey } from './audio-key.ts';
 import { prefs } from './settings.ts';
 import { clockTime, scrubWindow, step, Runs, type Clock } from './playclock.ts';
-import { packAsInstalled, packBySrc, packContext, shippedPacks } from './packs.ts';
+import { packAsInstalled, packBySrc, packContext, reachedPacks, setPackLoader, shippedPacks } from './packs.ts';
 import { syncPluginTours } from './tours/index.ts';
 import { Preparer } from './prepare-run.ts';
 
@@ -180,6 +180,8 @@ class Preview {
     let seenScene = sceneRevision.peek();
     effect(() => { const r = sceneRevision.value; if (r === seenScene) return; seenScene = r; this.prep.reset(); this.invalidate(); });
     effect(() => { const p = prefs.value; if (this.master) this.master.gain.value = p.previewMuted ? 0 : p.previewVolume; });
+    // a lazy pack asked for (plan G2.2): the registry is built again with it, and whoever asked waits for that
+    setPackLoader(() => this.installedChanged());
     let seenInstalled = installed.peek(), seenStopped = 0;
     // the installed plugins changed, or one was stopped for the session: the registry is built again
     effect(() => {
@@ -208,8 +210,9 @@ class Preview {
     const r = this.renderer;
     if (!r) return;
     const doc = this.applied ?? S.doc.peek();
-    // the packs that ship with the editor, for the project's own copies' data and for the assistant's reach
-    const packs = await shippedPacks();
+    // the packs that ship with the editor, for the project's own copies' data and for the assistant's reach;
+    // a lazy pack (the transitions) only once asked for, or held by the project (plan G2.2)
+    const shipped = await shippedPacks(), packs = reachedPacks(shipped, doc);
     // the plugins installed on this device, in the project's sandbox (its own plugins win a shared name: attached first)
     const mine = installedFor(doc);
     if (!(doc.plugins ?? []).length && !mine.length && !packs.length) return;
@@ -224,7 +227,7 @@ class Preview {
         const p = installed.peek().find((x) => copyId(x) === id && copiesIn(doc)[x.manifest.id] !== undefined);
         if (p) return permitted(ctx, p);
         // a copy of one of the editor's packs reads the pack's own data
-        const pack = packBySrc(packs, doc.assets[id]?.src);
+        const pack = packBySrc(shipped, doc.assets[id]?.src);
         return pack ? packContext(pack, ctx) : ctx;
       }, (id, url) => pluginToolHost(base, id, url));
     } catch (e) {

@@ -17,7 +17,7 @@ import { join } from 'node:path';
 
 interface Param { type: string; default?: unknown; min?: number; max?: number; color?: boolean; description?: string }
 interface Entry { name: string; glsl: string; author: string; license: string; description?: string; params?: Record<string, Param>; textures?: string[] }
-interface Words { families: { id: string; en: string; fr: string; names: string[] }[]; titles: Record<string, [string, string]>; params: Record<string, [string, string]> }
+interface Words { families: { id: string; en: string; fr: string; names: string[] }[]; titles: Record<string, [string, string]>; params: Record<string, [string, string]>; otherTitles: Record<string, [string, string]> }
 
 const [from = ''] = process.argv.slice(2);
 if (!from) { console.error('usage: node scripts/packs/transitions.ts <gl-transitions-package-dir>'); process.exit(1); }
@@ -42,8 +42,10 @@ const col = (v: unknown) => {
 };
 /** a setting's name as a label, when the words have none */
 const human = (n: string) => { const w = n.replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/_/g, ' ').toLowerCase().replace(/color/g, 'colour'); return w[0].toUpperCase() + w.slice(1); };
-/** a transition's name as a title, when the words have none: the collection's name, its words apart */
-const titleOf = (n: string) => words.titles[n]?.[0] ?? human(n);
+/** a transition's title: the chosen ones' as written, every other one's the collection's name with its words apart */
+const titleOf = (n: string) => words.titles[n]?.[0] ?? words.otherTitles[human(n)]?.[0] ?? human(n);
+/** its French */
+const frenchTitleOf = (n: string) => words.titles[n]?.[1] ?? words.otherTitles[human(n)]?.[1];
 
 /** one transition as an effect type: its code untouched but for its settings' declarations */
 export function adapt(t: Entry, category: string): Record<string, unknown> {
@@ -119,11 +121,11 @@ if (missing.length) throw new Error(`not in gl-transitions ${VERSION}: ${missing
 
 // the families chosen: one pack
 const picked = words.families.flatMap((f) => f.names.map((n) => adapt(byName.get(n)!, `Transitions · ${f.en}`)));
-const pickedFr = { ...frenchOf(picked, (n) => words.titles[n]?.[1]), ...Object.fromEntries(words.families.map((f) => [`Transitions · ${f.en}`, `Transitions · ${f.fr}`])) };
+const pickedFr = { ...frenchOf(picked, frenchTitleOf), ...Object.fromEntries(words.families.map((f) => [`Transitions · ${f.en}`, `Transitions · ${f.fr}`])) };
 const head = `// Transitions: ${picked.length} chosen from the open collection gl-transitions, by family, each one a\n// transition the editor puts on a cut (plan G1, G2). Each keeps its author and licence (credit); 499 of the\n// collection are MIT, 2 BSD.`;
 writeFileSync(new URL('plugins/transitions.js', root), packModule({ id: 'tramme/transitions', name: 'transitions', version: '1.0.0', description: `${picked.length} transitions chosen by family from gl-transitions (MIT), loaded when first asked for`, api: 1 }, picked, pickedFr, head));
 
-// every other one: the rest, its titles the collection's own names, cut in two files under the limit
+// every other one: the rest, its titles the collection's own names (in French too), cut in two files under the limit
 const rest = all.filter((t) => !chosen.has(t.name) && !LEFT_OUT[t.name]).map((t) => adapt(t, 'Transitions · All'));
 const parts: Record<string, unknown>[][] = [[]];
 let size = 0;
@@ -135,9 +137,9 @@ for (const e of rest) {
 }
 parts.forEach((list, i) => {
   const file = `plugins/transitions-all-${i + 1}.js`;
-  const fr = { ...frenchOf(list, () => undefined), 'Transitions · All': 'Transitions · Toutes' };
-  const text = packModule({ id: `tramme/transitions-all-${i + 1}`, name: `transitions-all-${i + 1}`, version: '1.0.0', description: `All the other transitions of gl-transitions, part ${i + 1} of ${parts.length}: their own names, loaded when first asked for`, api: 1 }, list, fr,
-    `// All transitions, part ${i + 1} of ${parts.length}: the rest of the open collection gl-transitions, under the\n// collection's own names (plan G2). Each keeps its author and licence (credit).`);
+  const fr = { ...frenchOf(list, frenchTitleOf), 'Transitions · All': 'Transitions · Toutes' };
+  const text = packModule({ id: `tramme/transitions-all-${i + 1}`, name: `transitions-all-${i + 1}`, version: '1.0.0', description: `All the other transitions of gl-transitions, part ${i + 1} of ${parts.length}, loaded when first asked for`, api: 1 }, list, fr,
+    `// All transitions, part ${i + 1} of ${parts.length}: the rest of the open collection gl-transitions, under the\n// collection's own names, in English and French (plan G2). Each keeps its author and licence (credit).`);
   if (text.length > PACK_LIMIT) throw new Error(`${file} is ${text.length} bytes, over a pack's limit`);
   writeFileSync(new URL(file, root), text);
 });

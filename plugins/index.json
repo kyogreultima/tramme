@@ -753,5 +753,2528 @@
       "Fill a screen with pieces": "Remplir un écran de pièces",
       "rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons and tables stacked from the top of the screen device-screen made, each sized from that screen and entering in turn": "des lignes, cartes d'offre, un panier, anneaux, barres, pastilles, notifications, interrupteurs, boutons et tableaux empilés depuis le haut de l'écran fait par device-screen, chacun dimensionné d'après cet écran et entrant à son tour"
     }
+  },
+  {
+    "file": "transitions.js",
+    "name": "Transitions",
+    "description": "144 transitions chosen by family from the open collection gl-transitions (MIT), each with its author and licence, read when first asked for",
+    "lazy": true,
+    "version": "1.0.0",
+    "commands": [],
+    "entries": [
+      {
+        "name": "glt.Fade",
+        "kind": "effect",
+        "line": "A linear crossfade between the two images"
+      },
+      {
+        "name": "glt.FadeColor",
+        "kind": "effect",
+        "line": "A fade through a solid color, black by default"
+      },
+      {
+        "name": "glt.FadeGrayscale",
+        "kind": "effect",
+        "line": "A crossfade through grayscale"
+      },
+      {
+        "name": "glt.HsvFade",
+        "kind": "effect",
+        "line": "A crossfade through the HSV color space that cycles through hues"
+      },
+      {
+        "name": "glt.ColorPhase",
+        "kind": "effect",
+        "line": "A crossfade in which each color channel changes at a different time"
+      },
+      {
+        "name": "glt.DuotoneFade",
+        "kind": "effect",
+        "line": "The outgoing image is printed in two inks, shadows first, as a bold high-contrast duotone"
+      },
+      {
+        "name": "glt.CrossProcess",
+        "kind": "effect",
+        "line": "The picture takes on a cross-processed look with punchy reds and yellows and lifted blue shadows while its th…"
+      },
+      {
+        "name": "glt.PhotoDevelop",
+        "kind": "effect",
+        "line": "The outgoing image washes out to a blank cream card, then the incoming image develops on it like an instant p…"
+      },
+      {
+        "name": "glt.Overexposure",
+        "kind": "effect",
+        "line": "A crossfade through a washed-out, overexposed white"
+      },
+      {
+        "name": "glt.Dreamy",
+        "kind": "effect",
+        "line": "A crossfade with a gentle wavy distortion"
+      },
+      {
+        "name": "glt.DreamyZoom",
+        "kind": "effect",
+        "line": "Zooms and rotates into a bright flash, then out to the incoming image"
+      },
+      {
+        "name": "glt.DirectionalWipe",
+        "kind": "effect",
+        "line": "A straight wipe in any direction, diagonal and soft-edged by default"
+      },
+      {
+        "name": "glt.ClockWipe",
+        "kind": "effect",
+        "line": "A wipe that sweeps around the center from a starting angle"
+      },
+      {
+        "name": "glt.RadialWipe",
+        "kind": "effect",
+        "line": "A radial wipe that sweeps around the center like a clock hand"
+      },
+      {
+        "name": "glt.CurvedWipe",
+        "kind": "effect",
+        "line": "The outgoing image is pulled away by its middle"
+      },
+      {
+        "name": "glt.WedgeWipe",
+        "kind": "effect",
+        "line": "Two hands sweep away from each other around the center, opening a widening wedge that reveals the incoming im…"
+      },
+      {
+        "name": "glt.BandWipe",
+        "kind": "effect",
+        "line": "Alternating bands wipe in from opposite sides together and interleave like fingers, while both images stay st…"
+      },
+      {
+        "name": "glt.BrushWipe",
+        "kind": "effect",
+        "line": "A few broad brush strokes sweep across the frame in turn, back and forth, painting in the incoming image with…"
+      },
+      {
+        "name": "glt.InsetWipe",
+        "kind": "effect",
+        "line": "A rectangle anchored in a corner, on an edge or in the center grows until the incoming image fills the frame,…"
+      },
+      {
+        "name": "glt.StarWipe",
+        "kind": "effect",
+        "line": "A growing star reveals the incoming image"
+      },
+      {
+        "name": "glt.HeartWipe",
+        "kind": "effect",
+        "line": "A heart grows from the center with a little heartbeat to reveal the incoming image"
+      },
+      {
+        "name": "glt.ApertureWipe",
+        "kind": "effect",
+        "line": "A camera aperture opens its turning blades to reveal the incoming image"
+      },
+      {
+        "name": "glt.ArrowWipe",
+        "kind": "effect",
+        "line": "A notched arrowhead window onto the incoming image flies in from the edge behind it (or appears at the center…"
+      },
+      {
+        "name": "glt.DiamondWipe",
+        "kind": "effect",
+        "line": "A soft-edged diamond grows from the center to reveal the incoming image"
+      },
+      {
+        "name": "glt.WindowBlinds",
+        "kind": "effect",
+        "line": "A crossfade through horizontal window blinds"
+      },
+      {
+        "name": "glt.VerticalOpen",
+        "kind": "effect",
+        "line": "The incoming image opens from a line in the middle toward the left and right edges"
+      },
+      {
+        "name": "glt.VerticalClose",
+        "kind": "effect",
+        "line": "The incoming image closes in from the left and right edges toward the middle"
+      },
+      {
+        "name": "glt.HorizontalOpen",
+        "kind": "effect",
+        "line": "The incoming image opens from a line in the middle toward the top and bottom edges"
+      },
+      {
+        "name": "glt.HorizontalClose",
+        "kind": "effect",
+        "line": "The incoming image closes in from the top and bottom edges toward the middle"
+      },
+      {
+        "name": "glt.SpiralWipe",
+        "kind": "effect",
+        "line": "A spiral arm winds out from the center and widens to reveal the incoming image"
+      },
+      {
+        "name": "glt.Directional",
+        "kind": "effect",
+        "line": "The incoming image pushes the outgoing one out in a given direction"
+      },
+      {
+        "name": "glt.DirectionalEased",
+        "kind": "effect",
+        "line": "Like Directional, with an eased movement"
+      },
+      {
+        "name": "glt.SplitSlideInHorizontal",
+        "kind": "effect",
+        "line": "The incoming image slides in as two halves moving horizontally in opposite directions"
+      },
+      {
+        "name": "glt.SplitSlideInVertical",
+        "kind": "effect",
+        "line": "The incoming image slides in as two halves moving vertically in opposite directions"
+      },
+      {
+        "name": "glt.SplitSlideInOutHorizontal",
+        "kind": "effect",
+        "line": "The halves of both images slide horizontally in opposite directions, out and in at once"
+      },
+      {
+        "name": "glt.SplitSlideInOutVertical",
+        "kind": "effect",
+        "line": "The halves of both images slide vertically in opposite directions, out and in at once"
+      },
+      {
+        "name": "glt.StretchSlide",
+        "kind": "effect",
+        "line": "The outgoing image stretches out long as it shoots away to one side, pulling in the incoming one squashed beh…"
+      },
+      {
+        "name": "glt.EchoSlide",
+        "kind": "effect",
+        "line": "The outgoing image slides away leaving a trail of discrete fading copies of itself, a stroboscopic echo, and…"
+      },
+      {
+        "name": "glt.LensPush",
+        "kind": "effect",
+        "line": "The incoming image pushes the outgoing one out of frame as if seen through a wide-angle lens"
+      },
+      {
+        "name": "glt.ParallaxPush",
+        "kind": "effect",
+        "line": "The camera tracks sideways past a dark, out-of-focus pillar standing close to the lens"
+      },
+      {
+        "name": "glt.WhipPan",
+        "kind": "effect",
+        "line": "A fast camera pan that streaks both images with motion blur, the incoming one arriving from the opposite side"
+      },
+      {
+        "name": "glt.BlockSlide",
+        "kind": "effect",
+        "line": "The frame is cut into a grid of blocks that slide out one after another in a staggered cascade, some of them…"
+      },
+      {
+        "name": "glt.Comb",
+        "kind": "effect",
+        "line": "The frame is cut into interleaved strips that slide in opposite directions, each pushing the outgoing image o…"
+      },
+      {
+        "name": "glt.Slides",
+        "kind": "effect",
+        "line": "The outgoing image slides out, or the incoming one slides in, toward an edge, a corner or the center"
+      },
+      {
+        "name": "glt.CrossZoom",
+        "kind": "effect",
+        "line": "A crossfade through a strong zoom blur"
+      },
+      {
+        "name": "glt.SimpleZoom",
+        "kind": "effect",
+        "line": "Zooms into the outgoing image, then fades to the incoming one"
+      },
+      {
+        "name": "glt.SimpleZoomOut",
+        "kind": "effect",
+        "line": "The incoming image zooms out into place while fading in"
+      },
+      {
+        "name": "glt.ZoomInOut",
+        "kind": "effect",
+        "line": "Zooms into the outgoing image until it blurs into a flat color, then out to the incoming one"
+      },
+      {
+        "name": "glt.ZoomInCircles",
+        "kind": "effect",
+        "line": "Concentric rings of the outgoing image zoom at different speeds before revealing the incoming one"
+      },
+      {
+        "name": "glt.WhipSpin",
+        "kind": "effect",
+        "line": "The camera rolls faster and faster around the center of the frame, streaking the outgoing image in a spin blu…"
+      },
+      {
+        "name": "glt.RotateScaleFade",
+        "kind": "effect",
+        "line": "The outgoing image spins and zooms while fading to the incoming one, over a background color"
+      },
+      {
+        "name": "glt.RotateScaleVanish",
+        "kind": "effect",
+        "line": "The outgoing image spins and shrinks away over the incoming one"
+      },
+      {
+        "name": "glt.FallOver",
+        "kind": "effect",
+        "line": "The outgoing image falls over backward, hinged on its bottom edge, revealing the incoming one behind it"
+      },
+      {
+        "name": "glt.Swirl",
+        "kind": "effect",
+        "line": "The image twists into a round swirl around the center that peaks mid-way, where the outgoing image dissolves…"
+      },
+      {
+        "name": "glt.Tunnel",
+        "kind": "effect",
+        "line": "The camera flies down a tunnel lined with the outgoing image toward the incoming one, which opens at its far…"
+      },
+      {
+        "name": "glt.WarpSpeed",
+        "kind": "effect",
+        "line": "The camera jumps to light speed"
+      },
+      {
+        "name": "glt.Cube",
+        "kind": "effect",
+        "line": "The two images are faces of a box that turns a quarter turn in perspective, the outgoing face darkening as it…"
+      },
+      {
+        "name": "glt.InsideCube",
+        "kind": "effect",
+        "line": "The camera stands inside a cube"
+      },
+      {
+        "name": "glt.Swap",
+        "kind": "effect",
+        "line": "The two images swap places in 3D, with a floor reflection"
+      },
+      {
+        "name": "glt.Doorway",
+        "kind": "effect",
+        "line": "The outgoing image opens like double doors swinging toward the viewer, as the incoming one comes forward from…"
+      },
+      {
+        "name": "glt.BookFlip",
+        "kind": "effect",
+        "line": "The right half of the outgoing image is a book page that turns over from right to left on the spine at the mi…"
+      },
+      {
+        "name": "glt.InvertedPageCurl",
+        "kind": "effect",
+        "line": "The outgoing image curls away like a page, revealing the incoming one"
+      },
+      {
+        "name": "glt.Fold",
+        "kind": "effect",
+        "line": "The incoming image unfolds from the left while the outgoing one folds away to the right"
+      },
+      {
+        "name": "glt.Accordion",
+        "kind": "effect",
+        "line": "The outgoing image folds up like a pleated paper toward one side while the incoming one unfolds out of the ot…"
+      },
+      {
+        "name": "glt.GridFlip",
+        "kind": "effect",
+        "line": "The image splits into a grid of cards that lift apart and turn over in perspective one after another, each on…"
+      },
+      {
+        "name": "glt.Gallery",
+        "kind": "effect",
+        "line": "The camera pulls back from the outgoing image to show it as a slide hanging in a row on a wall in perspective…"
+      },
+      {
+        "name": "glt.CylinderRoll",
+        "kind": "effect",
+        "line": "The frame wraps around a drum that rolls up, the outgoing image turning away over its top in a motion blur an…"
+      },
+      {
+        "name": "glt.Sphere",
+        "kind": "effect",
+        "line": "The outgoing image wraps itself onto a shaded ball that shrinks and rolls away, revealing the incoming image…"
+      },
+      {
+        "name": "glt.Globe",
+        "kind": "effect",
+        "line": "The outgoing image curls round into a shaded globe like a world map over a soft blurred backdrop"
+      },
+      {
+        "name": "glt.PaperPlane",
+        "kind": "effect",
+        "line": "The outgoing image is folded into a paper plane"
+      },
+      {
+        "name": "glt.SimpleFlip",
+        "kind": "effect",
+        "line": "The outgoing image flips around the vertical axis into the incoming one"
+      },
+      {
+        "name": "glt.CircleOpen",
+        "kind": "effect",
+        "line": "A soft-edged circle opens from the center to reveal the incoming image"
+      },
+      {
+        "name": "glt.CircleIris",
+        "kind": "effect",
+        "line": "The outgoing image closes into a circle over a background color, then the incoming one opens from it"
+      },
+      {
+        "name": "glt.CropCircles",
+        "kind": "effect",
+        "line": "The outgoing image turns into a golden cereal field seen from above"
+      },
+      {
+        "name": "glt.Mosaic",
+        "kind": "effect",
+        "line": "The view pans across a mosaic of rotated tiles from both images and settles on the incoming one"
+      },
+      {
+        "name": "glt.Hexagonalize",
+        "kind": "effect",
+        "line": "Both images turn into hexagons, crossfade, then sharpen again"
+      },
+      {
+        "name": "glt.Honeycomb",
+        "kind": "effect",
+        "line": "The image splits into hexagons that spin and shrink away in a wave from the center, uncovering the incoming i…"
+      },
+      {
+        "name": "glt.RandomSquares",
+        "kind": "effect",
+        "line": "The incoming image appears in random squares"
+      },
+      {
+        "name": "glt.SquaresWipe",
+        "kind": "effect",
+        "line": "Squares grow along a diagonal sweep to reveal the incoming image"
+      },
+      {
+        "name": "glt.Pixelize",
+        "kind": "effect",
+        "line": "Both images pixelate, crossfade, then sharpen again"
+      },
+      {
+        "name": "glt.PolkaDotsCurtain",
+        "kind": "effect",
+        "line": "The incoming image appears through growing polka dots"
+      },
+      {
+        "name": "glt.Halftone",
+        "kind": "effect",
+        "line": "The image breaks into printed halftone dots whose size follows its shades, the dots reshape into the incoming…"
+      },
+      {
+        "name": "glt.TriangleFlip",
+        "kind": "effect",
+        "line": "The image is cut into a mosaic of triangles that turn over in perspective in a wave spreading from a point, e…"
+      },
+      {
+        "name": "glt.Treemap",
+        "kind": "effect",
+        "line": "Thin gutters split the outgoing picture into a treemap of tiles"
+      },
+      {
+        "name": "glt.LayoutGrid",
+        "kind": "effect",
+        "line": "The frame splits into an asymmetric magazine grid as paper gutters open between the panels"
+      },
+      {
+        "name": "glt.SlidingGrid",
+        "kind": "effect",
+        "line": "Black lines slide in from the edges over the outgoing image and divide it into panels whose shapes sink, tone…"
+      },
+      {
+        "name": "glt.TileShuffle",
+        "kind": "effect",
+        "line": "The frame is cut into tiles that swap places in pairs, round after round along the rows then along the column…"
+      },
+      {
+        "name": "glt.InkBleed",
+        "kind": "effect",
+        "line": "The incoming image spreads over the outgoing one like drops of ink in water, blooming from a few points with…"
+      },
+      {
+        "name": "glt.WatercolorDissolve",
+        "kind": "effect",
+        "line": "The outgoing image is washed off into wet paper, then the incoming one is painted in watercolor"
+      },
+      {
+        "name": "glt.PaintDissolve",
+        "kind": "effect",
+        "line": "The incoming image is painted over the outgoing one in layers of brush strokes, broad flat strokes of its col…"
+      },
+      {
+        "name": "glt.SplatterWipe",
+        "kind": "effect",
+        "line": "Splats of paint land one after another, each popping in with a spiky outline, flung droplets and a few drips…"
+      },
+      {
+        "name": "glt.BurnThrough",
+        "kind": "effect",
+        "line": "The outgoing image burns away in noisy, glowing patches"
+      },
+      {
+        "name": "glt.FilmBurn",
+        "kind": "effect",
+        "line": "Glowing film-burn light leaks wash over the image and reveal the incoming one"
+      },
+      {
+        "name": "glt.SmokeDissolve",
+        "kind": "effect",
+        "line": "Billowing smoke drifts in across the outgoing image, with lit tops, darker folds and wispy edges, and thicken…"
+      },
+      {
+        "name": "glt.PaperTear",
+        "kind": "effect",
+        "line": "The outgoing image tears in two along a ragged line, and the halves are pulled apart to reveal the incoming o…"
+      },
+      {
+        "name": "glt.Crumple",
+        "kind": "effect",
+        "line": "The outgoing image crumples into a creased paper ball, shaded along its folds, which is then tossed away to r…"
+      },
+      {
+        "name": "glt.Shatter",
+        "kind": "effect",
+        "line": "The outgoing image cracks like a pane of glass from an impact point, then its shards break loose from the imp…"
+      },
+      {
+        "name": "glt.GlassRelief",
+        "kind": "effect",
+        "line": "The shapes of the incoming image rise through the outgoing one as clear molded glass, bending it and catching…"
+      },
+      {
+        "name": "glt.ReededGlass",
+        "kind": "effect",
+        "line": "A wide pane of reeded glass slides across the frame"
+      },
+      {
+        "name": "glt.FrostWipe",
+        "kind": "effect",
+        "line": "Ice crystals grow in from the edges of the frame with feathery, branching fronts, frosting the outgoing image…"
+      },
+      {
+        "name": "glt.HoneyDrip",
+        "kind": "effect",
+        "line": "The outgoing image sags like honey hanging from the top of the frame"
+      },
+      {
+        "name": "glt.LiquidFill",
+        "kind": "effect",
+        "line": "The incoming image rises over the outgoing one like liquid filling a glass, its surface sloshing in waves, li…"
+      },
+      {
+        "name": "glt.GooeyWipe",
+        "kind": "effect",
+        "line": "Soft, glossy blobs of liquid pop up over the outgoing image, swell and melt into each other, revealing the in…"
+      },
+      {
+        "name": "glt.Ripple",
+        "kind": "effect",
+        "line": "Ripples spread from the center while crossfading"
+      },
+      {
+        "name": "glt.WaterDrop",
+        "kind": "effect",
+        "line": "A drop falls into the image like into still water"
+      },
+      {
+        "name": "glt.SandDrift",
+        "kind": "effect",
+        "line": "The outgoing picture turns into a sand drawing on a glowing light table"
+      },
+      {
+        "name": "glt.LightStreaks",
+        "kind": "effect",
+        "line": "The highlights of the outgoing image flare into long horizontal (or vertical) lens streaks while it smears wi…"
+      },
+      {
+        "name": "glt.LensFlare",
+        "kind": "effect",
+        "line": "A bright light sweeps across the frame and flares the lens"
+      },
+      {
+        "name": "glt.LightRays",
+        "kind": "effect",
+        "line": "Shafts of light burst from the highlights of the outgoing image and stream outward from a slowly drifting cen…"
+      },
+      {
+        "name": "glt.BloomDissolve",
+        "kind": "effect",
+        "line": "The highlights of the outgoing image blow out into a soft, wide glow that floods the frame"
+      },
+      {
+        "name": "glt.BokehDissolve",
+        "kind": "effect",
+        "line": "The image falls out of focus like a camera lens, its highlights swelling into large bright bokeh discs, and t…"
+      },
+      {
+        "name": "glt.DefocusBlur",
+        "kind": "effect",
+        "line": "A crossfade through an out-of-focus blur"
+      },
+      {
+        "name": "glt.CameraShake",
+        "kind": "effect",
+        "line": "The camera jolts violently in random directions, with motion blur and color fringes along each jolt"
+      },
+      {
+        "name": "glt.Viewfinder",
+        "kind": "effect",
+        "line": "Classic SLR camera viewfinder overlays appear as the central split-prism shifts out of alignment and snaps sh…"
+      },
+      {
+        "name": "glt.ShutterWipe",
+        "kind": "effect",
+        "line": "A camera's focal-plane shutter fires across the frame, seen through the camera's gate"
+      },
+      {
+        "name": "glt.GoldenHour",
+        "kind": "effect",
+        "line": "The sun sinks over the outgoing picture"
+      },
+      {
+        "name": "glt.LightWipe",
+        "kind": "effect",
+        "line": "A band of intense light sweeps across the frame like a glint on glass, blooming the highlights of both images…"
+      },
+      {
+        "name": "glt.GlitchBands",
+        "kind": "effect",
+        "line": "A crossfade with glitchy horizontal bands and color shifts"
+      },
+      {
+        "name": "glt.GlitchDisplace",
+        "kind": "effect",
+        "line": "Blocks of the image are displaced in a glitch that flashes into the incoming image"
+      },
+      {
+        "name": "glt.GlitchMemories",
+        "kind": "effect",
+        "line": "A crossfade with glitchy, color-shifted blocks"
+      },
+      {
+        "name": "glt.VhsTracking",
+        "kind": "effect",
+        "line": "Tape-tracking bands of white snow roll down the frame, tearing the lines around them, with smeared color, wob…"
+      },
+      {
+        "name": "glt.TvStatic",
+        "kind": "effect",
+        "line": "Cuts to full-screen TV static, then to the incoming image"
+      },
+      {
+        "name": "glt.TvTurnOff",
+        "kind": "effect",
+        "line": "The outgoing image collapses into a glowing line and a dot, like an old TV turned off, then the incoming imag…"
+      },
+      {
+        "name": "glt.TvLostSignal",
+        "kind": "effect",
+        "line": "A crossfade with drifting tracking lines and tearing, like a TV losing its signal"
+      },
+      {
+        "name": "glt.StaticFade",
+        "kind": "effect",
+        "line": "Cuts to the incoming image halfway, hidden behind a burst of TV static"
+      },
+      {
+        "name": "glt.FilmStrip",
+        "kind": "effect",
+        "line": "The picture slips like film in a projector gate"
+      },
+      {
+        "name": "glt.FilmLeader",
+        "kind": "effect",
+        "line": "A clock hand sweeps the outgoing image away to reveal a scratched film countdown, with crosshair rings and bi…"
+      },
+      {
+        "name": "glt.SlideProjector",
+        "kind": "effect",
+        "line": "A slide projector changes slides"
+      },
+      {
+        "name": "glt.DotMatrix",
+        "kind": "effect",
+        "line": "Quantizes the image into a 4-shade olive-green handheld dot-matrix LCD grid with pixel-gap shadows, sweeps in…"
+      },
+      {
+        "name": "glt.MotionDrift",
+        "kind": "effect",
+        "line": "The video loses its key frame"
+      },
+      {
+        "name": "glt.StripDatamoshGlitch",
+        "kind": "effect",
+        "line": "A datamosh glitch: torn strips, chroma shifts and scan noise drag the outgoing image into the incoming one"
+      },
+      {
+        "name": "glt.PixelStretch",
+        "kind": "effect",
+        "line": "A line sweeps across the frame and drags the outgoing image's pixels behind it as long streaks, which shorten…"
+      },
+      {
+        "name": "glt.Morph",
+        "kind": "effect",
+        "line": "A crossfade in which each image is displaced by the other's colors, like a morph"
+      },
+      {
+        "name": "glt.Undulate",
+        "kind": "effect",
+        "line": "Waves run along the contours of the outgoing image as if every tone were swaying on its own beat"
+      },
+      {
+        "name": "glt.CrossWarp",
+        "kind": "effect",
+        "line": "The outgoing image zooms in while the incoming one zooms out into place, sweeping from right to left"
+      },
+      {
+        "name": "glt.DirectionalWarp",
+        "kind": "effect",
+        "line": "A diagonal wipe with a warped, smeared edge"
+      },
+      {
+        "name": "glt.GravityLens",
+        "kind": "effect",
+        "line": "A black disk appears and grows, bending the outgoing image around it like a heavy mass bends light"
+      },
+      {
+        "name": "glt.HeatHaze",
+        "kind": "effect",
+        "line": "Shimmering heat waves rise through the frame, strongest at the bottom, making the outgoing image wobble like…"
+      },
+      {
+        "name": "glt.PerlinDissolve",
+        "kind": "effect",
+        "line": "The incoming image appears through blobs of Perlin noise"
+      },
+      {
+        "name": "glt.NoiseDissolve",
+        "kind": "effect",
+        "line": "The incoming image appears pixel by pixel in random noise"
+      },
+      {
+        "name": "glt.DitherDissolve",
+        "kind": "effect",
+        "line": "The incoming image appears through a regular 8x8 ordered dither pattern, like a retro computer screen"
+      },
+      {
+        "name": "glt.LuminanceMelt",
+        "kind": "effect",
+        "line": "The outgoing image melts away in noisy vertical streaks, depending on its brightness"
+      },
+      {
+        "name": "glt.DoomMelt",
+        "kind": "effect",
+        "line": "The outgoing image melts down in uneven columns, like the Doom screen wipe"
+      },
+      {
+        "name": "glt.Kaleidoscope",
+        "kind": "effect",
+        "line": "A crossfade through a spinning kaleidoscope"
+      }
+    ],
+    "fr": {}
+  },
+  {
+    "file": "transitions-all-1.js",
+    "name": "All transitions (1 of 2)",
+    "description": "The other transitions of gl-transitions, under their own names, part 1 of 2, read when asked for",
+    "lazy": true,
+    "version": "1.0.0",
+    "commands": [],
+    "entries": [
+      {
+        "name": "glt.AccretionDisk",
+        "kind": "effect",
+        "line": "A black hole opens in the outgoing picture and shears it into a glowing disk of its own colors"
+      },
+      {
+        "name": "glt.AirShow",
+        "kind": "effect",
+        "line": "Nine jets in a tight arrow formation fly across the outgoing picture, leader ahead and wingmen staggered behi…"
+      },
+      {
+        "name": "glt.Alike",
+        "kind": "effect",
+        "line": "Neighboring areas of the outgoing image with the same color flow together into ever larger rounded shapes"
+      },
+      {
+        "name": "glt.Anaglyph",
+        "kind": "effect",
+        "line": "The picture turns into a red and cyan 3D anaglyph whose two copies pull apart, more at the bottom of the frame"
+      },
+      {
+        "name": "glt.Anodize",
+        "kind": "effect",
+        "line": "The outgoing picture is anodized like titanium"
+      },
+      {
+        "name": "glt.ArcLeaps",
+        "kind": "effect",
+        "line": "A thick line leaps along the middle of the frame in ever longer half circles, above then below, often jumping…"
+      },
+      {
+        "name": "glt.Arcing",
+        "kind": "effect",
+        "line": "Electric arcs snap between unseen points all over the outgoing picture"
+      },
+      {
+        "name": "glt.Ascii",
+        "kind": "effect",
+        "line": "The image turns into text-mode characters, denser where it is brighter, the characters scramble into those of…"
+      },
+      {
+        "name": "glt.Atom",
+        "kind": "effect",
+        "line": "A nucleus of the incoming picture appears in the middle of the outgoing one and three glowing electrons race…"
+      },
+      {
+        "name": "glt.BadBytes",
+        "kind": "effect",
+        "line": "Bytes of the compressed outgoing picture go bad one after another"
+      },
+      {
+        "name": "glt.BeadUp",
+        "kind": "effect",
+        "line": "The outgoing image is a thin film of liquid on glass that pulls itself apart like water on a waxed surface"
+      },
+      {
+        "name": "glt.BentRays",
+        "kind": "effect",
+        "line": "The outgoing image is drawn out into flat rays of its own colors that zigzag in and out from the center like…"
+      },
+      {
+        "name": "glt.BillowWipe",
+        "kind": "effect",
+        "line": "The incoming image flows over the outgoing one like one fluid sliding over another, its front rolling up into…"
+      },
+      {
+        "name": "glt.Bite",
+        "kind": "effect",
+        "line": "The outgoing image is eaten like a cookie"
+      },
+      {
+        "name": "glt.BlackLight",
+        "kind": "effect",
+        "line": "The house lights go out and ultraviolet comes on"
+      },
+      {
+        "name": "glt.Bleach",
+        "kind": "effect",
+        "line": "Bleach is splashed on the outgoing image like on a dark T-shirt"
+      },
+      {
+        "name": "glt.BlockCover",
+        "kind": "effect",
+        "line": "Blocks of a solid color pop in at random over the outgoing image until they cover the frame, then pop out in…"
+      },
+      {
+        "name": "glt.Blossom",
+        "kind": "effect",
+        "line": "The outgoing picture is a closed bud"
+      },
+      {
+        "name": "glt.Blueprint",
+        "kind": "effect",
+        "line": "The outgoing picture turns into a blueprint, white outlines on deep blue drafting paper with a faint grid"
+      },
+      {
+        "name": "glt.Bottleneck",
+        "kind": "effect",
+        "line": "A narrow neck travels down the frame like a ring slipped along a sheet"
+      },
+      {
+        "name": "glt.Bounce",
+        "kind": "effect",
+        "line": "The outgoing image drops out of the frame with a few bounces, revealing the incoming one"
+      },
+      {
+        "name": "glt.BowTie",
+        "kind": "effect",
+        "line": "Two triangles grow from the top and bottom edges into a bow tie that reveals the incoming image, with an adju…"
+      },
+      {
+        "name": "glt.BowTieHorizontal",
+        "kind": "effect",
+        "line": "Two triangles grow from the left and right edges into a bow tie that reveals the incoming image"
+      },
+      {
+        "name": "glt.BoxClose",
+        "kind": "effect",
+        "line": "Pen lines are drawn one after another between the dots of a grid over the picture"
+      },
+      {
+        "name": "glt.Braid",
+        "kind": "effect",
+        "line": "The outgoing image's tones draw out into four broad flat ribbons braided over and under each other, running a…"
+      },
+      {
+        "name": "glt.BrickCollapse",
+        "kind": "effect",
+        "line": "Faint mortar joints turn the outgoing image into a brick wall"
+      },
+      {
+        "name": "glt.Buffering",
+        "kind": "effect",
+        "line": "Five dots of the incoming picture pop up in a row and hop in a staggered wave like a loading indicator, stret…"
+      },
+      {
+        "name": "glt.Bullseyes",
+        "kind": "effect",
+        "line": "The outgoing image turns into a patchwork of small and large squares where concentric circles, squares and di…"
+      },
+      {
+        "name": "glt.Bumpers",
+        "kind": "effect",
+        "line": "A chrome pinball pings between pop bumpers standing on the outgoing picture"
+      },
+      {
+        "name": "glt.ButterflyFlight",
+        "kind": "effect",
+        "line": "The outgoing picture becomes a butterfly"
+      },
+      {
+        "name": "glt.ButterflyWaveScrawler",
+        "kind": "effect",
+        "line": "Wavy, color-separated ripples scramble the outgoing image into the incoming one"
+      },
+      {
+        "name": "glt.Capsules",
+        "kind": "effect",
+        "line": "Round-ended diagonal pills shoot out of dots in opposite directions, two flat colors nested one inside the ot…"
+      },
+      {
+        "name": "glt.Captcha",
+        "kind": "effect",
+        "line": "Gutters split the outgoing picture into an image-challenge grid"
+      },
+      {
+        "name": "glt.CardDeal",
+        "kind": "effect",
+        "line": "The incoming image is dealt onto the frame like a hand of cards"
+      },
+      {
+        "name": "glt.CardStunt",
+        "kind": "effect",
+        "line": "The outgoing image turns into a stadium card-stunt, a mosaic of held-up colored cards over dark stands"
+      },
+      {
+        "name": "glt.CardSwipe",
+        "kind": "effect",
+        "line": "The outgoing image is flicked off like the top card of a stack, swinging around a point below it as it flies…"
+      },
+      {
+        "name": "glt.CellDissolve",
+        "kind": "effect",
+        "line": "Irregular cells, like cracked mud or soap foam, switch to the incoming image one by one, with an optional bri…"
+      },
+      {
+        "name": "glt.Centrifuge",
+        "kind": "effect",
+        "line": "The outgoing picture is spun like a sample in a centrifuge and separates by weight"
+      },
+      {
+        "name": "glt.Champagne",
+        "kind": "effect",
+        "line": "A frothy jet of champagne shoots up from the bottom middle of the frame, throwing droplets ahead of it"
+      },
+      {
+        "name": "glt.CheckerWave",
+        "kind": "effect",
+        "line": "An undulating 3D op-art checkerboard flag ripples across the frame with wave shading as light squares open on…"
+      },
+      {
+        "name": "glt.Chessboard",
+        "kind": "effect",
+        "line": "A chessboard pattern of squares reveals the incoming image"
+      },
+      {
+        "name": "glt.Choppy",
+        "kind": "effect",
+        "line": "The outgoing picture turns out to be a reflection on open water"
+      },
+      {
+        "name": "glt.Chrysanthemum",
+        "kind": "effect",
+        "line": "Firework shells burst one after another over the outgoing picture, each into a sphere of colored sparks whose…"
+      },
+      {
+        "name": "glt.CircleBurst",
+        "kind": "effect",
+        "line": "Discs of three solid colors burst out of a point one after another, each covering the last, then a hole burst…"
+      },
+      {
+        "name": "glt.CirclePacking",
+        "kind": "effect",
+        "line": "Fine, slowly turning guide circles pack the outgoing picture into an Apollonian gasket"
+      },
+      {
+        "name": "glt.Clapperboard",
+        "kind": "effect",
+        "line": "A classic black-and-white diagonal-striped cinema clapperboard bar snaps shut from the top edge onto the bott…"
+      },
+      {
+        "name": "glt.Cleave",
+        "kind": "effect",
+        "line": "The incoming image is driven into the outgoing one like a wedge into a log"
+      },
+      {
+        "name": "glt.Cloisonne",
+        "kind": "effect",
+        "line": "Gold wires net the outgoing picture into cells and curl inwards into scrolls, while the incoming picture well…"
+      },
+      {
+        "name": "glt.Clothesline",
+        "kind": "effect",
+        "line": "The camera pulls back to show the outgoing image as a print hung by two clothespins on a line in front of a w…"
+      },
+      {
+        "name": "glt.CloudBanks",
+        "kind": "effect",
+        "line": "The outgoing image's flat tones pile up into four banks of round clouds drifting past each other"
+      },
+      {
+        "name": "glt.CloudDive",
+        "kind": "effect",
+        "line": "The camera dives down through a deck of clouds"
+      },
+      {
+        "name": "glt.Coalesce",
+        "kind": "effect",
+        "line": "The outgoing image's dark and light areas run together into two large flat masses of its own colors, edged by…"
+      },
+      {
+        "name": "glt.CodeRain",
+        "kind": "effect",
+        "line": "The outgoing image darkens into a grid of flickering code characters tinted by its colors, then glowing strea…"
+      },
+      {
+        "name": "glt.CoinSettle",
+        "kind": "effect",
+        "line": "The incoming image settles onto the outgoing one like a spun coin coming to rest"
+      },
+      {
+        "name": "glt.ColorCoords",
+        "kind": "effect",
+        "line": "A crossfade in which the colors of one image displace the other"
+      },
+      {
+        "name": "glt.ColorDistance",
+        "kind": "effect",
+        "line": "Pixels switch to the incoming image in order of how close their colors are"
+      },
+      {
+        "name": "glt.ColorFields",
+        "kind": "effect",
+        "line": "Every part of the outgoing image is drawn toward one of fourteen drifting points, so the image stretches into…"
+      },
+      {
+        "name": "glt.ColorPanelWipe",
+        "kind": "effect",
+        "line": "Solid color panels, slightly staggered, sweep across and cover the frame, then sweep off the far side and rev…"
+      },
+      {
+        "name": "glt.ColorPowder",
+        "kind": "effect",
+        "line": "Handfuls of bright colored powder are thrown across the outgoing image one after another"
+      },
+      {
+        "name": "glt.ColorWrap",
+        "kind": "effect",
+        "line": "Each color channel of the outgoing image is shifted and wraps around into psychedelic bands, while crossfadin…"
+      },
+      {
+        "name": "glt.ComicPanels",
+        "kind": "effect",
+        "line": "The frame splits into slanted comic-book panels with gutters and ink borders"
+      },
+      {
+        "name": "glt.Condensation",
+        "kind": "effect",
+        "line": "Warm breath fogs the cold glass in front of the picture"
+      },
+      {
+        "name": "glt.CorePunch",
+        "kind": "effect",
+        "line": "The outgoing image is a thick solid block"
+      },
+      {
+        "name": "glt.CornerPin",
+        "kind": "effect",
+        "line": "The incoming image appears as a small card in the middle of the frame, then its corners are pinned out to the…"
+      },
+      {
+        "name": "glt.Crankshaft",
+        "kind": "effect",
+        "line": "The picture is cut into upright slats hung on the throws of one crankshaft"
+      },
+      {
+        "name": "glt.Craze",
+        "kind": "effect",
+        "line": "The outgoing image is a brittle coat on a sheet pulled from both sides"
+      },
+      {
+        "name": "glt.CrazyParametricFun",
+        "kind": "effect",
+        "line": "The outgoing image is pulled along a parametric curve into a psychedelic swirl"
+      },
+      {
+        "name": "glt.Crosshatch",
+        "kind": "effect",
+        "line": "The incoming image appears through a crosshatch of lines spreading from the center"
+      },
+      {
+        "name": "glt.CryoJets",
+        "kind": "effect",
+        "line": "Nozzles along the bottom of the frame fire tall white jets of cold fog in a quick chase from the middle out t…"
+      },
+      {
+        "name": "glt.CubistSplit",
+        "kind": "effect",
+        "line": "Fractures the frame into overlapping angular Cubist planes tilted at shifting perspectives with warm and cool…"
+      },
+      {
+        "name": "glt.Curdle",
+        "kind": "effect",
+        "line": "The outgoing picture curdles"
+      },
+      {
+        "name": "glt.CurtainRise",
+        "kind": "effect",
+        "line": "The outgoing image rises like a theater festoon curtain"
+      },
+      {
+        "name": "glt.Curtains",
+        "kind": "effect",
+        "line": "The outgoing image parts in the middle like stage curtains, gathering into shaded folds as it is pulled to th…"
+      },
+      {
+        "name": "glt.Cymatics",
+        "kind": "effect",
+        "line": "The outgoing image is a layer of sand on a vibrating plate"
+      },
+      {
+        "name": "glt.DamBreak",
+        "kind": "effect",
+        "line": "The outgoing image is a body of water held back by a dam on one side"
+      },
+      {
+        "name": "glt.DarkAdapt",
+        "kind": "effect",
+        "line": "The lights go down and the eye switches to night vision"
+      },
+      {
+        "name": "glt.Deinterleave",
+        "kind": "effect",
+        "line": "The outgoing image comes apart like interlaced lines of data"
+      },
+      {
+        "name": "glt.Denoise",
+        "kind": "effect",
+        "line": "Colored grain rises over the outgoing image while its detail melts into soft blobs, like the first steps of a…"
+      },
+      {
+        "name": "glt.DiffuseDissolve",
+        "kind": "effect",
+        "line": "The outgoing image diffuses into a shimmering, grainy haze, as if its pixels were scattered further and furth…"
+      },
+      {
+        "name": "glt.DirectionalScaled",
+        "kind": "effect",
+        "line": "Like Directional, with both images scaled down while they slide"
+      },
+      {
+        "name": "glt.DiscCascade",
+        "kind": "effect",
+        "line": "A disc cut from the middle of the outgoing image makes a half turn, then the four discs inscribed in the quar…"
+      },
+      {
+        "name": "glt.Disintegrate",
+        "kind": "effect",
+        "line": "The outgoing image crumbles into fine dust from one side, its grains blown away by the wind and fading out, r…"
+      },
+      {
+        "name": "glt.DominoFall",
+        "kind": "effect",
+        "line": "The outgoing image is cut into standing slats that topple backward like dominoes in a chain reaction across t…"
+      },
+      {
+        "name": "glt.Donut",
+        "kind": "effect",
+        "line": "The outgoing image curls back into a tube along its longer side, then the tube bends round until its two ends…"
+      },
+      {
+        "name": "glt.Downburst",
+        "kind": "effect",
+        "line": "A storm darkens the outgoing picture and a heavy shaft of rain falls from its cloud base, hits the ground and…"
+      },
+      {
+        "name": "glt.Drape",
+        "kind": "effect",
+        "line": "The outgoing image hangs like a sheet of fabric that is let go at the top"
+      },
+      {
+        "name": "glt.Drench",
+        "kind": "effect",
+        "line": "A bucket of water is thrown at the lens from the lower left"
+      },
+      {
+        "name": "glt.DropHop",
+        "kind": "effect",
+        "line": "The outgoing picture beads up into a glossy drop resting on a pool of the incoming picture"
+      },
+      {
+        "name": "glt.Dunk",
+        "kind": "effect",
+        "line": "The outgoing picture is dunked like a biscuit into coffee"
+      },
+      {
+        "name": "glt.EdgeGlow",
+        "kind": "effect",
+        "line": "Both images fade through black with their edges glowing"
+      },
+      {
+        "name": "glt.EmptySlot",
+        "kind": "effect",
+        "line": "The picture becomes a sliding tile puzzle"
+      },
+      {
+        "name": "glt.EqualizerWipe",
+        "kind": "effect",
+        "line": "The incoming image rises from the bottom of the frame in vertical bars that bounce up and down like an audio…"
+      },
+      {
+        "name": "glt.EuclidSquares",
+        "kind": "effect",
+        "line": "The outgoing image settles into a wall of flat squares, each rectangle filled with the largest squares that f…"
+      },
+      {
+        "name": "glt.EyeBlink",
+        "kind": "effect",
+        "line": "Curved eyelids close from the top and bottom over the outgoing image, which blurs and dims, then open on the…"
+      },
+      {
+        "name": "glt.FacetedGlass",
+        "kind": "effect",
+        "line": "The frame is seen through a pane of irregular cut-glass facets, each one showing its own shifted, zoomed and…"
+      },
+      {
+        "name": "glt.Faint",
+        "kind": "effect",
+        "line": "The viewer faints: the outgoing image splits into two swaying copies of itself and blurs while the edges of t…"
+      },
+      {
+        "name": "glt.FalseReflection",
+        "kind": "effect",
+        "line": "The lower half of the outgoing picture turns to rippling water that reflects the incoming one instead"
+      },
+      {
+        "name": "glt.FieldReversal",
+        "kind": "effect",
+        "line": "The outgoing picture combs itself into thousands of small colored needles lined up on the field between two m…"
+      },
+      {
+        "name": "glt.Filament",
+        "kind": "effect",
+        "line": "The outgoing picture cools down like a glowing filament, its dark parts going out first and its highlights fa…"
+      },
+      {
+        "name": "glt.FilmDissolve",
+        "kind": "effect",
+        "line": "A cross-dissolve blended in linear light, as light adds up on film"
+      },
+      {
+        "name": "glt.Fisheye",
+        "kind": "effect",
+        "line": "The outgoing image bulges toward the viewer through a strong fisheye lens, then the incoming one flattens bac…"
+      },
+      {
+        "name": "glt.FiveTriangles",
+        "kind": "effect",
+        "line": "The outgoing image breaks into tiny triangles"
+      },
+      {
+        "name": "glt.FlameJets",
+        "kind": "effect",
+        "line": "A row of six flame jets along the bottom of the frame fires in a chase from the middle pair outward"
+      },
+      {
+        "name": "glt.FlameWipe",
+        "kind": "effect",
+        "line": "A wall of flames sweeps across the frame, scorching the outgoing image ahead of it and leaving the incoming i…"
+      },
+      {
+        "name": "glt.FlowDissolve",
+        "kind": "effect",
+        "line": "Both images ride one current full of eddies"
+      },
+      {
+        "name": "glt.FlowerWipe",
+        "kind": "effect",
+        "line": "A flower shape with several petals grows to reveal the incoming image"
+      },
+      {
+        "name": "glt.Flutter",
+        "kind": "effect",
+        "line": "The outgoing image is let go and falls like a sheet of paper"
+      },
+      {
+        "name": "glt.FlyEye",
+        "kind": "effect",
+        "line": "The image breaks into a fly's-eye grid of lenses with color separation"
+      },
+      {
+        "name": "glt.FoilBalloon",
+        "kind": "effect",
+        "line": "The outgoing picture is blown up into a shiny foil balloon, its welded seams drawing in and puckering, its sk…"
+      },
+      {
+        "name": "glt.FoldedInk",
+        "kind": "effect",
+        "line": "Ink by ink, the outgoing image's tones fold over the middle of the frame into a symmetrical blot of its own c…"
+      },
+      {
+        "name": "glt.ForceField",
+        "kind": "effect",
+        "line": "The outgoing image sits behind a hexagonal energy shield that takes four shots in a row"
+      },
+      {
+        "name": "glt.FullHouse",
+        "kind": "effect",
+        "line": "A number-puzzle grid of nine by nine cells in heavier three by three boxes appears over the grayed outgoing p…"
+      },
+      {
+        "name": "glt.Funnel",
+        "kind": "effect",
+        "line": "The outgoing image narrows into a curved funnel toward a point on the bottom edge and slides into it, its sid…"
+      },
+      {
+        "name": "glt.FurShake",
+        "kind": "effect",
+        "line": "The outgoing picture grows a thick coat of fur and shakes itself like a wet animal"
+      },
+      {
+        "name": "glt.GalacticYear",
+        "kind": "effect",
+        "line": "The outgoing picture turns into a leaning galaxy of its own colors, its heart setting off first and its rim l…"
+      },
+      {
+        "name": "glt.Gape",
+        "kind": "effect",
+        "line": "The outgoing image is a rubber sheet with a short slit, pulled from its left and right sides"
+      },
+      {
+        "name": "glt.Gels",
+        "kind": "effect",
+        "line": "Wide sheets of colored lighting gel glide across at different angles while slowly turning, each leading edge…"
+      },
+      {
+        "name": "glt.GeometricCollage",
+        "kind": "effect",
+        "line": "The incoming image arrives cut into a geometric poster of quarter discs, half discs, triangles and their comp…"
+      },
+      {
+        "name": "glt.Girih",
+        "kind": "effect",
+        "line": "Ivory straps trace a honeycomb over the outgoing picture from the center outward, then every line pivots on t…"
+      },
+      {
+        "name": "glt.GlassPills",
+        "kind": "effect",
+        "line": "Clear glass bars with rounded ends slide in from both sides over the outgoing image, casting a soft shadow an…"
+      },
+      {
+        "name": "glt.Gliders",
+        "kind": "effect",
+        "line": "A flock of tiny five-cell gliders from the cellular automaton wriggles diagonally across a faint grid on the…"
+      },
+      {
+        "name": "glt.GlintDissolve",
+        "kind": "effect",
+        "line": "The bright points of the outgoing image sparkle into crisp four-point star glints that swell and twinkle up t…"
+      },
+      {
+        "name": "glt.GlitchFlicker",
+        "kind": "effect",
+        "line": "A flickering glitch with RGB offset, ghosting and scanlines that flashes back to the outgoing image"
+      },
+      {
+        "name": "glt.GlitterDissolve",
+        "kind": "effect",
+        "line": "The image becomes a shimmering field of tiny diamond sequins that flip over in 3D at random moments, each lif…"
+      },
+      {
+        "name": "glt.GlowDissolve",
+        "kind": "effect",
+        "line": "The incoming image spreads over the outgoing one with a hot, glowing edge"
+      },
+      {
+        "name": "glt.GoldenAngle",
+        "kind": "effect",
+        "line": "The outgoing image turns into a sunflower of flat color seeds"
+      },
+      {
+        "name": "glt.GoldenSpiral",
+        "kind": "effect",
+        "line": "Thin guide lines divide the outgoing image like a golden rectangle into ever smaller squares"
+      },
+      {
+        "name": "glt.GreaseSpots",
+        "kind": "effect",
+        "line": "Oil drips onto the outgoing picture as if it were printed on a paper bag"
+      },
+      {
+        "name": "glt.Grisaille",
+        "kind": "effect",
+        "line": "A warm brown wash is brushed over the outgoing picture until it is a sepia monochrome"
+      },
+      {
+        "name": "glt.HandPlane",
+        "kind": "effect",
+        "line": "A hand plane takes long strokes along the outgoing picture in overlapping lanes"
+      },
+      {
+        "name": "glt.HandPrints",
+        "kind": "effect",
+        "line": "Warm hands press the outgoing image one after another, each leaving the print of its palm and fingers in the…"
+      },
+      {
+        "name": "glt.Headlong",
+        "kind": "effect",
+        "line": "The outgoing image turns into flat dark shapes on an empty page and the view plunges headlong into its emptie…"
+      },
+      {
+        "name": "glt.HeatShrink",
+        "kind": "effect",
+        "line": "The outgoing image is a plastic film stretched over the incoming one and heated in spots"
+      },
+      {
+        "name": "glt.HerringboneFold",
+        "kind": "effect",
+        "line": "The outgoing image collapses along a herringbone of zigzag creases like a folded map"
+      },
+      {
+        "name": "glt.Highlighter",
+        "kind": "effect",
+        "line": "Fat marker lines are drawn one after another down the frame, each showing the incoming image in glowing fluor…"
+      },
+      {
+        "name": "glt.HilbertWipe",
+        "kind": "effect",
+        "line": "A continuous space-filling Hilbert curve snakes across the frame as a glowing ribbon of the incoming image, t…"
+      },
+      {
+        "name": "glt.HingedSquares",
+        "kind": "effect",
+        "line": "The image is cut into squares that turn in alternate directions while staying hinged at their corners, so the…"
+      },
+      {
+        "name": "glt.Hologram",
+        "kind": "effect",
+        "line": "The outgoing image turns into a flickering hologram (blue by default) with scanlines and jittering rows, brea…"
+      },
+      {
+        "name": "glt.HoneycombFill",
+        "kind": "effect",
+        "line": "A wax honeycomb shows through the outgoing picture and golden honey rises in its cells at staggered times, a…"
+      },
+      {
+        "name": "glt.HorizontalHold",
+        "kind": "effect",
+        "line": "The picture loses its horizontal hold like an old TV"
+      },
+      {
+        "name": "glt.HueDepth",
+        "kind": "effect",
+        "line": "The outgoing picture's colors are read as depth, reds and oranges nearest, greens farther and blues farthest,…"
+      },
+      {
+        "name": "glt.HyperbolicMosaic",
+        "kind": "effect",
+        "line": "The camera pulls back and the outgoing image turns out to be one tile of a curved mosaic on a hyperbolic plan…"
+      },
+      {
+        "name": "glt.IceFerns",
+        "kind": "effect",
+        "line": "Ferns of ice shoot out one after another across the outgoing picture and grow needle by needle until they meet"
+      },
+      {
+        "name": "glt.ImpactFrames",
+        "kind": "effect",
+        "line": "The outgoing image takes a hit"
+      },
+      {
+        "name": "glt.Inchworm",
+        "kind": "effect",
+        "line": "The outgoing image crawls out of the frame like an inchworm"
+      },
+      {
+        "name": "glt.InterlaceWipe",
+        "kind": "effect",
+        "line": "The incoming image loads over the outgoing one like an interlaced picture on a slow connection"
+      },
+      {
+        "name": "glt.IrisFold",
+        "kind": "effect",
+        "line": "Folded paper strips of the incoming image slide in one after another around a shrinking polygonal hole, each…"
+      },
+      {
+        "name": "glt.Jackhammer",
+        "kind": "effect",
+        "line": "The outgoing picture is a plaster wall broken up with a jackhammer"
+      },
+      {
+        "name": "glt.JacobsLadder",
+        "kind": "effect",
+        "line": "A writhing electric arc buzzes between the two sides of the frame and climbs the picture like on a Jacob's la…"
+      },
+      {
+        "name": "glt.JacquardWeave",
+        "kind": "effect",
+        "line": "The outgoing picture turns into a cloth of upright threads, which dive one by one, in a satin order, under cr…"
+      },
+      {
+        "name": "glt.JetStreams",
+        "kind": "effect",
+        "line": "Winds blow in opposite directions along rows of the outgoing picture, drawing it into the bands, curls and ov…"
+      },
+      {
+        "name": "glt.KeyholeWipe",
+        "kind": "effect",
+        "line": "A keyhole grows steadily from the center until the incoming image fills the frame, its bevelled rim and inner…"
+      },
+      {
+        "name": "glt.KickSnare",
+        "kind": "effect",
+        "line": "The change lands on two beats"
+      },
+      {
+        "name": "glt.KineticStripes",
+        "kind": "effect",
+        "line": "Bold diagonal op-art barber-pole ribbons twist and expand continuously across the frame, each stripe acting a…"
+      },
+      {
+        "name": "glt.Kite",
+        "kind": "effect",
+        "line": "The outgoing picture pinches by its corners into a diamond kite with a taped hem and a ribbon tail of bows"
+      },
+      {
+        "name": "glt.Knead",
+        "kind": "effect",
+        "line": "The outgoing image is kneaded like dough"
+      },
+      {
+        "name": "glt.Kolam",
+        "kind": "effect",
+        "line": "A diamond lattice of white flour dots is set on the outgoing picture, then flour lines are laid stroke by str…"
+      },
+      {
+        "name": "glt.Ladle",
+        "kind": "effect",
+        "line": "Ladleful after ladleful of the incoming picture is poured into the outgoing one"
+      },
+      {
+        "name": "glt.LaserClean",
+        "kind": "effect",
+        "line": "A flickering line of laser light sweeps across the outgoing picture in long overlapping strokes, blasting it…"
+      },
+      {
+        "name": "glt.LavaLamp",
+        "kind": "effect",
+        "line": "Buoyant glossy metaball wax blobs rise and sink lazily across the frame, merging with smooth surface tension…"
+      },
+      {
+        "name": "glt.LeafWipe",
+        "kind": "effect",
+        "line": "A leaf shape grows from the center to reveal the incoming image"
+      },
+      {
+        "name": "glt.LedWall",
+        "kind": "effect",
+        "line": "The picture zooms into a giant LED screen of round glowing diodes on a dark panel"
+      },
+      {
+        "name": "glt.LeftRight",
+        "kind": "effect",
+        "line": "The outgoing image shrinks away to the left while the incoming one slides in from the right"
+      },
+      {
+        "name": "glt.LensWipe",
+        "kind": "effect",
+        "line": "A round glass lens grows from a point over the outgoing image, casting a soft shadow on it, and shows the inc…"
+      },
+      {
+        "name": "glt.Lichen",
+        "kind": "effect",
+        "line": "Lichen colonizes the outgoing picture like a rock in time-lapse"
+      },
+      {
+        "name": "glt.LichtenbergBurn",
+        "kind": "effect",
+        "line": "A branching discharge figure burns slowly into the outgoing picture from one point"
+      },
+      {
+        "name": "glt.LightningFlash",
+        "kind": "effect",
+        "line": "Forked lightning bolts crack down from the top of the frame, the screen flashes white in a few stuttering str…"
+      },
+      {
+        "name": "glt.LightningRift",
+        "kind": "effect",
+        "line": "Lightning strikes the outgoing picture a few times"
+      },
+      {
+        "name": "glt.LineFeed",
+        "kind": "effect",
+        "line": "The incoming image is printed like text on a terminal"
+      },
+      {
+        "name": "glt.Linkup",
+        "kind": "effect",
+        "line": "The outgoing image breaks into a board of dots in four of its inks"
+      },
+      {
+        "name": "glt.LissajousTiles",
+        "kind": "effect",
+        "line": "The image breaks into a grid of tiles that swirl along Lissajous curves, in a Scanimate style, and flip one b…"
+      },
+      {
+        "name": "glt.Luminol",
+        "kind": "effect",
+        "line": "The room dims on the outgoing image and mist is sprayed over it in puffs"
+      },
+      {
+        "name": "glt.MarbleRace",
+        "kind": "effect",
+        "line": "Glass cat's-eye marbles of different sizes race across the frame, overtaking one another"
+      },
+      {
+        "name": "glt.MarblingDissolve",
+        "kind": "effect",
+        "line": "The incoming image floats onto the outgoing one in thin bands of ink that a rake drags into zigzags and a fin…"
+      },
+      {
+        "name": "glt.MeltedCrayons",
+        "kind": "effect",
+        "line": "A row of crayons melts along the top edge and their colored wax runs down over the outgoing image as a wavy s…"
+      },
+      {
+        "name": "glt.Merger",
+        "kind": "effect",
+        "line": "Two small dark bodies appear in the outgoing picture and circle each other, bending it around them"
+      },
+      {
+        "name": "glt.MicroBrickCascade",
+        "kind": "effect",
+        "line": "The outgoing image fractures into a dense wall of tiny square tiles"
+      },
+      {
+        "name": "glt.Minesweeper",
+        "kind": "effect",
+        "line": "The outgoing image becomes a board of raised tiles"
+      },
+      {
+        "name": "glt.MoireWipe",
+        "kind": "effect",
+        "line": "Two sets of fine concentric rings, centered on two points that drift toward each other, overlay the image and…"
+      },
+      {
+        "name": "glt.MultiplyBlend",
+        "kind": "effect",
+        "line": "A crossfade through the multiplied blend of both images"
+      },
+      {
+        "name": "glt.Multitude",
+        "kind": "effect",
+        "line": "On each of four beats the outgoing picture multiplies into nine times as many copies of itself, up to thousan…"
+      },
+      {
+        "name": "glt.NailPolish",
+        "kind": "effect",
+        "line": "The incoming picture is lacquered over the outgoing one in three glossy strokes, middle first then left and r…"
+      },
+      {
+        "name": "glt.NeonTrails",
+        "kind": "effect",
+        "line": "Glowing racers speed across the outgoing image, turning at right angles and leaving cyan and orange trails of…"
+      },
+      {
+        "name": "glt.Neurons",
+        "kind": "effect",
+        "line": "Glowing nerve cells appear over the outgoing picture and push out wavy dendrites that reach for each other un…"
+      },
+      {
+        "name": "glt.Nightfall",
+        "kind": "effect",
+        "line": "Night crosses the frame like the shadow line of a turning globe"
+      },
+      {
+        "name": "glt.OffsetPrint",
+        "kind": "effect",
+        "line": "Separates the image into grainy fluorescent pink, teal, and yellow soy-ink offset plates that drift out of re…"
+      },
+      {
+        "name": "glt.Orizome",
+        "kind": "effect",
+        "line": "Two dyes soak into the outgoing image and spread as a mirrored, kaleidoscopic pattern of large soft blots, wh…"
+      },
+      {
+        "name": "glt.Oscilloscope",
+        "kind": "effect",
+        "line": "Collapses the image into glowing green analog oscilloscope waveform scanlines driven by luminance, morphs int…"
+      },
+      {
+        "name": "glt.OutlineCrumble",
+        "kind": "effect",
+        "line": "Thin cracks run through the outgoing image along its own outlines, then the pieces they cut sag loose and fal…"
+      },
+      {
+        "name": "glt.OutlineFill",
+        "kind": "effect",
+        "line": "The incoming image is colored in from its own outlines"
+      },
+      {
+        "name": "glt.OutlineTear",
+        "kind": "effect",
+        "line": "The outgoing image tears across along its own strongest outline, such as a horizon, showing white paper fibers"
+      },
+      {
+        "name": "glt.PaintBucket",
+        "kind": "effect",
+        "line": "The incoming image is poured in like a paint-bucket fill from two points"
+      }
+    ],
+    "fr": {}
+  },
+  {
+    "file": "transitions-all-2.js",
+    "name": "All transitions (2 of 2)",
+    "description": "The other transitions of gl-transitions, under their own names, part 2 of 2, read when asked for",
+    "lazy": true,
+    "version": "1.0.0",
+    "commands": [],
+    "entries": [
+      {
+        "name": "glt.PaperFold",
+        "kind": "effect",
+        "line": "The outgoing image is a sheet of paper that folds in half in 3D along a vertical crease, then in half again a…"
+      },
+      {
+        "name": "glt.PaperLayers",
+        "kind": "effect",
+        "line": "The incoming image is rebuilt as a stack of cut paper sheets, one per band of brightness"
+      },
+      {
+        "name": "glt.ParallaxSlices",
+        "kind": "effect",
+        "line": "Horizontal depth slices slide sideways at distinct parallax speeds with crisp drop shadows between layers, ca…"
+      },
+      {
+        "name": "glt.PenroseWipe",
+        "kind": "effect",
+        "line": "A star-like aperiodic Penrose rhombic tiling materializes over the frame as diamond tiles scale and open in a…"
+      },
+      {
+        "name": "glt.Perforate",
+        "kind": "effect",
+        "line": "A row of perforation holes is punched across the outgoing picture along a gentle wave"
+      },
+      {
+        "name": "glt.PetalGust",
+        "kind": "effect",
+        "line": "A gust of wind blows a storm of cherry blossom petals across the outgoing picture from the left"
+      },
+      {
+        "name": "glt.Photocopy",
+        "kind": "effect",
+        "line": "The outgoing image is photocopied again and again on a beat, each copy flashing out more skewed, shrunk and c…"
+      },
+      {
+        "name": "glt.Physarum",
+        "kind": "effect",
+        "line": "A slime mold spreads over the outgoing picture as in a time-lapse"
+      },
+      {
+        "name": "glt.PinchLift",
+        "kind": "effect",
+        "line": "The outgoing image is pinched at one point like a handkerchief"
+      },
+      {
+        "name": "glt.Pinwheel",
+        "kind": "effect",
+        "line": "A spinning pinwheel reveals the incoming image"
+      },
+      {
+        "name": "glt.PlasmaDissolve",
+        "kind": "effect",
+        "line": "A flowing plasma of sine waves, as in the old demos, draws moving bands through which the incoming image spre…"
+      },
+      {
+        "name": "glt.PlasmaGlobe",
+        "kind": "effect",
+        "line": "The outgoing picture becomes the glass of a plasma globe"
+      },
+      {
+        "name": "glt.PlusWipe",
+        "kind": "effect",
+        "line": "A plus-shaped cross grows from the center and widens its arms until the incoming image fills the frame"
+      },
+      {
+        "name": "glt.PointCharges",
+        "kind": "effect",
+        "line": "Charges appear in the outgoing picture, each holding a small view of the incoming one in a glass bead"
+      },
+      {
+        "name": "glt.Pointillism",
+        "kind": "effect",
+        "line": "Dissolves both images into vibrant pointillist dabbed paint dots of pure hues on warm woven canvas that swirl…"
+      },
+      {
+        "name": "glt.PopIn",
+        "kind": "effect",
+        "line": "The incoming image pops in as a rounded card over the outgoing one, with an elastic overshoot"
+      },
+      {
+        "name": "glt.PosterPaste",
+        "kind": "effect",
+        "line": "The incoming image is pasted over the outgoing one as a poster, sheet after sheet"
+      },
+      {
+        "name": "glt.Pound",
+        "kind": "effect",
+        "line": "Blow after blow lands on the outgoing picture as if pounding dough thin"
+      },
+      {
+        "name": "glt.PowerKaleido",
+        "kind": "effect",
+        "line": "The image folds into an animated kaleidoscope before revealing the incoming one"
+      },
+      {
+        "name": "glt.PrimaryLights",
+        "kind": "effect",
+        "line": "The lights dim on the outgoing image and three round beams of red, green and blue light glide in from three s…"
+      },
+      {
+        "name": "glt.Primitives",
+        "kind": "effect",
+        "line": "Flat red, yellow and blue circles, squares and triangles pop onto the outgoing picture one after another with…"
+      },
+      {
+        "name": "glt.Prisms",
+        "kind": "effect",
+        "line": "The frame is cut into 3D prisms that turn in a cascade, like a rotating billboard, from the outgoing image on…"
+      },
+      {
+        "name": "glt.ProgressiveLoad",
+        "kind": "effect",
+        "line": "The incoming picture loads over the outgoing one in passes, like a progressive image on a slow connection"
+      },
+      {
+        "name": "glt.ProjectorThrow",
+        "kind": "effect",
+        "line": "The lights go down on the outgoing image and a projector throws the incoming one onto it"
+      },
+      {
+        "name": "glt.Pupil",
+        "kind": "effect",
+        "line": "The outgoing picture turns out to be what an eye is looking at"
+      },
+      {
+        "name": "glt.Puzzle",
+        "kind": "effect",
+        "line": "The image is cut into jigsaw puzzle pieces that lift one after another and fall away, revealing the incoming…"
+      },
+      {
+        "name": "glt.PuzzleCube",
+        "kind": "effect",
+        "line": "The frame becomes the face of a twisty cube puzzle"
+      },
+      {
+        "name": "glt.QuadTurn",
+        "kind": "effect",
+        "line": "The image is cut into square tiles that turn in blocks of four like little turntables, a quarter turn at a ti…"
+      },
+      {
+        "name": "glt.QuadtreeBlocks",
+        "kind": "effect",
+        "line": "The outgoing image breaks into a quadtree of flat color blocks, small where it is detailed and large where it…"
+      },
+      {
+        "name": "glt.Quicksilver",
+        "kind": "effect",
+        "line": "Beads of mercury well up on the outgoing picture, each a curved mirror with the whole incoming picture in it"
+      },
+      {
+        "name": "glt.RadarSweep",
+        "kind": "effect",
+        "line": "A glowing emerald phosphor radar beam sweeps 360 degrees over a polar reticle with range rings and blips, ill…"
+      },
+      {
+        "name": "glt.RainPuddle",
+        "kind": "effect",
+        "line": "The outgoing picture is the reflection in a puddle when a shower starts"
+      },
+      {
+        "name": "glt.RainbowLanes",
+        "kind": "effect",
+        "line": "Thick round-headed lanes of paint, violet inside to red outside, race over the outgoing picture on concentric…"
+      },
+      {
+        "name": "glt.Reassemble",
+        "kind": "effect",
+        "line": "The outgoing image cracks into irregular shards that burst apart toward the viewer, each one turning over in…"
+      },
+      {
+        "name": "glt.Rebound",
+        "kind": "effect",
+        "line": "Thin grooves divide the outgoing picture into a wall of bricks"
+      },
+      {
+        "name": "glt.Recast",
+        "kind": "effect",
+        "line": "The outgoing picture's own colors move to redraw the incoming one, each point finding the color around it tha…"
+      },
+      {
+        "name": "glt.RectangleCover",
+        "kind": "effect",
+        "line": "A rectangle grows from the center to cover the outgoing image, then shrinks to reveal the incoming one"
+      },
+      {
+        "name": "glt.RectangleIris",
+        "kind": "effect",
+        "line": "The outgoing image shrinks into a small rectangle over a background color, then the incoming one grows from it"
+      },
+      {
+        "name": "glt.Reentry",
+        "kind": "effect",
+        "line": "A spacecraft breaks up on re-entry over the outgoing picture"
+      },
+      {
+        "name": "glt.Reflow",
+        "kind": "effect",
+        "line": "The outgoing image behaves like a paragraph in a text box that narrows from the right"
+      },
+      {
+        "name": "glt.Refraction",
+        "kind": "effect",
+        "line": "The frame is seen through flowing liquid glass that bends the outgoing image more and more, with rainbow frin…"
+      },
+      {
+        "name": "glt.Resurface",
+        "kind": "effect",
+        "line": "Like an ice resurfacer doing laps of a rink, a band drives counter-clockwise along the border of the outgoing…"
+      },
+      {
+        "name": "glt.Revolve",
+        "kind": "effect",
+        "line": "The outgoing image swirls and zooms with motion blur into the incoming one"
+      },
+      {
+        "name": "glt.RibbonTwist",
+        "kind": "effect",
+        "line": "The image twists like a ribbon around its horizontal center line, the twist travelling smoothly across its wi…"
+      },
+      {
+        "name": "glt.RingSpin",
+        "kind": "effect",
+        "line": "The frame is cut into concentric rings that spin like the dials of a combination lock, in alternating directi…"
+      },
+      {
+        "name": "glt.RingsWipe",
+        "kind": "effect",
+        "line": "Concentric rings ripple out from the center and, one after another, each sweeps around like a clock hand in t…"
+      },
+      {
+        "name": "glt.RodCoils",
+        "kind": "effect",
+        "line": "Three streams of yellow-hot wire cross the frame in opposite directions, dropping loop after loop onto the la…"
+      },
+      {
+        "name": "glt.Rolls",
+        "kind": "effect",
+        "line": "The outgoing image rolls away around a corner, revealing the incoming one"
+      },
+      {
+        "name": "glt.RoughToFine",
+        "kind": "effect",
+        "line": "Huge flat tilted squares in the incoming image's colors slap over the frame, then smaller ones tilted another…"
+      },
+      {
+        "name": "glt.Runway",
+        "kind": "effect",
+        "line": "As the outgoing image falls over backward onto a glossy floor and becomes the ground, the camera rises with i…"
+      },
+      {
+        "name": "glt.SandThrough",
+        "kind": "effect",
+        "line": "An orbital sander wanders over the outgoing picture as if it were a painted board"
+      },
+      {
+        "name": "glt.Sandblast",
+        "kind": "effect",
+        "line": "A jet of sand blasts across the outgoing picture in gusty streams"
+      },
+      {
+        "name": "glt.SawtoothWipe",
+        "kind": "effect",
+        "line": "A wipe whose edge is a row of sharp, regular triangular teeth sweeps across the frame, or two toothed edges t…"
+      },
+      {
+        "name": "glt.ScratchOff",
+        "kind": "effect",
+        "line": "Overlapping diagonal zig-zag strokes scrub across the outgoing image like a silver lottery scratch-off ticket…"
+      },
+      {
+        "name": "glt.ScreenPrintWipe",
+        "kind": "effect",
+        "line": "A squeegee sweeps back and forth across the frame four times, pushing a bead of ink ahead of its blade and pr…"
+      },
+      {
+        "name": "glt.ScrollWaves",
+        "kind": "effect",
+        "line": "Rows of flat waves in navy, teal and foam swell across the outgoing picture, neighboring rows rolling opposit…"
+      },
+      {
+        "name": "glt.SequinStroke",
+        "kind": "effect",
+        "line": "The picture becomes a field of overlapping reversible sequins"
+      },
+      {
+        "name": "glt.ShadowPlay",
+        "kind": "effect",
+        "line": "The incoming picture is a shadow caster between three colored lamps and the outgoing picture"
+      },
+      {
+        "name": "glt.ShardPush",
+        "kind": "effect",
+        "line": "Large triangles tile the frame and in each one the incoming image pushes the outgoing one out toward a corner…"
+      },
+      {
+        "name": "glt.Shoal",
+        "kind": "effect",
+        "line": "The outgoing picture turns out to be a dense shoal of silvery fish, every fish carrying its patch of it"
+      },
+      {
+        "name": "glt.Shockwave",
+        "kind": "effect",
+        "line": "A diagonal shockwave breaks the outgoing image into tiny falling glass tiles"
+      },
+      {
+        "name": "glt.ShoreWash",
+        "kind": "effect",
+        "line": "A thin sheet of water runs up over the outgoing image like the last of a wave on a beach, its lobed front edg…"
+      },
+      {
+        "name": "glt.Shred",
+        "kind": "effect",
+        "line": "The outgoing image is cut into paper strips that drop away at uneven speeds, tilting as they fall, revealing…"
+      },
+      {
+        "name": "glt.Simmer",
+        "kind": "effect",
+        "line": "The outgoing picture comes to the boil like thick hot paint"
+      },
+      {
+        "name": "glt.SketchDissolve",
+        "kind": "effect",
+        "line": "The outgoing image fades back to blank paper while the incoming one is drawn on it in pencil, outlines first…"
+      },
+      {
+        "name": "glt.SkiTracks",
+        "kind": "effect",
+        "line": "A row of unseen skiers drops into the outgoing picture from the top and carves linked S-turns down it, throwi…"
+      },
+      {
+        "name": "glt.SkyLanterns",
+        "kind": "effect",
+        "line": "The outgoing picture rounds into a paper lantern lit warmly from inside and drifts off into the dusk over the…"
+      },
+      {
+        "name": "glt.SlashSplit",
+        "kind": "effect",
+        "line": "A bright blade stroke slashes diagonally across the outgoing image with a flash, then the two cut halves slip…"
+      },
+      {
+        "name": "glt.SlideAwayRight",
+        "kind": "effect",
+        "line": "The outgoing image slides to the right, uncovering a crossfade to the incoming one"
+      },
+      {
+        "name": "glt.Slipstream",
+        "kind": "effect",
+        "line": "The outgoing image settles into flowing bands of its flat tones"
+      },
+      {
+        "name": "glt.SlitScan",
+        "kind": "effect",
+        "line": "A bright vertical slit sweeps across the frame like classic slit-scan photography, freezing stretched time-ri…"
+      },
+      {
+        "name": "glt.SlitStretch",
+        "kind": "effect",
+        "line": "The outgoing image is a sheet cut with rows of staggered slits that is pulled from both ends"
+      },
+      {
+        "name": "glt.SlitThread",
+        "kind": "effect",
+        "line": "A slit is cut across the middle of the outgoing image and the incoming image is pulled down through it from b…"
+      },
+      {
+        "name": "glt.SlotReels",
+        "kind": "effect",
+        "line": "The frame is cut into vertical reels that spin downward like drums, motion-blurred with speed, carrying the o…"
+      },
+      {
+        "name": "glt.SnakeBlockWipe",
+        "kind": "effect",
+        "line": "Blocks switch to the incoming image one at a time, row after row from the top (or column after column from th…"
+      },
+      {
+        "name": "glt.Snap",
+        "kind": "effect",
+        "line": "The outgoing image spans the frame like a plank held at its sides"
+      },
+      {
+        "name": "glt.Snapshot",
+        "kind": "effect",
+        "line": "A camera flash freezes the outgoing image into a printed photo with a white border, which shrinks, tilts and…"
+      },
+      {
+        "name": "glt.SnowballFight",
+        "kind": "effect",
+        "line": "Snowballs are thrown at the outgoing picture from behind the viewer"
+      },
+      {
+        "name": "glt.Snowflake",
+        "kind": "effect",
+        "line": "A six-armed paper snowflake is cut out of the outgoing picture"
+      },
+      {
+        "name": "glt.Soak",
+        "kind": "effect",
+        "line": "A drop of water lands on the outgoing image as if it were a sheet of paper"
+      },
+      {
+        "name": "glt.SoapDrop",
+        "kind": "effect",
+        "line": "A drop of soap touches the outgoing image, which floats on water like a skin"
+      },
+      {
+        "name": "glt.SoapFilm",
+        "kind": "effect",
+        "line": "The outgoing picture becomes a reflection on a soap film stretched across the frame"
+      },
+      {
+        "name": "glt.Somersault",
+        "kind": "effect",
+        "line": "A tiny square of the incoming picture pops up in the outgoing one, then flips over its corner again and again…"
+      },
+      {
+        "name": "glt.SourceSink",
+        "kind": "effect",
+        "line": "The incoming image wells up from one point as a round bubble while the outgoing one streams away along curved…"
+      },
+      {
+        "name": "glt.SparkCurtain",
+        "kind": "effect",
+        "line": "A waterfall firework is lit along the top of the outgoing picture"
+      },
+      {
+        "name": "glt.Sparkler",
+        "kind": "effect",
+        "line": "A crackling sparkler writes a looping joined-up line across the outgoing image"
+      },
+      {
+        "name": "glt.SpectralTrails",
+        "kind": "effect",
+        "line": "The image whirls round and zooms while each color of the spectrum lives at a slightly different moment, red l…"
+      },
+      {
+        "name": "glt.Spectrum",
+        "kind": "effect",
+        "line": "The outgoing picture is squeezed into a slit of light that a prism spreads out into a rainbow across the whol…"
+      },
+      {
+        "name": "glt.SpeedLines",
+        "kind": "effect",
+        "line": "Comic-style speed lines shoot in from the edges of the frame toward a focus point as the outgoing image punch…"
+      },
+      {
+        "name": "glt.SpinningTop",
+        "kind": "effect",
+        "line": "The outgoing image curls round into a spinning top standing on its point, which whirls faster and faster with…"
+      },
+      {
+        "name": "glt.SpiralBlockWipe",
+        "kind": "effect",
+        "line": "Square blocks switch to the incoming image one after another along a rectangular spiral, from the border inwa…"
+      },
+      {
+        "name": "glt.SpiralLines",
+        "kind": "effect",
+        "line": "The outgoing picture is redrawn as one continuous spiral line winding inward on paper, thick in its darks and…"
+      },
+      {
+        "name": "glt.SplitDiopter",
+        "kind": "effect",
+        "line": "A cinema split-diopter lens seam slides across the frame with one side razor sharp and the other in dreamy op…"
+      },
+      {
+        "name": "glt.SplitFlap",
+        "kind": "effect",
+        "line": "The frame becomes a split-flap board"
+      },
+      {
+        "name": "glt.SplitSlideOutHorizontal",
+        "kind": "effect",
+        "line": "The outgoing image slides out as two halves moving horizontally in opposite directions"
+      },
+      {
+        "name": "glt.SplitSlideOutVertical",
+        "kind": "effect",
+        "line": "The outgoing image slides out as two halves moving vertically in opposite directions"
+      },
+      {
+        "name": "glt.SpotlightWipe",
+        "kind": "effect",
+        "line": "The stage lights go down on the outgoing image and a soft oval spotlight searches across it along a curved pa…"
+      },
+      {
+        "name": "glt.Squeeze",
+        "kind": "effect",
+        "line": "The outgoing image is squeezed into a line with color separation, revealing the incoming one"
+      },
+      {
+        "name": "glt.StarTrails",
+        "kind": "effect",
+        "line": "The outgoing image starts to turn around a pole like the night sky in a long exposure"
+      },
+      {
+        "name": "glt.StaticWipe",
+        "kind": "effect",
+        "line": "A wipe from top to bottom with a band of TV static at its edge"
+      },
+      {
+        "name": "glt.Steamroll",
+        "kind": "effect",
+        "line": "The incoming picture arrives wound on a heavy roller that rolls across the outgoing one from left to right, p…"
+      },
+      {
+        "name": "glt.StereoViewer",
+        "kind": "effect",
+        "line": "Both images shrink into rounded cards that swap, like a stereo viewer toy"
+      },
+      {
+        "name": "glt.StickySplit",
+        "kind": "effect",
+        "line": "The outgoing image is pulled apart down the middle like melted cheese"
+      },
+      {
+        "name": "glt.StippleDissolve",
+        "kind": "effect",
+        "line": "Breaks the image down into fine pen-and-ink stipple dots on warm paper that scatter and regroup into the inco…"
+      },
+      {
+        "name": "glt.StopMotion",
+        "kind": "effect",
+        "line": "The outgoing image is a paper cutout that jerks off the frame in choppy stop-motion steps, with a tiny new ti…"
+      },
+      {
+        "name": "glt.Stratify",
+        "kind": "effect",
+        "line": "The outgoing image separates by its own brightness like oil and water"
+      },
+      {
+        "name": "glt.Streamgraph",
+        "kind": "effect",
+        "line": "The outgoing picture turns into the stacked layers of an area chart"
+      },
+      {
+        "name": "glt.StrobeToss",
+        "kind": "effect",
+        "line": "The incoming image is tossed in as a small card that flies along an arc over the outgoing image and lands ful…"
+      },
+      {
+        "name": "glt.Subdivide",
+        "kind": "effect",
+        "line": "The outgoing image is cut in quick beats like a sheet under a guillotine, each piece cut again across its lon…"
+      },
+      {
+        "name": "glt.SunDisc",
+        "kind": "effect",
+        "line": "The outgoing image's tones draw together into nested flat discs around its brightest place, like a paper sun"
+      },
+      {
+        "name": "glt.Supergraphic",
+        "kind": "effect",
+        "line": "The outgoing image's flat tones straighten into one big S of parallel stripes that slowly turns"
+      },
+      {
+        "name": "glt.Swell",
+        "kind": "effect",
+        "line": "Points of light all over the outgoing image swell into flat, crisp discs of their own colors, the brightest f…"
+      },
+      {
+        "name": "glt.Swim",
+        "kind": "effect",
+        "line": "The outgoing image turns into a fish and swims out of the frame head first"
+      },
+      {
+        "name": "glt.Tableau",
+        "kind": "effect",
+        "line": "The outgoing image parts like a theater tableau curtain"
+      },
+      {
+        "name": "glt.TangentMotionBlur",
+        "kind": "effect",
+        "line": "The outgoing image is flung away along a curve with motion blur"
+      },
+      {
+        "name": "glt.ThreeInks",
+        "kind": "effect",
+        "line": "The outgoing image is reduced to three flat inks that overprint, light and dark, warm and cool, green and pur…"
+      },
+      {
+        "name": "glt.TidalBands",
+        "kind": "effect",
+        "line": "From one corner on, the outgoing image's shapes comb out into bold wavy stripes of its own flat colors that s…"
+      },
+      {
+        "name": "glt.TigerEye",
+        "kind": "effect",
+        "line": "The outgoing image turns into the silky, wavy fibers of a polished stone"
+      },
+      {
+        "name": "glt.TileBlast",
+        "kind": "effect",
+        "line": "The outgoing image breaks into square tiles that blast toward the viewer from a point, the nearest ones first…"
+      },
+      {
+        "name": "glt.TileConveyor",
+        "kind": "effect",
+        "line": "Gaps open between the tiles of the outgoing image over a track that winds through every tile"
+      },
+      {
+        "name": "glt.TileRings",
+        "kind": "effect",
+        "line": "The image is cut into tiles that ride concentric rectangular rings like the dials of a combination lock"
+      },
+      {
+        "name": "glt.TilesWave",
+        "kind": "effect",
+        "line": "The incoming image is revealed tile by tile in a diagonal wave"
+      },
+      {
+        "name": "glt.Tinsel",
+        "kind": "effect",
+        "line": "The outgoing image becomes a shimmering tinsel curtain of thin vertical strands swung by a breeze"
+      },
+      {
+        "name": "glt.Toggles",
+        "kind": "effect",
+        "line": "The picture becomes a grid of cards"
+      },
+      {
+        "name": "glt.TonalHills",
+        "kind": "effect",
+        "line": "The outgoing image slumps from the sky down into layered hills of its own flat colors"
+      },
+      {
+        "name": "glt.ToneBurst",
+        "kind": "effect",
+        "line": "The brightest parts of the outgoing image burst into flat vivid color, and a run of five colors pours down th…"
+      },
+      {
+        "name": "glt.TopBottom",
+        "kind": "effect",
+        "line": "The outgoing image shrinks away upward while the incoming one slides in from the bottom"
+      },
+      {
+        "name": "glt.Torsion",
+        "kind": "effect",
+        "line": "Twisting waves run out from the center, each ring of the outgoing image rocking against the next until its sh…"
+      },
+      {
+        "name": "glt.Trellis",
+        "kind": "effect",
+        "line": "The image is painted on slats pinned together like an expanding garden trellis"
+      },
+      {
+        "name": "glt.TripleMatch",
+        "kind": "effect",
+        "line": "The outgoing picture becomes a board of square tiles"
+      },
+      {
+        "name": "glt.TruchetWipe",
+        "kind": "effect",
+        "line": "A grid of square tiles, each holding two quarter-circle arcs, links into long winding paths"
+      },
+      {
+        "name": "glt.Tumble",
+        "kind": "effect",
+        "line": "The outgoing image is thrown away like a rigid card, tumbling end over end with a slight spin as it flies off…"
+      },
+      {
+        "name": "glt.TvRoll",
+        "kind": "effect",
+        "line": "The outgoing image rolls faster and faster, like an old TV losing its vertical hold, then the roll slows down…"
+      },
+      {
+        "name": "glt.TwinDragons",
+        "kind": "effect",
+        "line": "The grains of the outgoing image join in pairs, and the pairs in pairs, each time growing into a bigger drago…"
+      },
+      {
+        "name": "glt.Umbrella",
+        "kind": "effect",
+        "line": "Seen from above, an umbrella made of the incoming picture pops open over the outgoing one"
+      },
+      {
+        "name": "glt.Unbox",
+        "kind": "effect",
+        "line": "The incoming image is tossed in folded up as an open card box, its middle the floor and its borders the walls…"
+      },
+      {
+        "name": "glt.Undercover",
+        "kind": "effect",
+        "line": "The incoming picture turns up tiny inside the outgoing one, wearing its colors so that no edge shows"
+      },
+      {
+        "name": "glt.UndulatingBurnOut",
+        "kind": "effect",
+        "line": "A circle with a wavy edge burns out from the center to reveal the incoming image"
+      },
+      {
+        "name": "glt.Unstack",
+        "kind": "effect",
+        "line": "The outgoing image is a stack of horizontal bands with the incoming image stacked on top of it, out of frame"
+      },
+      {
+        "name": "glt.Unstir",
+        "kind": "effect",
+        "line": "The outgoing picture is a liquid that whirls stir one after another, stretching it into curls, ribbons and fi…"
+      },
+      {
+        "name": "glt.Vaporize",
+        "kind": "effect",
+        "line": "The outgoing image goes up in smoke"
+      },
+      {
+        "name": "glt.Venn",
+        "kind": "effect",
+        "line": "Three translucent colored circles pop onto the outgoing picture one after another and slide together into a V…"
+      },
+      {
+        "name": "glt.ViscousFingers",
+        "kind": "effect",
+        "line": "The incoming image is pushed into the outgoing one like air into oil squeezed between two glass plates"
+      },
+      {
+        "name": "glt.Vortex",
+        "kind": "effect",
+        "line": "The outgoing image breaks into hundreds of small squares that a tornado carries away along a spiral around th…"
+      },
+      {
+        "name": "glt.WallFlyby",
+        "kind": "effect",
+        "line": "The camera pulls back and tilts"
+      },
+      {
+        "name": "glt.WaterWindow",
+        "kind": "effect",
+        "line": "Seen from under water, the surface mirrors the outgoing picture everywhere except in a trembling round window…"
+      },
+      {
+        "name": "glt.WaterfallWipe",
+        "kind": "effect",
+        "line": "Blocks of the incoming image pour down from above the frame column after column, like a waterfall"
+      },
+      {
+        "name": "glt.WaveTessellate",
+        "kind": "effect",
+        "line": "Interlocking undulating wave-shaped tiles morph out of the outgoing image's grid, with alternating tiles slid…"
+      },
+      {
+        "name": "glt.WaveWipe",
+        "kind": "effect",
+        "line": "A breaking wave crashes across the frame, its lip curling over in front of its face and throwing foam and spr…"
+      },
+      {
+        "name": "glt.WhipTilt",
+        "kind": "effect",
+        "line": "The camera tilts fast from the outgoing image to the incoming one, set edge to edge at an angle above it, str…"
+      },
+      {
+        "name": "glt.Whirl",
+        "kind": "effect",
+        "line": "Squares open one inside another out of the middle of the frame, each turned a little more than the last and s…"
+      },
+      {
+        "name": "glt.Whirlwind",
+        "kind": "effect",
+        "line": "A whirlwind crosses the frame from left to right"
+      },
+      {
+        "name": "glt.Whittle",
+        "kind": "effect",
+        "line": "Straight cuts are scored across the outgoing image one after another, and each time the piece beyond the cut…"
+      },
+      {
+        "name": "glt.Wind",
+        "kind": "effect",
+        "line": "A ragged left-to-right wipe, as if the image was blown away by the wind"
+      },
+      {
+        "name": "glt.WindowSlices",
+        "kind": "effect",
+        "line": "The incoming image appears through vertical slices that widen"
+      },
+      {
+        "name": "glt.Woodcut",
+        "kind": "effect",
+        "line": "Carves the outgoing image into bold black-and-cream linocut gouge strokes following image contours, morphs in…"
+      },
+      {
+        "name": "glt.Wormhole",
+        "kind": "effect",
+        "line": "A small glass-like sphere opens in the outgoing picture and bends the scene around it, with the incoming worl…"
+      },
+      {
+        "name": "glt.Wrench",
+        "kind": "effect",
+        "line": "The outgoing picture is a tray of stuck tiles that is wrenched"
+      },
+      {
+        "name": "glt.XorSquares",
+        "kind": "effect",
+        "line": "Small squares in flat colors of the incoming image run out along diagonals, double into bigger squares, then…"
+      },
+      {
+        "name": "glt.XorWipe",
+        "kind": "effect",
+        "line": "Discs grow one after another from five points across the frame and every disc edge flips what it passes over,…"
+      },
+      {
+        "name": "glt.ZoomWipeLeft",
+        "kind": "effect",
+        "line": "Zooms into the outgoing image, then the incoming one wipes in from right to left"
+      },
+      {
+        "name": "glt.ZoomWipeRight",
+        "kind": "effect",
+        "line": "Zooms into the outgoing image, then the incoming one wipes in from left to right"
+      }
+    ],
+    "fr": {}
   }
 ]

@@ -457,6 +457,8 @@
     "backgrounds": "Fonds",
     "sounds": "Sons",
     "media": "Médias",
+    "moreTransitions": "Plus de transitions (354 autres)",
+    "transitionsLoading": "Chargement des transitions…",
     "models": "Modèles",
     "mine": "Mes presets",
     "kit": "kit de style",
@@ -1938,6 +1940,7 @@
     "viewHint": "Le studio : vous dirigez le film avec des mots, Tramme le met en scène, le fabrique et le revoit. L'atelier : les calques, la timeline et l'inspecteur, pour le détail. Le même projet dans les deux cas."
   },
   "timeline": {
+    "moreTransitions": "Plus de transitions dans la bibliothèque…",
     "addTransition": "Transition depuis le plan d'avant…",
     "changeTransition": "Changer la transition…",
     "transitionHint": "les deux plans se chevauchent grâce aux marges de leurs fichiers",

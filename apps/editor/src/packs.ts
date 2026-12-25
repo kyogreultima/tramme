@@ -9,6 +9,7 @@
 // in the editor: its tools read it at authoring time with ctx.packFile, and
 // only what they used is written into the project.
 
+import { signal } from '@preact/signals';
 import type { NodeType, Op, ToolContext, TrammeDoc } from '@tramme/core';
 import { compareVersions, manifestOf } from '@tramme/project';
 import type { Command } from './ai/commands.ts';
@@ -32,7 +33,33 @@ export interface PackEntry {
   entries?: { name: string; kind: 'node' | 'tool' | 'effect'; line: string }[];
   /** the French of those commands' titles and descriptions */
   fr?: Record<string, string>;
+  /** read only when first asked for (plan G2.2: the transitions, too heavy to load with every project) */
+  lazy?: boolean;
 }
+
+/** the lazy packs asked for in this session: attached from then on */
+export const wantedPacks = signal<ReadonlySet<string>>(new Set());
+let packLoader: (() => Promise<void>) | null = null;
+/** the editor's preview attaches the packs asked for (set once, by the preview) */
+export function setPackLoader(load: () => Promise<void>) { packLoader = load; }
+
+/** asks for lazy packs: attached, and their vocabulary in the registry, once this resolves (nothing to do for one already asked for) */
+export async function wantPacks(files: readonly string[]): Promise<void> {
+  const now = wantedPacks.peek(), more = files.filter((f) => !now.has(f));
+  if (!more.length) return;
+  wantedPacks.value = new Set([...now, ...more]);
+  await packLoader?.();
+}
+
+/** the packs a project reaches now: every one that is not lazy, a lazy one once asked for or once the project holds its copy */
+export function reachedPacks(packs: PackEntry[], doc: TrammeDoc): PackEntry[] {
+  const held = new Set(Object.values(doc.assets ?? {}).filter((a) => a.type === 'module').map((a) => (a as { src?: string }).src));
+  const wanted = wantedPacks.peek();
+  return packs.filter((p) => !p.lazy || wanted.has(p.file) || held.has(`plugins/${p.file}`));
+}
+
+/** the transition packs: the chosen ones, then every other one (plan G2) */
+export const TRANSITION_PACKS = { chosen: ['transitions.js'], all: ['transitions.js', 'transitions-all-1.js', 'transitions-all-2.js'] };
 
 let cache: PackEntry[] | null = null;
 const packModule = (file: unknown): file is string => typeof file === 'string' && /^[a-zA-Z0-9_-]+\.m?js$/.test(file);
@@ -43,7 +70,8 @@ const packIndex = (value: unknown): value is PackEntry[] => Array.isArray(value)
     command && typeof command.name === 'string' && typeof command.title === 'string' && typeof command.description === 'string'))) &&
   (pack.entries === undefined || (Array.isArray(pack.entries) && pack.entries.length <= 256 && pack.entries.every((entry: NonNullable<PackEntry['entries']>[number]) =>
     entry && typeof entry.name === 'string' && typeof entry.line === 'string' && ['node', 'tool', 'effect'].includes(entry.kind)))) &&
-  (pack.fr === undefined || (pack.fr && typeof pack.fr === 'object' && !Array.isArray(pack.fr) && Object.values(pack.fr).every((line) => typeof line === 'string'))));
+  (pack.fr === undefined || (pack.fr && typeof pack.fr === 'object' && !Array.isArray(pack.fr) && Object.values(pack.fr).every((line) => typeof line === 'string'))) &&
+  (pack.lazy === undefined || typeof pack.lazy === 'boolean'));
 
 /** the packs that ship with this editor, from its own index (fetched once it answers; asked again after a failure) */
 export async function shippedPacks(): Promise<PackEntry[]> {
@@ -70,7 +98,11 @@ export function packLines(packs: PackEntry[]): string[] {
 export const PRESCRIPTIVE_PACKS = new Set(['interface.js', 'walkthrough.js']);
 
 export function assistantPackLines(packs: PackEntry[]): string[] {
-  return packLines(packs.filter((p) => !PRESCRIPTIVE_PACKS.has(p.file)));
+  // a lazy pack holds too many entries for the instructions (the transitions: hundreds): one line says it is there
+  return [
+    ...packLines(packs.filter((p) => !PRESCRIPTIVE_PACKS.has(p.file) && !p.lazy)),
+    ...packs.filter((p) => p.lazy && p.description).map((p) => `${packStem(p.file)} (${p.name}): ${p.description}; list_nodes { query: "transition" } loads and lists them`),
+  ];
 }
 
 /** a pack file's stem: its data folder beside the module, and its meta id (tramme/<stem>) */

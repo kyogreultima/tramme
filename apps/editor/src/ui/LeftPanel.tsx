@@ -36,11 +36,18 @@ import { runCommand } from '../ai/conversation.ts';
 import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts';
 import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteLayers, replaceMediaMenu, resetTransform, revealInList, toggleLock, ungroupSelection } from './layer-actions.ts';
 import { mediaPropOf } from '../layer-ops.ts';
-import { ShelfPanel } from './Shelf.tsx';
+import { openShelfTab, ShelfPanel, type ShelfTab } from './Shelf.tsx';
 import { animateMenu } from './AnimationSection.tsx';
 import { savingPreset } from './SavePreset.tsx';
 
 const tab = signal<'layers' | 'assets' | 'tokens' | 'library'>('layers');
+
+/** the Library shown, on one of its tabs (the panel's tab, or the phone's Effects tab where the panel is not) */
+export function showLibrary(at?: ShelfTab) {
+  tab.value = 'library';
+  if (matchMedia('(max-width: 760px)').matches) S.mobileTab.value = 'effects';
+  if (at) openShelfTab(at);
+}
 
 // ── new layers ───────────────────────────────────────────────
 // newLayer and mediaLayer live in model.ts (tested without the interface)

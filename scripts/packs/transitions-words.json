@@ -3286,5 +3286,1423 @@
    "Zoom quickness",
    "Vitesse du zoom"
   ]
+ },
+ "otherTitles": {
+  "Accretion disk": [
+   "Accretion disk",
+   "Disque d'accrétion"
+  ],
+  "Air show": [
+   "Air show",
+   "Meeting aérien"
+  ],
+  "Alike": [
+   "Alike",
+   "Ressemblance"
+  ],
+  "Anaglyph": [
+   "Anaglyph",
+   "Anaglyphe"
+  ],
+  "Anodize": [
+   "Anodize",
+   "Anodisation"
+  ],
+  "Arc leaps": [
+   "Arc leaps",
+   "Arcs sautés"
+  ],
+  "Arcing": [
+   "Arcing",
+   "Arcs électriques"
+  ],
+  "Ascii": [
+   "ASCII",
+   "ASCII"
+  ],
+  "Atom": [
+   "Atom",
+   "Atome"
+  ],
+  "Bad bytes": [
+   "Bad bytes",
+   "Octets corrompus"
+  ],
+  "Bead up": [
+   "Bead up",
+   "Perlage"
+  ],
+  "Bent rays": [
+   "Bent rays",
+   "Rayons courbés"
+  ],
+  "Billow wipe": [
+   "Billow wipe",
+   "Volet gonflé"
+  ],
+  "Bite": [
+   "Bite",
+   "Morsure"
+  ],
+  "Black light": [
+   "Black light",
+   "Lumière noire"
+  ],
+  "Bleach": [
+   "Bleach",
+   "Décoloration"
+  ],
+  "Block cover": [
+   "Block cover",
+   "Recouvrement en blocs"
+  ],
+  "Blossom": [
+   "Blossom",
+   "Éclosion"
+  ],
+  "Blueprint": [
+   "Blueprint",
+   "Plan d'architecte"
+  ],
+  "Bottleneck": [
+   "Bottleneck",
+   "Goulot"
+  ],
+  "Bounce": [
+   "Bounce",
+   "Rebond"
+  ],
+  "Bow tie": [
+   "Bow tie",
+   "Nœud papillon"
+  ],
+  "Bow tie horizontal": [
+   "Bow tie horizontal",
+   "Nœud papillon horizontal"
+  ],
+  "Box close": [
+   "Box close",
+   "Boîte qui se ferme"
+  ],
+  "Braid": [
+   "Braid",
+   "Tresse"
+  ],
+  "Brick collapse": [
+   "Brick collapse",
+   "Briques qui s'effondrent"
+  ],
+  "Buffering": [
+   "Buffering",
+   "Chargement"
+  ],
+  "Bullseyes": [
+   "Bullseyes",
+   "Cibles"
+  ],
+  "Bumpers": [
+   "Bumpers",
+   "Pare-chocs"
+  ],
+  "Butterfly flight": [
+   "Butterfly flight",
+   "Vol de papillon"
+  ],
+  "Butterfly wave scrawler": [
+   "Butterfly wave scrawler",
+   "Papillon ondulant"
+  ],
+  "Capsules": [
+   "Capsules",
+   "Capsules"
+  ],
+  "Captcha": [
+   "Captcha",
+   "Captcha"
+  ],
+  "Card deal": [
+   "Card deal",
+   "Cartes distribuées"
+  ],
+  "Card stunt": [
+   "Card stunt",
+   "Mosaïque de cartons"
+  ],
+  "Card swipe": [
+   "Card swipe",
+   "Carte glissée"
+  ],
+  "Cell dissolve": [
+   "Cell dissolve",
+   "Dissolution en cellules"
+  ],
+  "Centrifuge": [
+   "Centrifuge",
+   "Centrifugeuse"
+  ],
+  "Champagne": [
+   "Champagne",
+   "Champagne"
+  ],
+  "Checker wave": [
+   "Checker wave",
+   "Vague en damier"
+  ],
+  "Chessboard": [
+   "Chessboard",
+   "Échiquier"
+  ],
+  "Choppy": [
+   "Choppy",
+   "Saccadé"
+  ],
+  "Chrysanthemum": [
+   "Chrysanthemum",
+   "Chrysanthème"
+  ],
+  "Circle burst": [
+   "Circle burst",
+   "Éclatement en cercles"
+  ],
+  "Circle packing": [
+   "Circle packing",
+   "Cercles serrés"
+  ],
+  "Clapperboard": [
+   "Clapperboard",
+   "Clap"
+  ],
+  "Cleave": [
+   "Cleave",
+   "Fendre"
+  ],
+  "Cloisonne": [
+   "Cloisonné",
+   "Cloisonné"
+  ],
+  "Clothesline": [
+   "Clothesline",
+   "Corde à linge"
+  ],
+  "Cloud banks": [
+   "Cloud banks",
+   "Bancs de nuages"
+  ],
+  "Cloud dive": [
+   "Cloud dive",
+   "Plongée dans les nuages"
+  ],
+  "Coalesce": [
+   "Coalesce",
+   "Fusion"
+  ],
+  "Code rain": [
+   "Code rain",
+   "Pluie de code"
+  ],
+  "Coin settle": [
+   "Coin settle",
+   "Pièce qui se pose"
+  ],
+  "Colour coords": [
+   "Colour coords",
+   "Coordonnées de couleur"
+  ],
+  "Colour distance": [
+   "Colour distance",
+   "Distance de couleur"
+  ],
+  "Colour fields": [
+   "Colour fields",
+   "Champs de couleur"
+  ],
+  "Colour panel wipe": [
+   "Colour panel wipe",
+   "Volet en panneaux colorés"
+  ],
+  "Colour powder": [
+   "Colour powder",
+   "Poudre colorée"
+  ],
+  "Colour wrap": [
+   "Colour wrap",
+   "Enveloppe de couleur"
+  ],
+  "Comic panels": [
+   "Comic panels",
+   "Cases de bande dessinée"
+  ],
+  "Condensation": [
+   "Condensation",
+   "Condensation"
+  ],
+  "Core punch": [
+   "Core punch",
+   "Percée centrale"
+  ],
+  "Corner pin": [
+   "Corner pin",
+   "Épingle de coin"
+  ],
+  "Crankshaft": [
+   "Crankshaft",
+   "Vilebrequin"
+  ],
+  "Craze": [
+   "Craze",
+   "Craquelé"
+  ],
+  "Crazy parametric fun": [
+   "Crazy parametric fun",
+   "Folie paramétrique"
+  ],
+  "Crosshatch": [
+   "Crosshatch",
+   "Hachures croisées"
+  ],
+  "Cryo jets": [
+   "Cryo jets",
+   "Jets cryogéniques"
+  ],
+  "Cubist split": [
+   "Cubist split",
+   "Découpe cubiste"
+  ],
+  "Curdle": [
+   "Curdle",
+   "Caillé"
+  ],
+  "Curtain rise": [
+   "Curtain rise",
+   "Lever de rideau"
+  ],
+  "Curtains": [
+   "Curtains",
+   "Rideaux"
+  ],
+  "Cymatics": [
+   "Cymatics",
+   "Cymatique"
+  ],
+  "Dam break": [
+   "Dam break",
+   "Rupture de barrage"
+  ],
+  "Dark adapt": [
+   "Dark adapt",
+   "Accommodation au noir"
+  ],
+  "Deinterleave": [
+   "Deinterleave",
+   "Désentrelacement"
+  ],
+  "Denoise": [
+   "Denoise",
+   "Débruitage"
+  ],
+  "Diffuse dissolve": [
+   "Diffuse dissolve",
+   "Dissolution diffuse"
+  ],
+  "Directional scaled": [
+   "Directional scaled",
+   "Glissé orienté à l'échelle"
+  ],
+  "Disc cascade": [
+   "Disc cascade",
+   "Cascade de disques"
+  ],
+  "Disintegrate": [
+   "Disintegrate",
+   "Désintégration"
+  ],
+  "Domino fall": [
+   "Domino fall",
+   "Chute de dominos"
+  ],
+  "Donut": [
+   "Donut",
+   "Beignet"
+  ],
+  "Downburst": [
+   "Downburst",
+   "Rafale descendante"
+  ],
+  "Drape": [
+   "Drape",
+   "Drapé"
+  ],
+  "Drench": [
+   "Drench",
+   "Trempage"
+  ],
+  "Drop hop": [
+   "Drop hop",
+   "Saut de gouttes"
+  ],
+  "Dunk": [
+   "Dunk",
+   "Plongeon"
+  ],
+  "Edge glow": [
+   "Edge glow",
+   "Bords lumineux"
+  ],
+  "Empty slot": [
+   "Empty slot",
+   "Fente vide"
+  ],
+  "Equalizer wipe": [
+   "Equalizer wipe",
+   "Volet égaliseur"
+  ],
+  "Euclid squares": [
+   "Euclid squares",
+   "Carrés d'Euclide"
+  ],
+  "Eye blink": [
+   "Eye blink",
+   "Clignement d'œil"
+  ],
+  "Faceted glass": [
+   "Faceted glass",
+   "Verre à facettes"
+  ],
+  "Faint": [
+   "Faint",
+   "Évanouissement"
+  ],
+  "False reflection": [
+   "False reflection",
+   "Faux reflet"
+  ],
+  "Field reversal": [
+   "Field reversal",
+   "Inversion de champ"
+  ],
+  "Filament": [
+   "Filament",
+   "Filament"
+  ],
+  "Film dissolve": [
+   "Film dissolve",
+   "Dissolution pellicule"
+  ],
+  "Fisheye": [
+   "Fisheye",
+   "Fisheye"
+  ],
+  "Five triangles": [
+   "Five triangles",
+   "Cinq triangles"
+  ],
+  "Flame jets": [
+   "Flame jets",
+   "Jets de flammes"
+  ],
+  "Flame wipe": [
+   "Flame wipe",
+   "Volet de flammes"
+  ],
+  "Flow dissolve": [
+   "Flow dissolve",
+   "Dissolution fluide"
+  ],
+  "Flower wipe": [
+   "Flower wipe",
+   "Volet fleur"
+  ],
+  "Flutter": [
+   "Flutter",
+   "Battement"
+  ],
+  "Fly eye": [
+   "Fly eye",
+   "Œil de mouche"
+  ],
+  "Foil balloon": [
+   "Foil balloon",
+   "Ballon métallisé"
+  ],
+  "Folded ink": [
+   "Folded ink",
+   "Encre pliée"
+  ],
+  "Force field": [
+   "Force field",
+   "Champ de force"
+  ],
+  "Full house": [
+   "Full house",
+   "Full"
+  ],
+  "Funnel": [
+   "Funnel",
+   "Entonnoir"
+  ],
+  "Fur shake": [
+   "Fur shake",
+   "Fourrure secouée"
+  ],
+  "Galactic year": [
+   "Galactic year",
+   "Année galactique"
+  ],
+  "Gape": [
+   "Gape",
+   "Béance"
+  ],
+  "Gels": [
+   "Gels",
+   "Gélatines"
+  ],
+  "Geometric collage": [
+   "Geometric collage",
+   "Collage géométrique"
+  ],
+  "Girih": [
+   "Girih",
+   "Girih"
+  ],
+  "Glass pills": [
+   "Glass pills",
+   "Pilules de verre"
+  ],
+  "Gliders": [
+   "Gliders",
+   "Planeurs"
+  ],
+  "Glint dissolve": [
+   "Glint dissolve",
+   "Dissolution scintillante"
+  ],
+  "Glitch flicker": [
+   "Glitch flicker",
+   "Scintillement glitch"
+  ],
+  "Glitter dissolve": [
+   "Glitter dissolve",
+   "Dissolution pailletée"
+  ],
+  "Glow dissolve": [
+   "Glow dissolve",
+   "Dissolution lumineuse"
+  ],
+  "Golden angle": [
+   "Golden angle",
+   "Angle d'or"
+  ],
+  "Golden spiral": [
+   "Golden spiral",
+   "Spirale d'or"
+  ],
+  "Grease spots": [
+   "Grease spots",
+   "Taches de graisse"
+  ],
+  "Grisaille": [
+   "Grisaille",
+   "Grisaille"
+  ],
+  "Hand plane": [
+   "Hand plane",
+   "Rabot"
+  ],
+  "Hand prints": [
+   "Hand prints",
+   "Empreintes de mains"
+  ],
+  "Headlong": [
+   "Headlong",
+   "Tête la première"
+  ],
+  "Heat shrink": [
+   "Heat shrink",
+   "Rétraction à chaud"
+  ],
+  "Herringbone fold": [
+   "Herringbone fold",
+   "Pliage en chevrons"
+  ],
+  "Highlighter": [
+   "Highlighter",
+   "Surligneur"
+  ],
+  "Hilbert wipe": [
+   "Hilbert wipe",
+   "Volet de Hilbert"
+  ],
+  "Hinged squares": [
+   "Hinged squares",
+   "Carrés articulés"
+  ],
+  "Hologram": [
+   "Hologram",
+   "Hologramme"
+  ],
+  "Honeycomb fill": [
+   "Honeycomb fill",
+   "Remplissage en alvéoles"
+  ],
+  "Horizontal hold": [
+   "Horizontal hold",
+   "Décrochage horizontal"
+  ],
+  "Hue depth": [
+   "Hue depth",
+   "Profondeur de teinte"
+  ],
+  "Hyperbolic mosaic": [
+   "Hyperbolic mosaic",
+   "Mosaïque hyperbolique"
+  ],
+  "Ice ferns": [
+   "Ice ferns",
+   "Fougères de givre"
+  ],
+  "Impact frames": [
+   "Impact frames",
+   "Images d'impact"
+  ],
+  "Inchworm": [
+   "Inchworm",
+   "Chenille arpenteuse"
+  ],
+  "Interlace wipe": [
+   "Interlace wipe",
+   "Volet entrelacé"
+  ],
+  "Iris fold": [
+   "Iris fold",
+   "Iris plié"
+  ],
+  "Jackhammer": [
+   "Jackhammer",
+   "Marteau-piqueur"
+  ],
+  "Jacobs ladder": [
+   "Jacob's ladder",
+   "Échelle de Jacob"
+  ],
+  "Jacquard weave": [
+   "Jacquard weave",
+   "Tissage jacquard"
+  ],
+  "Jet streams": [
+   "Jet streams",
+   "Courants-jets"
+  ],
+  "Keyhole wipe": [
+   "Keyhole wipe",
+   "Volet trou de serrure"
+  ],
+  "Kick snare": [
+   "Kick snare",
+   "Grosse caisse et caisse claire"
+  ],
+  "Kinetic stripes": [
+   "Kinetic stripes",
+   "Rayures cinétiques"
+  ],
+  "Kite": [
+   "Kite",
+   "Cerf-volant"
+  ],
+  "Knead": [
+   "Knead",
+   "Pétrissage"
+  ],
+  "Kolam": [
+   "Kolam",
+   "Kolam"
+  ],
+  "Ladle": [
+   "Ladle",
+   "Louche"
+  ],
+  "Laser clean": [
+   "Laser clean",
+   "Nettoyage laser"
+  ],
+  "Lava lamp": [
+   "Lava lamp",
+   "Lampe à lave"
+  ],
+  "Leaf wipe": [
+   "Leaf wipe",
+   "Volet feuille"
+  ],
+  "Led wall": [
+   "LED wall",
+   "Mur de LED"
+  ],
+  "Left right": [
+   "Left right",
+   "Gauche droite"
+  ],
+  "Lens wipe": [
+   "Lens wipe",
+   "Volet lentille"
+  ],
+  "Lichen": [
+   "Lichen",
+   "Lichen"
+  ],
+  "Lichtenberg burn": [
+   "Lichtenberg burn",
+   "Brûlure de Lichtenberg"
+  ],
+  "Lightning flash": [
+   "Lightning flash",
+   "Éclair"
+  ],
+  "Lightning rift": [
+   "Lightning rift",
+   "Faille d'éclairs"
+  ],
+  "Line feed": [
+   "Line feed",
+   "Saut de ligne"
+  ],
+  "Linkup": [
+   "Linkup",
+   "Jonction"
+  ],
+  "Lissajous tiles": [
+   "Lissajous tiles",
+   "Tuiles de Lissajous"
+  ],
+  "Luminol": [
+   "Luminol",
+   "Luminol"
+  ],
+  "Marble race": [
+   "Marble race",
+   "Course de billes"
+  ],
+  "Marbling dissolve": [
+   "Marbling dissolve",
+   "Dissolution marbrée"
+  ],
+  "Melted crayons": [
+   "Melted crayons",
+   "Crayons fondus"
+  ],
+  "Merger": [
+   "Merger",
+   "Fusion"
+  ],
+  "Micro brick cascade": [
+   "Micro brick cascade",
+   "Cascade de micro-briques"
+  ],
+  "Minesweeper": [
+   "Minesweeper",
+   "Démineur"
+  ],
+  "Moire wipe": [
+   "Moiré wipe",
+   "Volet moiré"
+  ],
+  "Multiply blend": [
+   "Multiply blend",
+   "Fusion en produit"
+  ],
+  "Multitude": [
+   "Multitude",
+   "Multitude"
+  ],
+  "Nail polish": [
+   "Nail polish",
+   "Vernis à ongles"
+  ],
+  "Neon trails": [
+   "Neon trails",
+   "Traînées néon"
+  ],
+  "Neurons": [
+   "Neurons",
+   "Neurones"
+  ],
+  "Nightfall": [
+   "Nightfall",
+   "Tombée de la nuit"
+  ],
+  "Offset print": [
+   "Offset print",
+   "Impression offset"
+  ],
+  "Orizome": [
+   "Orizome",
+   "Orizomé"
+  ],
+  "Oscilloscope": [
+   "Oscilloscope",
+   "Oscilloscope"
+  ],
+  "Outline crumble": [
+   "Outline crumble",
+   "Contour qui s'effrite"
+  ],
+  "Outline fill": [
+   "Outline fill",
+   "Contour rempli"
+  ],
+  "Outline tear": [
+   "Outline tear",
+   "Contour déchiré"
+  ],
+  "Paint bucket": [
+   "Paint bucket",
+   "Pot de peinture"
+  ],
+  "Paper fold": [
+   "Paper fold",
+   "Papier plié"
+  ],
+  "Paper layers": [
+   "Paper layers",
+   "Couches de papier"
+  ],
+  "Parallax slices": [
+   "Parallax slices",
+   "Tranches en parallaxe"
+  ],
+  "Penrose wipe": [
+   "Penrose wipe",
+   "Volet de Penrose"
+  ],
+  "Perforate": [
+   "Perforate",
+   "Perforation"
+  ],
+  "Petal gust": [
+   "Petal gust",
+   "Rafale de pétales"
+  ],
+  "Photocopy": [
+   "Photocopy",
+   "Photocopie"
+  ],
+  "Physarum": [
+   "Physarum",
+   "Physarum"
+  ],
+  "Pinch lift": [
+   "Pinch lift",
+   "Pincement"
+  ],
+  "Pinwheel": [
+   "Pinwheel",
+   "Moulinet"
+  ],
+  "Plasma dissolve": [
+   "Plasma dissolve",
+   "Dissolution plasma"
+  ],
+  "Plasma globe": [
+   "Plasma globe",
+   "Boule plasma"
+  ],
+  "Plus wipe": [
+   "Plus wipe",
+   "Volet en croix"
+  ],
+  "Point charges": [
+   "Point charges",
+   "Charges ponctuelles"
+  ],
+  "Pointillism": [
+   "Pointillism",
+   "Pointillisme"
+  ],
+  "Pop in": [
+   "Pop in",
+   "Apparition"
+  ],
+  "Poster paste": [
+   "Poster paste",
+   "Affiche collée"
+  ],
+  "Pound": [
+   "Pound",
+   "Martèlement"
+  ],
+  "Power kaleido": [
+   "Power kaleido",
+   "Kaléidoscope intense"
+  ],
+  "Primary lights": [
+   "Primary lights",
+   "Lumières primaires"
+  ],
+  "Primitives": [
+   "Primitives",
+   "Primitives"
+  ],
+  "Prisms": [
+   "Prisms",
+   "Prismes"
+  ],
+  "Progressive load": [
+   "Progressive load",
+   "Chargement progressif"
+  ],
+  "Projector throw": [
+   "Projector throw",
+   "Faisceau du projecteur"
+  ],
+  "Pupil": [
+   "Pupil",
+   "Pupille"
+  ],
+  "Puzzle": [
+   "Puzzle",
+   "Puzzle"
+  ],
+  "Puzzle cube": [
+   "Puzzle cube",
+   "Cube casse-tête"
+  ],
+  "Quad turn": [
+   "Quad turn",
+   "Quart de tour"
+  ],
+  "Quadtree blocks": [
+   "Quadtree blocks",
+   "Blocs en arbre"
+  ],
+  "Quicksilver": [
+   "Quicksilver",
+   "Vif-argent"
+  ],
+  "Radar sweep": [
+   "Radar sweep",
+   "Balayage radar"
+  ],
+  "Rain puddle": [
+   "Rain puddle",
+   "Flaque de pluie"
+  ],
+  "Rainbow lanes": [
+   "Rainbow lanes",
+   "Couloirs arc-en-ciel"
+  ],
+  "Reassemble": [
+   "Reassemble",
+   "Réassemblage"
+  ],
+  "Rebound": [
+   "Rebound",
+   "Ricochet"
+  ],
+  "Recast": [
+   "Recast",
+   "Refonte"
+  ],
+  "Rectangle cover": [
+   "Rectangle cover",
+   "Recouvrement rectangle"
+  ],
+  "Rectangle iris": [
+   "Rectangle iris",
+   "Iris rectangulaire"
+  ],
+  "Reentry": [
+   "Reentry",
+   "Rentrée atmosphérique"
+  ],
+  "Reflow": [
+   "Reflow",
+   "Recomposition"
+  ],
+  "Refraction": [
+   "Refraction",
+   "Réfraction"
+  ],
+  "Resurface": [
+   "Resurface",
+   "Remontée"
+  ],
+  "Revolve": [
+   "Revolve",
+   "Révolution"
+  ],
+  "Ribbon twist": [
+   "Ribbon twist",
+   "Ruban torsadé"
+  ],
+  "Ring spin": [
+   "Ring spin",
+   "Anneau qui tourne"
+  ],
+  "Rings wipe": [
+   "Rings wipe",
+   "Volet en anneaux"
+  ],
+  "Rod coils": [
+   "Rod coils",
+   "Bobines de tiges"
+  ],
+  "Rolls": [
+   "Rolls",
+   "Rouleaux"
+  ],
+  "Rough to fine": [
+   "Rough to fine",
+   "Du grossier au fin"
+  ],
+  "Runway": [
+   "Runway",
+   "Piste d'atterrissage"
+  ],
+  "Sand through": [
+   "Sand through",
+   "Sablier"
+  ],
+  "Sandblast": [
+   "Sandblast",
+   "Sablage"
+  ],
+  "Sawtooth wipe": [
+   "Sawtooth wipe",
+   "Volet en dents de scie"
+  ],
+  "Scratch off": [
+   "Scratch off",
+   "Grattage"
+  ],
+  "Screen print wipe": [
+   "Screen print wipe",
+   "Volet sérigraphie"
+  ],
+  "Scroll waves": [
+   "Scroll waves",
+   "Vagues défilantes"
+  ],
+  "Sequin stroke": [
+   "Sequin stroke",
+   "Sequins caressés"
+  ],
+  "Shadow play": [
+   "Shadow play",
+   "Théâtre d'ombres"
+  ],
+  "Shard push": [
+   "Shard push",
+   "Poussée d'éclats"
+  ],
+  "Shoal": [
+   "Shoal",
+   "Banc de poissons"
+  ],
+  "Shockwave": [
+   "Shockwave",
+   "Onde de choc"
+  ],
+  "Shore wash": [
+   "Shore wash",
+   "Vague sur le rivage"
+  ],
+  "Shred": [
+   "Shred",
+   "Déchiquetage"
+  ],
+  "Simmer": [
+   "Simmer",
+   "Frémissement"
+  ],
+  "Sketch dissolve": [
+   "Sketch dissolve",
+   "Dissolution croquis"
+  ],
+  "Ski tracks": [
+   "Ski tracks",
+   "Traces de ski"
+  ],
+  "Sky lanterns": [
+   "Sky lanterns",
+   "Lanternes célestes"
+  ],
+  "Slash split": [
+   "Slash split",
+   "Coupe en biais"
+  ],
+  "Slide away right": [
+   "Slide away right",
+   "Glissé vers la droite"
+  ],
+  "Slipstream": [
+   "Slipstream",
+   "Sillage"
+  ],
+  "Slit scan": [
+   "Slit scan",
+   "Balayage par fente"
+  ],
+  "Slit stretch": [
+   "Slit stretch",
+   "Étirement par fente"
+  ],
+  "Slit thread": [
+   "Slit thread",
+   "Fils par fente"
+  ],
+  "Slot reels": [
+   "Slot reels",
+   "Rouleaux de machine à sous"
+  ],
+  "Snake block wipe": [
+   "Snake block wipe",
+   "Volet en serpent"
+  ],
+  "Snap": [
+   "Snap",
+   "Claquement"
+  ],
+  "Snapshot": [
+   "Snapshot",
+   "Instantané"
+  ],
+  "Snowball fight": [
+   "Snowball fight",
+   "Bataille de boules de neige"
+  ],
+  "Snowflake": [
+   "Snowflake",
+   "Flocon"
+  ],
+  "Soak": [
+   "Soak",
+   "Imprégnation"
+  ],
+  "Soap drop": [
+   "Soap drop",
+   "Goutte de savon"
+  ],
+  "Soap film": [
+   "Soap film",
+   "Film de savon"
+  ],
+  "Somersault": [
+   "Somersault",
+   "Saut périlleux"
+  ],
+  "Source sink": [
+   "Source sink",
+   "Source et puits"
+  ],
+  "Spark curtain": [
+   "Spark curtain",
+   "Rideau d'étincelles"
+  ],
+  "Sparkler": [
+   "Sparkler",
+   "Cierge magique"
+  ],
+  "Spectral trails": [
+   "Spectral trails",
+   "Traînées spectrales"
+  ],
+  "Spectrum": [
+   "Spectrum",
+   "Spectre"
+  ],
+  "Speed lines": [
+   "Speed lines",
+   "Lignes de vitesse"
+  ],
+  "Spinning top": [
+   "Spinning top",
+   "Toupie"
+  ],
+  "Spiral block wipe": [
+   "Spiral block wipe",
+   "Volet en spirale de blocs"
+  ],
+  "Spiral lines": [
+   "Spiral lines",
+   "Lignes en spirale"
+  ],
+  "Split diopter": [
+   "Split diopter",
+   "Bonnette fendue"
+  ],
+  "Split flap": [
+   "Split flap",
+   "Afficheur à palettes"
+  ],
+  "Split slide out horizontal": [
+   "Split slide out horizontal",
+   "Glissé partagé sortant, horizontal"
+  ],
+  "Split slide out vertical": [
+   "Split slide out vertical",
+   "Glissé partagé sortant, vertical"
+  ],
+  "Spotlight wipe": [
+   "Spotlight wipe",
+   "Volet projecteur"
+  ],
+  "Squeeze": [
+   "Squeeze",
+   "Pression"
+  ],
+  "Star trails": [
+   "Star trails",
+   "Filé d'étoiles"
+  ],
+  "Static wipe": [
+   "Static wipe",
+   "Volet de neige"
+  ],
+  "Steamroll": [
+   "Steamroll",
+   "Rouleau compresseur"
+  ],
+  "Stereo viewer": [
+   "Stereo viewer",
+   "Visionneuse stéréo"
+  ],
+  "Sticky split": [
+   "Sticky split",
+   "Séparation collante"
+  ],
+  "Stipple dissolve": [
+   "Stipple dissolve",
+   "Dissolution pointillée"
+  ],
+  "Stop motion": [
+   "Stop motion",
+   "Image par image"
+  ],
+  "Stratify": [
+   "Stratify",
+   "Stratification"
+  ],
+  "Streamgraph": [
+   "Streamgraph",
+   "Graphique en flux"
+  ],
+  "Strobe toss": [
+   "Strobe toss",
+   "Lancer stroboscopique"
+  ],
+  "Subdivide": [
+   "Subdivide",
+   "Subdivision"
+  ],
+  "Sun disc": [
+   "Sun disc",
+   "Disque solaire"
+  ],
+  "Supergraphic": [
+   "Supergraphic",
+   "Supergraphisme"
+  ],
+  "Swell": [
+   "Swell",
+   "Houle"
+  ],
+  "Swim": [
+   "Swim",
+   "Nage"
+  ],
+  "Tableau": [
+   "Tableau",
+   "Tableau vivant"
+  ],
+  "Tangent motion blur": [
+   "Tangent motion blur",
+   "Flou de mouvement tangent"
+  ],
+  "Three inks": [
+   "Three inks",
+   "Trois encres"
+  ],
+  "Tidal bands": [
+   "Tidal bands",
+   "Bandes de marée"
+  ],
+  "Tiger eye": [
+   "Tiger eye",
+   "Œil de tigre"
+  ],
+  "Tile blast": [
+   "Tile blast",
+   "Explosion de tuiles"
+  ],
+  "Tile conveyor": [
+   "Tile conveyor",
+   "Tapis de tuiles"
+  ],
+  "Tile rings": [
+   "Tile rings",
+   "Anneaux de tuiles"
+  ],
+  "Tiles wave": [
+   "Tiles wave",
+   "Vague de tuiles"
+  ],
+  "Tinsel": [
+   "Tinsel",
+   "Guirlandes"
+  ],
+  "Toggles": [
+   "Toggles",
+   "Interrupteurs"
+  ],
+  "Tonal hills": [
+   "Tonal hills",
+   "Collines tonales"
+  ],
+  "Tone burst": [
+   "Tone burst",
+   "Salve tonale"
+  ],
+  "Top bottom": [
+   "Top bottom",
+   "Haut bas"
+  ],
+  "Torsion": [
+   "Torsion",
+   "Torsion"
+  ],
+  "Trellis": [
+   "Trellis",
+   "Treillis"
+  ],
+  "Triple match": [
+   "Triple match",
+   "Triple correspondance"
+  ],
+  "Truchet wipe": [
+   "Truchet wipe",
+   "Volet de Truchet"
+  ],
+  "Tumble": [
+   "Tumble",
+   "Culbute"
+  ],
+  "Tv roll": [
+   "TV roll",
+   "Défilement télé"
+  ],
+  "Twin dragons": [
+   "Twin dragons",
+   "Dragons jumeaux"
+  ],
+  "Umbrella": [
+   "Umbrella",
+   "Parapluie"
+  ],
+  "Unbox": [
+   "Unbox",
+   "Déballage"
+  ],
+  "Undercover": [
+   "Undercover",
+   "Sous couverture"
+  ],
+  "Undulating burn out": [
+   "Undulating burn out",
+   "Brûlure ondulante"
+  ],
+  "Unstack": [
+   "Unstack",
+   "Dépilement"
+  ],
+  "Unstir": [
+   "Unstir",
+   "Démélange"
+  ],
+  "Vaporize": [
+   "Vaporize",
+   "Vaporisation"
+  ],
+  "Venn": [
+   "Venn",
+   "Venn"
+  ],
+  "Viscous fingers": [
+   "Viscous fingers",
+   "Doigts visqueux"
+  ],
+  "Vortex": [
+   "Vortex",
+   "Vortex"
+  ],
+  "Wall flyby": [
+   "Wall flyby",
+   "Survol du mur"
+  ],
+  "Water window": [
+   "Water window",
+   "Fenêtre d'eau"
+  ],
+  "Waterfall wipe": [
+   "Waterfall wipe",
+   "Volet cascade"
+  ],
+  "Wave tessellate": [
+   "Wave tessellate",
+   "Pavage en vagues"
+  ],
+  "Wave wipe": [
+   "Wave wipe",
+   "Volet en vague"
+  ],
+  "Whip tilt": [
+   "Whip tilt",
+   "Filé vertical"
+  ],
+  "Whirl": [
+   "Whirl",
+   "Tournoiement"
+  ],
+  "Whirlwind": [
+   "Whirlwind",
+   "Tourbillon de vent"
+  ],
+  "Whittle": [
+   "Whittle",
+   "Taille au couteau"
+  ],
+  "Wind": [
+   "Wind",
+   "Vent"
+  ],
+  "Window slices": [
+   "Window slices",
+   "Tranches de fenêtre"
+  ],
+  "Woodcut": [
+   "Woodcut",
+   "Gravure sur bois"
+  ],
+  "Wormhole": [
+   "Wormhole",
+   "Trou de ver"
+  ],
+  "Wrench": [
+   "Wrench",
+   "Clé"
+  ],
+  "Xor squares": [
+   "XOR squares",
+   "Carrés XOR"
+  ],
+  "Xor wipe": [
+   "XOR wipe",
+   "Volet XOR"
+  ],
+  "Zoom wipe left": [
+   "Zoom wipe left",
+   "Volet zoom vers la gauche"
+  ],
+  "Zoom wipe right": [
+   "Zoom wipe right",
+   "Volet zoom vers la droite"
+  ]
  }
 }

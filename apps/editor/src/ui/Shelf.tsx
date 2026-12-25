@@ -28,10 +28,17 @@ import { APP_VERSION } from '../version.ts';
 import { Icon, kindIcon } from './icons.tsx';
 import { SHELF_MIME, shelfAsking, shelfDragged, takeShelf, tryShelf, untryShelf } from './shelf-take.ts';
 import { MediaBar, MediaTiles } from './MediaShelf.tsx';
+import { TRANSITION_PACKS, wantedPacks, wantPacks } from '../packs.ts';
 
-type Tab = ShelfCategory | 'favourites' | 'recent';
+export type ShelfTab = ShelfCategory | 'favourites' | 'recent';
+type Tab = ShelfTab;
 const tab = signal<Tab>('layers');
 const query = signal('');
+/** the Library opened on a tab, its search cleared (the cut's menu sends to the transitions: plan G2.2) */
+export function openShelfTab(t: ShelfTab) { tab.value = t; query.value = ''; }
+/** the transitions read when first asked for (plan G2.2): what loads now, so the tab says so */
+const loading = signal(false);
+const loadPacks = (files: readonly string[]) => { if (files.every((f) => wantedPacks.peek().has(f))) return; loading.value = true; void wantPacks(files).finally(() => { loading.value = false; }); };
 const thisShape = signal(false);
 /** the pictures of each entry, as addresses the page can show (blank: its icon over the frame) */
 const pictures = signal<ReadonlyMap<string, { urls: string[]; blank: boolean } | null>>(new Map());
@@ -82,6 +89,8 @@ export function ShelfPanel() {
       sounds.value = soundEntries(list);
     }).catch(() => {});
   }, []);
+  // the Transitions tab reads the chosen transitions the first time it opens (plan G2.2)
+  useEffect(() => { if (tab.value === 'transitions') loadPacks(TRANSITION_PACKS.chosen); }, [tab.value]);
   const all = entries.value, marks = shelfMarks.value;
   const shown = shelfShown(all, { category: tab.value, query: query.value, shape: thisShape.value ? shapeOf(comp.value) : undefined, marks });
   // the tabs: favourites and recent once there are some, then each category that has an entry (my presets always: it says how to fill it)
@@ -127,6 +136,13 @@ export function ShelfPanel() {
       )}
       {(tab.value === 'animations' || tab.value === 'transitions') && !query.value && (
         <label class="shelf-pair"><input type="checkbox" checked={prefs.value.pairSounds} onChange={(ev) => setPrefs({ pairSounds: (ev.target as HTMLInputElement).checked })} /><span>{t('shelf.pairSounds')}</span></label>
+      )}
+      {tab.value === 'transitions' && !query.value && (loading.value || TRANSITION_PACKS.all.some((f) => !wantedPacks.value.has(f))) && (
+        <div class="shelf-mine-bar">
+          {loading.value
+            ? <span class="hint">{t('shelf.transitionsLoading')}</span>
+            : <button class="btn ghost sm" onClick={() => loadPacks(TRANSITION_PACKS.all)}><Icon name="plus" />{t('shelf.moreTransitions')}</button>}
+        </div>
       )}
       {tab.value === 'mine' && (
         <div class="shelf-mine-bar">

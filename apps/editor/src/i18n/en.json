@@ -457,6 +457,8 @@
     "backgrounds": "Backgrounds",
     "sounds": "Sounds",
     "media": "Media",
+    "moreTransitions": "More transitions (354 others)",
+    "transitionsLoading": "Loading the transitions…",
     "models": "Models",
     "mine": "My presets",
     "kit": "style kit",
@@ -1938,6 +1940,7 @@
     "viewHint": "The studio: you direct the film in words, Tramme stages it, builds it and reviews it. The atelier: the layers, the timeline and the inspector, for the detail. The same project either way."
   },
   "timeline": {
+    "moreTransitions": "More transitions in the Library…",
     "addTransition": "Transition from the shot before…",
     "changeTransition": "Change the transition…",
     "transitionHint": "the two shots overlap from their files' handles",

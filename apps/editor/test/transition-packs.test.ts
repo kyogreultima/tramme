@@ -41,6 +41,7 @@ describe('the transition packs', () => {
     for (const m of parts) for (const e of m.effects) {
       expect(isTransitionType(e.type)).toBe(true);
       expect(e.credit?.licence).toBeTruthy();
+      expect(m.messages.fr[e.title], `${e.type} has no French title`).toBeTruthy();
       for (const [k, d] of Object.entries(e.props)) if (d.label) expect(m.messages.fr[d.label], `${e.type} ${k}`).toBeTruthy();
     }
     // the two BSD ones keep their licence

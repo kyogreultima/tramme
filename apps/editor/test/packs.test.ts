@@ -23,6 +23,9 @@ import * as styk from '../../../plugins/styk.js';
 import * as walkthrough from '../../../plugins/walkthrough.js';
 import { needLine } from '../../../scripts/packs/entries.ts';
 import * as localize from '../../../plugins/localize.js';
+import * as transitions from '../../../plugins/transitions.js';
+import * as transitionsAll1 from '../../../plugins/transitions-all-1.js';
+import * as transitionsAll2 from '../../../plugins/transitions-all-2.js';
 import { lex, tokenDiff, typingTimes, parseSession, maxLines, ansiRuns, readable, contrastOf } from '../../../plugins/codeview.js';
 import * as codeview from '../../../plugins/codeview.js';
 import { offBeat, evenShots, deltaE, paletteDrift, typeDrift } from '../../../plugins/rhythm.js';
@@ -52,7 +55,7 @@ import { parseGltf } from '../../../packages/nodes/src/gltf.ts';
 import { stepWorld } from '../../../plugins/physics.js';
 
 // the packs are JavaScript on purpose: their shape is checked at runtime by Registry.use, which these tests run
-const PACKS = [charts, kinetic, a11y, physics, styk, icons, diagram, walkthrough, localize, codeview, rhythm, screencast, handmade, chat, emoji, maps, audiogram, math, matter, print, qr, extrude, iface] as unknown as import('@tramme/core').PluginModule[];
+const PACKS = [charts, kinetic, a11y, physics, styk, icons, diagram, walkthrough, localize, codeview, rhythm, screencast, handmade, chat, emoji, maps, audiogram, math, matter, print, qr, extrude, iface, transitions, transitionsAll1, transitionsAll2] as unknown as import('@tramme/core').PluginModule[];
 
 /** the shipped index, as the script writes it: each entry's commands and their French */
 const INDEX: { file: string; name: string; description?: string; commands?: { name: string; title: string; description: string }[]; fr?: Record<string, string> }[] =
@@ -2387,14 +2390,15 @@ describe('the packs\' entries by need', () => {
   it('the shipped index carries a short line for each node, tool and effect of every pack', () => {
     const modules = (import.meta as ImportMeta & { glob: (p: string, o: { eager: true }) => Record<string, unknown> }).glob('../../../plugins/*.js', { eager: true }) as Record<string, import('@tramme/core').PluginModule>;
     let total = 0;
-    for (const { file, entries = [] } of index) {
+    for (const { file, entries = [], lazy } of index as (typeof index[number] & { lazy?: boolean })[]) {
       const mod = modules[`../../../plugins/${file}`];
       const made = [...(mod.nodes ?? []), ...(mod.effects ?? []), ...(mod.tools ?? [])];
       expect(entries.length, file).toBe(made.length);
       for (const e of entries) {
         expect(e.line.length, `${file} ${e.name}`).toBeGreaterThan(0);
         expect(e.line.length, `${file} ${e.name}`).toBeLessThanOrEqual(110);
-        total += e.line.length;
+        // a lazy pack's entries stay out of the assistant's instructions (one line says the pack is there: plan G2.2)
+        if (!lazy) total += e.line.length;
       }
     }
     expect(total).toBeLessThanOrEqual(6000);

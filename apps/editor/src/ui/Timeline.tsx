@@ -35,6 +35,7 @@ import { ASSET_MIME, COMP_MIME } from './timeline/assets-drag.ts';
 import { placeAsset, placeComp } from './timeline/place.ts';
 import { carriesFiles, draggedCount, dropHint, dropOnTrack, takeDrag } from './file-drop.tsx';
 import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged, takeAtMoment } from './shelf-take.ts';
+import { showLibrary } from './LeftPanel.tsx';
 
 export const pps = signal(0);              // pixels per second (0: fit)
 const expanded = signal<Set<string>>(new Set());
@@ -383,7 +384,13 @@ export function Timeline() {
             const had = Number(staticValue(transitionOf(l)?.props?.duration)) || 0.5;
             // every transition the vocabulary offers, the plugins' too (plan G1): a change keeps the length, the sound and the settings in common
             const reg = S.registry.peek(), now = transitionOf(l);
-            openMenu(e, transitionChoices(reg).map((choice) => ({ label: choiceName(choice, reg), icon: now && sameChoice(choiceOf(now), choice) ? 'check' as const : undefined, onClick: () => { const ops = putTransition(compId, id, choice, had); if (ops) commit(t('timeline.transitionName', { name: choiceName(choice, reg) }), ops); } })));
+            // the transition packs' hundreds wait in the Library, shown on the two shots (plan G2.2)
+            const lazy = (choice: TransitionChoice) => typeof choice !== 'string' && choice.effect.startsWith('glt.');
+            openMenu(e, [
+              ...transitionChoices(reg).filter((choice) => !lazy(choice) || (now && sameChoice(choiceOf(now), choice))).map((choice) => ({ label: choiceName(choice, reg), icon: now && sameChoice(choiceOf(now), choice) ? 'check' as const : undefined, onClick: () => { const ops = putTransition(compId, id, choice, had); if (ops) commit(t('timeline.transitionName', { name: choiceName(choice, reg) }), ops); } })),
+              'sep' as const,
+              { label: t('timeline.moreTransitions'), icon: 'grid4' as const, onClick: () => { select([id]); showLibrary('transitions'); } },
+            ]);
           },
         },
         ...(media && start0 !== null ? [{

@@ -194,3 +194,27 @@ Rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons and tabl
 - Nodes: `ui.row` — Row, `ui.plan` — Plan card, `ui.cart` — Cart, `ui.ring` — Ring, `ui.bar` — Bar, `ui.badge` — Badge, `ui.toast` — Toast, `ui.toggle` — Toggle, `ui.button` — Button, `ui.table` — Table
 - Checks: none
 
+## Transitions
+
+144 transitions chosen by family from the open collection gl-transitions (MIT), each with its author and licence, read when first asked for
+
+- Tools: none
+- Nodes: none
+- Checks: none
+
+## All transitions (1 of 2)
+
+The other transitions of gl-transitions, under their own names, part 1 of 2, read when asked for
+
+- Tools: none
+- Nodes: none
+- Checks: none
+
+## All transitions (2 of 2)
+
+The other transitions of gl-transitions, under their own names, part 2 of 2, read when asked for
+
+- Tools: none
+- Nodes: none
+- Checks: none
+

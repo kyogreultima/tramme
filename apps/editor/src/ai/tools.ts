@@ -34,6 +34,7 @@ import { CELL, checksText, sheetOf } from '../review.ts';
 import { BUILDER, buildOps, changedSince, outputIssue, readRecord, recordPathOf, touchedComp } from '../build.ts';
 import type { BuildData, BuildOutput } from '../build-kit.ts';
 import { prefs } from '../settings.ts';
+import { TRANSITION_PACKS, wantPacks } from '../packs.ts';
 
 const text =(s: string, isError = false): ToolResult => ({ content: [{ type: 'text', text: s }], isError });
 /** the longest side of a still the assistant sees */
@@ -294,6 +295,10 @@ ${r.content[0].type === 'text' ? r.content[0].text : ''}`);
         }
         case 'list_nodes': {
           const project = fileProject();
+          // the transition packs are read when first asked for (plan G2.2): asked for by name or by the word
+          const types = Array.isArray(input.types) ? input.types.map(String) : [];
+          if (types.some((x: string) => x.startsWith('glt.'))) await wantPacks(TRANSITION_PACKS.all);
+          else if (typeof input.query === 'string' && /transition|glt\./i.test(input.query)) await wantPacks(TRANSITION_PACKS.chosen);
           const reg = await this.registry(this.liveDoc());
           requireFileProject(project);
           // the installed plugins' entries: tools by where they come from, the rest by the types they brought
