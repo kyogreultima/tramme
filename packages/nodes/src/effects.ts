@@ -82,7 +82,186 @@ export const blur: EffectType<{ radius: number }> = {
   type: 'fx.blur', title: 'Blur', category: 'Effects', stage: 'layer',
   props: { radius: { type: 'number', default: 12, min: 0, step: 0.5, unit: 'px', label: 'Radius' } },
   canvas2d: { filter: (p, k) => (p.radius > 0 ? `blur(${p.radius * k}px)` : ''), reach: (p, k) => reachOf(p.radius * k) },
-  gl: { passes: [['1.0, 0.0'], ['0.0, 1.0']].map(([d]) => ({ code: `#include <blur>\nvec4 effect(vec2 uv) { return blur1d(uImage, uv, vec2(${d}), u_radius * uScale, uRes); }` })) },
+  // across then down; a large one read at half (over 24 px) or a quarter (over 96 px) of the size, which it cannot tell (plan H2)
+  gl: { passes: [['1.0, 0.0'], ['0.0, 1.0']].map(([d]) => ({ code: `#include <blur>\nvec4 effect(vec2 uv) { return blur1d(uImage, uv, vec2(${d}), u_radius * uScale, uRes); }`, scale: (p: { radius: number }) => (p.radius > 96 ? 0.25 : p.radius > 24 ? 0.5 : 1) as 1 | 0.5 | 0.25 })) },
+};
+
+// ── the blurs (plan H2): each a GLSL pass or two, its sizes in composition pixels ──
+
+/** a place given in fractions of the layer's box (0, 0 its top left), in pixels of the picture */
+const BOX_POINT = `vec2 boxPoint(vec2 f) { return vec2(mix(uBox.x, uBox.z, f.x), mix(uBox.w, uBox.y, f.y)) * uRes; }`;
+/** a place in the picture as fractions of the layer's box, its height the unit (x scaled by the box's shape) */
+const BOX_PLACE = `vec2 boxPlace(vec2 uv) { vec2 s = (uBox.zw - uBox.xy) * uRes; return vec2((uv.x - uBox.x) / max(uBox.z - uBox.x, 1e-6) * (s.x / max(s.y, 1e-6)), (uBox.w - uv.y) / max(uBox.w - uBox.y, 1e-6)); }`;
+
+export const blurDirectional: EffectType<{ angle: number; length: number }> = {
+  type: 'fx.blurDirectional', title: 'Directional blur', category: 'Blur', stage: 'layer',
+  description: 'smeared along one direction, as a fast pan or a moving subject',
+  props: {
+    angle: { type: 'number', default: 0, step: 1, unit: 'deg', label: 'Angle', description: '0 across, 90 up and down' },
+    length: { type: 'number', default: 40, min: 0, step: 1, unit: 'px', label: 'Length' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(Math.abs(p.length) * k / 2) + 2 },
+  gl: {
+    code: `#include <blur>
+vec4 effect(vec2 uv) {
+  float len = u_length * uScale;
+  if (len < 0.5) return texture(uImage, uv);
+  vec2 d = vec2(cos(radians(u_angle)), sin(radians(u_angle))) * len / uRes;
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < 48; i++) { vec2 q = uv + d * (float(i) / 47.0 - 0.5); if (insideUv(q)) sum += texture(uImage, q); }
+  return sum / 48.0;
+}`,
+  },
+};
+
+export const blurRadial: EffectType<{ center: [number, number]; angle: number }> = {
+  type: 'fx.blurRadial', title: 'Spin blur', category: 'Blur', stage: 'layer',
+  description: 'turned around a centre, as a wheel or a spinning logo',
+  props: {
+    center: { type: 'vec2', default: [0.5, 0.5], step: 0.01, label: 'Centre', description: 'in the layer\'s box: 0, 0 its top left, 1, 1 its bottom right' },
+    angle: { type: 'number', default: 12, min: 0, max: 360, step: 0.5, unit: 'deg', label: 'Angle', description: 'how far the picture turns while the shutter is open' },
+  },
+  gl: {
+    code: `#include <blur>
+${BOX_POINT}
+vec4 effect(vec2 uv) {
+  vec2 c = boxPoint(u_center), p = uv * uRes - c;
+  if (u_angle <= 0.0) return texture(uImage, uv);
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < 64; i++) {
+    float a = radians(u_angle) * (float(i) / 63.0 - 0.5), s = sin(a), co = cos(a);
+    vec2 q = (c + vec2(co * p.x - s * p.y, s * p.x + co * p.y)) / uRes;
+    if (insideUv(q)) sum += texture(uImage, q);
+  }
+  return sum / 64.0;
+}`,
+  },
+};
+
+export const blurZoom: EffectType<{ center: [number, number]; strength: number }> = {
+  type: 'fx.blurZoom', title: 'Zoom blur', category: 'Blur', stage: 'layer',
+  description: 'streaked toward a centre, as a rush forward',
+  props: {
+    center: { type: 'vec2', default: [0.5, 0.5], step: 0.01, label: 'Centre', description: 'in the layer\'s box: 0, 0 its top left, 1, 1 its bottom right' },
+    strength: { type: 'number', default: 0.2, min: 0, max: 1, step: 0.01, label: 'Strength', description: 'how far toward the centre the streaks reach' },
+  },
+  gl: {
+    code: `#include <blur>
+${BOX_POINT}
+vec4 effect(vec2 uv) {
+  vec2 c = boxPoint(u_center), p = uv * uRes - c;
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < 48; i++) { vec2 q = (c + p * (1.0 - u_strength * float(i) / 47.0)) / uRes; if (insideUv(q)) sum += texture(uImage, q); }
+  return sum / 48.0;
+}`,
+  },
+};
+
+/** the share of the blur a tilt-shift gives a place of the picture: none in its sharp band, all past its fade */
+const TILT = `${BOX_PLACE}
+float tiltAmount(vec2 uv) {
+  vec2 r = boxPlace(uv), s = (uBox.zw - uBox.xy) * uRes;
+  float a = radians(u_angle), d = dot(r - vec2(0.5 * s.x / max(s.y, 1e-6), u_position), vec2(sin(a), cos(a)));
+  return smoothstep(u_width * 0.5, u_width * 0.5 + max(u_fade, 1e-3), abs(d));
+}`;
+
+export const tiltShift: EffectType<{ position: number; angle: number; width: number; fade: number; radius: number }> = {
+  type: 'fx.tiltShift', title: 'Tilt-shift', category: 'Blur', stage: 'layer',
+  description: 'a sharp band, the rest blurred: a town seen as a model',
+  props: {
+    position: { type: 'number', default: 0.55, min: 0, max: 1, step: 0.01, label: 'Position', description: 'where the sharp band runs, from the top of the layer (0) to its bottom (1)' },
+    angle: { type: 'number', default: 0, min: -90, max: 90, step: 1, unit: 'deg', label: 'Angle' },
+    width: { type: 'number', default: 0.2, min: 0, max: 1, step: 0.01, label: 'Sharp width', description: 'of the layer\'s height' },
+    fade: { type: 'number', default: 0.25, min: 0, max: 1, step: 0.01, label: 'Fade', description: 'from sharp to blurred, of the layer\'s height' },
+    radius: { type: 'number', default: 14, min: 0, step: 0.5, unit: 'px', label: 'Blur' },
+  },
+  canvas2d: { reach: (p, k) => reachOf(p.radius * k) },
+  gl: { passes: [['1.0, 0.0'], ['0.0, 1.0']].map(([d]) => ({ code: `#include <blur>\n${TILT}\nvec4 effect(vec2 uv) { return blur1d(uImage, uv, vec2(${d}), u_radius * uScale * tiltAmount(uv), uRes); }` })) },
+};
+
+export const blurVariable: EffectType<{ map: string | null; from: [number, number]; to: [number, number]; radius: number }> = {
+  type: 'fx.blurVariable', title: 'Variable blur', category: 'Blur', stage: 'layer',
+  description: 'blurred more where a grey picture is light, or along a gradient across the layer',
+  props: {
+    map: { type: 'layer', default: null, nullable: true, label: 'Where', animatable: false, format: 'picture', description: 'a grey picture, usually hidden: white blurs fully, black stays sharp; without it, the gradient' },
+    from: { type: 'vec2', default: [0.5, 0.35], step: 0.01, label: 'Sharp at', description: 'where the gradient starts, in the layer\'s box' },
+    to: { type: 'vec2', default: [0.5, 1], step: 0.01, label: 'Blurred at', description: 'where it ends, in the layer\'s box' },
+    radius: { type: 'number', default: 16, min: 0, step: 0.5, unit: 'px', label: 'Blur' },
+  },
+  canvas2d: { reach: (p, k) => reachOf(p.radius * k) },
+  gl: {
+    passes: [['1.0, 0.0'], ['0.0, 1.0']].map(([d]) => ({ code: `#include <blur>
+float amount(vec2 uv) {
+  if (u_map_set > 0.5) { vec4 m = texture(u_map, uv); return m.a > 0.0 ? dot(m.rgb / m.a, vec3(0.2126, 0.7152, 0.0722)) : 0.0; }
+  vec2 b = vec2((uv.x - uBox.x) / max(uBox.z - uBox.x, 1e-6), (uBox.w - uv.y) / max(uBox.w - uBox.y, 1e-6)), g = u_to - u_from;
+  return clamp(dot(b - u_from, g) / max(dot(g, g), 1e-6), 0.0, 1.0);
+}
+vec4 effect(vec2 uv) { return blur1d(uImage, uv, vec2(${d}), u_radius * uScale * amount(uv), uRes); }` })),
+  },
+};
+
+export const bokeh: EffectType<{ radius: number; blades: number; highlights: number }> = {
+  type: 'fx.bokeh', title: 'Lens blur', category: 'Blur', stage: 'layer',
+  description: 'out of focus as a lens blurs: the bright points open into discs, or the shape of the iris',
+  props: {
+    radius: { type: 'number', default: 10, min: 0, max: 80, step: 0.5, unit: 'px', label: 'Radius' },
+    blades: { type: 'number', default: 0, min: 0, max: 9, step: 1, label: 'Blades', description: '0 round, 5 to 9 the iris\'s sides' },
+    highlights: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: 'Highlights', description: 'how much the bright points outshine the rest' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.radius * k) + 2 },
+  gl: {
+    passes: [
+      // the picture first averaged down (a quarter of its size for a wide blur): each point read then stands for
+      // the pixels around it, so a small bright point is not missed
+      { code: `vec4 effect(vec2 uv) {
+  vec2 t = 0.25 / uRes; vec4 sum = vec4(0.0);
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) sum += texture(uImage, uv + (vec2(float(x), float(y)) - 1.5) * t);
+  return sum / 16.0;
+}`, scale: (p: { radius: number }) => (p.radius > 12 ? 0.25 : p.radius > 6 ? 0.5 : 1) as 1 | 0.5 | 0.25 },
+      { code: `#include <blur>
+vec4 effect(vec2 uv) {
+  float r = u_radius * uScale;
+  if (r < 0.5) return texture(uImage, uv);
+  vec4 sum = vec4(0.0); float total = 0.0;
+  for (int i = 0; i < 96; i++) {
+    // points spread evenly over a disc (golden angle), pulled in to the iris's sides when it has blades
+    float f = (float(i) + 0.5) / 96.0, phi = float(i) * 2.39996323, rr = sqrt(f);
+    if (u_blades >= 3.0) { float n = floor(u_blades + 0.5), seg = 6.2831853 / n; rr *= cos(3.14159265 / n) / cos(mod(phi, seg) - seg * 0.5); }
+    vec2 q = uv + vec2(cos(phi), sin(phi)) * rr * r / uRes;
+    vec4 c = insideUv(q) ? texture(uImage, q) : vec4(0.0);
+    float l = c.a > 0.0 ? dot(c.rgb / c.a, vec3(0.2126, 0.7152, 0.0722)) : 0.0, w = 1.0 + u_highlights * 12.0 * pow(l, 5.0);
+    sum += c * w; total += w;
+  }
+  return sum / total;
+}` },
+    ],
+  },
+};
+
+export const surfaceBlur: EffectType<{ radius: number; threshold: number }> = {
+  type: 'fx.surfaceBlur', title: 'Surface blur', category: 'Blur', stage: 'layer',
+  description: 'smoothed where it is even, its edges kept: skin, a sky, grain taken out',
+  props: {
+    radius: { type: 'number', default: 8, min: 0, max: 40, step: 0.5, unit: 'px', label: 'Radius' },
+    threshold: { type: 'number', default: 0.12, min: 0.01, max: 1, step: 0.01, label: 'Threshold', description: 'how different a colour may be and still be smoothed with its neighbours' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv);
+  float r = u_radius * uScale;
+  if (r < 0.5 || c.a <= 0.0) return c;
+  vec3 base = c.rgb / c.a; vec4 sum = vec4(0.0); float total = 0.0;
+  for (int y = -4; y <= 4; y++) for (int x = -4; x <= 4; x++) {
+    vec2 o = vec2(float(x), float(y)) * r / 4.0;
+    vec4 s = texture(uImage, uv + o / uRes);
+    vec3 d = s.a > 0.0 ? s.rgb / s.a - base : vec3(1.0);
+    float w = exp(-dot(o, o) / (0.5 * r * r)) * exp(-dot(d, d) / (2.0 * u_threshold * u_threshold));
+    sum += s * w; total += w;
+  }
+  return sum / total;
+}`,
+  },
 };
 
 export const shadow: EffectType<{ color: string; blur: number; offset: [number, number] }> = {

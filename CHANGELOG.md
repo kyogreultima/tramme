@@ -102,6 +102,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - An invisible cut joins two shots filmed on the same gesture: the second slipped to where its movement goes on from the first, then a whip.
 - The quality check tells when transitions sit on most cuts, come in more than two families, or last longer than the music's beat allows.
 - An effect added from the menu shows at once; effects can be copied, pasted, dragged into another order, compared with the picture without them, and turned down as a stack.
+- Seven blurs: directional, spin, zoom, tilt-shift, variable, lens (with iris blades) and surface; a large blur is read at a smaller size.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -386,7 +386,7 @@ export interface EffectType<P = any> {
      * include the shared GLSL library by name: `#include <blur>`, `<noise>`,
      * `<color>`, `<sdf>`.
      */
-    passes?: { code: string; scale?: 0.5 | 0.25 }[];
+    passes?: { code: string; scale?: 0.5 | 0.25 | ((props: P) => 1 | 0.5 | 0.25) }[];
     /** on a layer, the 8-bit result smoothed by less than a step of noise, so a pushed gradient does not band (grades) */
     dither?: boolean;
   };

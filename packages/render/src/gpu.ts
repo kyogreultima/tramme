@@ -408,9 +408,10 @@ export interface GlStep {
 }
 
 /** an effect's GLSL as steps of a chain: its passes, or its one code */
-export function effectSteps(gl: { code?: string; passes?: { code: string; scale?: number }[]; dither?: boolean }, schema: PropSchema, props: Record<string, unknown>, layers?: Record<string, CanvasImageSource | null>): GlStep[] {
+export function effectSteps(gl: { code?: string; passes?: { code: string; scale?: number | ((props: never) => number) }[]; dither?: boolean }, schema: PropSchema, props: Record<string, unknown>, layers?: Record<string, CanvasImageSource | null>): GlStep[] {
   const passes = gl.passes?.length ? gl.passes : gl.code ? [{ code: gl.code }] : [];
-  return passes.map((p, i) => ({ code: p.code, schema, props, layers, dither: gl.dither && i === passes.length - 1, scale: p.scale, starts: i === 0 }));
+  // a pass's size may depend on the settings (a large blur at half size: plan H2)
+  return passes.map((p, i) => ({ code: p.code, schema, props, layers, dither: gl.dither && i === passes.length - 1, scale: typeof p.scale === 'function' ? (p.scale as (x: unknown) => number)(props) : p.scale, starts: i === 0 }));
 }
 
 interface PassTarget { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number }
