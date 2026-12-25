@@ -151,6 +151,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A path can hold several contours (a letter's holes), drawn, bounded, interpolated and exported to SVG and Lottie; text can be read as letter paths from its font file.
 - "Convert to paths" on a text layer: one shape per letter in a group, or one path, read from the text's font file and placed where the preview draws each letter.
 - Captions gain fill, underline, bold and one-word highlights, a colour for words said, key words (by hand or proposed), emojis per word, speaker colours, face avoidance and word entrances by text animation.
+- Caption groups can be retyped keeping their words' timing, cut, joined, shifted and searched and replaced; captions can show a translation under them.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -14,6 +14,10 @@ export interface TranscriptWord {
   e: number;
   /** who says it (a name or a label the transcription gave), when it is known (plan I8) */
   speaker?: string;
+  /** a group of captions starts at this word, cut there by hand (plan I9) */
+  br?: boolean;
+  /** this word stays in the group of the one before, joined by hand (plan I9) */
+  join?: boolean;
 }
 
 export interface Transcript {
@@ -53,9 +57,10 @@ export function captionGroups(words: TranscriptWord[], { maxWords = 4, maxChars 
   for (let i = 0; i < words.length; i++) {
     const w = words[i], prev = cur[cur.length - 1];
     const chars = cur.reduce((n, x) => n + x.w.length + 1, 0) + w.w.length;
-    if (prev && (w.s - prev.e > pause || cur.length >= maxWords || chars > maxChars)) flush();
+    // a cut made by hand starts a group, a join made by hand keeps the word with the one before (plan I9)
+    if (prev && !w.join && (w.br || w.s - prev.e > pause || cur.length >= maxWords || chars > maxChars)) flush();
     cur.push(w);
-    if (/[.!?…]$/.test(w.w)) flush();
+    if (/[.!?…]$/.test(w.w) && !words[i + 1]?.join) flush();
   }
   flush();
   // a short gap: the group stays until the next one

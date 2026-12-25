@@ -2863,6 +2863,12 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Translation": "Traduction",
+    "Translation color": "Couleur de la traduction",
+    "Translation size": "Taille de la traduction",
+    "a share of the captions' size": "une part de la taille des sous-titres",
+    "empty, the captions' colour": "vide, la couleur des sous-titres",
+    "the same captions in another language, shown under them (a transcript at the times of the groups)": "les mêmes sous-titres dans une autre langue, affichés dessous (une transcription aux temps des groupes)",
     "Avoid faces": "Éviter les visages",
     "Emojis": "Emojis",
     "Key word color": "Couleur des mots-clés",

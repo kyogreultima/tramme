@@ -34,6 +34,9 @@ interface CaptionProps {
   speakerColors: string;
   avoidFaces: boolean;
   wordAnimation: string;
+  translation: string | null;
+  translationSize: number;
+  translationColor: string | null;
   box: Paint;
   boxPadding: Vec2;
   boxRadius: number;
@@ -224,6 +227,9 @@ export const captions: NodeType<CaptionProps> = {
     emojis: { type: 'json', default: null, nullable: true, animatable: false, label: 'Emojis', group: 'Words', description: 'an emoji over the caption while a word is said: { "feu": "🔥", "idée": "💡" }' },
     speakerColors: { type: 'string', default: '', animatable: false, label: 'Speaker colors', group: 'Words', description: 'one colour per speaker, in the order they first speak, separated by commas (a transcript that names its speakers)' },
     avoidFaces: { type: 'bool', default: false, label: 'Avoid faces', group: 'Rhythm', description: 'the caption moves to the other side of the frame while a face of the followed video is where it sits (the people found in that video)' },
+    translation: { type: 'asset', default: null, nullable: true, assetType: 'json', label: 'Translation', group: 'Words', animatable: false, description: 'the same captions in another language, shown under them (a transcript at the times of the groups)' },
+    translationSize: { type: 'number', default: 0.6, min: 0.2, max: 1.5, step: 0.05, label: 'Translation size', group: 'Words', description: 'a share of the captions\' size' },
+    translationColor: { type: 'color', default: null, nullable: true, label: 'Translation color', group: 'Words', description: 'empty, the captions\' colour' },
     wordAnimation: { type: 'enum', default: 'none', options: ['none', ...TEXT_ANIMATIONS.filter((x) => x.role === 'in').map((x) => x.id)], label: 'Words in', group: 'Appearance', animatable: false, description: 'each group\'s words come in by a text animation, from the moment the group starts' },
     animation: { type: 'enum', default: 'pop', options: ['pop', 'rise', 'fade', 'none'], label: 'In', group: 'Appearance' },
     box: { type: 'paint', default: null, nullable: true, label: 'Background', group: 'Appearance' },
@@ -240,7 +246,9 @@ export const captions: NodeType<CaptionProps> = {
       const groups = groupsOf(t, Math.round(p.maxWords), Math.round(p.maxChars));
       if (groups.length) half = Math.max(...groups.map((g) => halfHeight(p, groupLayout(g, p, host, t.language))));
     }
-    return { x: -p.width / 2, y: -half, w: p.width, h: half * 2 };
+    // room under the captions for a translation (plan I9)
+    const below = p.translation ? p.size * p.translationSize * 1.6 : 0;
+    return { x: -p.width / 2, y: -half, w: p.width, h: half * 2 + below };
   },
   render: {
     canvas2d(ctx, p, host) {
@@ -360,6 +368,21 @@ export const captions: NodeType<CaptionProps> = {
           ctx.restore();
         }
       });
+      // the translation under the captions, at the group's time, kept in the width (plan I9)
+      const tr = p.translation ? host.asset<unknown>(p.translation) : null;
+      const line2 = isTranscript(tr) ? tr.words.find((w) => T >= w.s - 0.05 && T < w.e) : undefined;
+      if (line2?.w.trim()) {
+        const sz = p.size * p.translationSize;
+        ctx.save();
+        ctx.font = fontOf({ ...p, size: sz, weight: Math.max(100, p.weight - 200) }, host);
+        const w = ctx.measureText(line2.w).width, fit = Math.min(1, p.width / layout.scale / Math.max(1, w));
+        const y = (shown ? p.size * 0.35 : (lines.length - 1) * lh + top) + p.size * 0.35 + sz * 1.1;
+        ctx.translate(0, y); ctx.scale(fit, fit);
+        if (p.stroke && p.strokeWidth > 0) { ctx.lineJoin = 'round'; ctx.lineWidth = p.strokeWidth * 2; ctx.strokeStyle = p.stroke; ctx.strokeText(line2.w, -w / 2, 0); }
+        ctx.fillStyle = p.translationColor ?? p.color;
+        ctx.fillText(line2.w, -w / 2, 0);
+        ctx.restore();
+      }
       // the said word's emoji over the caption, popping in
       const emoji = active >= 0 ? emojiOf(p.emojis, g.words[active].w) : null;
       if (emoji) {

@@ -79,3 +79,14 @@ describe('caption highlights (plan I8)', () => {
     expect(still[1]).toBe(0);
   });
 });
+
+describe('a translation under the captions (plan I9)', () => {
+  it('shows the line of the group being said, smaller, under the words', () => {
+    const tr = { version: 1, duration: 2, language: 'en', words: [{ w: 'The fire burns', s: 0, e: 1.6 }] };
+    const c = draw({ translation: 'en', translationColor: '#AAAAAA', translationSize: 0.5 }, 0.5, { en: tr });
+    const line = c.find((x) => x.m === 'fillText' && x.a[0] === 'The fire burns')!;
+    expect(line.fill).toBe('#AAAAAA');
+    expect(line.font).toMatch(/ 36px /);
+    expect(texts(draw({ translation: 'en' }, 1.8, { en: tr })).map((x) => x[0])).not.toContain('The fire burns');
+  });
+});
