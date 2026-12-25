@@ -40,6 +40,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Export: captions can go apart from the picture or both ways, as an SRT, WebVTT, ASS or plain text file within the exported range, and MP4 and WebM films carry them as a captions track.
 - Export: a Preview to send button makes a light 540p MP4 with the fast blur in moments, with the project's name and the time burned in, and the blur menu offers the fast blur for any export.
 - Online render: the export panel's format, quality, size, frame rate, range and transparent background now go with the film, what it does not take is named, and the panel suggests it for a film that is long for this device.
+- Tests: the basics of drawing (opacity, blend modes, masks, camera, groups, cuts, adjustments, gradients, anchors) are checked against pixel values worked out by hand.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
