@@ -3,7 +3,10 @@
 // and examples to start from. The code is committed when the field is left, or with Ctrl+Enter.
 
 import { useRef, useState } from 'preact/hooks';
-import { glslError, glslTokens, type GlslToken } from '../glsl.ts';
+import { effectModule, fromShadertoy, glslError, glslTokens, isShadertoy, SHADERTOY_MARK, type GlslToken } from '../glsl.ts';
+import { glslParams } from '@tramme/nodes';
+import { saveBlob } from '../download.ts';
+import { Icon } from './icons.tsx';
 import { t, tr } from '../i18n/index.ts';
 import { Select } from './controls.tsx';
 
@@ -14,7 +17,7 @@ function lines(tokens: GlslToken[]): GlslToken[][] {
   return out;
 }
 
-export function CodeEditor({ value, onCommit, error, examples }: { value: string; onCommit: (v: string) => void; error?: string | null; examples?: { title: string; code: string }[] }) {
+export function CodeEditor({ value, onCommit, error, examples, kind = 'effect' }: { value: string; onCommit: (v: string) => void; error?: string | null; examples?: { title: string; code: string }[]; kind?: 'effect' | 'shader' }) {
   const [text, setText] = useState<string | null>(null);
   const shown = text ?? value;
   const pre = useRef<HTMLPreElement>(null);
@@ -43,6 +46,19 @@ export function CodeEditor({ value, onCommit, error, examples }: { value: string
           }} />
       </div>
       {bad && <div class="prop-note err" role="alert">{t('glsl.errorAt', { line: bad.line, message: bad.message })}</div>}
+      {/* code pasted from Shadertoy: offered converted, and its licence kept in view (plan H15.3) */}
+      {isShadertoy(shown) && (
+        <div class="code-note">
+          <span>{t('glsl.looksShadertoy')}</span>
+          <button class="btn sm" onClick={() => { setText(null); onCommit(fromShadertoy(shown, kind)); }}>{t('glsl.convert')}</button>
+        </div>
+      )}
+      {(isShadertoy(shown) || shown.startsWith(SHADERTOY_MARK)) && <div class="prop-note code-licence" role="note"><Icon name="info" size={12} />{t('glsl.shadertoyLicence')}</div>}
+      {kind === 'effect' && !isShadertoy(shown) && (
+        <div class="code-actions">
+          <button class="btn sm" title={t('glsl.exportHint')} onClick={() => { const title = /^\/\/\s*([^\n@]{2,40})$/m.exec(shown)?.[1]?.trim() || t('glsl.myEffect'); void saveBlob(new Blob([effectModule(shown, title, glslParams(shown))], { type: 'text/javascript' }), `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-effect'}.js`); }}><Icon name="download" size={12} />{t('glsl.exportModule')}</button>
+        </div>
+      )}
     </div>
   );
 }

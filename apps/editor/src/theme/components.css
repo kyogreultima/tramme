@@ -82,6 +82,9 @@ a.btn { text-decoration: none; }
 .code-field .tok-type { color: #56b6c2; }
 .code-field .tok-builtin { color: #61afef; }
 .code-field .tok-uniform { color: #98c379; }
+.code-note, .code-actions { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: var(--fs-xs); }
+.code-actions { justify-content: flex-end; }
+.prop-note.code-licence { white-space: normal; display: flex; gap: 6px; align-items: flex-start; font-family: inherit; }
 .field.invalid { box-shadow: 0 0 0 2px var(--danger); }
 input[type=text].plain, input.plain { background: transparent; border: 0; outline: none; }
 

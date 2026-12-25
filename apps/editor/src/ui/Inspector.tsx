@@ -533,7 +533,7 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: {
     case 'text':
       return def.format === 'code'
         // GLSL: in colour, its compile error at its line, examples for an effect or a shader layer (plan H15.2)
-        ? <CodeEditor value={String(value ?? '')} onCommit={onCommit} error={address ? S.layerErrors.value.get(address.split('.')[0]) : null} examples={GLSL_EXAMPLES[address?.includes('.effects.') ? 'effect' : 'shader']} />
+        ? <CodeEditor value={String(value ?? '')} onCommit={onCommit} error={address ? S.layerErrors.value.get(address.split('.')[0]) : null} examples={GLSL_EXAMPLES[address?.includes('.effects.') ? 'effect' : 'shader']} kind={address?.includes('.effects.') ? 'effect' : 'shader'} />
         : <TextInput area value={String(value ?? '')} onCommit={onCommit} />;
     case 'comp': {
       const opts = Object.entries(ctx.doc.compositions).filter(([id]) => id !== ctx.compId).map(([id, c]) => [id, c.name] as [string, string]);

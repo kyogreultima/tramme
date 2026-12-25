@@ -130,6 +130,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The audiogram wave draws particles and can play with its layer as a spectrum, with three spectrum presets.
 - A GLSL effect written by hand, its settings declared in comments and its errors told by their line.
 - A GLSL code editor with syntax colours, the failing line marked with its message, and examples, for code effects and shader layers.
+- Shadertoy code converted into an effect or a shader layer with its licence noted, and code effects exported as plugin modules.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

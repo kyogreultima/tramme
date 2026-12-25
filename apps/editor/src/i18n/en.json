@@ -1346,6 +1346,12 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "glsl": {
+    "looksShadertoy": "This looks like Shadertoy code (mainImage).",
+    "convert": "Convert",
+    "shadertoyLicence": "Code from Shadertoy is licensed CC BY-NC-SA 3.0 unless its author says otherwise: credit the author, and ask before any commercial use.",
+    "exportModule": "Export as a module",
+    "exportHint": "A plugin file with this effect and its settings, to add to any project",
+    "myEffect": "My effect",
     "examples": "Examples",
     "code": "GLSL code",
     "errorAt": "Line {line}: {message}",
