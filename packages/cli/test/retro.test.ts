@@ -101,4 +101,19 @@ describe.skipIf(!CHROME)('glitch and retro', () => {
     expect(px(film8, 160, 90)[2]).toBeLessThan(px(film8, 160, 90)[0]);
     expect(px(film8, 2, 2)[0]).toBeLessThan(px(film8, 160, 90)[0] - 60);
   }, 60_000);
+
+  it('drags the picture as it was along the movement (datamosh), the present coming back over time', async () => {
+    // a still bar, the shot measured as moving 50 px a second to the right: from its start, the old bar is dragged right
+    const m = await still(film({ type: 'fx.datamosh', props: { start: 0.5, motion: [50, 0], decay: 0, block: 8 } }), 1.5);
+    let moved = 0, stay = 0; for (let y = 20; y < 160; y++) { moved += px(m, 210, y)[0] > 200 ? 1 : 0; stay += px(m, 155, y)[0] > 200 ? 1 : 0; }
+    expect(moved).toBeGreaterThan(100); expect(stay).toBeLessThan(40);
+    // the bar turning blue after the start: the picture dragged is still the red one from before
+    const turning = { type: 'shape.rect', transform: { position: [160, 90] }, props: { size: [20, 180], fill: { $k: [{ t: 0, v: '#FF0000' }, { t: 0.6, v: '#FF0000' }, { t: 0.7, v: '#0000FF' }] } } };
+    const r = await still(film({ type: 'fx.datamosh', props: { start: 0.5, motion: [0, 0], decay: 0 } }, turning), 1.5);
+    expect(px(r, 160, 90)).toEqual([255, 0, 0]);
+    const plain = await still(film(null, turning), 1.5);
+    expect(px(plain, 160, 90)).toEqual([0, 0, 255]);
+    // before its start, the picture as it is
+    expect(px(await still(film({ type: 'fx.datamosh', props: { start: 1, motion: [50, 0] } }), 0.5), 160, 90)).toEqual([255, 255, 255]);
+  }, 60_000);
 });

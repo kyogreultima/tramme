@@ -85,6 +85,7 @@ export const EFFECT_NOTES: Record<string, AiNotes> = {
   'fx.vhs': { when: 'a retro home video or 80s and 90s look, a found footage feel; the VHS stack adds scanlines and colour', avoid: 'on crisp branded titles that must stay sharp' },
   'fx.oldTv': { when: 'archive footage, a 50s or 60s broadcast feel, a flashback', avoid: 'with a colour grade that fights its black and white' },
   'fx.film8': { when: 'home movies, memories, a warm nostalgic montage', avoid: 'with a strong gate weave on text' },
+  'fx.datamosh': { when: 'a music video transition: put it on the incoming shot at its cut, its start at 0, so the old picture melts into the new one; the editor measures the movement', avoid: 'on a still shot: nothing moves, nothing is dragged' },
   'fx.shadow': { when: 'lifting text or cards off a busy picture', example: { color: 'rgba(0,0,0,0.45)', blur: 24, offset: [0, 10] } },
   'fx.glow': { when: 'neon type and icons on dark plates', avoid: 'strength over 2 on body text' },
   'fx.color': { when: 'matching footage, desaturating a background so the subject stands out' },

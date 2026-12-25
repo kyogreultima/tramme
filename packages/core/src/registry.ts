@@ -60,8 +60,12 @@ export interface PropDef {
   items?: PropDef | Record<string, PropDef>;
   /** true: kept in the document but not offered as a row of the inspector (a property another section edits) */
   hidden?: boolean;
-  /** a layer property the renderer fills itself: 'under', the picture already drawn under the layer (frosted glass, plan H4) */
-  reads?: 'under';
+  /**
+   * a layer property the renderer fills itself: 'under', the picture already drawn under the layer (frosted glass,
+   * plan H4); 'before', the layer itself as it was drawn at the effect's `start` (s of the layer's time), without
+   * its effects (a datamosh, plan H7.3)
+   */
+  reads?: 'under' | 'before';
   /** false: static only (no keyframes, expression or link) */
   animatable?: boolean;
   /** null accepted as a value (paint: no fill) */
@@ -347,6 +351,8 @@ export interface EffectType<P = any> {
   addedAt?(box: { x: number; y: number; w: number; h: number }): Partial<P>;
   /** the setting it cannot do without (a layer, a file): the inspector asks for it while it is empty (plan H1) */
   needs?: string;
+  /** 'motion': the editor measures the shot's movement (flow.ts) into its `motion` and `zoom` when the effect is added, and offers to measure it again */
+  measures?: 'motion';
   /**
    * a transition between two shots (plan G1): its `from` setting (type layer) names the outgoing shot, its
    * `duration` (s) runs from the layer's in point. The editor puts it on a cut like the built-in one, the

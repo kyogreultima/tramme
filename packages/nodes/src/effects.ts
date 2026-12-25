@@ -1340,6 +1340,7 @@ vec4 effect(vec2 uv) {
  * a burst as long as the window or longer never stops.
  */
 const RETRO = `#include <noise>
+#include <blur>
 float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p) { return hash12(p + uSeed * 17.31); }
 vec2 compPx(vec2 uv) { return vec2(uv.x, 1.0 - uv.y) * uRes / max(uScale, 1e-3); }
@@ -1501,6 +1502,44 @@ vec4 effect(vec2 uv) {
   rgb *= 1.0 - u_edges * smoothstep(0.75, 1.05, length(pow(e, vec2(4.0))) * 1.1);
   rgb *= 1.0 - 0.06 * h11(f * 9.1);
   return vec4(clamp(rgb, 0.0, 1.0) * c.a, c.a);
+}`,
+  },
+};
+
+/**
+ * A datamosh, approached (plan H7.3): from its start the layer's picture stops being renewed and its blocks are
+ * dragged along the movement instead, as a video whose key frame was lost goes on applying the motion to the old
+ * picture; the present comes back block by block. The movement is the shot's, read from its pictures by the editor
+ * (flow.ts) when the effect is added; the render stays a function of time.
+ */
+export const datamosh: EffectType<{ start: number; motion: [number, number]; zoom: number; decay: number; block: number; before: string | null }> = {
+  type: 'fx.datamosh', title: 'Datamosh', category: 'Stylize', stage: 'layer',
+  description: 'the picture stops renewing and its pixels are dragged along the movement, melting into the next shot',
+  measures: 'motion',
+  props: {
+    start: { type: 'number', default: 0, min: 0, step: 0.04, unit: 's', label: 'Starts at', description: 'seconds into the layer: the picture that goes on being dragged' },
+    motion: { type: 'vec2', default: [0, 0], label: 'Movement', unit: 'px', description: 'pixels a second the blocks are dragged, measured from the shot when the effect is added' },
+    zoom: { type: 'number', default: 0, min: -2, max: 2, step: 0.01, label: 'Growth', description: 'how fast the dragged picture grows (times its size a second)' },
+    decay: { type: 'number', default: 0.25, min: 0, max: 1, step: 0.01, label: 'Return', description: 'how fast the present comes back, block by block' },
+    block: { type: 'number', default: 16, min: 4, max: 64, step: 1, unit: 'px', label: 'Block' },
+    before: { type: 'layer', default: null, nullable: true, label: 'Before', animatable: false, hidden: true, reads: 'before' },
+  },
+  canvas2d: { reach: () => Infinity },
+  gl: {
+    code: `${RETRO}
+vec4 effect(vec2 uv) {
+  float age = uLayerTime - u_start;
+  vec4 now = texture(uImage, uv);
+  if (age <= 0.0 || u_before_set < 0.5) return now;
+  vec2 p = compPx(uv), size = uRes / max(uScale, 1e-3), cell = floor(p / u_block);
+  // each block dragged along the movement, a little more or less than its neighbours, the picture growing from its middle
+  float j = 1.0 + (h21(cell) - 0.5) * 0.4;
+  vec2 from = p - u_motion * age * j;
+  from = size * 0.5 + (from - size * 0.5) / max(1.0 + u_zoom * age, 0.05);
+  // the present back in some blocks, more as time goes by
+  if (h21(cell + floor(age * 8.0) * 0.37) < u_decay * age) return now;
+  vec2 q = toUv(from);
+  return insideUv(q) ? texture(u_before, q) : now;
 }`,
   },
 };

@@ -31,7 +31,7 @@ import { mediaOf, transcribe, TranscribeButton } from './Transcribe.tsx';
 import { transcribing, transcriptIdOf } from '../speech.ts';
 import { m, t, tr } from '../i18n/index.ts';
 import { projectAssetUrl } from '../project-asset-url.ts';
-import { addedProps, copiedEffect } from '../effect-add.ts';
+import { addedProps, copiedEffect, measureMotion } from '../effect-add.ts';
 
 const UNIT: Record<string, string> = { px: 'px', deg: '°', '%': '%', em: 'em', s: 's', x: '×', dB: 'dB' };
 
@@ -1010,7 +1010,10 @@ function EffectsSection({ ctx, base, address, effects, stage, title }: { ctx: Ct
           const id = freshId(Object.fromEntries(effects.map((x) => [x.id, 1])), fx.type.split('.').pop()!);
           // with what makes it show at once, its corners on the layer's own (plan H1)
           const value = { id, type: fx.type, props: addedProps(fx, at()) };
-          if (commit(t('inspector.addName', { name: tr(fx.title) }), effects.length ? [{ op: 'add', path: `${base}/effects/-`, value }] : [{ op: 'add', path: `${base}/effects`, value: [value] }]) && fx.needs) S.focusProp.value = `${address}.${id}.${fx.needs}`;
+          if (!commit(t('inspector.addName', { name: tr(fx.title) }), effects.length ? [{ op: 'add', path: `${base}/effects/-`, value }] : [{ op: 'add', path: `${base}/effects`, value: [value] }])) return;
+          if (fx.needs) S.focusProp.value = `${address}.${id}.${fx.needs}`;
+          // the shot's movement, read from its pictures (plan H7.3)
+          if (fx.measures === 'motion' && layerId) void measureMotion(ctx.compId, layerId, id);
         },
       });
     }
@@ -1036,6 +1039,7 @@ function EffectsSection({ ctx, base, address, effects, stage, title }: { ctx: Ct
             <div class="fx-head" draggable onDragStart={(e) => { drag(i); e.dataTransfer?.setData('text/plain', fx.id); }} onDragEnd={() => drag(null)}>
               <Toggle on={fx.enabled !== false} onChange={(v) => commit(v ? t('inspector.enableEffect') : t('inspector.disableEffect'), setAtOps(ctx.doc, `${base}/effects/${i}/enabled`, v))} />
               <span class="fx-title">{def ? tr(def.title) : fx.type}</span>
+              {def?.measures === 'motion' && layerId && <button class="icon-btn xs" title={t('inspector.measureMotion')} onClick={() => void measureMotion(ctx.compId, layerId, fx.id)}><Icon name="target" /></button>}
               {def && Object.keys(fx.props ?? {}).length > 0 && <button class="icon-btn xs" title={t('inspector.resetEffect')} onClick={() => commit(t('inspector.resetEffect'), [{ op: 'replace', path: `${base}/effects/${i}/props`, value: addedProps(def, at()) }])}><Icon name="undo" /></button>}
               <button class="icon-btn xs" title={t('inspector.copyEffect')} onClick={() => { copiedEffect.value = structuredClone(fx); toast(t('inspector.effectCopied', { name: def ? tr(def.title) : fx.type }), 'info'); }}><Icon name="copy" /></button>
               <button class="icon-btn xs" title={t('inspector.moveUp')} disabled={i === 0} onClick={() => commit(t('inspector.effectOrder'), [{ op: 'move', from: `${base}/effects/${i}`, path: `${base}/effects/${i - 1}` }])}><Icon name="chevronDown" class="flip" /></button>

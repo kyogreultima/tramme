@@ -78,8 +78,8 @@ export interface DrawEnv {
   onError?: (layerId: string, error: Error) => void;
   /** the preview: a layer waits for a setting to be chosen (a transcript, an event list), by its name (plan C6) */
   onWaiting?: (layerId: string, prop: string) => void;
-  /** a layer of the composition evaluated at this instant, even hidden (layer inputs of effects) */
-  layerAt?: (layerId: string) => EvaluatedLayer | null;
+  /** a layer of the composition evaluated at this instant (or at composition time `t`), even hidden (layer inputs of effects) */
+  layerAt?: (layerId: string, t?: number) => EvaluatedLayer | null;
   /** a morph between two scenes drawn at p, in the incoming scene's frame (plan G9): false when it cannot be */
   morph?: (ctx: CanvasRenderingContext2D, into: EvaluatedLayer, fromId: string, p: number, links: string) => boolean;
   /** the composition time of the frame (GLSL effects' uTime) */
@@ -234,7 +234,7 @@ export function drawNode(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: 
  * layer has there. Otherwise it stays where it is in the frame; on a tilted layer drawn flat (`flat`),
  * the frame's picture (the canvas the quad lands on, `canvas` its size) is carried back onto the flat one.
  */
-interface SourcePlace { follow: boolean; place: DOMMatrix; flat?: FlatPlan & { canvas: [number, number] }; under?: CanvasImageSource }
+interface SourcePlace { follow: boolean; place: DOMMatrix; flat?: FlatPlan & { canvas: [number, number] }; under?: CanvasImageSource; before?: CanvasImageSource }
 
 function layerPicture(like: CanvasRenderingContext2D, id: string, env: DrawEnv, at: SourcePlace): CanvasRenderingContext2D | null {
   const L = env.layerAt?.(id);
@@ -613,8 +613,18 @@ function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
       // an effect that shows what is under the layer (frosted glass) reads the picture drawn so far, before the layer
       const under = fx.some(({ type }) => Object.values(type!.props).some((d) => d.reads === 'under')) ? env.pool.get(off.canvas.width, off.canvas.height) : null;
       under?.drawImage(ctx.canvas, x, y, off.canvas.width, off.canvas.height, 0, 0, off.canvas.width, off.canvas.height);
-      try { baked = runEffects(off, fx, L, env, k, { place: new DOMMatrix([at.a, at.b, at.c, at.d, at.e - x, at.f - y]), under: under?.canvas }); }
-      finally { if (under) env.pool.release(under); }
+      // an effect that reads the layer as it was (a datamosh) gets it drawn at its start, where it was then, without its effects
+      const was = fx.find(({ type }) => Object.values(type!.props).some((d) => d.reads === 'before'));
+      const then = was && env.layerAt && env.t !== undefined ? (L.layer.in ?? 0) + Number(was.e.props.start ?? 0) : null;
+      const B = then !== null && env.t! > then ? env.layerAt!(L.id, then) : null;
+      const before = B ? env.pool.get(off.canvas.width, off.canvas.height) : null;
+      if (B && before) {
+        const bm = parent!.multiply(localMatrix(B.transform));
+        before.setTransform(bm.a, bm.b, bm.c, bm.d, bm.e - x, bm.f - y);
+        drawContent(before, { ...B, effects: [] }, { ...env, motion: undefined });
+      }
+      try { baked = runEffects(off, fx, L, env, k, { place: new DOMMatrix([at.a, at.b, at.c, at.d, at.e - x, at.f - y]), under: under?.canvas, before: before?.canvas }); }
+      finally { if (under) env.pool.release(under); if (before) env.pool.release(before); }
     }
     if (moving && moves) {
       const [A, B] = moves;
@@ -887,6 +897,8 @@ function runEffectsFully(off: CanvasRenderingContext2D, fx: LayerFx, L: Evaluate
         for (const [name, d] of Object.entries(type!.props)) {
           // what is already drawn under the layer, in the same pixels (plan H4)
           if (d.type === 'layer' && d.reads === 'under') { layers[name] = at.under ?? null; continue; }
+          // the layer as it was at the effect's start (plan H7.3)
+          if (d.type === 'layer' && d.reads === 'before') { layers[name] = at.before ?? null; continue; }
           if (d.type !== 'layer' || typeof e.props[name] !== 'string' || e.props[name] === L.id) continue;
           const c = layerPicture(off, e.props[name] as string, env, { ...at, follow });
           if (c) held.push(c);

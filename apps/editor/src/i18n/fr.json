@@ -1346,6 +1346,8 @@
     "noProjectNamed": "Rien qui s'appelle « {query} »."
   },
   "inspector": {
+    "measureMotion": "Mesurer le mouvement",
+    "motionHolds": "Le plan ne bouge pas à cet endroit : rien à entraîner",
     "cmyk": "CMJN",
     "charsClassic": "Classiques",
     "charsBlocks": "Blocs",
@@ -2737,6 +2739,18 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Datamosh": "Datamosh",
+    "Starts at": "Commence à",
+    "Movement": "Mouvement",
+    "Growth": "Croissance",
+    "Return": "Retour",
+    "Block": "Bloc",
+    "Before": "Avant",
+    "seconds into the layer: the picture that goes on being dragged": "en secondes dans le calque : l'image qui continue d'être entraînée",
+    "pixels a second the blocks are dragged, measured from the shot when the effect is added": "pixels par seconde dont les blocs sont entraînés, mesurés sur le plan quand l'effet est ajouté",
+    "how fast the dragged picture grows (times its size a second)": "à quelle vitesse l'image entraînée grandit (en fois sa taille par seconde)",
+    "how fast the present comes back, block by block": "à quelle vitesse le présent revient, bloc par bloc",
+    "the picture stops renewing and its pixels are dragged along the movement, melting into the next shot": "l'image cesse de se renouveler et ses pixels sont entraînés dans le mouvement, en se fondant dans le plan suivant",
     "Burst length": "Durée d'un à-coup",
     "Bursts a second": "À-coups par seconde",
     "Colour shift": "Décalage des couleurs",

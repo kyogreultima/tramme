@@ -461,7 +461,7 @@ export class Renderer {
       host: this.hostFactory(frame, compId), registry: this.registry, pool: this.pool, scale: [this.sx, this.sy], t: frame.t,
       ...(this.canvasFilters !== undefined ? { canvasFilters: this.canvasFilters } : {}),
       ...(this.failureLabels ? { failureLabels: this.failureLabels } : {}),
-      layerAt: (id) => this.layerOf(id, frame.t, compId, frame.instance),
+      layerAt: (id, t) => this.layerOf(id, t ?? frame.t, compId, frame.instance),
       morph: (ctx, L, fromId, p, links) => this.drawMorph(ctx, L, fromId, p, links, frame, compId),
       ...(this.isolate ? { onError: (id: string, e: Error) => { this.errors.set(id, e.message); }, onWaiting: (id: string, prop: string) => { this.waiting.set(id, prop); } } : {}),
     };

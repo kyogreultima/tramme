@@ -14,20 +14,20 @@ const READ_W = 240;
 /** the spans the flow is read over, in frames: each doubled while the shift it would show stays within the blocks' reach */
 const SPANS = [1, 2, 4, 8];
 
-/** a film of one shot alone (and what it holds), its transitions taken off, on the composition's background */
-function shotFilm(doc: TrammeDoc, compId: string, id: string): TrammeDoc {
+/** a film of one shot alone (and what it holds), its transitions (and the effects `drop` names) taken off, on the composition's background */
+function shotFilm(doc: TrammeDoc, compId: string, id: string, drop?: (type: string) => boolean): TrammeDoc {
   const c = doc.compositions[compId], layers: Record<string, Layer> = {};
   const take = (x: string) => { const l = c.layers[x]; if (!l || layers[x]) return; layers[x] = structuredClone(l); for (const k of l.children ?? []) take(k); };
   take(id);
-  layers[id].effects = (layers[id].effects ?? []).filter((e) => !isTransition(e));
+  layers[id].effects = (layers[id].effects ?? []).filter((e) => !isTransition(e) && !drop?.(e.type));
   let root = 'shot-alone';
   while (doc.compositions[root]) root += '-';
   return { ...doc, root, compositions: { ...doc.compositions, [root]: { ...c, name: 'Shot', markers: [], order: [id], layers } } };
 }
 
 /** how one shot moves around time t: its pan (px/s) and its growth (times its size a second), or null */
-async function oneShot(doc: TrammeDoc, compId: string, id: string, t: number, reg: Registry, base: string): Promise<{ vx: number; vy: number; zoom: number } | null> {
-  const c = doc.compositions[compId], film = shotFilm(doc, compId, id), h = Math.max(2, Math.round((c.height * READ_W) / c.width));
+async function oneShot(doc: TrammeDoc, compId: string, id: string, t: number, reg: Registry, base: string, drop?: (type: string) => boolean): Promise<{ vx: number; vy: number; zoom: number } | null> {
+  const c = doc.compositions[compId], film = shotFilm(doc, compId, id, drop), h = Math.max(2, Math.round((c.height * READ_W) / c.width));
   const canvas = document.createElement('canvas'), r = await Renderer.open(film, reg, base, canvas, { compId: film.root, scale: READ_W / c.width });
   try {
     const at = async (x: number) => { await r.renderComplete(x); r.render(x); return pixelsOf(canvas, READ_W, h); };
@@ -62,6 +62,16 @@ export async function shotsMotion(doc: TrammeDoc, compId: string, id: string, re
   if (!read.length) return null;
   const mean = (f: (x: (typeof read)[number]) => number) => read.reduce((s, x) => s + f(x), 0) / read.length;
   return { motion: [Math.round(mean((x) => x.vx)), Math.round(mean((x) => x.vy))], zoom: Math.round(mean((x) => x.zoom) * 100) / 100 };
+}
+
+/**
+ * How a layer's picture moves at composition time t (plan H7.3): its pan (px/s, rounded) and growth, read without
+ * the effects that measure it (a datamosh would hold it still); null when it holds or says nothing
+ */
+export async function layerMotion(doc: TrammeDoc, compId: string, id: string, t: number, reg: Registry, base: string): Promise<{ motion: [number, number]; zoom: number } | null> {
+  const drop = (type: string) => reg.hasEffect(type) && !!reg.effect(type).measures;
+  const m = await oneShot(doc, compId, id, t, reg, base, drop);
+  return m ? { motion: [Math.round(m.vx), Math.round(m.vy)], zoom: Math.round(m.zoom * 100) / 100 } : null;
 }
 
 /** the most an invisible cut slips the second shot, either way (s) */
