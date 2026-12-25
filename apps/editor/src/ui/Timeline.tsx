@@ -26,7 +26,7 @@ import { GraphEditor } from './GraphEditor.tsx';
 import { addLayerMenu, FoldButtons, openLayerMenu } from './LeftPanel.tsx';
 import { peaksOf, wavePath, wavesReady } from '../waveforms.ts';
 import { m, t, tr } from '../i18n/index.ts';
-import { choiceName, choiceOf, cutNear, outgoingOf, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
+import { choiceName, choiceOf, cutFraction, cutNear, outgoingOf, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
 import { laneHeight, TrackHeader } from './timeline/Tracks.tsx';
 import { VolumeBlocks } from './timeline/VolumeBlocks.tsx';
 import { addTrackOps, clipsOn, laneOrder } from './timeline/tracks.ts';
@@ -717,8 +717,8 @@ const TOOL_LABEL = { roll: m('timeline.roll'), slip: m('timeline.slip'), slide: 
 
 
 /** a transition on the cut into this clip, its length: the operations, or a toast saying why not */
-function putTransition(compId: string, id: string, choice: TransitionChoice, duration: number, quiet = false): Op[] | null {
-  const plan = transitionPlan(S.doc.peek(), compId, id, choice, duration, fileLength, S.registry.peek());
+function putTransition(compId: string, id: string, choice: TransitionChoice, duration: number, quiet = false, cutAt?: number): Op[] | null {
+  const plan = transitionPlan(S.doc.peek(), compId, id, choice, duration, fileLength, S.registry.peek(), cutAt === undefined ? {} : { cutAt });
   if ('error' in plan) {
     if (!quiet) toast(plan.error === 'no-handle' ? t('timeline.noHandleLeft', { missing: (plan.missing ?? 0).toFixed(2) }) : t('timeline.noCutHere'), 'error');
     return null;
@@ -726,21 +726,28 @@ function putTransition(compId: string, id: string, choice: TransitionChoice, dur
   return plan.ops;
 }
 
-/** the transition of a clip as a band over its start: drag its right edge to change its length */
+/**
+ * The transition of a clip as a band over its start (plan G5.2): each edge stretches it alone, the cut staying
+ * where it is; its menu places it centred on the cut, before it or after it
+ */
 function TransitionBand({ compId, id, layer, k }: { compId: string; id: string; layer: Layer; k: number }) {
   const tr0 = transitionOf(layer);
   if (!tr0) return null;
   const choice = choiceOf(tr0), name = choiceName(choice, S.registry.peek());
-  const d0 = Number(staticValue(tr0.props?.duration)) || 0.5;
-  const drag = (e: PointerEvent) => {
+  const d0 = Number(staticValue(tr0.props?.duration)) || 0.5, a0 = layer.in ?? 0, f0 = cutFraction(tr0), cut = a0 + d0 * f0, end = a0 + d0;
+  const drag = (edge: 'left' | 'right') => (e: PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    const fps = comp.peek().fps, x0 = e.clientX;
+    const fps = comp.peek().fps, x0 = e.clientX, frame = 1 / fps;
     let ops: Op[] | null = null;
     const move = (ev: PointerEvent) => {
-      const d = snap(Math.max(1 / fps, d0 + (ev.clientX - x0) / k), fps);
-      ops = Math.abs(d - d0) < 1e-6 ? null : putTransition(compId, id, choice, d, true);
+      const dx = (ev.clientX - x0) / k;
+      // the left edge moves the start, the end kept; the right edge the end, the start kept; neither crosses the cut
+      const a = edge === 'left' ? Math.min(snap(a0 + dx, fps), cut, end - frame) : a0;
+      const b = edge === 'right' ? Math.max(snap(end + dx, fps), cut, a0 + frame) : end;
+      const d = b - a;
+      ops = Math.abs(d - d0) < 1e-6 ? null : putTransition(compId, id, choice, d, true, (cut - a) / d);
       if (ops) draft(ops); else cancelDraft();
     };
     const up = () => {
@@ -754,11 +761,27 @@ function TransitionBand({ compId, id, layer, k }: { compId: string; id: string; 
   // a click: the clip chosen and the transition's settings shown in the inspector; a double click: the Library's
   // transitions, played on this cut, to change it (plan G3)
   const settings = () => { select([id]); S.focusProp.value = `${id}.effects.${tr0.id}.duration`; };
+  const place = (f: number, label: string) => { const ops = putTransition(compId, id, choice, d0, false, f); if (ops) commit(label, ops); };
+  const menu = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openMenu(e, [
+      { section: t('timeline.transitionPlace') },
+      ...([[0.5, t('timeline.centredOnCut')], [1, t('timeline.beforeCut')], [0, t('timeline.afterCut')]] as const).map(([f, label]) => ({ label, check: Math.abs(f0 - f) < 0.02, onClick: () => place(f, label) })),
+      'sep',
+      { label: t('timeline.transitionSettings'), icon: 'sliders', onClick: settings },
+      { label: t('timeline.moreTransitions'), icon: 'grid4', onClick: () => { select([id]); showLibrary('transitions'); } },
+      { label: t('timeline.makeDefaultTransition'), icon: 'star', onClick: () => makeDefault(id) },
+      { label: t('timeline.removeTransition'), icon: 'x', onClick: () => removeTransitions([id]) },
+    ]);
+  };
   return (
     <span class="tr-band" style={{ width: d0 * k }} role="button" tabIndex={-1} title={t('timeline.transitionBand', { name, seconds: d0.toFixed(2) })}
       onPointerDown={(e) => { if (e.button === 0) e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); settings(); }}
-      onDblClick={(e) => { e.stopPropagation(); select([id]); showLibrary('transitions'); }}>
-      <span class="tr-edge" onPointerDown={drag} />
+      onDblClick={(e) => { e.stopPropagation(); select([id]); showLibrary('transitions'); }} onContextMenu={menu}>
+      <span class="tr-edge left" onPointerDown={drag('left')} />
+      {f0 > 0.02 && f0 < 0.98 && <span class="tr-cut" style={{ left: d0 * f0 * k }} aria-hidden="true" />}
+      <span class="tr-edge" onPointerDown={drag('right')} />
     </span>
   );
 }

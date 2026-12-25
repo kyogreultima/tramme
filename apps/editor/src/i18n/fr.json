@@ -1947,6 +1947,11 @@
     "viewHint": "Le studio : vous dirigez le film avec des mots, Tramme le met en scène, le fabrique et le revoit. L'atelier : les calques, la timeline et l'inspecteur, pour le détail. Le même projet dans les deux cas."
   },
   "timeline": {
+    "transitionPlace": "Place",
+    "centredOnCut": "Centrée sur la coupe",
+    "beforeCut": "Avant la coupe",
+    "afterCut": "Après la coupe",
+    "transitionSettings": "Réglages de la transition",
     "makeDefaultTransition": "En faire la transition par défaut",
     "removeTransition": "Retirer la transition",
     "defaultTransitionSet": "{name} est maintenant la transition par défaut (Maj+T)",
@@ -1964,7 +1969,7 @@
     "changeTransition": "Changer la transition…",
     "transitionHint": "les deux plans se chevauchent grâce aux marges de leurs fichiers",
     "transitionName": "Transition : {name}",
-    "transitionBand": "{name} · {seconds} s : tirez son bord pour changer sa durée",
+    "transitionBand": "{name} · {seconds} s : tirez un bord pour changer sa durée, clic droit pour la placer",
     "noHandleLeft": "Les fichiers n'ont plus de marge pour cette durée : il manque {missing} s (raccourcissez la transition, ou rognez les plans)",
     "noCutHere": "Aucun plan ne finit là où celui-ci commence",
     "startHome": "Début (Origine)",

@@ -248,3 +248,49 @@ describe('transitions on every cut at once (plan G4)', () => {
     expect(outgoingOf(d, 'main', 'two')).toBeNull();
   });
 });
+
+describe('the band\'s edges and its place (plan G5.2)', () => {
+  const reg = builtinRegistry();
+  const laid = (cutAt?: number, d = 1) => apply(cut(), transitionPlan(cut(), 'main', 'two', 'crossfade', d, undefined, reg, cutAt === undefined ? {} : { cutAt }));
+  it('is laid centred on the cut, before it or after it', () => {
+    const centred = laid();
+    expect(centred.compositions.main.layers.two.in).toBe(3.5);
+    expect(centred.compositions.main.layers.two.effects![0].props!.cutAt).toBeUndefined();
+    const before = laid(1), after = laid(0);
+    expect([before.compositions.main.layers.two.in, before.compositions.main.layers.one.out]).toEqual([3, 4]);
+    expect(before.compositions.main.layers.two.effects![0].props!.cutAt).toBe(1);
+    expect([after.compositions.main.layers.two.in, after.compositions.main.layers.one.out]).toEqual([4, 5]);
+    expect(after.compositions.main.layers.two.effects![0].props!.cutAt).toBe(0);
+    // the cut stays where it was whichever the place, and placed again it moves round it
+    for (const d of [before, after, centred]) expect(cutTime(d, 'main', 'two')).toBeCloseTo(4, 6);
+    const moved = apply(before, transitionPlan(before, 'main', 'two', 'crossfade', 1, undefined, reg, { cutAt: 0.5 }));
+    expect(moved.compositions.main.layers.two.in).toBe(3.5);
+  });
+  it('stretched by one edge, keeps the other and the cut', () => {
+    const doc = laid();
+    // the left edge pulled to 3.2 s: the window [3.2, 4.5], the cut at 4
+    const left = apply(doc, transitionPlan(doc, 'main', 'two', 'crossfade', 1.3, undefined, reg, { cutAt: (4 - 3.2) / 1.3 }));
+    expect(left.compositions.main.layers.two.in).toBeCloseTo(3.2, 6);
+    expect(left.compositions.main.layers.one.out).toBeCloseTo(4.5, 6);
+    expect(cutTime(left, 'main', 'two')).toBeCloseTo(4, 2);
+    // the right edge pulled in to 4.2 s: the window [3.5, 4.2]
+    const right = apply(doc, transitionPlan(doc, 'main', 'two', 'crossfade', 0.7, undefined, reg, { cutAt: 0.5 / 0.7 }));
+    expect(right.compositions.main.layers.two.in).toBeCloseTo(3.5, 6);
+    expect(cutTime(right, 'main', 'two')).toBeCloseTo(4, 2);
+  });
+  it('a file short of frames on one side moves the window, and says where the cut now falls', () => {
+    // the second shot plays its file from 0.2 s: the window can start at most 0.2 s before the cut
+    const doc = apply(cut(0.2), transitionPlan(cut(0.2), 'main', 'two', 'crossfade', 1, undefined, reg));
+    expect(doc.compositions.main.layers.two.in).toBeCloseTo(3.8, 6);
+    expect(doc.compositions.main.layers.two.effects![0].props!.cutAt).toBeCloseTo(0.2, 4);
+    expect(cutTime(doc, 'main', 'two')).toBeCloseTo(4, 6);
+  });
+});
+
+it('a transition shortened by its right edge ends the outgoing shot with it (plan G5.2)', () => {
+  const reg = builtinRegistry();
+  const doc = apply(cut(), transitionPlan(cut(), 'main', 'two', 'crossfade', 1, undefined, reg));
+  expect(doc.compositions.main.layers.one.out).toBe(4.5);
+  const short = apply(doc, transitionPlan(doc, 'main', 'two', 'crossfade', 0.7, undefined, reg, { cutAt: 0.5 / 0.7 }));
+  expect(short.compositions.main.layers.one.out).toBeCloseTo(4.2, 6);
+});

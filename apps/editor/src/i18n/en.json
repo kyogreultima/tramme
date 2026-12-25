@@ -1947,6 +1947,11 @@
     "viewHint": "The studio: you direct the film in words, Tramme stages it, builds it and reviews it. The atelier: the layers, the timeline and the inspector, for the detail. The same project either way."
   },
   "timeline": {
+    "transitionPlace": "Place",
+    "centredOnCut": "Centred on the cut",
+    "beforeCut": "Before the cut",
+    "afterCut": "After the cut",
+    "transitionSettings": "Settings of the transition",
     "makeDefaultTransition": "Make it the default transition",
     "removeTransition": "Remove the transition",
     "defaultTransitionSet": "{name} is now the default transition (Shift+T)",
@@ -1964,7 +1969,7 @@
     "changeTransition": "Change the transition…",
     "transitionHint": "the two shots overlap from their files' handles",
     "transitionName": "Transition: {name}",
-    "transitionBand": "{name} · {seconds} s: drag its edge to change its length",
+    "transitionBand": "{name} · {seconds} s: drag an edge to change its length, right-click to place it",
     "noHandleLeft": "The files have no handle left for this length: {missing} s missing (shorten the transition, or trim the shots)",
     "noCutHere": "No shot ends where this one starts",
     "startHome": "Start (Home)",

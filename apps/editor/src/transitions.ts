@@ -120,7 +120,7 @@ export interface TransitionPlan { ops: Op[]; from: string; duration: number }
  * video's length when known; unknown, its end is taken as long enough.
  * Returns an error to show when the files have no handle left.
  */
-export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choice: TransitionChoice, duration: number, fileLength: (asset: string) => number | undefined = () => undefined, reg?: Pick<Registry, 'hasEffect' | 'effect'>): TransitionPlan | { error: 'no-cut' | 'no-handle'; missing?: number } {
+export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choice: TransitionChoice, duration: number, fileLength: (asset: string) => number | undefined = () => undefined, reg?: Pick<Registry, 'hasEffect' | 'effect'>, opts: { cutAt?: number } = {}): TransitionPlan | { error: 'no-cut' | 'no-handle'; missing?: number } {
   const c = doc.compositions[compId], l = c.layers[id], from = outgoingOf(doc, compId, id);
   if (!l || !from) return { error: 'no-cut' };
   const o = c.layers[from];
@@ -128,8 +128,10 @@ export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choic
   const frame = (x: number) => Math.round(x * c.fps) / c.fps;
   const tin = l.in ?? 0, oout = o.out ?? c.duration, d = Math.max(1, Math.round(duration * c.fps)) / c.fps;
   // a transition already there: its cut is where it falls in its window; otherwise the middle of the overlap (a plain cut: the cut)
-  const had = transitionOf(l), hadD = Number(staticValue(had?.props?.duration)) || 0, f = cutFraction(had);
-  const cut = had ? tin + hadD * f : (tin + Math.max(tin, oout)) / 2;
+  const had = transitionOf(l), hadD = Number(staticValue(had?.props?.duration)) || 0;
+  const cut = had ? tin + hadD * cutFraction(had) : (tin + Math.max(tin, oout)) / 2;
+  // where the cut falls in the new window: as asked (the band's edges, its placing: plan G5.2), else as it was
+  const f = opts.cutAt === undefined ? cutFraction(had) : Math.min(1, Math.max(0, opts.cutAt));
   const rateOf = (x: Layer) => { const v = Number(staticValue(x.props?.rate)); return Number.isFinite(v) && v > 0 ? v : 1; };
   const startOf = (x: Layer) => Number(staticValue(x.props?.start)) || 0;
   // the handles: how much earlier the incoming shot can start (its file before its start), how much later the outgoing can end
@@ -147,7 +149,9 @@ export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choic
     ops.push({ op: 'add', path: `${lp}/in`, value: a });
     if (l.type === 'video' || l.type === 'audio') ops.push({ op: 'add', path: `${lp}/props/start`, value: r4(Math.max(0, (Number(staticValue(l.props?.start)) || 0) - (tin - a) * rateOf(l))) });
   }
-  if (oout < a + d - 1e-6) ops.push({ op: 'add', path: `${op}/out`, value: r4(a + d) });
+  // the outgoing shot ends with the window: lengthened to it, or, when the overlap was the transition's own (one
+  // already there, its edge pulled in: plan G5.2), shortened to it
+  if (oout < a + d - 1e-6 || (had && oout > a + d + 1e-6)) ops.push({ op: 'add', path: `${op}/out`, value: r4(a + d) });
   // the incoming shot drawn above the outgoing one
   const stack = stackOf(c, id), i = stack.ids.indexOf(id), j = stack.ids.indexOf(from);
   if (i >= 0 && j >= 0 && i < j) {
@@ -156,7 +160,12 @@ export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choic
     ops.push({ op: 'replace', path: pointer('compositions', compId, ...stack.path), value: next });
   }
   const type = typeof choice === 'string' ? 'fx.transition' : choice.effect;
-  const effect = { id: had?.id ?? 'transition', type, props: { ...kept(had, type, reg), from, ...(typeof choice === 'string' ? { kind: choice } : {}), duration: r4(d) } };
+  // where the cut falls in the window as laid (the handles may have moved it), written when it is off the middle by
+  // more than the half frame a window of an odd number of frames is off it
+  const fNow = r4(Math.min(1, Math.max(0, (cut - a) / d)));
+  const props: Record<string, unknown> = { ...kept(had, type, reg), from, ...(typeof choice === 'string' ? { kind: choice } : {}), duration: r4(d) };
+  if (Math.abs(fNow - 0.5) * d > 0.5 / c.fps + 1e-6) props.cutAt = fNow; else delete props.cutAt;
+  const effect = { id: had?.id ?? 'transition', type, props };
   const effects = l.effects ?? [];
   ops.push(had
     ? { op: 'replace', path: `${lp}/effects/${effects.indexOf(had)}`, value: effect }
