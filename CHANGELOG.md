@@ -37,6 +37,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Export one file per section between markers, per scene, per composition or per language, each named from a pattern ({project}-{composition}-{size}-{n}…) that Windows accepts too.
 - A Transparent background option in the export: the preview shows the checkerboard, and formats that cannot keep transparency (MP4, JPEG) say so.
 - Vector exports: layers drawn by code (particles, shaders, plugin nodes, 3D) now reach SVG files as shapes or as pictures, and Lottie files as pictures, with the weight announced before the export; SVG can carry its text as outlines, and a simple film can be exported as an animated SVG.
+- Export: captions can go apart from the picture or both ways, as an SRT, WebVTT, ASS or plain text file within the exported range, and MP4 and WebM films carry them as a captions track.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

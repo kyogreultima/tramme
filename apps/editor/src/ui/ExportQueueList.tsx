@@ -30,6 +30,7 @@ export function ExportQueueList() {
             {j.status === 'cancelled' && <span class="faint">{t('topbar.queueCancelled')}</span>}
             {j.status === 'error' && <span class="err">{kept ? t('topbar.queueInterrupted') : t('topbar.queueFailed')}</span>}
             {j.status === 'done' && j.result && <button class="btn sm" onClick={() => void saveBlob(j.result!.blob, j.result!.name)}><Icon name="download" />{saveLabel()}</button>}
+            {j.status === 'done' && j.result?.subtitles && <button class="btn sm" onClick={() => void saveBlob(j.result!.subtitles!.blob, j.result!.subtitles!.name)}><Icon name="download" />{t('export.saveSubtitles', { ext: j.result.subtitles.name.split('.').pop()!.toUpperCase() })}</button>}
             {j.status === 'running' && <button class="icon-btn xs" title={j.paused ? t('export.resume') : t('export.pause')} onClick={() => (j.paused ? exportQueue.resume(j.id) : exportQueue.pause(j.id))}><Icon name={j.paused ? 'play' : 'pause'} /></button>}
             {j.status === 'waiting' && waiting.length > 1 && <>
               <button class="icon-btn xs" title={t('topbar.queueUp')} disabled={w === 0} onClick={() => exportQueue.move(j.id, -1)}><Icon name="chevronUp" /></button>

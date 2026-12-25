@@ -10,7 +10,7 @@ import { CODEC_CHOICES, keepsAlpha, estimateOf, exportOptionsOf, exportSettings,
 import { encodableAudio, encodableVideo } from '../encoders.ts';
 import { fmtSeconds } from '../model.ts';
 import { S, transparentView } from '../state.ts';
-import { animatedSvgProblem, lottiePictureEstimate, type AnimatedSvgProblem } from '@tramme/interop';
+import { animatedSvgProblem, hasCaptions, lottiePictureEstimate, type AnimatedSvgProblem } from '@tramme/interop';
 import { animatedSupported, type AnimatedType } from '../webexport.ts';
 import { m, t } from '../i18n/index.ts';
 import type { WebFormat } from '../formats.ts';
@@ -19,6 +19,7 @@ import { NumberField, Seg, Select, Toggle } from './controls.tsx';
 const LEVEL_TEXT = { light: m('export.level.light'), normal: m('export.level.normal'), high: m('export.level.high'), max: m('export.level.max') };
 const ANIMATED_LABEL: Record<AnimatedType, string> = { webp: 'WebP', avif: 'AVIF', apng: 'APNG', sprites: 'Sprites' };
 const ANIMATED_HINT: Record<AnimatedType, string> = { webp: m('export.animatedTypeHint.webp'), avif: m('export.animatedTypeHint.avif'), apng: m('export.animatedTypeHint.apng'), sprites: m('export.animatedTypeHint.sprites') };
+const SUBTITLE_HINT = { srt: m('export.subtitleHint.srt'), vtt: m('export.subtitleHint.vtt'), ass: m('export.subtitleHint.ass'), txt: m('export.subtitleHint.txt') };
 const mb = (bytes: number) => t('topbar.nMb', { n: bytes >= 1e7 ? Math.round(bytes / 1e6) : (bytes / 1e6).toFixed(1) });
 
 export function ExportSettings({ c, format, projectId, target, seconds, sound, filmed, onFormat, at, disabled, children }: {
@@ -77,6 +78,8 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
     const id = setTimeout(() => { try { setProblem(animatedSvgProblem(S.doc.peek(), S.registry.peek(), { compId: S.compId.peek(), rate: 10 })); } catch { setProblem(null); } }, 0);
     return () => clearTimeout(id);
   }, [format, s.svgAnimated, S.doc.value, S.compId.value]);
+  // captions to send apart (plan D17): a film, a picture sequence or the sound of a composition with captions
+  const captioned = ['mp4', 'webm', 'gif', 'animated', 'png', 'wav'].includes(format) && hasCaptions(S.doc.value, S.compId.value);
   const pictures = format === 'lottie' ? lottiePictureEstimate(S.doc.value, S.registry.value, { compId: S.compId.value }) : [];
   const picturesBytes = pictures.reduce((n, p) => n + p.bytes, 0);
   const sizeLabel = (v: string) => (v === 'own' ? t('export.size.own', { size: `${Math.round(c.width * (target?.scale ?? 1))}×${Math.round(c.height * (target?.scale ?? 1))}` }) : v.endsWith('p') ? (v === '2160p' ? '4K · 2160p' : v) : v);
@@ -97,6 +100,15 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
         {s.svgAnimated && problem && <div class="export-trim"><span>{problem.kind === 'code' ? t('export.svgNotSimpleCode', { layer: problem.layer }) : t('export.svgNotSimpleContent', { layer: problem.layer })}</span><button class="btn sm" disabled={disabled} onClick={() => set({ svgAnimated: undefined })}>{t('export.svgStill')}</button></div>}
         <label class="row"><span class="muted">{t('export.svgOutline')}</span><Toggle on={!!s.svgOutline} onChange={(v) => set({ svgOutline: v || undefined })} /></label>
         {s.svgOutline && <div class="faint export-estimate">{t('export.svgOutlineHint')}</div>}
+      </>}
+      {captioned && <>
+        <div class="row"><span class="muted">{t('export.subtitles')}</span>
+          <Seg size="sm" value={s.subtitles ?? 'burned'} options={[['burned', t('export.subtitlesBurned')], ['separate', t('export.subtitlesSeparate')], ['both', t('export.subtitlesBoth')]]} onChange={(v) => set({ subtitles: v === 'burned' ? undefined : v as Settings['subtitles'] })} ariaLabel={t('export.subtitles')} />
+        </div>
+        {s.subtitles && <div class="row"><span class="muted">{t('export.subtitleFile')}</span>
+          <Seg size="sm" value={s.subtitleFormat ?? 'srt'} options={[['srt', 'SRT'], ['vtt', 'VTT'], ['ass', 'ASS'], ['txt', 'TXT']]} onChange={(v) => set({ subtitleFormat: v === 'srt' ? undefined : v as Settings['subtitleFormat'] })} ariaLabel={t('export.subtitleFile')} />
+        </div>}
+        {s.subtitles && <div class="faint export-estimate">{t(SUBTITLE_HINT[s.subtitleFormat ?? 'srt'])}{format === 'mp4' || format === 'webm' ? ` ${t('export.subtitleTrackHint', { format: format.toUpperCase() })}` : ''}</div>}
       </>}
       {format === 'lottie' && pictures.length > 0 && <div class="faint export-estimate">{t('export.lottiePictures', { n: pictures.length, names: pictures.slice(0, 3).map((p) => p.name).join(', ') + (pictures.length > 3 ? '…' : ''), weight: mb(picturesBytes) })}</div>}
       {format === 'wav' && <>

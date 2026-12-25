@@ -80,7 +80,16 @@ export function soundClips(doc: TrammeDoc, compId: string, fileOf: (asset: strin
 }
 
 /** a subtitle: from, to (s) and its words */
-export interface Cue { from: number; to: number; text: string }
+export interface Cue {
+  from: number; to: number; text: string;
+  /** its words with their times in the film (the subtitles with words: VTT, ASS) */
+  words?: { w: string; from: number; to: number }[];
+  /** the caption layer it comes from (its style, in ASS) */
+  layer?: string;
+}
+
+/** a time to the millisecond, as subtitles carry it */
+const ms = (s: number) => Math.round(s * 1000) / 1000;
 
 /** the captions of the composition as subtitles: each caption layer's groups of words, in the film's time, within the layer */
 export function captionCues(doc: TrammeDoc, compId: string, readJson: (asset: string) => unknown): Cue[] {
@@ -98,7 +107,7 @@ export function captionCues(doc: TrammeDoc, compId: string, readJson: (asset: st
     const groups = captionGroups(t.words, { maxWords: Number(staticValue(l.props?.maxWords) ?? 4), maxChars: Number(staticValue(l.props?.maxChars) ?? 28) });
     for (const g of groups) {
       const from = Math.max(at, g.s - origin), to = Math.min(end, g.e - origin);
-      if (to > from) cues.push({ from, to, text: g.words.map((w) => w.w).join(' ') });
+      if (to > from) cues.push({ from, to, text: g.words.map((w) => w.w).join(' '), layer: id, words: g.words.map((w) => ({ w: w.w, from: ms(Math.max(from, Math.min(to, w.s - origin))), to: ms(Math.max(from, Math.min(to, w.e - origin))) })) });
     }
   }
   return cues.sort((a, b) => a.from - b.from);

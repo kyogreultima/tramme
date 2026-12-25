@@ -41,7 +41,9 @@ describe('the export for Premiere Pro', () => {
     const doc = film();
     const words = { words: [{ w: 'Hello', s: 1.0, e: 1.4 }, { w: 'there.', s: 1.4, e: 1.9 }, { w: 'Bye', s: 3.0, e: 3.3 }, { w: 'late', s: 9, e: 9.5 }] };
     const cues = captionCues(doc, doc.root, (a) => (a === 'words' ? words : null));
-    expect(cues).toEqual([{ from: 0.5, to: 1.4, text: 'Hello there.' }, { from: 2.5, to: 2.8, text: 'Bye' }]);
+    expect(cues.map(({ from, to, text }) => ({ from, to, text }))).toEqual([{ from: 0.5, to: 1.4, text: 'Hello there.' }, { from: 2.5, to: 2.8, text: 'Bye' }]);
+    // each word in the film's time, within its cue (plan D17)
+    expect(cues[0].words).toEqual([{ w: 'Hello', from: 0.5, to: 0.9 }, { w: 'there.', from: 0.9, to: 1.4 }]);
     expect(toSrt(cues)).toBe('1\n00:00:00,500 --> 00:00:01,400\nHello there.\n\n2\n00:00:02,500 --> 00:00:02,800\nBye\n');
   });
 

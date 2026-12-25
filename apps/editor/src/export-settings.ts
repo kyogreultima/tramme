@@ -51,6 +51,9 @@ export interface ExportSettings {
   svgOutline?: boolean;
   /** SVG: the whole film as an animated SVG rather than the picture at the playhead */
   svgAnimated?: boolean;
+  /** the captions (plan D17): burned in the picture (undefined), apart, or both; and the file they go apart in */
+  subtitles?: 'separate' | 'both';
+  subtitleFormat?: 'vtt' | 'ass' | 'txt';
   /** several files (plan D14): cut by markers, scenes, compositions or languages, named from a pattern */
   batchBy?: BatchBy;
   namePattern?: string;
@@ -91,6 +94,8 @@ export function loadExportSettings(projectId: string): ExportSettings {
       transparent: v.transparent === true ? true : undefined,
       svgOutline: v.svgOutline === true ? true : undefined,
       svgAnimated: v.svgAnimated === true ? true : undefined,
+      subtitles: v.subtitles === 'separate' || v.subtitles === 'both' ? v.subtitles : undefined,
+      subtitleFormat: v.subtitleFormat === 'vtt' || v.subtitleFormat === 'ass' || v.subtitleFormat === 'txt' ? v.subtitleFormat : undefined,
       batchBy: BATCH_BY.includes(v.batchBy as BatchBy) ? v.batchBy : undefined, namePattern: typeof v.namePattern === 'string' && v.namePattern.length <= 200 ? v.namePattern : undefined,
     };
   } catch { return DEFAULT_EXPORT_SETTINGS; }
@@ -120,6 +125,7 @@ export function exportOptionsOf(s: ExportSettings, c: Composition, target?: { sc
     animated: { type: s.animatedType ?? 'webp', quality: s.animatedQuality, loop: s.animatedLoop },
     outlineText: format === 'svg' && s.svgOutline ? true : undefined,
     animatedSvg: format === 'svg' && s.svgAnimated ? true : undefined,
+    subtitles: s.subtitles ? { mode: s.subtitles, format: s.subtitleFormat ?? 'srt' } as const : undefined,
   };
 }
 

@@ -58,6 +58,8 @@ export interface Exported {
   blob: Blob; name: string; ext: string; seconds: number; warnings: string[];
   savedAs?: string;
   check?: import('./verify-export.ts').ExportCheck;
+  /** the captions as a file of their own, named as the film (plan D17) */
+  subtitles?: { blob: Blob; name: string };
 }
 
 /** changes whenever a job of the queue does: what draws the list follows it */
@@ -107,6 +109,7 @@ export const exportQueue = new ExportQueue<Exported>(async (job, signal, progres
     warnings: r.check && !r.check.ok ? [...r.warnings, t('export.checkFailed'), ...r.check.problems] : r.warnings,
     ...(r.savedAs ? { savedAs: r.savedAs } : {}), ...(r.check ? { check: r.check } : {}),
   };
+  if (r.subtitles) done.subtitles = { blob: r.subtitles.blob, name: `${done.name.replace(/\.[^./]+$/, '')}.${r.subtitles.ext}` };
   await j.after?.(done);
   return done;
 });

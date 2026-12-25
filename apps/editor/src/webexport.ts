@@ -5,7 +5,7 @@
 // SVG come from @tramme/interop.
 
 import { frameSpan } from './exportspan.ts';
-import { ALL_FORMATS, AudioBufferSource, BufferSource as MemorySource, BufferTarget, CanvasSource, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp3OutputFormat, StreamTarget, Mp4OutputFormat, type EncodedPacket, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSource, BufferSource as MemorySource, BufferTarget, CanvasSource, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp3OutputFormat, StreamTarget, Mp4OutputFormat, type EncodedPacket, Output, Quality, TextSubtitleSource, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
 import { encodableAudio, encodableDeep, encodableVideo, encoderKnown, videoCodecsOf } from './encoders.ts';
 import { SOUND_ROLES, audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, videoBitrate, type ExportLevel } from '@tramme/core';
 import { LayerError, type TrammeDoc, type Registry } from '@tramme/core';
@@ -28,6 +28,7 @@ import { watermarkStamp } from './watermark-draw.ts';
 import { withSceneCapture } from './webscene-snapshot.ts';
 import { editorRenderer } from './render-options.ts';
 import { vectorWithRenderer } from './vector-export.ts';
+import { hasCaptions, subtitleFile, subtitleTrack, toVtt, trackLanguage, withoutCaptions, type SubtitleFormat } from '@tramme/interop';
 
 export interface WebExportOptions {
   compId: string;
@@ -42,6 +43,10 @@ export interface WebExportOptions {
   outlineText?: boolean;
   /** the whole film as an animated SVG (a film whose layers only move, turn, scale and fade) */
   animatedSvg?: boolean;
+  /** the captions (plan D17): burned in the picture (as before), apart (a file, a track in an MP4 or a WebM, out of the picture), or both */
+  subtitles?: { mode: 'burned' | 'separate' | 'both'; format: SubtitleFormat };
+  /** set by exportInBrowser: the captions as WebVTT, for the film's own subtitle track */
+  subtitleTrack?: { vtt: string; language: string };
   onProgress?: (done: number, total: number, weight?: ExportWeight) => void;
   signal?: AbortSignal;
   /** MP4 and WebM: 10 bits a channel when this browser encodes it (deepCodec), read from the half-float frame */
@@ -108,6 +113,8 @@ export interface WebExportResult {
   savedAs?: string;
   /** a film read back and set beside the render (plan D10) */
   check?: ExportCheck;
+  /** the captions as a file of their own, when they go apart (plan D17) */
+  subtitles?: { blob: Blob; ext: string };
 }
 
 /** what an export says of the film's weight as it goes: the bytes encoded so far, and the weight it now expects (corrected by the real rate after 60 frames) */
@@ -316,7 +323,7 @@ const SEGMENT_SECONDS = 10;
  * the sound encoded with them; each segment dropped once copied. The file goes where a film goes
  * (plan D4): the phone's exports folder, the file chosen at the click, the private storage, or memory.
  */
-async function joinSegments(store: SegmentStore, a: { container: 'mp4' | 'webm'; fps: number; frames: number; estimate: number; picked?: FileSystemFileHandle | null; sound: AudioBuffer | null; audioCodec: 'aac' | 'opus'; audioBps: number; signal?: AbortSignal; onSaved: (name: string | undefined) => void }): Promise<Blob> {
+async function joinSegments(store: SegmentStore, a: { container: 'mp4' | 'webm'; fps: number; frames: number; estimate: number; picked?: FileSystemFileHandle | null; sound: AudioBuffer | null; audioCodec: 'aac' | 'opus'; audioBps: number; subtitles?: { vtt: string; language: string }; signal?: AbortSignal; onSaved: (name: string | undefined) => void }): Promise<Blob> {
   const webm = a.container === 'webm';
   // on a phone the film goes to a file as it is written: the MP4 is patched in place, so no fast start
   const device = platform === 'android' ? await deviceTarget(`export-${Date.now().toString(36)}.${a.container}`) : null;
@@ -336,7 +343,11 @@ async function joinSegments(store: SegmentStore, a: { container: 'mp4' | 'webm';
           video = new EncodedVideoPacketSource(track.codec);
           output.addVideoTrack(video, { frameRate: a.fps });
           if (a.sound) { audio = new AudioBufferSource({ codec: a.audioCodec, quality: new Quality({ bitrate: a.audioBps }) }); output.addAudioTrack(audio); }
+          // the captions as the film's subtitle track (plan D17), written whole before the pictures
+          const subs = a.subtitles ? new TextSubtitleSource('webvtt') : null;
+          if (subs) output.addSubtitleTrack(subs, { languageCode: a.subtitles!.language, name: t('export.subtitleTrack') });
           await output.start();
+          if (subs) { await encoderStep(subs.add(a.subtitles!.vtt), a.signal); subs.close(); }
         }
         const config = i === 0 ? await track.getDecoderConfig() : null;
         const offset = store.state.segments[i].from / a.fps;
@@ -363,12 +374,37 @@ async function joinSegments(store: SegmentStore, a: { container: 'mp4' | 'webm';
 export async function exportInBrowser(doc: TrammeDoc, base: string, format: WebFormat, opts: WebExportOptions): Promise<WebExportResult> {
   keepAwake(true);
   try {
-    if (format === 'wav' || !hasWebScene(doc)) return await exportOnce(doc, base, format, opts);
-    // a web scene is drawn from its own frame, frame by frame (webscene-snapshot.ts): a picture, never a vector,
-    // and on the page only (an isolated project draws in its sandbox, which has no frames)
-    if (format === 'lottie' || format === 'svg' || sandboxedDoc(doc) || !opts.projectId) throw new Error(t('export.websceneNotHere'));
-    return await withSceneCapture(opts.projectId, doc, () => exportOnce(doc, base, format, opts));
+    // the captions apart (plan D17): a file beside the film and a track in an MP4 or a WebM; out of the picture when they go apart only
+    const subs = opts.subtitles && opts.subtitles.mode !== 'burned' && SUBTITLED.has(format) && hasCaptions(doc, opts.compId) ? await subtitlesOf(doc, base, opts.compId, opts.range, opts.subtitles.format) : null;
+    const film = subs && opts.subtitles!.mode === 'separate' ? withoutCaptions(doc) : doc;
+    const o: WebExportOptions = subs && subs.track.cues.length ? { ...opts, subtitleTrack: { vtt: toVtt(subs.track.cues), language: trackLanguage(subs.track.language) } } : opts;
+    let r: WebExportResult;
+    if (format === 'wav' || !hasWebScene(film)) r = await exportOnce(film, base, format, o);
+    else {
+      // a web scene is drawn from its own frame, frame by frame (webscene-snapshot.ts): a picture, never a vector,
+      // and on the page only (an isolated project draws in its sandbox, which has no frames)
+      if (format === 'lottie' || format === 'svg' || sandboxedDoc(film) || !opts.projectId) throw new Error(t('export.websceneNotHere'));
+      r = await withSceneCapture(opts.projectId, film, () => exportOnce(film, base, format, o));
+    }
+    if (!subs) return r;
+    if (!subs.track.cues.length) return { ...r, warnings: [...r.warnings, t('export.noSubtitles')] };
+    return { ...r, subtitles: { blob: new Blob([subs.file.text], { type: `${subs.file.mime};charset=utf-8` }), ext: subs.file.ext } };
   } finally { keepAwake(false); }
+}
+
+/** the formats a film's captions can go apart from: the films, the picture sequences and the sound */
+const SUBTITLED = new Set<WebFormat>(['mp4', 'webm', 'gif', 'animated', 'png', 'wav']);
+
+/** the captions of the part exported, read from their transcripts, as a track and as a file */
+async function subtitlesOf(doc: TrammeDoc, base: string, compId: string, range: [number, number] | undefined, format: SubtitleFormat) {
+  const transcripts = new Map<string, unknown>();
+  await Promise.all(Object.values(doc.compositions[compId]?.layers ?? {}).filter((l) => l.type === 'captions').map(async (l) => {
+    const id = l.props?.transcript, a = typeof id === 'string' ? doc.assets[id] : undefined;
+    if (!a || transcripts.has(id as string)) return;
+    try { const r = await fetch(new URL(a.src, base)); if (r.ok) transcripts.set(id as string, await r.json()); } catch { /* a transcript not read gives no subtitles */ }
+  }));
+  const track = subtitleTrack(doc, compId, (id) => transcripts.get(id) ?? null, range);
+  return { track, file: subtitleFile(doc, compId, track, format) };
 }
 
 const hasWebScene = (doc: TrammeDoc) => Object.values(doc.compositions).some((comp) => Object.values(comp.layers).some((layer) => layer.type === 'webscene'));
@@ -663,7 +699,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
           if (held && next < frames) { opts.onPaused?.(true); await held; opts.onPaused?.(false); aborted(opts.signal); }
         }
         opts.onWriting?.();
-        const blob = await joinSegments(store, { container, fps, frames, estimate, picked: opts.picked, sound, audioCodec, audioBps, signal: opts.signal, onSaved: (name) => { savedAs = name; } });
+        const blob = await joinSegments(store, { container, fps, frames, estimate, picked: opts.picked, sound, audioCodec, audioBps, subtitles: opts.subtitleTrack, signal: opts.signal, onSaved: (name) => { savedAs = name; } });
         await store.close();
         // the file read back: a difference is said and the file kept (plan D10)
         opts.onVerifying?.();

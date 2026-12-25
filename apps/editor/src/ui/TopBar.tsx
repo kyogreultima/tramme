@@ -51,7 +51,7 @@ const FORMATS: [string, string, number, number][] = [
   ['4k', '16:9 · 3840×2160', 3840, 2160],
 ];
 
-interface Done { blob: Blob; name: string; seconds: number; warnings: string[]; project: ExportProject; jobId: string; saved?: string; savedAs?: string; check?: import('../verify-export.ts').ExportCheck }
+interface Done { blob: Blob; name: string; seconds: number; warnings: string[]; project: ExportProject; jobId: string; saved?: string; savedAs?: string; check?: import('../verify-export.ts').ExportCheck; subtitles?: { blob: Blob; name: string } }
 
 /** a film just exported, on its way to the gallery (accounts in the cloud only): its dialog outlives the export popover */
 const galleryVideo = signal<Blob | null>(null);
@@ -202,7 +202,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   useEffect(() => { exportSettings.value = loadExportSettings(projectId); }, [projectId]);
   const chosen = exportOptionsOf(exportSettings.value, c, target, format);
   const fps = chosen.fps ?? c.fps;
-  const encode = { scale: chosen.scale, fps: chosen.fps, level: chosen.level, bitrate: chosen.bitrate, maxBytes: chosen.maxBytes ?? target?.maxBytes, mute: target?.mute, codec: chosen.codec, audioBitrate: chosen.audioBitrate, keyInterval: chosen.keyInterval, dither: chosen.dither, loop: chosen.loop, image: chosen.image, sound: chosen.sound, animated: chosen.animated, outlineText: chosen.outlineText, animatedSvg: chosen.animatedSvg };
+  const encode = { scale: chosen.scale, fps: chosen.fps, level: chosen.level, bitrate: chosen.bitrate, maxBytes: chosen.maxBytes ?? target?.maxBytes, mute: target?.mute, codec: chosen.codec, audioBitrate: chosen.audioBitrate, keyInterval: chosen.keyInterval, dither: chosen.dither, loop: chosen.loop, image: chosen.image, sound: chosen.sound, animated: chosen.animated, outlineText: chosen.outlineText, animatedSvg: chosen.animatedSvg, subtitles: chosen.subtitles };
   const video = VIDEO.has(format);
   // the part between the in mark and the out mark, when there are marks and it is asked for
   const marked = exportRangeOf(c), range = marked && expRange.value ? marked : undefined;
@@ -353,6 +353,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
           {state.savedAs
             ? <span class="faint" style={{ fontSize: 11 }}>{t('export.savedAs', { name: state.savedAs })}</span>
             : <button class="btn sm" onClick={() => saveBlob(state.blob, state.name)}><Icon name="download" />{saveLabel()}</button>}
+          {state.subtitles && <button class="btn sm" onClick={() => saveBlob(state.subtitles!.blob, state.subtitles!.name)}><Icon name="download" />{t('export.saveSubtitles', { ext: state.subtitles.name.split('.').pop()!.toUpperCase() })}</button>}
           {state.blob.type.startsWith('image/') && state.blob.type !== 'image/gif' && state.blob.type !== 'image/svg+xml' && typeof ClipboardItem !== 'undefined' && <button class="btn sm" onClick={() => copyImage(state.blob).then(() => toast(t('export.copied'), 'info', 1500), (e: Error) => toast(t('export.copyFailed', { error: e.message }), 'error'))}><Icon name="copy" />{t('export.copyImage')}</button>}
           {gallery === 'ready' && <button class="btn sm primary" onClick={() => { galleryVideo.value = state.blob; }}><Icon name="upload" />{t('gallery.publishButton')}</button>}
           {state.saved
