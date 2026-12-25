@@ -2,7 +2,7 @@
 // (the tracking added after the last glyph is not counted). Weight is a
 // number so variable fonts animate continuously.
 
-import { cachedMeasure, fitText, fontSettings, fontVariant, isRuns, type FontSettings, layoutTextBox, lineWords, runChunks, runsWidthBetween, textBackgrounds, textDecorations, typeTop, type TextRun, type TextRunStyle, type Handle, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
+import { animatorStates, animatorsIssue, atRest, cachedMeasure, fitText, fontSettings, mixColor, textUnits, type PieceState, type TextAnimator, fontVariant, isRuns, type FontSettings, layoutTextBox, lineWords, runChunks, runsWidthBetween, textBackgrounds, textDecorations, typeTop, type TextRun, type TextRunStyle, type Handle, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
 import { canvasPaint, roundRect } from './paint.ts';
 
 export const TYPE: PropSchema = {
@@ -100,7 +100,7 @@ interface TextProps extends TypeProps {
   width: number | null; height: number | null; wrap: 'words' | 'letters' | 'balance' | 'pretty'; verticalAlign: 'top' | 'middle' | 'bottom';
   justify: boolean; fit: 'none' | 'shrink' | 'grow'; minSize: number; maxLines: number; padding: number;
   box: Paint | null; boxRadius: number; boxMode: 'block' | 'line' | 'word';
-  wdth: number | null; slnt: number | null; opsz: number | null; axes: Record<string, number> | null; features: string; fallback: string | null;
+  wdth: number | null; slnt: number | null; opsz: number | null; axes: Record<string, number> | null; features: string; fallback: string | null; animators: TextAnimator[] | null;
   stroke: Paint | null; strokeWidth: number; strokePosition: 'behind' | 'front'; strokeJoin: CanvasLineJoin; stroke2: Paint | null; stroke2Width: number;
   underline: boolean; underlineWidth: number; underlineOffset: number; underlineColor: Paint | null; strike: boolean; highlight: Paint | null;
 }
@@ -112,6 +112,7 @@ export const TEXT_FONT: PropSchema = {
   opsz: { type: 'number', default: null, nullable: true, min: 1, step: 0.5, label: 'Optical size', group: 'Font', description: 'a variable font\'s optical size (its opsz axis); empty, the font follows the type size' },
   axes: { type: 'json', default: null, nullable: true, animatable: false, label: 'Other axes', group: 'Font', description: 'a variable font\'s own axes by their tags, as { "GRAD": 50 }' },
   fallback: { type: 'asset', default: null, nullable: true, assetType: 'font', label: 'Fallback font', group: 'Font', description: 'for the letters the font does not have (another script)' },
+  animators: { type: 'json', default: null, nullable: true, animatable: false, label: 'Animators', group: 'Animation', description: 'letters, words or lines moved by a range that slides over them: [{ unit, start, end, offset or time, shape, order, values: { position, scale, rotation, opacity, blur, color, tracking, skew } }]' },
   features: { type: 'string', default: '', animatable: false, label: 'OpenType features', group: 'Font', description: 'their tags, separated by spaces: tnum (figures of one width), onum (old-style figures), smcp (small capitals), frac (fractions), ss01 (a stylistic set); -liga turns ligatures off' },
 };
 
@@ -178,6 +179,93 @@ function runAdvance(ctx: CanvasRenderingContext2D, p: TextProps, st: TextRunStyl
 /** the width of the text between two places, each piece in its run's type, the tracking after the last letter not counted */
 const runsWidth = (ctx: CanvasRenderingContext2D, runs: TextRun[], p: TextProps, host: Host | undefined, size: number, from: number, to: number, hyphen: boolean) =>
   runsWidthBetween(runs, from, to, hyphen, (st, t) => runAdvance(ctx, p, st, size, host, t), (st) => { const t = runType(p, st, size); return t.tracking * t.size; });
+
+/** a piece of a laid text that an animator moves: where it sits, in which run's style, which word and line it is in */
+interface Piece { text: string; chunk: number; at: number; w: number; word: number; line: number; space: boolean; shown: boolean }
+
+/**
+ * A text with animators drawn piece by piece (plan I5): its pieces (letters as a reader counts them, words where
+ * letters join) placed where the whole line puts them (the line measured whole, so the font's spacing holds), each
+ * moved, scaled, turned, faded, blurred, tinted, spaced or slanted by what its animators do now. Pieces at rest
+ * next to each other are drawn as one stroke, so a text at rest is the text as it always was.
+ */
+function drawAnimated(ctx: CanvasRenderingContext2D, p: TextProps, host: Host, l: TextBox, shown: number[]) {
+  const runs = isRuns(p.text) ? p.text : null, lineOf = (y: number) => Math.max(0, l.lines.findIndex((line) => Math.abs(line.y - y) < 1e-6));
+  type Chunk = { text: string; x: number; y: number; line: number; st: TextRunStyle };
+  const chunks: Chunk[] = runs
+    ? runChunks(l, runs, p.justify, (st, t) => runAdvance(ctx, p, st, l.size, host, t)).map((c) => ({ text: c.text, x: c.x, y: c.y - (c.style.shift ?? 0) * l.size, line: lineOf(c.y), st: c.style }))
+    : l.lines.flatMap((line, i) => (p.justify && l.column != null && !line.end ? wordsOn(ctx, p, l, line).map((w) => ({ text: w.text, x: w.x, y: line.y, line: i, st: {} })) : [{ text: line.text, x: line.x, y: line.y, line: i, st: {} }]));
+  // the pieces, measured in their chunk's type: where each starts is how far the chunk's text before it moves the pen
+  const pieces: Piece[] = [], used = new Array<number>(l.lines.length).fill(0);
+  let word = -1, lastSpace = true, lastLine = -1;
+  chunks.forEach((c, k) => {
+    setType(ctx, runType(p, c.st, l.size), host);
+    let before = '';
+    for (const text of textUnits(c.text).units) {
+      const space = !/\S/u.test(text), g = graphemes(text).length;
+      if (!space && (lastSpace || c.line !== lastLine)) word++;
+      lastSpace = space; lastLine = c.line;
+      const visible = used[c.line] + g <= (shown[c.line] ?? Infinity);
+      used[c.line] += g;
+      pieces.push({ text, chunk: k, at: before ? ctx.measureText(before).width : 0, w: runWidth(ctx, text, { tracking: runType(p, c.st, l.size).tracking, size: l.size * (c.st.size ?? 1) }), word: Math.max(0, word), line: c.line, space, shown: visible });
+      before += text;
+    }
+  });
+  const letters = pieces.filter((x) => !x.space);
+  const states = animatorStates(p.animators as TextAnimator[], { letter: letters.length, word: word + 1, line: l.lines.length }, (i) => letters[i], host.t, host.layerIn ?? 0);
+  const stateOf = new Map<Piece, PieceState>(letters.map((x, i) => [x, states[i]]));
+  // extra space an animator puts after a piece pushes what follows on its line
+  const shift = new Map<Piece, number>(), pushed = new Array<number>(l.lines.length).fill(0);
+  for (const x of pieces) { shift.set(x, pushed[x.line]); const st = stateOf.get(x); if (st) pushed[x.line] += st.tracking * l.size * ((chunks[x.chunk].st.size ?? 1)); }
+
+  const behind = p.strokePosition !== 'front', w1 = Math.max(0, p.strokeWidth);
+  const strokeOf = (st: TextRunStyle) => (st.stroke !== undefined ? st.stroke : p.stroke), widthOf = (st: TextRunStyle) => Math.max(0, st.strokeWidth ?? w1);
+  /** one pass over the pieces: an outline or the letters themselves */
+  const pass = (kind: 'stroke' | 'fill', paint: (st: TextRunStyle) => Paint | null | undefined, width: (st: TextRunStyle) => number) => {
+    chunks.forEach((c, k) => {
+      const t = runType(p, c.st, l.size), pt = paint(c.st), lw = width(c.st);
+      if (!pt || (kind === 'stroke' && !(lw > 0))) return;
+      setType(ctx, t, host);
+      const f = canvasPaint(ctx, pt);
+      if (!f) return;
+      ctx.save();
+      if (kind === 'stroke') { ctx.strokeStyle = f; ctx.lineWidth = lw; ctx.lineJoin = p.strokeJoin; ctx.miterLimit = 3; } else ctx.fillStyle = f;
+      const draw = (text: string, x: number, y: number) => (kind === 'stroke' ? ctx.strokeText(text, x, y) : ctx.fillText(text, x, y));
+      const mine = pieces.filter((x) => x.chunk === k);
+      for (let i = 0; i < mine.length;) {
+        const x = mine[i], st = stateOf.get(x), dx = shift.get(x) ?? 0;
+        if (!x.shown) { i++; continue; }
+        if (!st || atRest(st)) {
+          // at rest: the run of pieces at rest with the same push, drawn as one
+          let j = i, text = '';
+          while (j < mine.length && mine[j].shown && (shift.get(mine[j]) ?? 0) === dx && (!stateOf.get(mine[j]) || atRest(stateOf.get(mine[j])!))) text += mine[j++].text;
+          draw(text, c.x + x.at + dx, c.y);
+          i = j;
+          continue;
+        }
+        if (st.opacity > 0.001) {
+          ctx.save();
+          const cx = c.x + x.at + dx + x.w / 2 + st.dx;
+          ctx.translate(cx, c.y + st.dy);
+          if (st.rotation) ctx.rotate((st.rotation * Math.PI) / 180);
+          if (st.skew) ctx.transform(1, 0, Math.tan((-st.skew * Math.PI) / 180), 1, 0, 0);
+          if (st.scale !== 1) ctx.scale(st.scale, st.scale);
+          ctx.globalAlpha *= Math.max(0, Math.min(1, st.opacity));
+          if (st.blur > 0.05) ctx.filter = `blur(${st.blur.toFixed(2)}px)`;
+          if (kind === 'fill' && st.color && st.colorAmount > 0 && typeof pt === 'string') { try { ctx.fillStyle = mixColor(pt, st.color, st.colorAmount); } catch { /* a colour this cannot mix */ } }
+          draw(x.text, -x.w / 2, 0);
+          ctx.restore();
+        }
+        i++;
+      }
+      ctx.restore();
+    });
+  };
+  if (p.stroke2) pass('stroke', () => p.stroke2, (st) => (widthOf(st) * (strokeOf(st) ? 1 : 0) + Math.max(0, p.stroke2Width)) * (behind ? 2 : 1) + (behind ? 0 : widthOf(st)));
+  if (behind) pass('stroke', strokeOf, (st) => widthOf(st) * 2);
+  pass('fill', (st) => st.color ?? p.color, () => 1);
+  if (!behind) pass('stroke', strokeOf, widthOf);
+}
 
 /**
  * A text in runs drawn line by line (plan I3): each piece in its run's type, colour, outline and background, raised by
@@ -285,7 +373,9 @@ export const text: NodeType<TextProps> = {
         ctx.restore();
       };
       const behind = p.strokePosition !== 'front', w1 = Math.max(0, p.strokeWidth);
-      if (isRuns(p.text)) drawRuns(ctx, q, host, l, p.text, shown);
+      // animators (plan I5): letters, words or lines each drawn at their own state; those at rest in one stroke
+      if (Array.isArray(p.animators) && p.animators.length && !animatorsIssue(p.animators)) drawAnimated(ctx, q, host, l, shown);
+      else if (isRuns(p.text)) drawRuns(ctx, q, host, l, p.text, shown);
       else {
         if (p.stroke2) outline(p.stroke2, (w1 * (p.stroke ? 1 : 0) + Math.max(0, p.stroke2Width)) * (behind ? 2 : 1) + (behind ? 0 : w1));
         if (p.stroke && behind) outline(p.stroke, w1 * 2);

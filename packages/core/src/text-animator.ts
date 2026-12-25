@@ -1,0 +1,164 @@
+// The text animator (plan I5): the range selector of animation software, in plain data. An animator picks the
+// pieces of a text it acts on (letters, words or lines) by a range that slides over them, and moves, scales,
+// turns, fades, blurs, tints, spaces or slants each piece as much as the range covers it. A pure function of the
+// time and of the pieces, so the preview, the exports and the checks see the same letters.
+
+import { sampleKeyframes } from './props.ts';
+import { cubicBezier } from './math.ts';
+import type { Keyframe } from './types.ts';
+
+export type AnimatorUnit = 'letter' | 'word' | 'line';
+export type AnimatorShape = 'square' | 'ramp' | 'triangle' | 'smooth';
+export type AnimatorOrder = 'normal' | 'reverse' | 'center' | 'edges' | 'random';
+
+/** what an animator does to a piece it covers fully (half as much when half covered) */
+export interface AnimatorValues {
+  /** moved by (px) */
+  position?: [number, number];
+  /** scaled to (1: unchanged) */
+  scale?: number;
+  /** turned by (deg) */
+  rotation?: number;
+  /** its opacity (1: unchanged) */
+  opacity?: number;
+  /** blurred by (px) */
+  blur?: number;
+  /** tinted to (a CSS colour) */
+  color?: string;
+  /** space after it (em) */
+  tracking?: number;
+  /** slanted by (deg) */
+  skew?: number;
+}
+
+export interface TextAnimator {
+  unit?: AnimatorUnit;
+  /** the range over the pieces, 0 the first, 1 past the last; `offset` slides it (a number, or keyframes) */
+  start?: number;
+  end?: number;
+  offset?: number | { $k: Keyframe[] };
+  /** how the range covers what is in it: square (all or nothing), ramp (0 before it, 1 after, rising across), triangle, smooth (an eased ramp) */
+  shape?: AnimatorShape;
+  /** which pieces come first: in reading order, reversed, from the centre out, from the edges in, or shuffled by `seed` */
+  order?: AnimatorOrder;
+  seed?: number;
+  /** how much of its values it gives at most (0 to 1) */
+  amount?: number;
+  /** the range swept across the whole text over a time instead of `offset`: from `at` s after the layer starts, for `duration` s */
+  time?: { at?: number; duration: number; ease?: 'linear' | 'in' | 'out' | 'inOut' };
+  values: AnimatorValues;
+}
+
+/** a piece's state: what every animator did to it, added up */
+export interface PieceState { dx: number; dy: number; scale: number; rotation: number; opacity: number; blur: number; color: string | null; colorAmount: number; tracking: number; skew: number }
+
+export const AT_REST: PieceState = { dx: 0, dy: 0, scale: 1, rotation: 0, opacity: 1, blur: 0, color: null, colorAmount: 0, tracking: 0, skew: 0 };
+
+/** a piece's state leaves it as it is */
+export const atRest = (s: PieceState) => s.dx === 0 && s.dy === 0 && s.scale === 1 && s.rotation === 0 && s.opacity === 1 && s.blur === 0 && s.colorAmount === 0 && s.tracking === 0 && s.skew === 0;
+
+const EASES = { linear: (x: number) => x, in: cubicBezier(0.42, 0, 1, 1), out: cubicBezier(0, 0, 0.58, 1), inOut: cubicBezier(0.42, 0, 0.58, 1) };
+
+/** a number from 0 to 1 for an integer and a seed, the same on every machine */
+function hash(n: number, seed: number): number {
+  let x = Math.imul((n | 0) ^ Math.imul(seed | 0, 0x27d4eb2d) ^ 0x9e3779b9, 0x85ebca6b);
+  x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16;
+  return (x >>> 0) / 4294967296;
+}
+
+/** where each of `n` pieces stands in the animator's order, from 0 to 1 (its middle) */
+export function orderOf(n: number, order: AnimatorOrder = 'normal', seed = 1): number[] {
+  if (n <= 0) return [];
+  const at = (i: number) => (i + 0.5) / n;
+  switch (order) {
+    case 'reverse': return Array.from({ length: n }, (_, i) => at(n - 1 - i));
+    case 'center': return Array.from({ length: n }, (_, i) => Math.abs(at(i) - 0.5) * 2 * (1 - 0.5 / n) + 0.5 / n);
+    case 'edges': return Array.from({ length: n }, (_, i) => (1 - Math.abs(at(i) - 0.5) * 2) * (1 - 0.5 / n) + 0.5 / n);
+    case 'random': {
+      const rank = Array.from({ length: n }, (_, i) => i).sort((a, b) => hash(a, seed) - hash(b, seed) || a - b), out = new Array<number>(n);
+      rank.forEach((piece, r) => { out[piece] = at(r); });
+      return out;
+    }
+    default: return Array.from({ length: n }, (_, i) => at(i));
+  }
+}
+
+/** the animator's offset at a time: its keyframes, its number, or the sweep of its `time` across the text */
+export function animatorOffset(a: TextAnimator, t: number, layerIn = 0): number {
+  if (a.time && a.time.duration > 0) {
+    const start = a.start ?? 0, end = a.end ?? 1;
+    const q = Math.max(0, Math.min(1, (t - layerIn - (a.time.at ?? 0)) / a.time.duration)), e = EASES[a.time.ease ?? 'inOut'](q);
+    // from the range wholly before the first piece to wholly past the last
+    return -end + e * (1 - start + end);
+  }
+  const o = a.offset;
+  if (typeof o === 'number') return o;
+  if (o && typeof o === 'object' && Array.isArray(o.$k) && o.$k.length) return Number(sampleKeyframes('number', o.$k, t, {})) || 0;
+  return 0;
+}
+
+/** how much a range covers a piece standing at x (0 to 1) */
+export function coverage(x: number, from: number, to: number, shape: AnimatorShape = 'ramp'): number {
+  const lo = Math.min(from, to), hi = Math.max(from, to), w = hi - lo;
+  switch (shape) {
+    case 'square': return x >= lo && x <= hi ? 1 : 0;
+    case 'triangle': return w <= 0 || x < lo || x > hi ? 0 : 1 - Math.abs((x - lo) / w - 0.5) * 2;
+    case 'smooth': { const q = w <= 0 ? (x >= hi ? 1 : 0) : Math.max(0, Math.min(1, (x - lo) / w)); return q * q * (3 - 2 * q); }
+    default: return w <= 0 ? (x >= hi ? 1 : 0) : Math.max(0, Math.min(1, (x - lo) / w));
+  }
+}
+
+/** how much an animator acts on each of `n` pieces at a time */
+export function animatorAmounts(a: TextAnimator, n: number, t: number, layerIn = 0): number[] {
+  const offset = animatorOffset(a, t, layerIn), amount = Math.max(0, Math.min(1, a.amount ?? 1));
+  const from = (a.start ?? 0) + offset, to = (a.end ?? 1) + offset;
+  return orderOf(n, a.order, a.seed ?? 1).map((x) => coverage(x, from, to, a.shape) * amount);
+}
+
+/**
+ * Each piece's state at a time: `pieces` counts the pieces of each unit (letters, words, lines) and maps each
+ * letter-level piece to its word and line, so an animator by word moves the whole word. Pieces no animator
+ * reaches stay AT_REST.
+ */
+export function animatorStates(animators: TextAnimator[], count: { letter: number; word: number; line: number }, of: (i: number) => { word: number; line: number }, t: number, layerIn = 0): PieceState[] {
+  const states = Array.from({ length: count.letter }, () => ({ ...AT_REST }));
+  for (const a of animators) {
+    if (!a || !a.values) continue;
+    const unit = a.unit ?? 'letter', amounts = animatorAmounts(a, count[unit], t, layerIn), v = a.values;
+    for (let i = 0; i < count.letter; i++) {
+      const k = amounts[unit === 'letter' ? i : of(i)[unit]] ?? 0;
+      if (!(k > 0)) continue;
+      const s = states[i];
+      if (v.position) { s.dx += v.position[0] * k; s.dy += v.position[1] * k; }
+      if (typeof v.scale === 'number') s.scale *= 1 + (v.scale - 1) * k;
+      if (typeof v.rotation === 'number') s.rotation += v.rotation * k;
+      if (typeof v.opacity === 'number') s.opacity *= 1 + (v.opacity - 1) * k;
+      if (typeof v.blur === 'number') s.blur += v.blur * k;
+      if (typeof v.tracking === 'number') s.tracking += v.tracking * k;
+      if (typeof v.skew === 'number') s.skew += v.skew * k;
+      if (typeof v.color === 'string') { s.color = v.color; s.colorAmount = Math.max(s.colorAmount, k); }
+    }
+  }
+  return states;
+}
+
+/** what is wrong with a list of animators: null when it is one */
+export function animatorsIssue(v: unknown): string | null {
+  if (v == null) return null;
+  if (!Array.isArray(v)) return 'a list of animators expected';
+  for (let i = 0; i < v.length; i++) {
+    const a = v[i];
+    if (!a || typeof a !== 'object') return `animator ${i}: an object expected`;
+    if (!a.values || typeof a.values !== 'object') return `animator ${i}: its values are missing`;
+    if (a.unit !== undefined && !['letter', 'word', 'line'].includes(a.unit)) return `animator ${i}: unit is letter, word or line`;
+    if (a.shape !== undefined && !['square', 'ramp', 'triangle', 'smooth'].includes(a.shape)) return `animator ${i}: shape is square, ramp, triangle or smooth`;
+    if (a.order !== undefined && !['normal', 'reverse', 'center', 'edges', 'random'].includes(a.order)) return `animator ${i}: order is normal, reverse, center, edges or random`;
+    if (a.time !== undefined && !(a.time && typeof a.time.duration === 'number' && a.time.duration > 0)) return `animator ${i}: time needs a duration above 0`;
+    for (const k of ['start', 'end', 'amount', 'seed'] as const) if (a[k] !== undefined && typeof a[k] !== 'number') return `animator ${i}: ${k} is not a number`;
+    for (const [k, x] of Object.entries(a.values as Record<string, unknown>)) {
+      if (!['position', 'scale', 'rotation', 'opacity', 'blur', 'color', 'tracking', 'skew'].includes(k)) return `animator ${i}: unknown value "${k}"`;
+      if (k === 'position' ? !(Array.isArray(x) && x.length === 2 && x.every((n) => typeof n === 'number')) : k === 'color' ? typeof x !== 'string' : typeof x !== 'number') return `animator ${i}: ${k} has the wrong kind of value`;
+    }
+  }
+  return null;
+}

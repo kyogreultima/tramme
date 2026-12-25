@@ -2841,6 +2841,8 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Animators": "Animateurs",
+    "letters, words or lines moved by a range that slides over them: [{ unit, start, end, offset or time, shape, order, values: { position, scale, rotation, opacity, blur, color, tracking, skew } }]": "lettres, mots ou lignes mus par une plage qui glisse sur eux : [{ unit, start, end, offset ou time, shape, order, values: { position, scale, rotation, opacity, blur, color, tracking, skew } }]",
     "Fallback font": "Police de secours",
     "for the letters the font does not have (another script)": "pour les lettres que la police n’a pas (une autre écriture)",
     "OpenType features": "Fonctions OpenType",

@@ -144,6 +144,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Variable fonts follow the layer's weight along their axis, and text layers set other axes and OpenType features.
 - A font picker shows each family in its own face and script, with favourites, recent fonts, pairings and search by name or by letters.
 - Fonts come in by drop or from the computer under their own name and only when their licence allows; text layers take a fallback font; a missing font file is shown.
+- Text animators: letters, words or lines moved, scaled, turned, faded, blurred, tinted, spaced or slanted by a sliding range.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

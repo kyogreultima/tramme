@@ -762,6 +762,8 @@ export function inkBox(L: EvaluatedLayer, env: DrawEnv): Box | null {
   try {
     if (L.node.inkBounds) { const b = L.node.inkBounds(L.props, env.host(L.id)); return b ? grow(b, 2) : null; }
     if (!L.node.bounds || L.node.simulate || L.node.composes || L.layer.type === 'comp') return null;
+    // a text whose animators move its letters may draw them anywhere (plan I5)
+    if (Array.isArray(L.props.animators) && L.props.animators.length) return null;
     const b = L.node.bounds(L.props, env.host(L.id));
     if (!b) return null;
     // half a centred stroke; all of one drawn behind (a text's outline: plan I2), and a second outline around it
