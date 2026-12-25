@@ -22,6 +22,19 @@ describe('operations', () => {
     expect(JSON.stringify(applyOps(r.doc, r.inverse).doc)).toBe(before);
   });
 
+  it('a removed key comes back where it stood, so the saved file is the same byte for byte (plan E12)', () => {
+    const doc = { a: 1, b: 2, c: 3 };
+    for (const k of ['a', 'b', 'c']) {
+      const r = applyOps(doc, [{ op: 'remove', path: `/${k}` }]);
+      expect(JSON.stringify(applyOps(r.doc, r.inverse).doc)).toBe(JSON.stringify(doc));
+    }
+    const moved = applyOps(doc, [{ op: 'move', from: '/a', path: '/z' }]);
+    expect(JSON.stringify(applyOps(moved.doc, moved.inverse).doc)).toBe(JSON.stringify(doc));
+    // before: a key that is gone puts it last, as JSON Patch says; a key that is not a string is refused
+    expect(Object.keys(applyOps({ x: 1 }, [{ op: 'add', path: '/y', value: 2, before: 'gone' }]).doc)).toEqual(['x', 'y']);
+    expect(() => applyOps({}, [{ op: 'add', path: '/y', value: 2, before: 3 } as any])).toThrow(/names a key/);
+  });
+
   it('all or nothing: one invalid op applies nothing', () => {
     const doc = makeDoc();
     expect(() => applyOps(doc, [{ op: 'replace', path: '/meta/title', value: 'a' }, { op: 'remove', path: '/nope/x' }])).toThrow();

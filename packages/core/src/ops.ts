@@ -5,7 +5,8 @@
 // this same API; an AI proposal is a transaction waiting to be applied.
 
 export type Op =
-  | { op: 'add'; path: string; value: unknown }
+  /** before: for a key added to an object, the key it goes in front of (where an undo puts back a removed key, so the saved file is the same byte for byte); without it, or when that key is gone, it goes last as JSON Patch says */
+  | { op: 'add'; path: string; value: unknown; before?: string }
   | { op: 'remove'; path: string }
   | { op: 'replace'; path: string; value: unknown }
   | { op: 'move'; from: string; path: string }
@@ -87,6 +88,7 @@ function checkOp(op: unknown): asserts op is Op {
   if (typeof o.path !== 'string') throw new Error(`${o.op}: the path is missing`);
   if (o.op === 'move' && typeof o.from !== 'string') throw new Error(`move ${o.path}: the source (from) is missing`);
   if ((o.op === 'add' || o.op === 'replace' || o.op === 'test') && !('value' in o)) throw new Error(`${o.op} ${o.path}: the value is missing`);
+  if (o.op === 'add' && o.before !== undefined && typeof o.before !== 'string') throw new Error(`add ${o.path}: "before" names a key (a string)`);
 }
 
 function applyOne(doc: Json, op: Op): { doc: Json; inverse: Op[] } {
@@ -103,15 +105,21 @@ function applyOne(doc: Json, op: Op): { doc: Json; inverse: Op[] } {
           const i = arrayIndex(parent, key, op, true);
           parent.splice(i, 0, clone(op.value));
           inverse = [{ op: 'remove', path: replaceLast(op.path, String(i)) }];
-        } else {
+        } else if (key in parent || op.before === undefined || !(op.before in parent)) {
           inverse = key in parent ? [{ op: 'replace', path: op.path, value: parent[key] }] : [{ op: 'remove', path: op.path }];
           parent[key] = clone(op.value);
+        } else {
+          // in front of the key it stood before: the object's keys laid again in that order
+          inverse = [{ op: 'remove', path: op.path }];
+          const rest = Object.entries(parent);
+          for (const k of Object.keys(parent)) delete parent[k];
+          for (const [k, v] of rest) { if (k === op.before) parent[key] = clone(op.value); parent[k] = v; }
         }
       });
       return { doc: next, inverse };
     }
     case 'remove': {
-      let old: Json;
+      let old: Json, before: string | undefined;
       const next = edit(doc, parsePointer(op.path), op, (parent, key) => {
         if (Array.isArray(parent)) {
           const i = arrayIndex(parent, key, op, false);
@@ -119,10 +127,12 @@ function applyOne(doc: Json, op: Op): { doc: Json; inverse: Op[] } {
         } else {
           if (!(key in parent)) throw new OpError(op, 'nothing to remove');
           old = parent[key];
+          const keys = Object.keys(parent);
+          before = keys[keys.indexOf(key) + 1];
           delete parent[key];
         }
       });
-      return { doc: next, inverse: [{ op: 'add', path: op.path, value: old }] };
+      return { doc: next, inverse: [{ op: 'add', path: op.path, value: old, ...(before === undefined ? {} : { before }) }] };
     }
     case 'replace': {
       let old: Json;
