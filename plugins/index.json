@@ -603,7 +603,7 @@
     "file": "print.js",
     "name": "Print",
     "description": "Print looks: halftone, riso inks, grain and duotone — as GLSL passes and stacked presets",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "commands": [],
     "fr": {},
     "entries": [

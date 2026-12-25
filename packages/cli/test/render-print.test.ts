@@ -43,6 +43,7 @@ describe.skipIf(!CHROME)('the print pack, rendered', () => {
       'halftone': { type: 'print.halftone', props: { cell: 8, angle: 45, ink: '#101010' } },
       'riso': { type: 'print.riso', props: { inkA: '#0044CC', inkB: '#F25022', misregister: 4, grain: 0.4 } },
       'grain': { type: 'print.grain', props: { amount: 0.25, size: 1.5 } },
+      'grain-default': { type: 'print.grain', props: {} },
       'plain': { type: 'print.duotone', props: { strength: 0 } },
     };
     fs.mkdirSync(path.join(dir, 'plugins'), { recursive: true });
@@ -143,6 +144,15 @@ describe.skipIf(!CHROME)('the print pack, rendered', () => {
     if (process.env.DEBUG_PRINT) console.log('grain mean', (sum / n).toFixed(1), (sumP / n).toFixed(1), 'moved', moved, '/', n);
     expect(Math.abs(sum / n - sumP / n)).toBeLessThan(3);
     expect(moved).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('grain: seen at its default amount (plan H6.4), a few levels of 255 in the middle tones', async () => {
+    const px = await still('grain-default', 0);
+    const plain = await still('plain', 0);
+    let off = 0, n = 0;
+    for (let x = 107; x < 213; x++) for (let y = 20; y < 160; y += 2) { off += Math.abs(px(x, y)[0] - plain(x, y)[0]); n++; }
+    expect(off / n).toBeGreaterThan(2);
+    expect(off / n).toBeLessThan(12);
   }, 60_000);
 });
 

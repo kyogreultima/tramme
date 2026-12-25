@@ -1121,6 +1121,108 @@ vec4 effect(vec2 uv) {
   },
 };
 
+/** Cell looks (plan H6.4): points in composition pixels from the top left, a hash per cell, the colour read at a point */
+const CELLS = `#include <color>
+vec2 compAt(vec2 uv) { return vec2(uv.x, 1.0 - uv.y) * uRes / max(uScale, 1e-3); }
+vec4 readAt(vec2 p) { vec2 q = p * max(uScale, 1e-3) / uRes; return texture(uImage, clamp(vec2(q.x, 1.0 - q.y), vec2(0.0), vec2(1.0))); }
+// a cell's colour: five points about its middle, r apart, so a smaller render reads the same colour
+vec4 readAround(vec2 p, float r) { return (readAt(p) * 2.0 + readAt(p + vec2(r, r)) + readAt(p + vec2(-r, r)) + readAt(p + vec2(r, -r)) + readAt(p - vec2(r))) / 6.0; }
+// a colour laid over another as light mixes, by a share
+vec4 over(vec4 c, vec3 rgb, float k) { if (c.a <= 0.0 || k <= 0.0) return c; return vec4(linearToSrgb(mix(srgbToLinear(c.rgb / c.a), srgbToLinear(rgb), k)) * c.a, c.a); }
+vec2 hash22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+// the share of a pixel at a distance d (composition px) from a line that lies within w of it: soft over one render pixel
+float within(float d, float w) { return clamp((w - d) * max(uScale, 1e-3) + 0.5, 0.0, 1.0); }`;
+
+export const mosaic: EffectType<{ size: number; grout: number; groutColor: string; jitter: number }> = {
+  type: 'fx.mosaic', title: 'Mosaic', category: 'Stylize', stage: 'layer',
+  description: 'the picture in small square tiles of one colour each, set in grout',
+  props: {
+    size: { type: 'number', default: 14, min: 3, max: 80, step: 0.5, unit: 'px', label: 'Tile' },
+    grout: { type: 'number', default: 1.5, min: 0, max: 10, step: 0.1, unit: 'px', label: 'Grout' },
+    groutColor: { type: 'color', default: '#2A2622', label: 'Grout colour' },
+    jitter: { type: 'number', default: 0.3, min: 0, max: 1, step: 0.01, label: 'Irregularity', description: 'how unevenly the tiles are cut and set' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.size * k) },
+  gl: {
+    code: `${CELLS}
+vec4 effect(vec2 uv) {
+  vec2 p = compAt(uv), cell = floor(p / u_size), h = hash22(cell);
+  // each tile a little smaller on some sides and shifted: cut by hand
+  vec2 lo = cell * u_size + h * u_jitter * u_size * 0.12, hi = (cell + 1.0) * u_size - h.yx * u_jitter * u_size * 0.12;
+  vec4 c = readAround((lo + hi) * 0.5, u_size * 0.25);
+  float edge = min(min(p.x - lo.x, hi.x - p.x), min(p.y - lo.y, hi.y - p.y));
+  return over(c, u_groutColor.rgb, u_grout > 0.0 ? within(edge, u_grout * 0.5) : 0.0);
+}`,
+  },
+};
+
+export const stainedGlass: EffectType<{ size: number; lead: number; leadColor: string; glow: number }> = {
+  type: 'fx.stainedGlass', title: 'Stained glass', category: 'Stylize', stage: 'layer',
+  description: 'the picture in pieces of coloured glass of uneven shapes, held by dark lead',
+  props: {
+    size: { type: 'number', default: 26, min: 6, max: 120, step: 0.5, unit: 'px', label: 'Pieces' },
+    lead: { type: 'number', default: 2.5, min: 0, max: 12, step: 0.1, unit: 'px', label: 'Lead' },
+    leadColor: { type: 'color', default: '#161412', label: 'Lead colour' },
+    glow: { type: 'number', default: 0.3, min: 0, max: 1, step: 0.01, label: 'Glow', description: 'light coming through the middle of each piece' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.size * k) },
+  gl: {
+    code: `${CELLS}
+vec4 effect(vec2 uv) {
+  vec2 p = compAt(uv) / u_size, n = floor(p), f = fract(p);
+  // the nearest site, then the distance to the nearest border between two sites (Voronoi)
+  vec2 best = vec2(0.0), site = vec2(0.0); float d1 = 8.0;
+  for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+    vec2 g = vec2(float(i), float(j)), o = g + 0.15 + 0.7 * hash22(n + g) - f;
+    float d = dot(o, o);
+    if (d < d1) { d1 = d; best = o; site = n + g; }
+  }
+  float border = 8.0;
+  for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+    vec2 g = vec2(float(i), float(j)), o = g + 0.15 + 0.7 * hash22(n + g) - f;
+    if (dot(o - best, o - best) > 1e-5) border = min(border, dot(0.5 * (best + o), normalize(o - best)));
+  }
+  vec4 c = readAround((p + best) * u_size, u_size * 0.15);
+  if (c.a <= 0.0) return c;
+  vec3 rgb = c.rgb / c.a;
+  rgb = mix(rgb, min(rgb * 1.35 + 0.05, vec3(1.0)), u_glow * smoothstep(0.7, 0.0, length(best)));
+  return over(vec4(rgb * c.a, c.a), u_leadColor.rgb, u_lead > 0.0 ? within(border * u_size, u_lead * 0.5) : 0.0);
+}`,
+  },
+};
+
+export const lowPoly: EffectType<{ size: number; jitter: number }> = {
+  type: 'fx.lowPoly', title: 'Low poly', category: 'Stylize', stage: 'layer',
+  description: 'the picture in flat triangles of one colour each, as a faceted 3D model',
+  props: {
+    size: { type: 'number', default: 32, min: 6, max: 160, step: 0.5, unit: 'px', label: 'Facets' },
+    jitter: { type: 'number', default: 0.6, min: 0, max: 1, step: 0.01, label: 'Irregularity' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.size * k) },
+  gl: {
+    code: `${CELLS}
+vec2 corner(vec2 q) { return q + (hash22(q) - 0.5) * u_jitter * 0.8; }
+float side(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
+bool inside(vec2 p, vec2 a, vec2 b, vec2 c) { float x = side(p, a, b), y = side(p, b, c), z = side(p, c, a); return (x >= 0.0 && y >= 0.0 && z >= 0.0) || (x <= 0.0 && y <= 0.0 && z <= 0.0); }
+vec4 facet(vec2 p) {
+  vec2 n = floor(p), middle = p;
+  // the jittered grid's squares around, each halved along a diagonal: the triangle the point falls in
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 q = n + vec2(float(i), float(j));
+    vec2 a = corner(q), b = corner(q + vec2(1.0, 0.0)), c = corner(q + 1.0), d = corner(q + vec2(0.0, 1.0));
+    if (inside(p, a, b, c)) { middle = (a + b + c) / 3.0; }
+    else if (inside(p, a, c, d)) { middle = (a + c + d) / 3.0; }
+  }
+  return readAround(middle * u_size, u_size * 0.1);
+}
+vec4 effect(vec2 uv) {
+  // 2 × 2 points over the pixel: the facets' edges smooth at any size
+  vec2 p = compAt(uv), h = vec2(0.25) / max(uScale, 1e-3);
+  return (facet((p + vec2(-h.x, -h.y)) / u_size) + facet((p + vec2(h.x, -h.y)) / u_size) + facet((p + vec2(-h.x, h.y)) / u_size) + facet((p + h) / u_size)) * 0.25;
+}`,
+  },
+};
+
 export const shadow: EffectType<{ color: string; blur: number; offset: [number, number] }> = {
   type: 'fx.shadow', title: 'Drop shadow', category: 'Effects', stage: 'layer',
   props: {

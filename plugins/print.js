@@ -110,7 +110,8 @@ const grain = {
         float n = (pnoise(px) + pnoise(px + 13.7) - 1.0);
         // brighter places carry bigger grains
         float lum = sqrt(dot(d, vec3(0.2126, 0.7152, 0.0722)));
-        vec3 outc = d + n * u_amount * (0.008 + 0.02 * lum);
+        // strong enough to see at its default amount (plan H6.4): a few levels of 255 in the shadows, more in the light
+        vec3 outc = d + n * u_amount * (0.1 + 0.25 * lum);
         return vec4(outc * c.a, c.a);
       }
     `,
@@ -144,7 +145,7 @@ const duotone = {
   },
 };
 
-export const meta = { id: 'tramme/print', name: 'print', version: '1.0.1', description: 'Print looks: halftone, riso inks, grain and duotone — as GLSL passes and stacked presets', api: 1 };
+export const meta = { id: 'tramme/print', name: 'print', version: '1.0.2', description: 'Print looks: halftone, riso inks, grain and duotone — as GLSL passes and stacked presets', api: 1 };
 export const effects = [halftone, riso, grain, duotone];
 export const presets = [
   { name: 'risograph', title: 'Risograph', category: 'Print', description: 'two inks a little off register, over paper grain', effects: [{ type: 'print.riso', props: { inkA: '@accent', inkB: '#F25022', misregister: 3, grain: 0.35 } }] },

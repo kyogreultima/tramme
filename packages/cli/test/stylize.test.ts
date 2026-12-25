@@ -158,4 +158,24 @@ describe.skipIf(!CHROME)('stylisation', () => {
     const c = await still(boxed({ type: 'fx.pencil', props: { radius: 4, mode: 'colour' } }));
     expect(at(c, 160, 90)).toBeGreaterThanOrEqual(250);
   }, 60_000);
+
+  it('sets tiles of one colour in grout, pieces of glass in lead, and flat triangles', async () => {
+    const m = await still(film({ type: 'fx.mosaic', props: { size: 16, grout: 2, jitter: 0, groutColor: '#000000' } }));
+    // the tile from x 64 to 80 (the grid starts at the top left): one value inside, grout at its edges
+    expect(new Set([at(m, 67, 40), at(m, 72, 40), at(m, 77, 44)]).size).toBe(1);
+    expect(at(m, 72, 40)).toBeGreaterThan(40);
+    expect([at(m, 64, 40), at(m, 72, 48)]).toEqual([0, 0]);
+    const g = await still(film({ type: 'fx.stainedGlass', props: { size: 30, lead: 3, leadColor: '#000000', glow: 0 } }));
+    const r = row(g, 90).slice(150, 320);
+    // lead between the pieces, and few colours across them
+    expect(r.filter((v) => v < 8).length).toBeGreaterThan(4);
+    // runs of one colour (within a step) at least 4 pixels long: the pieces, a handful, holding most of the row
+    const runs: number[] = []; let len = 1;
+    for (let x = 1; x <= r.length; x++) { if (x < r.length && r[x] > 40 && Math.abs(r[x] - r[x - 1]) <= 1) len++; else { if (r[x - 1] > 40 && len >= 4) runs.push(len); len = 1; } }
+    expect(runs.length).toBeGreaterThan(2); expect(runs.length).toBeLessThan(13);
+    expect(runs.reduce((a, b) => a + b, 0)).toBeGreaterThan(0.6 * r.filter((v) => v > 40).length);
+    const t = await still(film({ type: 'fx.lowPoly', props: { size: 32 } }));
+    const tr = row(t, 90);
+    expect(tr.filter((v, x) => x > 0 && Math.abs(v - tr[x - 1]) > 1).length).toBeLessThan(40);
+  }, 60_000);
 });

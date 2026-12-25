@@ -110,6 +110,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Pixelate, posterize, threshold, gradient map and dither effects.
 - Halftone (dots, lines, CMYK), crosshatch, ASCII and comic effects for a single layer.
 - Painting (Kuwahara), oil paint, watercolour and pencil effects.
+- Mosaic, stained glass and low poly effects.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -129,6 +130,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Applying another style kit re-dresses the film: its colours, its font in place of the old one, and its backdrop, previewed before you apply it.
 - Credits now list the icons and emoji placed in a film, beside the photos, clips and models.
 - Push, slide, whip and zoom transitions are blurred as a camera would blur them, and follow the shots' own movement when it is known.
+- The print pack's grain is visible at its default amount (pack 1.0.2).
 
 ### Fixed
 
