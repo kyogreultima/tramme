@@ -1346,6 +1346,8 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "lookLines": "Lines",
+    "lookGrey": "Grey",
     "radial": "Radial",
     "outside": "Outside",
     "inside": "Inside",

@@ -570,16 +570,8 @@ vec4 effect(vec2 uv) {
   },
 };
 
-export const surfaceBlur: EffectType<{ radius: number; threshold: number }> = {
-  type: 'fx.surfaceBlur', title: 'Surface blur', category: 'Blur', stage: 'layer',
-  description: 'smoothed where it is even, its edges kept: skin, a sky, grain taken out',
-  props: {
-    radius: { type: 'number', default: 8, min: 0, max: 40, step: 0.5, unit: 'px', label: 'Radius' },
-    threshold: { type: 'number', default: 0.12, min: 0.01, max: 1, step: 0.01, label: 'Threshold', description: 'how different a colour may be and still be smoothed with its neighbours' },
-  },
-  canvas2d: { reach: () => 0 },
-  gl: {
-    code: `vec4 effect(vec2 uv) {
+/** the colours near a pixel averaged by how close and how alike they are (u_radius px, u_threshold): edges kept */
+const BILATERAL = `vec4 effect(vec2 uv) {
   vec4 c = texture(uImage, uv);
   float r = u_radius * uScale;
   if (r < 0.5 || c.a <= 0.0) return c;
@@ -592,6 +584,101 @@ export const surfaceBlur: EffectType<{ radius: number; threshold: number }> = {
     sum += s * w; total += w;
   }
   return sum / total;
+}`;
+
+export const surfaceBlur: EffectType<{ radius: number; threshold: number }> = {
+  type: 'fx.surfaceBlur', title: 'Surface blur', category: 'Blur', stage: 'layer',
+  description: 'smoothed where it is even, its edges kept: skin, a sky, grain taken out',
+  props: {
+    radius: { type: 'number', default: 8, min: 0, max: 40, step: 0.5, unit: 'px', label: 'Radius' },
+    threshold: { type: 'number', default: 0.12, min: 0.01, max: 1, step: 0.01, label: 'Threshold', description: 'how different a colour may be and still be smoothed with its neighbours' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: { code: BILATERAL },
+};
+
+/** Sharpness and detail (plan H5) */
+export const sharpen: EffectType<{ amount: number; radius: number; threshold: number }> = {
+  type: 'fx.sharpen', title: 'Sharpen', category: 'Finishing', stage: 'layer',
+  description: 'the edges made crisper (unsharp mask): the picture minus its blur, added back',
+  props: {
+    amount: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: 'Amount' },
+    radius: { type: 'number', default: 1.5, min: 0.3, max: 12, step: 0.1, unit: 'px', label: 'Radius' },
+    threshold: { type: 'number', default: 0, min: 0, max: 0.5, step: 0.01, label: 'Threshold', description: 'differences smaller than this stay as they are: grain and skin are not sharpened' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.radius * 3 * k) },
+  gl: {
+    passes: [
+      ...[['1.0, 0.0'], ['0.0, 1.0']].map(([d]) => ({ code: `#include <blur>\nvec4 effect(vec2 uv) { return blur1d(uImage, uv, vec2(${d}), u_radius * uScale, uRes); }` })),
+      { code: `vec4 effect(vec2 uv) {
+  vec4 o = texture(uSource, uv), b = texture(uImage, uv);
+  if (o.a <= 0.0) return o;
+  vec3 c = o.rgb / o.a, bl = b.a > 0.0 ? b.rgb / b.a : c, d = c - bl;
+  float m = smoothstep(u_threshold, u_threshold + 0.02, abs(dot(d, vec3(0.2126, 0.7152, 0.0722))));
+  return vec4(clamp(c + d * u_amount * (u_threshold > 0.0 ? m : 1.0), 0.0, 1.0) * o.a, o.a);
+}` },
+    ],
+  },
+};
+
+export const denoise: EffectType<{ radius: number; threshold: number }> = {
+  type: 'fx.denoise', title: 'Denoise', category: 'Finishing', stage: 'layer',
+  description: 'the grain and noise of a video taken out, each picture alone, its edges kept',
+  props: {
+    radius: { type: 'number', default: 3, min: 0, max: 12, step: 0.5, unit: 'px', label: 'Radius' },
+    threshold: { type: 'number', default: 0.08, min: 0.01, max: 0.5, step: 0.01, label: 'Strength', description: 'how strong a noise is smoothed away; more also softens fine detail' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: { code: BILATERAL },
+};
+
+export const edges: EffectType<{ strength: number; mode: string }> = {
+  type: 'fx.edges', title: 'Find edges', category: 'Finishing', stage: 'layer',
+  description: 'the outlines of what is in the picture, as lines',
+  props: {
+    strength: { type: 'number', default: 1.5, min: 0, max: 6, step: 0.05, label: 'Strength' },
+    mode: { type: 'enum', default: 'lines', options: ['lines', 'colour', 'ink'], label: 'Look', description: 'light lines on black, the lines in their colours, or dark lines over the picture' },
+  },
+  canvas2d: { reach: () => 2 },
+  gl: {
+    code: `float lumAt(vec2 q) { vec4 c = texture(uImage, q); return dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); }
+vec4 effect(vec2 uv) {
+  vec2 t = max(uScale, 1.0) / uRes;
+  float tl = lumAt(uv + vec2(-t.x, t.y)), tc = lumAt(uv + vec2(0.0, t.y)), tr = lumAt(uv + t);
+  float ml = lumAt(uv - vec2(t.x, 0.0)), mr = lumAt(uv + vec2(t.x, 0.0));
+  float bl = lumAt(uv - t), bc = lumAt(uv - vec2(0.0, t.y)), br = lumAt(uv + vec2(t.x, -t.y));
+  float gx = tr + 2.0 * mr + br - tl - 2.0 * ml - bl, gy = tl + 2.0 * tc + tr - bl - 2.0 * bc - br;
+  float e = clamp(length(vec2(gx, gy)) * u_strength * 0.5, 0.0, 1.0);
+  vec4 c = texture(uImage, uv);
+  vec3 rgb = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);
+  if (u_mode < 0.5) return vec4(vec3(e), 1.0) * max(c.a, e);
+  if (u_mode < 1.5) return vec4(rgb * e, e) * c.a;
+  return vec4(rgb * (1.0 - e), 1.0) * c.a;
+}`,
+  },
+};
+
+export const emboss: EffectType<{ angle: number; height: number; mode: string }> = {
+  type: 'fx.emboss', title: 'Emboss', category: 'Finishing', stage: 'layer',
+  description: 'the picture pressed into a sheet: its edges raised, lit from one side',
+  props: {
+    angle: { type: 'number', default: 135, min: -180, max: 180, step: 1, unit: 'deg', label: 'Light angle', description: 'where the light comes from: 0 the right, 90 below, 135 the top left' },
+    height: { type: 'number', default: 2, min: 0, max: 10, step: 0.1, unit: 'px', label: 'Height' },
+    mode: { type: 'enum', default: 'grey', options: ['grey', 'colour'], label: 'Look', description: 'a grey relief, or the picture\'s colours over it' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.height * k) + 1 },
+  gl: {
+    code: `vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv);
+  float a = radians(u_angle);
+  vec2 d = vec2(cos(a), -sin(a)) * max(u_height * uScale, 0.5) / uRes;
+  vec4 f = texture(uImage, uv + d), b = texture(uImage, uv - d);
+  float l = dot(f.rgb - b.rgb, vec3(0.2126, 0.7152, 0.0722)) + (f.a - b.a) * 0.5;
+  float g = clamp(0.5 + l * 2.0, 0.0, 1.0);
+  float alpha = max(c.a, max(f.a, b.a));
+  vec3 rgb = c.a > 0.0 ? c.rgb / c.a : vec3(0.5);
+  vec3 o = u_mode < 0.5 ? vec3(g) : clamp(rgb + (g - 0.5) * 1.2, 0.0, 1.0);
+  return vec4(o, 1.0) * alpha;
 }`,
   },
 };

@@ -1346,6 +1346,8 @@
     "noProjectNamed": "Rien qui s'appelle « {query} »."
   },
   "inspector": {
+    "lookLines": "Traits",
+    "lookGrey": "Gris",
     "radial": "Radial",
     "outside": "Dehors",
     "inside": "Dedans",
@@ -2724,6 +2726,19 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Denoise": "Débruiter",
+    "Emboss": "Estampage",
+    "Find edges": "Contours",
+    "Sharpen": "Accentuer",
+    "a grey relief, or the picture's colours over it": "un relief gris, ou les couleurs de l'image par-dessus",
+    "differences smaller than this stay as they are: grain and skin are not sharpened": "les écarts plus petits restent tels quels : le grain et la peau ne sont pas accentués",
+    "how strong a noise is smoothed away; more also softens fine detail": "la force du bruit lissé ; plus adoucit aussi les détails fins",
+    "light lines on black, the lines in their colours, or dark lines over the picture": "des traits clairs sur noir, les traits dans leurs couleurs, ou des traits sombres sur l'image",
+    "the edges made crisper (unsharp mask): the picture minus its blur, added back": "les bords rendus plus nets (masque flou) : l'image moins son flou, rajoutée",
+    "the grain and noise of a video taken out, each picture alone, its edges kept": "le grain et le bruit d'une vidéo enlevés, image par image, ses bords gardés",
+    "the outlines of what is in the picture, as lines": "les contours de ce qu'il y a dans l'image, en traits",
+    "the picture pressed into a sheet: its edges raised, lit from one side": "l'image pressée dans une feuille : ses bords en relief, éclairés d'un côté",
+    "where the light comes from: 0 the right, 90 below, 135 the top left": "d'où vient la lumière : 0 la droite, 90 le bas, 135 le haut à gauche",
     "Glass": "Verre",
     "Lighten": "Éclaircir",
     "Noise": "Bruit",
