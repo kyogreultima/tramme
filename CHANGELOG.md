@@ -119,6 +119,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Turbulence, heat haze, bend and perspective distortions.
 - Liquify and mesh warp, edited with handles on the picture: Alt+drag to push, drag grid points.
 - Light rays, light sweep, loading shimmer, spotlight and neon effects.
+- Lens flare, anamorphic streaks, halation and volumetric light effects.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

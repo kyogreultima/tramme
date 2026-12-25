@@ -1995,6 +1995,21 @@ vec4 effect(vec2 uv) {
   },
 };
 
+/**
+ * Light gathered on the way from a point toward a source (plan H9): 48 reads along `len` of the way, nearer counting
+ * more; what lights is what is bright past `threshold`, or with `gaps` what the layer leaves open (light through it)
+ */
+const RAYS = `float raysTo(vec2 uv, vec2 c, float len, float threshold, bool gaps) {
+  vec2 step_ = (c - uv) * len / 48.0, q = uv; float light = 0.0, w = 1.0;
+  for (int i = 0; i < 48; i++) {
+    q += step_;
+    vec4 s = insideUv(q) ? texture(uImage, q) : vec4(0.0);
+    light += (gaps ? 1.0 - s.a : smoothstep(threshold, min(threshold + 0.2, 1.0), dot(s.rgb, vec3(0.2126, 0.7152, 0.0722)))) * w;
+    w *= 0.97;
+  }
+  return light / 24.0;
+}`;
+
 /** Light (plan H9.1) */
 export const lightRays: EffectType<{ center: [number, number]; strength: number; length: number; threshold: number; tint: string }> = {
   type: 'fx.lightRays', title: 'Light rays', category: 'Light', stage: 'layer',
@@ -2010,20 +2025,10 @@ export const lightRays: EffectType<{ center: [number, number]; strength: number;
   gl: {
     code: `#include <blur>
 ${WARP}
+${RAYS}
 vec4 effect(vec2 uv) {
   vec4 o = texture(uImage, uv);
-  vec2 c = boxPoint(u_center) / uRes;
-  vec2 step_ = (c - uv) * u_length / 48.0;
-  // what is bright between the point and the source, nearer counting more
-  vec2 q = uv; float light = 0.0, w = 1.0;
-  for (int i = 0; i < 48; i++) {
-    q += step_;
-    vec4 s = insideUv(q) ? texture(uImage, q) : vec4(0.0);
-    float y = dot(s.rgb, vec3(0.2126, 0.7152, 0.0722));
-    light += smoothstep(u_threshold, min(u_threshold + 0.2, 1.0), y) * w;
-    w *= 0.97;
-  }
-  light = light / 24.0 * u_strength;
+  float light = raysTo(uv, boxPoint(u_center) / uRes, u_length, u_threshold, false) * u_strength;
   vec3 add = u_tint.rgb * light;
   return vec4(o.rgb + add * (1.0 - o.rgb), max(o.a, clamp(light, 0.0, 1.0)));
 }`,
@@ -2138,6 +2143,132 @@ vec4 effect(vec2 uv) {
   return vec4(min(rgb, vec3(1.0)), clamp(max(o.a * min(k, 1.0), b.a * k), 0.0, 1.0));
 }` },
     ],
+  },
+};
+
+/** Light (plan H9.2): a lens's flare, anamorphic streaks, film halation, light through haze */
+export const lensFlare: EffectType<{ source: [number, number]; intensity: number; size: number; ghosts: number; streak: number; color: string }> = {
+  type: 'fx.lensFlare', title: 'Lens flare', category: 'Light', stage: 'layer',
+  description: 'a bright light caught in the lens: a glow, a streak, and ghosts strung across the frame through its middle',
+  props: {
+    source: { type: 'vec2', default: [0.25, 0.25], step: 0.01, label: 'Light', description: 'in the layer\'s box: 0, 0 its top left, 1, 1 its bottom right; animate it' },
+    intensity: { type: 'number', default: 1, min: 0, max: 3, step: 0.01, label: 'Intensity' },
+    size: { type: 'number', default: 1, min: 0.1, max: 4, step: 0.01, label: 'Size' },
+    ghosts: { type: 'number', default: 5, min: 0, max: 8, step: 1, label: 'Ghosts' },
+    streak: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: 'Streak' },
+    color: { type: 'color', default: '#FFD9A0', label: 'Colour' },
+  },
+  canvas2d: { reach: () => Infinity },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec4 o = texture(uImage, uv);
+  vec2 p = uv * uRes, s = boxPoint(u_source), c = boxPoint(vec2(0.5));
+  float unit = boxRadius(0.5) * u_size;
+  vec3 col = u_color.rgb;
+  // the light itself, and its streak across
+  float d = length(p - s) / unit;
+  vec3 light = col * (exp(-d * d * 18.0) * 1.5 + exp(-d * 5.0) * 0.25);
+  vec2 v = p - s;
+  light += col * u_streak * exp(-abs(v.y) / (unit * 0.012)) * exp(-abs(v.x) / (unit * 0.9)) * 0.6;
+  // ghosts strung from the light through the middle and beyond, each its own size and hue
+  for (int i = 0; i < 8; i++) {
+    if (float(i) >= u_ghosts) break;
+    float k = 0.35 + float(i) * 0.33, r = unit * (0.04 + 0.05 * fract(float(i) * 0.618 + 0.3));
+    vec2 at = s + (c - s) * k * 2.0;
+    float g = length(p - at) / r;
+    vec3 hue = 0.5 + 0.5 * cos(6.2831853 * (vec3(0.0, 0.33, 0.67) + float(i) * 0.21));
+    light += mix(col, hue, 0.6) * smoothstep(1.0, 0.7, g) * (0.12 + 0.08 * smoothstep(0.6, 1.0, g));
+  }
+  light *= u_intensity;
+  return vec4(o.rgb + light * (1.0 - o.rgb), max(o.a, clamp(max(light.r, max(light.g, light.b)), 0.0, 1.0)));
+}`,
+  },
+};
+
+export const anamorphic: EffectType<{ threshold: number; length: number; strength: number; tint: string }> = {
+  type: 'fx.anamorphic', title: 'Anamorphic streaks', category: 'Light', stage: 'layer',
+  description: 'long horizontal streaks across what is bright, as a cinema lens draws them',
+  props: {
+    threshold: { type: 'number', default: 0.75, min: 0, max: 1, step: 0.01, label: 'Threshold' },
+    length: { type: 'number', default: 220, min: 4, max: 2000, step: 1, unit: 'px', label: 'Length' },
+    strength: { type: 'number', default: 0.8, min: 0, max: 3, step: 0.01, label: 'Strength' },
+    tint: { type: 'color', default: '#7FB6FF', label: 'Tint' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.length * k) },
+  gl: {
+    passes: [
+      // what is bright, averaged down to a quarter (a small highlight then still counts)
+      { code: `vec4 effect(vec2 uv) {
+  vec2 t = 0.25 / uRes; float sum = 0.0;
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { vec4 s = texture(uImage, uv + (vec2(float(x), float(y)) - 1.5) * t); sum += smoothstep(u_threshold, min(u_threshold + 0.15, 1.0), dot(s.rgb, vec3(0.2126, 0.7152, 0.0722))); }
+  return vec4(vec3(sum / 16.0), 1.0);
+}`, scale: 0.25 },
+      // spread along the row, fading away from it
+      { code: `#include <blur>
+vec4 effect(vec2 uv) {
+  float sum = 0.0, len = u_length * uScale;
+  for (int i = -32; i <= 32; i++) {
+    float f = float(i) / 32.0;
+    vec2 q = uv + vec2(f * len / uRes.x, 0.0);
+    sum += (insideUv(q) ? texture(uImage, q).r : 0.0) * (1.0 - abs(f));
+  }
+  return vec4(vec3(sum / 4.0), 1.0);
+}`, scale: 0.25 },
+      { code: `vec4 effect(vec2 uv) {
+  vec4 o = texture(uSource, uv); float s = texture(uImage, uv).r * u_strength;
+  vec3 add = u_tint.rgb * s;
+  return vec4(o.rgb + add * (1.0 - o.rgb), max(o.a, clamp(s, 0.0, 1.0)));
+}` },
+    ],
+  },
+};
+
+export const halation: EffectType<{ threshold: number; radius: number; strength: number; color: string }> = {
+  type: 'fx.halation', title: 'Halation', category: 'Light', stage: 'layer',
+  description: 'a red glow bleeding round bright edges, as on film where light bounces back through the emulsion',
+  props: {
+    threshold: { type: 'number', default: 0.7, min: 0, max: 1, step: 0.01, label: 'Threshold' },
+    radius: { type: 'number', default: 10, min: 0.5, max: 80, step: 0.5, unit: 'px', label: 'Radius' },
+    strength: { type: 'number', default: 0.7, min: 0, max: 3, step: 0.01, label: 'Strength' },
+    color: { type: 'color', default: '#FF3A1A', label: 'Colour' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.radius * 3 * k) },
+  gl: {
+    passes: [
+      { code: `vec4 effect(vec2 uv) { vec4 s = texture(uImage, uv); float b = smoothstep(u_threshold, min(u_threshold + 0.15, 1.0), dot(s.rgb, vec3(0.2126, 0.7152, 0.0722))); return vec4(vec3(b), b); }` },
+      ...[['1.0, 0.0'], ['0.0, 1.0']].map(([d]) => ({ code: `#include <blur>\nvec4 effect(vec2 uv) { return blur1d(uImage, uv, vec2(${d}), u_radius * uScale, uRes); }` })),
+      { code: `vec4 effect(vec2 uv) {
+  vec4 o = texture(uSource, uv); float h = texture(uImage, uv).a * u_strength;
+  vec3 add = u_color.rgb * h;
+  return vec4(o.rgb + add * (1.0 - o.rgb), max(o.a, clamp(h, 0.0, 1.0)));
+}` },
+    ],
+  },
+};
+
+export const volumetric: EffectType<{ center: [number, number]; length: number; strength: number; color: string }> = {
+  type: 'fx.volumetric', title: 'Volumetric light', category: 'Light', stage: 'layer',
+  description: 'light from behind the layer streaming through its gaps into haze: beams through a window, leaves or a logo',
+  props: {
+    center: { type: 'vec2', default: [0.5, 0.3], step: 0.01, label: 'Light', description: 'in the layer\'s box: 0, 0 its top left, 1, 1 its bottom right' },
+    length: { type: 'number', default: 0.6, min: 0, max: 1, step: 0.01, label: 'Length' },
+    strength: { type: 'number', default: 0.6, min: 0, max: 3, step: 0.01, label: 'Strength' },
+    color: { type: 'color', default: '#FFE9C2', label: 'Colour' },
+  },
+  canvas2d: { reach: () => Infinity },
+  gl: {
+    code: `#include <blur>
+${WARP}
+${RAYS}
+vec4 effect(vec2 uv) {
+  vec4 o = texture(uImage, uv);
+  float light = raysTo(uv, boxPoint(u_center) / uRes, u_length, 0.0, true) * u_strength * 0.5;
+  // the beams in the air: under what the layer covers, over the rest
+  vec3 add = u_color.rgb * light * (1.0 - o.a);
+  return vec4(o.rgb + add, clamp(o.a + light * (1.0 - o.a), 0.0, 1.0));
+}`,
   },
 };
 

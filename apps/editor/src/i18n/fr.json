@@ -2744,6 +2744,16 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Anamorphic streaks": "Traits anamorphiques",
+    "Ghosts": "Fantômes",
+    "Lens flare": "Reflet d'objectif",
+    "Streak": "Trait",
+    "Volumetric light": "Lumière volumétrique",
+    "a bright light caught in the lens: a glow, a streak, and ghosts strung across the frame through its middle": "une lumière vive prise dans l'objectif : un halo, un trait, et des fantômes alignés à travers l'image par son milieu",
+    "a red glow bleeding round bright edges, as on film where light bounces back through the emulsion": "une lueur rouge qui déborde autour des bords clairs, comme sur la pellicule où la lumière revient à travers l'émulsion",
+    "in the layer's box: 0, 0 its top left, 1, 1 its bottom right; animate it": "dans le cadre du calque : 0, 0 son coin haut gauche, 1, 1 son coin bas droit ; animez-le",
+    "light from behind the layer streaming through its gaps into haze: beams through a window, leaves or a logo": "une lumière derrière le calque qui passe par ses trous dans la brume : des faisceaux à travers une fenêtre, des feuilles ou un logo",
+    "long horizontal streaks across what is bright, as a cinema lens draws them": "de longs traits horizontaux sur ce qui est clair, comme les dessine un objectif de cinéma",
     "Darkness": "Obscurité",
     "Every": "Toutes les",
     "Light colour": "Couleur de la lumière",
