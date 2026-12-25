@@ -4,6 +4,7 @@ import { extrude, gradientOverlay, longShadow, reflection, bevel, innerGlow, inn
 import { GRADING } from './grading.ts';
 import { COLOUR_FX } from './colour.ts';
 import { KEYING } from './keying.ts';
+import { codeEffect } from './codefx.ts';
 import { comp } from './comp.ts';
 import { particles } from './particles.ts';
 import { shader } from './shader.ts';
@@ -31,11 +32,12 @@ export { canvasPaint, fillStroke, toPath2D } from './paint.ts';
 export { setWebSceneSource, setWebSceneState, type WebSceneAsk, type WebSceneShot, type WebSceneState } from './webscene.ts';
 export type { CodeEntry } from './misc.ts';
 export const NODES = [rect, ellipse, path, image, model, solid, sequence, video, webscene, text, captions, counter, tag, receipt, callout, group, comp, adjust, particles, shader, follow, rope, cloth, flock, code, audio, timeShift, ...GENERATORS];
-export const EFFECTS = [vignette, grain, bloom, exposure, chromatic, whip, grade, blur, blurDirectional, blurRadial, blurZoom, tiltShift, blurVariable, bokeh, surfaceBlur, backdrop, sharpen, denoise, edges, emboss, pixelate, posterize, threshold, gradientMap, dither, halftone, crosshatch, ascii, comic, kuwahara, oil, watercolor, pencil, mosaic, stainedGlass, lowPoly, rgbSplit, scanlines, interlace, crt, glitch, vhs, oldTv, film8, datamosh, wave, ripple, twirl, bulge, pinch, lens, fisheye, polar, kaleidoscope, tile, turbulence, heatHaze, bend, perspective, liquify, mesh, lightRays, lightSweep, shimmer, spotlight, neon, lensFlare, anamorphic, halation, volumetric, echo, trail, posterizeTime, freeze, timeDisplace, slitScan, outline, innerShadow, innerGlow, bevel, sticker, gradientOverlay, longShadow, extrude, reflection, shadow, glow, color, tint, matte, smooth, displace, mirror, parallax, depthBlur, transition, morph, reveal, key, lut, curves, wheels, ...GRADING, ...COLOUR_FX, ...KEYING, pin];
+export const EFFECTS = [vignette, grain, bloom, exposure, chromatic, whip, grade, blur, blurDirectional, blurRadial, blurZoom, tiltShift, blurVariable, bokeh, surfaceBlur, backdrop, sharpen, denoise, edges, emboss, pixelate, posterize, threshold, gradientMap, dither, halftone, crosshatch, ascii, comic, kuwahara, oil, watercolor, pencil, mosaic, stainedGlass, lowPoly, rgbSplit, scanlines, interlace, crt, glitch, vhs, oldTv, film8, datamosh, wave, ripple, twirl, bulge, pinch, lens, fisheye, polar, kaleidoscope, tile, turbulence, heatHaze, bend, perspective, liquify, mesh, lightRays, lightSweep, shimmer, spotlight, neon, lensFlare, anamorphic, halation, volumetric, echo, trail, posterizeTime, freeze, timeDisplace, slitScan, outline, innerShadow, innerGlow, bevel, sticker, gradientOverlay, longShadow, extrude, reflection, shadow, glow, color, tint, matte, smooth, displace, mirror, parallax, depthBlur, transition, morph, reveal, key, lut, curves, wheels, ...GRADING, ...COLOUR_FX, ...KEYING, codeEffect, pin];
 // notes for the assistant (list_nodes)
 for (const n of NODES) n.ai ??= NODE_NOTES[n.type];
 for (const e of EFFECTS) e.ai ??= EFFECT_NOTES[e.type];
 export { DEFAULT_SHADER } from './shader.ts';
+export { CODE_PARAMS, DEFAULT_EFFECT_CODE, codeSource, glslParams, type GlslParam } from './codefx.ts';
 export { WIPE_PATTERNS } from './effects.ts';
 export { receiptRows, rowStarts } from './events.ts';
 export { CAP } from './text.ts';

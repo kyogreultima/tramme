@@ -1084,7 +1084,7 @@ function EffectsSection({ ctx, base, address, effects, stage, title }: { ctx: Ct
             </div>
             {wanted && <div class="fx-needs"><Icon name="info" />{t('inspector.effectNeeds', { name: tr(wanted.label ?? def!.needs!) })}</div>}
             {def && fx.enabled !== false && (Object.values(def.props).some((d) => d.group)
-              ? grouped(def.props, '').map(([g, schema]) => (
+              ? grouped(def.schemaOf?.(fx.props as never) ?? def.props, '').map(([g, schema]) => (
                 <FxGroup key={g} id={`${fx.type}.${g}`} title={tr(g)}>
                   <SchemaRows ctx={ctx} schema={schema} basePath={`${base}/effects/${i}/props`} baseAddress={`${address}.${fx.id}`} />
                 </FxGroup>

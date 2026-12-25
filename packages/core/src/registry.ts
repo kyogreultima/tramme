@@ -381,6 +381,8 @@ export interface EffectType<P = any> {
    * trail, a held frame, a time displacement (plan H11). A time outside the layer's span draws nothing.
    */
   frames?(props: P, layerTime: number, fps: number): number[];
+  /** the settings the inspector shows, when they depend on the effect's own values (a code effect's declared parameters: plan H15) */
+  schemaOf?(props: P): PropSchema;
   /** 'push': Alt+drag on the picture adds a push to its `points` list (from where it starts to where it ends: plan H8.4) */
   drags?: 'push';
   /**
@@ -415,7 +417,8 @@ export interface EffectType<P = any> {
    */
   gl?: {
     /** one pass (or give `passes`) */
-    code?: string;
+    /** the pass's GLSL; a function of the effect's values gives a source of its own (a code effect: plan H15), compiled once per source */
+    code?: string | ((props: P) => string);
     /**
      * Several passes, in order: each reads `uImage` (the previous pass's
      * result, the effect's input for the first) and `uSource` (the effect's

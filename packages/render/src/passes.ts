@@ -11,7 +11,8 @@ export function finishPasses(registry: { hasEffect(type: string): boolean; effec
   return effects.flatMap((e) => {
     const type = registry.hasEffect(e.type) ? registry.effect(e.type) : null;
     if (type?.stage !== 'finish' || !type.gl) return [];
-    const passes = type.gl.passes?.length ? type.gl.passes : type.gl.code ? [{ code: type.gl.code }] : [];
+    const code = typeof type.gl.code === 'function' ? type.gl.code(e.props) : type.gl.code;
+    const passes = type.gl.passes?.length ? type.gl.passes : code ? [{ code }] : [];
     return passes.map((p, i) => ({ code: p.code, schema: type.props, props: e.props, starts: i === 0 }));
   });
 }

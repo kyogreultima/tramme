@@ -130,13 +130,23 @@ float sdRoundBox(vec2 p, vec2 half, float r) { return sdBox(p, half - r) - r; }`
 };
 
 /** the code with each `#include <name>` replaced by that part of the library, once; an unknown name fails to compile, said by name */
+/** the line a character of the code is on, as a `#line` directive above it numbers it (1 the first after it) */
+function lineOf(code: string, at: number): number {
+  const before = code.slice(0, at), mark = before.lastIndexOf('\n#line ');
+  const from = mark >= 0 ? mark + 1 : 0, first = mark >= 0 ? Number(/^#line (\d+)/.exec(before.slice(from))?.[1] ?? 1) : 1;
+  return first + (before.slice(from).split('\n').length - (mark >= 0 ? 2 : 1));
+}
+
 export function withIncludes(code: string): string {
   const seen = new Set<string>();
-  return code.replace(/^[ \t]*#include\s*<([\w-]+)>[ \t]*$/gm, (_, name: string) => {
+  // code that numbers its own lines (a code effect: plan H15) keeps its numbers after what an include brings
+  const numbered = /^#line /m.test(code);
+  return code.replace(/^[ \t]*#include\s*<([\w-]+)>[ \t]*$/gm, (_, name: string, at: number) => {
     if (!Object.hasOwn(GLSL_LIBRARY, name)) throw new Error(`unknown GLSL include <${name}> (${Object.keys(GLSL_LIBRARY).join(', ')})`);
-    if (seen.has(name)) return '';
+    const next = numbered ? `\n#line ${lineOf(code, at) + 1}` : '';
+    if (seen.has(name)) return next.slice(1);
     seen.add(name);
-    return GLSL_LIBRARY[name];
+    return GLSL_LIBRARY[name] + next;
   });
 }
 
@@ -460,8 +470,9 @@ export interface GlStep {
 }
 
 /** an effect's GLSL as steps of a chain: its passes, or its one code */
-export function effectSteps(gl: { code?: string; passes?: { code: string; scale?: number | ((props: never) => number) }[]; dither?: boolean }, schema: PropSchema, props: Record<string, unknown>, layers?: Record<string, CanvasImageSource | null>): GlStep[] {
-  const passes = gl.passes?.length ? gl.passes : gl.code ? [{ code: gl.code }] : [];
+export function effectSteps(gl: { code?: string | ((props: never) => string); passes?: { code: string; scale?: number | ((props: never) => number) }[]; dither?: boolean }, schema: PropSchema, props: Record<string, unknown>, layers?: Record<string, CanvasImageSource | null>): GlStep[] {
+  const code = typeof gl.code === 'function' ? gl.code(props as never) : gl.code;
+  const passes = gl.passes?.length ? gl.passes : code ? [{ code }] : [];
   // a pass's size may depend on the settings (a large blur at half size: plan H2)
   return passes.map((p, i) => ({ code: p.code, schema, props, layers, dither: gl.dither && i === passes.length - 1, scale: typeof p.scale === 'function' ? (p.scale as (x: unknown) => number)(props) : p.scale, starts: i === 0 }));
 }

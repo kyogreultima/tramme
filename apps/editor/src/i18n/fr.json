@@ -2773,6 +2773,12 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "GLSL effect": "Effet GLSL",
+    "an effect of your own, written in GLSL: the code defines vec4 effect(vec2 uv), and declares its settings in comments (// @param force 0..1 = 0.5)": "un effet à vous, écrit en GLSL : le code définit vec4 effect(vec2 uv) et déclare ses réglages en commentaire (// @param force 0..1 = 0.5)",
+    "p5": "p5",
+    "p6": "p6",
+    "p7": "p7",
+    "p8": "p8",
     "Pulse on the kick": "Pulsation sur la grosse caisse",
     "the layer swells a little on each kick drum, read in the lowest frequencies of the sound": "le calque gonfle un peu à chaque grosse caisse, lue dans les fréquences les plus graves du son",
     "Glow on the highs": "Lueur sur les aigus",

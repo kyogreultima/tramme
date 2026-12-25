@@ -149,6 +149,7 @@ export const EFFECT_NOTES: Record<string, AiNotes> = {
   'fx.colorKeyMulti': { when: 'an uneven or multi-coloured backdrop that one key colour does not clear', avoid: 'colours also in the subject' },
   'fx.gradientMask': { when: 'a layer that fades out toward an edge or around a point: a sky, an overlay, a photo blended into another', avoid: 'a mask the layer does not need' },
   'fx.depthMask': { when: 'the subject separated from its background by a depth map (the depth tool), a title placed between near and far', avoid: 'a depth map that is noisy at the edges without fx.matteChoke after it' },
+  'fx.code': { when: 'a look no built-in effect gives: write vec4 effect(vec2 uv) reading uImage, declare its settings with // @param name min..max = value and read them by name', avoid: 'a built-in effect that already does it; a setting named like a GLSL function (mix, step)' },
   'fx.shadow': { when: 'lifting text or cards off a busy picture', example: { color: 'rgba(0,0,0,0.45)', blur: 24, offset: [0, 10] } },
   'fx.glow': { when: 'neon type and icons on dark plates', avoid: 'strength over 2 on body text' },
   'fx.color': { when: 'matching footage, desaturating a background so the subject stands out' },
