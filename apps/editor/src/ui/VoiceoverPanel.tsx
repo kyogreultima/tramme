@@ -14,6 +14,7 @@ import { locale, m, t } from '../i18n/index.ts';
 import { freshId, snap } from '../model.ts';
 import { openSettings, prefs } from '../settings.ts';
 import { comp, commit, S, select, toast } from '../state.ts';
+import { docLanguage } from '@tramme/core';
 import { firstTakeOps, sampleName, shortlistFor, type ShortVoice, type Tone } from '../voice-shortlist.ts';
 import { Icon } from './icons.tsx';
 import { useListen } from './listen.ts';
@@ -49,7 +50,10 @@ export function VoiceoverPanel({ onDone }: { onDone: () => void }) {
     void speaker().then(async (p) => {
       if (!live) return;
       setProvider(p);
-      if (p) setAvailable(await api.voices({ provider: p }).catch(() => null));
+      // the voices that speak the project's language first (plan I10), every voice when none is known to
+      const lang = docLanguage(S.doc.peek());
+      const spoken = p && lang ? await api.voices({ provider: p, language: lang }).catch(() => null) : null;
+      if (p) setAvailable(spoken?.length ? spoken : await api.voices({ provider: p }).catch(() => null));
     });
     return () => { live = false; };
   }, []);

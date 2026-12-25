@@ -153,6 +153,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Captions gain fill, underline, bold and one-word highlights, a colour for words said, key words (by hand or proposed), emojis per word, speaker colours, face avoidance and word entrances by text animation.
 - Caption groups can be retyped keeping their words' timing, cut, joined, shifted and searched and replaced; captions can show a translation under them.
 - "Correct the captions" panel: retype, cut, join, nudge, find and replace, reading speed and a translation, each change one undo.
+- Project language (meta.lang) and typography as you type: French thin spaces and guillemets, curly quotes, dashes and ellipses, one undo away; the language reaches line breaks, caption capitals and voice-over voices.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -247,6 +248,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A see-through shot no longer shows twice while a transition plays from it, and every transition starts exactly on the outgoing shot and ends exactly on the incoming one.
 - The plugin sandbox bundle leaves out the engine modules it does not use, so it stays under the size its data: URL allows.
 - A variable font was registered at weight 400 only, so other weights were faked bold.
+- A text field no longer commits twice when Enter is pressed (Enter, then leaving the field), which made two undo steps.
 
 ## [0.39.1] - 2026-12-07
 

@@ -30,8 +30,11 @@ export function RichTextField({ value, onCommit }: { value: unknown; onCommit: (
   const area = useRef<HTMLTextAreaElement>(null);
   const cur: RichText = draft ?? (isRuns(value) ? value : plainText(value));
   const words = plainText(cur);
+  // Enter then the blur it causes: one commit, not two (each would be its own undo)
+  const handled = useRef<RichText | null>(null);
   const done = () => {
-    if (draft === null) return;
+    if (draft === null || handled.current === draft) return;
+    handled.current = draft;
     // typed marks made into runs, when asked for (a text already in runs is left as typed)
     const out = prefs.peek().quickMarks && typeof draft === 'string' ? quickStyle(draft, { highlight: HIGHLIGHT }) : draft;
     setDraft(null);
@@ -63,7 +66,7 @@ export function RichTextField({ value, onCommit }: { value: unknown; onCommit: (
       </div>
       <div class="field area">
         <textarea ref={area} value={words} spellcheck={false} rows={2}
-          onInput={(e) => { const next = (e.target as HTMLTextAreaElement).value, c = changed(words, next); setDraft(editRuns(cur, c.from, c.to, c.insert)); }}
+          onInput={(e) => { handled.current = null; const next = (e.target as HTMLTextAreaElement).value, c = changed(words, next); setDraft(editRuns(cur, c.from, c.to, c.insert)); }}
           onBlur={done}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); done(); (e.target as HTMLElement).blur(); }

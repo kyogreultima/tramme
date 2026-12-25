@@ -261,7 +261,7 @@ export const captions: NodeType<CaptionProps> = {
       if (!g) return;
 
       // the group laid out in the width: shrunk as a whole for its widest word, balanced lines (plan C5)
-      const layout = groupLayout(g, p, host, t.language, ctx);
+      const layout = groupLayout(g, p, host, t.language ?? host.lang, ctx);
       ctx.font = fontOf(p, host);
       ctx.textBaseline = 'alphabetic';
       const lines = layout.lines;

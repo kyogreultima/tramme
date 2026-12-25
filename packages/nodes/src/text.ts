@@ -217,7 +217,8 @@ export function textLayout(ctx: CanvasRenderingContext2D, p: TextProps, host?: H
   const base = cachedMeasure(`${ctx.font}|${p.tracking}`, (s: string) => runWidth(ctx, s, p));
   // runs in several styles (plan I3): each piece of a line measured in its own type
   const runs = isRuns(p.text) ? p.text : null;
-  return layoutTextBox(p, (s, size) => base(s) * (size / p.size), runs ? (from, to, hyphen, size) => runsWidth(ctx, runs, p, host, size, from, to, hyphen) : undefined);
+  // the project's language: its word breaks (plan I10)
+  return layoutTextBox(host?.lang ? { ...p, lang: host.lang } : p, (s, size) => base(s) * (size / p.size), runs ? (from, to, hyphen, size) => runsWidth(ctx, runs, p, host, size, from, to, hyphen) : undefined);
 }
 
 /** a text's lines where the preview draws them (their text, the start of each and its baseline) and the size they are set at (plan I7) */

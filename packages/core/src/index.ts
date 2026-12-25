@@ -76,3 +76,4 @@ export * from './text-animations.ts';
 export * from './text-path.ts';
 export * from './caption-words.ts';
 export * from './transcript-edit.ts';
+export * from './typography.ts';

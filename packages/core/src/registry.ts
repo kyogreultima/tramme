@@ -152,6 +152,8 @@ export interface Host {
   layerIn?: number;
   /** out point of the layer (composition time, s): where an exit ends */
   layerOut?: number;
+  /** the project's language (meta.lang, plan I10): its capitals, its word breaks */
+  lang?: string;
   /** composition time (s), frame index at the composition rate */
   t: number;
   /**

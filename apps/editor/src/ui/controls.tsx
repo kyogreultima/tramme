@@ -345,12 +345,14 @@ export function NumberField({ value, step = 1, min, max, unit, axis, onDraft, on
 
 export function TextInput({ value, onCommit, placeholder, mono, area, code }: { value: string; onCommit: (v: string) => void; placeholder?: string; mono?: boolean; area?: boolean; code?: boolean }) {
   const [text, setText] = useState<string | null>(null);
-  const done = () => { if (text !== null && text !== value) onCommit(text); setText(null); };
+  // Enter then the blur it causes: one commit, not two (each would be its own undo)
+  const handled = useRef<string | null>(null);
+  const done = () => { if (text !== null && text !== value && handled.current !== text) { handled.current = text; onCommit(text); } setText(null); };
   if (area || code) {
     return (
       <div class={`field area${code ? ' code' : ''}`}>
         <textarea value={text ?? value} placeholder={placeholder} spellcheck={false} rows={code ? Math.min(12, Math.max(3, (text ?? value).split('\n').length + 1)) : 2}
-          onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} onBlur={done}
+          onInput={(e) => { handled.current = null; setText((e.target as HTMLTextAreaElement).value); }} onBlur={done}
           onKeyDown={(e) => {
             if ((e.key === 'Enter' && (e.ctrlKey || e.metaKey)) || (e.key === 'Enter' && !code && !e.shiftKey)) { e.preventDefault(); done(); (e.target as HTMLElement).blur(); }
             if (e.key === 'Escape') { setText(null); (e.target as HTMLElement).blur(); }
@@ -362,7 +364,7 @@ export function TextInput({ value, onCommit, placeholder, mono, area, code }: { 
   return (
     <div class="field">
       <input value={text ?? value} placeholder={placeholder} spellcheck={false} class={mono ? 'mono' : ''}
-        onInput={(e) => setText((e.target as HTMLInputElement).value)} onBlur={done}
+        onInput={(e) => { handled.current = null; setText((e.target as HTMLInputElement).value); }} onBlur={done}
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setText(null); (e.target as HTMLInputElement).blur(); } }} />
     </div>
   );

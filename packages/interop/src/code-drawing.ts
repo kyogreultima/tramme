@@ -23,7 +23,7 @@ export function plainHost(doc: TrammeDoc, reg: Registry, ev: Evaluator, readAsse
   const sims = new Map<string, { frame: number; state: unknown }>();
   const hostAt = (time: number, id: string): Host => ({
     layerId: id,
-    layerIn: comp.layers[id]?.in ?? 0, layerOut: comp.layers[id]?.out ?? comp.duration,
+    layerIn: comp.layers[id]?.in ?? 0, layerOut: comp.layers[id]?.out ?? comp.duration, lang: typeof doc.meta?.lang === 'string' ? doc.meta.lang : undefined,
     t: time,
     frame: Math.round(time * fps),
     fps,

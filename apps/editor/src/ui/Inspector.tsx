@@ -4,7 +4,7 @@
 
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Evaluator, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue } from '@tramme/core';
+import { Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue } from '@tramme/core';
 import { comp, commit, draft, cancelDraft, S, viewDoc, select, toast, uiTime } from '../state.ts';
 import { assetData, previewReady } from '../preview.ts';
 import { readyRenderer } from '../render-message.ts';
@@ -511,6 +511,17 @@ function LinkField({ ctx, def, value, onCommit }: { ctx: Ctx; def: PropDef; valu
   );
 }
 
+/**
+ * What is typed, then set as the project's language writes it (plan I10), as a step of its own: one Ctrl+Z gives
+ * back what was typed as it was typed.
+ */
+const typed = (ctx: Ctx, onCommit: (v: unknown) => void) => (v: unknown) => {
+  onCommit(v);
+  if (!docTypography(ctx.doc)) return;
+  const out = typesetValue(v, docLanguage(ctx.doc));
+  if (JSON.stringify(out) !== JSON.stringify(v)) queueMicrotask(() => onCommit(out));
+};
+
 // ── fields by type ───────────────────────────────────────────
 function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: { def: PropDef; value: unknown; ctx: Ctx; label: string; onDraft: (v: unknown) => void; onCommit: (v: unknown) => void; onPick?: () => void; address?: string }) {
   const unit = def.unit ? UNIT[def.unit] : undefined;
@@ -539,8 +550,8 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: {
         // GLSL: in colour, its compile error at its line, examples for an effect or a shader layer (plan H15.2)
         ? <CodeEditor value={String(value ?? '')} onCommit={onCommit} error={address ? S.layerErrors.value.get(address.split('.')[0]) : null} examples={GLSL_EXAMPLES[address?.includes('.effects.') ? 'effect' : 'shader']} kind={address?.includes('.effects.') ? 'effect' : 'shader'} />
         // the text layer's text, in several styles (plan I3)
-        : def.rich ? <RichTextField value={value} onCommit={onCommit} />
-        : <TextInput area value={String(value ?? '')} onCommit={onCommit} />;
+        : def.rich ? <RichTextField value={value} onCommit={typed(ctx, onCommit)} />
+        : <TextInput area value={String(value ?? '')} onCommit={typed(ctx, onCommit)} />;
     case 'comp': {
       const opts = Object.entries(ctx.doc.compositions).filter(([id]) => id !== ctx.compId).map(([id, c]) => [id, c.name] as [string, string]);
       return <Select value={String(value ?? '')} options={[['', t('inspector.none')], ...opts]} onChange={(v) => onCommit(v || null)} />;
@@ -1119,6 +1130,9 @@ function EffectsSection({ ctx, base, address, effects, stage, title }: { ctx: Ct
 }
 
 // ── composition inspector ────────────────────────────────────
+/** the languages a project can be written in, by their own names */
+const PROJECT_LANGUAGES: [string, string][] = [['', ''], ['fr', 'Français'], ['en', 'English'], ['de', 'Deutsch'], ['es', 'Español'], ['it', 'Italiano'], ['pt', 'Português'], ['nl', 'Nederlands'], ['ar', 'العربية'], ['he', 'עברית'], ['tr', 'Türkçe'], ['ja', '日本語'], ['zh', '中文'], ['ko', '한국어'], ['hi', 'हिन्दी'], ['sw', 'Kiswahili'], ['yo', 'Yorùbá'], ['fon', 'Fɔngbè']];
+
 function CompInspector({ ctx }: { ctx: Ctx }) {
   const c = ctx.doc.compositions[ctx.compId];
   const cp = pointer('compositions', ctx.compId);
@@ -1149,6 +1163,14 @@ function CompInspector({ ctx }: { ctx: Ctx }) {
           <div class="type">{t('common.composition')} · {c.width}×{c.height} · {t('common.nFps', { n: c.fps })} · {fmtSeconds(c.duration)}</div>
         </div>
       </div>
+      <Section id="language" title={t('inspector.languageSection')}>
+        <div class="prop"><span /><span class="plabel static">{t('inspector.projectLanguage')}</span><div class="pvalue">
+          <Select value={docLanguage(ctx.doc) ?? ''} options={PROJECT_LANGUAGES.map(([v, l]) => [v, v ? l : t('inspector.noLanguage')])} onChange={(v) => commit(t('inspector.projectLanguage'), [{ op: ctx.doc.meta.lang === undefined ? 'add' : 'replace', path: '/meta/lang', value: v }])} />
+        </div><span /></div>
+        <div class="prop"><span /><span class="plabel static" title={t('inspector.typographyHint')}>{t('inspector.typography')}</span><div class="pvalue" style={{ display: 'flex' }}>
+          <Toggle on={docTypography(ctx.doc)} onChange={(on) => commit(t('inspector.typography'), [{ op: ctx.doc.meta.typography === undefined ? 'add' : 'replace', path: '/meta/typography', value: on }])} />
+        </div><span /></div>
+      </Section>
       <Section id="comp" title={t('common.composition')}>
         <div class="prop"><span /><span class="plabel static" title={t('inspector.size')}>{t('inspector.size')}</span><div class="pvalue">
           <NumberField axis={t('inspector.w')} value={pending?.width ?? c.width} step={8} min={8} onCommit={(v) => askSize(Math.max(8, Math.round(v / 8) * 8), pending?.height ?? c.height)} />
