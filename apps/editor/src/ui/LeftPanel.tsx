@@ -36,8 +36,9 @@ import { runCommand } from '../ai/conversation.ts';
 import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts';
 import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteLayers, replaceMediaMenu, resetTransform, revealInList, saveAsPreset, toggleLock, ungroupSelection } from './layer-actions.ts';
 import { mediaPropOf } from '../layer-ops.ts';
+import { ShelfPanel } from './Shelf.tsx';
 
-const tab = signal<'layers' | 'assets' | 'tokens'>('layers');
+const tab = signal<'layers' | 'assets' | 'tokens' | 'library'>('layers');
 
 // ── new layers ───────────────────────────────────────────────
 // newLayer and mediaLayer live in model.ts (tested without the interface)
@@ -70,7 +71,7 @@ export function insertLayer(layer: Layer, base?: string, extra: Op[] = [], first
 }
 
 /** a layer of a node added from the menu: its example (newLayer), and the data files a shipped pack's node reads copied into the project first (plan C6) */
-async function addNodeLayer(n: NodeType) {
+export async function addNodeLayer(n: NodeType) {
   const doc = S.doc.peek(), layer = newLayer(doc, S.compId.peek(), n);
   const projectId = S.project.peek()?.id;
   if (!projectId || !Object.values(n.props).some((d) => d.packFile)) { insertLayer(layer); return; }
@@ -874,43 +875,6 @@ function Tokens() {
  * chosen one's layers and ready-made layers as tiles, a search across all of them. A tile adds its layer
  * and shows the picture, where it now is.
  */
-export function LayerLibrary() {
-  const choices = layerChoices();
-  const [section, setSection] = useState(choices[0]?.section ?? '');
-  const [query, setQuery] = useState('');
-  const searching = !!query.trim();
-  const shown = searching
-    ? choices.map((c) => ({ ...c, entries: c.entries.filter((it) => menuMatches(it, query)) })).filter((c) => c.entries.length)
-    : choices.filter((c) => c.section === section);
-  return (
-    <div class="layer-library">
-      <div class="library-head">
-        <div class="field"><Icon name="search" /><input value={query} placeholder={t('common.findInMenu')} aria-label={t('common.findInMenu')} spellcheck={false} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} /></div>
-      </div>
-      {!searching && (
-        <div class="library-sections" role="tablist">
-          {choices.map((c) => <button key={c.section} role="tab" aria-selected={c.section === section} class={`chip${c.section === section ? ' on' : ''}`} onClick={() => setSection(c.section)}>{c.section}</button>)}
-        </div>
-      )}
-      <div class="library-body">
-        {searching && !shown.length && <div class="empty">{t('common.noMatch')}</div>}
-        {shown.map((c) => (
-          <section key={c.section}>
-            {searching && <div class="menu-label">{c.section}</div>}
-            <div class="library-grid">
-              {c.entries.map((it) => (
-                <button key={`${it.label}${it.detail ?? ''}`} class="library-tile" disabled={it.disabled} onClick={() => { it.onClick(); S.mobileTab.value = 'viewport'; }}>
-                  {it.icon && <Icon name={it.icon} />}<span class="library-name">{it.label}</span>{it.detail && <span class="library-detail">{it.detail}</span>}
-                </button>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** fold or unfold every group at once: shown when the composition has groups */
 export function FoldButtons() {
   if (!Object.values(comp.value.layers).some((l) => l.children)) return null;
@@ -934,14 +898,16 @@ export function LeftPanel() {
             { value: 'layers', label: t('common.layers'), icon: 'layers', tour: 'left-tab-layers' },
             { value: 'assets', label: t('panel.assets'), icon: 'folder', tour: 'left-tab-assets' },
             { value: 'tokens', label: t('panel.tokens'), icon: 'palette', tour: 'left-tab-tokens' },
+            { value: 'library', label: t('shelf.title'), icon: 'grid4', tour: 'left-tab-library' },
           ]}
-          onChange={(v) => { tab.value = v as 'layers' | 'assets' | 'tokens'; }} />
+          onChange={(v) => { tab.value = v as 'layers' | 'assets' | 'tokens' | 'library'; }} />
         <span class="grow" />
         {current === 'layers' && <button class="icon-btn sm" title={t('panel.addALayer')} onClick={(e) => addLayerMenu(e)}><Icon name="plus" /></button>}
       </div>
       {current === 'layers' && <div class="panel-body" onClick={(e) => { if (e.target === e.currentTarget) select([]); }}><CompTrail /><LayerTree /></div>}
       {current === 'assets' && <Assets />}
       {current === 'tokens' && <Tokens />}
+      {current === 'library' && <ShelfPanel />}
     </>
   );
 }

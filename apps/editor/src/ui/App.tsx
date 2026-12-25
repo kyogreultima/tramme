@@ -9,7 +9,8 @@ import { Assistant } from './Assistant.tsx';
 import { useSize } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { Inspector } from './Inspector.tsx';
-import { LayerLibrary, LeftPanel } from './LeftPanel.tsx';
+import { LeftPanel } from './LeftPanel.tsx';
+import { ShelfPanel } from './Shelf.tsx';
 import { Overlays, useShortcuts } from './shell.tsx';
 import { Studio } from './Studio.tsx';
 import { Bottom, Transport } from './Timeline.tsx';
@@ -50,7 +51,7 @@ function Atelier() {
           <Assistant style={{ height: aiH, flex: '0 1 auto' }} />
         </aside>
         {/* the phone's tab of what can be added (a computer adds from the layers' menu) */}
-        {S.mobileTab.value === 'effects' && <section class="effects-tab panel"><LayerLibrary /></section>}
+        {S.mobileTab.value === 'effects' && <section class="effects-tab panel"><ShelfPanel /></section>}
       </div>
       <nav class="mobile-tabs">
         {TABS.map(([id, label, icon]) => (

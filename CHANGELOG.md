@@ -50,6 +50,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Tests: turns of the assistant are played again without a model, from recordings, so a tool can change without paying for a trial.
 - Library: one catalogue of everything that can be added or applied, searchable in English and French with synonyms, with favourites and recent uses.
 - Library: thumbnails drawn by the engine for every entry, animated for what moves, kept between sessions.
+- Library tab: every layer, title, transition, effect, look, sound and preset as an animated thumbnail, with search in English and French, favourites, recent picks and keyboard arrows; on a phone it opens as a two-column sheet.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
