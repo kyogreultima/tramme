@@ -1346,6 +1346,10 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "lensDistort": "Bend",
+    "lensCorrect": "Correct",
+    "toPolar": "Wrap round",
+    "toRect": "Unwrap",
     "measureMotion": "Measure the movement",
     "motionHolds": "The shot holds still there: nothing to drag",
     "cmyk": "CMYK",

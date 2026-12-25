@@ -87,6 +87,13 @@ export const blur: EffectType<{ radius: number }> = {
 };
 
 /** a place given in fractions of the layer's box (0, 0 its top left), in pixels of the picture */
+/** a point folded into one wedge of `segments` round the origin, turned by `turn` (rad): a kaleidoscope */
+const KALEIDO = `vec2 kaleido(vec2 p, float segments, float turn) {
+  float seg = 6.28318531 / max(2.0, floor(segments + 0.5)), r = length(p), a = mod(atan(p.y, p.x) - turn, seg);
+  if (a > seg * 0.5) a = seg - a;
+  return r * vec2(cos(a + turn), sin(a + turn));
+}`;
+
 const BOX_POINT = `vec2 boxPoint(vec2 f) { return vec2(mix(uBox.x, uBox.z, f.x), mix(uBox.w, uBox.y, f.y)) * uRes; }`;
 /** a place in the picture as fractions of the layer's box, its height the unit (x scaled by the box's shape) */
 const BOX_PLACE = `vec2 boxPlace(vec2 uv) { vec2 s = (uBox.zw - uBox.xy) * uRes; return vec2((uv.x - uBox.x) / max(uBox.z - uBox.x, 1e-6) * (s.x / max(s.y, 1e-6)), (uBox.w - uv.y) / max(uBox.w - uBox.y, 1e-6)); }`;
@@ -1666,6 +1673,125 @@ vec4 effect(vec2 uv) {
   },
 };
 
+/** Distortions (plan H8.2): lenses, polar coordinates, a kaleidoscope, tiles */
+export const lens: EffectType<{ amount: number; mode: string }> = {
+  type: 'fx.lens', title: 'Lens distortion', category: 'Distort', stage: 'layer',
+  description: 'straight lines bowed out (barrel) or in (pincushion), as a wide or a long lens does; or a lens\'s bow taken out',
+  props: {
+    amount: { type: 'number', default: 0.3, min: -1, max: 1, step: 0.01, label: 'Amount', description: 'above 0 a barrel, below 0 a pincushion' },
+    mode: { type: 'enum', default: 'distort', options: ['distort', 'correct'], label: 'Use', description: 'bend the picture, or take that bend out of a picture that has it' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec2 c = boxPoint(vec2(0.5)), p = uv * uRes, half_ = (uBox.zw - uBox.xy) * uRes * 0.5;
+  // the point in halves of the box's diagonal: the corners at 1
+  float d = max(length(half_), 1e-3); vec2 v = (p - c) / d;
+  float k = u_amount * 0.5, r2 = dot(v, v);
+  // distort: read further out as it goes out (a barrel when k > 0); correct: the inverse of that bend
+  float s = u_mode < 0.5 ? 1.0 + k * r2 : 1.0 - k * r2 + 3.0 * k * k * r2 * r2;
+  return readPx(c + v * s * d);
+}`,
+  },
+};
+
+export const fisheye: EffectType<{ amount: number; circle: boolean }> = {
+  type: 'fx.fisheye', title: 'Fisheye', category: 'Distort', stage: 'layer',
+  description: 'a very wide lens: the middle swelling toward you, the edges bent round; cut in a circle if you wish',
+  props: {
+    amount: { type: 'number', default: 0.6, min: 0, max: 1, step: 0.01, label: 'Amount' },
+    circle: { type: 'bool', default: false, label: 'In a circle', description: 'nothing outside the round of the lens' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec2 c = boxPoint(vec2(0.5)), p = uv * uRes, half_ = (uBox.zw - uBox.xy) * uRes * 0.5;
+  float R = max(min(half_.x, half_.y), 1e-3), r = length(p - c), f = r / R;
+  if (u_circle > 0.5 && f > 1.0) return vec4(0.0);
+  if (r < 1e-3 || u_amount <= 0.0) return readPx(p);
+  // as a lens of a wide field: the distance from the middle read through a tangent, the middle magnified
+  float a = u_amount * 1.3, g = tan(min(f, 1.6) * a) / tan(a);
+  return readPx(c + (p - c) / r * g * R);
+}`,
+  },
+};
+
+export const polar: EffectType<{ mode: string }> = {
+  type: 'fx.polar', title: 'Polar coordinates', category: 'Distort', stage: 'layer',
+  description: 'the layer wrapped round its middle (its top in the middle, its width all the way round), or unwrapped back',
+  props: { mode: { type: 'enum', default: 'toPolar', options: ['toPolar', 'toRect'], label: 'Way', description: 'wrap the picture round, or unwrap a round picture into a band' } },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec2 c = boxPoint(vec2(0.5)), p = uv * uRes, size = (uBox.zw - uBox.xy) * uRes;
+  vec2 top = boxPoint(vec2(0.0));
+  float R = max(min(size.x, size.y) * 0.5, 1e-3);
+  if (u_mode < 0.5) {
+    // the angle across the box's width (clockwise from the top), the distance down its height
+    vec2 v = p - c; float a = atan(v.x, v.y);
+    float fx = fract(0.5 - a / 6.2831853), fy = length(v) / R;
+    if (fy > 1.0) return vec4(0.0);
+    return readPx(vec2(top.x + fx * size.x, top.y - fy * size.y));
+  }
+  vec2 f = vec2((p.x - top.x) / size.x, (top.y - p.y) / size.y);
+  float a = (0.5 - f.x) * 6.2831853;
+  return readPx(c + vec2(sin(a), cos(a)) * f.y * R);
+}`,
+  },
+};
+
+export const kaleidoscope: EffectType<{ center: [number, number]; segments: number; angle: number; zoom: number }> = {
+  type: 'fx.kaleidoscope', title: 'Kaleidoscope', category: 'Distort', stage: 'layer',
+  description: 'a wedge of the layer reflected all the way round a point',
+  props: {
+    center: { type: 'vec2', default: [0.5, 0.5], step: 0.01, label: 'Centre', description: 'in the layer\'s box: 0, 0 its top left, 1, 1 its bottom right' },
+    segments: { type: 'number', default: 8, min: 2, max: 48, step: 1, label: 'Segments' },
+    angle: { type: 'number', default: 0, step: 1, unit: 'deg', label: 'Turn', description: 'animate it to make it spin' },
+    zoom: { type: 'number', default: 1, min: 0.1, max: 10, step: 0.01, label: 'Zoom' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+${KALEIDO}
+vec4 effect(vec2 uv) {
+  vec2 c = boxPoint(u_center), p = uv * uRes;
+  vec2 q = kaleido((p - c) / max(u_zoom, 0.01), u_segments, radians(u_angle));
+  return readPx(c + q);
+}`,
+  },
+};
+
+export const tile: EffectType<{ size: number; mirror: boolean; shift: number }> = {
+  type: 'fx.tile', title: 'Tile', category: 'Distort', stage: 'layer',
+  description: 'the layer repeated in a grid of smaller copies, mirrored or set like bricks if you wish',
+  props: {
+    size: { type: 'number', default: 0.5, min: 0.02, max: 1, step: 0.01, label: 'Tile size', description: 'of the layer\'s box' },
+    mirror: { type: 'bool', default: false, label: 'Mirror', description: 'every other tile flipped, so they meet seamlessly' },
+    shift: { type: 'number', default: 0, min: 0, max: 1, step: 0.01, label: 'Row shift', description: 'every other row shifted by this share of a tile, as bricks' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec2 top = boxPoint(vec2(0.0)), size = (uBox.zw - uBox.xy) * uRes, p = uv * uRes;
+  vec2 f = vec2((p.x - top.x) / size.x, (top.y - p.y) / size.y) / max(u_size, 0.01);
+  float row = floor(f.y);
+  if (mod(row, 2.0) > 0.5) f.x += u_shift;
+  vec2 cell = floor(f), g = fract(f);
+  if (u_mirror > 0.5) { if (mod(cell.x, 2.0) > 0.5) g.x = 1.0 - g.x; if (mod(cell.y, 2.0) > 0.5) g.y = 1.0 - g.y; }
+  return readPx(vec2(top.x + g.x * size.x, top.y - g.y * size.y));
+}`,
+  },
+};
+
 export const shadow: EffectType<{ color: string; blur: number; offset: [number, number] }> = {
   type: 'fx.shadow', title: 'Drop shadow', category: 'Effects', stage: 'layer',
   props: {
@@ -1913,7 +2039,8 @@ export const mirror: EffectType<{ mode: 'left' | 'right' | 'top' | 'bottom' | 'k
     angle: { type: 'number', default: 0, step: 1, unit: 'deg', label: 'Turn', description: 'turns the kaleidoscope (animate it to make it spin)' },
   },
   gl: {
-    code: `vec4 effect(vec2 uv) {
+    code: `${KALEIDO}
+vec4 effect(vec2 uv) {
   vec4 box = uBox.z > uBox.x ? uBox : vec4(0.0, 0.0, 1.0, 1.0);
   vec2 c = (box.xy + box.zw) * 0.5, hs = abs(box.zw - box.xy) * 0.5 * uRes;
   vec2 p = (uv - c) * uRes;
@@ -1923,10 +2050,7 @@ export const mirror: EffectType<{ mode: 'left' | 'right' | 'top' | 'bottom' | 'k
   else if (mode == 2) p.y = abs(p.y);
   else if (mode == 3) p.y = -abs(p.y);
   else {
-    float seg = 6.28318531 / max(2.0, floor(u_segments + 0.5)), turn = radians(u_angle);
-    float r = length(p) * min(hs.x, hs.y) / max(1.0, length(hs)), a = mod(atan(p.y, p.x) - turn, seg);
-    if (a > seg * 0.5) a = seg - a;
-    p = r * vec2(cos(a + turn), sin(a + turn));
+    p = kaleido(p * min(hs.x, hs.y) / max(1.0, length(hs)), u_segments, radians(u_angle));
   }
   return texture(uImage, c + p / uRes);
 }`,
