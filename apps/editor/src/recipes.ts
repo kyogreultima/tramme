@@ -787,23 +787,36 @@ export function kitApply(k: KitType, ctx: ToolContext, a: KitApplyOptions): { op
     else if (ctx.doc.tokens?.[n]) ops.push({ op: 'remove', path: pointer('tokens', n) });
   }
   if (a.background !== false && tokens.plate) ops.push({ op: 'add', path: pointer('compositions', ctx.compId, 'background'), value: '@plate' });
-  const backdropKind = found.kit.with?.background;
-  if (a.backdrop && backdropKind && backdropKind in SURFACES) {
-    const c = ctx.doc.compositions[ctx.compId], id = (() => { let k = 'kit-backdrop', n = 2; while (c.layers[k]) k = `kit-backdrop-${n++}`; return k; })();
+  const backdropKind = found.kit.with?.background, c = ctx.doc.compositions[ctx.compId];
+  // an earlier kit's backdrop takes the new kit's surface, where it stands (plan F15.4); a new one when asked
+  const backdrops = Object.keys(c.layers).filter((id) => /^kit-backdrop(-\d+)?$/.test(id));
+  if (backdropKind && backdropKind in SURFACES && backdrops.length) {
+    for (const id of backdrops) { const old = c.layers[id]; ops.push({ op: 'replace', path: pointer('compositions', ctx.compId, 'layers', id), value: { ...surfaceLayer(backdropKind as SurfaceKind, c, ['@plate', '@accent'], { name: `Backdrop · ${found.kit.title ?? found.kit.name}`, ...(old.in !== undefined || old.out !== undefined ? { span: { in: old.in ?? 0, out: old.out ?? c.duration } } : {}) }) } }); }
+  } else if (a.backdrop && backdropKind && backdropKind in SURFACES) {
+    const id = (() => { let k = 'kit-backdrop', n = 2; while (c.layers[k]) k = `kit-backdrop-${n++}`; return k; })();
     ops.push({ op: 'add', path: pointer('compositions', ctx.compId, 'layers', id), value: surfaceLayer(backdropKind as SurfaceKind, c, ['@plate', '@accent'], { name: `Backdrop · ${found.kit.title ?? found.kit.name}` }) }, { op: 'replace', path: pointer('compositions', ctx.compId, 'order'), value: [id, ...c.order] });
   }
   const done = (fontNote: string) => ({ ops, label: `Style kit ${found.kit.title ?? found.kit.name}`, text: `Kit ${found.kit.name}: tokens ${Object.keys(found.kit.tokens).join(', ')} set${a.background !== false && found.kit.tokens.plate ? ', background @plate' : ''}${fontNote}. Existing layers keep their colours unless they use these tokens.` });
   // the kit's font: fetched once, kept as a project file, so the film holds its voice offline too
-  const f = found.kit.font, has = Object.values(ctx.doc.assets).some((x) => x.type === 'font');
+  const f = found.kit.font;
   if (!f || a.font === false) return done('');
-  if (has) return done('. The project already has a font: it stays; remove it first to take the kit\'s');
+  // the font the texts are written in: the kit's takes its place (plan F15.4), every layer that named it following
+  const was = style(ctx.doc).font, slug = slugOf(f.family), id = `font-${slug}`;
+  if (was && (was === id || (ctx.doc.assets[was] as { family?: string } | undefined)?.family === f.family)) return done(`, its font ${f.family} already the project's`);
   return (async () => {
-    const slug = slugOf(f.family);
     try {
       const r = await fetch(f.url);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const src = await ctx.writeFile(`assets/fonts/${slug}.woff2`, await r.blob());
-      ops.push({ op: 'add', path: pointer('assets', `font-${slug}`), value: { type: 'font', src, family: f.family, name: f.family, ...(f.weight ? { weight: f.weight } : {}) } });
+      ops.push({ op: ctx.doc.assets[id] ? 'replace' : 'add', path: pointer('assets', id), value: { type: 'font', src, family: f.family, name: f.family, ...(f.weight ? { weight: f.weight } : {}) } });
+      if (was) {
+        for (const [cid, comp] of Object.entries(ctx.doc.compositions)) for (const [lid, l] of Object.entries(comp.layers)) for (const [k, v] of Object.entries(l.props ?? {})) {
+          if (v === was) ops.push({ op: 'replace', path: pointer('compositions', cid, 'layers', lid, 'props', k), value: id });
+        }
+        // the former font goes, unless something still names it outside the layers' props (a token, a preset)
+        if (!JSON.stringify({ ...ctx.doc, compositions: {} , assets: {} }).includes(`"${was}"`)) ops.push({ op: 'remove', path: pointer('assets', was) });
+        return done(`, its font ${f.family} in place of ${(ctx.doc.assets[was] as { family?: string }).family ?? was}: every text written in it now is in ${f.family}`);
+      }
       return done(`, its font ${f.family} brought in as a font asset (recipes and dressings now write in it)`);
     } catch (e) {
       // a font the network refuses must not lose the kit: its tokens are applied all the same

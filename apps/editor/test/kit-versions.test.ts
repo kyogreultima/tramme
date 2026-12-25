@@ -70,3 +70,27 @@ describe('the versions of a kit', () => {
     }
   });
 });
+
+// plan F15.4: another kit re-dresses a film already made: its colours, its font in place, its backdrop
+describe('a change of kit', () => {
+  it('re-dresses a film: the tokens, the texts in the new font, the backdrop', async () => {
+    const was = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(new Blob([new Uint8Array([1, 2, 3])]), { status: 200 })) as typeof fetch;
+    try {
+      let doc = await use(project(), 'kit', { kit: 'calm', backdrop: true });
+      doc = await use(doc, 'kinetic-title', { text: 'Hello there', at: 0.5 });
+      const texts = (d: TrammeDoc) => Object.values(d.compositions.main.layers).filter((l) => l.type === 'text');
+      expect(texts(doc).every((l) => l.props!.font === 'font-karla')).toBe(true);
+      doc = await use(doc, 'kit', { kit: 'luxury' });
+      expect(doc.tokens.accent.value).toBe('#C9A961');
+      expect(texts(doc).length).toBeGreaterThan(0);
+      expect(texts(doc).every((l) => l.props!.font === 'font-playfair-display')).toBe(true);
+      expect(doc.assets['font-karla']).toBeUndefined();
+      // the backdrop where it stood, in the new kit's surface; the words in the kit's colours by their tokens
+      const soft = surfaceLayer('softNoise', doc.compositions.main, ['@plate', '@accent']) as { props: { code: string } };
+      expect((doc.compositions.main.layers['kit-backdrop'].props as { code: string }).code).toBe(soft.props.code);
+      expect(doc.compositions.main.order[0]).toBe('kit-backdrop');
+      expect(texts(doc).map((l) => l.props!.color)).toContain('@ink');
+    } finally { globalThis.fetch = was; }
+  });
+});

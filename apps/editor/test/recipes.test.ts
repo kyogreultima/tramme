@@ -118,10 +118,11 @@ describe('recipes', () => {
         expect(k.font.url).not.toMatch(/@latest/);
         expect(k.font.url.includes(':vf@')).toBe(/\d+ \d+/.test(k.font.weight ?? ''));
       }
-      // a second kit does not pile fonts on: the project's font stays
+      // a second kit does not pile fonts on: its font takes the place of the first (plan F15.4)
       const again = await use(doc, 'kit', { kit: 'neon' });
-      expect(again.assets['font-space-grotesk']).toBeUndefined();
-      expect(again.assets['font-karla']).toBeDefined();
+      expect(again.assets['font-space-grotesk']).toMatchObject({ type: 'font', family: 'Space Grotesk' });
+      expect(again.assets['font-karla']).toBeUndefined();
+      expect(Object.values(again.assets).filter((x) => x.type === 'font')).toHaveLength(1);
     } finally { globalThis.fetch = was; }
   });
 
