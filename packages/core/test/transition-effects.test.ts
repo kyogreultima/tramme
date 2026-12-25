@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { sequenceCheck } from '../src/montage-checks.ts';
-import { applyOps, audioClips, gainAt, isTransition, isTransitionType, Registry, rippleDeleteOps, splitLayerOps, isCutTransition, loneTransitionsOf, transitionEdge, transitionOther, TRANSITION_SETTINGS, transitionEffectOf, transitionProgress, transitionTypeProblem, type Composition, type EffectType, type TrammeDoc } from '../src/index.ts';
+import { applyOps, audioClips, gainAt, isTransition, isTransitionType, Registry, rippleDeleteOps, removeLayersOps, splitLayerOps, isCutTransition, loneTransitionsOf, transitionEdge, transitionOther, TRANSITION_SETTINGS, transitionEffectOf, transitionProgress, transitionTypeProblem, type Composition, type EffectType, type TrammeDoc } from '../src/index.ts';
 
 const iris: EffectType = {
   type: 'demo.iris', title: 'Iris', category: 'Transitions', stage: 'layer', transition: true,
@@ -109,4 +109,21 @@ describe('a layer\'s entrance and exit alone (plan G6)', () => {
     expect(l.a.effects!.map((e) => e.id)).toEqual(['tint']);
     expect(l[r.id].effects!.map((e) => e.id)).toEqual(['exit', 'tint']);
   });
+});
+
+it('a transition\'s sound effect goes with it, and alone leaves the transition (plan G7)', () => {
+  const doc = {
+    schema: 'tramme/1', meta: { title: 'sfx' }, tokens: {}, root: 'main', assets: { whoosh: { type: 'audio', src: 'w.wav' } },
+    compositions: { main: { name: 'Main', width: 64, height: 36, fps: 25, duration: 4, background: null, order: ['a', 'b', 'w'], layers: {
+      a: { type: 'shape.rect', in: 0, out: 2.25, props: {} },
+      b: { type: 'shape.rect', in: 1.75, out: 4, props: {}, effects: [{ id: 't', type: 'fx.transition', props: { from: 'a', duration: 0.5, sfx: 'w' } }] },
+      w: { type: 'audio', in: 1.5, out: 2.5, props: { audio: 'whoosh' } },
+    } } },
+  } as unknown as TrammeDoc;
+  const gone = applyOps(doc, removeLayersOps(doc, 'main', ['b'])).doc.compositions.main;
+  expect(Object.keys(gone.layers).sort()).toEqual(['a']);
+  const fromGone = applyOps(doc, removeLayersOps(doc, 'main', ['a'])).doc.compositions.main;
+  expect(Object.keys(fromGone.layers).sort()).toEqual(['b']);
+  const alone = applyOps(doc, removeLayersOps(doc, 'main', ['w'])).doc.compositions.main;
+  expect(alone.layers.b.effects![0].props).toEqual({ from: 'a', duration: 0.5 });
 });

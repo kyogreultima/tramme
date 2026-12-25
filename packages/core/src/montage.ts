@@ -5,7 +5,7 @@
 
 import { applyOps, pointer, type Op } from './ops.ts';
 import { staticValue } from './props.ts';
-import { isTransition, transitionEffectOf } from './transition-effects.ts';
+import { isTransition, transitionEffectOf, transitionSfx } from './transition-effects.ts';
 import { carriedStart, round6, shiftKeysOps, shiftLayerOps, shiftLayerValues, splitLayerOps, subtree, trimInOps } from './timing.ts';
 import type { Composition, Layer, SequenceTrack, TrammeDoc } from './types.ts';
 
@@ -64,6 +64,12 @@ export function removeLayersOps(doc: TrammeDoc, compId: string, ids: Iterable<st
   const c = doc.compositions[compId], gone = new Set<string>();
   for (const id of ids) if (c.layers[id]) for (const x of subtree(c, id)) gone.add(x);
   if (!gone.size) return [];
+  // a transition that goes takes its sound effect with it (plan G7): carried by a layer that goes, or coming from one
+  for (const [id, l] of Object.entries(c.layers)) for (const e of l.effects ?? []) {
+    if (!isTransition(e)) continue;
+    const from = staticValue(e.props?.from), sfx = transitionSfx(e);
+    if (sfx && c.layers[sfx] && (gone.has(id) || (typeof from === 'string' && gone.has(from)))) for (const x of subtree(c, sfx)) gone.add(x);
+  }
   const ops: Op[] = [];
   const lists: [string[], string[]][] = [[['order'], c.order]];
   for (const [id, l] of Object.entries(c.layers)) if (l.children && !gone.has(id)) lists.push([['layers', id, 'children'], l.children]);
@@ -78,6 +84,8 @@ export function removeLayersOps(doc: TrammeDoc, compId: string, ids: Iterable<st
     for (let i = fx.length - 1; i >= 0; i--) {
       const from = isTransition(fx[i]) ? staticValue(fx[i].props?.from) : undefined;
       if (typeof from === 'string' && gone.has(from)) ops.push({ op: 'remove', path: `${lp}/effects/${i}` });
+      // its sound effect taken away alone: the transition stays, without it
+      else if (isTransition(fx[i]) && gone.has(transitionSfx(fx[i]) ?? '')) ops.push({ op: 'remove', path: `${lp}/effects/${i}/props/sfx` });
     }
   }
   for (const id of gone) ops.push({ op: 'remove', path: pointer('compositions', compId, 'layers', id) });

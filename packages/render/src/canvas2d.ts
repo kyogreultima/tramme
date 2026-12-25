@@ -872,7 +872,8 @@ function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLaye
       };
       const follow = e.props.follow === 'layer', layers: Record<string, CanvasImageSource | null> = {};
       for (const [name, d] of Object.entries(type!.props)) {
-        if (d.type !== 'layer' || typeof e.props[name] !== 'string' || e.props[name] === L.id) continue;
+        // its sound effect is a layer it names, not a picture it reads (plan G7)
+        if (d.type !== 'layer' || name === 'sfx' || typeof e.props[name] !== 'string' || e.props[name] === L.id) continue;
         const c = take(layerPicture(off, e.props[name] as string, env, { ...at, follow }));
         layers[name] = c?.canvas ?? null;
       }

@@ -87,4 +87,42 @@ describe.skipIf(!CHROME)('the sounds of the gallery', () => {
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}').pairSounds)).toBe(true);
     } finally { await p.close(); }
   }, 240_000);
+
+  it('lay a transition\'s sound effect at its cut, linked to it, and take it away with it (plan G7)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 4 });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en', pairSounds: true })); });
+      await p.open();
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, c = T.S.compId.peek();
+        const rect = (fill: string, t0: number, t1: number) => ({ type: 'shape.rect', in: t0, out: t1, transform: { position: [640, 360] }, props: { size: [1280, 720], fill } });
+        T.commit('setup', [
+          { op: 'add', path: `/compositions/${c}/layers/one`, value: rect('#2EC4B6', 0, 2) }, { op: 'add', path: `/compositions/${c}/layers/two`, value: rect('#FF4F79', 2, 4) },
+          { op: 'add', path: `/compositions/${c}/order/-`, value: 'one' }, { op: 'add', path: `/compositions/${c}/order/-`, value: 'two' },
+        ]);
+        T.select(['two']);
+      });
+      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')].at(-1)?.click(); });
+      await page.waitForSelector('.shelf-pick', { timeout: 20_000 });
+      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.shelf-tabs [role=tab]')].find((x) => x.textContent?.trim() === 'Transitions')?.click(); });
+      await page.waitForFunction(() => [...document.querySelectorAll('.shelf-name')].some((x) => x.textContent === 'Push'), { timeout: 20_000 });
+      await page.evaluate(() => { const b = [...document.querySelectorAll<HTMLElement>('.shelf-pick')].find((x) => x.querySelector('.shelf-name')?.textContent === 'Push')!; b.scrollIntoView({ block: 'center' }); b.click(); });
+      // the transition, then its sound linked to it
+      await page.waitForFunction(() => { const T = (window as any).__tramme; return !!T.S.doc.peek().compositions[T.S.compId.peek()].layers.two.effects?.[0]?.props?.sfx; }, { timeout: 30_000 });
+      const { sfx, sound } = await page.evaluate(() => { const T = (window as any).__tramme, l = T.S.doc.peek().compositions[T.S.compId.peek()].layers, sfx = l.two.effects[0].props.sfx; return { sfx, sound: l[sfx] }; });
+      expect(sound.type).toBe('audio');
+      // its peak at the cut (2 s): it starts before it
+      expect(sound.in).toBeLessThan(2);
+      expect(sound.in).toBeGreaterThan(1);
+      // the transition taken off from its band: its sound goes too
+      const band = await page.waitForSelector('.timeline [data-layer="two"] .tr-band');
+      const bb = (await band!.boundingBox())!;
+      await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2, { button: 'right' });
+      await page.waitForFunction(() => [...document.querySelectorAll('.menu .menu-item')].some((x) => x.querySelector('.menu-text > span')?.textContent?.trim() === 'Remove the transition'), { timeout: 10_000 });
+      await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.menu .menu-item')].find((x) => x.querySelector('.menu-text > span')?.textContent?.trim() === 'Remove the transition')!.click());
+      await page.waitForFunction((id) => { const T = (window as any).__tramme, l = T.S.doc.peek().compositions[T.S.compId.peek()].layers; return !l[id] && !l.two.effects?.length; }, { timeout: 10_000 }, sfx);
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 240_000);
 });

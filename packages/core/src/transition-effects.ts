@@ -27,7 +27,14 @@ export const TRANSITION_SETTINGS: PropSchema = {
   edge: { type: 'enum', default: 'start', options: ['start', 'end'], label: 'At', animatable: false, group: 'With', description: "start: from the layer's in point (a cut, or its entrance); end: up to its out point (its exit)" },
   other: { type: 'enum', default: 'shot', options: ['shot', 'over', 'colour', 'empty'], label: 'With', animatable: false, group: 'With', description: 'shot: the outgoing shot (from), at a cut; over: the layer chosen as from, this one laid over it; colour: a plain colour; empty: nothing' },
   colour: { type: 'color', default: '#000000', label: 'Colour', animatable: false, group: 'With', description: 'the colour it comes from or goes to (with: colour)' },
+  // its sound (plan G7): how the two shots' sounds cross, how far the sound goes before or after the picture, and the sound effect laid with it
+  soundCurve: { type: 'enum', default: 'equalPower', options: ['equalPower', 'linear', 'sCurve', 'cut'], label: 'Sound fade', animatable: false, group: 'Sound', description: 'how the sounds cross: at equal power (the level kept), straight, in an S, or a plain cut in the middle' },
+  soundShift: { type: 'number', default: 0, min: -2, max: 2, step: 0.04, unit: 's', label: 'Sound offset', animatable: false, group: 'Sound', description: 'before 0: the incoming sound starts before its picture; after 0: the outgoing sound runs on after its picture' },
+  sfx: { type: 'layer', default: null, nullable: true, label: 'Sound effect', animatable: false, group: 'Sound', description: 'the sound laid with the transition, taken away with it' },
 };
+
+/** a transition's sound effect: the sound layer laid with it, which goes when it goes (plan G7) */
+export const transitionSfx = (e: Pick<Effect, 'props'>): string | null => { const v = staticValue(e.props?.sfx); return typeof v === 'string' ? v : null; };
 
 /** where a transition runs on its layer: from its in point, or up to its out point (an exit, plan G6) */
 export const transitionEdge = (e: Pick<Effect, 'props'>): 'in' | 'out' => (staticValue(e.props?.edge) === 'end' ? 'out' : 'in');

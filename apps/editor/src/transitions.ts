@@ -6,7 +6,7 @@
 // effect: the built-in fx.transition with its kind, or any effect that is a
 // transition (a plugin's, plan G1). A file without enough handle says so instead.
 
-import { applyOps, isTransitionType, loneTransitionsOf, pointer, staticValue, transitionEdge, transitionEffectOf, trimInOps, type Composition, type Effect, type Layer, type Op, type PropSchema, type Registry, type TrammeDoc } from '@tramme/core';
+import { applyOps, isTransitionType, loneTransitionsOf, pointer, removeLayersOps, staticValue, transitionEdge, transitionEffectOf, transitionSfx, trimInOps, type Composition, type Effect, type Layer, type Op, type PropSchema, type Registry, type TrammeDoc } from '@tramme/core';
 import { m, tr } from './i18n/index.ts';
 
 export const TRANSITION_KINDS = ['crossfade', 'dip', 'push', 'slide', 'zoom', 'whip', 'luma', 'glitch'] as const;
@@ -279,7 +279,29 @@ export function withoutTransitionOps(doc: TrammeDoc, compId: string, id: string)
   if (at > (l.in ?? 0) + 1e-6) ops.push(...trimInOps(doc, compId, id, at));
   const o = typeof from === 'string' ? c.layers[from] : undefined;
   if (o && (o.out ?? c.duration) > at + 1e-6) ops.push({ op: 'add', path: `${pointer('compositions', compId, 'layers', from as string)}/out`, value: r4(at) });
-  return ops;
+  return withSfxGone(doc, compId, ops, had);
+}
+
+/** the operations, then its sound effect taken away with the transition (plan G7) */
+function withSfxGone(doc: TrammeDoc, compId: string, ops: Op[], had: Effect): Op[] {
+  const sfx = transitionSfx(had);
+  return sfx && doc.compositions[compId].layers[sfx] ? [...ops, ...removeLayersOps(applyOps(doc, ops).doc, compId, [sfx])] : ops;
+}
+
+/** the sound effect just laid for the transition `id` comes in by (its cut's, else its entrance's) linked to it, so it goes with it (plan G7) */
+export function linkSfxOps(doc: TrammeDoc, compId: string, id: string, sfx: string): Op[] {
+  const l = doc.compositions[compId]?.layers[id], had = l && (transitionOf(l) ?? loneTransitionOf(l, 'in'));
+  if (!had || !doc.compositions[compId].layers[sfx]) return [];
+  return [{ op: 'add', path: `${pointer('compositions', compId, 'layers', id)}/effects/${(l.effects ?? []).indexOf(had)}/props/sfx`, value: sfx }];
+}
+
+/** when the sound of the transition `id` comes in by is at its fullest: its cut, else the middle of its entrance (plan G7) */
+export function sfxTime(doc: TrammeDoc, compId: string, id: string): number | null {
+  const l = doc.compositions[compId]?.layers[id];
+  if (!l) return null;
+  if (transitionOf(l)) return cutTime(doc, compId, id);
+  const lone = loneTransitionOf(l, 'in');
+  return lone ? (l.in ?? 0) + (Number(staticValue(lone.props?.duration)) || 0) / 2 : l.in ?? 0;
 }
 
 // ── a layer alone: its entrance and its exit (plan G6) ──────
@@ -323,5 +345,5 @@ export function lonePlan(doc: TrammeDoc, compId: string, id: string, choice: Tra
 /** a layer's entrance or exit taken off */
 export function withoutLoneOps(doc: TrammeDoc, compId: string, id: string, edge: 'in' | 'out'): Op[] {
   const l = doc.compositions[compId]?.layers[id], had = l && loneTransitionOf(l, edge);
-  return had ? [{ op: 'replace', path: `${pointer('compositions', compId, 'layers', id)}/effects`, value: (l.effects ?? []).filter((e) => e !== had) }] : [];
+  return had ? withSfxGone(doc, compId, [{ op: 'replace', path: `${pointer('compositions', compId, 'layers', id)}/effects`, value: (l.effects ?? []).filter((e) => e !== had) }], had) : [];
 }

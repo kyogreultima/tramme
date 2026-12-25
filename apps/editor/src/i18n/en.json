@@ -1345,6 +1345,9 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "equalPower": "Equal power",
+    "sCurve": "S curve",
+    "plainCut": "Plain cut",
     "atStart": "Start",
     "atEnd": "End",
     "withShot": "Shot",

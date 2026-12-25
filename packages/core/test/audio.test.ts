@@ -174,3 +174,34 @@ it('a start before the file holds its first frame, and its sound waits for it (p
   expect(mediaTime({ start: -0.4 }, 1.2, 1)).toBe(0);
   expect(mediaTime({ start: -0.4 }, 1.9, 1)).toBeCloseTo(0.5, 9);
 });
+
+describe('a transition\'s sound (plan G7)', () => {
+  /** two shots of one take cut by a transition of 1 s from 3.5 s */
+  const film = (props: Record<string, unknown> = {}) => ({
+    schema: 'tramme/1', meta: { title: 'cross' }, tokens: {}, root: 'main', assets: { take: { type: 'video', src: 'take.mp4' } },
+    compositions: { main: { name: 'Main', width: 64, height: 36, fps: 25, duration: 8, background: null, order: ['one', 'two'], layers: {
+      one: { type: 'video', in: 0, out: 4.5, props: { video: 'take', start: 0 } },
+      two: { type: 'video', in: 3.5, out: 8, props: { video: 'take', start: 9.5 }, effects: [{ id: 't', type: 'fx.transition', props: { from: 'one', kind: 'crossfade', duration: 1, ...props } }] },
+    } } },
+  } as unknown as TrammeDoc);
+  const at = (doc: TrammeDoc, id: string, t: number) => { const c = audioClips(doc, 'main').find((x) => x.layerId === id)!; return gainAt(c, t); };
+
+  it('crosses at equal power by default, straight, in an S, or as a plain cut in the middle', () => {
+    expect(at(film(), 'two', 4)).toBeCloseTo(Math.SQRT1_2, 6);
+    expect(at(film({ soundCurve: 'linear' }), 'two', 4)).toBeCloseTo(0.5, 6);
+    expect(at(film({ soundCurve: 'linear' }), 'one', 3.75)).toBeCloseTo(0.75, 6);
+    expect(at(film({ soundCurve: 'sCurve' }), 'two', 3.75)).toBeCloseTo(0.15625, 6);
+    expect([at(film({ soundCurve: 'cut' }), 'two', 3.9), at(film({ soundCurve: 'cut' }), 'two', 4.1)]).toEqual([0, 1]);
+    expect([at(film({ soundCurve: 'cut' }), 'one', 3.9), at(film({ soundCurve: 'cut' }), 'one', 4.1)]).toEqual([1, 0]);
+  });
+
+  it('moves before the picture (the incoming sound earlier in its file) or after it (the outgoing one running on)', () => {
+    const early = audioClips(film({ soundShift: -0.5 }), 'main').find((x) => x.layerId === 'two')!;
+    expect(early.at).toBeCloseTo(3, 6);
+    expect(early.offset).toBeCloseTo(9, 6);
+    expect(gainAt(early, 3.5)).toBeCloseTo(Math.SQRT1_2, 6);
+    const late = audioClips(film({ soundShift: 0.5 }), 'main').find((x) => x.layerId === 'one')!;
+    expect(late.at + late.duration).toBeCloseTo(5, 6);
+    expect(gainAt(late, 4.5)).toBeCloseTo(Math.SQRT1_2, 6);
+  });
+});

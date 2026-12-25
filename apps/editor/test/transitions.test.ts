@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyOps, splitLayerOps, validate, type TrammeDoc } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
-import { choiceName, choiceOf, choiceOfWord, choiceWord, cutNear, cutsAmong, cutTime, loneTransitionOf, lonePlan, nearestCut, transitionOf, withoutLoneOps, onEveryCut, outgoingOf, TRANSITION_KINDS, transitionChoices, transitionFamilies, transitionPlan, varied, withoutTransitionOps } from '../src/transitions.ts';
+import { choiceName, choiceOf, choiceOfWord, choiceWord, cutNear, cutsAmong, cutTime, linkSfxOps, sfxTime, loneTransitionOf, lonePlan, nearestCut, transitionOf, withoutLoneOps, onEveryCut, outgoingOf, TRANSITION_KINDS, transitionChoices, transitionFamilies, transitionPlan, varied, withoutTransitionOps } from '../src/transitions.ts';
 import { duplicateOps } from '../src/model.ts';
 
 /** two shots of one take cut at 4 s: the first plays the file from 0, the second from 10 s */
@@ -368,5 +368,27 @@ describe('a layer\'s entrance and exit alone (plan G6)', () => {
   it('is never longer than the layer', () => {
     const short = applyOps(doc(), lonePlan(doc(), 'main', 'title', 'push', 'in', 9, reg)).doc;
     expect(loneTransitionOf(short.compositions.main.layers.title, 'in')!.props?.duration).toBe(2);
+  });
+});
+
+describe('a transition\'s sound effect (plan G7)', () => {
+  const reg = builtinRegistry();
+  const withSound = () => {
+    const d = apply(cut(), transitionPlan(cut(), 'main', 'two', 'push', 1, undefined, reg));
+    d.assets.whoosh = { type: 'audio', src: 'w.wav' } as never;
+    d.compositions.main.layers.w = { type: 'audio', in: 3.6, out: 4.6, props: { audio: 'whoosh' } };
+    d.compositions.main.order.push('w');
+    return applyOps(d, linkSfxOps(d, 'main', 'two', 'w')).doc;
+  };
+  it('is laid at the cut, or the middle of an entrance, and linked to the transition', () => {
+    const d = withSound();
+    expect(transitionOf(d.compositions.main.layers.two)!.props!.sfx).toBe('w');
+    expect(sfxTime(d, 'main', 'two')).toBeCloseTo(4, 6);
+    expect(validate(d, reg)).toEqual([]);
+  });
+  it('goes when the transition is taken off', () => {
+    const d = withSound(), back = applyOps(d, withoutTransitionOps(d, 'main', 'two')).doc.compositions.main;
+    expect(back.layers.w).toBeUndefined();
+    expect(back.order).not.toContain('w');
   });
 });

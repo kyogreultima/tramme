@@ -44,8 +44,8 @@ export interface AudioClip {
   fadeOut: number;
   /** its share of a voice played with its cleaned copy (dB, already in gainDb and the envelope); none when it plays alone */
   share?: number;
-  /** a transition's crossfade (composition times): in, the clip rises over the window; out, it falls and stays silent after */
-  cross?: { in?: [number, number]; out?: [number, number] };
+  /** a transition's crossfade (composition times): in, the clip rises over the window; out, it falls and stays silent after; how it crosses (plan G7) */
+  cross?: { in?: [number, number]; out?: [number, number]; curve?: SoundCurve };
   /** an effect on the sound (none, pitch, robot, telephone, radio, megaphone, echo) and the semitones of the pitch voice */
   voice: string;
   semitones: number;
@@ -337,12 +337,26 @@ function crossfades(comp: Composition, clips: AudioClip[]) {
     for (const e of layer.effects ?? []) {
       if (!isCutTransition(e) || e.enabled === false || staticValue(e.props?.sound) === false) continue;
       const from = staticValue(e.props?.from), duration = num(staticValue(e.props?.duration), 0.5);
-      const start = layer.in ?? 0, window: [number, number] = [start, start + Math.max(0.01, duration)];
-      for (const c of byLayer.get(id) ?? []) c.cross = { ...c.cross, in: window };
-      for (const c of typeof from === 'string' ? byLayer.get(from) ?? [] : []) c.cross = { ...c.cross, out: window };
+      const curveName = staticValue(e.props?.soundCurve), curve = SOUND_CURVES.includes(curveName as SoundCurve) ? curveName as SoundCurve : 'equalPower';
+      // the sound before (J) or after (L) the picture (plan G7): the incoming clip starts that much earlier in its
+      // file, or the outgoing one runs on that much after its picture, as far as its file allows
+      const shift = clamp(num(staticValue(e.props?.soundShift), 0), -2, 2);
+      const start = (layer.in ?? 0) + shift, window: [number, number] = [start, start + Math.max(0.01, duration)];
+      for (const c of byLayer.get(id) ?? []) {
+        if (shift < 0) { const back = Math.min(-shift, c.offset / Math.max(c.rate, 1e-3)); c.at -= back; c.duration += back; c.offset -= back * c.rate; }
+        c.cross = { ...c.cross, in: window, curve };
+      }
+      for (const c of typeof from === 'string' ? byLayer.get(from) ?? [] : []) {
+        if (shift > 0) c.duration += shift;
+        c.cross = { ...c.cross, out: window, curve };
+      }
     }
   }
 }
+
+/** how a transition's sounds cross (plan G7) */
+export type SoundCurve = 'equalPower' | 'linear' | 'sCurve' | 'cut';
+export const SOUND_CURVES: readonly SoundCurve[] = ['equalPower', 'linear', 'sCurve', 'cut'];
 
 /** how a composition's sound is finished (its `sound` settings): the loudness of the master, null as mixed; the share of the room the effects have in common */
 export interface SoundMix { loudness: number | null; room: number }
@@ -384,12 +398,14 @@ export function gainAt(c: AudioClip, t: number): number {
   return Math.pow(10, dB / 20) * Math.max(0, fade) * crossAt(c, t);
 }
 
-/** a crossfade's share of the clip at t: equal power, so the two clips keep the level between them */
+/** a crossfade's share of the clip at t: equal power by default, so the two clips keep the level between them; straight, in an S, or a cut in the middle as the transition says (plan G7) */
 function crossAt(c: AudioClip, t: number): number {
   const x = (w: [number, number]) => Math.min(1, Math.max(0, (t - w[0]) / (w[1] - w[0])));
+  const rise = (u: number) => (c.cross?.curve === 'linear' ? u : c.cross?.curve === 'sCurve' ? u * u * (3 - 2 * u) : c.cross?.curve === 'cut' ? (u >= 0.5 ? 1 : 0) : Math.sin((Math.PI / 2) * u));
+  const fall = (u: number) => (c.cross?.curve === 'linear' ? 1 - u : c.cross?.curve === 'sCurve' ? 1 - u * u * (3 - 2 * u) : c.cross?.curve === 'cut' ? (u < 0.5 ? 1 : 0) : Math.cos((Math.PI / 2) * u));
   let k = 1;
-  if (c.cross?.in) k *= Math.sin((Math.PI / 2) * x(c.cross.in));
-  if (c.cross?.out) { const o = x(c.cross.out); k *= o >= 1 ? 0 : Math.cos((Math.PI / 2) * o); }
+  if (c.cross?.in) k *= rise(x(c.cross.in));
+  if (c.cross?.out) { const o = x(c.cross.out); k *= o >= 1 ? 0 : fall(o); }
   return k;
 }
 

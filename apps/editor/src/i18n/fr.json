@@ -1345,6 +1345,9 @@
     "noProjectNamed": "Rien qui s'appelle « {query} »."
   },
   "inspector": {
+    "equalPower": "Puissance égale",
+    "sCurve": "En S",
+    "plainCut": "Coupe franche",
     "atStart": "Début",
     "atEnd": "Fin",
     "withShot": "Plan",
@@ -2676,6 +2679,12 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Sound effect": "Effet sonore",
+    "Sound fade": "Fondu du son",
+    "Sound offset": "Décalage du son",
+    "before 0: the incoming sound starts before its picture; after 0: the outgoing sound runs on after its picture": "avant 0 : le son entrant commence avant son image ; après 0 : le son sortant continue après son image",
+    "how the sounds cross: at equal power (the level kept), straight, in an S, or a plain cut in the middle": "comment les sons se croisent : à puissance égale (le niveau gardé), en ligne droite, en S, ou une coupe franche au milieu",
+    "the sound laid with the transition, taken away with it": "le son posé avec la transition, retiré avec elle",
     "At": "À",
     "With": "Avec",
     "start: from the layer's in point (a cut, or its entrance); end: up to its out point (its exit)": "début : depuis le point d'entrée du calque (une coupe, ou son entrée) ; fin : jusqu'à son point de sortie (sa sortie)",

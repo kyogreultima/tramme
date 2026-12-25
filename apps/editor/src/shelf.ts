@@ -20,7 +20,7 @@ import { INTRO_NAMES, INTROS } from './intros.ts';
 import { END_SCREEN_NAMES, END_SCREENS } from './end-screens.ts';
 import { SHOW_NAMES, SHOW_PACKAGES } from './show-packages.ts';
 import { CAMERA_MOVE_NAMES, CAMERA_MOVES } from './camera-moves.ts';
-import { lonePlan, TRANSITION_KINDS, TRANSITION_NAMES, transitionChoices, transitionPlan, type TransitionChoice } from './transitions.ts';
+import { lonePlan, sfxTime, TRANSITION_KINDS, TRANSITION_NAMES, transitionChoices, transitionPlan, type TransitionChoice } from './transitions.ts';
 import { motionSoundTimes, TRANSITION_SOUNDS } from './sound-pairs.ts';
 import { KIT_WITH_TOKENS, stringToken } from './recipes.ts';
 import type { SoundEntry } from '@tramme/core';
@@ -296,7 +296,8 @@ export function pairedSound(e: ShelfEntry, ctx: Pick<ShelfContext, 'doc' | 'comp
   if (a.kind === 'motion') return ctx.selection.length ? motionSoundTimes(ctx.doc, ctx.compId, ctx.selection, a.role, a.motion) : null;
   // the cut is where the chosen clip starts: the transition is centred on it
   // a kit's own cut sound, when the film has one (plan F15.1)
-  if (a.kind === 'transition') { const l = ctx.doc.compositions[ctx.compId]?.layers[ctx.selection[0]]; return l ? { sound: stringToken(ctx.doc, KIT_WITH_TOKENS.cut) ?? TRANSITION_SOUNDS[typeof a.transition === 'string' ? a.transition : 'crossfade'], times: [l.in ?? 0] } : null; }
+  // at the transition's fullest: its cut, the middle of an entrance (plan G7)
+  if (a.kind === 'transition') { const at = sfxTime(ctx.doc, ctx.compId, ctx.selection[0]); return at !== null ? { sound: stringToken(ctx.doc, KIT_WITH_TOKENS.cut) ?? TRANSITION_SOUNDS[typeof a.transition === 'string' ? a.transition : 'crossfade'], times: [at] } : null; }
   return null;
 }
 

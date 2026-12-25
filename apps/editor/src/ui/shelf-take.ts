@@ -16,6 +16,7 @@ import { installed } from '../installed.ts';
 import { cancelDraft, commit, draft, S, select, setTime, toast } from '../state.ts';
 import { addNodeLayer, importFiles } from './LeftPanel.tsx';
 import { shortFilesChoice } from './timeline/transition-actions.ts';
+import { linkSfxOps } from '../transitions.ts';
 
 /** the drag data type of a Library entry (its id; the entry itself is in `shelfDragged`) */
 export const SHELF_MIME = 'application/x-tramme-shelf';
@@ -61,12 +62,20 @@ export async function takeShelf(e: ShelfEntry, input: Record<string, unknown> = 
   if (r.select) select(r.select);
   markUsed(e.id);
   // its sound, when the box says so (plan F13.2): placed the way of the / menu, as a change of its own that can be undone alone
-  const pair = prefs.peek().pairSounds ? pairedSound(e, ctx) : null, sfx = pair && listCommands(reg).find((c) => c.name === 'sfx');
+  // a transition's is read once it is laid: at its cut, the middle of an entrance (plan G7)
+  const now = a.kind === 'transition' ? { ...ctx, doc: S.doc.peek() } : ctx;
+  const pair = prefs.peek().pairSounds ? pairedSound(e, now) : null, sfx = pair && listCommands(reg).find((c) => c.name === 'sfx');
   if (pair && sfx) {
     // the box ticked is the person's yes: the sound's change is applied as soon as it is proposed
-    const before = S.proposal.peek()?.id;
+    const before = S.proposal.peek()?.id, compId = S.compId.peek(), had = new Set(Object.keys(S.doc.peek().compositions[compId]?.layers ?? {}));
     void runCommand(sfx, { sound: pair.sound, at: pair.times.join(', '), align: 'peak', vary: false, tune: false }, t('shelf.pairedSaid', { name: tr(e.title) }))
-      .then(() => { const p = S.proposal.peek(); if (p && p.id !== before && p.status === 'pending') decide(true); });
+      .then(() => {
+        const p = S.proposal.peek();
+        if (p && p.id !== before && p.status === 'pending') decide(true);
+        // a transition's sound effect linked to it: it goes when the transition goes (plan G7)
+        const id = now.selection[0], doc = S.doc.peek(), laid = Object.keys(doc.compositions[compId]?.layers ?? {}).find((x) => !had.has(x) && doc.compositions[compId].layers[x].type === 'audio');
+        if (a.kind === 'transition' && id && laid) { const ops = linkSfxOps(doc, compId, id, laid); if (ops.length) commit(t('shelf.pairedSaid', { name: tr(e.title) }), ops); }
+      });
   }
   shelfAsking.value = null;
   if (S.mobileTab.peek() === 'effects') S.mobileTab.value = 'viewport';

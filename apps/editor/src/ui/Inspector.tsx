@@ -557,6 +557,7 @@ const ENUM_LABEL: Record<string, string> = {
   result: m('inspector.viewResult'), matte: m('inspector.viewMatte'), isolated: m('inspector.viewIsolated'),
   // the settings every transition has (plan G5.1)
   linear: m('motion.ease.linear'), easeIn: m('motion.ease.in'), easeOut: m('motion.ease.out'), easeInOut: m('motion.ease.inOut'), horizontal: m('inspector.horizontal'), vertical: m('inspector.vertical'),
+  equalPower: m('inspector.equalPower'), sCurve: m('inspector.sCurve'), cut: m('inspector.plainCut'),
   start: m('inspector.atStart'), end: m('inspector.atEnd'), shot: m('inspector.withShot'), over: m('inspector.withOver'), colour: m('inspector.withColour'), empty: m('inspector.withEmpty'),
 };
 
