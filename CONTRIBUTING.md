@@ -42,6 +42,8 @@ Old projects (`packages/cli/test/fixtures/old-docs/`) are the projects each publ
 
 The work of a frame (`packages/cli/test/frame-work.test.ts`) is counted, never timed: on the four examples and the load cases of `bench/load`, the GLSL passes, canvases made, pixels drawn through a canvas filter, layers painted, video frames decoded and bytes set aside per frame, against `packages/cli/test/fixtures/frame-work.json`. A count that grows by more than 10 % fails. When more work is meant, run the test with `TRAMME_WORK_ACCEPT=1` and commit the file with the change.
 
+The interface is passed through by `packages/cli/test/editor/ui-audit.test.ts` (it starts the editor itself): every screen, panel, menu and dialog at 1600, 1280, 820 and 360 px in English and French (no control past its panel, no word cut without a tooltip), at 1280 and 360 px (a name for every control, touch targets of 32 px, 44 on a phone, the keyboard's tour) and at 1280 px in each theme (text at 4.5:1). What it finds today is in `packages/cli/test/fixtures/ui-findings.json`; a new finding fails the test. When you fix some, run it with `TRAMME_UI_ACCEPT=1` and commit the shorter list.
+
 "nothing to see" is not a fault by itself: it is what a layer that needs a file, or an effect at neutral settings, draws. Look at the sheets yourself whenever a change touches rendering, and keep the one from before to compare.
 
 ## Where things are

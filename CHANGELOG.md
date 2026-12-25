@@ -129,6 +129,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - GIF export: a film at 30 frames a second kept its length (it played 10 % fast before).
 - Undoing a deletion now gives back the project file exactly as it was: a removed item no longer comes back at the end of its list.
 - Closing a renderer (an export, a still) now frees its decoded pictures and videos instead of keeping them in memory.
+- The export panel's choices (quality, a weight not to pass) no longer run past the panel; long words shorten with a tooltip.
 
 ## [0.39.1] - 2026-12-07
 

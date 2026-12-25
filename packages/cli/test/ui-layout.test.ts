@@ -8,36 +8,11 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHROME, launch } from '../src/browser.ts';
+import { overflowIn } from './editor/ui-checks.ts';
 
 const URL_ = process.env.TRAMME_EDITOR_URL;
 const WIDTHS = [1600, 1280, 820, 360];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** in the page: the controls outside the box that clips them, and the shortened words with no tooltip */
-function overflowIn(scope: string): string[] {
-  const bad: string[] = [];
-  const root = document.querySelector(scope) ?? document.body;
-  // the timeline and the wide tables scroll both ways on purpose
-  const SCROLLING = '.tl-tracks, .tl-content, .json-table-wrap';
-  // a row made to scroll sideways (tabs, chips): it scrolls that way only; a panel that scrolls down must not run sideways
-  const sideways = (box: HTMLElement) => { const s = getComputedStyle(box); return (s.overflowX === 'auto' || s.overflowX === 'scroll') && box.scrollHeight <= box.clientHeight + 1; };
-  const shown = (el: Element) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && !el.closest('[inert], [aria-hidden=true]'); };
-  const say = (el: Element) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} "${(el.getAttribute('title') ?? el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 32)}"`;
-  for (const el of root.querySelectorAll<HTMLElement>('button, input, select, textarea, [role=button], .btn')) {
-    if (!shown(el)) continue;
-    const r = el.getBoundingClientRect();
-    let box = el.parentElement;
-    while (box && box !== document.body && getComputedStyle(box).overflowX === 'visible') box = box.parentElement;
-    const b = !box || box === document.body ? { left: 0, right: innerWidth } : box.getBoundingClientRect();
-    if (box && box !== document.body && (box.closest(SCROLLING) || sideways(box))) continue;
-    if (r.right > b.right + 0.5 || r.left < b.left - 0.5) bad.push(`${say(el)} ${Math.round(r.left)}..${Math.round(r.right)} past ${Math.round(b.left)}..${Math.round(b.right)}`);
-  }
-  for (const el of root.querySelectorAll<HTMLElement>('*')) {
-    if (el.children.length || !shown(el)) continue;
-    if (getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1 && !el.closest('[title]')) bad.push(`cut with no tooltip: ${say(el)}`);
-  }
-  return bad;
-}
 
 describe.skipIf(!CHROME || !URL_)('the editor\'s panels at four widths', () => {
   let page: Awaited<ReturnType<typeof launch>>['page'], close: () => Promise<void>, id = '';

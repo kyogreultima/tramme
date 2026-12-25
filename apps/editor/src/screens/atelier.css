@@ -517,14 +517,15 @@
   .mod-param { grid-template-columns: 64px minmax(0, 1fr); }
 }
 /* a choice of words in a narrow inspector: the buttons share the row and their words shorten, the whole
-   word in the tooltip, rather than the last one cut off by the panel (plan C18) */
-.prop .pvalue .seg { display: flex; min-width: 0; max-width: 100%; }
-.prop .pvalue .seg button { flex: 1 1 auto; min-width: 0; padding: 0 8px; }
+   word in the tooltip, rather than the last one cut off by the panel (plan C18); the export panel's choices
+   the same (plan E15) */
+.prop .pvalue .seg, .export-settings .seg { display: flex; min-width: 0; max-width: 100%; }
+.prop .pvalue .seg button, .export-settings .seg button { flex: 1 1 auto; min-width: 0; padding: 0 8px; }
 /* a new composition size: carry the content or not (plan D1) */
 .prop.resize-ask { align-items: start; }
 .prop.resize-ask .faint { font-size: var(--fs-xs); grid-column: 2 / 4; }
 .prop .pvalue.resize-choices { grid-column: 2 / 4; flex-wrap: wrap; height: auto; }
-.prop .pvalue .seg .seg-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.prop .pvalue .seg .seg-label, .export-settings .seg .seg-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .prop .plabel { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); cursor: ew-resize; }
 .prop .plabel.static { cursor: default; }
 .prop.keyed .plabel { color: var(--key); }
