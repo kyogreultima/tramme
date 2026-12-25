@@ -17,7 +17,8 @@ import { stackOps } from '../src/presets.ts';
 import { TEMPLATES } from '../src/templates.ts';
 import { BUILTIN_KITS } from '../src/recipes.ts';
 import { editorRegistry } from '../src/vocabulary.ts';
-import { DRESSINGS, FORMATS, RECIPES } from './one-click-inputs.ts';
+import { cardWords, DRESSINGS, FORMATS, RECIPES } from './one-click-inputs.ts';
+import { CARDS, cardOps } from '../src/title-cards.ts';
 
 const PLUGINS = path.resolve(import.meta.dirname, '../../../plugins');
 const TEXT = { short: 'Tramme', long: 'A short film about making things move with care, good taste and Pneumonoultramicroscopicsilicovolcanoconi' };
@@ -66,6 +67,8 @@ for (const [name, make] of Object.entries(RECIPES)) pieces.push({ name: `recipe 
 for (const [name, make] of Object.entries(DRESSINGS)) pieces.push({ name: `dressing ${name}`, ops: async (doc, _r, text) => TEMPLATES[name].build(doc, doc.root, { at: 1, ...make(text) }).ops });
 pieces.push({ name: 'dressing progress', ops: async (doc) => TEMPLATES.progress.build(doc, doc.root, { at: 0 }).ops });
 for (const style of ['wipe', 'circle', 'bars', 'flash']) pieces.push({ name: `transition ${style}`, ops: async (doc, reg) => ((await reg.tool('transition').tool.run({ at: 2, style }, ctxOf(doc, reg))) as { ops: Op[] }).ops });
+// the title cards (plan F5)
+for (const card of CARDS) pieces.push({ name: `card ${card.id}`, ops: async (doc, reg, text) => cardOps(doc, doc.root, reg, card.id, cardWords(card.kind, text), 1).ops });
 for (const k of BUILTIN_KITS) pieces.push({ name: `kit ${k.name}`, ops: async (doc, reg) => ((await reg.tool('kit').tool.run({ kit: k.name }, ctxOf(doc, reg))) as { ops: Op[] }).ops });
 
 /** what is wrong with a document after one click: invalid, a check failing, an added layer that does not show, text out of the frame or unreadable */

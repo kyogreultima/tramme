@@ -14,6 +14,7 @@ import { fitOnAdd, insertOps, newLayer } from './model.ts';
 import { stackOps, styleOps, treeOps } from './presets.ts';
 import { SURFACES, type SurfaceKind } from './surfaces.ts';
 import { animateOps, MOTION_NAMES, ROLE_NAMES } from './motion-tool.ts';
+import { CARD_FIELDS, CARD_NAMES, CARD_SAMPLES, CARDS } from './title-cards.ts';
 import { TRANSITION_KINDS, transitionPlan, type TransitionKind } from './transitions.ts';
 import type { SoundEntry } from '@tramme/core';
 
@@ -35,7 +36,7 @@ export type ShelfAction =
   /** effects pushed onto every selected layer, the finishing ones onto the composition */
   | { kind: 'stack'; preset: PresetType }
   /** a tool of the vocabulary run with this input; required: what the person must still give (a title's words) */
-  | { kind: 'tool'; tool: string; input: Record<string, unknown>; required: string[] }
+  | { kind: 'tool'; tool: string; input: Record<string, unknown>; required: string[]; sample?: Record<string, unknown> }
   /** a transition laid on the cut before the selected clip */
   | { kind: 'transition'; transition: TransitionKind }
   /** an entrance, an exit or a loop on the selected layers (motion-tool.ts) */
@@ -114,6 +115,8 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   // the style kits, through the kit tool
   if (tools.has('kit')) for (const { kit } of reg.listKits()) out.push({ id: `kit:${kit.name}`, category: 'models', title: kit.title ?? kit.name, detail: kit.description, words: words(kit.title ?? kit.name, kit.description, kit.name, m('shelf.kit')), action: { kind: 'tool', tool: 'kit', input: { kit: kit.name }, required: [] } });
   for (const kind of TRANSITION_KINDS) out.push({ id: `transition:${kind}`, category: 'transitions', title: TRANSITION_NAMES[kind], words: words(TRANSITION_NAMES[kind], kind), action: { kind: 'transition', transition: kind } });
+  // the title cards (plan F5): each asks its words, its thumbnail shows its sample
+  if (tools.has('title-card')) for (const card of CARDS) out.push({ id: `card:${card.id}`, category: 'titles', title: CARD_NAMES[card.id], detail: card.kind, words: words(CARD_NAMES[card.id], card.kind, card.id, card.title), action: { kind: 'tool', tool: 'title-card', input: { card: card.id }, required: CARD_FIELDS[card.kind], sample: CARD_SAMPLES[card.kind] } });
   // the animations: each entrance, each as an exit, each loop
   if (tools.has('animate')) for (const roleOf of ['in', 'out', 'loop'] as const) for (const mo of MOTIONS) {
     if ((roleOf === 'loop') !== isLoop(mo.kind)) continue;
@@ -150,7 +153,7 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
 /** an example input for what a tool needs (a thumbnail's title says "Tramme") */
 export function sampleInput(e: ShelfEntry, sample = 'Tramme'): Record<string, unknown> {
   if (e.action.kind !== 'tool') return {};
-  return { ...Object.fromEntries(e.action.required.map((k) => [k, sample])), ...SAMPLES[e.action.tool], ...e.action.input };
+  return { ...Object.fromEntries(e.action.required.map((k) => [k, sample])), ...SAMPLES[e.action.tool], ...e.action.sample, ...e.action.input };
 }
 
 /** what an entry does on this document, with this input for a tool (the person's words, or a sample) */

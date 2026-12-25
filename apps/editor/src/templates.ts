@@ -32,7 +32,7 @@ const OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const IN: [number, number, number, number] = [0.7, 0, 0.84, 0];
 
 /** the project's look: accent colour token, a font if there is one */
-function look(doc: TrammeDoc) {
+export function look(doc: TrammeDoc) {
   const tokens = Object.entries(doc.tokens ?? {});
   const accent = doc.tokens?.accent?.type === 'color' ? '@accent' : tokens.find(([, t]) => t.type === 'color' && !/fond|bg|background|nuit/i.test(String(t.value)))?.[0];
   const font = Object.entries(doc.assets).find(([, a]) => a.type === 'font')?.[0] ?? null;

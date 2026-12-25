@@ -26,3 +26,16 @@ export const DRESSINGS: Record<string, Make> = {
   'end-card': (x) => ({ text: x }),
 };
 
+
+/** what the title cards (plan F5) take, the text tried in each of their fields */
+export function cardWords(kind: string, x: string): Record<string, string> {
+  const one = x.replace(/\n/g, ' ');
+  if (kind === 'credits') return { text: one, items: `Direction: ${one}\nCamera: Grace Hopper\nSound: ${one}` };
+  if (kind === 'list') return { text: one, items: `${one}\nTwo\nThree` };
+  if (kind === 'compare') return { text: one, before: one, after: 'After' };
+  if (kind === 'price') return { text: one, items: `Starter | Free | ${one}; Studio | 12 / month | Unlimited` };
+  if (kind === 'stat') return { value: '87 %', text: one, kicker: one };
+  if (kind === 'quote') return { text: one, author: one };
+  if (kind === 'chapter') return { kicker: '01', text: one };
+  return { text: one, subtitle: one, kicker: one };
+}
