@@ -1,0 +1,32 @@
+// Texts that break layouts (plan E10): every node, recipe and tool that takes a text is tried with
+// these. Composed emoji, right-to-left scripts, scripts without spaces or with stacked marks,
+// decomposed accents, ligatures, no-break spaces, a 40-letter word, nothing, many line breaks,
+// French quotes, markup and replacement patterns that a careless code would interpret.
+
+export const HARD_TEXTS: Record<string, string> = {
+  emojiFamily: 'Famille 👨‍👩‍👧‍👦 en route',
+  emojiFlags: 'Drapeaux 🇫🇷🇧🇯🇯🇵',
+  emojiSkin: 'Bravo 👍🏾👏🏻',
+  arabic: 'مرحبا بالعالم',
+  hebrew: 'שלום עולם',
+  mixedBidi: 'Prix : 42 € — السعر ٤٢',
+  hindi: 'नमस्ते दुनिया',
+  thai: 'สวัสดีชาวโลกนี่คือข้อความยาว',
+  japanese: '動画を作るのは楽しいです。',
+  korean: '안녕하세요 세계',
+  vietnamese: 'Tiếng Việt có dấu đầy đủ',
+  decomposed: 'Cafe\u0301 cre\u0300me bru\u0302le\u0301e',
+  ligatures: 'ﬁnance ﬂoor office ffl',
+  noBreak: 'Prix\u00A0: 10\u202F000\u00A0€',
+  longWord: 'Anticonstitutionnellementextraordinaire',
+  empty: '',
+  spaces: '   ',
+  lineBreaks: '\n\nPremière\n\n\nDernière\n\n',
+  frenchQuotes: '« Bonjour », dit‑elle — « à demain ! »',
+  html: '<b>gras</b> & <script>alert(1)</script>',
+  dollar: 'Coût $1 et $& puis $\'',
+  printf: '%s %d %% {0} {name}',
+  tabs: 'Colonne\tColonne\tColonne',
+  zeroWidth: 'Zero\u200Bwidth\u200Djoiner',
+  combining: 'Z̷̧a̴l̶g̵o̸ text',
+};

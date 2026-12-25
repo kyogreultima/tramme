@@ -44,6 +44,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Tests: every simulation, the packs' included, is checked to keep nothing from one frame to the next, and every element of the catalogue to draw the same frame after others.
 - Tests: the editor is now played for real in Chrome (adding, moving, turning, scaling, grouping, undoing, cutting, trimming, transitions, keyframes, text, importing, dropping, exporting and reopening, with the mouse, the keyboard and a finger).
 - Tests: reference mixes check the loudness, peak, length, attacks and clicks of the sound the export makes.
+- Tests: 25 difficult texts (emoji, right-to-left and Asian scripts, combining marks, markup, empty) go through every recipe, dressing and layer that shows text.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
