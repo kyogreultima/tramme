@@ -67,7 +67,7 @@ function want(e: ShelfEntry) {
 /** how long the pointer rests on a tile before it is tried on the chosen layers */
 const HOVER_TRY = 700;
 
-const TAB_ICONS: Record<Tab, string> = { favourites: 'star', recent: 'clock', layers: 'layers', titles: 'text', animations: 'play', transitions: 'split', effects: 'effects', colours: 'palette', backgrounds: 'image', sounds: 'audio', models: 'grid', mine: 'folder' };
+const TAB_ICONS: Record<Tab, string> = { favourites: 'star', recent: 'clock', layers: 'layers', titles: 'text', animations: 'play', transitions: 'split', effects: 'effects', colours: 'palette', backgrounds: 'image', sounds: 'audio', media: 'film', models: 'grid', mine: 'folder' };
 
 export function ShelfPanel() {
   const asking = shelfAsking.value;

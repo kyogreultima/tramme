@@ -183,6 +183,23 @@ describe('the stock tool', () => {
     expect(validate(applied, reg)).toEqual([]);
   });
 
+  // plan F17.1: a tile of the Library's Media tab keeps its photo or clip through this tool, with its record
+  it('keeps what a Media tile found, without the tool searching again', async () => {
+    const { stockItems, mediaEntry } = await import('../src/media-shelf.ts');
+    const { rememberHits } = await import('../src/stock.ts');
+    const { hits } = await searchStock('clip', 'city night', 6, signal());
+    rememberHits(hits);
+    const tile = mediaEntry(stockItems(hits)[0]);
+    expect(tile.action).toMatchObject({ kind: 'tool', tool: 'stock', input: { kind: 'clip', use: 'pexels:202' } });
+    expect(tile.preview).toMatch(/\.mp4$/);
+    const w = world();
+    asked.length = 0;
+    const out = await w.run((tile.action as { input: Record<string, unknown> }).input);
+    expect(asked.some((u) => u.includes('api.') && !u.endsWith('.mp4'))).toBe(false);
+    expect(JSON.parse(w.files.get('assets/stock/stock-pexels-202.json') as string)).toMatchObject({ source: 'pexels', kind: 'clip', author: 'Vik', license: 'Pexels' });
+    expect(validate(applyOps(w.ctx.doc, out.ops!).doc, reg)).toEqual([]);
+  });
+
   it('adds nothing the second time', async () => {
     const w = world();
     await w.run({ kind: 'photo', query: 'ramen bowl' });

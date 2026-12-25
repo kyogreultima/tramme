@@ -25,12 +25,12 @@ import { motionSoundTimes, TRANSITION_SOUNDS } from './sound-pairs.ts';
 import { KIT_WITH_TOKENS, stringToken } from './recipes.ts';
 import type { SoundEntry } from '@tramme/core';
 
-export type ShelfCategory = 'layers' | 'titles' | 'animations' | 'transitions' | 'effects' | 'colours' | 'backgrounds' | 'sounds' | 'models' | 'mine';
+export type ShelfCategory = 'layers' | 'titles' | 'animations' | 'transitions' | 'effects' | 'colours' | 'backgrounds' | 'sounds' | 'media' | 'models' | 'mine';
 /** the order the tabs come in, with their names */
 export const SHELF_CATEGORIES: [ShelfCategory, string][] = [
   ['layers', m('shelf.layers')], ['titles', m('shelf.titles')], ['animations', m('shelf.animations')], ['transitions', m('shelf.transitions')],
   ['effects', m('shelf.effects')], ['colours', m('shelf.colours')], ['backgrounds', m('shelf.backgrounds')], ['sounds', m('shelf.sounds')],
-  ['models', m('shelf.models')], ['mine', m('shelf.mine')],
+  ['media', m('shelf.media')], ['models', m('shelf.models')], ['mine', m('shelf.mine')],
 ];
 
 export type Shape = 'wide' | 'tall' | 'square';
@@ -74,6 +74,12 @@ export interface ShelfEntry {
   seconds?: number;
   /** a sound's own words (its tags), in the tile's tooltip */
   tags?: string[];
+  /** a picture of it already made (a photo's, an icon's, an emoji's: plan F17), shown instead of a thumbnail drawn by the engine */
+  thumb?: string;
+  /** a clip's file, played on its tile while the pointer rests on it */
+  preview?: string;
+  /** a photo, clip, icon or emoji of the Media tab */
+  media?: import('./media-shelf.ts').MediaItem;
 }
 
 export interface ShelfContext { doc: TrammeDoc; compId: string; selection: readonly string[]; time: number; reg: Registry; at?: Vec2 }

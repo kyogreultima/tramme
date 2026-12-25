@@ -206,7 +206,10 @@ async function commons(what: string, signal: AbortSignal): Promise<StockHit | nu
 // ── keeping a hit ────────────────────────────────────────────
 /** hits seen in this session, by `source:id` (what the tool's `use` names) */
 const seen = new Map<string, StockHit>();
-const keyOf = (h: StockHit) => `${h.source}:${h.id}`;
+/** a result's key, what `use` names */
+export const keyOf = (h: StockHit) => `${h.source}:${h.id}`;
+/** results found elsewhere (the Library's Media tab, plan F17): kept, so the tool keeps one by its key */
+export function rememberHits(hits: readonly StockHit[]) { for (const h of hits) seen.set(keyOf(h), h); }
 
 async function fetchFile(url: string, signal: AbortSignal): Promise<Response> {
   const r = await (url.startsWith('/api/') ? reach(url, { signal }) : fetch(url, { signal }));
