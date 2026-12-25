@@ -76,3 +76,65 @@ export function mirrorCanvas(ctx: CanvasRenderingContext2D, cx = 0): CanvasRende
     set(target, key, value) { (target as unknown as Record<string | symbol, unknown>)[key] = value; return true; },
   });
 }
+
+// ── a layer laid out for the other side (plan I11) ───────────
+type Json = unknown;
+const SWAP: Record<string, string> = { left: 'right', right: 'left' };
+
+/** a value, static, keyed ($k) or with modifiers ($v), with f applied to each of its values */
+function eachValue(v: Json, f: (x: Json) => Json): Json {
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const o = v as Record<string, Json>;
+    if (Array.isArray(o.$k)) return { ...o, $k: o.$k.map((k) => (k && typeof k === 'object' ? { ...(k as object), v: f((k as { v: Json }).v) } : k)) };
+    if ('$v' in o) return { ...o, $v: f(o.$v) };
+  }
+  return f(v);
+}
+const flipX = (around: number) => (p: Json) => (Array.isArray(p) && typeof p[0] === 'number' ? [(around - p[0]) || 0, ...p.slice(1)] : p);
+const flipPath = (p: Json): Json => {
+  if (!p || typeof p !== 'object' || !Array.isArray((p as { v?: unknown }).v)) return p;
+  const path = p as { v: number[][]; i?: number[][]; o?: number[][]; contours?: Json[] };
+  const neg = (pts?: number[][]) => pts?.map(([x, y]) => [-x, y]);
+  return { ...path, v: neg(path.v), ...(path.i ? { i: neg(path.i) } : {}), ...(path.o ? { o: neg(path.o) } : {}), ...(path.contours ? { contours: path.contours.map(flipPath) } : {}) };
+};
+const flipPaint = (p: Json): Json => {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return p;
+  const g = p as Record<string, Json>;
+  return 'from' in g || 'to' in g || 'center' in g ? { ...g, ...(g.from ? { from: flipX(0)(g.from) } : {}), ...(g.to ? { to: flipX(0)(g.to) } : {}), ...(g.center ? { center: flipX(0)(g.center) } : {}) } : p;
+};
+
+/**
+ * A layer as written in a document (plain JSON), laid out for a language written from the right: its place mirrored
+ * across x = around / 2 (a layer at the top of a composition: around its width; inside a group: around its origin, 0),
+ * its anchor, turn, shapes, gradients and shadows mirrored, its texts' left and right alignments swapped. Its writing
+ * and its pictures keep their face.
+ */
+export function mirroredLayer<L extends Record<string, Json>>(layer: L, around = 0): L {
+  const out: Record<string, Json> = { ...layer };
+  const tr = layer.transform as Record<string, Json> | undefined;
+  if (tr) {
+    out.transform = {
+      ...tr,
+      ...(tr.position !== undefined ? { position: eachValue(tr.position, flipX(around)) } : {}),
+      ...(tr.anchor !== undefined ? { anchor: eachValue(tr.anchor, flipX(0)) } : {}),
+      ...(tr.rotation !== undefined ? { rotation: eachValue(tr.rotation, (r) => (typeof r === 'number' ? -r : r)) } : {}),
+    };
+  }
+  const props = (layer.props ?? (layer.type === 'text' ? {} : undefined)) as Record<string, Json> | undefined;
+  if (props) {
+    const p: Record<string, Json> = { ...props };
+    if (typeof p.align === 'string' && SWAP[p.align]) p.align = SWAP[p.align];
+    // a text layer's own alignment is the left one
+    else if (p.align === undefined && layer.type === 'text') p.align = 'right';
+    if (p.path !== undefined) p.path = eachValue(p.path, flipPath);
+    for (const k of ['fill', 'stroke', 'color']) if (p[k] !== undefined) p[k] = eachValue(p[k], flipPaint);
+    out.props = p;
+  }
+  if (Array.isArray(layer.effects)) {
+    out.effects = (layer.effects as Record<string, Json>[]).map((e) => {
+      const ep = e.props as Record<string, Json> | undefined;
+      return ep?.offset !== undefined ? { ...e, props: { ...ep, offset: eachValue(ep.offset, flipX(0)) } } : e;
+    });
+  }
+  return out as L;
+}

@@ -4,7 +4,7 @@
 // out for the composition's format. The assistant uses them so the result is
 // clean and consistent; the user can edit every layer afterwards.
 
-import { plainText, pointer, readableSize, safeArea, type ComponentParam, type Layer, type Op, type TrammeDoc } from '@tramme/core';
+import { layoutDirection, mirroredLayer, plainText, pointer, readableSize, safeArea, type ComponentParam, type Layer, type Op, type TrammeDoc } from '@tramme/core';
 import { descent, fit } from './fit.ts';
 import { freshId, slug } from './model.ts';
 import { locale, t } from './i18n/index.ts';
@@ -39,14 +39,20 @@ export function look(doc: TrammeDoc) {
   return { accent: accent ? (accent.startsWith('@') ? accent : `@${accent}`) : '#2EC4B6', font };
 }
 
-/** a layer added at the top of the composition, its id kept free */
+/**
+ * A layer added at the top of the composition, its id kept free. In a project written from the right (Arabic,
+ * Hebrew...), each layer is laid out for that side: its place mirrored, its alignments swapped (plan I11).
+ */
 export function adder(doc: TrammeDoc, compId: string) {
   const c = doc.compositions[compId];
+  const rtl = layoutDirection(undefined, typeof doc.meta?.lang === 'string' ? doc.meta.lang : undefined) === 'rtl';
   const taken: Record<string, unknown> = { ...c.layers };
   const ops: Op[] = [];
   const order = [...c.order];
   // layers written as plain JSON (the document's own form), checked when the proposal is validated
-  const add = (base: string, layer: Record<string, unknown>, top = true) => {
+  const add = (base: string, layer0: Record<string, unknown>, top = true) => {
+    // a layer of the composition mirrored across its middle, a layer inside a group across the group's origin
+    const layer = rtl ? mirroredLayer(layer0, top ? c.width : 0) : layer0;
     const id = freshId(taken, base);
     taken[id] = 1;
     ops.push({ op: 'add', path: pointer('compositions', compId, 'layers', id), value: layer });

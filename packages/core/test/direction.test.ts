@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutDirection, mirrorCanvas, physicalAlign, startsRtl, textDirection } from '../src/index.ts';
+import { layoutDirection, mirrorCanvas, mirroredLayer, physicalAlign, startsRtl, textDirection } from '../src/index.ts';
 
 describe('writing from right to left (plan I11)', () => {
   it('tells the way a text runs, by its letters, then by the language', () => {
@@ -37,5 +37,16 @@ describe('writing from right to left (plan I11)', () => {
     const img = { width: 8, height: 4 } as unknown as CanvasImageSource;
     mirrorCanvas(ctx, 0).drawImage(img, 10, 2);
     expect(calls.slice(2)).toEqual([['save'], ['translate', 18, 0], ['scale', -1, 1], ['drawImage', 0, 2, 8, 4], ['restore']]);
+  });
+  it('lays a layer out for the other side', () => {
+    const l = mirroredLayer({
+      type: 'text', transform: { position: { $k: [{ t: 0, v: [100, 50] }, { t: 1, v: [300, 50] }] }, anchor: [-20, 4], rotation: 10 },
+      props: { align: 'left', fill: { type: 'linear', from: [-50, 0], to: [50, 0] }, path: { v: [[1, 2], [3, 4]], closed: false } },
+      effects: [{ id: 's', type: 'fx.shadow', props: { offset: [6, 8] } }],
+    }, 1000);
+    expect(l.transform).toEqual({ position: { $k: [{ t: 0, v: [900, 50] }, { t: 1, v: [700, 50] }] }, anchor: [20, 4], rotation: -10 });
+    expect(l.props).toEqual({ align: 'right', fill: { type: 'linear', from: [50, 0], to: [-50, 0] }, path: { v: [[-1, 2], [-3, 4]], closed: false } });
+    expect(l.effects).toEqual([{ id: 's', type: 'fx.shadow', props: { offset: [-6, 8] } }]);
+    expect(mirroredLayer({ type: 'text', transform: { position: [0, 3] }, props: { align: 'center' } })).toEqual({ type: 'text', transform: { position: [0, 3] }, props: { align: 'center' } });
   });
 });
