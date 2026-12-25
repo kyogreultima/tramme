@@ -9,7 +9,8 @@ import { editorRegistry } from '../src/vocabulary.ts';
 import { inEveryLanguage } from '../src/i18n/index.ts';
 import { markUsed, searchShelf, shapeOf, shelfEntries, shelfMarks, shelfOps, shelfShown, soundEntries, sampleInput, toggleFavourite, type ShelfEntry } from '../src/shelf.ts';
 import { SURFACES } from '../src/surfaces.ts';
-import { TRANSITION_KINDS } from '../src/transitions.ts';
+import { sampleFilm } from '../src/shelf-thumbs.ts';
+import { lonePlan, TRANSITION_KINDS } from '../src/transitions.ts';
 import { SOUND_PRESETS } from '../src/sound-presets.ts';
 
 const reg = editorRegistry();
@@ -31,7 +32,8 @@ describe('the library\'s catalogue', () => {
   it('holds everything that can be added or applied', () => {
     for (const n of reg.listNodes()) if (!(n as { hidden?: boolean }).hidden) expect(ids.has(`node:${n.type}`), n.type).toBe(true);
     for (const { preset } of reg.listPresets()) if (preset.layer ? reg.hasNode(preset.layer.type) : preset.effects?.length) expect(ids.has(`preset:${preset.name}`), preset.name).toBe(true);
-    for (const fx of reg.listEffects()) if (fx.type !== 'fx.transition' && fx.type !== 'fx.reveal') expect(ids.has(`effect:${fx.type}`), fx.type).toBe(true);
+    // a transition (the engine's or a plugin's) is among the transitions
+    for (const fx of reg.listEffects()) if (fx.type !== 'fx.transition' && fx.type !== 'fx.reveal') expect(ids.has(fx.transition ? `transition:${fx.type}` : `effect:${fx.type}`), fx.type).toBe(true);
     for (const k of Object.keys(SURFACES)) expect(ids.has(`surface:${k}`), k).toBe(true);
     for (const { kit } of reg.listKits()) expect(ids.has(`kit:${kit.name}`), kit.name).toBe(true);
     for (const k of TRANSITION_KINDS) expect(ids.has(`transition:${k}`), k).toBe(true);
@@ -95,7 +97,9 @@ describe('the library\'s catalogue', () => {
       try { r = await shelfOps(e, { doc, compId: doc.root, selection: sel, time: 1, reg }, sampleInput(e)); } catch (err) { bad.push(`${e.id}: ${(err as Error).message}`); continue; }
       // what needs the project's own media (a transcript, a logo, two clips) says so in words; a sound needs the page's audio
       const MEDIA = ['captions', 'logo-reveal', 'split-screen', 'sfx', 'camera-move'];
-      if ('needs' in r) { if (!(e.action.kind === 'tool' && MEDIA.includes(e.action.tool) && r.said)) bad.push(`${e.id}: needs ${r.needs}${r.said ? ` (${r.said})` : ''}`); continue; }
+      // the morph goes between two scenes, which this film has not: it says so
+      const scenes = e.id === 'transition:fx.morph';
+      if ('needs' in r) { if (!(((e.action.kind === 'tool' && MEDIA.includes(e.action.tool)) || scenes) && r.said)) bad.push(`${e.id}: needs ${r.needs}${r.said ? ` (${r.said})` : ''}`); continue; }
       if (!r.ops.length) { bad.push(`${e.id}: nothing done`); continue; }
       const after = applyOps(doc, r.ops).doc;
       for (const i of validate(after, reg)) bad.push(`${e.id}: ${i.path} ${i.message}`);
@@ -111,4 +115,16 @@ it('a transition taken for a layer with no cut is its entrance alone (plan G6)',
   if ('needs' in r) throw new Error(r.needs);
   const fx = applyOps(doc, r.ops).doc.compositions[doc.root].layers.words.effects![0];
   expect(fx.props).toMatchObject({ kind: 'push', edge: 'start' });
+});
+
+it('the morph goes on a cut between two scenes, and only there (plan G9)', async () => {
+  const e = shelfEntries(reg).find((x) => x.id === 'transition:fx.morph')!;
+  const { doc, selection } = sampleFilm('scenes');
+  const r = await shelfOps(e, { doc, compId: doc.root, selection, time: 1.5, reg });
+  if ('needs' in r) throw new Error(r.needs);
+  const after = applyOps(doc, r.ops).doc;
+  expect(validate(after, reg)).toEqual([]);
+  expect(after.compositions.main.layers.b.effects![0]).toMatchObject({ type: 'fx.morph', props: { from: 'a' } });
+  // nor alone: as an entrance it is refused
+  expect(lonePlan(doc, doc.root, 'b', { effect: 'fx.morph' }, 'in', 0.5, reg)).toEqual([]);
 });

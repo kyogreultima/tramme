@@ -77,7 +77,8 @@ describe('a transition of a plugin', () => {
   const reg = builtinRegistry().use({ meta: { name: 'demo' }, effects: [iris] }, 'demo.js');
 
   it('is offered beside the built-in kinds', () => {
-    expect(transitionChoices(reg)).toEqual([...TRANSITION_KINDS, { effect: 'demo.iris' }]);
+    // the engine's morph between scenes (plan G9) too
+    expect(transitionChoices(reg)).toEqual([...TRANSITION_KINDS, { effect: 'fx.morph' }, { effect: 'demo.iris' }]);
     expect(choiceName({ effect: 'demo.iris' }, reg)).toBe('Iris');
   });
 

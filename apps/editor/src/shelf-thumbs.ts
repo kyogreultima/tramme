@@ -22,8 +22,8 @@ const CUT = 1.5, AROUND = [1.25, 1.35, 1.45, 1.55, 1.65, 1.75];
 /** blank: a layer that draws nothing until given something (a target, data, code): its tile shows its icon over the frame */
 export interface Thumb { frames: Blob[]; moving: boolean; blank?: boolean }
 
-/** the sample film: dark, 3 s; `subject`: circles and a word, all selected (what an effect or a look acts on); `cut`: two shots cut at 1.5 s, the second selected */
-export function sampleFilm(kind: 'empty' | 'subject' | 'cut' | 'picture', width = THUMB_W, height = THUMB_H): { doc: TrammeDoc; selection: string[] } {
+/** the sample film: dark, 3 s; `subject`: circles and a word, all selected (what an effect or a look acts on); `cut`: two shots cut at 1.5 s, the second selected; `scenes`: the same cut between two scenes, a disc of one name in both (what a morph carries) */
+export function sampleFilm(kind: 'empty' | 'subject' | 'cut' | 'scenes' | 'picture', width = THUMB_W, height = THUMB_H): { doc: TrammeDoc; selection: string[] } {
   const doc: TrammeDoc = {
     schema: 'tramme/1', meta: { title: 'Thumbnail' }, tokens: {}, assets: {}, root: 'main',
     compositions: { main: { name: 'Thumbnail', width, height, fps: 30, duration: 3, background: BACKGROUND, layers: {}, order: [] } },
@@ -41,6 +41,15 @@ export function sampleFilm(kind: 'empty' | 'subject' | 'cut' | 'picture', width 
       c.layers[id] = { type: 'shape.rect', name: id, in: t0, out: t1, transform: { position: [160, 90] }, props: { size: [THUMB_W, THUMB_H], fill } };
       c.layers[`${id}-word`] = { type: 'text', name: `${id}-word`, in: t0, out: t1, transform: { position: [160, 92] }, props: { text: id.toUpperCase(), size: 72, color: '#161b22', align: 'center' } };
       c.order.push(id, `${id}-word`);
+    }
+    return { doc, selection: ['b'] };
+  }
+  if (kind === 'scenes') {
+    for (const [id, bg, fill, x, r, t0, t1] of [['a', '#5B8CFF', '#FFC857', 90, 70, 0, CUT], ['b', '#14213D', '#FF4F79', 220, 120, CUT, 3]] as const) {
+      doc.compositions[`scene-${id}`] = { name: id.toUpperCase(), width, height, fps: 30, duration: 3, background: bg, order: ['disc'], layers: { disc: { type: 'shape.ellipse', name: 'Disc', transform: { position: [x, height / 2] }, props: { size: [r, r], fill } } } };
+      // the second starts a little into its scene: the room a transition takes before the cut
+      c.layers[id] = { type: 'comp', name: id.toUpperCase(), in: t0, out: t1, transform: { position: [width / 2, height / 2] }, props: { comp: `scene-${id}`, start: t0 ? 0.5 : 0 } };
+      c.order.push(id);
     }
     return { doc, selection: ['b'] };
   }
@@ -129,7 +138,8 @@ export async function thumbFilm(e: ShelfEntry, reg: Registry, on: LookSubject | 
     if (on.kind !== 'cut') return null;
   }
   const cut = e.category === 'transitions';
-  const kind = a.kind === 'stack' || a.kind === 'motion' || a.kind === 'style' ? 'subject' : cut ? 'cut' : a.kind === 'tool' && a.tool === 'camera-move' ? 'picture' : 'empty';
+  const morph = a.kind === 'transition' && typeof a.transition !== 'string' && a.transition.effect === 'fx.morph';
+  const kind = a.kind === 'stack' || a.kind === 'motion' || a.kind === 'style' ? 'subject' : morph ? 'scenes' : cut ? 'cut' : a.kind === 'tool' && a.tool === 'camera-move' ? 'picture' : 'empty';
   // a layer alone is drawn large, then framed on what it draws (drawThumb)
   const { doc, selection } = a.kind === 'layer' || a.kind === 'tree' ? sampleFilm(kind, LAYER_W, LAYER_H) : sampleFilm(kind);
   const r = await shelfOps(e, { doc, compId: doc.root, selection, time: cut ? CUT : kind === 'empty' ? 0.3 : 0, reg }, { ...sampleInput(e), ...(a.kind === 'tool' && a.tool === 'captions' ? { transcript: 'words' } : {}) });

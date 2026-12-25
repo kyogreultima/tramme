@@ -67,4 +67,11 @@ describe('the chosen cut, as the transitions are shown on it', () => {
     expect(f.times[5]).toBeCloseTo(2.25, 5);
     expect(f.doc.compositions.main.layers.two.effects?.[0]).toMatchObject({ type: 'fx.transition', props: { from: 'one', kind: 'push' } });
   });
+
+  it('shows the morph on two sample scenes, whatever the chosen cut (plan G9)', async () => {
+    const e = shelfEntries(reg).find((x) => x.id === 'transition:fx.morph')!;
+    const film = await thumbFilm(e, reg);
+    expect(film).not.toBeNull();
+    expect(film!.doc.compositions.main.layers.b.effects?.[0]?.type).toBe('fx.morph');
+  });
 });

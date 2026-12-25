@@ -415,6 +415,7 @@
     "cannotEdit": "This project was saved by a newer version of Tramme: update Tramme to edit it."
   },
   "shelf": {
+    "morphNeedsScenes": "The morph goes between two scenes made as compositions: choose the second one, after the first",
     "defaultTransition": "Default:",
     "defaultTransitionLength": "Length of the default transition, in seconds",
     "dropHere": "Release to put it here",

@@ -26,6 +26,13 @@ export function transitionChoices(reg: Pick<Registry, 'listEffects'>): Transitio
   return [...TRANSITION_KINDS, ...reg.listEffects().filter((e) => e.type !== 'fx.transition' && (e.transition || isTransitionType(e.type))).map((e) => ({ effect: e.type }))];
 }
 
+/** whether a choice can go on this layer's cut: the morph (plan G9) only between two scenes, the others anywhere */
+export function choiceFits(doc: TrammeDoc, compId: string, id: string, choice: TransitionChoice): boolean {
+  if (typeof choice === 'string' || choice.effect !== 'fx.morph') return true;
+  const c = doc.compositions[compId], from = outgoingOf(doc, compId, id);
+  return c?.layers[id]?.type === 'comp' && !!from && c.layers[from]?.type === 'comp';
+}
+
 /** what a transition effect on a layer stands for: its kind for the built-in one, its type for another */
 export function choiceOf(e: Pick<Effect, 'type' | 'props'>): TransitionChoice {
   if (e.type !== 'fx.transition') return { effect: e.type };
@@ -152,7 +159,7 @@ function overlapPlan(doc: TrammeDoc, compId: string, id: string, from: string, c
  */
 export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choice: TransitionChoice, duration: number, fileLength: (asset: string) => number | undefined = () => undefined, reg?: Pick<Registry, 'hasEffect' | 'effect'>, opts: { cutAt?: number; short?: ShortFiles } = {}): TransitionPlan | { error: 'no-cut' | 'no-handle'; missing?: number } {
   const c = doc.compositions[compId], l = c.layers[id], from = outgoingOf(doc, compId, id);
-  if (!l || !from) return { error: 'no-cut' };
+  if (!l || !from || !choiceFits(doc, compId, id, choice)) return { error: 'no-cut' };
   const o = c.layers[from];
   // in whole frames, like every time the timeline writes
   const frame = (x: number) => Math.round(x * c.fps) / c.fps;
@@ -356,7 +363,8 @@ export const loneTransitionOf = (l: Layer, edge: 'in' | 'out') => loneTransition
  */
 export function lonePlan(doc: TrammeDoc, compId: string, id: string, choice: TransitionChoice, edge: 'in' | 'out', duration: number, reg?: Pick<Registry, 'hasEffect' | 'effect'>): Op[] {
   const c = doc.compositions[compId], l = c?.layers[id];
-  if (!l) return [];
+  // the morph goes between two scenes, never alone
+  if (!l || (typeof choice !== 'string' && choice.effect === 'fx.morph')) return [];
   const tin = l.in ?? 0, tout = l.out ?? c.duration, d = Math.min(Math.max(1, Math.round(duration * c.fps)) / c.fps, Math.max(1 / c.fps, tout - tin));
   const had = loneTransitionOf(l, edge), type = typeof choice === 'string' ? 'fx.transition' : choice.effect;
   const under = edge === 'in' ? layerUnder(doc, compId, id, tin, tin + d) : layerUnder(doc, compId, id, tout - d, tout);

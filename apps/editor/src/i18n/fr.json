@@ -415,6 +415,7 @@
     "cannotEdit": "Ce projet a été enregistré par une version plus récente de Tramme : mettez Tramme à jour pour le modifier."
   },
   "shelf": {
+    "morphNeedsScenes": "Le morphing va entre deux scènes faites en compositions : choisissez la seconde, après la première",
     "defaultTransition": "Par défaut :",
     "defaultTransitionLength": "Durée de la transition par défaut, en secondes",
     "dropHere": "Relâchez pour le poser ici",

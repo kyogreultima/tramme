@@ -9,7 +9,7 @@
 
 import { signal } from '@preact/signals';
 import { isLoop, isTransitionType, MOTIONS, presetLayerOf, type Composition, type MotionKind, type MotionRole, type Layer, type NodeType, type Op, type PresetType, type Registry, type ToolContext, type TrammeDoc, type Vec2 } from '@tramme/core';
-import { inEveryLanguage, m, tr } from './i18n/index.ts';
+import { inEveryLanguage, m, t, tr } from './i18n/index.ts';
 import { fitOnAdd, insertOps, newLayer } from './model.ts';
 import { stackOps, styleOps, treeOps } from './presets.ts';
 import { SURFACES, type SurfaceKind } from './surfaces.ts';
@@ -20,7 +20,7 @@ import { INTRO_NAMES, INTROS } from './intros.ts';
 import { END_SCREEN_NAMES, END_SCREENS } from './end-screens.ts';
 import { SHOW_NAMES, SHOW_PACKAGES } from './show-packages.ts';
 import { CAMERA_MOVE_NAMES, CAMERA_MOVES } from './camera-moves.ts';
-import { lonePlan, sfxTime, TRANSITION_KINDS, TRANSITION_NAMES, transitionChoices, transitionPlan, type TransitionChoice } from './transitions.ts';
+import { choiceFits, lonePlan, sfxTime, TRANSITION_KINDS, TRANSITION_NAMES, transitionChoices, transitionPlan, type TransitionChoice } from './transitions.ts';
 import { motionSoundTimes, TRANSITION_SOUNDS } from './sound-pairs.ts';
 import { KIT_WITH_TOKENS, stringToken } from './recipes.ts';
 import type { SoundEntry } from '@tramme/core';
@@ -274,6 +274,8 @@ export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<s
   if (a.kind === 'transition') {
     const id = selection[0];
     if (!id) return { needs: 'selection' };
+    // the morph, only between two scenes (plan G9)
+    if (!choiceFits(doc, compId, id, a.transition)) return { needs: 'nothing', said: t('shelf.morphNeedsScenes') };
     const plan = transitionPlan(doc, compId, id, a.transition, 0.5, undefined, reg);
     // the files short of frames for it: what to do is asked (plan G5.3); a layer with no shot before it comes in by it alone (plan G6)
     if ('error' in plan && plan.error === 'no-cut') { const ops = lonePlan(doc, compId, id, a.transition, 'in', 0.5, reg); return ops.length ? { label: tr(e.title), ops } : { needs: 'cut' }; }

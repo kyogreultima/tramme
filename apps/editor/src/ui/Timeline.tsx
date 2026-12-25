@@ -26,7 +26,7 @@ import { GraphEditor } from './GraphEditor.tsx';
 import { addLayerMenu, FoldButtons, openLayerMenu } from './LeftPanel.tsx';
 import { peaksOf, wavePath, wavesReady } from '../waveforms.ts';
 import { m, t, tr } from '../i18n/index.ts';
-import { choiceName, choiceOf, choiceOfWord, cutFraction, cutNear, loneTransitionOf, lonePlan, outgoingOf, withoutLoneOps, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
+import { choiceFits, choiceName, choiceOf, choiceOfWord, cutFraction, cutNear, loneTransitionOf, lonePlan, outgoingOf, withoutLoneOps, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
 import { laneHeight, TrackHeader } from './timeline/Tracks.tsx';
 import { VolumeBlocks } from './timeline/VolumeBlocks.tsx';
 import { addTrackOps, clipsOn, laneOrder } from './timeline/tracks.ts';
@@ -388,8 +388,10 @@ export function Timeline() {
             const reg = S.registry.peek(), now = transitionOf(l);
             // the transition packs' hundreds wait in the Library, shown on the two shots (plan G2.2)
             const lazy = (choice: TransitionChoice) => typeof choice !== 'string' && choice.effect.startsWith('glt.');
+            // the morph, only between two scenes (plan G9)
+            const fits = (choice: TransitionChoice) => choiceFits(d0, compId, id, choice);
             openMenu(e, [
-              ...transitionChoices(reg).filter((choice) => !lazy(choice) || (now && sameChoice(choiceOf(now), choice))).map((choice) => ({ label: choiceName(choice, reg), icon: now && sameChoice(choiceOf(now), choice) ? 'check' as const : undefined, onClick: () => { const ops = putTransition(compId, id, choice, had); if (ops) commit(t('timeline.transitionName', { name: choiceName(choice, reg) }), ops); } })),
+              ...transitionChoices(reg).filter((choice) => fits(choice) && (!lazy(choice) || (now && sameChoice(choiceOf(now), choice)))).map((choice) => ({ label: choiceName(choice, reg), icon: now && sameChoice(choiceOf(now), choice) ? 'check' as const : undefined, onClick: () => { const ops = putTransition(compId, id, choice, had); if (ops) commit(t('timeline.transitionName', { name: choiceName(choice, reg) }), ops); } })),
               'sep' as const,
               { label: t('timeline.moreTransitions'), icon: 'grid4' as const, onClick: () => { select([id]); showLibrary('transitions'); } },
               // this one as the default, or taken off (plan G4)
@@ -410,7 +412,7 @@ export function Timeline() {
               const d = Number(staticValue(had?.props?.duration)) || prefs.peek().defaultTransitionSeconds;
               const put = (choice: TransitionChoice) => commit(edge === 'in' ? t('timeline.entranceTransition') : t('timeline.exitTransition'), lonePlan(S.doc.peek(), compId, id, choice, edge, d, reg));
               openMenu(e, [
-                ...transitionChoices(reg).filter((choice) => !lazy(choice) || (had && sameChoice(choiceOf(had), choice))).map((choice) => ({ label: choiceName(choice, reg), icon: had && sameChoice(choiceOf(had), choice) ? 'check' as const : undefined, onClick: () => put(choice) })),
+                ...transitionChoices(reg).filter((choice) => (typeof choice === 'string' || choice.effect !== 'fx.morph') && (!lazy(choice) || (had && sameChoice(choiceOf(had), choice)))).map((choice) => ({ label: choiceName(choice, reg), icon: had && sameChoice(choiceOf(had), choice) ? 'check' as const : undefined, onClick: () => put(choice) })),
                 'sep' as const,
                 { label: t('timeline.defaultTransitionItem', { name: choiceName(choiceOfWord(prefs.peek().defaultTransition), reg) }), icon: 'star' as const, onClick: () => { void defaultTransition().then((x) => put(x.choice)); } },
                 ...(had ? [{ label: t('timeline.removeTransition'), icon: 'x' as const, onClick: () => commit(t('timeline.removeTransition'), withoutLoneOps(S.doc.peek(), compId, id, edge)) }] : []),
