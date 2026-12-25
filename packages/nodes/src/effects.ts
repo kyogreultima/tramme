@@ -1223,6 +1223,117 @@ vec4 effect(vec2 uv) {
   },
 };
 
+/** Glitch and retro (plan H7.1) */
+export const rgbSplit: EffectType<{ amount: number; angle: number; edges: number }> = {
+  type: 'fx.rgbSplit', title: 'RGB split', category: 'Stylize', stage: 'layer',
+  description: 'the red and blue of the layer pulled apart, as a misaligned screen or a glitch',
+  props: {
+    amount: { type: 'number', default: 6, min: 0, max: 80, step: 0.5, unit: 'px', label: 'Spread' },
+    angle: { type: 'number', default: 0, min: -180, max: 180, step: 1, unit: 'deg', label: 'Angle' },
+    edges: { type: 'number', default: 0, min: 0, max: 1, step: 0.01, label: 'Towards the edges', description: '0 the same everywhere, 1 nothing in the middle and the most at the edges' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.amount * k) + 1 },
+  gl: {
+    code: `vec4 effect(vec2 uv) {
+  float a = radians(u_angle);
+  float k = mix(1.0, clamp(length((uv - 0.5) * vec2(uAspect, 1.0)) * 1.6, 0.0, 1.0), u_edges);
+  vec2 d = vec2(cos(a), -sin(a)) * u_amount * uScale * k / uRes;
+  vec4 r = texture(uImage, uv + d), g = texture(uImage, uv), b = texture(uImage, uv - d);
+  return vec4(r.r, g.g, b.b, max(g.a, max(r.a, b.a)));
+}`,
+  },
+};
+
+/** a band profile across lines `spacing` apart, read at 4 points down the pixel: no flicker at any size */
+const LINES = `float lineShade(float y, float spacing, float soft) {
+  float s = 0.0;
+  for (int i = 0; i < 4; i++) { float f = fract((y + (float(i) + 0.5) / 4.0 / max(uScale, 1e-3) - 0.5 / max(uScale, 1e-3)) / spacing); s += smoothstep(0.5 - soft, 0.5, abs(f - 0.5)) ; }
+  return s / 4.0;
+}`;
+
+export const scanlines: EffectType<{ spacing: number; strength: number; speed: number }> = {
+  type: 'fx.scanlines', title: 'Scanlines', category: 'Stylize', stage: 'layer',
+  description: 'dark lines across the layer, as on an old screen; they can roll',
+  props: {
+    spacing: { type: 'number', default: 4, min: 1.5, max: 40, step: 0.5, unit: 'px', label: 'Spacing' },
+    strength: { type: 'number', default: 0.4, min: 0, max: 1, step: 0.01, label: 'Strength' },
+    speed: { type: 'number', default: 0, min: -400, max: 400, step: 1, unit: 'px', label: 'Roll', description: 'pixels a second the lines move down; 0, still' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `${LINES}
+vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv);
+  float y = (1.0 - uv.y) * uRes.y / max(uScale, 1e-3) - u_speed * uTime;
+  return c * (1.0 - u_strength * lineShade(y, u_spacing, 0.25));
+}`,
+  },
+};
+
+export const interlace: EffectType<{ lines: number; offset: number; darken: number }> = {
+  type: 'fx.interlace', title: 'Interlace', category: 'Stylize', stage: 'layer',
+  description: 'every other line shifted aside and darker, as an interlaced video caught between two fields',
+  props: {
+    lines: { type: 'number', default: 2, min: 1, max: 20, step: 0.5, unit: 'px', label: 'Line height' },
+    offset: { type: 'number', default: 4, min: 0, max: 60, step: 0.5, unit: 'px', label: 'Shift' },
+    darken: { type: 'number', default: 0.15, min: 0, max: 1, step: 0.01, label: 'Darken' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.offset * k) + 1 },
+  gl: {
+    code: `vec4 effect(vec2 uv) {
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < 4; i++) {
+    float y = (1.0 - uv.y) * uRes.y / max(uScale, 1e-3) + ((float(i) + 0.5) / 4.0 - 0.5) / max(uScale, 1e-3);
+    bool odd = mod(floor(y / u_lines), 2.0) > 0.5;
+    vec4 c = texture(uImage, odd ? uv - vec2(u_offset * uScale / uRes.x, 0.0) : uv);
+    sum += odd ? c * (1.0 - u_darken) : c;
+  }
+  return sum / 4.0;
+}`,
+  },
+};
+
+export const crt: EffectType<{ curvature: number; scanlines: number; mask: number; glow: number; vignette: number }> = {
+  type: 'fx.crt', title: 'CRT screen', category: 'Stylize', stage: 'layer',
+  description: 'the layer on an old tube screen: curved glass, scanlines, the phosphor\'s coloured stripes and glow',
+  props: {
+    curvature: { type: 'number', default: 0.25, min: 0, max: 1, step: 0.01, label: 'Curvature' },
+    scanlines: { type: 'number', default: 0.35, min: 0, max: 1, step: 0.01, label: 'Scanlines' },
+    mask: { type: 'number', default: 0.25, min: 0, max: 1, step: 0.01, label: 'Phosphor stripes' },
+    glow: { type: 'number', default: 0.3, min: 0, max: 1, step: 0.01, label: 'Glow' },
+    vignette: { type: 'number', default: 0.4, min: 0, max: 1, step: 0.01, label: 'Vignette' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `#include <color>
+${LINES}
+vec4 effect(vec2 uv) {
+  // the glass bulges: the picture pulled in toward the middle, the corners rounded off
+  vec2 q = uv - 0.5;
+  q *= 1.0 + u_curvature * 0.35 * dot(q, q);
+  vec2 s = q + 0.5;
+  vec2 edge = min(s, 1.0 - s) * uRes / max(uScale, 1e-3);
+  float inside = clamp(min(edge.x, edge.y) * max(uScale, 1e-3), 0.0, 1.0);
+  if (inside <= 0.0) return vec4(0.0);
+  vec4 c = texture(uImage, s);
+  // the phosphor glows around what is bright
+  vec4 glow = vec4(0.0);
+  for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; glow += texture(uImage, s + vec2(cos(a), sin(a)) * 3.0 * uScale / uRes); }
+  c += glow / 8.0 * u_glow * 0.6;
+  // scanlines three composition pixels apart, and the red, green and blue stripes across
+  // in light, as the eye adds the stripes up: a smaller render shows the same screen
+  float y = (1.0 - s.y) * uRes.y / max(uScale, 1e-3), x = s.x * uRes.x / max(uScale, 1e-3);
+  vec3 lin = srgbToLinear(clamp(c.a > 0.0 ? c.rgb / c.a : vec3(0.0), 0.0, 1.0));
+  lin *= 1.0 - u_scanlines * lineShade(y, 3.0, 0.3);
+  vec3 m = vec3(0.0);
+  for (int i = 0; i < 4; i++) { float ph = fract((x + ((float(i) + 0.5) / 4.0 - 0.5) / max(uScale, 1e-3)) / 3.0) * 3.0; m += vec3(step(ph, 1.0), step(1.0, ph) * step(ph, 2.0), step(2.0, ph)); }
+  lin *= mix(vec3(1.0), m / 4.0 * 2.2, u_mask);
+  lin *= 1.0 - u_vignette * smoothstep(0.3, 0.75, length(q * vec2(uAspect, 1.0)) / max(uAspect, 1.0) * 1.4);
+  return vec4(linearToSrgb(lin) * c.a, c.a) * inside;
+}`,
+  },
+};
+
 export const shadow: EffectType<{ color: string; blur: number; offset: [number, number] }> = {
   type: 'fx.shadow', title: 'Drop shadow', category: 'Effects', stage: 'layer',
   props: {

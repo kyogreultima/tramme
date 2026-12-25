@@ -111,6 +111,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Halftone (dots, lines, CMYK), crosshatch, ASCII and comic effects for a single layer.
 - Painting (Kuwahara), oil paint, watercolour and pencil effects.
 - Mosaic, stained glass and low poly effects.
+- RGB split, scanlines, interlace and CRT screen effects.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
