@@ -8,9 +8,10 @@
 // fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
 // motion blur are not part of a vector frame.
 
-import { applyMat, cameraPlace, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { applyMat, cameraPlace, estimateLineWidth, lineWords, textBackgrounds, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
+import { exportedTextBox, fontOf, isBoxText } from './text-box.ts';
 import { pngFile } from './png.ts';
 import { alphabeticShift, recordDrawing } from './record2d.ts';
 import { isVariableFont, textOutline } from './text-outline.ts';
@@ -94,6 +95,32 @@ export class SvgWriter {
     return `${attr}="url(#${id})"`;
   }
 
+  /** a text set in a column or on a background (plan I1): its backgrounds, then its lines (or words, when justified) where the preview puts them */
+  boxText(L: { id: string; layer: Layer }, p: any, family: string, color: string, baseline: string): string {
+    const l = exportedTextBox(p, family, this.opts.code), size = l.size;
+    const track = (p.tracking ?? 0) * size, font = fontOf({ ...p, size }, family), measure = this.opts.code?.measure;
+    const advance = (s: string) => (measure ? measure(font, s, `${track}px`).width : estimateLineWidth(s, size, p.weight, p.tracking ?? 0) + track);
+    const width = (s: string) => advance(s) - track;
+    const words = (line: LaidLine) => lineWords(l, line, !!p.justify, advance, width);
+    const boxes = p.box ? textBackgrounds(l, p.boxMode ?? 'block', p.padding ?? 0, !!p.justify, words) : [];
+    const r = Math.max(0, p.boxRadius ?? 0), bg = p.box ? this.paint(p.box, 'fill') : '';
+    const rects = boxes.map((b) => `<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}"${r > 0 ? ` rx="${n(Math.min(r, b.w / 2, b.h / 2))}"` : ''} ${bg}/>`).join('');
+    const lines = l.lines.filter((x) => x.text);
+    if (this.opts.text === 'outline') {
+      const file = p.font ? this.opts.readAsset?.(p.font) : null;
+      const dy = l.lines[0]?.y ?? 0;
+      const d = file && !(p.justify && l.lines.some((x) => !x.end)) ? textOutline(file.data, l.lines.map((x) => x.text), { size, align: p.align, tracking: p.tracking ?? 0, lineHeight: p.lineHeight ?? 1.2, baseline }) : null;
+      if (d !== null) return `<g>${rects}<path d="${d}"${dy ? ` transform="translate(0,${n(dy)})"` : ''} ${color}/></g>`;
+      this.warn(`"${L.layer.name ?? L.id}": its letters could not be outlined${p.justify ? ' (justified)' : ''}, the text stays text in the SVG`);
+    }
+    if (p.font) this.fonts.add(p.font);
+    const y0 = baseline !== 'alphabetic' && measure ? alphabeticShift(measure(font, l.lines[0]?.text || ' ') as Partial<TextMetrics>, baseline, size) : 0;
+    const base = !y0 && TEXT_BASELINE[baseline] && !measure ? ` dominant-baseline="${TEXT_BASELINE[baseline]}"` : '';
+    const attrs = `font-family="${esc(`"${family}"`)}, sans-serif" font-size="${n(size)}" font-weight="${Math.round(p.weight)}"${p.italic ? ' font-style="italic"' : ''}${track ? ` letter-spacing="${n(track)}"` : ''}${base} ${color}`;
+    const spans = lines.flatMap((line) => (p.justify && !line.end ? words(line).map((w) => ({ text: w.text, x: w.x, y: line.y })) : [{ text: line.text, x: line.x, y: line.y }]));
+    return `<g>${rects}<text ${attrs} xml:space="preserve">${spans.map((s) => `<tspan x="${n(s.x)}" y="${n(y0 + s.y)}">${esc(s.text)}</tspan>`).join('')}</text></g>`;
+  }
+
   strokeAttrs(p: Record<string, any>) {
     if (!p.stroke || !(p.strokeWidth > 0)) return '';
     // a trimmed stroke draws its window: the length is normalized (pathLength 1) and the dash set to the runs
@@ -138,6 +165,8 @@ export class SvgWriter {
         const lines = text.split('\n');
         const baseline = p.baseline ?? 'alphabetic';
         const color = typeof p.color === 'string' ? colorAttrs(p.color, 'fill') : this.paint(p.color, 'fill');
+        // set in a column or on a background (plan I1): the preview's lines, sizes and boxes
+        if (isBoxText(p)) return this.boxText(L, p, family, color, baseline);
         if (this.opts.text === 'outline') {
           const file = p.font ? this.opts.readAsset?.(p.font) : null;
           const d = file ? textOutline(file.data, lines, { size: p.size, align: p.align, tracking: p.tracking ?? 0, lineHeight: p.lineHeight ?? 1.2, baseline }) : null;

@@ -1,0 +1,51 @@
+// A text in a column cuts at the same places in the preview, the SVG and the Lottie (plan I1).
+
+import { describe, expect, it } from 'vitest';
+import { builtinRegistry, textLayout } from '@tramme/nodes';
+import type { CodeDrawing } from '../src/code-drawing.ts';
+import { toLottie, toSvg } from '../src/index.ts';
+
+const reg = builtinRegistry();
+// a measure every side shares: half an em per letter, the tracking after each letter
+const px = (font: string) => Number(/([\d.]+)px/.exec(font)![1]);
+const widthOf = (font: string, s: string, spacing = '0px') => [...s].length * (px(font) * 0.5 + parseFloat(spacing));
+const code = { measure: (font: string, s: string, spacing?: string) => ({ width: widthOf(font, s, spacing) }) } as unknown as CodeDrawing;
+const ctx = { font: '', letterSpacing: '0px', measureText(this: { font: string; letterSpacing: string }, s: string) { return { width: widthOf(this.font, s, this.letterSpacing) }; } } as unknown as CanvasRenderingContext2D;
+
+const TEXT = 'Les mots de ce titre se coupent toujours aux mêmes endroits, quoi qu’il arrive !';
+const doc = (props: Record<string, unknown>) => ({
+  schema: 'tramme/1', meta: { title: 'box' }, tokens: {}, assets: {}, root: 'main',
+  compositions: { main: { name: 'main', width: 1000, height: 800, fps: 30, duration: 1, order: ['t'], layers: {
+    t: { type: 'text', transform: { position: [100, 100] }, props: { text: TEXT, size: 40, tracking: 0.02, ...props } },
+  } } },
+}) as never;
+const preview = (props: Record<string, unknown>) => {
+  const p = { ...Object.fromEntries(Object.entries(reg.node('text').props).map(([k, d]) => [k, d.default])), text: TEXT, size: 40, tracking: 0.02, ...props } as never;
+  ctx.font = `400 40.00px "sans-serif", sans-serif`; ctx.letterSpacing = `${0.02 * 40}px`;
+  return textLayout(ctx, p);
+};
+
+describe('a column text in the exports', () => {
+  for (const props of [{ width: 360 }, { width: 500, wrap: 'balance' }, { width: 300, fit: 'shrink', maxLines: 2, minSize: 10 }, { width: 400, justify: true, box: '#203040', padding: 12 }]) {
+    it(`cuts where the preview does: ${JSON.stringify(props)}`, () => {
+      const want = preview(props);
+      expect(want.lines.length).toBeGreaterThan(1);
+      const { svg } = toSvg(doc(props), reg, 0, { code });
+      const lines = [...svg.matchAll(/<tspan[^>]*>([^<]*)<\/tspan>/g)].map((m) => m[1]);
+      // justified, the SVG sets each word of a spread line on its own: joined again, they are the lines
+      if (props.justify) expect(lines.join(' ').replace(/\s+/g, ' ')).toBe(want.lines.map((l) => l.text).join(' ').replace(/&/g, '&amp;'));
+      else expect(lines).toEqual(want.lines.map((l) => l.text));
+      expect(svg).toContain(`font-size="${Math.round(want.size * 100) / 100}"`);
+      if (props.box) expect(svg).toMatch(/<rect [^>]*fill="#203040"/);
+      const lottie = toLottie(doc(props), reg, { code }).lottie as any;
+      const t = lottie.layers.find((l: any) => l.ty === 5).t.d.k[0].s;
+      expect(t.t.split('\r')).toEqual(want.lines.map((l) => l.text));
+      expect(t.s).toBeCloseTo(want.size, 5);
+    });
+  }
+
+  it('leaves a text without a width as it was', () => {
+    const { svg } = toSvg(doc({}), reg, 0, { code });
+    expect(svg).toContain(`>${TEXT.replace('’', '’')}</text>`);
+  });
+});

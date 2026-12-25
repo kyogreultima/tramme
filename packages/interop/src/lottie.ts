@@ -14,6 +14,7 @@
 import { drawingAt, Evaluator, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
+import { exportedTextBox, isBoxText } from './text-box.ts';
 import { pngFile } from './png.ts';
 
 type Json = Record<string, any>;
@@ -357,9 +358,17 @@ class Exporter {
     if (!this.fonts.has(fName)) this.fonts.set(fName, { fName, fFamily: family, fStyle: style, ascent: 75 });
     if (propKind(layer.props?.weight ?? 0) !== 'static') this.warn(`animated weight of "${layer.name ?? id}": Lottie keeps a fixed weight`);
     const color = v('color');
-    const size = v('size') as number;
+    let size = v('size') as number, words = String(v('text'));
+    // set in a column (plan I1): the preview's lines and size, as typed lines (Lottie's own box breaks elsewhere)
+    const props = Object.fromEntries(Object.keys(layer.props ?? {}).map((k) => [k, v(k)]));
+    if (isBoxText(props)) {
+      const l = exportedTextBox({ ...(props as any), text: words, size, lineHeight: v('lineHeight'), align: v('align'), weight, tracking: v('tracking') }, family, this.opts.code);
+      size = l.size; words = l.lines.map((x) => x.text).join('\n');
+      const what = [props.box && 'background', props.justify && 'justification', (l.lines[0]?.y ?? 0) !== 0 && 'vertical alignment'].filter(Boolean);
+      if (what.length) this.warn(`"${layer.name ?? id}": Lottie keeps its lines but not its ${what.join(', ')}`);
+    }
     const doc: Json = {
-      s: size, f: fName, t: String(v('text')).replace(/\n/g, '\r'),
+      s: size, f: fName, t: words.replace(/\n/g, '\r'),
       j: { left: 0, right: 1, center: 2 }[v('align') as string] ?? 0,
       tr: r3((v('tracking') as number) * 1000), lh: r3(size * (v('lineHeight') as number)), ls: 0,
       fc: typeof color === 'string' ? rgba01(color).slice(0, 3) : [1, 1, 1],

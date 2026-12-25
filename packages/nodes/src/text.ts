@@ -2,7 +2,7 @@
 // (the tracking added after the last glyph is not counted). Weight is a
 // number so variable fonts animate continuously.
 
-import { cachedMeasure, fitText, layoutTextBox, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
+import { cachedMeasure, fitText, layoutTextBox, lineWords, textBackgrounds, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
 import { canvasPaint, roundRect } from './paint.ts';
 
 export const TYPE: PropSchema = {
@@ -121,34 +121,18 @@ export function textLayout(ctx: CanvasRenderingContext2D, p: TextProps): TextBox
   return layoutTextBox(p, (s, size) => base(s) * (size / p.size));
 }
 
+/** where each word of a laid line is drawn, measured with the type set on ctx */
+const wordsOn = (ctx: CanvasRenderingContext2D, p: TextProps, l: TextBox, line: TextBox['lines'][number]) =>
+  lineWords(l, line, p.justify, (s) => ctx.measureText(s).width, (s) => runWidth(ctx, s, p));
+
 /** the backgrounds behind a text: one box, a box per line or a box per word, the padding around each */
-function drawBoxes(ctx: CanvasRenderingContext2D, p: TextProps, l: TextBox, words: (line: TextBox['lines'][number]) => { x: number; w: number }[]) {
+function drawBoxes(ctx: CanvasRenderingContext2D, p: TextProps, l: TextBox) {
   const fill = canvasPaint(ctx, p.box!);
   if (!fill) return;
-  const keep = ctx.fillStyle, pad = Math.max(0, p.padding), r = Math.max(0, p.boxRadius);
+  const keep = ctx.fillStyle, r = Math.max(0, p.boxRadius);
   ctx.fillStyle = fill;
-  if (p.boxMode === 'block') { roundRect(ctx, l.box.x, l.box.y, l.box.w, l.box.h, r); ctx.fill(); } else {
-    for (const line of l.lines) {
-      const y = line.y + l.top - pad, h = l.size + pad * 2;
-      const parts = p.boxMode === 'word' ? words(line) : [{ x: line.x, w: l.column != null && p.justify && !line.end ? l.column : line.width }];
-      for (const b of parts) if (b.w > 0) { roundRect(ctx, b.x - pad, y, b.w + pad * 2, h, r); ctx.fill(); }
-    }
-  }
+  for (const b of textBackgrounds(l, p.boxMode, p.padding, p.justify, (line) => wordsOn(ctx, p, l, line))) { roundRect(ctx, b.x, b.y, b.w, b.h, r); ctx.fill(); }
   ctx.fillStyle = keep;
-}
-
-/** where each word of a line is drawn: spread to the column when justified */
-function lineWords(ctx: CanvasRenderingContext2D, p: TextProps, l: TextBox, line: TextBox['lines'][number]): { text: string; x: number; w: number }[] {
-  const parts = line.text.split(/(\s+)/u), gaps = parts.filter((x, i) => i % 2 === 1 && x).length;
-  const extra = p.justify && l.column != null && !line.end && gaps > 0 ? (l.column - line.width) / gaps : 0;
-  const out: { text: string; x: number; w: number }[] = [];
-  let prefix = '', gap = 0;
-  parts.forEach((part, i) => {
-    if (i % 2 === 0 && part) out.push({ text: part, x: line.x + (prefix ? ctx.measureText(prefix).width : 0) + extra * gap, w: runWidth(ctx, part, p) });
-    if (i % 2 === 1 && part) gap++;
-    prefix += part;
-  });
-  return out;
 }
 
 export const text: NodeType<TextProps> = {
@@ -175,7 +159,7 @@ export const text: NodeType<TextProps> = {
       // shrunk or filled: the type set again at the size that fits
       if (l.size !== p.size) setType(ctx, { ...p, size: l.size }, host);
       const q = { ...p, size: l.size };
-      if (p.box) drawBoxes(ctx, q, l, (line) => lineWords(ctx, q, l, line));
+      if (p.box) drawBoxes(ctx, q, l);
       ctx.textBaseline = p.baseline;
       ctx.textAlign = 'left';
       const spread = p.justify && l.column != null;
@@ -186,7 +170,7 @@ export const text: NodeType<TextProps> = {
         if (left <= 0) return;
         if (spread && !line.end) {
           let n = left;
-          for (const w of lineWords(ctx, q, l, line)) { if (n <= 0) break; const g = graphemes(w.text); ctx.fillText(g.slice(0, n).join(''), w.x, line.y); n -= g.length + 1; }
+          for (const w of wordsOn(ctx, q, l, line)) { if (n <= 0) break; const g = graphemes(w.text); ctx.fillText(g.slice(0, n).join(''), w.x, line.y); n -= g.length + 1; }
         } else ctx.fillText(left >= all[i].length ? line.text : all[i].slice(0, left).join(''), line.x, line.y);
         left -= all[i].length;
       });

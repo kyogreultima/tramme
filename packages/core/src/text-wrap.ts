@@ -336,3 +336,33 @@ export function layoutTextBox(p: TextBoxProps, measureAt: (s: string, size: numb
   }));
   return { size, lines, box: { x: left - pad, y: top - pad, w: width + pad * 2, h: room + pad * 2 }, top, column: width, cut: r.cut };
 }
+
+/**
+ * Where each word of a laid line goes: `advance(s)` is how far a run of text moves the pen (its
+ * tracking after the last letter counted), `width(s)` its width as the lines measure it. A justified
+ * line, but a paragraph's last, spreads its words to the column.
+ */
+export function lineWords(l: TextBox, line: LaidLine, justify: boolean, advance: (s: string) => number, width: (s: string) => number): { text: string; x: number; w: number }[] {
+  const parts = line.text.split(/(\s+)/u), gaps = parts.filter((x, i) => i % 2 === 1 && x).length;
+  const extra = justify && l.column != null && !line.end && gaps > 0 ? (l.column - line.width) / gaps : 0;
+  const out: { text: string; x: number; w: number }[] = [];
+  let prefix = '', gap = 0;
+  parts.forEach((part, i) => {
+    if (i % 2 === 0 && part) out.push({ text: part, x: line.x + (prefix ? advance(prefix) : 0) + extra * gap, w: width(part) });
+    if (i % 2 === 1 && part) gap++;
+    prefix += part;
+  });
+  return out;
+}
+
+/** the background boxes of a laid text: the whole box, one per line or one per word, each with the padding around it */
+export function textBackgrounds(l: TextBox, mode: 'block' | 'line' | 'word', padding: number, justify: boolean, words: (line: LaidLine) => { x: number; w: number }[]): { x: number; y: number; w: number; h: number }[] {
+  if (mode === 'block') return [l.box];
+  const pad = Math.max(0, padding), out: { x: number; y: number; w: number; h: number }[] = [];
+  for (const line of l.lines) {
+    const y = line.y + l.top - pad, h = l.size + pad * 2;
+    const parts = mode === 'word' ? words(line) : [{ x: line.x, w: l.column != null && justify && !line.end ? l.column : line.width }];
+    for (const b of parts) if (b.w > 0) out.push({ x: b.x - pad, y, w: b.w + pad * 2, h });
+  }
+  return out;
+}
