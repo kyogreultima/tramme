@@ -117,6 +117,7 @@ const layer = z.strictObject({
   transform: transform.optional(),
   props: z.record(z.string(), prop).optional(),
   effects: z.array(effect).optional(),
+  effectsMix: z.number().min(0).max(1).optional(),
   masks: z.array(mask).optional(),
   children: z.array(id).optional(),
   params: z.record(z.string(), prop).optional(),

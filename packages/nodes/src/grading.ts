@@ -108,6 +108,8 @@ const n = (label: string, group: string, extra: Partial<PropSchema[string]> = {}
  */
 export const grade: EffectType = {
   type: 'fx.grade', title: 'Colour grading', category: 'Colour', stage: 'layer',
+  // what the menu sets, so that it shows at once (plan H1)
+  added: { contrast: 0.25, vibrance: 0.3, temperature: 0.15 },
   description: 'develops a clip as a colourist does: its camera log read, white balance, exposure, highlights and shadows, clarity, haze, vibrance, then colour wheels over the shadows, mid tones and highlights',
   props: {
     source: { type: 'enum', default: 'rec709', options: [...SOURCES], label: 'Footage', group: 'Input', animatable: false, description: "how the clip was recorded: a camera's log is read into scene light and its highlights roll off on screen" },
@@ -214,6 +216,8 @@ const BANDS: [string, string, number][] = [
 /** eight colours, each its hue moved, its saturation and its brightness, as a photo developer's HSL panel */
 export const hsl: EffectType = {
   type: 'fx.hsl', title: 'HSL', category: 'Colour', stage: 'layer',
+  // what the menu sets, so that it shows at once (plan H1)
+  added: { redSaturation: 0.25, orangeSaturation: 0.3, aquaHue: 0.15, blueSaturation: 0.25, greenSaturation: -0.35 },
   description: "each of eight colours (reds, oranges, yellows, greens, aquas, blues, purples, magentas) moved alone: its hue, its saturation, its brightness; the greys stay",
   props: Object.fromEntries(BANDS.flatMap(([id, title]) => [
     [`${id}Hue`, n('Hue', title, { description: 'turns this colour toward its neighbours' })],
@@ -253,6 +257,8 @@ vec4 effect(vec2 uv) {
 /** curves over the hues and the levels: a hue turned, saturated or brightened alone, the saturation by brightness or by saturation */
 export const hueCurves: EffectType = {
   type: 'fx.huecurves', title: 'Hue curves', category: 'Colour', stage: 'layer',
+  // what the menu sets, so that it shows at once (plan H1)
+  added: { hueSaturation: { v: [[0, 0.5], [0.06, 0.78], [0.18, 0.5], [1, 0.5]], closed: false } },
   description: 'curves that move one colour range: hue against hue, hue against saturation, hue against brightness, brightness against saturation, saturation against saturation (0.5 leaves it as it is)',
   props: {
     hueHue: { type: 'path', format: 'hue-curve', default: FLAT, label: 'Hue vs hue', description: 'up turns a hue one way, down the other' },
@@ -287,6 +293,8 @@ vec4 effect(vec2 uv) {
  */
 export const secondary: EffectType = {
   type: 'fx.secondary', title: 'Colour isolation', category: 'Colour', stage: 'layer',
+  // what the menu sets, so that it shows at once (plan H1)
+  added: { saturation: 0.45, hue: 12, exposure: 0.2 },
   description: 'isolates a colour (a sky, a skin, a shirt: pick it with the dropper) by its hue, saturation and brightness, and corrects it alone: hue, saturation, exposure, warmth; or everything but it',
   props: {
     color: { type: 'color', default: '#D9906A', label: 'Colour', group: 'Selection', description: 'the colour to isolate: pick it on the picture' },

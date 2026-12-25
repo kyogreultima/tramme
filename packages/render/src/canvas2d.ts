@@ -433,8 +433,8 @@ function drawFlat(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv
   if (masks.length) applyMasks(off, masks, off.getTransform(), env);
   // effect sizes are in composition pixels: here a unit of the layer's space is r pixels, not the frame's
   const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
-  runEffects(off, fx, L, env, (k * r) / plan.scaleAt, { place: new DOMMatrix([r, 0, 0, r, -box.x * r, -box.y * r]), flat: { ...plan, canvas: [ctx.canvas.width, ctx.canvas.height] } });
-  const filter = filterOf(fx, env, k);
+  const baked = runEffects(off, fx, L, env, (k * r) / plan.scaleAt, { place: new DOMMatrix([r, 0, 0, r, -box.x * r, -box.y * r]), flat: { ...plan, canvas: [ctx.canvas.width, ctx.canvas.height] } });
+  const filter = baked ? '' : filterOf(fx, env, k);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha *= L.transform.opacity;
   if (L.layer.blend && L.layer.blend !== 'normal') ctx.globalCompositeOperation = BLEND[L.layer.blend];
@@ -600,7 +600,8 @@ function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
     // effect sizes are in composition pixels: they follow the render scale
     const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
     // effects run as GLSL go over the layer's box grown by their reach, not the whole frame, when each says how far it reaches
-    const glBox = fx.some(({ type }) => usesGl(type!, env)) && !moving && !crop && fx.every(({ type }) => !Object.values(type!.props).some((d) => d.type === 'layer'))
+    let baked = false;
+    const glBox = fx.some(({ type }) => usesGl(type!, env)) && !moving && !crop && mixOf(L) >= 1 && fx.every(({ type }) => !Object.values(type!.props).some((d) => d.type === 'layer'))
       ? filterBox(L, env, at, fx, k, w, h, 0, true) : null;
     if (glBox && glBox.w > 0 && glBox.h > 0 && glBox.w * glBox.h < 0.6 * w * h) {
       const part = env.pool.get(glBox.w, glBox.h);
@@ -608,14 +609,14 @@ function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
       runEffects(part, fx, L, env, k, { place: new DOMMatrix([at.a, at.b, at.c, at.d, at.e - glBox.x, at.f - glBox.y]) });
       off.save(); off.setTransform(1, 0, 0, 1, 0, 0); off.clearRect(0, 0, w, h); off.drawImage(part.canvas, glBox.x, glBox.y); off.restore();
       env.pool.release(part);
-    } else runEffects(off, fx, L, env, k, { place: new DOMMatrix([at.a, at.b, at.c, at.d, at.e - x, at.f - y]) });
+    } else baked = runEffects(off, fx, L, env, k, { place: new DOMMatrix([at.a, at.b, at.c, at.d, at.e - x, at.f - y]) });
     if (moving && moves) {
       const [A, B] = moves;
       const props = { pivot: [pivot!.x - x, pivot!.y - y], moveA: A.move, turnA: A.turn, sizeA: A.size, shearA: A.shear, moveB: B.move, turnB: B.turn, sizeB: B.size, shearB: B.shear };
       glChain(off, [{ code: MOTION_SHADER, schema: MOTION_SCHEMA as never, props }], env.t ?? 0, k);
     }
     if (depth) blurPicture(off, depth, env, canvasBox(L, env, at));
-    const filter = filterOf(fx, env, k);
+    const filter = baked ? '' : filterOf(fx, env, k);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha *= L.transform.opacity;
     if (L.layer.blend && L.layer.blend !== 'normal') ctx.globalCompositeOperation = BLEND[L.layer.blend];
@@ -818,7 +819,31 @@ function filterOf(fx: LayerFx, env: DrawEnv, k: number): string {
  * floats, so a grade, curves and a LUT in a row lose no precision between
  * them. An effect drawn by the canvas breaks the chain.
  */
-function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLayer, env: DrawEnv, k: number, at: Omit<SourcePlace, 'follow'>) {
+/** how much of a layer's effects shows (plan H1): 1 unless its stack is turned down */
+const mixOf = (L: EvaluatedLayer) => Math.min(1, Math.max(0, L.layer.effectsMix ?? 1));
+
+/**
+ * A layer's effects on its picture, mixed with the picture it had when its stack is turned down (plan H1): then its
+ * canvas filters are laid here too, and true says so (the caller lays none)
+ */
+function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLayer, env: DrawEnv, k: number, at: Omit<SourcePlace, 'follow'>): boolean {
+  const mix = mixOf(L);
+  if (mix >= 1) { runEffectsFully(off, fx, L, env, k, at); return false; }
+  const { width: w, height: h } = off.canvas, orig = env.pool.get(w, h), done = env.pool.get(w, h);
+  try {
+    orig.drawImage(off.canvas, 0, 0);
+    runEffectsFully(off, fx, L, env, k, at);
+    const filter = filterOf(fx, env, k);
+    done.save(); if (filter) done.filter = filter; done.drawImage(off.canvas, 0, 0); done.restore();
+    off.save(); off.setTransform(1, 0, 0, 1, 0, 0); off.clearRect(0, 0, w, h);
+    off.globalAlpha = 1 - mix; off.drawImage(orig.canvas, 0, 0);
+    off.globalCompositeOperation = 'lighter'; off.globalAlpha = mix; off.drawImage(done.canvas, 0, 0);
+    off.restore();
+  } finally { env.pool.release(orig); env.pool.release(done); }
+  return true;
+}
+
+function runEffectsFully(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLayer, env: DrawEnv, k: number, at: Omit<SourcePlace, 'follow'>) {
   const fail = (type: string, err: unknown) => {
     if (!env.onError) throw err;
     env.onError(L.id, new Error(`effect ${type}: ${(err as Error).message}`));
@@ -999,8 +1024,8 @@ function adjustOver(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
   off.drawImage(ctx.canvas, 0, 0);
   // effect sizes are in composition pixels: they follow the render scale
   const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
-  runEffects(off, fx, L, env, k, { place: ctx.getTransform().multiply(localMatrix(L.transform)) });
-  const filter = filterOf(fx, env, k);
+  const baked = runEffects(off, fx, L, env, k, { place: ctx.getTransform().multiply(localMatrix(L.transform)) });
+  const filter = baked ? '' : filterOf(fx, env, k);
   const a = ctx.globalAlpha * L.transform.opacity;
   // its masks say where it treats (a face darkened, a plate blurred): their coverage, in the layer's place
   let mask: CanvasRenderingContext2D | null = null;

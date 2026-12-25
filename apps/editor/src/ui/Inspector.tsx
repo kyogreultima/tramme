@@ -31,6 +31,7 @@ import { mediaOf, transcribe, TranscribeButton } from './Transcribe.tsx';
 import { transcribing, transcriptIdOf } from '../speech.ts';
 import { m, t, tr } from '../i18n/index.ts';
 import { projectAssetUrl } from '../project-asset-url.ts';
+import { addedProps, copiedEffect } from '../effect-add.ts';
 
 const UNIT: Record<string, string> = { px: 'px', deg: '°', '%': '%', em: 'em', s: 's', x: '×', dB: 'dB' };
 
@@ -973,6 +974,24 @@ function MasksSection({ ctx, base, id, masks }: { ctx: Ctx; base: string; id: st
 /** a list of effects (layer or composition) with their props, add / toggle / remove / reorder */
 function EffectsSection({ ctx, base, address, effects, stage, title }: { ctx: Ctx; base: string; address: string; effects: import('@tramme/core').Effect[]; stage: 'layer' | 'finish'; title: string }) {
   const reg = S.registry.value;
+  // the layer they are on, for what depends on its place (plan H1)
+  const layerId = stage === 'layer' ? decodeURIComponent(base.split('/').pop()!).replace(/~1/g, '/').replace(/~0/g, '~') : null;
+  const at = () => (layerId ? { doc: S.doc.peek(), compId: ctx.compId, id: layerId, t: ctx.t, reg } : undefined);
+  const layer = layerId ? ctx.doc.compositions[ctx.compId]?.layers[layerId] : undefined;
+  // a copied effect laid here: of this kind of stack, a new id (plan H1)
+  const copied = copiedEffect.value, pastable = copied && reg.hasEffect(copied.type) && reg.effect(copied.type).stage === stage ? copied : null;
+  const paste = () => {
+    if (!pastable) return;
+    const value = { ...structuredClone(pastable), id: freshId(Object.fromEntries(effects.map((x) => [x.id, 1])), pastable.id) };
+    commit(t('inspector.pasteEffect'), effects.length ? [{ op: 'add', path: `${base}/effects/-`, value }] : [{ op: 'add', path: `${base}/effects`, value: [value] }]);
+  };
+  // held: the picture without its effects, to compare (a draft, nothing written)
+  // (the inspector then draws the draft, its effects off: the release is heard wherever it happens)
+  const before = () => { draft(effects.map((_, i) => ({ op: 'add' as const, path: `${base}/effects/${i}/enabled`, value: false }))); addEventListener('pointerup', cancelDraft, { once: true }); addEventListener('pointercancel', cancelDraft, { once: true }); };
+  // an effect dragged by its head to another place in the stack
+  const [dragging, setDragging] = useState<number | null>(null), from = useRef<number | null>(null);
+  const drag = (i: number | null) => { from.current = i; setDragging(i); };
+  const drop = (to: number) => { const i = from.current; if (i !== null && i !== to) commit(t('inspector.effectOrder'), [{ op: 'move', from: `${base}/effects/${i}`, path: `${base}/effects/${to}` }]); drag(null); };
   // the effects by their category (Colour, Effects, Distort…), each a section of the menu, so a grade is found among thirty effects
   const add = (e: MouseEvent) => {
     const byCategory = new Map<string, MenuItem[]>();
@@ -983,27 +1002,40 @@ function EffectsSection({ ctx, base, address, effects, stage, title }: { ctx: Ct
         label: tr(fx.title), icon: 'effects' as const,
         onClick: () => {
           const id = freshId(Object.fromEntries(effects.map((x) => [x.id, 1])), fx.type.split('.').pop()!);
-          const value = { id, type: fx.type, props: structuredClone(fx.added ?? {}) };
-          commit(t('inspector.addName', { name: tr(fx.title) }), effects.length ? [{ op: 'add', path: `${base}/effects/-`, value }] : [{ op: 'add', path: `${base}/effects`, value: [value] }]);
+          // with what makes it show at once, its corners on the layer's own (plan H1)
+          const value = { id, type: fx.type, props: addedProps(fx, at()) };
+          if (commit(t('inspector.addName', { name: tr(fx.title) }), effects.length ? [{ op: 'add', path: `${base}/effects/-`, value }] : [{ op: 'add', path: `${base}/effects`, value: [value] }]) && fx.needs) S.focusProp.value = `${address}.${id}.${fx.needs}`;
         },
       });
     }
     openMenu(e, byCategory.size > 1 ? [...byCategory].flatMap(([section, items]): MenuItem[] => [{ section }, ...items]) : [...byCategory.values()].flat());
   };
   return (
-    <Section id={`fx.${stage}`} holds={address} title={title} right={<button class="icon-btn sm" title={t('inspector.addAnEffect')} onClick={add}><Icon name="plus" /></button>}>
+    <Section id={`fx.${stage}`} holds={address} title={title} right={<>
+      {effects.length > 0 && <button class="icon-btn sm fx-compare" title={t('inspector.compareEffects')} onPointerDown={before}><Icon name="compare" /></button>}
+      {pastable && <button class="icon-btn sm" title={t('inspector.pasteEffectName', { name: reg.hasEffect(pastable.type) ? tr(reg.effect(pastable.type).title) : pastable.type })} onClick={paste}><Icon name="paste" /></button>}
+      <button class="icon-btn sm" title={t('inspector.addAnEffect')} onClick={add}><Icon name="plus" /></button>
+    </>}>
       {effects.length === 0 && <div class="faint" style={{ padding: '2px 0 4px' }}>{t('inspector.noEffects')}</div>}
+      {layerId && effects.length > 0 && (
+        <div class="prop"><span /><span class="plabel static" title={t('inspector.effectsMixHint')}>{t('inspector.effectsMix')}</span><div class="pvalue">
+          <NumberField value={Math.round((layer?.effectsMix ?? 1) * 100)} step={1} min={0} max={100} unit="%" onCommit={(v) => { const k = Math.min(100, Math.max(0, v)) / 100; commit(t('inspector.effectsMix'), k >= 1 ? (layer?.effectsMix === undefined ? [] : [{ op: 'remove', path: `${base}/effectsMix` }]) : [{ op: 'add', path: `${base}/effectsMix`, value: k }]); }} />
+        </div><span /></div>
+      )}
       {effects.map((fx, i) => {
         const def = reg.hasEffect(fx.type) ? reg.effect(fx.type) : null;
+        const wanted = def?.needs && fx.enabled !== false && staticValue(fx.props?.[def.needs] as Prop) == null ? def.props[def.needs] : null;
         return (
-          <div key={fx.id} class="fx">
-            <div class="fx-head">
+          <div key={fx.id} class={`fx${dragging === i ? ' dragging' : ''}`} onDragOver={(e) => { if (from.current !== null) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); drop(i); }}>
+            <div class="fx-head" draggable onDragStart={(e) => { drag(i); e.dataTransfer?.setData('text/plain', fx.id); }} onDragEnd={() => drag(null)}>
               <Toggle on={fx.enabled !== false} onChange={(v) => commit(v ? t('inspector.enableEffect') : t('inspector.disableEffect'), setAtOps(ctx.doc, `${base}/effects/${i}/enabled`, v))} />
               <span class="fx-title">{def ? tr(def.title) : fx.type}</span>
-              {def && Object.keys(fx.props ?? {}).length > 0 && <button class="icon-btn xs" title={t('inspector.resetEffect')} onClick={() => commit(t('inspector.resetEffect'), [{ op: 'replace', path: `${base}/effects/${i}/props`, value: {} }])}><Icon name="undo" /></button>}
+              {def && Object.keys(fx.props ?? {}).length > 0 && <button class="icon-btn xs" title={t('inspector.resetEffect')} onClick={() => commit(t('inspector.resetEffect'), [{ op: 'replace', path: `${base}/effects/${i}/props`, value: addedProps(def, at()) }])}><Icon name="undo" /></button>}
+              <button class="icon-btn xs" title={t('inspector.copyEffect')} onClick={() => { copiedEffect.value = structuredClone(fx); toast(t('inspector.effectCopied', { name: def ? tr(def.title) : fx.type }), 'info'); }}><Icon name="copy" /></button>
               <button class="icon-btn xs" title={t('inspector.moveUp')} disabled={i === 0} onClick={() => commit(t('inspector.effectOrder'), [{ op: 'move', from: `${base}/effects/${i}`, path: `${base}/effects/${i - 1}` }])}><Icon name="chevronDown" class="flip" /></button>
               <button class="icon-btn xs" title={t('common.remove')} onClick={() => commit(t('common.removeName', { name: def ? tr(def.title) : fx.type }), [{ op: 'remove', path: `${base}/effects/${i}` }])}><Icon name="x" /></button>
             </div>
+            {wanted && <div class="fx-needs"><Icon name="info" />{t('inspector.effectNeeds', { name: tr(wanted.label ?? def!.needs!) })}</div>}
             {def && fx.enabled !== false && (Object.values(def.props).some((d) => d.group)
               ? grouped(def.props, '').map(([g, schema]) => (
                 <FxGroup key={g} id={`${fx.type}.${g}`} title={tr(g)}>

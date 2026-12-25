@@ -165,6 +165,8 @@ export interface Layer {
   transform?: Transform;
   props?: Record<string, Prop>;
   effects?: Effect[];
+  /** how much of its effects shows, 0 to 1 (1 when absent): the picture they make mixed with the layer's own (plan H1) */
+  effectsMix?: number;
   /** drawn masks, in order: each adds to, takes from or intersects what the ones before it let through */
   masks?: Mask[];
   /** container layers only (group): child ids, bottom to top */

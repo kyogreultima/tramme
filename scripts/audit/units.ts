@@ -34,29 +34,43 @@ export const TRANSITIONS: string[] = reg.listEffects().find((d: any) => d.type =
 export const W = 960, H = 540, BG = '#0E0F12';
 const colour = (value: string) => ({ type: 'color', value });
 const TOKENS = { background: colour(BG), text: colour('#F4F5F7'), accent: colour('#2EC4B6') };
+// the picture effects are tried on: a photo short of the frame's edges (a shadow, a glow show around it), a disc and a word
+/** the box the picture fills, where a corner pin's corners go (plan H1) */
+export const SUBJECT = { x: 60, y: 45, w: W - 120, h: H - 90 };
 const under = {
-  photo: { type: 'shape.rect', transform: { position: [W / 2, H / 2] }, props: { size: [W, H], fill: { type: 'linear', from: [-W / 2, -H / 2], to: [W / 2, H / 2], stops: [[0, '#1B3A5C'], [0.5, '#C98B5A'], [1, '#2A6E4F']] } } },
+  photo: { type: 'shape.rect', transform: { position: [W / 2, H / 2] }, props: { size: [SUBJECT.w, SUBJECT.h], fill: { type: 'linear', from: [-W / 2, -H / 2], to: [W / 2, H / 2], stops: [[0, '#1B3A5C'], [0.5, '#C98B5A'], [1, '#2A6E4F']] } } },
   disc: { type: 'shape.ellipse', transform: { position: [300, 260] }, props: { size: [260, 260], fill: '#E5402A' } },
   word: { type: 'text', transform: { position: [600, 320] }, props: { text: 'Tramme', size: 120, color: '#FFFFFF', align: 'center' } },
 };
+/** a small LUT that warms the picture: what the LUT effect is shown with */
+const WARM_LUT = `data:text/plain,${encodeURIComponent(['LUT_3D_SIZE 2', ...[0, 1].flatMap((b) => [0, 1].flatMap((g) => [0, 1].map((r) => `${Math.min(1, r * 1.0 + 0.08).toFixed(3)} ${(g * 0.95).toFixed(3)} ${(b * 0.8).toFixed(3)}`)))].join('\n'))}`;
+/** what an effect cannot do without, given from the picture: the disc as a matte, the photo as depth, the warm LUT */
+const SAMPLES: Record<string, Record<string, unknown>> = { 'fx.matte': { source: 'disc' }, 'fx.parallax': { source: 'photo', pan: [60, 0] }, 'fx.lut': { lut: 'warm' } };
+/** when a unit is drawn: at 1.6 s, an entrance in the middle of its way */
+export const timeOf = (u: Unit) => (u.name === 'fx.reveal' ? 0.3 : 1.6);
 export function docOf(u: Unit, props: Record<string, unknown> = {}) {
   // a preset's layer as the editor adds it: centred, its shares of the composition in pixels (plan C19)
   const presetReg = () => (u.mod ? builtinRegistry().use(u.mod, u.pack!) : reg);
   const layer: any = u.kind === 'node' ? { type: u.name, ...(u.def.container ? { children: [] } : {}), props } : u.def.layer && presetLayerOf(u.def, { width: W, height: H }, presetReg());
   if (layer) layer.transform = { position: [W / 2, H / 2], ...layer.transform };
-  const list = (u.kind === 'effect' ? [{ type: u.name, props }] : u.def.effects ?? []).map((e: any, i: number) => ({ id: `e${i}`, ...e }));
+  // an effect as the menu adds it: with what it sets then (`added`, `addedAt` on the picture's box), and what it
+  // cannot do without given from the picture (plan H1)
+  const added = u.kind === 'effect' ? { ...structuredClone(u.def.added ?? {}), ...(u.def.addedAt?.(SUBJECT) ?? {}), ...(SAMPLES[u.name] ?? {}) } : {};
+  const list = (u.kind === 'effect' ? [{ type: u.name, props: { ...added, ...props } }] : u.def.effects ?? []).map((e: any, i: number) => ({ id: `e${i}`, ...e }));
   const finish = list.filter((e: any) => finishing.has(e.type)), own = list.filter((e: any) => !finishing.has(e.type));
-  const layers = layer ? { a: layer } : { ...under, g: { type: 'group', children: Object.keys(under), ...(own.length ? { effects: own } : {}) } };
+  // the picture on a grey table, so that what falls outside it (a shadow) shows
+  const table = { type: 'shape.rect', transform: { position: [W / 2, H / 2] }, props: { size: [W, H], fill: '#5A606A' } };
+  const layers = layer ? { a: layer } : { table, ...under, g: { type: 'group', children: Object.keys(under), ...(own.length ? { effects: own } : {}) } };
   return {
     schema: 'tramme/1', meta: { title: u.name }, tokens: TOKENS, root: 'main',
-    assets: u.pack ? { pack: { type: 'module', src: `plugins/${u.pack}` } } : {}, ...(u.pack ? { plugins: ['pack'] } : {}),
-    compositions: { main: { name: 'main', width: W, height: H, fps: 30, duration: 4, background: BG, ...(finish.length ? { effects: finish } : {}), layers, order: [layer ? 'a' : 'g'] } },
+    assets: { ...(u.pack ? { pack: { type: 'module', src: `plugins/${u.pack}` } } : {}), ...(u.name === 'fx.lut' ? { warm: { type: 'lut', name: 'Warm', src: WARM_LUT } } : {}) }, ...(u.pack ? { plugins: ['pack'] } : {}),
+    compositions: { main: { name: 'main', width: W, height: H, fps: 30, duration: 4, background: BG, ...(finish.length ? { effects: finish } : {}), layers, order: layer ? ['a'] : ['table', 'g'] } },
   };
 }
 
 /** a transition between two shots, as the timeline lays it: the first shot to 2 s, the second from 1 s, the transition on it */
 export function transitionDoc(kind: string) {
-  const shot = (fill: string, word: string) => ({ ...structuredClone(under), word: { ...under.word, props: { ...under.word.props, text: word } }, photo: { ...under.photo, props: { ...under.photo.props, fill } } });
+  const shot = (fill: string, word: string) => ({ ...structuredClone(under), word: { ...under.word, props: { ...under.word.props, text: word } }, photo: { ...under.photo, props: { ...under.photo.props, size: [W, H], fill } } });
   const a = shot('#1B3A5C', 'One'), b = shot('#C98B5A', 'Two');
   const layers: Record<string, any> = { m: { type: 'shape.rect', visible: false, transform: { position: [W / 2, H / 2] }, props: { size: [W, H], fill: { type: 'linear', from: [-W / 2, 0], to: [W / 2, 0], stops: [[0, '#000000'], [1, '#FFFFFF']] } } } };
   for (const [k, l] of Object.entries(a)) layers[`a${k}`] = l;

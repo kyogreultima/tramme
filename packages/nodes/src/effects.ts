@@ -12,11 +12,13 @@ export const vignette: EffectType = {
     over: { type: 'enum', default: 'background', options: ['background', 'picture'], label: 'Darkens', animatable: false, description: 'background: the composition\'s colour plate only, under the layers (as documents made before had it); picture: the whole frame, a full-frame video included' },
   },
   // added from the menu, it darkens the whole picture: what a vignette is expected to do
-  added: { over: 'picture' },
+  added: { over: 'picture', amount: 0.45 },
 };
 
 export const grain: EffectType = {
   type: 'look.grain', title: 'Grain', category: 'Finishing', stage: 'finish',
+  // what the menu sets, so that it shows at once (plan H1)
+  added: { amount: 0.05 },
   props: {
     amount: { type: 'number', default: 0.012, label: 'Intensity', min: 0, max: 0.2, step: 0.001 },
     seed: { type: 'number', default: 1, label: 'Seed', step: 1, description: 'one seed per frame; fixing it gives a static grain' },
@@ -25,6 +27,8 @@ export const grain: EffectType = {
 
 export const bloom: EffectType = {
   type: 'look.bloom', title: 'Glow', category: 'Finishing', stage: 'finish',
+  // what the menu sets, so that it shows at once (plan H1)
+  added: { amount: 0.8, threshold: 0.6 },
   props: {
     amount: { type: 'number', default: 0, label: 'Intensity', min: 0, max: 2, step: 0.01 },
     threshold: { type: 'number', default: 0.85, label: 'Threshold', min: 0, max: 1, step: 0.01 },
@@ -33,6 +37,8 @@ export const bloom: EffectType = {
 
 export const exposure: EffectType = {
   type: 'look.exposure', title: 'Exposure', category: 'Finishing', stage: 'finish',
+  // what the menu sets, so that it shows at once (plan H1)
+  added: { value: 1.3 },
   props: { value: { type: 'number', default: 1, label: 'Factor', min: 0, step: 0.01, unit: 'x' } },
 };
 
@@ -124,6 +130,8 @@ export const pin: EffectType<{ tl: [number, number]; tr: [number, number]; br: [
     br: { type: 'vec2', default: [0, 0], unit: 'px', label: 'Bottom right' },
     bl: { type: 'vec2', default: [0, 0], unit: 'px', label: 'Bottom left' },
   },
+  // added from the menu: the layer's own corners, tipped back a little (plan H1)
+  addedAt: (b) => ({ tl: [b.x + b.w * 0.06, b.y + b.h * 0.08], tr: [b.x + b.w * 0.95, b.y], br: [b.x + b.w, b.y + b.h], bl: [b.x + b.w * 0.02, b.y + b.h * 0.92] }),
 };
 
 /** the most shadows a glow lays, one on another (its intensity) */
@@ -183,6 +191,8 @@ export const glow: EffectType<{ color: string; radius: number; strength: number 
 
 export const color: EffectType<{ brightness: number; contrast: number; saturation: number; hue: number }> = {
   type: 'fx.color', title: 'Color correction', category: 'Colour', stage: 'layer',
+  // what the menu sets, so that it shows at once (plan H1)
+  added: { contrast: 1.15, saturation: 1.35 },
   props: {
     brightness: { type: 'number', default: 1, min: 0, step: 0.01, unit: 'x', label: 'Brightness' },
     contrast: { type: 'number', default: 1, min: 0, step: 0.01, unit: 'x', label: 'Contrast' },
@@ -217,6 +227,8 @@ export const tint: EffectType<{ color: string; amount: number }> = {
 /** a track matte: the layer shows only where another layer is (its alpha or its brightness) */
 export const matte: EffectType<{ source: string | null; mode: 'alpha' | 'alpha-inverted' | 'luma' | 'luma-inverted' }> = {
   type: 'fx.matte', title: 'Track matte', category: 'Effects', stage: 'layer',
+  // nothing to see without it: the inspector asks for it (plan H1)
+  needs: 'source',
   description: 'shows the layer only where another layer is: through text, a shape, a mask',
   props: {
     source: { type: 'layer', default: null, nullable: true, label: 'Matte layer', animatable: false, description: 'usually hidden; drawn at the same instant' },
@@ -242,6 +254,8 @@ export const matte: EffectType<{ source: string | null; mode: 'alpha' | 'alpha-i
  */
 export const smooth: EffectType<{ mask: string | null; strength: number; radius: number; tolerance: number }> = {
   type: 'fx.smooth', title: 'Smooth skin', category: 'Effects', stage: 'layer',
+  // what the menu sets, so that it shows at once (plan H1)
+  added: { strength: 0.8, radius: 12 },
   description: 'softens the skin and keeps its edges: a surface blur where the mask is white (the skin tool makes it), eyes, brows and mouth left sharp',
   props: {
     mask: { type: 'layer', default: null, nullable: true, label: 'Skin mask', animatable: false, description: 'a layer white where the skin is (usually hidden, made by the skin tool); without one, the whole layer' },
@@ -381,6 +395,8 @@ export const mirror: EffectType<{ mode: 'left' | 'right' | 'top' | 'bottom' | 'k
  */
 export const parallax: EffectType<{ source: string | null; plane: number; range: number; amount: number; perspective: number; zoom: number; at: number; pan: [number, number] }> = {
   type: 'fx.parallax', title: 'Depth parallax', category: 'Effects', stage: 'layer',
+  // nothing to see without it: the inspector asks for it (plan H1)
+  needs: 'source',
   description: 'a 2.5D relief from a depth map (the depth tool makes one): near grows, far shrinks as the camera moves',
   props: {
     source: { type: 'layer', default: null, nullable: true, label: 'Depth layer', animatable: false, description: 'usually hidden; grey levels, bright = near' },
@@ -464,6 +480,8 @@ export const chromatic: EffectType<{ amount: number }> = {
 /** directional optical motion blur across the whole frame: whip pans, fast cuts, kinetic speed peaks */
 export const whip: EffectType<{ amount: number; angle: number }> = {
   type: 'look.whip', title: 'Whip blur', category: 'Finishing', stage: 'finish',
+  // what the menu sets, so that it shows at once (plan H1)
+  added: { amount: 40 },
   description: 'directional optical motion blur across the whole frame: animate on fast cuts, whip pans and camera punches',
   props: {
     amount: { type: 'number', default: 0, min: 0, max: 120, step: 0.5, unit: 'px', label: 'Amount' },
@@ -582,6 +600,8 @@ vec4 effect(vec2 uv) {
 /** a colour grade in linear light: exposure of the shadows and highlights, saturation, temperature */
 export const grade: EffectType<{ lift: number; gain: number; saturation: number; temperature: number }> = {
   type: 'look.grade', title: 'Colour grade', category: 'Finishing', stage: 'finish',
+  // what the menu sets, so that it shows at once (plan H1)
+  added: { lift: 0.03, gain: 1.1, saturation: 1.2, temperature: 0.25 },
   description: 'warms or cools, lifts the shadows, tames the highlights and sets the saturation of the whole picture',
   props: {
     lift: { type: 'number', default: 0, min: -0.2, max: 0.2, step: 0.005, label: 'Shadows' },
@@ -856,6 +876,8 @@ vec4 effect(vec2 uv) {
 /** a LUT: the colours of the layer through a .cube table (a grade, a log footage's conversion), at a strength */
 export const lut: EffectType<{ lut: string | null; strength: number }> = {
   type: 'fx.lut', title: 'LUT', category: 'Colour', stage: 'layer',
+  // nothing to see without it: the inspector asks for it (plan H1)
+  needs: 'lut',
   description: 'the colours through a .cube table: a look, or the conversion of log footage',
   props: {
     lut: { type: 'asset', default: null, nullable: true, assetType: 'lut', label: 'LUT', animatable: false, description: 'a .cube file imported into the project' },
@@ -880,6 +902,8 @@ const IDENTITY = { v: [[0, 0], [1, 1]], closed: false };
 /** tone curves: the master curve on the three channels, then one curve each for red, green and blue */
 export const curves: EffectType<{ master: unknown; red: unknown; green: unknown; blue: unknown; strength: number }> = {
   type: 'fx.curves', title: 'Curves', category: 'Colour', stage: 'layer',
+  // what the menu sets, so that it shows at once (plan H1)
+  added: { master: { v: [[0, 0], [0.25, 0.16], [0.75, 0.86], [1, 1]], closed: false } },
   description: 'tone curves: contrast, a lifted black, a colour cast, by points on a curve',
   props: {
     master: { type: 'path', format: 'curve', default: IDENTITY, label: 'Master', description: 'the brightness: points from 0 (black) to 1 (white)' },
@@ -911,6 +935,8 @@ const W0: [number, number] = [0, 0];
  */
 export const wheels: EffectType<{ lift: [number, number]; liftLevel: number; gamma: [number, number]; gammaLevel: number; gain: [number, number]; gainLevel: number }> = {
   type: 'fx.wheels', title: 'Colour wheels', category: 'Colour', stage: 'layer',
+  // what the menu sets, so that it shows at once (plan H1)
+  added: { lift: [-0.06, 0.1], gain: [0.12, -0.05], gainLevel: 0.05 },
   description: 'lift, gamma and gain: the shadows, the mid tones and the highlights pushed toward a colour, and their levels',
   props: {
     lift: { type: 'vec2', format: 'wheel', default: W0, label: 'Lift', group: 'Shadows', description: 'the colour the shadows lean toward' },

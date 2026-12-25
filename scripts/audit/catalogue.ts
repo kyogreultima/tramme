@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { docOf, gap, H, NEEDS, openAuditPage, said, units, W, type Unit } from './units.ts';
+import { docOf, gap, H, NEEDS, openAuditPage, said, timeOf, units, W, type Unit } from './units.ts';
 
 const mode = process.argv[2] ?? 'sheet', flag = (k: string) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? undefined : process.argv[i + 1]; };
 const only = flag('only'), [part, parts] = (flag('part') ?? '0/1').split('/').map(Number), out = path.resolve(flag('out') ?? path.join(os.tmpdir(), 'tramme-audit'));
@@ -21,13 +21,13 @@ const report = (u: Unit, what: string) => { failed++; console.log(`${u.kind} ${u
 
 if (mode === 'sheet') {
   // a tile each, at 1.6 s; empty: under 0.02 % of the picture differs from the background (or from the picture without the effect)
-  const plain = async (d: any) => { await call('open', d, { raster: 'gpu' }); return call('still', 1.6); };
+  const plain = async (d: any, t = 1.6) => { await call('open', d, { raster: 'gpu' }); return call('still', t); };
   const void0 = await pixels((await plain(docOf({ kind: 'preset', name: '-', def: { layer: { type: 'group', children: [] } } }))).url), bare = await pixels((await plain(docOf({ kind: 'preset', name: '-', def: {} }))).url);
   const tiles: any[] = [], cols = 6, tw = 320, th = 180;
   for (const [k, u] of mine.entries()) {
     let note = '', tile: Buffer | null = null;
     try {
-      const r = await plain(docOf(u)), px = await pixels(r.url), g = gap(px, u.kind === 'node' || u.def.layer ? void0 : bare);
+      const r = await plain(docOf(u), timeOf(u)), px = await pixels(r.url), g = gap(px, u.kind === 'node' || u.def.layer ? void0 : bare);
       tile = await sharp(px, { raw: { width: W, height: H, channels: 3 } }).resize(tw, th).png().toBuffer();
       note = r.errors.length ? r.errors.join(' / ') : g.worst < 12 ? 'nothing to see' : '';
     } catch (e) { note = said(e); }

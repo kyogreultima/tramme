@@ -1346,6 +1346,14 @@
     "noProjectNamed": "Rien qui s'appelle « {query} »."
   },
   "inspector": {
+    "pasteEffect": "Coller l'effet",
+    "pasteEffectName": "Coller l'effet {name}",
+    "copyEffect": "Copier l'effet",
+    "effectCopied": "{name} copié : collez-le dans les effets d'un autre calque",
+    "compareEffects": "Maintenez pour voir l'image sans ses effets",
+    "effectsMix": "Force des effets",
+    "effectsMixHint": "ce qui se voit des effets, mêlé à l'image du calque",
+    "effectNeeds": "Cet effet a besoin de son « {name} » : choisissez-le juste en dessous",
     "wipeInk": "Encre",
     "wipePour": "Coulée",
     "wipeSmoke": "Fumée",

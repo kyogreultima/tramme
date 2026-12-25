@@ -585,6 +585,10 @@
 /* the modifiers and the effects sit in wells */
 .fx { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: var(--r-md); background: var(--surface-2); }
 .fx-head { display: flex; align-items: center; gap: 6px; }
+.fx-head[draggable] { cursor: grab; }
+.fx.dragging { opacity: 0.5; }
+.fx-needs { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; padding: 6px 8px; border-radius: 6px; background: var(--accent-soft, rgba(46, 196, 182, 0.12)); color: var(--text, inherit); font-size: 12px; line-height: 1.35; }
+.fx-needs svg { flex: none; }
 .fx-title { flex: 1; font-weight: 500; }
 .fx-group { display: flex; flex-direction: column; gap: 4px; }
 .fx-group + .fx-group { border-top: 1px solid var(--border); padding-top: 4px; }

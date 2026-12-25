@@ -341,6 +341,10 @@ export interface EffectType<P = any> {
   stage: 'finish' | 'layer';
   /** props set when the effect is added from a menu, where they differ from the defaults that documents made before keep */
   added?: Partial<P>;
+  /** props set when it is added from a menu that depend on where the layer is: its box in composition pixels (a corner pin's corners: plan H1) */
+  addedAt?(box: { x: number; y: number; w: number; h: number }): Partial<P>;
+  /** the setting it cannot do without (a layer, a file): the inspector asks for it while it is empty (plan H1) */
+  needs?: string;
   /**
    * a transition between two shots (plan G1): its `from` setting (type layer) names the outgoing shot, its
    * `duration` (s) runs from the layer's in point. The editor puts it on a cut like the built-in one, the

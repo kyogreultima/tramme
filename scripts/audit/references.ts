@@ -1,7 +1,7 @@
 // The reference pictures: every layer, effect and preset of the catalogue, every transition at
 // its middle and three frames of each example, at 320 × 180, kept as lossless WebP in
 // packages/cli/test/references/ and drawn again by packages/cli/test/references.test.ts.
-//   node scripts/audit/references.ts accept [--only fx.]   draw them again and keep them (pnpm audit:accept),
+//   node scripts/audit/references.ts accept [--only fx.] [--add]   draw them again and keep them (pnpm audit:accept),
 //                                                          with a sheet of what changed, before and after
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { pictureDiff, pictureSsim, type Pixels } from '../../packages/core/src/index.ts';
-import { BG, docOf, NEEDS, openAuditPage, TRANSITIONS, transitionDoc, units, type AuditPage } from './units.ts';
+import { BG, docOf, NEEDS, openAuditPage, timeOf, TRANSITIONS, transitionDoc, units, type AuditPage } from './units.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 export const REFERENCES = path.join(ROOT, 'packages/cli/test/references');
@@ -26,7 +26,7 @@ export function cases(): Case[] {
   const list: Case[] = [];
   for (const u of units) {
     if (NEEDS.has(u.name)) continue;
-    list.push({ name: file(`${u.kind}-${u.name}`), what: `${u.kind} ${u.name}${u.pack ? ` (${u.pack})` : ''}`, t: 1.6, doc: () => docOf(u) });
+    list.push({ name: file(`${u.kind}-${u.name}`), what: `${u.kind} ${u.name}${u.pack ? ` (${u.pack})` : ''}`, t: timeOf(u), doc: () => docOf(u) });
   }
   for (const kind of TRANSITIONS) list.push({ name: file(`transition-${kind}`), what: `transition ${kind}, at its middle`, t: 1.5, doc: () => transitionDoc(kind) });
   for (const ex of fs.readdirSync(path.join(ROOT, 'examples')).sort()) {
@@ -76,6 +76,8 @@ async function accept(only?: string) {
   try {
     for (const c of cases()) {
       if (only && !c.name.includes(only)) { if (before.has(c.name)) names.push(c.name); continue; }
+      // with --only, the references kept are drawn again; a new one is made only with --add (the set stays chosen)
+      if (only && !before.has(c.name) && !process.argv.includes('--add')) continue;
       let drawn: Awaited<ReturnType<typeof draw>>;
       try { drawn = await draw(page, c); } catch (e) { console.log(`${c.what}: ${(e as Error).message.split('\n')[0]}`); continue; }
       const { pixels, errors } = drawn;

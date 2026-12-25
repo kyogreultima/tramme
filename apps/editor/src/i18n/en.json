@@ -1346,6 +1346,14 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "pasteEffect": "Paste the effect",
+    "pasteEffectName": "Paste the effect {name}",
+    "copyEffect": "Copy the effect",
+    "effectCopied": "{name} copied: paste it in another layer's effects",
+    "compareEffects": "Hold to see the picture without its effects",
+    "effectsMix": "Effects strength",
+    "effectsMixHint": "how much of the effects shows, mixed with the layer's own picture",
+    "effectNeeds": "This effect needs its « {name} »: choose it just below",
     "wipeInk": "Ink",
     "wipePour": "Pour",
     "wipeSmoke": "Smoke",
