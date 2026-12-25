@@ -2,6 +2,7 @@
 // by type, and the property's state (static, keyframes, expression, link)
 // shown by colour and switched from its menu.
 
+import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Evaluator, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue } from '@tramme/core';
 import { comp, commit, draft, cancelDraft, S, viewDoc, select, toast, uiTime } from '../state.ts';
@@ -578,6 +579,8 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: {
 }
 
 const ENUM_LABEL: Record<string, string> = {
+  // the text animations by their names (a caption's words coming in, plan I8)
+  ...Object.fromEntries(Object.entries(TEXT_ANIMATION_NAMES).map(([k, v]) => [k, v.title])),
   subtract: m('inspector.maskSubtract'), intersect: m('inspector.maskIntersect'),
   pitch: m('inspector.voicePitch'), robot: m('inspector.voiceRobot'), telephone: m('inspector.voiceTelephone'), radio: m('inspector.voiceRadio'), megaphone: m('inspector.voiceMegaphone'), echo: m('inspector.voiceEcho'),
   left: m('inspector.left'), center: m('inspector.center'), right: m('inspector.right'), cover: m('inspector.cover'), contain: m('inspector.contain'), fill: m('inspector.stretch'), none: m('inspector.none'),
@@ -592,6 +595,7 @@ const ENUM_LABEL: Record<string, string> = {
   // where an outline runs (plan H3)
   outside: m('inspector.outside'), inside: m('inspector.inside'),
   radial: m('inspector.radial'),
+  underline: m('inspector.underlineWord'), bold: m('inspector.boldWord'), 'one-word': m('inspector.oneWord'),
   circle: m('inspector.onCircle'), arc: m('inspector.onArc'), path: m('inspector.onPathLayer'), along: m('inspector.alongPath'), upright: m('inspector.upright'),
   // a text in a column (plan I1)
   words: m('inspector.wrapWords'), letters: m('inspector.wrapLetters'), balance: m('inspector.wrapBalance'), pretty: m('inspector.wrapPretty'), shrink: m('inspector.fitShrink'), grow: m('inspector.fitGrow'), block: m('inspector.boxBlock'), line: m('inspector.boxLine'), word: m('inspector.boxWord'),

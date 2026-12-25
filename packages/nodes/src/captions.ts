@@ -6,7 +6,7 @@
 // layer, the words keep that layer's file time instead: its start, its loop
 // and its speed curve.
 
-import { NothingChosen, captionGroups, estimateLineWidth, isTranscript, mediaTime, type CaptionGroup, type Host, type NodeType, type Paint, type Transcript, type Vec2 } from '@tramme/core';
+import { NothingChosen, TEXT_ANIMATIONS, animatorStates, captionGroups, emojiOf, estimateLineWidth, headOf, isSubjects, isTranscript, keyList, mediaTime, speakersOf, suggestKeywords, textAnimators, wordKey, type CaptionGroup, type Host, type NodeType, type Paint, type Transcript, type Vec2 } from '@tramme/core';
 import { canvasPaint, roundRect } from './paint.ts';
 import { measureCtx } from './text.ts';
 
@@ -24,8 +24,16 @@ interface CaptionProps {
   lineHeight: number;
   color: string;
   activeColor: string;
-  highlight: 'color' | 'box' | 'scale' | 'none';
+  highlight: 'color' | 'box' | 'scale' | 'fill' | 'underline' | 'bold' | 'one-word' | 'none';
   animation: 'pop' | 'rise' | 'fade' | 'none';
+  saidColor: string | null;
+  keywords: string;
+  keywordsAuto: boolean;
+  keywordColor: string;
+  emojis: Record<string, string> | null;
+  speakerColors: string;
+  avoidFaces: boolean;
+  wordAnimation: string;
   box: Paint;
   boxPadding: Vec2;
   boxRadius: number;
@@ -166,6 +174,28 @@ function groupLayout(g: CaptionGroup, p: CaptionProps, host: Host, language: str
   return out;
 }
 
+/**
+ * How far a caption moves to keep off the faces of the video it follows (plan I8): to the other half of the frame
+ * while a head (the people found in that video, as boxes of the frame it covers) is in the caption's band; 0 when
+ * none is, or nothing is known of the people.
+ */
+function faceShift(p: CaptionProps, host: Host, T: number, half: number): number {
+  const L = p.follow ? host.layer?.(p.follow) : null, me = host.layer?.(host.layerId);
+  const asset = L ? String((L.props as Record<string, unknown>).video ?? (L.props as Record<string, unknown>).image ?? '') : '';
+  if (!L || !me || !asset) return 0;
+  let s: unknown = null;
+  try { s = host.asset<unknown>(`subjects-${asset}`.slice(0, 64)); } catch { return 0; }
+  if (!isSubjects(s) || !s.frames.length) return 0;
+  const ft = (L.props as Record<string, unknown>).video ? mediaTime(L.props as never, host.t, L.in) : 0;
+  const frame = s.frames.reduce((a, b) => (Math.abs(b.t - ft) < Math.abs(a.t - ft) ? b : a));
+  const H = host.height, y = me.transform.position[1], from = y - half, to = y + half;
+  const hit = frame.boxes.some((b) => { const h = headOf(b); return h.y * H < to && (h.y + h.h) * H > from; });
+  if (!hit) return 0;
+  // the other half of the frame, a safe margin from its edge
+  const target = y > H / 2 ? H * 0.12 + half : H * 0.88 - half;
+  return target - y;
+}
+
 /** how far above and below the middle a group's lines reach, scaled with the group */
 const halfHeight = (p: CaptionProps, L: CaptionLayout) => L.scale * (p.size * p.lineHeight * (L.lines.length - 1) / 2 + p.size * 0.9 + (p.box ? p.boxPadding[1] : 0) + (p.stroke ? p.strokeWidth : 0));
 
@@ -186,7 +216,15 @@ export const captions: NodeType<CaptionProps> = {
     lineHeight: { type: 'number', default: 1.15, min: 0.8, max: 2, step: 0.05, label: 'Line height', group: 'Typography' },
     color: { type: 'color', default: '#FFFFFF', label: 'Color', group: 'Appearance' },
     activeColor: { type: 'color', default: '#2EC4B6', label: 'Spoken word', group: 'Appearance' },
-    highlight: { type: 'enum', default: 'color', options: ['color', 'box', 'scale', 'none'], label: 'Highlight', group: 'Appearance' },
+    highlight: { type: 'enum', default: 'color', options: ['color', 'box', 'scale', 'fill', 'underline', 'bold', 'one-word', 'none'], label: 'Highlight', group: 'Appearance', description: 'the word being said: in colour, on a box, larger, filling as it is said, underlined, bolder, or alone on screen' },
+    saidColor: { type: 'color', default: null, nullable: true, label: 'Words said', group: 'Appearance', description: 'the words already said in their own colour; empty, as the others' },
+    keywords: { type: 'string', default: '', animatable: false, label: 'Key words', group: 'Words', description: 'words always set apart, separated by commas' },
+    keywordsAuto: { type: 'bool', default: false, label: 'Propose key words', group: 'Words', description: 'figures, names and long rare words set apart, about one word in eight' },
+    keywordColor: { type: 'color', default: '#FFC857', label: 'Key word color', group: 'Words' },
+    emojis: { type: 'json', default: null, nullable: true, animatable: false, label: 'Emojis', group: 'Words', description: 'an emoji over the caption while a word is said: { "feu": "🔥", "idée": "💡" }' },
+    speakerColors: { type: 'string', default: '', animatable: false, label: 'Speaker colors', group: 'Words', description: 'one colour per speaker, in the order they first speak, separated by commas (a transcript that names its speakers)' },
+    avoidFaces: { type: 'bool', default: false, label: 'Avoid faces', group: 'Rhythm', description: 'the caption moves to the other side of the frame while a face of the followed video is where it sits (the people found in that video)' },
+    wordAnimation: { type: 'enum', default: 'none', options: ['none', ...TEXT_ANIMATIONS.filter((x) => x.role === 'in').map((x) => x.id)], label: 'Words in', group: 'Appearance', animatable: false, description: 'each group\'s words come in by a text animation, from the moment the group starts' },
     animation: { type: 'enum', default: 'pop', options: ['pop', 'rise', 'fade', 'none'], label: 'In', group: 'Appearance' },
     box: { type: 'paint', default: null, nullable: true, label: 'Background', group: 'Appearance' },
     boxPadding: { type: 'vec2', default: [28, 14], unit: 'px', label: 'Background padding', group: 'Appearance' },
@@ -232,14 +270,40 @@ export const captions: NodeType<CaptionProps> = {
       // the word being said: the last one started
       let active = -1;
       g.words.forEach((w, i) => { if (T >= w.s) active = i; });
+      const said = (i: number) => (i < active || (i === active && T >= g.words[i].e));
+      const progress = (i: number) => clamp((T - g.words[i].s) / Math.max(0.04, g.words[i].e - g.words[i].s));
+
+      // each word's own colour: its speaker's, a key word's, a word already said
+      const keys = new Set([...keyList(p.keywords), ...(p.keywordsAuto ? suggestKeywords(t.words) : [])]);
+      const palette = String(p.speakerColors ?? '').split(',').map((x) => x.trim()).filter(Boolean), speakers = palette.length ? speakersOf(t.words) : [];
+      const own = (i: number) => {
+        const w = g.words[i];
+        if (keys.size && keys.has(wordKey(w.w))) return p.keywordColor;
+        if (p.saidColor && said(i)) return p.saidColor;
+        if (w.speaker && palette.length) { const k = speakers.indexOf(w.speaker); if (k >= 0) return palette[k % palette.length]; }
+        return p.color;
+      };
+
+      // the words coming in by a text animation, from the group's start (plan I5)
+      const anim = p.wordAnimation && p.wordAnimation !== 'none' ? textAnimators(p.wordAnimation, p.size) : [];
+      const lineOf = new Map<number, number>(); lines.forEach((line, li) => line.forEach((w) => lineOf.set(w.i, li)));
+      const states = anim.length ? animatorStates(anim, { letter: g.words.length, word: g.words.length, line: lines.length }, (i) => ({ word: i, line: lineOf.get(i) ?? 0 }), T, g.s) : null;
+
+      // away from the faces of the followed video (plan I8): moved to the other side while a head is where it sits
+      const shift = p.avoidFaces ? faceShift(p, host, T, halfHeight(p, layout)) : 0;
 
       ctx.save();
       ctx.globalAlpha *= alpha;
-      ctx.translate(0, dy);
+      ctx.translate(0, dy + shift);
       ctx.scale(scale * layout.scale, scale * layout.scale);
-      lines.forEach((line, li) => {
+      const top = -total / 2 + p.size * 0.35;
+      // the word said, alone: on the middle line, the others hidden
+      const shown = p.highlight === 'one-word' ? lines.flat().filter((w) => w.i === active).map((w) => ({ ...w, x: -w.width / 2 })) : null;
+      const rows = shown ? [shown] : lines;
+      rows.forEach((line, li) => {
+        if (!line.length) return;
         const left = Math.min(...line.map((x) => x.x)), width = Math.max(...line.map((x) => x.x + x.width)) - left;
-        const y = li * lh - total / 2 + p.size * 0.35;
+        const y = shown ? p.size * 0.35 : li * lh + top;
         if (p.box) {
           const [px, py] = p.boxPadding;
           ctx.fillStyle = canvasPaint(ctx, p.box) as string;
@@ -249,7 +313,16 @@ export const captions: NodeType<CaptionProps> = {
         for (const word of line) {
           const x = word.x;
           const on = word.i === active && p.highlight !== 'none';
+          const st = states?.[word.i];
+          if (st && !(st.opacity > 0.001)) continue;
           ctx.save();
+          if (st) {
+            ctx.translate(x + word.width / 2 + st.dx, y - p.size * 0.3 + st.dy);
+            if (st.rotation) ctx.rotate((st.rotation * Math.PI) / 180);
+            if (st.scale !== 1) ctx.scale(st.scale, st.scale);
+            ctx.translate(-(x + word.width / 2), -(y - p.size * 0.3));
+            ctx.globalAlpha *= clamp(st.opacity);
+          }
           if (on && p.highlight === 'scale') {
             const grow = 1 + 0.12 * easeOut(clamp((T - g.words[word.i].s) / 0.12));
             ctx.translate(x + word.width / 2, y - p.size * 0.3);
@@ -261,18 +334,44 @@ export const captions: NodeType<CaptionProps> = {
             roundRect(ctx, x - p.size * 0.14, y - p.size * 0.86, word.width + p.size * 0.28, p.size * 1.08, p.size * 0.18);
             ctx.fill();
           }
+          // bolder: the word set heavier, centred on its place
+          let wx = x;
+          if (on && p.highlight === 'bold') { ctx.font = fontOf({ ...p, weight: Math.min(1000, p.weight + 300) }, host); wx = x + (word.width - ctx.measureText(word.w).width) / 2; }
           if (p.stroke && p.strokeWidth > 0) {
             ctx.lineJoin = 'round';
             ctx.lineWidth = p.strokeWidth * 2;
             ctx.strokeStyle = p.stroke;
-            ctx.strokeText(word.w, x, y);
+            ctx.strokeText(word.w, wx, y);
           }
-          // the word said: in the accent colour, or dark on its accent box
-          ctx.fillStyle = !on ? p.color : p.highlight === 'color' ? p.activeColor : p.highlight === 'box' ? '#0B0F12' : p.color;
-          ctx.fillText(word.w, x, y);
+          // the word said: in the accent colour, or dark on its accent box; filling as it is said
+          const base = own(word.i);
+          ctx.fillStyle = !on ? (p.highlight === 'fill' && said(word.i) && !p.saidColor ? p.activeColor : base) : p.highlight === 'color' ? p.activeColor : p.highlight === 'box' ? '#0B0F12' : base;
+          ctx.fillText(word.w, wx, y);
+          if (on && p.highlight === 'fill') {
+            ctx.save();
+            ctx.beginPath(); ctx.rect(x - p.size * 0.1, y - p.size * 1.2, (word.width + p.size * 0.1) * progress(word.i) + p.size * 0.05, p.size * 1.6); ctx.clip();
+            ctx.fillStyle = p.activeColor; ctx.fillText(word.w, wx, y);
+            ctx.restore();
+          }
+          if (on && p.highlight === 'underline') {
+            ctx.fillStyle = p.activeColor;
+            ctx.fillRect(x, y + p.size * 0.12, word.width * easeOut(clamp(progress(word.i) * 3)), Math.max(2, p.size * 0.07));
+          }
           ctx.restore();
         }
       });
+      // the said word's emoji over the caption, popping in
+      const emoji = active >= 0 ? emojiOf(p.emojis, g.words[active].w) : null;
+      if (emoji) {
+        const pop = back(clamp((T - g.words[active].s) / 0.25));
+        ctx.save();
+        ctx.translate(0, (shown ? 0 : -total / 2) - p.size * 1.1);
+        ctx.scale(pop, pop);
+        ctx.font = `${Math.round(p.size * 1.1)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+        ctx.textAlign = 'center'; ctx.fillStyle = p.color;
+        ctx.fillText(emoji, 0, 0);
+        ctx.restore();
+      }
       ctx.restore();
     },
   },

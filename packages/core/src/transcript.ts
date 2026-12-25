@@ -12,6 +12,8 @@ export interface TranscriptWord {
   /** start and end (s) */
   s: number;
   e: number;
+  /** who says it (a name or a label the transcription gave), when it is known (plan I8) */
+  speaker?: string;
 }
 
 export interface Transcript {
