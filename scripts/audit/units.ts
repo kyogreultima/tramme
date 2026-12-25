@@ -99,4 +99,7 @@ export async function openAuditPage(): Promise<AuditPage> {
 }
 
 /** an error, short enough for a line */
+/** how far two pictures of the same size are: the mean gap, the share of gaps over 40 levels (%), the worst */
+export const gap = (a: Buffer, b: Buffer) => { let sum = 0, big = 0, worst = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); sum += d; if (d > 40) big++; if (d > worst) worst = d; } return { mean: sum / a.length, big: (100 * big) / a.length, worst }; };
+
 export const said = (e: unknown) => (e as Error).message.split('\n').slice(0, 2).join(' ').replace(/https?:\S+/g, '').slice(0, 200);

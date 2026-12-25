@@ -7,14 +7,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { docOf, H, NEEDS, openAuditPage, said, units, W, type Unit } from './units.ts';
+import { docOf, gap, H, NEEDS, openAuditPage, said, units, W, type Unit } from './units.ts';
 
 const mode = process.argv[2] ?? 'sheet', flag = (k: string) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? undefined : process.argv[i + 1]; };
 const only = flag('only'), [part, parts] = (flag('part') ?? '0/1').split('/').map(Number), out = path.resolve(flag('out') ?? path.join(os.tmpdir(), 'tramme-audit'));
 fs.mkdirSync(out, { recursive: true });
 
 const page = await openAuditPage(), { call, pixels } = page;
-const gap = (a: Buffer, b: Buffer) => { let sum = 0, big = 0, worst = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); sum += d; if (d > 40) big++; if (d > worst) worst = d; } return { mean: sum / a.length, big: (100 * big) / a.length, worst }; };
 
 const mine = units.filter((u) => !only || u.name.includes(only)).filter((_, i) => i % parts === part);
 let failed = 0;
