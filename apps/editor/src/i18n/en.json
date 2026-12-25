@@ -1346,6 +1346,11 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "cmyk": "CMYK",
+    "charsClassic": "Classic",
+    "charsBlocks": "Blocks",
+    "charsBinary": "Binary",
+    "layerColours": "Layer's colours",
     "hexagon": "Hexagon",
     "triangle": "Triangle",
     "bayer": "Grid",

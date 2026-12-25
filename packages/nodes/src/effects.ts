@@ -632,6 +632,21 @@ export const denoise: EffectType<{ radius: number; threshold: number }> = {
   gl: { code: BILATERAL },
 };
 
+/**
+ * How strongly the light changes at a point (Sobel), on uImage. The taps sit two composition pixels apart (a
+ * fraction of a pixel in a smaller render, read between pixels): lines soft enough across to keep their width
+ * and weight at any render size.
+ */
+const SOBEL = `float lumAt(vec2 q) { vec4 c = texture(uImage, q); return dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); }
+float sobel(vec2 uv) {
+  vec2 t = 2.0 * uScale / uRes;
+  float tl = lumAt(uv + vec2(-t.x, t.y)), tc = lumAt(uv + vec2(0.0, t.y)), tr = lumAt(uv + t);
+  float ml = lumAt(uv - vec2(t.x, 0.0)), mr = lumAt(uv + vec2(t.x, 0.0));
+  float bl = lumAt(uv - t), bc = lumAt(uv - vec2(0.0, t.y)), br = lumAt(uv + vec2(t.x, -t.y));
+  float gx = tr + 2.0 * mr + br - tl - 2.0 * ml - bl, gy = tl + 2.0 * tc + tr - bl - 2.0 * bc - br;
+  return length(vec2(gx, gy));
+}`;
+
 export const edges: EffectType<{ strength: number; mode: string }> = {
   type: 'fx.edges', title: 'Find edges', category: 'Finishing', stage: 'layer',
   description: 'the outlines of what is in the picture, as lines',
@@ -641,16 +656,9 @@ export const edges: EffectType<{ strength: number; mode: string }> = {
   },
   canvas2d: { reach: () => 2 },
   gl: {
-    code: `float lumAt(vec2 q) { vec4 c = texture(uImage, q); return dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); }
+    code: `${SOBEL}
 vec4 effect(vec2 uv) {
-  // two composition pixels apart (a fraction of a pixel in a smaller render, read between pixels): lines
-  // soft enough across to keep their width and weight at any render size
-  vec2 t = 2.0 * uScale / uRes;
-  float tl = lumAt(uv + vec2(-t.x, t.y)), tc = lumAt(uv + vec2(0.0, t.y)), tr = lumAt(uv + t);
-  float ml = lumAt(uv - vec2(t.x, 0.0)), mr = lumAt(uv + vec2(t.x, 0.0));
-  float bl = lumAt(uv - t), bc = lumAt(uv - vec2(0.0, t.y)), br = lumAt(uv + vec2(t.x, -t.y));
-  float gx = tr + 2.0 * mr + br - tl - 2.0 * ml - bl, gy = tl + 2.0 * tc + tr - bl - 2.0 * bc - br;
-  float e = clamp(length(vec2(gx, gy)) * u_strength * 0.5, 0.0, 1.0);
+  float e = clamp(sobel(uv) * u_strength * 0.5, 0.0, 1.0);
   vec4 c = texture(uImage, uv);
   vec3 rgb = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);
   if (u_mode < 0.5) return vec4(vec3(e), 1.0) * max(c.a, e);
@@ -815,6 +823,174 @@ vec4 effect(vec2 uv) {
   float y = clamp(floor(dot(rgb, ${LUMA}) * n + 0.5 + t), 0.0, n) / n;
   vec3 o = u_palette < 1.5 ? vec3(y) : mix(u_dark.rgb, u_light.rgb, y);
   return vec4(o * c.a, c.a);
+}`,
+  },
+};
+
+/**
+ * Ink coverage of an amplitude-modulated screen (plan H6.2): at a point of the render (px), with a cell and an
+ * angle in render pixels, for an ink amount f. Dots of area f up to half, then paper dots at the corners; lines a
+ * band of width f. Read at 4 × 4 points over the pixel, so a smaller render carries the same ink (B20).
+ */
+const SCREEN = `float screenAt(vec2 px, float cell, float a, float f, bool lines) {
+  vec2 r = vec2(px.x * cos(a) + px.y * sin(a), -px.x * sin(a) + px.y * cos(a)) / cell;
+  // each point a quarter pixel wide: its share of the edge, not all or nothing
+  if (lines) return clamp((f * 0.5 - abs(fract(r.y) - 0.5)) * cell * 4.0 + 0.5, 0.0, 1.0);
+  if (f <= 0.5) return clamp((sqrt(f / 3.14159265) - length(fract(r) - 0.5)) * cell * 4.0 + 0.5, 0.0, 1.0);
+  return 1.0 - clamp((sqrt((1.0 - f) / 3.14159265) - length(fract(r + 0.5) - 0.5)) * cell * 4.0 + 0.5, 0.0, 1.0);
+}
+float screen(vec2 uv, float cell, float a, float f, bool lines) {
+  if (f <= 0.0) return 0.0;
+  float s = 0.0;
+  for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) s += screenAt(uv * uRes + (vec2(float(i), float(j)) + 0.5) / 4.0 - 0.5, cell, a, clamp(f, 0.0, 1.0), lines);
+  return s / 16.0;
+}`;
+
+export const halftone: EffectType<{ cell: number; angle: number; mode: string; ink: string; paper: string; amount: number }> = {
+  type: 'fx.halftone', title: 'Halftone', category: 'Stylize', stage: 'layer',
+  description: 'the layer printed in dots or lines of ink, their size the darkness they stand for; or in the four inks of a press',
+  props: {
+    cell: { type: 'number', default: 8, min: 2, max: 60, step: 0.5, unit: 'px', label: 'Cell' },
+    angle: { type: 'number', default: 45, min: 0, max: 180, step: 1, unit: 'deg', label: 'Angle' },
+    mode: { type: 'enum', default: 'dots', options: ['dots', 'lines', 'cmyk'], label: 'Screen' },
+    ink: { type: 'color', default: '#141414', label: 'Ink', description: 'the black ink' },
+    paper: { type: 'color', default: '#F7F4EC', label: 'Paper' },
+    amount: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: 'Amount' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `#include <color>
+${SCREEN}
+vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv);
+  if (c.a <= 0.0) return c;
+  vec3 rgb = c.rgb / c.a, paper = srgbToLinear(u_paper.rgb), ink = srgbToLinear(u_ink.rgb);
+  float cell = max(u_cell * uScale, 0.5), a = radians(u_angle);
+  vec3 lin;
+  if (u_mode < 1.5) {
+    // as much ink as it takes to give the picture's light back, mixed as light mixes
+    float f = 1.0 - dot(srgbToLinear(rgb), vec3(0.2126, 0.7152, 0.0722));
+    lin = mix(paper, ink, screen(uv, cell, a, f, u_mode > 0.5));
+  } else {
+    // cyan, magenta and yellow with the shared grey taken by the black, each screen at its own angle
+    vec3 cmy = 1.0 - rgb; float k = min(cmy.r, min(cmy.g, cmy.b)); cmy -= k;
+    lin = paper * mix(vec3(1.0), vec3(0.0, 0.62, 0.92), screen(uv, cell, a - 0.5236, cmy.r, false))
+      * mix(vec3(1.0), vec3(0.93, 0.0, 0.55), screen(uv, cell, a + 0.5236, cmy.g, false))
+      * mix(vec3(1.0), vec3(1.0, 0.93, 0.0), screen(uv, cell, a - 0.7854, cmy.b, false));
+    lin = mix(lin, ink, screen(uv, cell, a, k, false));
+  }
+  return vec4(mix(rgb, linearToSrgb(lin), u_amount) * c.a, c.a);
+}`,
+  },
+};
+
+export const crosshatch: EffectType<{ spacing: number; width: number; ink: string; paper: string }> = {
+  type: 'fx.crosshatch', title: 'Crosshatch', category: 'Stylize', stage: 'layer',
+  description: 'the layer drawn in pen strokes: one direction in the half tones, crossed again and again in the shadows',
+  props: {
+    spacing: { type: 'number', default: 7, min: 2, max: 40, step: 0.5, unit: 'px', label: 'Spacing' },
+    width: { type: 'number', default: 1.2, min: 0.3, max: 10, step: 0.1, unit: 'px', label: 'Stroke' },
+    ink: { type: 'color', default: '#1A1A1A', label: 'Ink' },
+    paper: { type: 'color', default: '#F7F4EC', label: 'Paper' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `#include <color>
+float hatchAt(vec2 px, float a, float s, float w) { if (w <= 0.0) return 0.0; float d = (px.x * cos(a) + px.y * sin(a)) / s; return clamp((w * 0.5 - abs(fract(d) - 0.5) * s) * 4.0 + 0.5, 0.0, 1.0); }
+vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv);
+  if (c.a <= 0.0) return c;
+  float light = dot(srgbToLinear(c.rgb / c.a), vec3(0.2126, 0.7152, 0.0722));
+  float s = max(u_spacing * uScale, 1.0), w = u_width * uScale;
+  // each direction comes in as the picture darkens past its level
+  float lv[4] = float[4](0.6, 0.35, 0.16, 0.05), ang[4] = float[4](0.7854, -0.7854, 0.0, 1.5708);
+  float paperLeft = 0.0;
+  for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) {
+    vec2 px = uv * uRes + (vec2(float(i), float(j)) + 0.5) / 4.0 - 0.5;
+    float clear = 1.0;
+    for (int k = 0; k < 4; k++) clear *= 1.0 - hatchAt(px, ang[k], s, w * smoothstep(lv[k] + 0.06, lv[k] - 0.06, light));
+    paperLeft += clear;
+  }
+  vec3 lin = mix(srgbToLinear(u_ink.rgb), srgbToLinear(u_paper.rgb), paperLeft / 16.0);
+  return vec4(linearToSrgb(lin) * c.a, c.a);
+}`,
+  },
+};
+
+/** 5 × 7 glyphs, a row of 5 bits each, the leftmost the highest: " .:-=+*#%@" then "0" and "1" */
+const GLYPHS = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 4, 0, 0, 0, 0, 14, 0, 0, 0, 0, 0, 14, 0, 14, 0, 0, 0, 4, 4, 31, 4, 4, 0, 0, 21, 14, 31, 14, 21, 0, 10, 10, 31, 10, 31, 10, 10, 25, 26, 2, 4, 8, 11, 19, 14, 17, 23, 21, 23, 16, 14, 14, 17, 19, 21, 25, 17, 14, 4, 12, 4, 4, 4, 4, 14];
+
+export const ascii: EffectType<{ size: number; charset: string; colour: string; ink: string; background: string }> = {
+  type: 'fx.ascii', title: 'ASCII', category: 'Stylize', stage: 'layer',
+  description: 'the layer drawn in characters, denser ones where it is brighter, as on a terminal',
+  props: {
+    size: { type: 'number', default: 12, min: 4, max: 64, step: 0.5, unit: 'px', label: 'Size', description: 'a character\'s height' },
+    charset: { type: 'enum', default: 'classic', options: ['classic', 'blocks', 'binary'], label: 'Characters', description: ' .:-=+*#%@, shaded blocks, or ones and zeros' },
+    colour: { type: 'enum', default: 'layerColours', options: ['layerColours', 'ink'], label: 'Colour', description: 'each character in the picture\'s colour there, or all in the ink' },
+    ink: { type: 'color', default: '#3DFF7A', label: 'Ink' },
+    background: { type: 'color', default: '#050805', label: 'Background' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.size * k) },
+  gl: {
+    code: `#include <color>
+#include <noise>
+const int GLYPH[${GLYPHS.length}] = int[${GLYPHS.length}](${GLYPHS.join(', ')});
+// whether a character covers a point of its cell (f in [0, 1) across and down), for a light in [0, 1]
+float lit(vec2 f, float l, vec2 cell) {
+  vec2 g = floor(f * vec2(6.0, 8.0));
+  if (u_charset > 0.5 && u_charset < 1.5) {
+    // a shaded block: a quarter, a half, three quarters or the whole of its points
+    float lv = floor(l * 4.999), m = mod(g.x + g.y * 2.0, 4.0);
+    return (lv >= 4.0 || (lv >= 3.0 && m != 3.0) || (lv >= 2.0 && mod(g.x + g.y, 2.0) < 1.0) || (lv >= 1.0 && m == 0.0)) ? 1.0 : 0.0;
+  }
+  if (g.x > 4.0 || g.y > 6.0) return 0.0;
+  int n = u_charset < 0.5 ? int(floor(l * 9.999)) : 10 + int(hash12(cell + uSeed * 31.0) * 1.999);
+  if (u_charset > 1.5 && l < 0.1) return 0.0;
+  return float((GLYPH[n * 7 + int(g.y)] >> (4 - int(g.x))) & 1);
+}
+vec4 effect(vec2 uv) {
+  // in pixels from the top left, as characters are read
+  vec2 box = vec2(0.75, 1.0) * max(u_size * uScale, 2.0), at = vec2(uv.x, 1.0 - uv.y) * uRes;
+  vec2 cell = floor(at / box), mid = (cell + 0.5) * box / uRes;
+  vec4 c = texture(uImage, clamp(vec2(mid.x, 1.0 - mid.y), vec2(0.0), vec2(1.0)));
+  if (c.a <= 0.0) return vec4(0.0);
+  vec3 rgb = c.rgb / c.a;
+  float l = clamp(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0), on = 0.0;
+  // 4 × 4 points over the pixel: smooth characters at any size
+  for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) {
+    vec2 p = at + (vec2(float(i), float(j)) + 0.5) / 4.0 - 0.5;
+    on += lit(fract(p / box), l, floor(p / box));
+  }
+  vec3 fg = u_colour < 0.5 ? rgb / max(max(rgb.r, max(rgb.g, rgb.b)), 0.25) : u_ink.rgb;
+  vec3 lin = mix(srgbToLinear(u_background.rgb), srgbToLinear(clamp(fg, 0.0, 1.0)), on / 16.0);
+  return vec4(linearToSrgb(lin), 1.0) * c.a;
+}`,
+  },
+};
+
+export const comic: EffectType<{ levels: number; outline: number; dots: number; ink: string }> = {
+  type: 'fx.comic', title: 'Comic', category: 'Stylize', stage: 'layer',
+  description: 'the layer as a printed comic: flat colours, inked outlines and dots in the shadows',
+  props: {
+    levels: { type: 'number', default: 4, min: 2, max: 12, step: 1, label: 'Levels' },
+    outline: { type: 'number', default: 1.5, min: 0, max: 6, step: 0.05, label: 'Outline' },
+    dots: { type: 'number', default: 6, min: 0, max: 30, step: 0.5, unit: 'px', label: 'Dots', description: 'the size of the shadows\' dots; 0, none' },
+    ink: { type: 'color', default: '#111111', label: 'Ink' },
+  },
+  canvas2d: { reach: () => 2 },
+  gl: {
+    code: `#include <color>
+${SOBEL}
+${SCREEN}
+vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv);
+  if (c.a <= 0.0) return c;
+  vec3 rgb = c.rgb / c.a;
+  float n = max(floor(u_levels + 0.5) - 1.0, 1.0), l = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+  vec3 lin = srgbToLinear(floor(rgb * n + 0.5) / n), ink = srgbToLinear(u_ink.rgb);
+  if (u_dots > 0.0) lin = mix(lin, ink, screen(uv, max(u_dots * uScale, 0.5), 0.7854, clamp((0.42 - l) * 1.6, 0.0, 0.6), false));
+  lin = mix(lin, ink, clamp(sobel(uv) * u_outline * 0.5, 0.0, 1.0));
+  return vec4(linearToSrgb(lin) * c.a, c.a);
 }`,
   },
 };

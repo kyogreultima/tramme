@@ -1,6 +1,6 @@
 import { BUILTIN_CHECKS, Registry } from '@tramme/core';
 import { timeShift } from './timeshift.ts';
-import { extrude, gradientOverlay, longShadow, reflection, bevel, innerGlow, innerShadow, outline, sticker, bloom, blur, blurDirectional, blurRadial, blurVariable, blurZoom, bokeh, chromatic, surfaceBlur, backdrop, sharpen, denoise, edges, emboss, pixelate, posterize, threshold, gradientMap, dither, tiltShift, color, curves, depthBlur, displace, mirror, morph, exposure, glow, grade, grain, key, lut, matte, parallax, pin, reveal, shadow, smooth, tint, transition, vignette, wheels, whip } from './effects.ts';
+import { extrude, gradientOverlay, longShadow, reflection, bevel, innerGlow, innerShadow, outline, sticker, bloom, blur, blurDirectional, blurRadial, blurVariable, blurZoom, bokeh, chromatic, surfaceBlur, backdrop, sharpen, denoise, edges, emboss, pixelate, posterize, threshold, gradientMap, dither, halftone, crosshatch, ascii, comic, tiltShift, color, curves, depthBlur, displace, mirror, morph, exposure, glow, grade, grain, key, lut, matte, parallax, pin, reveal, shadow, smooth, tint, transition, vignette, wheels, whip } from './effects.ts';
 import { GRADING } from './grading.ts';
 import { comp } from './comp.ts';
 import { particles } from './particles.ts';
@@ -28,7 +28,7 @@ export { canvasPaint, fillStroke, toPath2D } from './paint.ts';
 export { setWebSceneSource, setWebSceneState, type WebSceneAsk, type WebSceneShot, type WebSceneState } from './webscene.ts';
 export type { CodeEntry } from './misc.ts';
 export const NODES = [rect, ellipse, path, image, model, solid, sequence, video, webscene, text, captions, counter, tag, receipt, callout, group, comp, adjust, particles, shader, follow, rope, cloth, flock, code, audio, timeShift];
-export const EFFECTS = [vignette, grain, bloom, exposure, chromatic, whip, grade, blur, blurDirectional, blurRadial, blurZoom, tiltShift, blurVariable, bokeh, surfaceBlur, backdrop, sharpen, denoise, edges, emboss, pixelate, posterize, threshold, gradientMap, dither, outline, innerShadow, innerGlow, bevel, sticker, gradientOverlay, longShadow, extrude, reflection, shadow, glow, color, tint, matte, smooth, displace, mirror, parallax, depthBlur, transition, morph, reveal, key, lut, curves, wheels, ...GRADING, pin];
+export const EFFECTS = [vignette, grain, bloom, exposure, chromatic, whip, grade, blur, blurDirectional, blurRadial, blurZoom, tiltShift, blurVariable, bokeh, surfaceBlur, backdrop, sharpen, denoise, edges, emboss, pixelate, posterize, threshold, gradientMap, dither, halftone, crosshatch, ascii, comic, outline, innerShadow, innerGlow, bevel, sticker, gradientOverlay, longShadow, extrude, reflection, shadow, glow, color, tint, matte, smooth, displace, mirror, parallax, depthBlur, transition, morph, reveal, key, lut, curves, wheels, ...GRADING, pin];
 // notes for the assistant (list_nodes)
 for (const n of NODES) n.ai ??= NODE_NOTES[n.type];
 for (const e of EFFECTS) e.ai ??= EFFECT_NOTES[e.type];

@@ -21,8 +21,8 @@ describe.skipIf(!CHROME)('stylisation', () => {
   let page: AuditPage;
   beforeAll(async () => { page = await units!.openAuditPage(); }, 120_000);
   afterAll(async () => { await page?.close(); });
-  const still = async (doc: unknown) => {
-    await page.call('open', doc, { raster: 'gpu' });
+  const still = async (doc: unknown, scale = 1) => {
+    await page.call('open', doc, { raster: 'gpu', scale });
     const r = await page.call('still', 0.5);
     expect(r.errors).toEqual([]);
     return sharp(Buffer.from((r.url as string).split(',')[1], 'base64')).removeAlpha().raw().toBuffer();
@@ -74,5 +74,55 @@ describe.skipIf(!CHROME)('stylisation', () => {
       expect(new Set(row(two, 90).map((_, x) => `${at(two, x, 90) > 128 ? 255 : 0},${at(two, x, 90, 2) > 128 ? 255 : 0}`))).toEqual(new Set(['0,255', '255,0']));
       expect(row(two, 90).every((v, x) => v <= 1 || v >= 254) && row(two, 90).every((_, x) => at(two, x, 90, 2) <= 1 || at(two, x, 90, 2) >= 254)).toBe(true);
     }
+  }, 60_000);
+
+  /** the mean light of a box of a picture `w` wide, in linear light, as an eye far enough sees a print */
+  const light = (b: Buffer, w: number, x0: number, y0: number, x1: number, y1: number) => {
+    let sum = 0, n = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const v = b[(y * w + x) * 3] / 255; sum += v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; n++; }
+    return sum / n;
+  };
+
+  it('prints a halftone with the same ink at half size as at full size, dots in the dark and paper in the light', async () => {
+    for (const mode of ['dots', 'lines', 'cmyk']) {
+      const fx = { type: 'fx.halftone', props: { cell: 10, mode, paper: '#FFFFFF', ink: '#000000' } };
+      const full = await still(film(fx)), half = await still(film(fx), 0.5);
+      // over the ramp's middle third, the same light within a few percent
+      expect(Math.abs(light(full, W, 107, 40, 213, 140) - light(half, W / 2, 53, 20, 107, 70))).toBeLessThan(0.02);
+      // ink and paper side by side in the shadows, paper alone at the white end
+      const dark = row(full, 90).slice(120, 170);
+      expect(Math.min(...dark)).toBeLessThan(30); expect(Math.max(...dark)).toBeGreaterThan(200);
+      expect(Math.min(...row(full, 90).slice(314))).toBeGreaterThan(245);
+    }
+  }, 120_000);
+
+  it('crosshatches more densely where it is darker, and leaves the white paper', async () => {
+    const h = await still(film({ type: 'fx.crosshatch', props: { spacing: 6, width: 1.5, paper: '#FFFFFF', ink: '#000000' } }));
+    const ink = (x0: number) => { let n = 0; for (let y = 60; y < 120; y++) for (let x = x0; x < x0 + 40; x++) n += at(h, x, y) < 128 ? 1 : 0; return n; };
+    expect(ink(20)).toBeGreaterThan(ink(120) * 1.25);
+    expect(ink(120)).toBeGreaterThan(ink(220));
+    expect(ink(280)).toBe(0);
+  }, 60_000);
+
+  it('draws characters you can read: the densest one where it is white, nothing where it is black', async () => {
+    const white = { type: 'shape.rect', transform: { position: [160, 90] }, props: { size: [W, H], fill: '#FFFFFF' } };
+    const a = await still(film({ type: 'fx.ascii', props: { size: 16, colour: 'ink', ink: '#FFFFFF', background: '#000000' } }, white));
+    // a character's cell is 12 × 16, its points 2 × 2: the "@" read at each point's middle
+    const AT = [14, 17, 23, 21, 23, 16, 14];
+    for (let gy = 0; gy < 7; gy++) for (let gx = 0; gx < 5; gx++) expect(at(a, 24 + gx * 2 + 1, 32 + gy * 2 + 1) > 128 ? 1 : 0).toBe((AT[gy] >> (4 - gx)) & 1);
+    const black = await still(film({ type: 'fx.ascii', props: { size: 16, colour: 'ink', ink: '#FFFFFF', background: '#000000' } }, { ...white, props: { size: [W, H], fill: '#000000' } }));
+    expect(Math.max(...row(black, 37))).toBe(0);
+  }, 60_000);
+
+  it('makes a comic of flat colours with inked outlines', async () => {
+    const box = { type: 'group', children: ['g', 'b'] };
+    const doc = film({ type: 'fx.comic', props: { levels: 3, dots: 0 } }, box) as { compositions: { main: { layers: Record<string, unknown> } } };
+    doc.compositions.main.layers.g = { type: 'shape.rect', transform: { position: [160, 90] }, props: { size: [W, H], fill: '#C8C8C8' } };
+    doc.compositions.main.layers.b = { type: 'shape.rect', transform: { position: [160, 90] }, props: { size: [100, 60], fill: '#707070' } };
+    const c = await still(doc);
+    // the greys put to the nearest of three levels; the edge at x 210 inked
+    expect(at(c, 40, 40)).toBe(255);
+    expect(Math.abs(at(c, 160, 90) - 128)).toBeLessThan(2);
+    expect(at(c, 210, 90)).toBeLessThan(40);
   }, 60_000);
 });

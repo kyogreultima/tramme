@@ -564,6 +564,7 @@ const ENUM_LABEL: Record<string, string> = {
   outside: m('inspector.outside'), inside: m('inspector.inside'),
   radial: m('inspector.radial'),
   lines: m('inspector.lookLines'), grey: m('inspector.lookGrey'),
+  cmyk: m('inspector.cmyk'), classic: m('inspector.charsClassic'), blocks: m('inspector.charsBlocks'), binary: m('inspector.charsBinary'), layerColours: m('inspector.layerColours'),
   hexagon: m('inspector.hexagon'), triangle: m('inspector.triangle'), bayer: m('inspector.bayer'), blueNoise: m('inspector.blueNoise'), mono: m('inspector.mono'), twoColours: m('inspector.twoColours'),
   // the patterns of a luma wipe (plan G10)
   ink: m('inspector.wipeInk'), pour: m('inspector.wipePour'), smoke: m('inspector.wipeSmoke'), brush: m('inspector.wipeBrush'), tear: m('inspector.wipeTear'), fabric: m('inspector.wipeFabric'), shards: m('inspector.wipeShards'), iris: m('inspector.wipeIris'), clock: m('inspector.wipeClock'), diamond: m('inspector.wipeDiamond'), blinds: m('inspector.wipeBlinds'), checker: m('inspector.wipeChecker'), dissolve: m('inspector.wipeDissolve'), clouds: m('inspector.wipeClouds'), ripples: m('inspector.wipeRipples'), spiral: m('inspector.wipeSpiral'), dots: m('inspector.wipeDots'), diagonal: m('inspector.wipeDiagonal'), doors: m('inspector.wipeDoors'), cross: m('inspector.wipeCross'), waves: m('inspector.wipeWaves'), honeycomb: m('inspector.wipeHoneycomb'), cracks: m('inspector.wipeCracks'), bubbles: m('inspector.wipeBubbles'),
