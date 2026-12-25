@@ -37,6 +37,7 @@ export * from './picture.ts';
 export * from './checks.ts';
 export * from './check-report.ts';
 export * from './motion.ts';
+export * from './motion-presets.ts';
 export * from './cues.ts';
 export * from './analysis.ts';
 export * from './events.ts';

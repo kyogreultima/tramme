@@ -92,7 +92,7 @@ export function drawChip(ctx: CanvasRenderingContext2D, c: Chip, x: number, y: n
   }
 }
 
-interface TextProps extends TypeProps { text: string; lineHeight: number; baseline: CanvasTextBaseline }
+interface TextProps extends TypeProps { text: string; lineHeight: number; baseline: CanvasTextBaseline; reveal: number }
 
 export const text: NodeType<TextProps> = {
   type: 'text', title: 'Text', category: 'Text',
@@ -102,6 +102,7 @@ export const text: NodeType<TextProps> = {
     ...TYPE,
     lineHeight: { type: 'number', default: 1.2, label: 'Line height', step: 0.05, unit: 'em', group: 'Typography' },
     baseline: { type: 'enum', default: 'alphabetic', options: ['alphabetic', 'top', 'middle', 'bottom'], label: "Baseline", group: 'Typography' },
+    reveal: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: 'Letters shown', group: 'Appearance', description: 'the share of its letters drawn, in reading order, each in its place (a typewriter): 1 shows them all' },
   },
   bounds(p, host) {
     const ctx = measureCtx();
@@ -116,7 +117,17 @@ export const text: NodeType<TextProps> = {
       setType(ctx, p, host);
       ctx.textBaseline = p.baseline;
       ctx.textAlign = 'left';
-      p.text.split('\n').forEach((line, i) => ctx.fillText(line, alignX(p.align, runWidth(ctx, line, p)), i * p.lineHeight * p.size));
+      const lines = p.text.split('\n');
+      if (!(p.reveal < 1)) { lines.forEach((line, i) => ctx.fillText(line, alignX(p.align, runWidth(ctx, line, p)), i * p.lineHeight * p.size)); return; }
+      // a typewriter: whole letters (as a reader counts them) in reading order, each where the whole line puts it
+      const all = lines.map((line) => graphemes(line)), total = all.reduce((n, g) => n + g.length, 0);
+      let left = Math.floor(Math.max(0, p.reveal) * total + 1e-6);
+      lines.forEach((line, i) => {
+        if (left <= 0) return;
+        const shown = all[i].slice(0, left).join('');
+        left -= all[i].length;
+        ctx.fillText(shown, alignX(p.align, runWidth(ctx, line, p)), i * p.lineHeight * p.size);
+      });
     },
   },
 };

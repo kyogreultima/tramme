@@ -39,6 +39,8 @@ export interface ModifierContext {
   position?(id: string, t?: number): Vec2 | null;
   /** the composition's width and height (a time field's angle and distance cross it) */
   size?: Vec2;
+  /** the in and out points of the layer owning this property (composition time): an entrance and an exit are timed from them */
+  span?: [number, number];
 }
 
 export interface ModifierType {
@@ -48,6 +50,8 @@ export interface ModifierType {
   /** notes for the assistant */
   ai?: AiNotes;
   params: PropSchema;
+  /** the tool that writes it on a layer (its menus leave it out: one animation spans several properties) */
+  writtenBy?: string;
   apply(value: unknown, params: Record<string, any>, ctx: ModifierContext): unknown;
 }
 

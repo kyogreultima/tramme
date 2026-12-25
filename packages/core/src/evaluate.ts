@@ -359,7 +359,7 @@ export class Evaluator {
       transform: this.evalSchema(ctx, `${id}.transform`, TRANSFORM_SCHEMA) as unknown as EvaluatedTransform,
       effects: (layer.effects || []).filter((e) => e.enabled !== false).map((e) => ({
         id: e.id, type: e.type, props: this.evalSchema(ctx, `${id}.effects.${e.id}`, this.effectSchema(e.type)),
-      })),
+      })).filter((e) => !this.idle(e, layer, ctx)),
       masks: (layer.masks || []).filter((mk) => mk.enabled !== false).map((mk) => ({ id: mk.id, props: this.evalSchema(ctx, `${id}.masks.${mk.id}`, MASK_SCHEMA) })),
       children: node.container ? this.stack(ctx, layer.children || []) : [],
       // a clip layer is used even when hidden; it follows its own in/out
@@ -442,6 +442,14 @@ export class Evaluator {
       return Number.isFinite(v) ? v : 0;
     };
     return integrate(at, from, ctx.t, breaks);
+  }
+
+  /** an effect that says it leaves the picture as it is at this instant (a reveal once it has finished): not drawn, so the frame is the layer's own */
+  private idle(e: { type: string; props: Record<string, unknown> }, layer: Layer, ctx: FrameCtx): boolean {
+    const type = this.registry.hasEffect(e.type) ? this.registry.effect(e.type) : null;
+    if (!type?.idle) return false;
+    const start = layer.in ?? 0;
+    return type.idle(e.props, ctx.t - start, (layer.out ?? ctx.comp.duration) - start);
   }
 
   private effectSchema(type: string) {
@@ -568,12 +576,13 @@ export class Evaluator {
     // an instance of a distribution: its rank among the instances, and noise of its own
     const [index, count] = ctx.inst?.rank ?? this.rank(ctx.comp, selfId);
     const seed = seedOf(address) + (ctx.inst?.rank ? ctx.inst.rank[0] * 7919 : 0);
+    const owner = ctx.comp.layers[selfId], span: [number, number] = [owner?.in ?? 0, owner?.out ?? ctx.comp.duration];
     for (let k = 0; k < upto; k++) {
       const spec = mods[k];
       if (!this.registry.hasModifier(spec.type)) throw new EvalError(address, `unknown modifier "${spec.type}"`);
       const m = this.registry.modifier(spec.type);
       const mc: ModifierContext = {
-        t: ctx.t, fps: ctx.comp.fps, index, count, seed, size: [ctx.comp.width, ctx.comp.height],
+        t: ctx.t, fps: ctx.comp.fps, index, count, seed, size: [ctx.comp.width, ctx.comp.height], span,
         audio: (source: string) => this.audioAt(ctx, source),
         position: (id: string, t2?: number) => this.layerPosition(ctx, address, id || selfId, t2 ?? ctx.t),
         keys: kp ? kp.$k : null,

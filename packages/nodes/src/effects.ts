@@ -407,6 +407,101 @@ export const whip: EffectType<{ amount: number; angle: number }> = {
   },
 };
 
+/**
+ * What an entrance or an exit does that is not a transformation (plan F2): a wipe, an iris, a blur,
+ * letters typed, a glitch, a dissolve into particles, timed from the layer's in point (an entrance)
+ * or its out point (an exit). Outside that time it is not drawn at all (idle), so the layer is
+ * exactly itself. The animate tool writes it with the transform's motion modifiers.
+ */
+export const reveal: EffectType<{ role: 'in' | 'out'; kind: string; duration: number; delay: number; ease: string; direction: string; intensity: number; steps: number }> = {
+  type: 'fx.reveal', title: 'Reveal', category: 'Effects', stage: 'layer',
+  description: 'the layer appears (or goes) by a wipe, an iris, a blur, letters typed, a glitch or a dissolve, from its in point (or to its out point)',
+  props: {
+    role: { type: 'enum', default: 'in', options: ['in', 'out'], label: 'Role', animatable: false, description: 'in: from the in point; out: up to the out point' },
+    kind: { type: 'enum', default: 'wipe', options: ['wipe', 'iris', 'blur', 'typewriter', 'glitch', 'dissolve'], label: 'Kind', animatable: false },
+    duration: { type: 'number', default: 0.6, min: 0.01, step: 0.05, unit: 's', label: 'Duration', animatable: false },
+    delay: { type: 'number', default: 0, min: 0, step: 0.05, unit: 's', label: 'Delay', animatable: false, description: 'after the in point (in), before the out point (out)' },
+    ease: { type: 'enum', default: 'out', options: ['linear', 'in', 'out', 'inOut'], label: 'Curve', animatable: false },
+    direction: { type: 'enum', default: 'left', options: ['left', 'right', 'up', 'down'], label: 'Direction', animatable: false, description: 'the side it comes from (wipe)' },
+    intensity: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: 'Intensity', animatable: false },
+    steps: { type: 'number', default: 12, min: 1, max: 400, step: 1, label: 'Letters', animatable: false, description: 'typewriter: how many steps (the letters of a text)' },
+  },
+  // done (or not started): the layer as it is
+  idle: (p, time, span) => {
+    const d = Math.max(1e-6, p.duration), u = p.role === 'out' ? (span - p.delay - time) / d : (time - p.delay) / d;
+    return u > 1 - 1e-9;
+  },
+  gl: {
+    code: `float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float curve(float u) {
+  int e = int(u_ease + 0.5);
+  if (e == 0) return u;
+  if (e == 1) return u * u * u;
+  if (e == 2) return 1.0 - pow(1.0 - u, 3.0);
+  return u < 0.5 ? 4.0 * u * u * u : 1.0 - pow(-2.0 * u + 2.0, 3.0) / 2.0;
+}
+vec4 effect(vec2 uv) {
+  float d = max(u_duration, 0.000001);
+  float u = u_role < 0.5 ? (uLayerTime - u_delay) / d : (uDuration - u_delay - uLayerTime) / d;
+  vec4 c = texture(uImage, uv);
+  if (u > 0.99999) return c;
+  u = clamp(u, 0.0, 1.0);
+  float e = curve(u);
+  vec2 lo = uBox.xy, hi = uBox.zw, size = max(hi - lo, vec2(1e-4));
+  vec2 q = (uv - lo) / size;
+  int k = int(u_kind + 0.5);
+  if (k == 0) {
+    // wipe: an edge crossing from the side it comes from, soft by the intensity
+    int dir = int(u_direction + 0.5);
+    float s = dir == 0 ? q.x : dir == 1 ? 1.0 - q.x : dir == 2 ? 1.0 - q.y : q.y;
+    float soft = 0.08 * u_intensity;
+    float m = 1.0 - smoothstep(e * (1.0 + soft) - soft, e * (1.0 + soft), s);
+    return c * m;
+  }
+  if (k == 1) {
+    // iris: a circle opening from the middle of the layer
+    vec2 px = (uv - (lo + hi) * 0.5) * uRes;
+    float r = length(size * uRes) * 0.5, soft = 0.06 * u_intensity * r;
+    float m = 1.0 - smoothstep(e * (r + soft) - soft, e * (r + soft), length(px));
+    return c * m;
+  }
+  if (k == 2) {
+    // blur: a ring of taps, wider while it is far from done, and fading in
+    float rad = (1.0 - e) * 24.0 * u_intensity * uScale;
+    vec4 sum = c;
+    for (int i = 0; i < 16; i++) {
+      float a = float(i) * 2.39996, rr = rad * sqrt((float(i) + 0.5) / 16.0);
+      sum += texture(uImage, uv + vec2(cos(a), sin(a)) * rr / uRes);
+    }
+    return sum / 17.0 * e;
+  }
+  if (k == 3) {
+    // typewriter: from left to right in as many steps as there are letters
+    float n = max(1.0, u_steps), shown = floor(e * n + 0.0001) / n;
+    return q.x < shown ? c : vec4(0.0);
+  }
+  if (k == 4) {
+    // glitch: bands torn sideways, colours split, flickering in
+    float away = 1.0 - e;
+    float band = floor(q.y * 18.0), tick = floor(uLayerTime * 24.0);
+    float r = hash2(vec2(band, tick + uSeed * 97.0));
+    float shift = (r > 0.55 ? (r - 0.55) * 0.5 : 0.0) * away * u_intensity;
+    vec2 off = vec2(shift * size.x, 0.0), split = vec2(0.012 * away * u_intensity * size.x, 0.0);
+    vec4 g = texture(uImage, uv - off);
+    vec4 o = vec4(texture(uImage, uv - off + split).r, g.g, texture(uImage, uv - off - split).b, g.a);
+    float on = step(hash2(vec2(tick, uSeed * 31.0)) * 0.9, e);
+    return o * max(on, e * e);
+  }
+  // dissolve: cells that gather from scattered places, each at its own moment
+  float cell = max(2.0, 6.0 * uScale);
+  vec2 id = floor(uv * uRes / cell);
+  float r = hash2(id + uSeed * 13.0), s = clamp((e - r * 0.6) / 0.4, 0.0, 1.0);
+  vec2 fly = (vec2(hash2(id + 3.1), hash2(id + 7.7)) - 0.5) * 2.0 * 80.0 * u_intensity * uScale * (1.0 - s);
+  return texture(uImage, uv - fly / uRes) * s;
+}`,
+  },
+};
+
 /** a colour grade in linear light: exposure of the shadows and highlights, saturation, temperature */
 export const grade: EffectType<{ lift: number; gain: number; saturation: number; temperature: number }> = {
   type: 'look.grade', title: 'Colour grade', category: 'Finishing', stage: 'finish',

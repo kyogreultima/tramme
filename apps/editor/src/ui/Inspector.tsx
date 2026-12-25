@@ -118,7 +118,7 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
       items.push({ label: t('inspector.linkToAnotherProperty'), icon: kind === 'link' ? 'check' : 'link', onClick: () => kind !== 'link' && setRaw({ $link: '' } as Prop, t('inspector.linkName', { name: label })) });
       if (def.type === 'number' || def.type === 'vec2') {
         items.push('sep', { section: t('inspector.addAModifier') });
-        for (const mod of S.registry.value.listModifiers()) {
+        for (const mod of S.registry.value.listModifiers().filter((m) => !m.writtenBy)) {
           items.push({ label: tr(mod.title), icon: 'wand', hint: mod.type, onClick: () => commit(t('inspector.modifierOnName', { modifier: tr(mod.title), name: label }), addModifierOps(ctx.doc, path, { type: mod.type }, value)) });
         }
       }

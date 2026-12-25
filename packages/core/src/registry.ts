@@ -6,6 +6,7 @@
 
 import type { Asset, ColorSpace, Layer, Vec2 } from './types.ts';
 import { BUILTIN_MODIFIERS, type ModifierType } from './modifiers.ts';
+import { motion } from './motion-presets.ts';
 import type { fitText } from './text-fit.ts';
 import type { graphemes, textUnits } from './graphemes.ts';
 import { TOOL_NAME, type AiNotes, type KitType, type PromptType, type ToolType } from './tools.ts';
@@ -322,6 +323,8 @@ export interface EffectType<P = any> {
   stage: 'finish' | 'layer';
   /** props set when the effect is added from a menu, where they differ from the defaults that documents made before keep */
   added?: Partial<P>;
+  /** true when, at this instant (seconds since the layer's in point, of its span), the effect leaves the picture as it is: it is not drawn at all, so the frame is exactly the layer's own */
+  idle?(props: P, layerTime: number, layerSpan: number): boolean;
   /**
    * Layer effects on Canvas2D: the layer is drawn alone on a transparent
    * canvas of the frame's size; apply() may change those pixels, then the
@@ -412,7 +415,7 @@ export interface PluginModule {
 export class Registry {
   private nodes = new Map<string, NodeType>();
   private effects = new Map<string, EffectType>();
-  private modifiers = new Map<string, ModifierType>(BUILTIN_MODIFIERS.map((m) => [m.type, m]));
+  private modifiers = new Map<string, ModifierType>([...BUILTIN_MODIFIERS, motion].map((m) => [m.type, m]));
   private tools = new Map<string, ToolEntry>();
   private prompts = new Map<string, { prompt: PromptType; from: string }>();
   private checks = new Map<string, { check: CheckType; from: string }>();
