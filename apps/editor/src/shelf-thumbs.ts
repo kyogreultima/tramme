@@ -53,10 +53,40 @@ export function sampleFilm(kind: 'empty' | 'subject' | 'cut', width = THUMB_W, h
   return { doc, selection: [] };
 }
 
+/** the person's own picture a colour look is shown on (plan F9.2): the chosen video or image layer of the film, at the playhead */
+export interface LookSubject { key: string; doc: TrammeDoc; layer: string; time: number }
+
+/**
+ * The chosen video or image layer as a film of its own: the layer alone, as it is (its timing, its own
+ * corrections), in a frame of the composition's size, with the files it reads; null when none is chosen.
+ * Its key changes with the layer, its file, its effects and the playhead (to a tenth of a second).
+ */
+export function lookSubject(doc: TrammeDoc, compId: string, selection: readonly string[], time: number): LookSubject | null {
+  const c = doc.compositions[compId], id = selection.find((x) => c?.layers[x] && (c.layers[x].type === 'video' || c.layers[x].type === 'image'));
+  if (!c || !id) return null;
+  const layer = c.layers[id], p = (layer.props ?? {}) as { image?: string; video?: string }, asset = p.image ?? p.video ?? '';
+  const t = Math.round(time * 10) / 10;
+  const used = Object.fromEntries(Object.entries(doc.assets).filter(([k]) => JSON.stringify(layer).includes(JSON.stringify(k))));
+  const film: TrammeDoc = {
+    schema: 'tramme/1', meta: { title: 'Thumbnail' }, tokens: doc.tokens ?? {}, assets: used, root: 'main',
+    compositions: { main: { name: 'Thumbnail', width: c.width, height: c.height, fps: c.fps, duration: Math.max(c.duration, t + 0.5), background: BACKGROUND, layers: { [id]: structuredClone(layer) }, order: [id] } },
+  } as TrammeDoc;
+  const print = hashText(JSON.stringify([layer, used]));
+  return { key: `${id}:${asset}:${print}:${t}`, doc: film, layer: id, time: t };
+}
+
+/** the id a thumbnail is kept under: a colour look's is its own on the person's picture */
+export const thumbId = (e: ShelfEntry, on: LookSubject | null) => (on && e.category === 'colours' && e.action.kind === 'stack' ? `${e.id}@${on.key}` : e.id);
+
 /** the film a thumbnail is drawn from and the instants it is drawn at; null: the entry shows no picture (a sound) or does nothing here */
-export async function thumbFilm(e: ShelfEntry, reg: Registry): Promise<{ doc: TrammeDoc; times: number[] } | null> {
+export async function thumbFilm(e: ShelfEntry, reg: Registry, on: LookSubject | null = null): Promise<{ doc: TrammeDoc; times: number[] } | null> {
   if (e.category === 'sounds') return null;
   const a = e.action;
+  // a colour look on the person's own picture, at the playhead
+  if (on && thumbId(e, on) !== e.id) {
+    const r = await shelfOps(e, { doc: on.doc, compId: on.doc.root, selection: [on.layer], time: on.time, reg });
+    return 'needs' in r ? null : { doc: applyOps(on.doc, r.ops).doc, times: [on.time] };
+  }
   const cut = e.category === 'transitions';
   const kind = a.kind === 'stack' || a.kind === 'motion' || a.kind === 'style' ? 'subject' : cut ? 'cut' : 'empty';
   // a layer alone is drawn large, then framed on what it draws (drawThumb)
@@ -81,9 +111,9 @@ function motionTimes(role: MotionRole, kind: MotionKind, layers: number): number
 }
 
 /** a thumbnail drawn by the engine: the film's instants, kept whole when they differ, one when they do not */
-export async function drawThumb(e: ShelfEntry, reg: Registry, base: string): Promise<Thumb | null> {
+export async function drawThumb(e: ShelfEntry, reg: Registry, base: string, on: LookSubject | null = null): Promise<Thumb | null> {
   if (e.category === 'sounds') return null;
-  const film = await thumbFilm(e, reg);
+  const film = await thumbFilm(e, reg, on);
   if (!film) return null;
   const c = document.createElement('canvas');
   const r = await Renderer.open(film.doc, reg, base, c, { compId: film.doc.root });
@@ -98,7 +128,9 @@ export async function drawThumb(e: ShelfEntry, reg: Registry, base: string): Pro
       const copy = new OffscreenCanvas(THUMB_W, THUMB_H), g = copy.getContext('2d')!;
       g.fillStyle = BACKGROUND; g.fillRect(0, 0, THUMB_W, THUMB_H);
       const at = crop ?? { x: 0, y: 0, w: c.width, h: c.height };
-      g.drawImage(shot, at.x, at.y, at.w, at.h, 0, 0, THUMB_W, THUMB_H);
+      // a frame of other proportions (the person's own picture, a vertical film) is fitted whole
+      const k = Math.min(THUMB_W / at.w, THUMB_H / at.h), dw = at.w * k, dh = at.h * k;
+      g.drawImage(shot, at.x, at.y, at.w, at.h, (THUMB_W - dw) / 2, (THUMB_H - dh) / 2, dw, dh);
       shot.close();
       prints.push(printOf(g.getImageData(0, 0, THUMB_W, THUMB_H).data));
       frames.push(await copy.convertToBlob({ type: 'image/webp', quality: 0.82 }));
@@ -146,6 +178,13 @@ export function frameOn(shots: ImageBitmap[]): { x: number; y: number; w: number
   w = Math.min(w, W, H * aspect);
   const h = w / aspect;
   return { x: Math.min(Math.max(cx - w / 2, 0), W - w), y: Math.min(Math.max(cy - h / 2, 0), H - h), w, h };
+}
+
+/** a short print of a text: two texts alike have the same */
+function hashText(text: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(16);
 }
 
 /** a short print of a frame's pixels: two frames alike have the same */

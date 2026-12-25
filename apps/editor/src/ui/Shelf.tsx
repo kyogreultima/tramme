@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { m, t, tr } from '../i18n/index.ts';
 import { exportQueue } from '../export-queue.ts';
 import { shapeOf, SHELF_CATEGORIES, shelfEntries, shelfMarks, shelfShown, soundEntries, toggleFavourite, type ShelfCategory, type ShelfEntry } from '../shelf.ts';
-import { drawThumb, soundThumb, ThumbQueue, type Thumb } from '../shelf-thumbs.ts';
+import { drawThumb, lookSubject, thumbId, soundThumb, ThumbQueue, type LookSubject, type Thumb } from '../shelf-thumbs.ts';
 import { samplesOf, soundLibrary } from '../sound.ts';
 import { comp, commit, S, toast } from '../state.ts';
 import { presetFile, presetHome, removeProjectPresetOps } from '../my-presets.ts';
@@ -44,10 +44,19 @@ const thumbs = () => queue ??= new ThumbQueue(APP_VERSION, () => S.playing.peek(
 });
 const soundById = new Map<string, () => Promise<Thumb>>();
 
+/** the person's own picture the colour looks are shown on: the chosen video or image layer, at the playhead (plan F9.2) */
+let lastOn: LookSubject | null = null;
+const lookOn = computed(() => {
+  // while the film plays, the pictures stay those of where it was paused
+  if (S.playing.value) return lastOn;
+  const on = lookSubject(S.doc.value, S.compId.value, S.selection.value, S.time.value);
+  return (lastOn = on && lastOn?.key === on.key ? lastOn : on);
+});
+
 /** asks for an entry's thumbnail while its tile is on screen */
 function want(e: ShelfEntry) {
-  const base = new URL(S.docUrl.peek(), location.href).href;
-  thumbs().want(e.id, soundById.get(e.id) ?? (() => drawThumb(e, S.registry.peek(), base)));
+  const base = new URL(S.docUrl.peek(), location.href).href, on = lookOn.peek();
+  thumbs().want(thumbId(e, on), soundById.get(e.id) ?? (() => drawThumb(e, S.registry.peek(), base, on)));
 }
 
 /** how long the pointer rests on a tile before it is tried on the chosen layers */
@@ -142,15 +151,15 @@ function Tile({ e, favourite, onTake }: { e: ShelfEntry; favourite: boolean; onT
   const ref = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const pic = pictures.value.get(e.id);
+  const id = e.category === 'colours' ? thumbId(e, lookOn.value) : e.id, pic = pictures.value.get(id);
   // made while on screen, let go when scrolled away
   useEffect(() => {
     const el = ref.current;
-    if (!el || pictures.peek().has(e.id)) return;
-    const seen = new IntersectionObserver(([x]) => { if (x.isIntersecting) want(e); else thumbs().drop(e.id); }, { rootMargin: '120px' });
+    if (!el || pictures.peek().has(id)) return;
+    const seen = new IntersectionObserver(([x]) => { if (x.isIntersecting) want(e); else thumbs().drop(id); }, { rootMargin: '120px' });
     seen.observe(el);
     return () => seen.disconnect();
-  }, [e.id]);
+  }, [id]);
   useEffect(() => {
     if (!playing || !pic || pic.urls.length < 2) { setFrame(0); return; }
     const id = setInterval(() => setFrame((f) => (f + 1) % pic.urls.length), 140);

@@ -76,6 +76,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A failed export says why (missing file, file the browser cannot decode, or the layer's own error), with Go to this moment, Export without this layer, and Copy the report (no project content in it).
 - Export: the editor, the command line and the online render now share one frame loop, so their exports wait for pictures, read frames and stop the same way.
 - CLI: Chrome is found in more places (Chromium, Edge, the browsers of Puppeteer and Playwright) and draws with each system's own graphics; a CI run without Chrome now fails instead of skipping the tests that draw.
+- Colour look thumbnails in the Library show the look on your own picture: the chosen video or image layer at the playhead.
 
 ### Fixed
 
