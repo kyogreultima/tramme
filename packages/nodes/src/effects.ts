@@ -995,6 +995,132 @@ vec4 effect(vec2 uv) {
   },
 };
 
+/**
+ * The Kuwahara filter (plan H6.3): of the four squares the pixel is a corner of, the mean colour of the evenest
+ * one. Flats stay flat, edges stay sharp, the rest turns into strokes of paint. r in render pixels.
+ */
+const KUWAHARA = `vec4 kuwahara(vec2 uv, float r) {
+  vec4 best = texture(uImage, uv); float least = 1e9;
+  for (int q = 0; q < 4; q++) {
+    vec2 dir = vec2(q == 1 || q == 3 ? 1.0 : -1.0, q >= 2 ? 1.0 : -1.0);
+    vec4 m = vec4(0.0); vec3 m2 = vec3(0.0);
+    for (int j = 0; j <= 4; j++) for (int i = 0; i <= 4; i++) {
+      vec4 c = texture(uImage, clamp(uv + dir * vec2(float(i), float(j)) * (r / 4.0) / uRes, vec2(0.0), vec2(1.0)));
+      m += c; m2 += c.rgb * c.rgb;
+    }
+    m /= 25.0; vec3 v = m2 / 25.0 - m.rgb * m.rgb;
+    float s = v.r + v.g + v.b;
+    if (s < least) { least = s; best = m; }
+  }
+  return best;
+}`;
+
+export const kuwahara: EffectType<{ radius: number }> = {
+  type: 'fx.kuwahara', title: 'Painting', category: 'Stylize', stage: 'layer',
+  description: 'the picture in flat strokes of paint, its edges kept sharp (Kuwahara)',
+  props: { radius: { type: 'number', default: 6, min: 1, max: 30, step: 0.5, unit: 'px', label: 'Brush' } },
+  canvas2d: { reach: (p, k) => Math.ceil(p.radius * k) },
+  gl: { code: `${KUWAHARA}\nvec4 effect(vec2 uv) { return kuwahara(uv, max(u_radius * uScale, 0.5)); }` },
+};
+
+export const oil: EffectType<{ radius: number; relief: number; angle: number }> = {
+  type: 'fx.oil', title: 'Oil paint', category: 'Stylize', stage: 'layer',
+  description: 'thick oil paint: strokes of colour with the relief of the brush, lit from one side',
+  props: {
+    radius: { type: 'number', default: 5, min: 1, max: 30, step: 0.5, unit: 'px', label: 'Brush' },
+    relief: { type: 'number', default: 0.6, min: 0, max: 2, step: 0.05, label: 'Relief' },
+    angle: { type: 'number', default: 135, min: -180, max: 180, step: 1, unit: 'deg', label: 'Light angle', description: 'where the light comes from: 0 the right, 90 below, 135 the top left' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.radius * k) + 2 },
+  gl: {
+    passes: [
+      { code: `${KUWAHARA}\nvec4 effect(vec2 uv) { return kuwahara(uv, max(u_radius * uScale, 0.5)); }` },
+      { code: `#include <noise>
+float lumAt(vec2 q) { vec4 c = texture(uImage, q); return dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)) + c.a * 0.2; }
+vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv);
+  if (c.a <= 0.0) return c;
+  float a = radians(u_angle);
+  vec2 d = vec2(cos(a), -sin(a)) * 1.5 * uScale / uRes;
+  // the paint's edges catch the light; bristles drawn across the strokes
+  float edge = lumAt(uv + d) - lumAt(uv - d);
+  vec2 p = vec2(uv.x, uv.y * uRes.y / uRes.x) * uRes.x / max(uScale, 0.01);
+  float bristle = valueNoise(vec2(p.x * 0.12 + p.y * 0.12, (p.y - p.x) * 0.9)) - 0.5;
+  float shade = 1.0 + (edge * 1.5 + bristle * 0.12) * u_relief;
+  return vec4(clamp(c.rgb / c.a * shade, 0.0, 1.0) * c.a, c.a);
+}` },
+    ],
+  },
+};
+
+export const watercolor: EffectType<{ bleed: number; edges: number; paper: number }> = {
+  type: 'fx.watercolor', title: 'Watercolour', category: 'Stylize', stage: 'layer',
+  description: 'washes of colour that bleed a little, darker where the pigment pools at their edges, on grained paper',
+  props: {
+    bleed: { type: 'number', default: 4, min: 0, max: 30, step: 0.5, unit: 'px', label: 'Bleed' },
+    edges: { type: 'number', default: 0.6, min: 0, max: 2, step: 0.05, label: 'Edges', description: 'how dark the pigment pools at the washes\' edges' },
+    paper: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: 'Paper' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.bleed * 2 * k) + 2 },
+  gl: {
+    code: `#include <noise>
+vec4 effect(vec2 uv) {
+  vec4 o = texture(uImage, uv);
+  vec2 p = vec2(uv.x, uv.y * uRes.y / uRes.x) * uRes.x / max(uScale, 0.01);
+  float b = u_bleed * uScale;
+  // the wash wanders a little and spreads: read off a noisy place, averaged around it
+  vec2 q = uv + (vec2(valueNoise(p * 0.05), valueNoise(p * 0.05 + 7.3)) - 0.5) * b * 1.5 / uRes;
+  vec4 w = vec4(0.0), ring = vec4(0.0);
+  for (int i = 0; i < 12; i++) {
+    float a = float(i) * 0.5236;
+    w += texture(uImage, clamp(q + vec2(cos(a), sin(a)) * b * 0.5 / uRes, vec2(0.0), vec2(1.0)));
+    ring += texture(uImage, clamp(q + vec2(cos(a), sin(a)) * (b + 1.5 * uScale) / uRes, vec2(0.0), vec2(1.0)));
+  }
+  w /= 12.0; ring /= 12.0;
+  if (w.a <= 0.0) return w;
+  vec3 rgb = w.rgb / w.a, around = ring.a > 0.0 ? ring.rgb / ring.a : rgb;
+  // pigment pools where the wash changes; the paper shows through its grain
+  float pool = clamp(length(rgb - around) * u_edges * 3.0 + (w.a - ring.a) * u_edges, 0.0, 0.8);
+  float grain = valueNoise(p * 0.35) * 0.6 + valueNoise(p * 1.1) * 0.4;
+  rgb = mix(rgb, vec3(1.0), 0.08) * (1.0 - pool * 0.6) * (1.0 - u_paper * 0.12 * grain);
+  return vec4(clamp(rgb, 0.0, 1.0) * w.a, w.a);
+}`,
+  },
+};
+
+export const pencil: EffectType<{ radius: number; strength: number; mode: string }> = {
+  type: 'fx.pencil', title: 'Pencil', category: 'Stylize', stage: 'layer',
+  description: 'a pencil sketch: lines where the picture changes, white paper where it is even',
+  props: {
+    radius: { type: 'number', default: 4, min: 0.5, max: 20, step: 0.5, unit: 'px', label: 'Line' },
+    strength: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: 'Strength' },
+    mode: { type: 'enum', default: 'grey', options: ['grey', 'colour'], label: 'Look', description: 'grey pencil, or coloured pencils' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.radius * 3 * k) },
+  gl: {
+    passes: [
+      ...[['1.0, 0.0'], ['0.0, 1.0']].map(([d]) => ({ code: `#include <blur>\nvec4 effect(vec2 uv) { return blur1d(uImage, uv, vec2(${d}), u_radius * uScale, uRes); }` })),
+      { code: `#include <noise>
+vec4 effect(vec2 uv) {
+  vec4 o = texture(uSource, uv), b = texture(uImage, uv);
+  if (o.a <= 0.0) return o;
+  vec3 rgb = o.rgb / o.a;
+  float s = dot(rgb, vec3(0.2126, 0.7152, 0.0722)), bl = b.a > 0.0 ? dot(b.rgb / b.a, vec3(0.2126, 0.7152, 0.0722)) : s;
+  // the colour dodge of the picture by its blur: 1 where it is even, darker where it is darker than around it
+  float sketch = clamp(s / max(bl, 0.02), 0.0, 1.0);
+  sketch = pow(sketch, 1.0 + 3.0 * u_strength);
+  // the graphite's grain, along the strokes
+  vec2 p = vec2(uv.x, uv.y * uRes.y / uRes.x) * uRes.x / max(uScale, 0.01);
+  float grain = valueNoise(vec2(p.x + p.y, (p.y - p.x) * 0.15) * 0.7);
+  sketch = 1.0 - (1.0 - sketch) * (0.75 + 0.5 * grain);
+  // coloured pencils: the lines in the picture's colour, deepened
+  vec3 col = u_mode < 0.5 ? vec3(sketch) : mix(rgb * 0.6, vec3(1.0), sketch);
+  return vec4(clamp(col, 0.0, 1.0) * o.a, o.a);
+}` },
+    ],
+  },
+};
+
 export const shadow: EffectType<{ color: string; blur: number; offset: [number, number] }> = {
   type: 'fx.shadow', title: 'Drop shadow', category: 'Effects', stage: 'layer',
   props: {

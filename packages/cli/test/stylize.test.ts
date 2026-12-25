@@ -125,4 +125,37 @@ describe.skipIf(!CHROME)('stylisation', () => {
     expect(Math.abs(at(c, 160, 90) - 128)).toBeLessThan(2);
     expect(at(c, 210, 90)).toBeLessThan(40);
   }, 60_000);
+
+  /** a dark grey frame and a light grey box from x 100 to 220, y 50 to 130, as one layer carrying the effect */
+  const boxed = (effect: Record<string, unknown>) => {
+    const doc = film(effect, { type: 'group', children: ['g', 'b'] }) as { compositions: { main: { layers: Record<string, unknown> } } };
+    doc.compositions.main.layers.g = { type: 'shape.rect', transform: { position: [160, 90] }, props: { size: [W, H], fill: '#404040' } };
+    doc.compositions.main.layers.b = { type: 'shape.rect', transform: { position: [160, 90] }, props: { size: [120, 80], fill: '#B0B0B0' } };
+    return doc;
+  };
+
+  it('paints in strokes that keep flats flat and edges sharp (Kuwahara), oil and watercolour on top', async () => {
+    const k = await still(boxed({ type: 'fx.kuwahara', props: { radius: 8 } }));
+    expect([at(k, 160, 90), at(k, 30, 30)]).toEqual([0xB0, 0x40]);
+    // either side of the box's right edge, as it was
+    expect([at(k, 218, 90), at(k, 222, 90)]).toEqual([0xB0, 0x40]);
+    // oil: the flat keeps its colour within the bristles' relief; the edge lit or shaded
+    const o = await still(boxed({ type: 'fx.oil', props: { radius: 6, relief: 1 } }));
+    expect(Math.abs(at(o, 160, 90) - 0xB0)).toBeLessThan(20);
+    expect(Math.abs(at(o, 220, 90) - at(k, 220, 90)) + Math.abs(at(o, 160, 51) - 0xB0)).toBeGreaterThan(10);
+    // watercolour: a light wash in the flat, darker where the pigment pools at the edge
+    const w = await still(boxed({ type: 'fx.watercolor', props: { bleed: 4, edges: 1, paper: 0 } }));
+    expect(at(w, 160, 90)).toBeGreaterThan(0xB0);
+    let pooled = 255; for (let x = 205; x < 235; x++) pooled = Math.min(pooled, at(w, x, 90));
+    expect(pooled).toBeLessThan(0x40);
+  }, 60_000);
+
+  it('sketches in pencil: white paper on the flats, a dark line along the edge', async () => {
+    const p = await still(boxed({ type: 'fx.pencil', props: { radius: 4, strength: 1 } }));
+    expect([at(p, 160, 90), at(p, 30, 30)].every((v) => v >= 250)).toBe(true);
+    let line = 255; for (let x = 215; x < 230; x++) line = Math.min(line, at(p, x, 90));
+    expect(line).toBeLessThan(120);
+    const c = await still(boxed({ type: 'fx.pencil', props: { radius: 4, mode: 'colour' } }));
+    expect(at(c, 160, 90)).toBeGreaterThanOrEqual(250);
+  }, 60_000);
 });
