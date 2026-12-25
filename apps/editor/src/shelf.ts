@@ -155,7 +155,7 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   if (tools.has('kit')) for (const { kit } of reg.listKits()) out.push({ id: `kit:${kit.name}`, category: 'models', title: kit.title ?? kit.name, detail: kit.description, words: words(kit.title ?? kit.name, kit.description, kit.name, m('shelf.kit')), action: { kind: 'tool', tool: 'kit', input: { kit: kit.name }, required: [] } });
   for (const kind of TRANSITION_KINDS) out.push({ id: `transition:${kind}`, category: 'transitions', title: TRANSITION_NAMES[kind], words: words(TRANSITION_NAMES[kind], kind), action: { kind: 'transition', transition: kind } });
   // the title cards (plan F5): each asks its words, its thumbnail shows its sample
-  if (tools.has('title-card')) for (const card of CARDS) out.push({ id: `card:${card.id}`, category: 'titles', title: CARD_NAMES[card.id], detail: card.kind, words: words(CARD_NAMES[card.id], card.kind, card.id, card.title), action: { kind: 'tool', tool: 'title-card', input: { card: card.id }, required: CARD_FIELDS[card.kind], sample: CARD_SAMPLES[card.kind] } });
+  if (tools.has('title-card')) for (const card of CARDS) out.push({ id: `card:${card.id}`, category: 'titles', group: m('shelf.groupCards'), title: CARD_NAMES[card.id], detail: card.kind, words: words(CARD_NAMES[card.id], card.kind, card.id, card.title), action: { kind: 'tool', tool: 'title-card', input: { card: card.id }, required: CARD_FIELDS[card.kind], sample: CARD_SAMPLES[card.kind] } });
   // the introductions (plan F12.1): each asks its title, its thumbnail shows a sample
   if (tools.has('intro')) for (const x of INTROS) out.push({ id: `intro:${x.id}`, category: 'titles', group: m('shelf.groupIntros'), title: INTRO_NAMES[x.id], detail: `${x.duration} s`, words: words(INTRO_NAMES[x.id], x.id, 'intro', 'introduction', 'opening'), action: { kind: 'tool', tool: 'intro', input: { intro: x.id }, required: ['text'], sample: { text: 'Tramme', subtitle: 'A film in three parts', kicker: 'Episode one' } } });
   // the end screens (plan F12.2)
@@ -195,7 +195,7 @@ export const SOUND_KINDS: Record<string, string> = {
 
 /** the sounds of the library (recorded, written as code, the user's), placed by the sfx tool */
 export function soundEntries(sounds: SoundEntry[]): ShelfEntry[] {
-  return withCategory(sounds.map((s) => ({ id: `sound:${s.id}`, category: 'sounds', title: s.title, detail: SOUND_KINDS[s.kind] ?? s.kind, words: words(s.title, s.kind, SOUND_KINDS[s.kind] ?? '', ...s.tags), seconds: s.duration, tags: s.tags, action: { kind: 'tool', tool: 'sfx', input: { sound: s.id }, required: [] } })));
+  return withCategory(sounds.map((s) => ({ id: `sound:${s.id}`, category: 'sounds', title: s.title, detail: SOUND_KINDS[s.kind] ?? s.kind, words: words(s.title, s.kind, SOUND_KINDS[s.kind] ?? '', ...s.tags), seconds: s.duration, tags: s.tags, group: s.kind === 'ambience' ? m('shelf.groupAmbiences') : s.kind === 'music' ? m('shelf.groupMusic') : m('shelf.groupEffectSounds'), action: { kind: 'tool', tool: 'sfx', input: { sound: s.id }, required: [] } })));
 }
 
 /** each entry found by its tab's name too ("fond", "sons") */
