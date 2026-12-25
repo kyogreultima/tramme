@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyOps, validate, type ToolContext, type ToolOutput, type TrammeDoc } from '@tramme/core';
 import { newProject } from '@tramme/project';
-import { SURFACES, SURFACE_TOOLS, type SurfaceKind } from '../src/surfaces.ts';
+import { SURFACES, SURFACE_TOOLS, surfaceLayer, surfaceNames, type SurfaceKind } from '../src/surfaces.ts';
 import { editorRegistry } from '../src/vocabulary.ts';
 
 const reg = editorRegistry();
@@ -25,6 +25,19 @@ describe('the surface presets', () => {
       expect(SURFACES[k].code, k).toContain('vec4 shade(vec2 uv)');
       expect(SURFACES[k].line.length, k).toBeGreaterThan(20);
     }
+  });
+
+  it('name the settings they read and hide the others (plan H10.3)', () => {
+    expect(surfaceNames(SURFACES.halftone)).toEqual(['Amount', 'Speed', 'Cell', null]);
+    expect(surfaceNames(SURFACES.paper)).toEqual(['Amount', null, null, null]);
+    expect(surfaceNames(SURFACES.stripes)).toEqual(['Amount', 'Cycles', 'Width', 'Loop (s)']);
+    // a named setting is one the code reads, an unread one is hidden
+    for (const k of kinds) {
+      const names = surfaceNames(SURFACES[k]), code = SURFACES[k].code;
+      if (!SURFACES[k].loop) ['x', 'y', 'z', 'w'].forEach((c, i) => expect(names[i] !== null, `${k} p${i + 1}`).toBe(code.includes(`uParams.${c}`)));
+    }
+    const layer = surfaceLayer('halftone', { width: 100, height: 100 }, ['#000000', '#FFFFFF']) as { props: { names: unknown } };
+    expect(layer.props.names).toEqual(['Amount', 'Speed', 'Cell', null]);
   });
 
   it('use only the uniforms the node gives', () => {

@@ -2750,6 +2750,9 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Cycles": "Cycles",
+    "Setting names": "Noms des réglages",
+    "the names of p1 to p4 shown in the inspector (a surface's), null hiding one": "les noms de p1 à p4 dans l'inspecteur (ceux d'une surface), null en cache un",
     "Arcs": "Arcs",
     "Clouds": "Nuages",
     "Core": "Cœur",

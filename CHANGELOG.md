@@ -143,6 +143,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Push, slide, whip and zoom transitions are blurred as a camera would blur them, and follow the shots' own movement when it is known.
 - The print pack's grain is visible at its default amount (pack 1.0.2).
 - The VHS effect stack now smears colour, wobbles lines and adds tape noise and scanlines.
+- Surface layers name their settings (amount, speed, cell, loop) in the inspector and hide the ones they do not use.
 
 ### Fixed
 

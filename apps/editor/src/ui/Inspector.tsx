@@ -775,6 +775,19 @@ function grouped(schema: PropSchema, fallback: string): [string, PropSchema][] {
   return [...out];
 }
 
+/** a shader layer's own names for its settings p1 to p4 (a surface's), a null hiding one */
+function named(schema: PropSchema, props: Record<string, unknown> | undefined): PropSchema {
+  const names = props?.names;
+  if (!Array.isArray(names)) return schema;
+  const out = { ...schema };
+  ['p1', 'p2', 'p3', 'p4'].forEach((k, i) => {
+    if (!out[k]) return;
+    if (names[i] === null) delete out[k];
+    else if (typeof names[i] === 'string') out[k] = { ...out[k], label: names[i] };
+  });
+  return out;
+}
+
 // ── layer inspector ──────────────────────────────────────────
 function LayerInspector({ ctx, id }: { ctx: Ctx; id: string }) {
   const c = ctx.doc.compositions[ctx.compId];
@@ -830,7 +843,7 @@ function LayerInspector({ ctx, id }: { ctx: Ctx; id: string }) {
           <SceneCode projectId={S.project.value.id} folder={sceneFolder(staticValue(layer.props?.folder))!} />
         </Section>
       )}
-      {node && grouped(node.props, node.title).map(([g, schema]) => (
+      {node && grouped(named(node.props, layer.props), node.title).map(([g, schema]) => (
         <Section key={g} id={`${layer.type}.${g}`} title={tr(g)}>
           <SchemaRows ctx={ctx} schema={schema} basePath={`${lp}/props`} baseAddress={id} />
         </Section>

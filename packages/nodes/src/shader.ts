@@ -94,7 +94,7 @@ export function paintShader(ctx: CanvasRenderingContext2D, host: Host, size: Vec
 
 export const rgba = (c: string) => { const [r, g, b, a] = parseColor(c); return [r / 255, g / 255, b / 255, a]; };
 
-interface ShaderProps { code: string; size: Vec2; colorA: string; colorB: string; p1: number; p2: number; p3: number; p4: number; resolution: number }
+interface ShaderProps { code: string; size: Vec2; colorA: string; colorB: string; p1: number; p2: number; p3: number; p4: number; resolution: number; names: (string | null)[] | null }
 
 export const shader: NodeType<ShaderProps> = {
   type: 'shader', title: 'Shader', category: 'Generative',
@@ -109,6 +109,7 @@ export const shader: NodeType<ShaderProps> = {
     p3: { type: 'number', default: 0, step: 0.05, label: 'p3', group: 'Settings' },
     p4: { type: 'number', default: 0, step: 0.05, label: 'p4', group: 'Settings' },
     resolution: { type: 'number', default: 1, min: 0.1, max: 2, step: 0.05, label: 'Resolution', description: 'GPU render size factor', animatable: false },
+    names: { type: 'json', default: null, nullable: true, hidden: true, animatable: false, label: 'Setting names', description: 'the names of p1 to p4 shown in the inspector (a surface\'s), null hiding one' },
   },
   path({ size: [w, h] }) { const p = new Path2D(); p.rect(-w / 2, -h / 2, w, h); return p; },
   bounds: ({ size: [w, h] }) => ({ x: -w / 2, y: -h / 2, w, h }),

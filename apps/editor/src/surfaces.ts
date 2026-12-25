@@ -26,6 +26,8 @@ export interface Surface {
   overlay?: { ink: string };
   /** p1 is the amount, p2 the speed, p3 and p4 are the preset's own (the halftone's cell, in px) */
   params: [number, number, number, number];
+  /** the name of p3 when the preset reads it (the halftone's cell) */
+  p3?: string;
   /** the colours of a project with no palette tokens: A, then B */
   colors: [string, string];
   line: string;
@@ -71,7 +73,7 @@ export const SURFACES: Record<SurfaceKind, Surface> = {
 }`,
   },
   halftone: {
-    blend: 'normal', under: true, params: [1, 1, 9, 0], colors: ['#F4EFE6', '#C2410C'],
+    blend: 'normal', under: true, params: [1, 1, 9, 0], p3: 'Cell', colors: ['#F4EFE6', '#C2410C'],
     line: 'halftone: a dot screen at 45 degrees whose dots swell slowly from the first colour to the second; print and editorial looks (p3 is the cell, in px)',
     code: `vec4 shade(vec2 uv) {
   float cell = max(uParams.z, 3.0);
@@ -469,7 +471,7 @@ export const SURFACES: Record<SurfaceKind, Surface> = {
 }`,
   },
   stripes: {
-    blend: 'normal', under: true, loop: true, params: [0.35, 1, 60, 0], colors: ['#F3EEE4', '#E07A5F'],
+    blend: 'normal', under: true, loop: true, params: [0.35, 1, 60, 0], p3: 'Width', colors: ['#F3EEE4', '#E07A5F'],
     line: 'stripes: diagonal stripes sliding slowly, the second colour faint on the first; a light, graphic plate (p3 is the stripe, in px)',
     code: `${LOOP}vec4 shade(vec2 uv) {
   float lt = turns(), w = max(uParams.z, 4.0);
@@ -633,13 +635,19 @@ export const SURFACES: Record<SurfaceKind, Surface> = {
   },
 };
 
+/** the names of a surface's settings p1 to p4 in the inspector, null where it does not read one */
+export function surfaceNames(s: Surface): (string | null)[] {
+  const speed = s.loop || /uParams\.y/.test(s.code);
+  return ['Amount', speed ? (s.loop ? 'Cycles' : 'Speed') : null, s.p3 ?? null, s.loop ? 'Loop (s)' : null];
+}
+
 /** a surface as a shader layer covering a frame of this size, in the colours given (A, B); an animated background loops over its span, else the frame's duration, unless told its loop */
 export function surfaceLayer(kind: SurfaceKind, size: { width: number; height: number; duration?: number }, colors: [string, string], opts: { amount?: number; speed?: number; name?: string; span?: { in: number; out: number }; loop?: number; mode?: 'screen' | 'multiply' } = {}): Record<string, unknown> {
   const s = SURFACES[kind], [p1, p2, p3, p4] = s.params;
   return {
     type: 'shader', name: opts.name ?? kind, ...(opts.span ? { in: +opts.span.in.toFixed(3), out: +opts.span.out.toFixed(3) } : {}),
     blend: s.overlay && opts.mode ? opts.mode : s.blend, transform: { position: [size.width / 2, size.height / 2] },
-    props: { code: s.code, size: [size.width, size.height], colorA: colors[0], colorB: colors[1], p1: opts.amount ?? p1, p2: opts.speed ?? p2, p3, p4: s.loop ? +(opts.loop ?? (opts.span ? opts.span.out - opts.span.in : size.duration ?? 8)).toFixed(3) : p4 },
+    props: { code: s.code, size: [size.width, size.height], colorA: colors[0], colorB: colors[1], p1: opts.amount ?? p1, p2: opts.speed ?? p2, p3, p4: s.loop ? +(opts.loop ?? (opts.span ? opts.span.out - opts.span.in : size.duration ?? 8)).toFixed(3) : p4, names: surfaceNames(s) },
   };
 }
 
