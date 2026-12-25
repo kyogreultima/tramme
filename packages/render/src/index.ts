@@ -6,6 +6,7 @@ export { Compositor, type Finish, type Look } from './compositor.ts';
 export { finishPasses, type FinishPass } from './passes.ts';
 export { addParts, bottleneck, CAUSE, formatParts, noParts, PARTS, perFrame, type FrameParts } from './timing.ts';
 export { finishOf, FIRST_SETTLE_LIMIT, frameLook, GpuLostError, RESTORE_WAIT_MS, Renderer, type CompleteOptions, renderSize, SETTLE_LIMIT, subTimes, velocityOf, type RendererOptions, type RenderOptions } from './renderer.ts';
+export { drawExact, exportFrames, FrameNeverReady, frameBytes, readFrame, type FrameKind, type FrameLoop, type FrameLoopResult, type FrameOutput } from './export-frames.ts';
 export { DEFAULT_RENDER_PROFILE, isRenderProfile, profileFrameOptions, RENDER_PROFILES, type RenderProfile, type RenderProfileName } from './profiles.ts';
 export { createPitchShifter, loadPitch, PITCH_WORKLET } from './pitch.ts';
 export { deepCodec, i420p10, type DeepCodec } from './deep.ts';

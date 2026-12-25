@@ -11,7 +11,7 @@
 
 import { isolateExpressions, type TrammeDoc } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
-import { addParts, DEFAULT_RENDER_PROFILE, encodeWav, FIRST_SETTLE_LIMIT, formatParts, mixExportAudio, noParts, perFrame, Renderer, RENDER_PROFILES, type FrameParts, type RenderOptions } from '@tramme/render';
+import { addParts, DEFAULT_RENDER_PROFILE, drawExact, encodeWav, exportFrames, formatParts, mixExportAudio, noParts, readFrame, Renderer, type FrameOutput, RENDER_PROFILES, type FrameParts, type RenderOptions } from '@tramme/render';
 import { blitSandboxFrame, declarationsModule, ensureDeclared, ensureSandboxDoc, moduleItemsOf, renderSandboxFrame, sandboxDeclaration, sandboxVector } from '../../../apps/editor/src/plugins/sandbox-draw.ts';
 import { browserHost, type PluginHost } from '../../../apps/editor/src/plugins/host.ts';
 import { needsIsolation } from '@tramme/project';
@@ -65,6 +65,40 @@ async function init() {
 }
 
 /** the sandbox host whenever project code (plugins or expressions) can run */
+/**
+ * The command line's destination (plan D19): a socket to the server, which
+ * hands each frame to ffmpeg and answers "ok" once it is taken (an error's
+ * text otherwise). One frame is written while the next is drawn.
+ */
+async function encoderSocket(sink?: string): Promise<FrameOutput & { close(): void }> {
+  const ws = new WebSocket(`ws://${location.host}/__tramme/ws${sink ? `?sink=${encodeURIComponent(sink)}` : ''}`);
+  ws.binaryType = 'arraybuffer';
+  let waiting: ((error?: string) => void) | null = null, streamError: string | undefined;
+  const received = (error?: string) => {
+    streamError ??= error;
+    const ack = waiting;
+    waiting = null;
+    ack?.(streamError);
+  };
+  await new Promise<void>((resolve, reject) => {
+    ws.onopen = () => resolve();
+    ws.onerror = () => reject(new Error('could not open the encoder stream'));
+    ws.onclose = () => reject(new Error('encoder stream closed before opening'));
+  });
+  ws.onerror = ws.onclose = () => received('encoder stream closed');
+  ws.onmessage = (e) => received(e.data === 'ok' ? undefined : String(e.data));
+  return {
+    write: async (frame) => {
+      if (streamError) throw new Error(streamError);
+      const taken = new Promise<string | undefined>((r) => { waiting = r; });
+      ws.send(frame as Uint8Array<ArrayBuffer>);
+      const error = await taken;
+      if (error) throw new Error(error);
+    },
+    close: () => ws.close(),
+  };
+}
+
 async function sandboxReady(): Promise<PluginHost | null> {
   const doc = currentDoc;
   if (!doc || !isolatedDoc(doc)) return null;
@@ -178,73 +212,29 @@ const api = {
   /** stream frames [f0, f1) over the WebSocket: 'yuv' (4:2:0 BT.709) or 'rgba' (straight alpha); returns ms per frame, and its parts */
   async capture(f0: number, f1: number, opts: RenderOptions = {}, kind: 'yuv' | 'rgba' | 'rgba64' = 'yuv', sink?: string): Promise<{ ms: number; parts: FrameParts }> {
     const { width: W, height: H } = canvas(), fps = rate();
-    const ws = new WebSocket(`ws://${location.host}/__tramme/ws${sink ? `?sink=${encodeURIComponent(sink)}` : ''}`);
-    ws.binaryType = 'arraybuffer';
-    let waiting: ((error?: string) => void) | null = null;
-    let streamError: string | undefined;
-    const received = (error?: string) => {
-      streamError ??= error;
-      const ack = waiting;
-      waiting = null;
-      ack?.(streamError);
-    };
-    await new Promise<void>((resolve, reject) => {
-      ws.onopen = () => resolve();
-      ws.onerror = () => reject(new Error('could not open the encoder stream'));
-      ws.onclose = () => reject(new Error('encoder stream closed before opening'));
-    });
-    ws.onerror = ws.onclose = () => received('encoder stream closed');
-    ws.onmessage = (e) => received(e.data === 'ok' ? undefined : String(e.data));
-    const size = kind === 'rgba64' ? W * H * 8 : kind === 'rgba' ? W * H * 4 : (W * H * 3) / 2;
-    const bufs = [new Uint8Array(size), new Uint8Array(size)];
-    // 16 bits a channel, little-endian as the page's typed arrays are (ffmpeg rgba64le)
-    const wide = kind === 'rgba64' ? bufs.map((b) => new Uint16Array(b.buffer)) : null;
+    // the destination: ffmpeg on the server, fed through a socket that says when each frame is taken (plan D19)
+    const ws = await encoderSocket(sink);
     const t0 = performance.now();
-    // where the time goes: the renderer counts evaluation, drawing and video; readback and send are counted here
-    const parts = noParts();
-    renderer.times = noParts();
     const progress = (window as any).__trammeProgress as ((done: number, total: number) => void) | undefined;
-    let inflight: Promise<string | undefined> | null = null;
-    const waitForEncoder = async () => {
-      const error = await inflight ?? streamError;
-      if (error) throw new Error(error);
-    };
     try {
-      for (let f = f0; f < f1; f++) {
-        const buf = bufs[f & 1];
-        const read = () => {
-          const r0 = performance.now();
-          if (wide) renderer.compositor.readRGBA16(wide[f & 1], hdr);
-          else if (kind === 'rgba') renderer.compositor.readRGBA(buf, renderer.lastSeed);
-          else renderer.compositor.readYUV(buf, renderer.lastSeed);
-          parts.readback += performance.now() - r0;
-        };
-        if (await sandboxReady()) {
-          blitSandboxFrame(renderer, await sandboxFrame(f, opts), f / fps, false, true);
-          read();
-        } else {
-          // a loss of the graphics card while the frame is drawn or read: it waits for the card, then draws and reads the frame again
-          await renderer.renderAndRead(f / fps, { ...opts, toFbo: true, ...(f === f0 ? { settleLimit: FIRST_SETTLE_LIMIT } : {}) }, read);
-          // a frame whose pictures never came (see SETTLE_LIMIT): the export stops rather than carry a wrong picture
-          if (renderer.late) throw new Error(`frame ${f} (${(f / fps).toFixed(2)} s) never finished: a video frame or a plugin picture did not come`);
-        }
-        const s0 = performance.now();
-        await waitForEncoder(); // one frame in flight while the next renders
-        parts.send += performance.now() - s0;
-        inflight = new Promise((r) => { waiting = r; });
-        ws.send(buf);
-        progress?.(f - f0 + 1, f1 - f0);
-        if ((f - f0) % 30 === 29 || f === f1 - 1) {
-          const n = f - f0 + 1;
-          const sofar = addParts({ ...parts }, renderer.times);
-          console.log(`image ${f + 1}/${f1}  ${((performance.now() - t0) / n).toFixed(0)} ms/image  (${formatParts(sofar, n)})`);
-        }
-      }
-      const s1 = performance.now();
-      await waitForEncoder();
-      parts.send += performance.now() - s1;
-      const n = Math.max(1, f1 - f0);
-      return { ms: (performance.now() - t0) / n, parts: perFrame(addParts(parts, renderer.times), n) };
+      const { ms, parts } = await exportFrames({
+        f0, f1, kind, width: W, height: H, renderer, output: ws,
+        draw: async (f, buf, readTime) => {
+          const read = () => { const r0 = performance.now(); readFrame(renderer, kind, buf, hdr); readTime(performance.now() - r0); };
+          if (await sandboxReady()) {
+            blitSandboxFrame(renderer, await sandboxFrame(f, opts), f / fps, false, true);
+            read();
+          } else {
+            // a loss of the graphics card while the frame is drawn or read: it waits for the card, then draws and reads the frame again
+            await drawExact(renderer, f, fps, { ...opts, toFbo: true, first: f === f0 }, read);
+          }
+        },
+        onProgress: (done, total) => {
+          progress?.(done, total);
+          if (done % 30 === 0 || done === total) console.log(`image ${f0 + done}/${f1}  ${((performance.now() - t0) / done).toFixed(0)} ms/image  (${formatParts(addParts(noParts(), renderer.times), done)})`);
+        },
+      });
+      return { ms, parts };
     } finally { ws.close(); }
   },
 };

@@ -9,7 +9,7 @@ import { ALL_FORMATS, AudioBufferSource, BufferSource as MemorySource, BufferTar
 import { encodableAudio, encodableDeep, encodableVideo, encoderKnown, videoCodecsOf } from './encoders.ts';
 import { SOUND_ROLES, audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, videoBitrate, type ExportLevel } from '@tramme/core';
 import { LayerError, type TrammeDoc, type Registry } from '@tramme/core';
-import { encodeWav, ExportAudioError, resampleAudio, GpuLostError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type RenderProfileName } from '@tramme/render';
+import { drawExact, encodeWav, ExportAudioError, exportFrames, FrameNeverReady, readFrame as readRendered, resampleAudio, GpuLostError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type FrameKind, type RenderProfileName } from '@tramme/render';
 
 import { AVC_FROM_STREAM } from './avc.ts';
 import { deviceTarget, keepAwake } from './device.ts';
@@ -471,15 +471,13 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     };
     const complete = async <T,>(f: number, toFbo: boolean, read: () => T): Promise<T> => {
       await hold();
-      let value: T;
-      try { value = (await r.renderAndRead(f / fps, { ...profileFrameOptions(opts.profile, opts.samples), toFbo, signal: opts.signal }, read)).value; }
+      try { return await drawExact(r, f, fps, { ...profileFrameOptions(opts.profile, opts.samples), toFbo, signal: opts.signal }, read); }
       catch (e) {
         if (e instanceof LayerError) throw new LayerExportError({ id: e.layerId, name: e.layerName, compId: e.compId, t: e.t, reason: e.reason.message });
         if (e instanceof GpuLostError) throw new Error(t('export.gpuGone', { frame: f, s: Math.round(e.waited / 1000) }));
+        if (e instanceof FrameNeverReady) throw new Error(t('export.frameNeverReady', { frame: f, time: e.time.toFixed(2), s: SETTLE_LIMIT / 1000 }));
         throw e;
       }
-      if (r.late) throw new Error(t('export.frameNeverReady', { frame: f, time: (f / fps).toFixed(2), s: SETTLE_LIMIT / 1000 }));
-      return value;
     };
     /** the sandbox's frame f: videos decoded here, then one renderFrame, read as pixels */
     const sandboxFrame = async (f: number) => {
@@ -494,18 +492,20 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
       if (!pic.bitmap) throw new Error(t('export.frameNeverReady', { frame: f, time: time.toFixed(2), s: SETTLE_LIMIT / 1000 }));
       return pic.bitmap as ImageBitmap;
     };
-    const readPixels = async (f: number) => {
+    // frame f as straight RGBA, into `into` (the export's own buffer when none)
+    const readPixels = async (f: number, into: Uint8Array = rgba) => {
       if (sandboxed) {
         const bmp = await sandboxFrame(f);
         try { readCtx.drawImage(bmp, 0, 0, W, H); if (r.stamp) readCtx.drawImage(r.stamp(f / fps) as CanvasImageSource, 0, 0, W, H); }
         finally { bmp.close(); }
-        rgba.set(readCtx.getImageData(0, 0, W, H).data);
-        return rgba;
+        into.set(readCtx.getImageData(0, 0, W, H).data);
+        return into;
       }
-      return complete(f, true, () => r.compositor.readRGBA(rgba, r.lastSeed));
+      await complete(f, true, () => readRendered(r, 'rgba', into));
+      return into;
     };
     // each frame read is shown to who follows the export (a small picture of it, plan D11)
-    const readFrame = async (f: number) => { const px = await readPixels(f); opts.onFrame?.(f - f0, { rgba: px, width: W, height: H }); return px; };
+    const readFrame = async (f: number, into?: Uint8Array) => { const px = await readPixels(f, into); opts.onFrame?.(f - f0, { rgba: px, width: W, height: H }); return px; };
 
     if (format === 'animated') return await animatedExport({ frames, f0, fps, W, H, readFrame, opts, comp: r.comp });
 
@@ -556,15 +556,21 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
       const c2 = document.createElement('canvas');
       c2.width = W; c2.height = H;
       const ctx = c2.getContext('2d')!;
-      for (let k = 0; k < frames; k++) {
-        const f = f0 + k;
-        aborted(opts.signal);
-        ctx.putImageData(new ImageData(new Uint8ClampedArray(await readFrame(f)), W, H), 0, 0);
-        const png = await new Promise<Blob>((res, rej) => c2.toBlob((b) => (b ? res(b) : rej(new Error(t('export.pngFailed')))), 'image/png'));
-        try { await zip.add(`${String(k).padStart(5, '0')}.png`, new Uint8Array(await png.arrayBuffer())); }
-        catch (e) { await sink?.abort(); throw e; }
-        opts.onProgress?.(k + 1, frames);
-      }
+      // the PNG destination (plan D19): each frame a picture of the archive, written while the next is drawn
+      try {
+        await exportFrames({
+          f0, f1: f0 + frames, kind: 'rgba', width: W, height: H, signal: opts.signal,
+          draw: async (f, buf) => { await readFrame(f, buf!); },
+          output: {
+            write: async (px, k) => {
+              ctx.putImageData(new ImageData(new Uint8ClampedArray(px!), W, H), 0, 0);
+              const png = await new Promise<Blob>((res, rej) => c2.toBlob((b) => (b ? res(b) : rej(new Error(t('export.pngFailed')))), 'image/png'));
+              await zip.add(`${String(k).padStart(5, '0')}.png`, new Uint8Array(await png.arrayBuffer()));
+            },
+          },
+          onProgress: (done) => opts.onProgress?.(done, frames),
+        });
+      } catch (e) { await sink?.abort(); throw e; }
       return { blob: await zip.end(), ext: 'png.zip', warnings: [], ...(sink?.savedAs ? { savedAs: sink.savedAs } : {}) };
     }
 
@@ -612,7 +618,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     const deep = tenBit && !sandboxed ? await encodableDeep(webm ? 'webm' : 'mp4', W, H) : null;
     if (tenBit && !sandboxed && !deep) throw new Error(t('export.noTenBit'));
     const deepWarn = tenBit && sandboxed ? [t('export.tenBitPlugins')] : [];
-    const wide = deep ? new Uint16Array(W * H * 4) : null, planes = deep ? new Uint16Array(W * H * 1.5) : null;
+    const planes = deep ? new Uint16Array(W * H * 1.5) : null;
     // the codec asked for first, when the container takes it
     const fits = (c: VideoCodec) => (webm ? ['vp9', 'vp8', 'av1'] : ['avc', 'hevc', 'vp9', 'av1']).includes(c);
     const codecs = videoCodecsOf(webm ? 'webm' : 'mp4');
@@ -659,32 +665,41 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
           : new CanvasSource(canvas, { codec, quality, keyFrameInterval, hardwareAcceleration, onEncodedPacket, ...(avc ? { onEncoderConfig: avc.onEncoderConfig } : {}) });
         output.addVideoTrack(video, { frameRate: fps });
         await output.start();
+        // the WebCodecs destination (plan D19): 16 bits read for 10-bit planes, RGBA for alpha, the canvas itself for an opaque film
+        const kind: FrameKind = deep ? 'rgba64' : video instanceof VideoSampleSource ? 'rgba' : 'canvas';
         let k = from;
         try {
-          for (; k < to; k++) {
-            if (k > from && opts.paused?.()) break;
-            const f = f0 + k, ts = (k - from) / fps;
-            aborted(opts.signal);
-            if (deep) {
-              await complete(f, true, () => r.compositor.readRGBA16(wide!));
-              const sample = new VideoSample(i420p10(wide!, W, H, planes!), { format: 'I420P10', codedWidth: W, codedHeight: H, timestamp: ts, duration: 1 / fps });
-              await encoderStep((video as VideoSampleSource).add(sample), opts.signal);
-              sample.close();
-            } else if (video instanceof VideoSampleSource) {
-              const rgba = await readFrame(f);
-              if (sampled.has(k)) thumbs.push({ frame: k, rgb: thumbOf({ rgba, width: W, height: H }, W, H) });
-              const sample = new VideoSample(rgba, { format: 'RGBA', codedWidth: W, codedHeight: H, timestamp: ts, duration: 1 / fps });
-              await encoderStep(video.add(sample), opts.signal);
-              sample.close();
-            } else {
-              if (sandboxed) blitSandboxFrame(r, await sandboxFrame(f), f / fps, false);
+          k = (await exportFrames({
+            f0: f0 + from, f1: f0 + to, kind, width: W, height: H, signal: opts.signal, inFlight: 1,
+            // a pause ends the segment at the frame reached
+            stop: () => !!opts.paused?.(),
+            draw: async (f, buf) => {
+              if (kind === 'rgba64') await complete(f, true, () => readRendered(r, 'rgba64', buf));
+              else if (kind === 'rgba') await readFrame(f, buf!);
+              else if (sandboxed) blitSandboxFrame(r, await sandboxFrame(f), f / fps, false);
               else await complete(f, false, () => null);
-              if (sampled.has(k)) thumbs.push({ frame: k, rgb: thumbOf(canvas, W, H) });
-              await encoderStep(video.add(ts, 1 / fps), opts.signal);
-            }
-            if (!(video instanceof VideoSampleSource)) opts.onFrame?.(k, canvas);
-            opts.onProgress?.(k + 1, frames, weight(k + 1));
-          }
+            },
+            output: {
+              write: async (buf, i) => {
+                const k = from + i, ts = i / fps;
+                if (kind === 'rgba64') {
+                  const sample = new VideoSample(i420p10(new Uint16Array(buf!.buffer), W, H, planes!), { format: 'I420P10', codedWidth: W, codedHeight: H, timestamp: ts, duration: 1 / fps });
+                  await encoderStep((video as VideoSampleSource).add(sample), opts.signal);
+                  sample.close();
+                } else if (kind === 'rgba') {
+                  if (sampled.has(k)) thumbs.push({ frame: k, rgb: thumbOf({ rgba: buf!, width: W, height: H }, W, H) });
+                  const sample = new VideoSample(buf!, { format: 'RGBA', codedWidth: W, codedHeight: H, timestamp: ts, duration: 1 / fps });
+                  await encoderStep((video as VideoSampleSource).add(sample), opts.signal);
+                  sample.close();
+                } else {
+                  if (sampled.has(k)) thumbs.push({ frame: k, rgb: thumbOf(canvas, W, H) });
+                  await encoderStep((video as CanvasSource).add(ts, 1 / fps), opts.signal);
+                  opts.onFrame?.(k, canvas);
+                }
+                opts.onProgress?.(k + 1, frames, weight(k + 1));
+              },
+            },
+          })).end - f0;
           await encoderStep(output.finalize(), opts.signal);
         } catch (e) {
           // not awaited: a stalled encoder would hold the error back
