@@ -65,8 +65,8 @@ export interface PropDef {
   /** null accepted as a value (paint: no fill) */
   nullable?: boolean;
   /** text props: edited as code (monospace); path props: a tone curve (points in 0..1, a curve editor, a 1D texture in GL effects); vec2 props: a colour wheel (its angle the hue, its length the amount, up to 1) */
-  /** 'curve': a tone curve (x and y 0..1); 'hue-curve': a curve over the hues (x the hue around the circle, 0.5 leaving it as it is); 'wheel': a vec2 on a colour wheel */
-  format?: 'code' | 'curve' | 'hue-curve' | 'wheel';
+  /** 'curve': a tone curve (x and y 0..1); 'hue-curve': a curve over the hues (x the hue around the circle, 0.5 leaving it as it is); 'wheel': a vec2 on a colour wheel; 'picture': a layer prop that reads a picture (the inspector also offers to import one) */
+  format?: 'code' | 'curve' | 'hue-curve' | 'wheel' | 'picture';
   /**
    * number props: the evaluated layer also carries, under this name, the
    * integral of the value from the layer's in point to t (a speed curve's

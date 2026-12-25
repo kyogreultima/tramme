@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import sharp from 'sharp';
+import { WIPE_PATTERNS } from '@tramme/nodes';
 import { CHROME } from '../src/browser.ts';
 import type { AuditPage } from '../../../scripts/audit/units.ts';
 
@@ -40,6 +41,14 @@ describe.skipIf(!CHROME)('the transitions, drawn', () => {
     return sharp(Buffer.from((r.url as string).split(',')[1], 'base64')).removeAlpha().raw().toBuffer();
   };
   const gap = (x: Buffer, y: Buffer) => { let m = 0; for (let i = 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i] - y[i])); return m; };
+  /** TRAMME_LOOK=dir: three columns (a quarter, a half, three quarters), a row for each transition, at half size */
+  const look = async (sheet: Buffer[], name: string) => {
+    if (!process.env.TRAMME_LOOK) return;
+    const w = W / 2, h = H / 2, tiles = await Promise.all(sheet.map((px) => sharp(px, { raw: { width: W, height: H, channels: 3 } }).resize(w, h).png().toBuffer()));
+    fs.mkdirSync(process.env.TRAMME_LOOK, { recursive: true });
+    await sharp({ create: { width: w * 3, height: h * (sheet.length / 3), channels: 3, background: '#000' } })
+      .composite(tiles.map((input, i) => ({ input, left: (i % 3) * w, top: Math.floor(i / 3) * h }))).png().toFile(path.join(process.env.TRAMME_LOOK, name));
+  };
 
   it('each of the 144 is exact at both ends and drawn between them', async () => {
     await page.call('open', film(null, 'a'), { raster: 'gpu' });
@@ -59,13 +68,7 @@ describe.skipIf(!CHROME)('the transitions, drawn', () => {
     }
     expect(off).toEqual([]);
     expect(still_).toEqual([]);
-    if (process.env.TRAMME_LOOK) {
-      // three columns (a quarter, a half, three quarters), a row for each transition, at half size
-      const w = W / 2, h = H / 2, tiles = await Promise.all(sheet.map((px) => sharp(px, { raw: { width: W, height: H, channels: 3 } }).resize(w, h).png().toBuffer()));
-      fs.mkdirSync(process.env.TRAMME_LOOK, { recursive: true });
-      await sharp({ create: { width: w * 3, height: h * (sheet.length / 3), channels: 3, background: '#000' } })
-        .composite(tiles.map((input, i) => ({ input, left: (i % 3) * w, top: Math.floor(i / 3) * h }))).png().toFile(path.join(process.env.TRAMME_LOOK, 'transitions.png'));
-    }
+    await look(sheet, 'transitions.png');
   }, 600_000);
 
   it('runs through its curve, mirrored and reversed, still exact at both ends (plan G5.1)', async () => {
@@ -145,6 +148,34 @@ describe.skipIf(!CHROME)('the transitions, drawn', () => {
     expect(gap(mid, first)).toBeGreaterThan(24);
     expect(gap(mid, second)).toBeGreaterThan(24);
   }, 120_000);
+
+  it('opens along each of the 24 wipe patterns, exact at both ends, the dark first (plan G10)', async () => {
+    const full = (keep: 'both' | 'a' | 'b', pattern?: string) => {
+      const f = film(pattern ? 'fx.transition' : null, keep, { kind: 'luma', pattern, softness: 0.05 }), L = f.compositions.main.layers as Record<string, any>;
+      for (const [k, fill] of [['a', '#E03020'], ['b', '#2050E0']]) if (L[k]) { L[k].transform = { position: [W / 2, H / 2] }; L[k].props = { size: [W, H], fill }; }
+      return f;
+    };
+    await page.call('open', full('a'), { raster: 'gpu' });
+    const outgoing = await still(IN);
+    await page.call('open', full('b'), { raster: 'gpu' });
+    const incoming = await still(IN + D);
+    // the share of the frame already the blue shot, over the whole or its top or bottom third
+    const blue = (px: Buffer, y0 = 0, y1 = H) => { let n = 0; for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 3 + 2] > px[(y * W + x) * 3]) n++; return n / ((y1 - y0) * W); };
+    const off: string[] = [], sheet: Buffer[] = [];
+    for (const pattern of WIPE_PATTERNS) {
+      await page.call('open', full('both', pattern), { raster: 'gpu' });
+      const ends = [gap(await still(IN), outgoing), gap(await still(IN + D), incoming)];
+      const mids = [await still(IN + D / 4), await still(IN + D / 2), await still(IN + (3 * D) / 4)], share = mids.map((m) => blue(m));
+      if (ends[0] || ends[1]) off.push(`${pattern}: ends ${ends}`);
+      // it opens as it goes, and halfway it is both shots
+      if (!(share[0] <= share[1] && share[1] <= share[2]) || share[1] < 0.05 || share[1] > 0.95) off.push(`${pattern}: ${share.map((x) => x.toFixed(2))}`);
+      // a pour falls from the top
+      if (pattern === 'pour' && !(blue(mids[0], 0, H / 3) > blue(mids[0], (2 * H) / 3, H))) off.push('pour: not from the top');
+      sheet.push(...mids);
+    }
+    expect(off).toEqual([]);
+    await look(sheet, 'wipes.png');
+  }, 300_000);
 
   it('morphs between two scenes: the box of the same name carried across, exact at both ends (plan G9)', async () => {
     const box = (x: number, y: number, w: number, h: number, fill: string) => ({ type: 'shape.rect', name: 'Box', transform: { position: [x, y] }, props: { size: [w, h], fill } });

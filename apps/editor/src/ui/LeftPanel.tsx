@@ -128,6 +128,28 @@ export async function assetLayer(id: string, a: Asset): Promise<{ layer: Layer; 
   return null;
 }
 
+/**
+ * A picture or a video of the person's own chosen from their files, brought into the project and laid as a
+ * hidden layer, for an effect that reads a picture (a wipe's, a displacement's: plan G10); its id, or null
+ */
+export async function importPictureLayer(): Promise<string | null> {
+  const file = await new Promise<File | null>((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = acceptOf('image', 'video');
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+  if (!file) return null;
+  const [asset] = await importFiles([file]);
+  const a = asset ? S.doc.peek().assets[asset] : undefined;
+  const built = a && (a.type === 'image' || a.type === 'video') ? await assetLayer(asset!, a) : null;
+  if (!built) return null;
+  const doc = S.doc.peek(), compId = S.compId.peek();
+  const { id, ops } = insertOps(doc, compId, [], S.registry.peek(), { ...built.layer, visible: false }, 'picture');
+  return commit(t('panel.newLayerName', { name: built.layer.name ?? id }), [...ops, ...built.ops]) ? id : null;
+}
+
 /** what can be added to the composition, by section: the layers of the registry and the ready-made ones (the editor's, the plugins') */
 export function layerChoices(): { section: string; entries: MenuEntry[] }[] {
   const reg = S.registry.peek();

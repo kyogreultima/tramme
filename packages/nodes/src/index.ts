@@ -33,6 +33,7 @@ export const EFFECTS = [vignette, grain, bloom, exposure, chromatic, whip, grade
 for (const n of NODES) n.ai ??= NODE_NOTES[n.type];
 for (const e of EFFECTS) e.ai ??= EFFECT_NOTES[e.type];
 export { DEFAULT_SHADER } from './shader.ts';
+export { WIPE_PATTERNS } from './effects.ts';
 export { receiptRows, rowStarts } from './events.ts';
 export { CAP } from './text.ts';
 export { localTime } from './comp.ts';

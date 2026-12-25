@@ -520,7 +520,9 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick }: { def: Pro
       // a layer of the same composition (mattes, displacement maps)
       const layers = ctx.doc.compositions[ctx.compId]?.layers ?? {};
       const opts = Object.entries(layers).map(([id, l]) => [id, l.name ?? id] as [string, string]);
-      return <Select value={String(value ?? '')} options={[['', t('inspector.none')], ...opts]} onChange={(v) => onCommit(v || null)} />;
+      // a picture it reads may be one of the person's own, brought in from here (plan G10)
+      const own = def.format === 'picture' ? [['+import', t('inspector.importPicture')] as [string, string]] : [];
+      return <Select value={String(value ?? '')} options={[['', t('inspector.none')], ...opts, ...own]} onChange={(v) => { if (v === '+import') void import('./LeftPanel.tsx').then((x) => x.importPictureLayer()).then((id) => { if (id) onCommit(id); }); else onCommit(v || null); }} />;
     }
     case 'path':
       if (def.format === 'curve' || def.format === 'hue-curve') return <CurveField value={value as PathValue | null} rest={def.default as PathValue | undefined} hue={def.format === 'hue-curve'} onDraft={onDraft} onCommit={onCommit} />;
@@ -557,6 +559,8 @@ const ENUM_LABEL: Record<string, string> = {
   result: m('inspector.viewResult'), matte: m('inspector.viewMatte'), isolated: m('inspector.viewIsolated'),
   // the settings every transition has (plan G5.1)
   linear: m('motion.ease.linear'), easeIn: m('motion.ease.in'), easeOut: m('motion.ease.out'), easeInOut: m('motion.ease.inOut'), horizontal: m('inspector.horizontal'), vertical: m('inspector.vertical'),
+  // the patterns of a luma wipe (plan G10)
+  ink: m('inspector.wipeInk'), pour: m('inspector.wipePour'), smoke: m('inspector.wipeSmoke'), brush: m('inspector.wipeBrush'), tear: m('inspector.wipeTear'), fabric: m('inspector.wipeFabric'), shards: m('inspector.wipeShards'), iris: m('inspector.wipeIris'), clock: m('inspector.wipeClock'), diamond: m('inspector.wipeDiamond'), blinds: m('inspector.wipeBlinds'), checker: m('inspector.wipeChecker'), dissolve: m('inspector.wipeDissolve'), clouds: m('inspector.wipeClouds'), ripples: m('inspector.wipeRipples'), spiral: m('inspector.wipeSpiral'), dots: m('inspector.wipeDots'), diagonal: m('inspector.wipeDiagonal'), doors: m('inspector.wipeDoors'), cross: m('inspector.wipeCross'), waves: m('inspector.wipeWaves'), honeycomb: m('inspector.wipeHoneycomb'), cracks: m('inspector.wipeCracks'), bubbles: m('inspector.wipeBubbles'),
   equalPower: m('inspector.equalPower'), sCurve: m('inspector.sCurve'), cut: m('inspector.plainCut'),
   start: m('inspector.atStart'), end: m('inspector.atEnd'), shot: m('inspector.withShot'), over: m('inspector.withOver'), colour: m('inspector.withColour'), empty: m('inspector.withEmpty'),
 };

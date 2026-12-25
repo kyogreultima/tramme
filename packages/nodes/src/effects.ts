@@ -610,7 +610,10 @@ export const grade: EffectType<{ lift: number; gain: number; saturation: number;
  * whip blur along their move; a luma wipe opens where a grey picture (`map`)
  * is dark first.
  */
-export const transition: EffectType<{ from: string | null; kind: string; duration: number; direction: string; color: string; map: string | null; softness: number; blur: number; sound: boolean }> = {
+/** the wipe patterns a luma wipe draws itself when it is given no picture (plan G10), in the order of the shader's */
+export const WIPE_PATTERNS = ['ink', 'pour', 'smoke', 'brush', 'tear', 'fabric', 'shards', 'iris', 'clock', 'diamond', 'blinds', 'checker', 'dissolve', 'clouds', 'ripples', 'spiral', 'dots', 'diagonal', 'doors', 'cross', 'waves', 'honeycomb', 'cracks', 'bubbles'] as const;
+
+export const transition: EffectType<{ from: string | null; kind: string; duration: number; direction: string; color: string; map: string | null; pattern: string; softness: number; blur: number; sound: boolean }> = {
   type: 'fx.transition', title: 'Transition', category: 'Effects', stage: 'layer', transition: true,
   description: 'from the shot under it (from) to this one, over the overlap: crossfade, dip, push, slide, zoom, whip pan, luma wipe, glitch',
   props: {
@@ -619,7 +622,8 @@ export const transition: EffectType<{ from: string | null; kind: string; duratio
     duration: { type: 'number', default: 0.5, min: 0.04, step: 0.01, unit: 's', label: 'Duration', animatable: false, description: "from the layer's in point" },
     direction: { type: 'enum', default: 'left', options: ['left', 'right', 'up', 'down'], label: 'Direction', animatable: false, description: 'where the move goes (push, slide, whip)' },
     color: { type: 'color', default: '#000000', label: 'Colour', description: 'the colour dipped to (dip)' },
-    map: { type: 'layer', default: null, nullable: true, label: 'Wipe picture', animatable: false, description: 'a grey picture, usually hidden: dark opens first (luma)' },
+    map: { type: 'layer', default: null, nullable: true, label: 'Wipe picture', animatable: false, format: 'picture', description: 'a grey picture or video of your own, usually hidden: dark opens first (luma)' },
+    pattern: { type: 'enum', default: 'ink', options: [...WIPE_PATTERNS], label: 'Wipe pattern', animatable: false, description: 'what a luma wipe opens along when it is given no picture' },
     softness: { type: 'number', default: 0.1, min: 0, max: 1, step: 0.01, label: 'Softness', description: 'the edge of a luma wipe' },
     blur: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: 'Motion blur', description: 'along the move (push, slide, whip)' },
     sound: { type: 'bool', default: true, label: 'Sound crossfade', animatable: false, description: "the two shots' sounds cross with the picture" },
@@ -628,6 +632,66 @@ export const transition: EffectType<{ from: string | null; kind: string; duratio
     code: `float easeIO(float x) { return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) / 2.0; }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec4 pic(sampler2D s, vec2 uv) { return any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) ? vec4(0.0) : texture(s, uv); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s / 0.96875; }
+float spread(float x, float lo, float hi) { return clamp((x - lo) / (hi - lo), 0.0, 1.0); }
+// cells around p: the nearest centre's distance, the second's, and a number of its own
+vec3 cells(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  float d1 = 8.0, d2 = 8.0, id = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), o = vec2(hash(i + g), hash(i + g + 19.19));
+    float d = length(g + o - f);
+    if (d < d1) { d2 = d1; d1 = d; id = hash(i + g + 7.7); } else if (d < d2) d2 = d;
+  }
+  return vec3(d1, d2, id);
+}
+// the grey a luma wipe opens along when it has no picture (plan G10): 0 opens first, 1 last; t is 0 at the top
+float pattern(vec2 uv) {
+  vec2 q = vec2((uv.x - 0.5) * uAspect, uv.y - 0.5);
+  float r = clamp(length(q) / length(vec2(0.5 * uAspect, 0.5)), 0.0, 1.0), top = 1.0 - uv.y, PI = 3.14159265;
+  int k = int(u_pattern + 0.5);
+  if (k == 0) { vec2 p = q * 2.5; return clamp(mix(r, spread(fbm(p + 1.5 * vec2(fbm(p), fbm(p + 5.2))), 0.3, 0.7), 0.6), 0.0, 1.0); }
+  if (k == 1) { float c = 0.6 * vnoise(vec2(uv.x * 11.0, 1.0)) + 0.4 * vnoise(vec2(uv.x * 37.0, 3.0)); return clamp(top * (0.45 + 0.55 * c) + 0.08 * c, 0.0, 1.0); }
+  if (k == 2) { vec2 p = q * 1.8 + vec2(0.0, 2.0 * fbm(q * 1.3 + 3.1)); return clamp(0.5 * uv.y + 0.5 * spread(fbm(p), 0.3, 0.7), 0.0, 1.0); }
+  if (k == 3) {
+    float row = floor(top * 7.0), dir = mod(row, 2.0) < 0.5 ? uv.x : 1.0 - uv.x;
+    float x = clamp(dir + (vnoise(vec2(uv.x * 3.0, top * 90.0)) - 0.5) * 0.3 + (vnoise(vec2(uv.x * 40.0, top * 300.0)) - 0.5) * 0.08, 0.0, 1.0);
+    return (row + x) / 7.0;
+  }
+  if (k == 4) return clamp(0.5 + (uv.x - 0.5) * 0.85 + (vnoise(vec2(uv.y * 34.0, 0.0)) - 0.5) * 0.12 + (vnoise(vec2(uv.y * 6.0, 4.0)) - 0.5) * 0.3, 0.0, 1.0);
+  if (k == 5) {
+    vec2 g = q * 14.0, f = fract(g);
+    float over = mod(floor(g.x) + floor(g.y), 2.0), thread = over > 0.5 ? abs(f.x - 0.5) : abs(f.y - 0.5);
+    return clamp(0.75 * r + 0.5 * thread, 0.0, 1.0);
+  }
+  if (k == 6) return clamp(0.7 * cells(q * 5.0).z + 0.3 * r, 0.0, 1.0);
+  if (k == 7) return r;
+  if (k == 8) return (atan(q.x, q.y) + PI) / (2.0 * PI);
+  if (k == 9) return clamp((abs(q.x) + abs(q.y)) / (0.5 * uAspect + 0.5), 0.0, 1.0);
+  if (k == 10) return fract(top * 8.0);
+  if (k == 11) { vec2 g = vec2(uv.x * uAspect, top) * 6.0, f = fract(g) - 0.5; return (mod(floor(g.x) + floor(g.y), 2.0) + max(abs(f.x), abs(f.y)) * 2.0) / 2.0; }
+  if (k == 12) return hash(floor(uv * uRes / 2.0));
+  if (k == 13) return spread(fbm(q * 3.0 + 2.0), 0.25, 0.75);
+  if (k == 14) return clamp(0.85 * r + 0.15 * (0.5 + 0.5 * sin(r * 50.0)), 0.0, 1.0);
+  if (k == 15) return clamp((r * 5.0 + (atan(q.y, q.x) + PI) / (2.0 * PI)) / 6.0, 0.0, 1.0);
+  if (k == 16) { vec2 f = fract(q * 10.0) - 0.5; return clamp(0.8 * length(f) / 0.7072 + 0.2 * r, 0.0, 1.0); }
+  if (k == 17) return clamp((uv.x + top) * 0.5, 0.0, 1.0);
+  if (k == 18) return abs(uv.x - 0.5) * 2.0;
+  if (k == 19) return clamp(min(abs(uv.x - 0.5), abs(uv.y - 0.5)) * 2.0, 0.0, 1.0);
+  if (k == 20) return clamp(uv.x * 0.85 + 0.075 + sin(top * 18.0) * 0.075, 0.0, 1.0);
+  if (k == 21) {
+    vec2 s = vec2(1.0, 1.7320508), p = q * 8.0;
+    vec4 hc = floor(vec4(p, p - vec2(0.5, 1.0)) / s.xyxy) + 0.5;
+    vec4 h = vec4(p - hc.xy * s, p - (hc.zw + 0.5) * s);
+    vec4 c = dot(h.xy, h.xy) < dot(h.zw, h.zw) ? vec4(h.xy, hc.xy) : vec4(h.zw, hc.zw + 0.5);
+    float inner = clamp(max(dot(abs(c.xy), s * 0.5), abs(c.x)) * 2.0, 0.0, 1.0);
+    return clamp(0.7 * clamp(length(c.zw * s) / 8.0 / length(vec2(0.5 * uAspect, 0.5)), 0.0, 1.0) + 0.3 * inner, 0.0, 1.0);
+  }
+  if (k == 22) { vec3 c = cells(q * 6.0); return clamp(0.6 * clamp((c.y - c.x) * 2.5, 0.0, 1.0) + 0.4 * r, 0.0, 1.0); }
+  vec3 c = cells(q * 5.0);
+  return clamp(0.5 * clamp(c.x * 1.4, 0.0, 1.0) + 0.5 * c.z, 0.0, 1.0);
+}
 vec2 way() { return u_direction < 0.5 ? vec2(-1.0, 0.0) : u_direction < 1.5 ? vec2(1.0, 0.0) : u_direction < 2.5 ? vec2(0.0, 1.0) : vec2(0.0, -1.0); }
 // the two shots at a step e of a move along d (push: both move; slide: the new one over the old)
 vec4 moved(vec2 uv, float e, vec2 d, bool both) {
@@ -660,8 +724,9 @@ vec4 effect(vec2 uv) {
     return mix(za, zb + za * (1.0 - zb.a), e);
   }
   if (k == 6) {
+    // a picture of its own when it has one, else its pattern
     vec4 m = texture(u_map, uv);
-    float luma = m.a > 0.0 ? dot(m.rgb / m.a, vec3(0.2126, 0.7152, 0.0722)) : 0.0;
+    float luma = u_map_set > 0.5 ? (m.a > 0.0 ? dot(m.rgb / m.a, vec3(0.2126, 0.7152, 0.0722)) : 0.0) : pattern(uv);
     float s = max(u_softness, 0.001), w = smoothstep(luma - s, luma + s, p * (1.0 + 2.0 * s) - s);
     return mix(a, b, w);
   }
