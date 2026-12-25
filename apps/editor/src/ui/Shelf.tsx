@@ -128,10 +128,10 @@ export function ShelfPanel() {
       )}
       <div class="shelf-grid" role="list" ref={grid} onKeyDown={keys}>
         {!shown.length && <div class="empty">{tab.value === 'mine' && !query.value ? t('shelf.mineEmpty') : t('common.noMatch')}</div>}
-        {(tab.value === 'mine' || tab.value === 'colours') && !query.value
+        {(tab.value === 'mine' || tab.value === 'colours' || tab.value === 'backgrounds') && !query.value
           // my presets by folder, the ones in none last; the colour looks by family, in the order they come
           ? byFolder(shown, tab.value === 'mine').map(([folder, list]) => [
-            <div key={`folder:${folder}`} class="shelf-folder" role="presentation">{tab.value === 'mine' ? folder || t('myPresets.noFolder') : tr(folder) || t('shelf.otherLooks')}</div>,
+            <div key={`folder:${folder}`} class="shelf-folder" role="presentation">{tab.value === 'mine' ? folder || t('myPresets.noFolder') : tr(folder) || (tab.value === 'colours' ? t('shelf.otherLooks') : '')}</div>,
             ...list.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} />),
           ])
           : shown.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} />)}

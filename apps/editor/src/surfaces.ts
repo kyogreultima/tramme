@@ -11,7 +11,9 @@ import { t } from './i18n/index.ts';
 
 export type SurfaceKind = 'grain' | 'paper' | 'halftone' | 'gradient' | 'glow' | 'ribbons' | 'grid' | 'bokeh' | 'caustics'
   // the animated backgrounds (plan F6): each comes back to its first image after its loop
-  | 'mesh' | 'aurora' | 'waves' | 'dots' | 'contours' | 'softNoise' | 'shapes' | 'cutout' | 'confetti' | 'rain' | 'snow' | 'bokehNight' | 'stars' | 'tunnel' | 'retro' | 'fluid' | 'stripes' | 'smoke' | 'window';
+  | 'mesh' | 'aurora' | 'waves' | 'dots' | 'contours' | 'softNoise' | 'shapes' | 'cutout' | 'confetti' | 'rain' | 'snow' | 'bokehNight' | 'stars' | 'tunnel' | 'retro' | 'fluid' | 'stripes' | 'smoke' | 'window'
+  // the overlays (plan F11): marks over the picture, in screen or multiply mode, looping too
+  | 'dust' | 'scratches' | 'filmGrain' | 'flicker' | 'glints' | 'leaks' | 'paperOver' | 'haze' | 'sparks';
 
 export interface Surface {
   code: string;
@@ -20,6 +22,8 @@ export interface Surface {
   under: boolean;
   /** an animated background that loops: p4 is the loop (s), after which it is back to its first image, and p2 a whole number of cycles in each loop */
   loop?: true;
+  /** an overlay laid in screen mode (its marks lighten, in colour B) or in multiply mode (they darken, in this ink) */
+  overlay?: { ink: string };
   /** p1 is the amount, p2 the speed, p3 and p4 are the preset's own (the halftone's cell, in px) */
   params: [number, number, number, number];
   /** the colours of a project with no palette tokens: A, then B */
@@ -336,7 +340,7 @@ export const SURFACES: Record<SurfaceKind, Surface> = {
 }`,
   },
   rain: {
-    blend: 'normal', under: false, loop: true, params: [0.8, 1, 0, 0], colors: ['#000000', '#BFD4E6'],
+    blend: 'screen', under: false, loop: true, overlay: { ink: '#1F2A33' }, params: [0.8, 1, 0, 0], colors: ['#000000', '#BFD4E6'],
     line: 'rain: streaks of rain falling at a slant over the content, in three depths; a grey day, melancholy, a city at night',
     code: `${LOOP}vec4 shade(vec2 uv) {
   float asp = uSize.x / uSize.y, lt = turns(), a = 0.0;
@@ -501,22 +505,148 @@ export const SURFACES: Record<SurfaceKind, Surface> = {
   return vec4(uColorA.rgb * (0.8 + 0.25 * uv.x) + uColorB.rgb * light * 0.6, 1.0);
 }`,
   },
+  dust: {
+    blend: 'screen', under: false, loop: true, overlay: { ink: '#2B241C' }, params: [0.8, 1, 0, 0], colors: ['#000000', '#F3EEDF'],
+    line: 'dust: specks and hairs of dust that jump from frame to frame, as on a projected print; old film, a found footage feel',
+    code: `${LOOP}vec4 shade(vec2 uv) {
+  float asp = uSize.x / uSize.y, b = floor(fract(turns()) * 48.0 + 0.5), a = 0.0;
+  vec2 p = vec2(uv.x * asp, uv.y) * 7.0, id = floor(p), f = fract(p);
+  float h = hash(id + b * 17.31);
+  if (h > 0.86) {
+    vec2 c = vec2(hash(id + b * 3.7), hash(id + b * 5.3));
+    float r = (1.0 + 3.0 * hash(id + b * 9.1)) / uSize.y * 7.0;
+    a = 1.0 - smoothstep(r * 0.5, r, length(f - c));
+    // a hair: a thin bent line through the cell
+    if (h > 0.97) { float y = c.y + 0.15 * sin((f.x - c.x) * 9.0 + h * 20.0); a = max(a, (1.0 - smoothstep(0.0, 1.6 / uSize.y * 7.0, abs(f.y - y))) * step(abs(f.x - c.x), 0.35)); }
+  }
+  return vec4(uColorB.rgb, clamp(a * uParams.x, 0.0, 1.0));
+}`,
+  },
+  scratches: {
+    blend: 'screen', under: false, loop: true, overlay: { ink: '#1E1A14' }, params: [0.7, 1, 0, 0], colors: ['#000000', '#F6F2E6'],
+    line: 'scratches: thin vertical scratches running down the film, one long one wandering and short ones flashing; a worn print',
+    code: `${LOOP}vec4 shade(vec2 uv) {
+  float lt = turns(), ph = 6.2831853 * lt, b = floor(fract(lt) * 48.0 + 0.5), a = 0.0, px = 1.0 / uSize.x;
+  float x0 = 0.3 + 0.08 * sin(ph) + 0.01 * sin(ph * 7.0);
+  a += (1.0 - smoothstep(0.0, 1.5 * px, abs(uv.x - x0))) * (0.55 + 0.45 * vnoise(vec2(uv.y * 40.0, b)));
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i), on = step(0.55, hash(vec2(b, fi * 7.7)));
+    float x = hash(vec2(b * 1.3, fi)), y0 = hash(vec2(fi, b * 2.1)) * 0.6, len = 0.2 + 0.5 * hash(vec2(b, fi + 3.0));
+    a += on * (1.0 - smoothstep(0.0, px, abs(uv.x - x))) * step(y0, uv.y) * step(uv.y, y0 + len);
+  }
+  return vec4(uColorB.rgb, clamp(a * uParams.x, 0.0, 1.0));
+}`,
+  },
+  filmGrain: {
+    blend: 'screen', under: false, loop: true, overlay: { ink: '#000000' }, params: [0.18, 1, 0, 0], colors: ['#000000', '#FFFFFF'],
+    line: 'filmGrain: a coarse film grain that comes back to its first frame at the end of the loop; texture over flat digital pictures',
+    code: `${LOOP}vec4 shade(vec2 uv) {
+  float b = floor(fract(turns()) * 96.0 + 0.5);
+  vec2 px = floor(uv * uSize / 1.5);
+  float n = (hash(px + b * 13.17) + hash(px * 1.7 + b * 5.11)) * 0.5;
+  return vec4(uColorB.rgb, clamp(abs(n - 0.5) * 2.0 * uParams.x, 0.0, 1.0));
+}`,
+  },
+  flicker: {
+    blend: 'screen', under: false, loop: true, overlay: { ink: '#1A1410' }, params: [0.25, 1, 0, 0], colors: ['#000000', '#FFF4E0'],
+    line: 'flicker: the uneven light of a film projector, the frame brightening and dimming a little, more at its edges; old film, memories',
+    code: `${LOOP}vec4 shade(vec2 uv) {
+  float lt = turns(), b = floor(fract(lt) * 48.0 + 0.5);
+  float k = 0.35 + 0.65 * hash(vec2(b, 4.2));
+  float edge = smoothstep(0.25, 0.75, length(uv - 0.5) * 1.3);
+  return vec4(uColorB.rgb, clamp((0.4 + 0.6 * edge) * k * uParams.x, 0.0, 1.0));
+}`,
+  },
+  glints: {
+    blend: 'screen', under: false, loop: true, overlay: { ink: '#20242C' }, params: [0.7, 1, 0, 0], colors: ['#000000', '#BFD9FF'],
+    line: 'glints: lens reflections, a row of soft ghosts and a streak crossing the frame as the light moves; tech, sun, a premium shot',
+    code: `${LOOP}vec4 shade(vec2 uv) {
+  float asp = uSize.x / uSize.y, ph = 6.2831853 * turns(), a = 0.0;
+  vec2 q = vec2((uv.x - 0.5) * asp, uv.y - 0.5), src = vec2(0.45 * asp * cos(ph), -0.28 + 0.1 * sin(ph));
+  a += exp(-dot(q - src, q - src) * 60.0) * 0.9;
+  a += exp(-abs(q.y - src.y) * 90.0) * exp(-abs(q.x - src.x) * 1.5) * 0.5;
+  for (int i = 1; i < 5; i++) {
+    float fi = float(i), t = -0.35 * fi;
+    vec2 g = src * t;
+    float r = 0.03 + 0.03 * mod(fi, 2.0);
+    a += (1.0 - smoothstep(r * 0.7, r, length(q - g))) * 0.18;
+  }
+  return vec4(uColorB.rgb, clamp(a * uParams.x, 0.0, 1.0));
+}`,
+  },
+  leaks: {
+    blend: 'screen', under: false, loop: true, overlay: { ink: '#3A1E10' }, params: [0.95, 1, 0, 0], colors: ['#000000', '#FF8A3D'],
+    line: 'leaks: warm light leaking in from the edges in soft waves of orange and red; film, summer, a nostalgic edit',
+    code: `${LOOP}vec4 shade(vec2 uv) {
+  float asp = uSize.x / uSize.y, ph = 6.2831853 * turns();
+  vec2 q = vec2(uv.x * asp, uv.y);
+  vec2 a = vec2(-0.05 * asp, 0.2) + orbit(ph, 0.2), b = vec2(1.05 * asp, 0.85) + orbit(2.0 - ph, 0.18);
+  float wa = exp(-dot(q - a, q - a) * 2.2), wb = exp(-dot(q - b, q - b) * 2.8);
+  float n = 0.7 + 0.3 * fbm(q * 2.0 + orbit(ph, 0.5));
+  vec3 c = mix(uColorB.rgb, mix(uColorB.rgb, vec3(1.0, 0.2, 0.1), 0.5), wb / (wa + wb + 1e-4));
+  return vec4(c, clamp((wa + wb) * n * uParams.x, 0.0, 1.0));
+}`,
+  },
+  paperOver: {
+    blend: 'multiply', under: false, loop: true, overlay: { ink: '#C9BBA0' }, params: [0.6, 1, 0, 0], colors: ['#000000', '#F7F1E3'],
+    line: 'paperOver: the fibres and tooth of paper over the picture, boiling slightly as hand-drawn frames do; collage, craft, stop motion',
+    code: `${LOOP}vec4 shade(vec2 uv) {
+  float b = floor(fract(turns()) * 12.0 + 0.5);
+  vec2 p = uv * uSize + vec2(hash(vec2(b, 1.0)), hash(vec2(b, 2.0))) * 40.0;
+  float f = vnoise(p * 0.012) * 0.6 + vnoise(p * 0.05) * 0.3;
+  float fibres = vnoise(vec2(p.x * 0.6, p.y * 0.02)) * vnoise(vec2(p.x * 0.02, p.y * 0.6));
+  float tooth = hash(floor(p / 2.0));
+  float s = clamp((f - 0.3) * 0.6 + fibres * 0.5 + (tooth - 0.5) * 0.25, 0.0, 1.0);
+  return vec4(uColorB.rgb, clamp(s * uParams.x, 0.0, 1.0));
+}`,
+  },
+  haze: {
+    blend: 'screen', under: false, loop: true, overlay: { ink: '#2A2E33' }, params: [0.45, 1, 0, 0], colors: ['#000000', '#D8DEE6'],
+    line: 'haze: smoke drifting over the picture, thin and slow; a stage, a concert, a mysterious reveal',
+    code: `${LOOP}vec4 shade(vec2 uv) {
+  float asp = uSize.x / uSize.y, ph = 6.2831853 * turns();
+  vec2 q = vec2(uv.x * asp, uv.y) * 1.6, o = orbit(ph, 0.45);
+  float n = fbm(q + o + vec2(fbm(q * 1.7 - o), fbm(q * 1.7 + o + 4.0)) * 1.1);
+  return vec4(uColorB.rgb, clamp(smoothstep(0.38, 0.85, n) * uParams.x, 0.0, 1.0));
+}`,
+  },
+  sparks: {
+    blend: 'screen', under: false, loop: true, overlay: { ink: '#2A1608' }, params: [0.9, 1, 0, 0], colors: ['#000000', '#FFB347'],
+    line: 'sparks: embers rising and flickering over the picture; fire, a forge, energy, a celebration at night',
+    code: `${LOOP}vec4 shade(vec2 uv) {
+  float asp = uSize.x / uSize.y, lt = turns(), ph = 6.2831853 * lt, a = 0.0;
+  for (int l = 0; l < 2; l++) {
+    float fl = float(l), s = fl == 0.0 ? 5.0 : 9.0;
+    vec2 p = vec2(uv.x * asp, uv.y) * s;
+    p.y += lt * s * 2.0;
+    vec2 id = floor(p);
+    id.y = mod(id.y, s * 2.0);
+    float h = hash(id + fl * 7.3);
+    vec2 f = fract(p) - 0.5 - (vec2(hash(id + 1.1), hash(id + 2.2)) - 0.5) * 0.6;
+    f.x += 0.15 * sin(ph * (1.0 + fl) + h * 6.2831853);
+    float d = length(vec2(f.x, f.y * 0.5 - 0.05));
+    float spark = (1.0 - smoothstep(0.0, 0.06 / (1.0 + fl), d)) + 0.4 * (1.0 - smoothstep(0.0, 0.03, abs(f.x))) * smoothstep(0.25, 0.0, f.y) * step(0.0, f.y);
+    a += spark * step(0.7, h) * (0.6 + 0.4 * sin(ph * 3.0 + h * 40.0));
+  }
+  return vec4(uColorB.rgb, clamp(a * uParams.x, 0.0, 1.0));
+}`,
+  },
 };
 
 /** a surface as a shader layer covering a frame of this size, in the colours given (A, B); an animated background loops over its span, else the frame's duration, unless told its loop */
-export function surfaceLayer(kind: SurfaceKind, size: { width: number; height: number; duration?: number }, colors: [string, string], opts: { amount?: number; speed?: number; name?: string; span?: { in: number; out: number }; loop?: number } = {}): Record<string, unknown> {
+export function surfaceLayer(kind: SurfaceKind, size: { width: number; height: number; duration?: number }, colors: [string, string], opts: { amount?: number; speed?: number; name?: string; span?: { in: number; out: number }; loop?: number; mode?: 'screen' | 'multiply' } = {}): Record<string, unknown> {
   const s = SURFACES[kind], [p1, p2, p3, p4] = s.params;
   return {
     type: 'shader', name: opts.name ?? kind, ...(opts.span ? { in: +opts.span.in.toFixed(3), out: +opts.span.out.toFixed(3) } : {}),
-    blend: s.blend, transform: { position: [size.width / 2, size.height / 2] },
+    blend: s.overlay && opts.mode ? opts.mode : s.blend, transform: { position: [size.width / 2, size.height / 2] },
     props: { code: s.code, size: [size.width, size.height], colorA: colors[0], colorB: colors[1], p1: opts.amount ?? p1, p2: opts.speed ?? p2, p3, p4: s.loop ? +(opts.loop ?? (opts.span ? opts.span.out - opts.span.in : size.duration ?? 8)).toFixed(3) : p4 },
   };
 }
 
-interface Input { kind?: SurfaceKind; colors?: [string, string]; amount?: number; speed?: number; at?: number; duration?: number; loop?: number; name?: string }
+interface Input { kind?: SurfaceKind; colors?: [string, string]; amount?: number; speed?: number; at?: number; duration?: number; loop?: number; mode?: 'screen' | 'multiply'; name?: string }
 
 const surface: ToolType<Input> = {
-  name: 'surface', title: 'Surface', description: 'lays a texture, a light or an animated background drawn by the engine over or under the content (grain, paper, halftone, gradient, glow, light ribbons, grid, bokeh, caustics; and backgrounds that loop: mesh gradient, aurora, waves, dots, contours, soft noise, shapes, cut paper, confetti, rain, snow, night bokeh, stars, tunnel, retro grid, fluid, stripes, smoke, window light): a shader layer covering the frame, in the palette colours, free and the same on every render',
+  name: 'surface', title: 'Surface', description: 'lays a texture, a light or an animated background drawn by the engine over or under the content (grain, paper, halftone, gradient, glow, light ribbons, grid, bokeh, caustics; and backgrounds that loop: mesh gradient, aurora, waves, dots, contours, soft noise, shapes, cut paper, confetti, rain, snow, night bokeh, stars, tunnel, retro grid, fluid, stripes, smoke, window light; and overlays in screen or multiply mode: dust, scratches, film grain, flicker, lens glints, light leaks, paper, haze, sparks, rain): a shader layer covering the frame, in the palette colours, free and the same on every render',
   input: {
     type: 'object',
     properties: {
@@ -524,6 +654,7 @@ const surface: ToolType<Input> = {
       colors: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 2, title: 'Colours', description: 'the two colours (A, B); the palette tokens plate and accent by default, else the preset\'s own' },
       amount: { type: 'number', minimum: 0, title: 'Amount', description: "how strong: the preset's own by default (grain 0.02 to 0.12)" },
       speed: { type: 'number', minimum: 0, title: 'Speed', description: '1 by default, 0 stills it' },
+      mode: { enum: ['screen', 'multiply'], title: 'Mode', description: 'an overlay: screen lightens with its marks (in its light colour), multiply darkens with them (in its ink); its own by default' },
       loop: { type: 'number', minimum: 0.5, title: 'Loop (s)', description: 'an animated background comes back to its first image after this time: the length of the layer by default' },
       at: { type: 'number', minimum: 0, title: 'Start (s)', description: 'the whole composition by default' },
       duration: { type: 'number', minimum: 0.1, title: 'Length (s)', description: 'to the end by default' },
@@ -540,11 +671,13 @@ const surface: ToolType<Input> = {
     if (!s) throw new Error(`${a.kind}: no such surface (${Object.keys(SURFACES).join(', ')})`);
     const doc = ctx.doc, c = doc.compositions[ctx.compId];
     const token = (n: string) => doc.tokens?.[n]?.type === 'color';
-    const [colorA, colorB] = a.colors ?? [token('plate') ? '@plate' : s.colors[0], token('accent') ? '@accent' : s.colors[1]];
+    // an overlay keeps its own marks (dust is not in the brand's colour): its light one in screen mode, its ink in multiply mode
+    const mode = s.overlay ? a.mode ?? (s.blend as 'screen' | 'multiply') : undefined;
+    const [colorA, colorB] = a.colors ?? (s.overlay ? [s.colors[0], mode === 'multiply' ? s.overlay.ink : s.colors[1]] : [token('plate') ? '@plate' : s.colors[0], token('accent') ? '@accent' : s.colors[1]]);
     const id = freshId({ ...c.layers }, a.name ?? a.kind);
     const from = a.at ?? 0;
     const span = a.at !== undefined || a.duration !== undefined ? { in: from, out: Math.min(c.duration, from + (a.duration ?? c.duration)) } : undefined;
-    const layer = surfaceLayer(a.kind, c, [colorA, colorB], { amount: a.amount, speed: a.speed, name: a.name, span, loop: a.loop });
+    const layer = surfaceLayer(a.kind, c, [colorA, colorB], { amount: a.amount, speed: a.speed, name: a.name, span, loop: a.loop, mode });
     const ops: Op[] = [
       { op: 'add', path: pointer('compositions', ctx.compId, 'layers', id), value: layer },
       { op: 'add', path: pointer('compositions', ctx.compId, 'order', s.under ? '0' : '-'), value: id },

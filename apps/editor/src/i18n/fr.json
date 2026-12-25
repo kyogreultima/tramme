@@ -428,6 +428,8 @@
     "needsCut": "Choisissez le clip qui suit une coupe : une transition se place entre deux clips qui se touchent.",
     "nothingHere": "Rien à faire sur cette composition.",
     "mineEmpty": "Vos presets viendront ici : choisissez un calque et prenez « Enregistrer comme preset » dans son menu.",
+    "groupBackgrounds": "Fonds",
+    "groupOverlays": "Incrustations",
     "otherLooks": "Autres rendus",
     "words": "Les mots à montrer",
     "add": "Ajouter",
@@ -470,7 +472,16 @@
       "fluid": "Fluide",
       "stripes": "Rayures",
       "smoke": "Fumée",
-      "window": "Lumière de fenêtre"
+      "window": "Lumière de fenêtre",
+      "dust": "Poussière",
+      "scratches": "Rayures de pellicule",
+      "filmGrain": "Grain en boucle",
+      "flicker": "Scintillement de projecteur",
+      "glints": "Reflets d'objectif",
+      "leaks": "Fuites de lumière",
+      "paperOver": "Texture de papier",
+      "haze": "Brume",
+      "sparks": "Étincelles"
     },
     "transition": {
       "crossfade": "Fondu enchaîné",

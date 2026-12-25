@@ -932,8 +932,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : Une image, une vidéo ou une composition du projet (ou un fichier glissé du bureau) déposée sur un cadre couvre son écran : l'outil device-screen du pack prend frame et fill (le cadre devient, là où il est, ses parties et son écran ; un cadre déjà en parties voit son écran remplacé), en une annulation. Le dépôt se refait sur le document à jour si le pack est copié dans le projet pendant ce temps. Une image plus courte que l'écran le couvre. Tests : packs.test.ts, frame-fill.test.ts et packages/cli/test/editor/frame-drop.test.ts.
     - [ ] **F10.3** Les cadres en 3D légère. Dépend de O3.
 
-- [ ] **F11 · Incrustations et textures** `fonction` `lu` `S`
+- [x] **F11 · Incrustations et textures** `fonction` `lu` `S`
   - Poussière, rayures, grain, lumières de film, reflets, fuites de lumière, papier, fumée, étincelles, pluie : générées (aucun fichier vidéo à livrer), en boucle, en mode « écran » ou « produit ». Dépend de B9.
+  - **Fait** : 9 incrustations ajoutées à apps/editor/src/surfaces.ts (poussière, rayures, grain en boucle, scintillement de projecteur, reflets d'objectif, fuites de lumière, papier, brume, étincelles), et la pluie de F6 : générées par le moteur, en boucle, en mode écran (marques claires) ou produit (encre sombre), réglage Mode de l'outil surface ; rangées sous « Incrustations » dans l'onglet Fonds. Tests : surfaces.test.ts et surface-loops.test.ts (Chrome) ; rendu regardé dans les deux modes.
 
 - [ ] **F12 · Introductions, fins et habillages complets** `fonction` `idée` `L`
   - 12 introductions de 3 à 6 s, 10 écrans de fin (abonnement, liens, prochaine vidéo, avec les zones de la plateforme), 6 habillages d'émission assortis (introduction, bandeaux, transition, fin) qu'un seul changement de couleurs et de police met à la charte.

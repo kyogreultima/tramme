@@ -18,7 +18,8 @@ const run = (doc: TrammeDoc, input: Record<string, unknown>) => tool.run(input a
 describe('the surface presets', () => {
   it('are the nine of before and the nineteen animated backgrounds, each with a shade function and the line of when it fits', () => {
     expect(kinds.slice(0, 9)).toEqual(['grain', 'paper', 'halftone', 'gradient', 'glow', 'ribbons', 'grid', 'bokeh', 'caustics']);
-    expect(kinds.slice(9)).toEqual(['mesh', 'aurora', 'waves', 'dots', 'contours', 'softNoise', 'shapes', 'cutout', 'confetti', 'rain', 'snow', 'bokehNight', 'stars', 'tunnel', 'retro', 'fluid', 'stripes', 'smoke', 'window']);
+    expect(kinds.slice(9, 28)).toEqual(['mesh', 'aurora', 'waves', 'dots', 'contours', 'softNoise', 'shapes', 'cutout', 'confetti', 'rain', 'snow', 'bokehNight', 'stars', 'tunnel', 'retro', 'fluid', 'stripes', 'smoke', 'window']);
+    expect(kinds.slice(28)).toEqual(['dust', 'scratches', 'filmGrain', 'flicker', 'glints', 'leaks', 'paperOver', 'haze', 'sparks']);
     for (const k of kinds.slice(9)) expect(SURFACES[k].loop, k).toBe(true);
     for (const k of kinds) {
       expect(SURFACES[k].code, k).toContain('vec4 shade(vec2 uv)');
@@ -111,5 +112,27 @@ describe('the animated backgrounds (plan F6)', () => {
     const doc = project();
     const applied = applyOps(doc, (await run(doc, { kind: 'halftone' })).ops!).doc, c = applied.compositions[applied.root];
     expect(c.layers[c.order[0]].props).toMatchObject({ p4: 0 });
+  });
+});
+
+describe('the overlays (plan F11)', () => {
+  const overlays = kinds.filter((k) => SURFACES[k].overlay);
+  it('are the nine of the plan and the rain, all over the picture', () => {
+    expect(overlays).toEqual(['rain', 'dust', 'scratches', 'filmGrain', 'flicker', 'glints', 'leaks', 'paperOver', 'haze', 'sparks']);
+    for (const k of overlays) expect(SURFACES[k].under, k).toBe(false);
+  });
+
+  it('go in screen mode with their light marks, or in multiply mode with their ink, never in the palette', async () => {
+    const doc = project();
+    for (const k of overlays) {
+      const screen = applyOps(doc, (await run(doc, { kind: k, mode: 'screen' })).ops!).doc, c = screen.compositions[screen.root];
+      expect(c.layers[c.order.at(-1)!], k).toMatchObject({ blend: 'screen', props: { colorB: SURFACES[k].colors[1] } });
+      const multiply = applyOps(doc, (await run(doc, { kind: k, mode: 'multiply' })).ops!).doc, m = multiply.compositions[multiply.root];
+      expect(m.layers[m.order.at(-1)!], k).toMatchObject({ blend: 'multiply', props: { colorB: SURFACES[k].overlay!.ink } });
+      expect(validate(multiply, reg), k).toEqual([]);
+    }
+    // their own mode by default: paper multiplies, dust lightens
+    const paper = applyOps(doc, (await run(doc, { kind: 'paperOver' })).ops!).doc, pc = paper.compositions[paper.root];
+    expect(pc.layers[pc.order.at(-1)!].blend).toBe('multiply');
   });
 });

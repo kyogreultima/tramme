@@ -428,6 +428,8 @@
     "needsCut": "Choose the clip after a cut: a transition goes between two clips that touch.",
     "nothingHere": "Nothing to do on this composition.",
     "mineEmpty": "Your presets come here: choose a layer and use Save as preset in its menu.",
+    "groupBackgrounds": "Backgrounds",
+    "groupOverlays": "Overlays",
     "otherLooks": "Other looks",
     "words": "Words to show",
     "add": "Add",
@@ -470,7 +472,16 @@
       "fluid": "Fluid",
       "stripes": "Stripes",
       "smoke": "Smoke",
-      "window": "Window light"
+      "window": "Window light",
+      "dust": "Dust",
+      "scratches": "Scratches",
+      "filmGrain": "Film grain loop",
+      "flicker": "Projector flicker",
+      "glints": "Lens glints",
+      "leaks": "Light leaks",
+      "paperOver": "Paper texture",
+      "haze": "Haze",
+      "sparks": "Sparks"
     },
     "transition": {
       "crossfade": "Crossfade",

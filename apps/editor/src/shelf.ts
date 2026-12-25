@@ -96,6 +96,15 @@ const SURFACE_NAMES: Record<SurfaceKind, string> = {
   stripes: m('shelf.surface.stripes'),
   smoke: m('shelf.surface.smoke'),
   window: m('shelf.surface.window'),
+  dust: m('shelf.surface.dust'),
+  scratches: m('shelf.surface.scratches'),
+  filmGrain: m('shelf.surface.filmGrain'),
+  flicker: m('shelf.surface.flicker'),
+  glints: m('shelf.surface.glints'),
+  leaks: m('shelf.surface.leaks'),
+  paperOver: m('shelf.surface.paperOver'),
+  haze: m('shelf.surface.haze'),
+  sparks: m('shelf.surface.sparks'),
 };
 const TRANSITION_NAMES: Record<TransitionKind, string> = {
   crossfade: m('shelf.transition.crossfade'), dip: m('shelf.transition.dip'), push: m('shelf.transition.push'), slide: m('shelf.transition.slide'),
@@ -132,7 +141,7 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   }
   // backgrounds: the surfaces, through their tool
   if (tools.has('surface')) for (const kind of Object.keys(SURFACES) as SurfaceKind[]) {
-    out.push({ id: `surface:${kind}`, category: 'backgrounds', title: SURFACE_NAMES[kind], words: words(SURFACE_NAMES[kind], kind, SURFACES[kind].line), action: { kind: 'tool', tool: 'surface', input: { kind }, required: [] } });
+    out.push({ id: `surface:${kind}`, category: 'backgrounds', group: SURFACES[kind].under ? m('shelf.groupBackgrounds') : m('shelf.groupOverlays'), title: SURFACE_NAMES[kind], words: words(SURFACE_NAMES[kind], kind, SURFACES[kind].line), action: { kind: 'tool', tool: 'surface', input: { kind }, required: [] } });
   }
   // the style kits, through the kit tool
   if (tools.has('kit')) for (const { kit } of reg.listKits()) out.push({ id: `kit:${kit.name}`, category: 'models', title: kit.title ?? kit.name, detail: kit.description, words: words(kit.title ?? kit.name, kit.description, kit.name, m('shelf.kit')), action: { kind: 'tool', tool: 'kit', input: { kit: kit.name }, required: [] } });
