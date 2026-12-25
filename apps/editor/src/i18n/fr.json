@@ -516,6 +516,30 @@
       "marquee": "Défilement"
     }
   },
+  "myPresets": {
+    "fromLayer": "{name}, gardé d'un calque",
+    "saved": "Preset {name} enregistré.",
+    "savedHere": "{name} est dans Mes presets de la Bibliothèque de ce projet",
+    "savedLibrary": "{name} est dans Mes presets de la Bibliothèque de tous vos projets",
+    "name": "Nom",
+    "folder": "Dossier",
+    "noFolder": "Sans dossier",
+    "keeps": "Ce qu'il garde",
+    "where": "Où",
+    "library": "Tous les projets",
+    "project": "Ce projet",
+    "licence": "Licence",
+    "licenceHint": "Si vous le partagez : CC-BY-4.0, CC0-1.0…",
+    "save": "Enregistrer",
+    "kind": {
+      "layer": "Le calque",
+      "group": "Le groupe",
+      "effects": "Ses effets",
+      "motion": "Son animation",
+      "text": "Son style de texte",
+      "color": "Sa couleur"
+    }
+  },
   "saveHeld": {
     "conflictTitle": "Une autre version de ce projet",
     "conflictLead": "Ce projet a été enregistré depuis un autre onglet ou un autre appareil depuis que vous l'avez ouvert. Quelle version garder ?",
@@ -1254,10 +1278,6 @@
     "replaceMedia": "Remplacer le média",
     "noOtherMedia": "Le projet n’a pas d’autre média de ce type",
     "saveAsPreset": "Enregistrer comme preset",
-    "presetNeedsOneLayer": "Un preset est un seul calque qui ne montre aucun fichier du projet : celui-ci contient d’autres calques ou montre un fichier.",
-    "myPresets": "Mes presets",
-    "presetFrom": "{name}, gardé d’après un calque",
-    "presetSaved": "{name} est maintenant dans le menu d’ajout de chaque projet, sous Mes presets",
     "revealInList": "Afficher dans la liste des calques",
     "precomposeChooseLayersFrom": "Précomposer : choisissez des calques du même groupe.",
     "precompN": "Précomposition {n}",

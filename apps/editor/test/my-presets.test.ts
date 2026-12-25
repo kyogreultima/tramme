@@ -86,3 +86,26 @@ describe('my presets', () => {
     expect(await shelfOps(e, { doc, compId: doc.root, selection: [], time: 0, reg })).toEqual({ needs: 'selection' });
   });
 });
+
+describe('saving a preset (F3.2)', () => {
+  it('writes a project\'s preset as a module of data, added to the document, and reads it back', async () => {
+    const { savePreset, readPresetModule, presetModule } = await import('../src/my-presets.ts');
+    const doc = source(), written = new Map<string, string>();
+    const r = await savePreset({ layer: 'title', kind: 'text', name: 'Big title', folder: 'Brand', where: 'project' }, {
+      doc, compId: doc.root, selection: [], registry: base,
+      writeFile: async (path, data) => { written.set(path, data); return path; },
+    });
+    const [path, code] = [...written][0];
+    expect(path).toBe('plugins/preset-big-title.js');
+    const read = readPresetModule(code)!;
+    expect(read.meta.name).toBe('Big title');
+    expect(read.presets[0]).toMatchObject({ name: 'my-big-title', kept: true, folder: 'Brand', text: { size: 96, weight: 800 } });
+    const after = applyOps(doc, r.ops).doc;
+    expect(after.plugins).toContain('preset-big-title');
+    expect(after.assets['preset-big-title']).toMatchObject({ type: 'module', src: path });
+    // anything but data is refused as a preset
+    expect(readPresetModule(`${presetModule({ name: 'x' }, read.presets)}console.log(1);\n`)).toBeNull();
+    expect(readPresetModule('export const meta = {"name":"x"};\nexport const presets = [];\n')).toBeNull();
+    await expect(savePreset({ layer: 'pair', kind: 'text' }, { doc, compId: doc.root, selection: [], registry: base, writeFile: async (p) => p })).rejects.toThrow(/no text to keep/);
+  });
+});

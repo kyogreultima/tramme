@@ -2,12 +2,11 @@
 // on a clip of the timeline, its shortcuts shown at the right. The operations are layer-ops.ts and
 // the timeline's editing commands (copy, paste); this runs them on the open project.
 
-import { Evaluator, parentOf, presetOfLayer, propPath, type Vec2 } from '@tramme/core';
+import { Evaluator, parentOf, propPath, type Vec2 } from '@tramme/core';
 import { comp, commit, S, select, toast } from '../state.ts';
 import { editAtOps as editAt, layerName, topLayers } from '../model.ts';
 import { t } from '../i18n/index.ts';
 import { assetData } from '../preview.ts';
-import { installed, installFile } from '../installed.ts';
 import { alignMoves, deltaIn, type Align } from '../move-many.ts';
 import { arrangeOps, groupOps, lockOps, mediaPropOf, replaceMediaOps, resetTransformOps, ungroupOps, type Arrange } from '../layer-ops.ts';
 import { clipboard, runEdit } from './timeline/edit-keys.ts';
@@ -76,29 +75,6 @@ export function replaceMediaMenu(at: { clientX: number; clientY: number }, id: s
 export function alignMenu(at: { clientX: number; clientY: number }) {
   const ways: [Align, string, string][] = [['left', t('panel.alignLeft'), 'alignLeft'], ['hcenter', t('panel.alignHCenter'), 'alignCenter'], ['right', t('panel.alignRight'), 'alignRight'], ['top', t('panel.alignTop'), 'alignTop'], ['vcenter', t('panel.alignVCenter'), 'alignMiddle'], ['bottom', t('panel.alignBottom'), 'alignBottom']];
   openMenu(at, ways.map(([how, label]) => ({ label, onClick: () => alignSelection(how) })));
-}
-
-/**
- * A layer kept as a preset of the add menu of every project (installed as a small plugin), its
- * numbers in shares of the composition so it fits any film. A layer that shows a file of this
- * project, or holds others, cannot travel: said so.
- */
-export async function saveAsPreset(id: string) {
-  const c = comp.peek(), l = c.layers[id], reg = S.registry.peek();
-  if (!l) return;
-  const node = reg.hasNode(l.type) ? reg.node(l.type) : null;
-  const usesFile = Object.entries(node?.props ?? {}).some(([k, d]) => d.type === 'asset' && typeof l.props?.[k] === 'string');
-  if (usesFile || l.children?.length) { toast(t('panel.presetNeedsOneLayer'), 'error', 8000); return; }
-  const title = layerName(id, l), slug = title.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'layer';
-  const taken = new Set(installed.peek().map((p) => p.file));
-  let file = `preset-${slug}.js`, n = 2;
-  while (taken.has(file)) file = `preset-${slug}-${n++}.js`;
-  const preset = { ...presetOfLayer(l, c, reg, `my-${file.slice(7, -3)}`, title), category: t('panel.myPresets') };
-  const code = `// ${title}: a layer kept as a preset of the add menu (Tramme).\nexport const meta = ${JSON.stringify({ name: title, version: '1.0.0', api: 1, description: t('panel.presetFrom', { name: title }) })};\nexport const presets = [${JSON.stringify(preset)}];\n`;
-  try {
-    await installFile(file, code);
-    toast(t('panel.presetSaved', { name: title }), 'info', 8000);
-  } catch (e) { toast((e as Error).message, 'error'); }
 }
 
 /** the layer shown in the layer list: the groups above it opened, the list's tab chosen, its row scrolled to */

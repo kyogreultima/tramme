@@ -104,10 +104,23 @@ export function ShelfPanel() {
       )}
       <div class="shelf-grid" role="list" ref={grid} onKeyDown={keys}>
         {!shown.length && <div class="empty">{tab.value === 'mine' && !query.value ? t('shelf.mineEmpty') : t('common.noMatch')}</div>}
-        {shown.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} />)}
+        {tab.value === 'mine' && !query.value
+          // my presets by folder, the ones in none last
+          ? byFolder(shown).map(([folder, list]) => [
+            <div key={`folder:${folder}`} class="shelf-folder" role="presentation">{folder || t('myPresets.noFolder')}</div>,
+            ...list.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} />),
+          ])
+          : shown.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} />)}
       </div>
     </div>
   );
+}
+
+/** entries grouped by their folder (their detail), folders in order, the ones in none last */
+function byFolder(list: ShelfEntry[]): [string, ShelfEntry[]][] {
+  const groups = new Map<string, ShelfEntry[]>();
+  for (const e of list) { const f = e.detail ?? ''; groups.set(f, [...(groups.get(f) ?? []), e]); }
+  return [...groups].sort(([a], [b]) => (a ? (b ? a.localeCompare(b) : -1) : b ? 1 : 0));
 }
 
 function Tile({ e, favourite, onTake }: { e: ShelfEntry; favourite: boolean; onTake: () => void }) {

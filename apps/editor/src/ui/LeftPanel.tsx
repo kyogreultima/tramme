@@ -34,10 +34,11 @@ import { listCommands } from '../ai/commands.ts';
 import { projectAssetUrl } from '../project-asset-url.ts';
 import { runCommand } from '../ai/conversation.ts';
 import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts';
-import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteLayers, replaceMediaMenu, resetTransform, revealInList, saveAsPreset, toggleLock, ungroupSelection } from './layer-actions.ts';
+import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteLayers, replaceMediaMenu, resetTransform, revealInList, toggleLock, ungroupSelection } from './layer-actions.ts';
 import { mediaPropOf } from '../layer-ops.ts';
 import { ShelfPanel } from './Shelf.tsx';
 import { animateMenu } from './AnimationSection.tsx';
+import { savingPreset } from './SavePreset.tsx';
 
 const tab = signal<'layers' | 'assets' | 'tokens' | 'library'>('layers');
 
@@ -342,7 +343,7 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(l.type !== 'audio' ? [{ label: t('motion.animate'), icon: 'play' as const, onClick: () => animateMenu(at, id) }] : []),
     'sep',
     ...(mediaPropOf(l) ? [{ label: t('panel.replaceMediaMenu'), icon: 'image' as const, onClick: () => replaceMediaMenu(at, id) }] : []),
-    { label: t('panel.saveAsPreset'), icon: 'star', onClick: () => { void saveAsPreset(id); } },
+    { label: t('panel.saveAsPreset'), icon: 'star', onClick: () => { savingPreset.value = id; } },
     ...(opts.inList ? [] : [{ label: t('panel.revealInList'), icon: 'layers' as const, onClick: () => revealInList(id, () => { tab.value = 'layers'; }) }]),
     { label: t('panel.goToInPoint'), icon: 'start', onClick: () => { S.time.value = l.in ?? 0; } },
     ...(l.type === 'audio' && c.order.includes(id) ? [{ label: t('panel.groupSounds'), icon: 'audio' as const, onClick: groupSounds }] : []),

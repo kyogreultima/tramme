@@ -235,6 +235,14 @@ export async function installFile(file: string, code: string): Promise<void> {
 }
 export const installedCode = (file: string) => readFile(file);
 
+/** a plugin's text and its own files kept in the device's storage (a preset that uses a picture or a font) */
+export async function installWithFiles(file: string, code: string, files: Map<string, Uint8Array>): Promise<void> {
+  if (!FILE_NAME.test(file)) throw new Error(`invalid name "${file}"`);
+  await writeFile(file, code);
+  await writeFile(companionOf(file), filesModule(files));
+  await refreshInstalled();
+}
+
 export async function uninstall(p: Installed): Promise<void> {
   await removeFile(p.file);
   if (p.files.size) await removeFile(companionOf(p.file));

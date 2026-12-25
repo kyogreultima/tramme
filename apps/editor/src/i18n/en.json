@@ -516,6 +516,30 @@
       "marquee": "Marquee"
     }
   },
+  "myPresets": {
+    "fromLayer": "{name}, kept from a layer",
+    "saved": "Preset {name} saved.",
+    "savedHere": "{name} is under My presets in the Library of this project",
+    "savedLibrary": "{name} is under My presets in the Library of every project",
+    "name": "Name",
+    "folder": "Folder",
+    "noFolder": "No folder",
+    "keeps": "What it keeps",
+    "where": "Where",
+    "library": "Every project",
+    "project": "This project",
+    "licence": "Licence",
+    "licenceHint": "When you share it: CC-BY-4.0, CC0-1.0…",
+    "save": "Save",
+    "kind": {
+      "layer": "The layer",
+      "group": "The group",
+      "effects": "Its effects",
+      "motion": "Its animation",
+      "text": "Its text style",
+      "color": "Its colour"
+    }
+  },
   "saveHeld": {
     "conflictTitle": "Another version of this project",
     "conflictLead": "This project was saved from another tab or another device since you opened it. Which version should stay?",
@@ -1254,10 +1278,6 @@
     "replaceMedia": "Replace the media",
     "noOtherMedia": "The project has no other media of this kind",
     "saveAsPreset": "Save as preset",
-    "presetNeedsOneLayer": "A preset is one layer that shows no file of the project: this one holds other layers or shows a file.",
-    "myPresets": "My presets",
-    "presetFrom": "{name}, kept from a layer",
-    "presetSaved": "{name} is now in the add menu of every project, under My presets",
     "revealInList": "Show in the layer list",
     "precomposeChooseLayersFrom": "Precompose: choose layers from the same group.",
     "precompN": "Precomp {n}",
