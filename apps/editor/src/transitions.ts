@@ -5,7 +5,7 @@
 // end), the incoming shot goes above the outgoing one and gets fx.transition.
 // A file without enough handle says so instead.
 
-import { pointer, staticValue, type Composition, type Layer, type Op, type TrammeDoc } from '@tramme/core';
+import { pointer, staticValue, transitionEffectOf, type Composition, type Layer, type Op, type TrammeDoc } from '@tramme/core';
 
 export const TRANSITION_KINDS = ['crossfade', 'dip', 'push', 'slide', 'zoom', 'whip', 'luma', 'glitch'] as const;
 export type TransitionKind = (typeof TRANSITION_KINDS)[number];
@@ -19,7 +19,7 @@ function stackOf(c: Composition, id: string): { path: string[]; ids: string[] } 
 }
 
 /** the transition a layer carries, if any */
-export const transitionOf = (l: Layer) => (l.effects ?? []).find((e) => e.type === 'fx.transition');
+export const transitionOf = (l: Layer) => transitionEffectOf(l);
 
 /**
  * The shot a transition on `id` comes from: an existing transition's `from`,

@@ -382,6 +382,16 @@ export const effects = [{
 }];
 ```
 
+An effect may be a transition between two shots: `transition: true`, with a `from` setting of type `layer` (the outgoing shot, which the layer overlaps) and a `duration` in seconds counted from the layer's in point; `uLayerTime / u_duration` is its progress, `u_from` the outgoing picture. Tramme then treats it as its own `fx.transition`: the editor puts it on a cut (the overlap taken from the files' handles), the timeline shows its band and stretches it, the shots' sounds cross over it (unless a `sound` setting is false), and a shot taken away takes away the transitions that come from it. A type that declares `transition` without both settings is refused when the plugin loads.
+
+```js
+export const effects = [{
+  type: 'demo.iris', title: 'Iris', category: 'Transitions', stage: 'layer', transition: true,
+  props: { from: { type: 'layer', default: null, nullable: true }, duration: { type: 'number', default: 0.6, min: 0.04 } },
+  gl: { code: `vec4 effect(vec2 uv) { float p = clamp(uLayerTime / max(u_duration, 0.001), 0.0, 1.0); float r = distance(uv, vec2(0.5)) / 0.75; return r < p ? texture(uImage, uv) : texture(u_from, uv); }` },
+}];
+```
+
 In the editor's preview, a node or effect that fails is drawn as a red frame and named in the error bar; the rest of the frame renders. Exports and stills keep failing, so a broken film is never delivered.
 
 `input` is a JSON Schema of an object; the input is checked against it before `run` (required keys, types, enums, bounds). `run` returns a string, or `{ text, images: [{ url, caption }], ops, label, reload }`: `images` are data URLs shown to the assistant and the user, `reload` lists assets whose files the tool rewrote.

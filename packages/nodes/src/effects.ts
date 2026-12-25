@@ -611,7 +611,7 @@ export const grade: EffectType<{ lift: number; gain: number; saturation: number;
  * is dark first.
  */
 export const transition: EffectType<{ from: string | null; kind: string; duration: number; direction: string; color: string; map: string | null; softness: number; blur: number; sound: boolean }> = {
-  type: 'fx.transition', title: 'Transition', category: 'Effects', stage: 'layer',
+  type: 'fx.transition', title: 'Transition', category: 'Effects', stage: 'layer', transition: true,
   description: 'from the shot under it (from) to this one, over the overlap: crossfade, dip, push, slide, zoom, whip pan, luma wipe, glitch',
   props: {
     from: { type: 'layer', default: null, nullable: true, label: 'From', animatable: false, description: 'the outgoing shot, which this layer overlaps' },

@@ -3,6 +3,7 @@
 // wrong. Reported as warnings, never refused by the validation.
 
 import { staticValue } from './props.ts';
+import { transitionEffectOf } from './transition-effects.ts';
 import { trackClips } from './montage.ts';
 import type { CheckType, QualityIssue } from './checks.ts';
 
@@ -28,7 +29,7 @@ export const sequenceCheck: CheckType = {
       for (let i = 1; i < clips.length; i++) {
         const a = clips[i - 1], b = clips[i], overlap = a.out - b.in;
         if (overlap <= half) continue;
-        const tr = (comp.layers[b.id].effects ?? []).find((e) => e.type === 'fx.transition'), allowed = Number(staticValue(tr?.props?.duration)) || 0;
+        const tr = transitionEffectOf(comp.layers[b.id]), allowed = Number(staticValue(tr?.props?.duration)) || 0;
         if (overlap > allowed + half) out.push({ check: 'sequence', severity: 'warning', layers: [a.id, b.id], t: b.in, message: `${a.id} and ${b.id} overlap on the track ${track.id} by more than a transition: one hides the other. Trim one, or put a transition on the cut.`, say: { text: '{a} and {b} overlap on the track {track} by more than a transition: one hides the other', params: { a: a.id, b: b.id, track: track.id } } });
       }
     }

@@ -66,6 +66,8 @@ export interface SchemaEffect {
   ai?: EffectType['ai'];
   props: EffectType['props'];
   stage: EffectType['stage'];
+  /** a transition between two shots (plan G1) */
+  transition?: boolean;
 }
 
 export interface SchemaModifier {

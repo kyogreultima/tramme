@@ -74,7 +74,7 @@ export interface WorkerSideOptions {
 }
 
 const schemaNode = (n: NodeType): SchemaNode => ({ type: n.type, title: n.title, category: n.category, description: n.description, ai: n.ai, props: n.props, ...(n.container ? { container: true } : {}), ...(n.added ? (() => { try { return { added: structuredClone(n.added) }; } catch { return {}; } })() : {}), ...(n.sized && Array.isArray(n.sized.props) ? { sized: { at: Number(n.sized.at), props: n.sized.props.map(String) } } : {}), ...(n.path ? { hasPath: true } : {}), ...(n.handles ? { hasHandles: true } : {}), ...(n.export ? { hasExport: true } : {}) });
-const schemaEffect = (e: EffectType): SchemaEffect => ({ type: e.type, title: e.title, category: e.category, description: e.description, ai: e.ai, props: e.props, stage: e.stage });
+const schemaEffect = (e: EffectType): SchemaEffect => ({ type: e.type, title: e.title, category: e.category, description: e.description, ai: e.ai, props: e.props, stage: e.stage, ...(e.transition ? { transition: true } : {}) });
 const schemaModifier = (m: ModifierType): SchemaModifier => ({ type: m.type, title: m.title, description: m.description, ai: m.ai, params: m.params });
 
 /**

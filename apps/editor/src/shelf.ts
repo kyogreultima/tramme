@@ -8,7 +8,7 @@
 // recent uses are kept on this device; the format filter keeps what suits the composition's shape.
 
 import { signal } from '@preact/signals';
-import { isLoop, MOTIONS, presetLayerOf, type Composition, type MotionKind, type MotionRole, type Layer, type NodeType, type Op, type PresetType, type Registry, type ToolContext, type TrammeDoc, type Vec2 } from '@tramme/core';
+import { isLoop, isTransitionType, MOTIONS, presetLayerOf, type Composition, type MotionKind, type MotionRole, type Layer, type NodeType, type Op, type PresetType, type Registry, type ToolContext, type TrammeDoc, type Vec2 } from '@tramme/core';
 import { inEveryLanguage, m, tr } from './i18n/index.ts';
 import { fitOnAdd, insertOps, newLayer } from './model.ts';
 import { stackOps, styleOps, treeOps } from './presets.ts';
@@ -142,7 +142,7 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   // effects one by one: a stack of one
   for (const fx of reg.listEffects()) {
     // a transition goes on a cut, a reveal comes with an animation: each through its own entries
-    if (fx.type === 'fx.transition' || fx.type === 'fx.reveal') continue;
+    if (isTransitionType(fx.type) || fx.type === 'fx.reveal') continue;
     out.push({ id: `effect:${fx.type}`, category: 'effects', title: fx.title, detail: fx.category, words: words(fx.title, fx.category, fx.type, fx.description), action: { kind: 'stack', preset: { name: fx.type, title: fx.title, effects: [{ type: fx.type, props: structuredClone(fx.added ?? {}) }] } } });
   }
   // the dressings and recipes the / menu offers, by kind

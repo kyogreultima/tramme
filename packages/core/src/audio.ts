@@ -8,6 +8,7 @@
 import { propKind, sampleKeyframes, staticValue } from './props.ts';
 import { integrate, mediaTime } from './track.ts';
 import { trackOff } from './montage.ts';
+import { isTransition } from './transition-effects.ts';
 import type { Composition, Keyframe, Layer, TrammeDoc } from './types.ts';
 
 /** what a sound is in the mix: effects share the room, music and ambience are the bed, the voice leads */
@@ -326,7 +327,7 @@ function crossfades(comp: Composition, clips: AudioClip[]) {
   for (const c of clips) byLayer.set(c.layerId, [...(byLayer.get(c.layerId) ?? []), c]);
   for (const [id, layer] of Object.entries(comp.layers)) {
     for (const e of layer.effects ?? []) {
-      if (e.type !== 'fx.transition' || e.enabled === false || staticValue(e.props?.sound) === false) continue;
+      if (!isTransition(e) || e.enabled === false || staticValue(e.props?.sound) === false) continue;
       const from = staticValue(e.props?.from), duration = num(staticValue(e.props?.duration), 0.5);
       const start = layer.in ?? 0, window: [number, number] = [start, start + Math.max(0.01, duration)];
       for (const c of byLayer.get(id) ?? []) c.cross = { ...c.cross, in: window };

@@ -5,6 +5,7 @@
 
 import { applyOps, pointer, type Op } from './ops.ts';
 import { staticValue } from './props.ts';
+import { isTransition, transitionEffectOf } from './transition-effects.ts';
 import { carriedStart, round6, shiftKeysOps, shiftLayerOps, shiftLayerValues, splitLayerOps, subtree, trimInOps } from './timing.ts';
 import type { Composition, Layer, SequenceTrack, TrammeDoc } from './types.ts';
 
@@ -75,7 +76,7 @@ export function removeLayersOps(doc: TrammeDoc, compId: string, ids: Iterable<st
     if (l.clip && gone.has(l.clip)) ops.push({ op: 'remove', path: `${lp}/clip` });
     const fx = l.effects ?? [];
     for (let i = fx.length - 1; i >= 0; i--) {
-      const from = fx[i].type === 'fx.transition' ? staticValue(fx[i].props?.from) : undefined;
+      const from = isTransition(fx[i]) ? staticValue(fx[i].props?.from) : undefined;
       if (typeof from === 'string' && gone.has(from)) ops.push({ op: 'remove', path: `${lp}/effects/${i}` });
     }
   }
@@ -555,7 +556,7 @@ export function pasteAttributesOps(doc: TrammeDoc, compId: string, from: string,
 }
 
 /** how long a clip may overlap the one before it on its track: the length of its transition */
-const allowedOverlap = (l: Layer): number => Number(staticValue((l.effects ?? []).find((e) => e.type === 'fx.transition')?.props?.duration)) || 0;
+const allowedOverlap = (l: Layer): number => Number(staticValue(transitionEffectOf(l)?.props?.duration)) || 0;
 
 /**
  * A composition turned into a sequence: the pictures (video, image) laid on

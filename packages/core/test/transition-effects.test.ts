@@ -1,0 +1,57 @@
+// Plan G1.1: an effect a plugin declares as a transition is treated as the built-in one wherever Tramme treats
+// a transition apart: the sounds cross over it, a shot taken away takes it away, a track allows its overlap.
+
+import { describe, expect, it } from 'vitest';
+import { sequenceCheck } from '../src/montage-checks.ts';
+import { applyOps, audioClips, gainAt, isTransition, isTransitionType, Registry, rippleDeleteOps, transitionEffectOf, type Composition, type EffectType, type TrammeDoc } from '../src/index.ts';
+
+const iris: EffectType = {
+  type: 'demo.iris', title: 'Iris', category: 'Transitions', stage: 'layer', transition: true,
+  props: { from: { type: 'layer', default: null, nullable: true }, duration: { type: 'number', default: 0.6, min: 0.04 } },
+  gl: { code: 'vec4 effect(vec2 uv) { return texture(uImage, uv); }' },
+};
+
+/** a sequence: a (0-5) and b (4-9), b coming in by the plugin's iris over a */
+function seq(): Composition {
+  return {
+    name: 'Seq', kind: 'sequence', width: 640, height: 360, fps: 30, duration: 10, background: null,
+    tracks: [{ id: 'V1', kind: 'video' }], order: ['a', 'b'],
+    layers: {
+      a: { type: 'video', track: 'V1', in: 0, out: 5, props: { video: 'one' } },
+      b: { type: 'video', track: 'V1', in: 4, out: 9, props: { video: 'two' }, effects: [{ id: 'iris', type: 'demo.iris', props: { from: 'a', duration: 1 } }] },
+    },
+  };
+}
+const docOf = (c: Composition): TrammeDoc => ({ schema: 'tramme/1', meta: { title: 't' }, tokens: {}, assets: { one: { type: 'video', src: 'one.mp4' }, two: { type: 'video', src: 'two.mp4' } }, root: 'main', compositions: { main: c } }) as TrammeDoc;
+
+describe('a transition of a plugin', () => {
+  it('is learnt as one when the plugin loads, and refused without its from and duration', () => {
+    expect(isTransitionType('fx.transition')).toBe(true);
+    const reg = new Registry().use({ meta: { name: 'demo' }, effects: [iris] }, 'demo.js');
+    expect(reg.hasEffect('demo.iris')).toBe(true);
+    expect(isTransitionType('demo.iris')).toBe(true);
+    expect(isTransition({ type: 'demo.iris' })).toBe(true);
+    expect(transitionEffectOf(seq().layers.b)?.id).toBe('iris');
+    expect(() => new Registry().use({ effects: [{ ...iris, type: 'demo.bad', props: { duration: iris.props.duration } }] }, 'bad.js')).toThrow(/"from" setting of type layer/);
+    expect(() => new Registry().registerEffect({ ...iris, type: 'demo.bad2', props: { from: iris.props.from } })).toThrow(/"duration" setting/);
+    expect(isTransitionType('demo.bad')).toBe(false);
+  });
+
+  it('crosses the two shots\' sounds over its window', () => {
+    new Registry().use({ effects: [iris] }, 'demo.js');
+    const clips = audioClips(docOf(seq()), 'main'), a = clips.find((c) => c.layerId === 'a')!, b = clips.find((c) => c.layerId === 'b')!;
+    expect(gainAt(a, 4.5) ** 2 + gainAt(b, 4.5) ** 2).toBeCloseTo(1);
+    expect(gainAt(a, 5.5)).toBe(0);
+  });
+
+  it('goes with the shot it comes from, and allows its overlap on the track', () => {
+    new Registry().use({ effects: [iris] }, 'demo.js');
+    const d = docOf(seq());
+    const c = applyOps(d, rippleDeleteOps(d, 'main', ['a'])).doc.compositions.main;
+    expect(c.layers.b.effects).toEqual([]);
+    const run = (comp: Composition) => sequenceCheck.run({ comp } as never) as { message: string }[];
+    expect(run(seq()).filter((x) => /overlap/.test(x.message))).toEqual([]);
+    const without = seq(); without.layers.b.effects = [];
+    expect(run(without).some((x) => /overlap/.test(x.message))).toBe(true);
+  });
+});

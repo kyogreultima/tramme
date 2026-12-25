@@ -2,7 +2,7 @@
 // brief decides material, hierarchy, coverage, endings, cuts and silence;
 // provisional content and measured readability/audio defects block delivery.
 
-import { staticValue, TALKING_CHECKS, type Layer, type QualityIssue, type Registry, type TrammeDoc } from '@tramme/core';
+import { isTransition, staticValue, TALKING_CHECKS, type Layer, type QualityIssue, type Registry, type TrammeDoc } from '@tramme/core';
 import { filmTime, scenesOf, sceneAt, type Scene } from '../scenes.ts';
 import type { FilmPlan } from '../filmplan.ts';
 
@@ -91,7 +91,7 @@ export function doneIssues(doc: TrammeDoc, compId: string, registry: Registry, p
   scenes.slice(1).forEach((s, i) => {
     const before = scenes[i];
     const overlap = before.to > s.from + 0.05;
-    const nearFx = (list: [string, Layer][], when: (l: Layer) => number | null) => list.some(([, l]) => (l.effects ?? []).some((e) => e.type === 'fx.transition' && e.enabled !== false) && Math.abs((when(l) ?? Infinity) - s.from) <= NEAR_CUT);
+    const nearFx = (list: [string, Layer][], when: (l: Layer) => number | null) => list.some(([, l]) => (l.effects ?? []).some((e) => isTransition(e) && e.enabled !== false) && Math.abs((when(l) ?? Infinity) - s.from) <= NEAR_CUT);
     const root = Object.entries(comp.layers), inner = s.comp ? Object.entries(doc.compositions[s.comp].layers) : [];
     const named = root.some(([id, l]) => /transition/i.test(l.name ?? id) && Math.abs((l.in ?? 0) - s.from) <= NEAR_CUT);
     const onBeat = beatTimes.some((b) => Math.abs(b - s.from) <= ON_BEAT);

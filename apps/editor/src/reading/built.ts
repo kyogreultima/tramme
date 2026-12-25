@@ -43,8 +43,9 @@ function placeOf(doc: TrammeDoc, comp: string): { start: number; end: number; tr
   for (const l of Object.values(root.layers)) {
     if (l.type !== 'comp' || staticValue(l.props?.comp) !== comp) continue;
     const start = l.in ?? 0, end = l.out ?? Math.min(root.duration, start + (doc.compositions[comp]?.duration ?? root.duration));
-    const kind = staticValue(transitionOf(l)?.props?.kind);
-    return { start, end, transition: typeof kind === 'string' ? TRANSITION_OF[kind] ?? 'cut' : 'cut' };
+    // a transition of a plugin (plan G1) reads as a dissolve unless its kind is one of the built-in's
+    const tr = transitionOf(l), kind = staticValue(tr?.props?.kind);
+    return { start, end, transition: !tr ? 'cut' : typeof kind === 'string' && TRANSITION_OF[kind] ? TRANSITION_OF[kind] : 'dissolve' };
   }
   return null;
 }

@@ -4,6 +4,7 @@
 // and the evaluator fills in their defaults. Effects follow the same shape.
 // Plugins may also bring authoring tools for the assistant (tools.ts).
 
+import { markTransition, transitionTypeProblem } from './transition-effects.ts';
 import type { Asset, ColorSpace, Layer, Vec2 } from './types.ts';
 import { BUILTIN_MODIFIERS, type ModifierType } from './modifiers.ts';
 import { motion } from './motion-presets.ts';
@@ -340,6 +341,12 @@ export interface EffectType<P = any> {
   stage: 'finish' | 'layer';
   /** props set when the effect is added from a menu, where they differ from the defaults that documents made before keep */
   added?: Partial<P>;
+  /**
+   * a transition between two shots (plan G1): its `from` setting (type layer) names the outgoing shot, its
+   * `duration` (s) runs from the layer's in point. The editor puts it on a cut like the built-in one, the
+   * sounds cross over it, the timeline shows its band. A type that says so without both settings is refused.
+   */
+  transition?: boolean;
   /** true when, at this instant (seconds since the layer's in point, of its span), the effect leaves the picture as it is: it is not drawn at all, so the frame is exactly the layer's own */
   idle?(props: P, layerTime: number, layerSpan: number): boolean;
   /**
@@ -450,6 +457,7 @@ export class Registry {
   registerEffect(...effects: EffectType[]): this {
     for (const e of effects) {
       if (this.effects.has(e.type)) throw new Error(`effect already registered: ${e.type}`);
+      if (e.transition) { const bad = transitionTypeProblem(e); if (bad) throw new Error(bad); markTransition(e.type); }
       this.effects.set(e.type, e);
     }
     return this;
@@ -564,6 +572,7 @@ export class Registry {
     }
     for (const e of mod.effects || []) {
       const props = Registry.known(e.props ?? {}, `plugin ${from}, effect ${e.type}`);
+      if (e.transition) { const bad = transitionTypeProblem({ ...e, props }); if (bad) throw new Error(`plugin ${from}: ${bad}`); markTransition(e.type); }
       this.effects.set(e.type, props === e.props ? e : { ...e, props });
     }
     for (const m of mod.modifiers || []) {
