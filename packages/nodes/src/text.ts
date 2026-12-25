@@ -2,7 +2,7 @@
 // (the tracking added after the last glyph is not counted). Weight is a
 // number so variable fonts animate continuously.
 
-import { cachedMeasure, fitText, layoutTextBox, lineWords, textBackgrounds, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
+import { cachedMeasure, fitText, layoutTextBox, lineWords, textBackgrounds, typeTop, type Handle, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
 import { canvasPaint, roundRect } from './paint.ts';
 
 export const TYPE: PropSchema = {
@@ -150,6 +150,19 @@ export const text: NodeType<TextProps> = {
     const ctx = measureCtx();
     setType(ctx, p, host);
     return textLayout(ctx, { ...p, text: p.text || ' ' }).box;
+  },
+  // a column's sides set its width, a box's bottom its height (plan I1); its corners set the size (the viewport's own)
+  handles(p) {
+    if (!(typeof p.width === 'number' && p.width > 0)) return [];
+    const w = p.width, pad = Math.max(0, p.padding ?? 0), top = typeTop(p.baseline, p.size), mid = top + p.size / 2;
+    const left = alignX(p.align, w), right = left + w;
+    const out: Handle[] = p.align === 'right'
+      ? [{ prop: 'width', kind: 'distance', axis: 'x', at: [left - pad, mid], from: [-pad, mid], min: 1 }]
+      : p.align === 'center'
+        ? [{ prop: 'width', kind: 'distance', axis: 'x', at: [right + pad, mid], from: [pad, mid], factor: 2, min: 1 }, { prop: 'width', kind: 'distance', axis: 'x', at: [left - pad, mid], from: [-pad, mid], factor: 2, min: 1 }]
+        : [{ prop: 'width', kind: 'distance', axis: 'x', at: [right + pad, mid], from: [pad, mid], min: 1 }];
+    if (typeof p.height === 'number' && p.height > 0) out.push({ prop: 'height', kind: 'distance', axis: 'y', at: [left + w / 2, top + p.height + pad], from: [0, top + pad], min: 1 });
+    return out;
   },
   render: {
     canvas2d(ctx, p, host) {

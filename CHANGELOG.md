@@ -135,6 +135,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A pure line-breaking function shared by every place that sets text to a width, with French, Chinese, Japanese and Thai rules.
 - Text layers can be set in a column: width, height, line breaking modes, justification, shrink or grow to fit, a most-lines limit with an ellipsis, padding and a background per block, line or word.
 - SVG and Lottie exports break a column text at the same places as the preview.
+- A column text's side handles set its width and its corners its type size.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

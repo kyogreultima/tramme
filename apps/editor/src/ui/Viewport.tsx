@@ -264,6 +264,25 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     }, () => { if (last) commit(t('viewport.moveLayers', { n: movable.length }), opsOf(last)); else cancelDraft(); });
   };
 
+  /** a text set in a column: its corners set its type size, its sides its width (plan I1) */
+  const columnText = (g: Geo) => g.layer.node.type === 'text' && typeof g.layer.props.width === 'number' && g.layer.props.width > 0;
+
+  /** a corner of a text set in a column (plan I1): its type size, as far as the corner goes from the box's opposite one */
+  const dragTextSize = (e: PointerEvent, g: Geo, corner: Vec2) => {
+    const id = selected[0];
+    if (!canEdit(id, 'size')) return;
+    e.stopPropagation();
+    const b = g.bounds, size = Number(g.layer.props.size) || 1;
+    const opposite: Vec2 = [corner[0] === b.x ? b.x + b.w : b.x, corner[1] === b.y ? b.y + b.h : b.y];
+    const d0 = Math.max(1, Math.hypot(corner[0] - opposite[0], corner[1] - opposite[1])), inv = g.matrix.inverse();
+    let last: number | null = null;
+    track((ev2) => {
+      const p = toComp(ev2), q = inv.transformPoint(new DOMPoint(p[0], p[1]));
+      last = Math.max(1, Math.round(size * (Math.hypot(q.x - opposite[0], q.y - opposite[1]) / d0) * 10) / 10);
+      draft(opsFor(id, 'size', last));
+    }, () => { if (last !== null) commit(t('viewport.editName', { name: t(g.layer.node.props.size?.label ?? 'size') }), opsFor(id, 'size', last)); else cancelDraft(); });
+  };
+
   const dragScale = (e: PointerEvent, g: Geo, corner: Vec2) => {
     const id = selected[0];
     if (!canEdit(id, 'transform.scale')) return;
@@ -310,7 +329,8 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     track((ev2) => {
       const p = toComp(ev2), q = inv.transformPoint(new DOMPoint(p[0], p[1]));
       const [fx, fy] = h.from ?? [0, 0];
-      last = h.kind === 'distance' ? Math.round(Math.hypot(q.x - fx, q.y - fy) * (h.factor ?? 1) * 10) / 10 : [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10];
+      const d = h.axis === 'x' ? Math.max(0, (q.x - fx) * Math.sign((h.at[0] - fx) || 1)) : h.axis === 'y' ? Math.max(0, (q.y - fy) * Math.sign((h.at[1] - fy) || 1)) : Math.hypot(q.x - fx, q.y - fy);
+      last = h.kind === 'distance' ? Math.max(h.min ?? -Infinity, Math.round(d * (h.factor ?? 1) * 10) / 10) : [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10];
       draft(opsFor(id, h.prop, last));
     }, () => { if (last !== null) commit(t('viewport.editName', { name: t(g.layer.node.props[h.prop]?.label ?? h.prop) }), opsFor(id, h.prop, last)); else cancelDraft(); });
   };
@@ -644,7 +664,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
               <circle class="gizmo-handle" cx={rot[0]} cy={rot[1]} r={handleR} style={{ cursor: 'grab' }} onPointerDown={(e) => dragRotate(e as unknown as PointerEvent, geo)} />
               {corners(geo.bounds).map((cn, i) => {
                 const p = pts[i];
-                return <rect key={i} class="gizmo-handle" x={p[0] - handleR} y={p[1] - handleR} width={handleR * 2} height={handleR * 2} style={{ cursor: i % 2 ? 'nesw-resize' : 'nwse-resize' }} onPointerDown={(e) => dragScale(e as unknown as PointerEvent, geo, cn)} />;
+                return <rect key={i} class="gizmo-handle" x={p[0] - handleR} y={p[1] - handleR} width={handleR * 2} height={handleR * 2} style={{ cursor: i % 2 ? 'nesw-resize' : 'nwse-resize' }} onPointerDown={(e) => (columnText(geo) ? dragTextSize : dragScale)(e as unknown as PointerEvent, geo, cn)} />;
               })}
               {(() => { try { return geo.layer.node.handles?.(geo.layer.props as never) ?? []; } catch { return []; } })().map((h, i) => {
                 const p = apply(geo.matrix, h.at);

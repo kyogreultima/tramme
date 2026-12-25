@@ -300,6 +300,10 @@ export interface Handle {
   kind?: 'point' | 'distance';
   from?: Vec2;
   factor?: number;
+  /** a distance along one axis of the layer only (a column's width, a box's height: plan I1) */
+  axis?: 'x' | 'y';
+  /** the smallest value it gives */
+  min?: number;
 }
 
 /**
