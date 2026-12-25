@@ -2,7 +2,7 @@
 // (the tracking added after the last glyph is not counted). Weight is a
 // number so variable fonts animate continuously.
 
-import { cachedMeasure, fitText, layoutTextBox, lineWords, textBackgrounds, typeTop, type Handle, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
+import { cachedMeasure, fitText, layoutTextBox, lineWords, textBackgrounds, textDecorations, typeTop, type Handle, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
 import { canvasPaint, roundRect } from './paint.ts';
 
 export const TYPE: PropSchema = {
@@ -97,7 +97,25 @@ interface TextProps extends TypeProps {
   width: number | null; height: number | null; wrap: 'words' | 'letters' | 'balance' | 'pretty'; verticalAlign: 'top' | 'middle' | 'bottom';
   justify: boolean; fit: 'none' | 'shrink' | 'grow'; minSize: number; maxLines: number; padding: number;
   box: Paint | null; boxRadius: number; boxMode: 'block' | 'line' | 'word';
+  stroke: Paint | null; strokeWidth: number; strokePosition: 'behind' | 'front'; strokeJoin: CanvasLineJoin; stroke2: Paint | null; stroke2Width: number;
+  underline: boolean; underlineWidth: number; underlineOffset: number; underlineColor: Paint | null; strike: boolean; highlight: Paint | null;
 }
+
+/** outlines and lines on the letters (plan I2): all of them leave a text without them as it always was */
+export const TEXT_LINES: PropSchema = {
+  stroke: { type: 'paint', default: null, nullable: true, label: 'Stroke', group: 'Outline' },
+  strokeWidth: { type: 'number', default: 4, min: 0, unit: 'px', label: 'Stroke width', group: 'Outline' },
+  strokePosition: { type: 'enum', default: 'behind', options: ['behind', 'front'], label: 'Stroke position', group: 'Outline', description: 'behind the letters (they keep their shape) or over them' },
+  strokeJoin: { type: 'enum', default: 'round', options: ['round', 'miter', 'bevel'], label: 'Corners', group: 'Outline' },
+  stroke2: { type: 'paint', default: null, nullable: true, label: 'Second stroke', group: 'Outline', description: 'a second outline around the first' },
+  stroke2Width: { type: 'number', default: 6, min: 0, unit: 'px', label: 'Second stroke width', group: 'Outline' },
+  underline: { type: 'bool', default: false, label: 'Underline', group: 'Lines' },
+  underlineWidth: { type: 'number', default: 0.06, min: 0, step: 0.01, unit: 'em', label: 'Underline thickness', group: 'Lines' },
+  underlineOffset: { type: 'number', default: 0.12, step: 0.01, unit: 'em', label: 'Underline gap', group: 'Lines', description: 'how far below the baseline' },
+  underlineColor: { type: 'paint', default: null, nullable: true, label: 'Underline color', group: 'Lines', description: 'empty, the text\'s colour' },
+  strike: { type: 'bool', default: false, label: 'Strikethrough', group: 'Lines' },
+  highlight: { type: 'paint', default: null, nullable: true, label: 'Highlight', group: 'Lines', description: 'a marker band behind the lower half of each line' },
+};
 
 /** the settings of a text set in a column (plan I1): all of them leave a text without a width as it always was */
 export const TEXT_BOX: PropSchema = {
@@ -145,6 +163,7 @@ export const text: NodeType<TextProps> = {
     baseline: { type: 'enum', default: 'alphabetic', options: ['alphabetic', 'top', 'middle', 'bottom'], label: "Baseline", group: 'Typography' },
     reveal: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: 'Letters shown', group: 'Appearance', description: 'the share of its letters drawn, in reading order, each in its place (a typewriter): 1 shows them all' },
     ...TEXT_BOX,
+    ...TEXT_LINES,
   },
   bounds(p, host) {
     const ctx = measureCtx();
@@ -178,15 +197,34 @@ export const text: NodeType<TextProps> = {
       const spread = p.justify && l.column != null;
       // a typewriter: whole letters (as a reader counts them) in reading order, each where the whole line puts it
       const all = l.lines.map((line) => graphemes(line.text)), total = all.reduce((n, g) => n + g.length, 0);
-      let left = p.reveal < 1 ? Math.floor(Math.max(0, p.reveal) * total + 1e-6) : Infinity;
-      l.lines.forEach((line, i) => {
-        if (left <= 0) return;
+      const shownOf = (): number[] => { let left = p.reveal < 1 ? Math.floor(Math.max(0, p.reveal) * total + 1e-6) : Infinity; return all.map((g) => { const n = Math.max(0, Math.min(g.length, left)); left -= g.length; return n; }); };
+      const shown = shownOf();
+      /** each run of letters shown, where it goes: a line, or each word of a justified line */
+      const runs = (draw: (s: string, x: number, y: number) => void) => l.lines.forEach((line, i) => {
+        const n0 = shown[i];
+        if (n0 <= 0) return;
         if (spread && !line.end) {
-          let n = left;
-          for (const w of wordsOn(ctx, q, l, line)) { if (n <= 0) break; const g = graphemes(w.text); ctx.fillText(g.slice(0, n).join(''), w.x, line.y); n -= g.length + 1; }
-        } else ctx.fillText(left >= all[i].length ? line.text : all[i].slice(0, left).join(''), line.x, line.y);
-        left -= all[i].length;
+          let n = n0;
+          for (const w of wordsOn(ctx, q, l, line)) { if (n <= 0) break; const g = graphemes(w.text); draw(g.slice(0, n).join(''), w.x, line.y); n -= g.length + 1; }
+        } else draw(n0 >= all[i].length ? line.text : all[i].slice(0, n0).join(''), line.x, line.y);
       });
+      const lines = p.underline || p.strike || p.highlight ? textDecorations(l, { justify: p.justify, underline: p.underline ? { offset: p.underlineOffset, width: p.underlineWidth } : null, strike: p.strike ? { width: p.underlineWidth } : null, highlight: !!p.highlight, shown: shown.map((n, i) => (all[i].length ? n / all[i].length : 0)) }) : null;
+      const bands = (list: { x: number; y: number; w: number; h: number }[], paint: Paint | null) => { const f = paint && canvasPaint(ctx, paint); if (!f || !list.length) return; const keep = ctx.fillStyle; ctx.fillStyle = f; for (const b of list) ctx.fillRect(b.x, b.y, b.w, b.h); ctx.fillStyle = keep; };
+      if (lines) bands(lines.highlight, p.highlight);
+      // outlines: the second around the first, both behind the letters unless asked over them
+      const outline = (paint: Paint | null, width: number) => {
+        const f = paint && width > 0 && canvasPaint(ctx, paint);
+        if (!f) return;
+        ctx.save(); ctx.strokeStyle = f; ctx.lineWidth = width; ctx.lineJoin = p.strokeJoin; ctx.miterLimit = 3;
+        runs((s, x, y) => ctx.strokeText(s, x, y));
+        ctx.restore();
+      };
+      const behind = p.strokePosition !== 'front', w1 = Math.max(0, p.strokeWidth);
+      if (p.stroke2) outline(p.stroke2, (w1 * (p.stroke ? 1 : 0) + Math.max(0, p.stroke2Width)) * (behind ? 2 : 1) + (behind ? 0 : w1));
+      if (p.stroke && behind) outline(p.stroke, w1 * 2);
+      runs((s, x, y) => ctx.fillText(s, x, y));
+      if (p.stroke && !behind) outline(p.stroke, w1);
+      if (lines) { bands(lines.underline, p.underlineColor ?? p.color); bands(lines.strike, p.underlineColor ?? p.color); }
     },
   },
 };

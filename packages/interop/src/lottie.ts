@@ -364,7 +364,7 @@ class Exporter {
     if (isBoxText(props)) {
       const l = exportedTextBox({ ...(props as any), text: words, size, lineHeight: v('lineHeight'), align: v('align'), weight, tracking: v('tracking') }, family, this.opts.code);
       size = l.size; words = l.lines.map((x) => x.text).join('\n');
-      const what = [props.box && 'background', props.justify && 'justification', (l.lines[0]?.y ?? 0) !== 0 && 'vertical alignment'].filter(Boolean);
+      const what = [props.box && 'background', props.justify && 'justification', (l.lines[0]?.y ?? 0) !== 0 && 'vertical alignment', props.stroke2 && 'second stroke', props.underline && 'underline', props.strike && 'strikethrough', props.highlight && 'highlight'].filter(Boolean);
       if (what.length) this.warn(`"${layer.name ?? id}": Lottie keeps its lines but not its ${what.join(', ')}`);
     }
     const doc: Json = {
@@ -373,6 +373,9 @@ class Exporter {
       tr: r3((v('tracking') as number) * 1000), lh: r3(size * (v('lineHeight') as number)), ls: 0,
       fc: typeof color === 'string' ? rgba01(color).slice(0, 3) : [1, 1, 1],
     };
+    // its outline (plan I2): Lottie strokes a text on the letters' edge, behind them or over them
+    const stroke = layer.props?.stroke ? v('stroke') : null, sw = Number(layer.props?.strokeWidth != null ? v('strokeWidth') : 4);
+    if (typeof stroke === 'string' && sw > 0) Object.assign(doc, { sc: rgba01(stroke).slice(0, 3), sw: r3(v('strokePosition') === 'front' ? sw : sw * 2), of: v('strokePosition') === 'front' });
     return { ...this.base(compId, id, layer, range, ind, 5), ks: this.transform(compId, id, layer, range), t: { d: { k: [{ s: doc, t: 0 }] }, p: {}, m: { g: 1, a: { a: 0, k: [0, 0] } }, a: [] } };
   }
 

@@ -366,3 +366,36 @@ export function textBackgrounds(l: TextBox, mode: 'block' | 'line' | 'word', pad
   }
   return out;
 }
+
+/** how far a laid line runs: its own width, or the column's when it is a justified line but a paragraph's last */
+export const lineSpan = (l: TextBox, line: LaidLine, justify: boolean) => ({ x: line.x, w: justify && l.column != null && !line.end ? l.column : line.width });
+
+export interface Decorations {
+  /** under the baseline: its distance below it and its thickness, in em */
+  underline?: { offset: number; width: number } | null;
+  /** through the letters, at about the height of a lowercase letter's middle: its thickness in em */
+  strike?: { width: number } | null;
+  /** a marker band behind the lower part of each line */
+  highlight?: boolean;
+  justify?: boolean;
+  /** the share of each line shown (a typewriter): decorations follow the letters */
+  shown?: number[];
+}
+
+type Band = { x: number; y: number; w: number; h: number };
+
+/** the rectangles of a laid text's underline, strike-through and highlight, line by line (plan I2) */
+export function textDecorations(l: TextBox, o: Decorations): { underline: Band[]; strike: Band[]; highlight: Band[] } {
+  const out = { underline: [] as Band[], strike: [] as Band[], highlight: [] as Band[] }, s = l.size;
+  l.lines.forEach((line, i) => {
+    if (!line.text.trim()) return;
+    const span = lineSpan(l, line, !!o.justify), w = span.w * Math.max(0, Math.min(1, o.shown?.[i] ?? 1));
+    if (w <= 0) return;
+    // the alphabetic baseline: the type's top, then 0.8 em down (as the text layer measures its type)
+    const base = line.y + l.top + s * 0.8;
+    if (o.highlight) out.highlight.push({ x: span.x - s * 0.08, y: base - s * 0.42, w: w + s * 0.16, h: s * 0.56 });
+    if (o.underline) out.underline.push({ x: span.x, y: base + s * o.underline.offset, w, h: Math.max(0.5, s * o.underline.width) });
+    if (o.strike) { const h = Math.max(0.5, s * o.strike.width); out.strike.push({ x: span.x, y: base - s * 0.28 - h / 2, w, h }); }
+  });
+  return out;
+}

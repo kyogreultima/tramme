@@ -764,7 +764,9 @@ export function inkBox(L: EvaluatedLayer, env: DrawEnv): Box | null {
     if (!L.node.bounds || L.node.simulate || L.node.composes || L.layer.type === 'comp') return null;
     const b = L.node.bounds(L.props, env.host(L.id));
     if (!b) return null;
-    const stroke = L.props.stroke && typeof L.props.strokeWidth === 'number' && L.props.strokeWidth > 0 ? L.props.strokeWidth / 2 : 0;
+    // half a centred stroke; all of one drawn behind (a text's outline: plan I2), and a second outline around it
+    const stroke = (L.props.stroke && typeof L.props.strokeWidth === 'number' && L.props.strokeWidth > 0 ? L.props.strokeWidth / (L.props.strokePosition === 'behind' ? 1 : 2) : 0)
+      + (L.props.stroke2 && typeof L.props.stroke2Width === 'number' && L.props.stroke2Width > 0 ? L.props.stroke2Width : 0);
     return grow(b, INK + 0.05 * Math.max(b.w, b.h) + stroke);
   } catch { return null; }
 }

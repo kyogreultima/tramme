@@ -49,3 +49,26 @@ describe('a column text in the exports', () => {
     expect(svg).toContain(`>${TEXT.replace('’', '’')}</text>`);
   });
 });
+
+describe('outlines and lines in the exports (plan I2)', () => {
+  it('draws an outline behind the letters, a second around it, and the lines as rectangles in the SVG', () => {
+    const { svg } = toSvg(doc({ stroke: '#FF0000', strokeWidth: 5, stroke2: '#0000FF', stroke2Width: 3, underline: true, strike: true, highlight: '#FFFF00' }), reg, 0, { code });
+    expect(svg).toMatch(/stroke="#ff0000" stroke-width="10" stroke-linejoin="round" paint-order="stroke"/i);
+    expect(svg).toMatch(/stroke="#0000ff" stroke-width="16"/i);
+    expect(svg.match(/<rect /g)!.length).toBe(3);
+    expect(svg.toLowerCase()).toContain('fill="#ffff00"');
+    // over the letters: at its own width, its paint after the fill
+    const front = toSvg(doc({ stroke: '#FF0000', strokeWidth: 5, strokePosition: 'front' }), reg, 0, { code }).svg;
+    expect(front).toMatch(/stroke-width="5" stroke-linejoin="round"/);
+    expect(front).not.toContain('paint-order');
+  });
+
+  it('strokes the Lottie text and says what it leaves out', () => {
+    const r = toLottie(doc({ stroke: '#FF0000', strokeWidth: 5, underline: true }), reg, { code });
+    const t = (r.lottie as any).layers.find((l: any) => l.ty === 5).t.d.k[0].s;
+    expect(t.sc).toEqual([1, 0, 0]);
+    expect(t.sw).toBe(10);
+    expect(t.of).toBe(false);
+    expect(r.warnings.join(' ')).toMatch(/underline/);
+  });
+});

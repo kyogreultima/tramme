@@ -8,7 +8,7 @@
 // fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
 // motion blur are not part of a vector frame.
 
-import { applyMat, cameraPlace, estimateLineWidth, lineWords, textBackgrounds, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { applyMat, cameraPlace, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
 import { exportedTextBox, fontOf, isBoxText } from './text-box.ts';
@@ -106,19 +106,36 @@ export class SvgWriter {
     const r = Math.max(0, p.boxRadius ?? 0), bg = p.box ? this.paint(p.box, 'fill') : '';
     const rects = boxes.map((b) => `<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}"${r > 0 ? ` rx="${n(Math.min(r, b.w / 2, b.h / 2))}"` : ''} ${bg}/>`).join('');
     const lines = l.lines.filter((x) => x.text);
+    // lines on the letters and a marker behind them (plan I2)
+    const dec = p.underline || p.strike || p.highlight ? textDecorations(l, { justify: !!p.justify, underline: p.underline ? { offset: p.underlineOffset ?? 0.12, width: p.underlineWidth ?? 0.06 } : null, strike: p.strike ? { width: p.underlineWidth ?? 0.06 } : null, highlight: !!p.highlight }) : null;
+    const bands = (list: { x: number; y: number; w: number; h: number }[], paint: unknown) => (paint ? list.map((b) => `<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" ${this.paint(paint as Paint, 'fill')}/>`).join('') : '');
+    const marker = dec ? bands(dec.highlight, p.highlight) : '', ruled = dec ? bands([...dec.underline, ...dec.strike], p.underlineColor ?? p.color) : '';
+    // outlines: behind the letters, the stroke's paint first (paint-order) at twice the width; over them, at the width
+    const w1 = Math.max(0, p.strokeWidth ?? 4), behind = p.strokePosition !== 'front', join = p.strokeJoin ?? 'round';
+    const strokeOf = (paint: unknown, width: number, under: boolean) => (paint && width > 0 ? ` ${this.paint(paint as Paint, 'stroke')} stroke-width="${n(width)}" stroke-linejoin="${join}"${join === 'miter' ? ' stroke-miterlimit="3"' : ''}${under ? ' paint-order="stroke"' : ''}` : '');
+    const first = strokeOf(p.stroke, behind ? w1 * 2 : w1, behind);
+    const second = p.stroke2 ? strokeOf(p.stroke2, (w1 * (p.stroke ? 1 : 0) + Math.max(0, p.stroke2Width ?? 6)) * (behind ? 2 : 1) + (behind ? 0 : w1), true) : '';
+    const fillOf2 = p.stroke2 ? this.paint(p.stroke2 as Paint, 'fill') : '';
     if (this.opts.text === 'outline') {
       const file = p.font ? this.opts.readAsset?.(p.font) : null;
       const dy = l.lines[0]?.y ?? 0;
       const d = file && !(p.justify && l.lines.some((x) => !x.end)) ? textOutline(file.data, l.lines.map((x) => x.text), { size, align: p.align, tracking: p.tracking ?? 0, lineHeight: p.lineHeight ?? 1.2, baseline }) : null;
-      if (d !== null) return `<g>${rects}<path d="${d}"${dy ? ` transform="translate(0,${n(dy)})"` : ''} ${color}/></g>`;
+      if (d !== null) {
+        const at = dy ? ` transform="translate(0,${n(dy)})"` : '';
+        return `<g>${rects}${marker}${second ? `<path d="${d}"${at} ${fillOf2}${second}/>` : ''}<path d="${d}"${at} ${color}${first}/>${ruled}</g>`;
+      }
       this.warn(`"${L.layer.name ?? L.id}": its letters could not be outlined${p.justify ? ' (justified)' : ''}, the text stays text in the SVG`);
     }
     if (p.font) this.fonts.add(p.font);
     const y0 = baseline !== 'alphabetic' && measure ? alphabeticShift(measure(font, l.lines[0]?.text || ' ') as Partial<TextMetrics>, baseline, size) : 0;
     const base = !y0 && TEXT_BASELINE[baseline] && !measure ? ` dominant-baseline="${TEXT_BASELINE[baseline]}"` : '';
-    const attrs = `font-family="${esc(`"${family}"`)}, sans-serif" font-size="${n(size)}" font-weight="${Math.round(p.weight)}"${p.italic ? ' font-style="italic"' : ''}${track ? ` letter-spacing="${n(track)}"` : ''}${base} ${color}`;
-    const spans = lines.flatMap((line) => (p.justify && !line.end ? words(line).map((w) => ({ text: w.text, x: w.x, y: line.y })) : [{ text: line.text, x: line.x, y: line.y }]));
-    return `<g>${rects}<text ${attrs} xml:space="preserve">${spans.map((s) => `<tspan x="${n(s.x)}" y="${n(y0 + s.y)}">${esc(s.text)}</tspan>`).join('')}</text></g>`;
+    // with no column, the SVG aligns each line itself, as a text without a column always went (the measure may be an estimate)
+    const own = l.column == null, anchor = p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start', ox = p.align === 'center' ? track / 2 : p.align === 'right' ? track : 0;
+    const attrs = `font-family="${esc(`"${family}"`)}, sans-serif" font-size="${n(size)}" font-weight="${Math.round(p.weight)}"${p.italic ? ' font-style="italic"' : ''}${track ? ` letter-spacing="${n(track)}"` : ''}${own && anchor !== 'start' ? ` text-anchor="${anchor}"` : ''}${base} ${color}`;
+    const spans = lines.flatMap((line) => (own ? [{ text: line.text, x: ox, y: line.y }] : p.justify && !line.end ? words(line).map((w) => ({ text: w.text, x: w.x, y: line.y })) : [{ text: line.text, x: line.x, y: line.y }]));
+    const body = spans.map((s) => `<tspan x="${n(s.x)}" y="${n(y0 + s.y)}">${esc(s.text)}</tspan>`).join('');
+    const under = second ? `<text ${attrs.replace(color, fillOf2)}${second} xml:space="preserve">${body}</text>` : '';
+    return `<g>${rects}${marker}${under}<text ${attrs}${first} xml:space="preserve">${body}</text>${ruled}</g>`;
   }
 
   strokeAttrs(p: Record<string, any>) {
