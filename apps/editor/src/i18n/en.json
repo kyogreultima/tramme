@@ -1346,6 +1346,11 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "chanRgb": "All",
+    "chanLuminance": "Brightness only",
+    "chanRed": "Red",
+    "chanGreen": "Green",
+    "chanBlue": "Blue",
     "behind": "Behind",
     "front": "In front",
     "holdAfter": "From then on",
