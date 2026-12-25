@@ -392,3 +392,43 @@ describe('a transition\'s sound effect (plan G7)', () => {
     expect(back.order).not.toContain('w');
   });
 });
+
+describe('transitions between whole scenes (plan G8)', () => {
+  const reg = builtinRegistry();
+  /** a film of three scenes, each a composition of 3 s played whole, end to end, a marker in the third */
+  const film = (firstLength = 3): TrammeDoc => {
+    const scene = (n: string, duration: number) => ({ name: n, width: 640, height: 360, fps: 25, duration, background: '#000000', order: [], layers: {} });
+    return {
+      schema: 'tramme/1', meta: { title: 'scenes' }, tokens: {}, root: 'main', assets: {},
+      compositions: {
+        main: { name: 'Main', width: 640, height: 360, fps: 25, duration: 9, background: null, order: ['a', 'b', 'c'], markers: [{ id: 'm', t: 6.5, label: 'Here' }], layers: {
+          a: { type: 'comp', in: 0, out: 3, props: { comp: 'sa' } },
+          b: { type: 'comp', in: 3, out: 6, props: { comp: 'sb' } },
+          c: { type: 'comp', in: 6, out: 9, props: { comp: 'sc' } },
+        } },
+        sa: scene('A', firstLength), sb: scene('B', 3), sc: scene('C', 3),
+      },
+    } as unknown as TrammeDoc;
+  };
+
+  it('uses what a scene holds past its end, as a video\'s file', () => {
+    const r = transitionPlan(film(4), 'main', 'b', 'crossfade', 1, undefined, reg);
+    if ('error' in r) throw new Error(r.error);
+    const l = applyOps(film(4), r.ops).doc.compositions.main.layers;
+    expect([l.b.in, l.a.out]).toEqual([3, 4]);
+  });
+
+  it('played whole, the next scene starts during the one before: it, what follows and the markers come earlier', () => {
+    expect(transitionPlan(film(), 'main', 'b', 'crossfade', 1, undefined, reg)).toMatchObject({ error: 'no-handle' });
+    const r = transitionPlan(film(), 'main', 'b', 'crossfade', 1, undefined, reg, { short: 'overlap' });
+    if ('error' in r) throw new Error(r.error);
+    const doc = applyOps(film(), r.ops).doc, c = doc.compositions.main;
+    expect([c.layers.a.out, c.layers.b.in, c.layers.b.out, c.layers.c.in, c.layers.c.out]).toEqual([3, 2, 5, 5, 8]);
+    expect(c.markers![0].t).toBe(5.5);
+    expect(c.duration).toBe(8);
+    expect(transitionOf(c.layers.b)!.props).toMatchObject({ from: 'a', duration: 1 });
+    // the scene plays its own time as before: from its start at its new in point
+    expect(c.layers.b.props!.start ?? 0).toBe(0);
+    expect(validate(doc, reg)).toEqual([]);
+  });
+});

@@ -123,4 +123,26 @@ describe.skipIf(!CHROME)('the transitions, drawn', () => {
     expect([first[0], first[1], first[2]]).toEqual([0, 255, 0]);
     expect(gap(await still(1 + D), whole)).toBe(0);
   }, 120_000);
+
+  it('runs between two whole scenes, each its own composition, exact at both ends (plan G8)', async () => {
+    const scene = (fill: string, word: string) => ({ name: word, width: W, height: H, fps: 40, duration: 2, background: fill, order: ['w'], layers: { w: { type: 'shape.ellipse', transform: { position: [W / 2, H / 2] }, props: { size: [80, 80], fill: '#FFFFFF' } } } });
+    const doc = (fx: boolean, keep: 'both' | 'a' | 'b' = 'both') => {
+      const layers: Record<string, unknown> = {
+        a: { type: 'comp', in: 0, out: 2, transform: { position: [W / 2, H / 2] }, props: { comp: 'sa' } },
+        // the second scene starts during the first, its own time from 0
+        b: { type: 'comp', in: 2 - D, out: 4 - D, transform: { position: [W / 2, H / 2] }, props: { comp: 'sb' }, effects: fx ? [{ id: 't', type: 'glt.Cube', props: { from: 'a', duration: D } }] : [] },
+      };
+      const order = keep === 'both' ? ['a', 'b'] : [keep];
+      return { ...film(null), compositions: { main: { ...film(null).compositions.main, duration: 4, order, layers: Object.fromEntries(order.map((k) => [k, layers[k]])) }, sa: scene('#C03030', 'A'), sb: scene('#3050C0', 'B') } };
+    };
+    await page.call('open', doc(false, 'a'), { raster: 'gpu' });
+    const first = await still(2 - D);
+    await page.call('open', doc(false, 'b'), { raster: 'gpu' });
+    const second = await still(2);
+    await page.call('open', doc(true), { raster: 'gpu' });
+    expect([gap(await still(2 - D), first), gap(await still(2), second)]).toEqual([0, 0]);
+    const mid = await still(2 - D / 2);
+    expect(gap(mid, first)).toBeGreaterThan(24);
+    expect(gap(mid, second)).toBeGreaterThan(24);
+  }, 120_000);
 });

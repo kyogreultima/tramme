@@ -2,7 +2,7 @@
 // cut nearest the playhead by Shift+T, or on every cut of a track or of the selection; « vary », a family's
 // transitions at random, never the same twice in a row; every transition of them taken off. One undo each.
 
-import { commit, S, toast } from '../../state.ts';
+import { comp, commit, S, toast } from '../../state.ts';
 import { prefs, setPrefs } from '../../settings.ts';
 import { fileLength } from '../../preview.ts';
 import { t, tr } from '../../i18n/index.ts';
@@ -53,6 +53,8 @@ export function shortFilesChoice(compId: string, id: string, choice: TransitionC
     { label: t('timeline.shortenTransition'), icon: 'minus', disabled: 'error' in shorter, detail: 'error' in shorter ? t('timeline.nothingFits') : t('timeline.shortenTo', { seconds: shorter.duration.toFixed(2) }), onClick: () => take('shorten') },
     { label: t('timeline.holdFrames'), icon: 'pause', detail: t('timeline.holdFramesHint'), onClick: () => take('freeze') },
     { label: t('timeline.layAnyway'), icon: 'check', detail: t('timeline.layAnywayHint'), onClick: () => take('anyway') },
+    // the next shot (a scene) starting during this one, what follows moved up (plan G8)
+    { label: t('timeline.overlapShots'), icon: 'arrow', disabled: 'error' in plan('overlap'), detail: t('timeline.overlapShotsHint', { seconds: (Math.max(1, Math.round(duration * comp.peek().fps)) / comp.peek().fps).toFixed(2) }), onClick: () => take('overlap') },
   ]);
 }
 
