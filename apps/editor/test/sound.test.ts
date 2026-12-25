@@ -48,6 +48,22 @@ describe('the credits', () => {
     expect(out.text).toContain('assets/CREDITS.md');
   });
 
+  // plan F17.3: a photo found in the Media tab, an icon and an emoji placed from there, all three credited
+  it('add the icons and emoji of the packs beside the photos', async () => {
+    const d = doc();
+    d.assets['image-stock-pexels-11'] = { type: 'image', src: 'assets/stock/stock-pexels-11.jpg', name: 'A red car' };
+    d.assets['emoji-fire'] = { type: 'image', src: 'assets/emoji/fire.svg', name: 'fire' };
+    const c = d.compositions[d.root];
+    c.layers['icon-rocket'] = { type: 'group', name: 'icon:rocket', children: [] } as never;
+    c.order.push('icon-rocket');
+    const { written } = await run(d, { 'assets/stock/stock-pexels-11.json': { title: 'A red car', author: 'Pia', license: 'Pexels', landing: 'https://www.pexels.com/photo/11/' } });
+    const text = written.get('assets/CREDITS.md')!;
+    expect(text).toContain('- A red car: A red car, Pia, Pexels <https://www.pexels.com/photo/11/>');
+    expect(text).toContain('- Emoji (fire): Fluent Emoji Flat, Microsoft, MIT');
+    expect(text).toContain('- Icons (rocket): Lucide, ISC');
+    expect(text.match(/fire/g)).toHaveLength(1);
+  });
+
   it('add the pictures, clips and models kept with a licence, and what a provider made', async () => {
     const d = doc();
     d.assets['image-stock-pexels-101'] = { type: 'image', src: 'assets/stock/stock-pexels-101.jpg', name: 'A bowl' };
@@ -60,7 +76,7 @@ describe('the credits', () => {
       'assets/images/bowl.image.json': { provider: 'openai', model: 'gpt-image-2' },
     });
     const text = written.get('assets/CREDITS.md')!;
-    expect(text).toContain('## Pictures, clips and models');
+    expect(text).toContain('## Pictures, clips, models, icons and emoji');
     expect(text).toContain('- A bowl: A bowl of ramen, Pia, Pexels <https://www.pexels.com/photo/101/>');
     expect(text).toContain('- Alarm clock: Alarm Clock 01, Kirill, CC0 <https://polyhaven.com/a/alarm_clock_01>');
     expect(text).toContain('- Bowl: made by openai (gpt-image-2)');

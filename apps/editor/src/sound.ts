@@ -926,8 +926,13 @@ const RECORDS = ['.json', '.image.json', '.video.json'];
 /** one line per picture, clip or model of the document that was fetched with a licence or made by a provider (a file the user brought is not credited) */
 async function fetchedCredits(ctx: ToolContext): Promise<string[]> {
   const lines: string[] = [];
+  // the packs' pictures (plan F17.3): the emoji the emoji pack copied in, the icons the icons pack drew
+  const emoji = Object.entries(ctx.doc.assets).filter(([, a]) => a.type === 'image' && a.src?.startsWith('assets/emoji/')).map(([id, a]) => a.name ?? id);
+  if (emoji.length) lines.push(`- Emoji (${[...new Set(emoji)].join(', ')}): Fluent Emoji Flat, Microsoft, MIT <https://github.com/microsoft/fluentui-emoji>`);
+  const icons = new Set(Object.values(ctx.doc.compositions).flatMap((c) => Object.values(c.layers).flatMap((l) => (l.type === 'group' && l.name?.startsWith('icon:') ? [l.name.slice(5)] : []))));
+  if (icons.size) lines.push(`- Icons (${[...icons].join(', ')}): Lucide, ISC <https://lucide.dev>`);
   for (const [id, a] of Object.entries(ctx.doc.assets)) {
-    if (!['image', 'video', 'model'].includes(a.type) || !a.src) continue;
+    if (!['image', 'video', 'model'].includes(a.type) || !a.src || a.src.startsWith('assets/emoji/')) continue;
     for (const suffix of RECORDS) {
       const r = await ctx.readText(a.src.replace(/\.[a-z0-9]+$/i, suffix)).then((s) => (s ? JSON.parse(s) as Record<string, string> : null)).catch(() => null);
       if (!r) continue;
@@ -961,11 +966,11 @@ const credits: ToolType<Record<string, never>> = {
       else lines.push(`- ${name}: brought by the user (${a.src})`);
     }
     const fetched = await fetchedCredits(ctx);
-    if (!lines.length && !fetched.length) return { text: 'Nothing to credit: no sound in this composition, no picture, clip, texture or model fetched with a licence or made by a provider.', notice: t('sound.noCredits') };
+    if (!lines.length && !fetched.length) return { text: 'Nothing to credit: no sound in this composition, no picture, clip, texture, model, icon or emoji fetched with a licence or made by a provider.', notice: t('sound.noCredits') };
     // the sounds as before, beside the sounds; every credit in one file beside the video
     const sounds = `# Sound credits: ${c.name ?? ctx.compId}\n\n${lines.join('\n')}\n`;
     if (lines.length) await ctx.writeFile('assets/sounds/CREDITS.md', sounds);
-    const text = `# Credits: ${c.name ?? ctx.compId}\n${lines.length ? `\n## Sounds\n\n${lines.join('\n')}\n` : ''}${fetched.length ? `\n## Pictures, clips and models\n\n${fetched.join('\n')}\n` : ''}`;
+    const text = `# Credits: ${c.name ?? ctx.compId}\n${lines.length ? `\n## Sounds\n\n${lines.join('\n')}\n` : ''}${fetched.length ? `\n## Pictures, clips, models, icons and emoji\n\n${fetched.join('\n')}\n` : ''}`;
     await ctx.writeFile('assets/CREDITS.md', text);
     return { text: `${text}\nWritten to assets/CREDITS.md.`, notice: t('sound.credits', { n: lines.length + fetched.length }) };
   },
