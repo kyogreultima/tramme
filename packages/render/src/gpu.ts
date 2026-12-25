@@ -233,7 +233,8 @@ export function setUniforms(gl: WebGL2RenderingContext, p: WebGLProgram, schema:
       const tex = textureOf(k, v);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.uniform1i(loc, unit++);
-      gl.uniform1f(gl.getUniformLocation(p, `u_${k.replace(/\W/g, '_')}_set`), typeof v === 'string' && v ? 1 : 0);
+      // set when a picture came: a layer named, or one the renderer fills itself (PropDef.reads)
+      gl.uniform1f(gl.getUniformLocation(p, `u_${k.replace(/\W/g, '_')}_set`), tex ? 1 : 0);
     } else if (d.type === 'path' && isCurve(d.format)) {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, curveTexture(gl, ((v as PathValue | undefined)?.v ?? []) as number[][]));

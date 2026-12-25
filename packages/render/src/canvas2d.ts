@@ -234,7 +234,7 @@ export function drawNode(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: 
  * layer has there. Otherwise it stays where it is in the frame; on a tilted layer drawn flat (`flat`),
  * the frame's picture (the canvas the quad lands on, `canvas` its size) is carried back onto the flat one.
  */
-interface SourcePlace { follow: boolean; place: DOMMatrix; flat?: FlatPlan & { canvas: [number, number] } }
+interface SourcePlace { follow: boolean; place: DOMMatrix; flat?: FlatPlan & { canvas: [number, number] }; under?: CanvasImageSource }
 
 function layerPicture(like: CanvasRenderingContext2D, id: string, env: DrawEnv, at: SourcePlace): CanvasRenderingContext2D | null {
   const L = env.layerAt?.(id);
@@ -609,7 +609,13 @@ function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
       runEffects(part, fx, L, env, k, { place: new DOMMatrix([at.a, at.b, at.c, at.d, at.e - glBox.x, at.f - glBox.y]) });
       off.save(); off.setTransform(1, 0, 0, 1, 0, 0); off.clearRect(0, 0, w, h); off.drawImage(part.canvas, glBox.x, glBox.y); off.restore();
       env.pool.release(part);
-    } else baked = runEffects(off, fx, L, env, k, { place: new DOMMatrix([at.a, at.b, at.c, at.d, at.e - x, at.f - y]) });
+    } else {
+      // an effect that shows what is under the layer (frosted glass) reads the picture drawn so far, before the layer
+      const under = fx.some(({ type }) => Object.values(type!.props).some((d) => d.reads === 'under')) ? env.pool.get(off.canvas.width, off.canvas.height) : null;
+      under?.drawImage(ctx.canvas, x, y, off.canvas.width, off.canvas.height, 0, 0, off.canvas.width, off.canvas.height);
+      try { baked = runEffects(off, fx, L, env, k, { place: new DOMMatrix([at.a, at.b, at.c, at.d, at.e - x, at.f - y]), under: under?.canvas }); }
+      finally { if (under) env.pool.release(under); }
+    }
     if (moving && moves) {
       const [A, B] = moves;
       const props = { pivot: [pivot!.x - x, pivot!.y - y], moveA: A.move, turnA: A.turn, sizeA: A.size, shearA: A.shear, moveB: B.move, turnB: B.turn, sizeB: B.size, shearB: B.shear };
@@ -879,6 +885,8 @@ function runEffectsFully(off: CanvasRenderingContext2D, fx: LayerFx, L: Evaluate
         // an effect with a \`follow\` prop set to 'layer' reads its sources as they sit on the treated layer
         const follow = e.props.follow === 'layer';
         for (const [name, d] of Object.entries(type!.props)) {
+          // what is already drawn under the layer, in the same pixels (plan H4)
+          if (d.type === 'layer' && d.reads === 'under') { layers[name] = at.under ?? null; continue; }
           if (d.type !== 'layer' || typeof e.props[name] !== 'string' || e.props[name] === L.id) continue;
           const c = layerPicture(off, e.props[name] as string, env, { ...at, follow });
           if (c) held.push(c);

@@ -2724,6 +2724,17 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Glass": "Verre",
+    "Lighten": "Éclaircir",
+    "Noise": "Bruit",
+    "Refraction": "Réfraction",
+    "Rim": "Liseré",
+    "Under": "Dessous",
+    "a light line along the edge": "une ligne claire le long du bord",
+    "below 0 darkens": "sous 0, assombrit",
+    "how far the picture bends at the rim: 0 frosted glass, more liquid glass": "de combien l'image se courbe au bord : 0 verre dépoli, plus verre liquide",
+    "what is under the layer seen through its shape, blurred like frosted glass, bent at the rim like liquid glass": "ce qui est sous le calque, vu à travers sa forme, flouté comme du verre dépoli, courbé au bord comme du verre liquide",
+    "how much of the layer itself shows over the glass; the glass fills its whole shape": "la part du calque lui-même visible sur le verre ; le verre remplit toute sa forme",
     "Gradient overlay": "Dégradé superposé",
     "Long shadow": "Ombre longue",
     "Extrude": "Extrusion",

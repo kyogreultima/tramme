@@ -60,6 +60,8 @@ export interface PropDef {
   items?: PropDef | Record<string, PropDef>;
   /** true: kept in the document but not offered as a row of the inspector (a property another section edits) */
   hidden?: boolean;
+  /** a layer property the renderer fills itself: 'under', the picture already drawn under the layer (frosted glass, plan H4) */
+  reads?: 'under';
   /** false: static only (no keyframes, expression or link) */
   animatable?: boolean;
   /** null accepted as a value (paint: no fill) */

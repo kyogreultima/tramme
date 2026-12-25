@@ -56,6 +56,7 @@ export const EFFECT_NOTES: Record<string, AiNotes> = {
   'fx.longShadow': { when: 'flat design: an icon, a badge or a big letter with a shadow running to the frame\'s edge at 45 degrees', avoid: 'with a soft drop shadow on the same layer; on photographs' },
   'fx.extrude': { when: 'block letters, a logo given thickness, a playful 3D title; the side colour a darker shade of the face', avoid: 'a depth so big the letters lose their shape' },
   'fx.reflection': { when: 'a product or a logo on a glossy floor, a title over a reflective surface; a short height (0.3 to 0.5) and a small gap', avoid: 'a layer that does not stand on anything: a floating title reflected looks wrong' },
+  'fx.backdrop': { when: 'a card, a caption bar or a menu over a picture or a video: frosted glass (blur 12 to 30), liquid glass with refraction 10 to 30 and a rim', avoid: 'over a plain colour, where there is nothing to see through; several glass layers stacked' },
   'fx.shadow': { when: 'lifting text or cards off a busy picture', example: { color: 'rgba(0,0,0,0.45)', blur: 24, offset: [0, 10] } },
   'fx.glow': { when: 'neon type and icons on dark plates', avoid: 'strength over 2 on body text' },
   'fx.color': { when: 'matching footage, desaturating a background so the subject stands out' },

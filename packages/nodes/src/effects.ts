@@ -506,6 +506,70 @@ vec4 effect(vec2 uv) {
   },
 };
 
+/**
+ * Frosted or liquid glass (plan H4): what is already drawn under the layer, blurred, lightened, saturated and
+ * bent toward its middle near the rim, seen through the layer's shape, the layer itself laid over it.
+ */
+export const backdrop: EffectType<{ fill: number; blur: number; lighten: number; saturation: number; refraction: number; noise: number; rim: number; under: string | null }> = {
+  type: 'fx.backdrop', title: 'Glass', category: 'Styles', stage: 'layer',
+  description: 'what is under the layer seen through its shape, blurred like frosted glass, bent at the rim like liquid glass',
+  props: {
+    fill: { type: 'number', default: 0.2, min: 0, max: 1, step: 0.01, label: 'Fill', description: 'how much of the layer itself shows over the glass; the glass fills its whole shape' },
+    blur: { type: 'number', default: 18, min: 0, max: 80, step: 0.5, unit: 'px', label: 'Blur' },
+    lighten: { type: 'number', default: 0.12, min: -1, max: 1, step: 0.01, label: 'Lighten', description: 'below 0 darkens' },
+    saturation: { type: 'number', default: 1.3, min: 0, max: 3, step: 0.05, label: 'Saturation' },
+    refraction: { type: 'number', default: 0, min: 0, max: 60, step: 0.5, unit: 'px', label: 'Refraction', description: 'how far the picture bends at the rim: 0 frosted glass, more liquid glass' },
+    noise: { type: 'number', default: 0, min: 0, max: 1, step: 0.01, label: 'Noise' },
+    rim: { type: 'number', default: 0.3, min: 0, max: 1, step: 0.01, label: 'Rim', description: 'a light line along the edge' },
+    under: { type: 'layer', default: null, nullable: true, label: 'Under', animatable: false, hidden: true, reads: 'under' },
+  },
+  canvas2d: { reach: () => 2 },
+  gl: {
+    passes: [
+      // what is under, averaged down for a wide blur (each point read stands for the pixels around it)
+      { code: `vec4 effect(vec2 uv) {
+  if (u_under_set < 0.5) return vec4(0.0);
+  vec2 t = 0.25 / uRes; vec4 sum = vec4(0.0);
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) sum += texture(u_under, uv + (vec2(float(x), float(y)) - 1.5) * t);
+  return sum / 16.0;
+}`, scale: (p: { blur: number }) => (p.blur > 16 ? 0.25 : p.blur > 6 ? 0.5 : 1) as 1 | 0.5 | 0.25 },
+      { code: `#include <blur>
+vec4 effect(vec2 uv) {
+  float r = u_blur * uScale;
+  if (r < 0.5) return texture(uImage, uv);
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < 64; i++) {
+    float f = (float(i) + 0.5) / 64.0, phi = float(i) * 2.39996323;
+    sum += texture(uImage, clamp(uv + vec2(cos(phi), sin(phi)) * sqrt(f) * r / uRes, vec2(0.0), vec2(1.0)));
+  }
+  return sum / 64.0;
+}`, scale: (p: { blur: number }) => (p.blur > 16 ? 0.25 : p.blur > 6 ? 0.5 : 1) as 1 | 0.5 | 0.25 },
+      { code: `#include <blur>
+#include <noise>
+float cover(vec2 q) { return insideUv(q) ? clamp(texture(uSource, q).a * 12.0, 0.0, 1.0) : 0.0; }
+vec4 effect(vec2 uv) {
+  vec4 L = texture(uSource, uv) * u_fill;
+  float c = cover(uv);
+  if (c <= 0.0) return L;
+  // which way the rim is and how near: the shape missing around the point, read on a ring
+  float ring = max(u_refraction, 6.0) * uScale;
+  vec2 n = vec2(0.0);
+  for (int i = 0; i < 16; i++) { float a = float(i) * 0.39269908; vec2 d = vec2(cos(a), sin(a)); n += d * (1.0 - cover(uv + d * ring / uRes)); }
+  n /= 8.0;
+  vec2 q = uv - n * u_refraction * uScale / uRes;
+  vec4 b = texture(uImage, clamp(q, vec2(0.0), vec2(1.0)));
+  vec3 rgb = b.a > 0.0 ? b.rgb / b.a : vec3(0.0);
+  float y = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+  rgb = mix(vec3(y), rgb, u_saturation);
+  rgb = u_lighten >= 0.0 ? mix(rgb, vec3(1.0), u_lighten) : rgb * (1.0 + u_lighten);
+  rgb += (hash12(gl_FragCoord.xy + uSeed * 17.0) - 0.5) * u_noise * 0.2;
+  vec4 glass = mix(vec4(clamp(rgb, 0.0, 1.0) * b.a, b.a), vec4(1.0), clamp(length(n) * u_rim, 0.0, 1.0)) * c;
+  return L + glass * (1.0 - L.a);
+}` },
+    ],
+  },
+};
+
 export const surfaceBlur: EffectType<{ radius: number; threshold: number }> = {
   type: 'fx.surfaceBlur', title: 'Surface blur', category: 'Blur', stage: 'layer',
   description: 'smoothed where it is even, its edges kept: skin, a sky, grain taken out',

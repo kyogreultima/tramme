@@ -105,6 +105,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Seven blurs: directional, spin, zoom, tilt-shift, variable, lens (with iris blades) and surface; a large blur is read at a smaller size.
 - Layer styles from the layer's distance field: outline (outside, inside or centred, in a colour or a gradient, with a second line), inner glow, inner shadow, bevel and sticker.
 - Gradient overlay, long shadow, extrude and reflection styles; effects keyed to a group now follow its layers' box.
+- Glass effect: what is under a layer seen through its shape, frosted or bent at the rim like liquid glass.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
