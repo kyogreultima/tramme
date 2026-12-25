@@ -5916,5 +5916,33 @@
     "breathe-trackingDetail": "les lettres s’écartent et se resserrent, lentement",
     "dim-sweep": "Ombre passante",
     "dim-sweepDetail": "une ombre passe sur les lettres, encore et encore"
+  },
+  "captionsEditor": {
+    "open": "Corriger les sous-titres",
+    "title": "Sous-titres de {name}",
+    "loading": "Lecture de la transcription…",
+    "noTranscript": "Choisissez d’abord une transcription pour ces sous-titres.",
+    "find": "Rechercher",
+    "replaceBy": "Remplacer par",
+    "replaceAll": "Tout remplacer",
+    "noneFound": "Rien de trouvé.",
+    "replaced": "Remplacer dans les sous-titres",
+    "replacedN": "Remplacé {n} fois.",
+    "play": "Écouter ce sous-titre",
+    "words": "Mots de ce sous-titre",
+    "translation": "Traduction",
+    "tooFast": "Trop rapide à lire : plus de 20 caractères par seconde",
+    "speed": "Vitesse de lecture",
+    "cps": "{n} car./s",
+    "cut": "Couper le sous-titre ici",
+    "cutWhere": "Placez le curseur devant un mot à l’intérieur du sous-titre, puis coupez.",
+    "join": "Fusionner avec le sous-titre suivant",
+    "earlier": "Un dixième de seconde plus tôt",
+    "later": "Un dixième de seconde plus tard",
+    "shifted": "Décaler un sous-titre",
+    "retyped": "Corriger un sous-titre",
+    "translated": "Traduire les sous-titres",
+    "translationName": "Traduction",
+    "addTranslation": "Ajouter une traduction"
   }
 }

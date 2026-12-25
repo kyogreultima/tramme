@@ -39,6 +39,7 @@ import { mediaPropOf } from '../layer-ops.ts';
 import { openShelfTab, ShelfPanel, type ShelfTab } from './Shelf.tsx';
 import { animateMenu } from './AnimationSection.tsx';
 import { savingPreset } from './SavePreset.tsx';
+import { correctingCaptions } from './CaptionsEditor.tsx';
 
 const tab = signal<'layers' | 'assets' | 'tokens' | 'library'>('layers');
 
@@ -355,6 +356,7 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(l.type === 'group' ? [{ label: t('panel.ungroup'), icon: 'group' as const, hint: 'Ctrl+Shift+G', onClick: ungroupSelection }] : []),
     { label: t('panel.precompose'), icon: 'comp', onClick: precompose },
     ...(l.type === 'text' ? [{ label: t('panel.toPaths'), icon: 'path' as const, onClick: () => toPathsMenu(at, id) }] : []),
+    ...(l.type === 'captions' ? [{ label: t('captionsEditor.open'), icon: 'text' as const, onClick: () => { correctingCaptions.value = id; } }] : []),
     ...(l.type === 'comp' && typeof l.props?.comp === 'string' ? [
       { label: t('panel.openComposition'), icon: 'comp' as const, onClick: () => { S.compId.value = l.props!.comp as string; select([]); } },
       { label: t('panel.decompose'), icon: 'group' as const, onClick: decompose },

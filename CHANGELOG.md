@@ -152,6 +152,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - "Convert to paths" on a text layer: one shape per letter in a group, or one path, read from the text's font file and placed where the preview draws each letter.
 - Captions gain fill, underline, bold and one-word highlights, a colour for words said, key words (by hand or proposed), emojis per word, speaker colours, face avoidance and word entrances by text animation.
 - Caption groups can be retyped keeping their words' timing, cut, joined, shifted and searched and replaced; captions can show a translation under them.
+- "Correct the captions" panel: retype, cut, join, nudge, find and replace, reading speed and a translation, each change one undo.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

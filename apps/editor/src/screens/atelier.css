@@ -934,3 +934,13 @@ svg.i.flip { transform: rotate(180deg); }
   .json-field .json-key { grid-column: 1 / -1; }
   .json-field .json-value { grid-column: 1; }
 }
+
+/* the captions corrected as in a word processor (plan I9) */
+.captions-editor .captions-find { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.captions-editor .captions-find .field { flex: 1 1 140px; min-width: 0; }
+.captions-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow: auto; }
+.captions-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.captions-row .when { font-size: var(--fs-xs); color: var(--text-2); min-width: 64px; }
+.captions-row .words, .captions-row .second { flex: 1 1 180px; min-width: 0; }
+.captions-row .second { font-style: italic; }
+.captions-row .tag.warn { background: var(--error-bg); color: var(--error-text); }

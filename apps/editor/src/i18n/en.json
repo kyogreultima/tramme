@@ -3578,5 +3578,33 @@
     "breathe-trackingDetail": "the letters part and close, slowly",
     "dim-sweep": "Dimming sweep",
     "dim-sweepDetail": "a shadow passes over the letters, again and again"
+  },
+  "captionsEditor": {
+    "open": "Correct the captions",
+    "title": "Captions of {name}",
+    "loading": "Reading the transcript…",
+    "noTranscript": "Choose a transcript for these captions first.",
+    "find": "Find",
+    "replaceBy": "Replace with",
+    "replaceAll": "Replace all",
+    "noneFound": "Nothing found.",
+    "replaced": "Replace in the captions",
+    "replacedN": "Replaced {n} times.",
+    "play": "Play this caption",
+    "words": "Words of this caption",
+    "translation": "Translation",
+    "tooFast": "Read too fast: more than 20 characters a second",
+    "speed": "Reading speed",
+    "cps": "{n} char/s",
+    "cut": "Cut the caption here",
+    "cutWhere": "Put the cursor before a word inside the caption, then cut.",
+    "join": "Join with the next caption",
+    "earlier": "A tenth of a second earlier",
+    "later": "A tenth of a second later",
+    "shifted": "Move a caption",
+    "retyped": "Correct a caption",
+    "translated": "Translate the captions",
+    "translationName": "Translation",
+    "addTranslation": "Add a translation"
   }
 }
