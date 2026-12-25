@@ -7,17 +7,15 @@
 
 import { computed, signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { listCommands } from '../ai/commands.ts';
-import { runCommand } from '../ai/conversation.ts';
 import { m, t, tr } from '../i18n/index.ts';
 import { exportQueue } from '../export-queue.ts';
-import { markUsed, shapeOf, SHELF_CATEGORIES, shelfEntries, shelfMarks, shelfOps, shelfShown, soundEntries, toggleFavourite, type ShelfCategory, type ShelfEntry } from '../shelf.ts';
+import { shapeOf, SHELF_CATEGORIES, shelfEntries, shelfMarks, shelfShown, soundEntries, toggleFavourite, type ShelfCategory, type ShelfEntry } from '../shelf.ts';
 import { drawThumb, soundThumb, ThumbQueue, type Thumb } from '../shelf-thumbs.ts';
 import { samplesOf, soundLibrary } from '../sound.ts';
-import { commit, comp, S, select, toast } from '../state.ts';
+import { comp, S } from '../state.ts';
 import { APP_VERSION } from '../version.ts';
 import { Icon, kindIcon } from './icons.tsx';
-import { addNodeLayer } from './LeftPanel.tsx';
+import { SHELF_MIME, shelfAsking, shelfDragged, takeShelf, tryShelf, untryShelf } from './shelf-take.ts';
 
 type Tab = ShelfCategory | 'favourites' | 'recent';
 const tab = signal<Tab>('layers');
@@ -27,9 +25,6 @@ const thisShape = signal(false);
 const pictures = signal<ReadonlyMap<string, { urls: string[]; blank: boolean } | null>>(new Map());
 const sounds = signal<ShelfEntry[]>([]);
 let soundsAsked = false;
-
-/** the tools that write into the project (a sound's file, a kit's font) go the way of the / menu */
-const WRITES = new Set(['sfx', 'kit']);
 
 const entries = computed(() => [...shelfEntries(S.registry.value), ...sounds.value]);
 
@@ -47,10 +42,14 @@ function want(e: ShelfEntry) {
   thumbs().want(e.id, soundById.get(e.id) ?? (() => drawThumb(e, S.registry.peek(), base)));
 }
 
+/** how long the pointer rests on a tile before it is tried on the chosen layers */
+const HOVER_TRY = 700;
+
 const TAB_ICONS: Record<Tab, string> = { favourites: 'star', recent: 'clock', layers: 'layers', titles: 'text', animations: 'play', transitions: 'split', effects: 'effects', colours: 'palette', backgrounds: 'image', sounds: 'audio', models: 'grid', mine: 'folder' };
 
 export function ShelfPanel() {
-  const [asking, setAsking] = useState<{ e: ShelfEntry; fields: string[]; values: Record<string, string> } | null>(null);
+  const asking = shelfAsking.value;
+  const setAsking = (v: typeof asking) => { shelfAsking.value = v; };
   const grid = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (soundsAsked) return;
@@ -68,23 +67,6 @@ export function ShelfPanel() {
     ...(marks.recent.length ? [['recent', m('shelf.recent')] as [Tab, string]] : []),
     ...SHELF_CATEGORIES.filter(([c]) => c === 'mine' || all.some((e) => e.category === c)),
   ];
-
-  const take = async (e: ShelfEntry, input: Record<string, unknown> = {}) => {
-    const a = e.action, reg = S.registry.peek();
-    if (a.kind === 'layer' && a.node && Object.values(a.node.props).some((d) => d.packFile)) { await addNodeLayer(a.node); markUsed(e.id); return; }
-    if (a.kind === 'tool' && WRITES.has(a.tool)) {
-      const cmd = listCommands(reg).find((c) => c.name === a.tool);
-      if (cmd) { markUsed(e.id); void runCommand(cmd, { ...a.input, ...input }); }
-      return;
-    }
-    const r = await shelfOps(e, { doc: S.doc.peek(), compId: S.compId.peek(), selection: S.selection.peek(), time: S.time.peek(), reg }, input);
-    if ('needs' in r) {
-      if (r.needs === 'input' && a.kind === 'tool') { setAsking({ e, fields: a.required, values: {} }); return; }
-      toast(r.said ?? (r.needs === 'selection' ? t('shelf.needsSelection') : r.needs === 'cut' ? t('shelf.needsCut') : t('shelf.nothingHere')), 'info');
-      return;
-    }
-    if (commit(r.label, r.ops)) { if (r.select) select(r.select); markUsed(e.id); setAsking(null); if (S.mobileTab.peek() === 'effects') S.mobileTab.value = 'viewport'; }
-  };
 
   // arrows between the tiles: left and right in reading order, up and down by the grid's columns
   const keys = (ev: KeyboardEvent) => {
@@ -111,7 +93,7 @@ export function ShelfPanel() {
         </div>
       )}
       {asking && (
-        <form class="shelf-ask" onSubmit={(ev) => { ev.preventDefault(); void take(asking.e, asking.values); }}>
+        <form class="shelf-ask" onSubmit={(ev) => { ev.preventDefault(); void takeShelf(asking.e, asking.values); }}>
           <div class="shelf-ask-title">{tr(asking.e.title)}</div>
           {asking.fields.map((f, i) => (
             <input key={f} class="field" value={asking.values[f] ?? ''} placeholder={t('shelf.words')} aria-label={`${tr(asking.e.title)} · ${f}`} autoFocus={i === 0}
@@ -122,7 +104,7 @@ export function ShelfPanel() {
       )}
       <div class="shelf-grid" role="list" ref={grid} onKeyDown={keys}>
         {!shown.length && <div class="empty">{tab.value === 'mine' && !query.value ? t('shelf.mineEmpty') : t('common.noMatch')}</div>}
-        {shown.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void take(e)} />)}
+        {shown.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} />)}
       </div>
     </div>
   );
@@ -146,12 +128,19 @@ function Tile({ e, favourite, onTake }: { e: ShelfEntry; favourite: boolean; onT
     const id = setInterval(() => setFrame((f) => (f + 1) % pic.urls.length), 140);
     return () => clearInterval(id);
   }, [playing, pic]);
+  // a long hover tries it on the chosen layers; leaving, clicking or dragging takes the try back
+  const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopTry = () => { if (hold.current) clearTimeout(hold.current); hold.current = null; untryShelf(e); };
+  useEffect(() => stopTry, [e.id]);
   const icon = e.action.kind === 'layer' && e.action.node ? kindIcon(e.action.node.type) : TAB_ICONS[e.category];
   const name = tr(e.title);
   return (
     <div class="shelf-tile" role="listitem" ref={ref}>
-      <button class="shelf-pick" title={e.detail ? `${name} · ${tr(e.detail)}` : name} onClick={onTake}
-        onMouseEnter={() => setPlaying(true)} onMouseLeave={() => setPlaying(false)} onFocus={() => setPlaying(true)} onBlur={() => setPlaying(false)}>
+      <button class="shelf-pick" title={e.detail ? `${name} · ${tr(e.detail)}` : name} onClick={() => { stopTry(); onTake(); }} draggable
+        onDragStart={(ev) => { stopTry(); shelfDragged.value = e; ev.dataTransfer?.setData(SHELF_MIME, e.id); if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copy'; }}
+        onDragEnd={() => { shelfDragged.value = null; }}
+        onPointerEnter={(ev) => { setPlaying(true); if (ev.pointerType === 'mouse') hold.current = setTimeout(() => void tryShelf(e), HOVER_TRY); }}
+        onPointerLeave={() => { setPlaying(false); stopTry(); }} onFocus={() => setPlaying(true)} onBlur={() => setPlaying(false)}>
         <span class="shelf-thumb">
           {pic ? <img src={pic.urls[Math.min(frame, pic.urls.length - 1)]} alt="" draggable={false} /> : null}
           {(!pic || pic.blank) && <Icon name={icon} />}

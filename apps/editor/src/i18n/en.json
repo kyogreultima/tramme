@@ -414,6 +414,9 @@
     "cannotEdit": "This project was saved by a newer version of Tramme: update Tramme to edit it."
   },
   "shelf": {
+    "dropHere": "Release to put it here",
+    "dropOnLayer": "Release on a layer to apply it",
+    "dropOnClip": "Release to apply it to {name}",
     "title": "Library",
     "search": "Search the library",
     "favourites": "Favourites",

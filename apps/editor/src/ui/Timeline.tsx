@@ -33,7 +33,8 @@ import { addTrackOps, clipsOn, laneOrder } from './timeline/tracks.ts';
 import { endMoveOps, withLinks } from './timeline/clipDrag.ts';
 import { ASSET_MIME, COMP_MIME } from './timeline/assets-drag.ts';
 import { placeAsset, placeComp } from './timeline/place.ts';
-import { carriesFiles, draggedCount, dropOnTrack, takeDrag } from './file-drop.tsx';
+import { carriesFiles, draggedCount, dropHint, dropOnTrack, takeDrag } from './file-drop.tsx';
+import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged } from './shelf-take.ts';
 
 export const pps = signal(0);              // pixels per second (0: fit)
 const expanded = signal<Set<string>>(new Set());
@@ -526,7 +527,19 @@ export function Timeline() {
       <div class="tl-tracks" ref={tracks}
         onScroll={(e) => { const el = e.currentTarget as HTMLDivElement; setScroll(el.scrollLeft); if (names.current) names.current.scrollTop = el.scrollTop; }}
         onPointerDown={(e) => { const el = e.target as HTMLElement; if (el === e.currentTarget || el.classList.contains('tl-row') || el.classList.contains('tl-content')) emptyDown(e); }}>
-        <div class="tl-content" style={{ position: 'relative', width: total, minHeight: '100%' }}>
+        <div class="tl-content" style={{ position: 'relative', width: total, minHeight: '100%' }}
+          onDragOver={(e) => {
+            // a Library entry that acts on layers, dropped on a clip: it goes on that clip's layer (plan F1.4)
+            const shelf = shelfDragged.peek(), clip = (e.target as HTMLElement).closest?.('[data-layer]') as HTMLElement | null;
+            if (!shelf || !actsOnLayers(shelf) || !clip || !e.dataTransfer?.types.includes(SHELF_MIME)) return;
+            takeDrag(e, t('shelf.dropOnClip', { name: layerName(clip.dataset.layer!, c.layers[clip.dataset.layer!]) }));
+          }}
+          onDrop={(e) => {
+            const shelf = shelfDragged.peek(), clip = (e.target as HTMLElement).closest?.('[data-layer]') as HTMLElement | null;
+            if (!shelf || !actsOnLayers(shelf) || !clip || !e.dataTransfer?.types.includes(SHELF_MIME)) return;
+            e.preventDefault(); e.stopPropagation(); dropHint.value = null;
+            void dropShelf(shelf, [0, 0], clip.dataset.layer!);
+          }}>
           {rows.map((r) => {
             if (r.kind === 'track') {
               const { track } = r;

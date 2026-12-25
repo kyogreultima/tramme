@@ -28,7 +28,8 @@ import { plainRenderMessage, readyRenderer } from '../render-message.ts';
 import { WebSceneFrames } from './WebSceneFrames.tsx';
 import { apply, corners, geometry, outline, poly, type Geo } from './geometry.ts';
 import { openLayerMenu } from './LeftPanel.tsx';
-import { carriesFiles, draggedCount, dropOnPicture, takeDrag } from './file-drop.tsx';
+import { carriesFiles, draggedCount, dropHint, dropOnPicture, takeDrag } from './file-drop.tsx';
+import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged } from './shelf-take.ts';
 
 /** a finger rather than a mouse: bigger handles */
 const coarse = handheld();
@@ -525,8 +526,15 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
 
   return (
     <div class={`viewport${bare ? ' bare' : ''}`} data-tour="viewport" ref={host} onWheel={onWheel}
-      onDragOver={(e) => { if (!carriesFiles(e.dataTransfer) || !stageRef.current) return; const n = draggedCount(e.dataTransfer); takeDrag(e, n > 1 ? t('viewport.dropHereMany', { n }) : t('viewport.dropHere')); }}
-      onDrop={(e) => { if (!carriesFiles(e.dataTransfer) || !stageRef.current) return; e.preventDefault(); void dropOnPicture(e.dataTransfer, toComp(e)); }} onPointerDownCapture={touchDown} onPointerMove={touchMove} onPointerUp={touchUp} onPointerCancel={touchUp} style={{ cursor: spaceDown ? 'grab' : undefined }}>
+      onDragOver={(e) => {
+        // a Library entry: put where it is dropped, or on the layer under it (shown as the hover)
+        const shelf = shelfDragged.peek();
+        if (shelf && e.dataTransfer?.types.includes(SHELF_MIME) && stageRef.current) { takeDrag(e, actsOnLayers(shelf) ? t('shelf.dropOnLayer') : t('shelf.dropHere')); setHover(actsOnLayers(shelf) ? pick(toComp(e)) : null); return; }
+        if (!carriesFiles(e.dataTransfer) || !stageRef.current) return; const n = draggedCount(e.dataTransfer); takeDrag(e, n > 1 ? t('viewport.dropHereMany', { n }) : t('viewport.dropHere')); }}
+      onDrop={(e) => {
+        const shelf = shelfDragged.peek();
+        if (shelf && e.dataTransfer?.types.includes(SHELF_MIME) && stageRef.current) { e.preventDefault(); dropHint.value = null; setHover(null); const p = toComp(e); void dropShelf(shelf, p, pick(p)); return; }
+        if (!carriesFiles(e.dataTransfer) || !stageRef.current) return; e.preventDefault(); void dropOnPicture(e.dataTransfer, toComp(e)); }} onPointerDownCapture={touchDown} onPointerMove={touchMove} onPointerUp={touchUp} onPointerCancel={touchUp} style={{ cursor: spaceDown ? 'grab' : undefined }}>
       {!bare && grading() && <Scopes />}
       {!bare && currentRemote?.error && <div class="hint" style={{ position: 'absolute', top: 48, right: 12, zIndex: 4 }}>{t('viewport.isolatedUnavailable', { error: plainRenderMessage(currentRemote.error) })}</div>}
       {!bare && <div class="toolbar" data-tour="viewport-tools" onPointerDown={(e) => e.stopPropagation()}>

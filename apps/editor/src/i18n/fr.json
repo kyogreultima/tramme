@@ -414,6 +414,9 @@
     "cannotEdit": "Ce projet a été enregistré par une version plus récente de Tramme : mettez Tramme à jour pour le modifier."
   },
   "shelf": {
+    "dropHere": "Relâchez pour le poser ici",
+    "dropOnLayer": "Relâchez sur un calque pour l'appliquer",
+    "dropOnClip": "Relâchez pour l'appliquer à {name}",
     "title": "Bibliothèque",
     "search": "Chercher dans la bibliothèque",
     "favourites": "Favoris",
