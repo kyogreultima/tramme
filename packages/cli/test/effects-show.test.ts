@@ -25,7 +25,13 @@ describe.skipIf(!CHROME)('an effect added shows at once', () => {
     const engine = units!.units.filter((u) => u.kind === 'effect' && !u.pack && !u.def.transition);
     expect(engine.length).toBeGreaterThanOrEqual(30);
     const bare = await still(docOf({ kind: 'preset', name: '-', def: {} }), 1.6), silent: string[] = [];
-    for (const u of engine) if (gap(await still(docOf(u), timeOf(u)), bare).worst < 12) silent.push(u.name);
+    for (const u of engine) {
+      // against the same picture without the effect (one that reads other moments is shown on a picture that moves)
+      const doc = docOf(u), plain = structuredClone(doc) as any;
+      delete plain.compositions.main.effects; delete plain.compositions.main.layers.g?.effects;
+      const ref = plain.compositions.main.layers.g?.transform ? await still(plain, timeOf(u)) : bare;
+      if (gap(await still(doc, timeOf(u)), ref).worst < 12) silent.push(u.name);
+    }
     expect(silent).toEqual([]);
   }, 300_000);
 

@@ -2272,6 +2272,137 @@ vec4 effect(vec2 uv) {
   },
 };
 
+/** Time (plan H11): the layer at other moments, drawn by the renderer side by side (a layer prop that reads 'frames') */
+const FRAMES_PROP = { type: 'layer', default: null, nullable: true, label: 'Frames', animatable: false, hidden: true, reads: 'frames' } as const;
+
+/** copies of the layer at other times laid with it: behind it, in front of it, or adding their light; `weight(i)` is copy i's strength (0 the nearest in time) */
+const echoCode = (weight: string) => `#include <frames>
+vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }
+float weight(float i) { return ${weight}; }
+vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv), acc = vec4(0.0);
+  // the furthest first, so the nearer ones lie over them
+  for (int k = 15; k >= 0; k--) {
+    float i = float(k);
+    if (i >= u_frames_grid.z) continue;
+    vec4 f = frameOf(u_frames, u_frames_grid, i, uv) * weight(i);
+    acc = u_mode > 1.5 ? acc + f : over(f, acc);
+  }
+  if (u_mode > 1.5) return min(c + acc, vec4(1.0));
+  return u_mode > 0.5 ? over(acc, c) : over(c, acc);
+}`;
+
+export const echo: EffectType<{ count: number; gap: number; decay: number; mode: 'behind' | 'front' | 'add'; frames: string | null }> = {
+  type: 'fx.echo', title: 'Echo', category: 'Time', stage: 'layer',
+  description: 'copies of the layer as it was a moment before (or will be after), fading as they go: a stutter, a ghosted move',
+  props: {
+    count: { type: 'number', default: 4, min: 1, max: 8, step: 1, label: 'Copies' },
+    gap: { type: 'number', default: 0.08, min: -2, max: 2, step: 0.01, unit: 's', label: 'Gap', description: 'the time between two copies; below 0 the copies are from later' },
+    decay: { type: 'number', default: 0.6, min: 0, max: 1, step: 0.01, label: 'Decay', description: 'each copy this much as strong as the one before' },
+    mode: { type: 'enum', default: 'behind', options: ['behind', 'front', 'add'], label: 'Mode', animatable: false, description: 'behind: the copies under the layer; front: over it; add: their light adds up' },
+    frames: FRAMES_PROP,
+  },
+  frames: (p, t) => Array.from({ length: Math.max(1, Math.min(8, Math.round(p.count))) }, (_, i) => t - p.gap * (i + 1)),
+  canvas2d: { reach: () => Infinity },
+  gl: { code: echoCode('pow(u_decay, i + 1.0)') },
+};
+
+export const trail: EffectType<{ length: number; copies: number; strength: number; frames: string | null }> = {
+  type: 'fx.trail', title: 'Trail', category: 'Time', stage: 'layer',
+  description: 'a smear of the layer\'s recent past behind it, fading towards the oldest: speed lines made of the thing itself',
+  props: {
+    length: { type: 'number', default: 0.3, min: 0.02, max: 3, step: 0.01, unit: 's', label: 'Length', description: 'how far back the trail reaches' },
+    copies: { type: 'number', default: 12, min: 2, max: 16, step: 1, label: 'Copies', description: 'more draws a smoother trail and costs more' },
+    strength: { type: 'number', default: 0.7, min: 0, max: 1, step: 0.01, label: 'Strength' },
+    frames: FRAMES_PROP,
+  },
+  frames: (p, t) => { const n = Math.max(2, Math.min(16, Math.round(p.copies))); return Array.from({ length: n }, (_, i) => t - (p.length * (i + 1)) / n); },
+  canvas2d: { reach: () => Infinity },
+  gl: { code: echoCode('u_strength * (1.0 - (i + 1.0) / (u_frames_grid.z + 1.0))').replace('vec4 effect', 'const float u_mode = 0.0;\nvec4 effect') },
+};
+
+/** the layer as it was at the one time its effect asked for, in place of its picture now; its picture now when none */
+const HELD = `#include <frames>
+vec4 effect(vec2 uv) { return u_frames_grid.z > 0.5 ? frameOf(u_frames, u_frames_grid, 0.0, uv) : texture(uImage, uv); }`;
+
+export const posterizeTime: EffectType<{ fps: number; frames: string | null }> = {
+  type: 'fx.posterizeTime', title: 'Frame rate', category: 'Time', stage: 'layer',
+  description: 'the layer moves at fewer images a second than the film, on twos or threes: the jerky charm of stop motion and hand animation; put it first on the layer',
+  props: {
+    fps: { type: 'number', default: 12, min: 1, max: 60, step: 1, label: 'Images a second', description: '12 is on twos at 24, 8 on threes; 6 for a choppy look' },
+    frames: FRAMES_PROP,
+  },
+  frames: (p, t) => { const f = Math.max(1, p.fps); return [Math.floor(t * f + 1e-6) / f]; },
+  canvas2d: { reach: () => Infinity },
+  gl: { code: HELD },
+};
+
+export const freeze: EffectType<{ at: number; mode: 'holdAfter' | 'holdBefore'; frames: string | null }> = {
+  type: 'fx.freeze', title: 'Freeze frame', category: 'Time', stage: 'layer',
+  description: 'holds the layer on one image: from a moment on, or until a moment and then lets it play; put it first on the layer',
+  props: {
+    at: { type: 'number', default: 0.5, min: 0, step: 0.04, unit: 's', label: 'At', description: 'seconds into the layer: the image held' },
+    mode: { type: 'enum', default: 'holdAfter', options: ['holdAfter', 'holdBefore'], label: 'Holds', animatable: false, description: 'after: frozen from that moment to the end; before: frozen on that image from the start, then it plays on' },
+    frames: FRAMES_PROP,
+  },
+  frames: (p, t) => (p.mode === 'holdBefore' ? t < p.at : t >= p.at) ? [p.at] : [],
+  idle: (p, t) => !(p.mode === 'holdBefore' ? t < p.at : t >= p.at),
+  canvas2d: { reach: () => Infinity },
+  gl: { code: HELD },
+};
+
+/** a picture read from the layer's past by a delay at each point, 0 now to 1 the oldest slice, blended between slices unless told not to */
+const SLICES = `#include <frames>
+vec4 sliceAt(float d, vec2 uv) {
+  float s = clamp(d, 0.0, 1.0) * (u_frames_grid.z - 1.0), i = floor(s);
+  vec4 a = frameOf(u_frames, u_frames_grid, i, uv);
+  return u_smooth > 0.5 ? mix(a, frameOf(u_frames, u_frames_grid, min(i + 1.0, u_frames_grid.z - 1.0), uv), s - i) : a;
+}`;
+const sliceTimes = (depth: number, slices: number, t: number) => { const n = Math.max(2, Math.min(16, Math.round(slices))); return Array.from({ length: n }, (_, i) => t - (depth * i) / (n - 1)); };
+
+export const timeDisplace: EffectType<{ source: string | null; depth: number; slices: number; invert: boolean; smooth: boolean; frames: string | null }> = {
+  type: 'fx.timeDisplace', title: 'Time displacement', category: 'Time', stage: 'layer',
+  description: 'each point of the layer shown at a moment of its past a map chooses: dark now, light the furthest back; a gradient for a slit-scan, a noise for liquid time',
+  needs: 'source',
+  props: {
+    source: { type: 'layer', default: null, nullable: true, label: 'Map layer', animatable: false, description: 'usually hidden: black shows now, white the furthest back' },
+    depth: { type: 'number', default: 0.5, min: 0, max: 4, step: 0.01, unit: 's', label: 'Depth', description: 'how far back white goes' },
+    slices: { type: 'number', default: 12, min: 2, max: 16, step: 1, label: 'Slices', description: 'moments read between now and the depth; more is smoother and costs more' },
+    invert: { type: 'bool', default: false, label: 'Invert', description: 'white now, black the furthest back' },
+    smooth: { type: 'bool', default: true, label: 'Blend', description: 'blends between two moments, or steps from one to the next' },
+    frames: FRAMES_PROP,
+  },
+  frames: (p, t) => sliceTimes(p.depth, p.slices, t),
+  canvas2d: { reach: () => Infinity },
+  gl: { code: `${SLICES}
+vec4 effect(vec2 uv) {
+  vec4 m = texture(u_source, uv);
+  float d = m.a > 0.0 ? dot(m.rgb / m.a, vec3(0.2126, 0.7152, 0.0722)) * m.a : 0.0;
+  return sliceAt(u_invert > 0.5 ? 1.0 - d : d, uv);
+}` },
+};
+
+export const slitScan: EffectType<{ direction: 'left' | 'right' | 'top' | 'bottom' | 'centre' | 'edges'; depth: number; slices: number; smooth: boolean; frames: string | null }> = {
+  type: 'fx.slitScan', title: 'Slit-scan', category: 'Time', stage: 'layer',
+  description: 'one side of the layer shows now and the other the past, so a movement stretches and bends across the frame',
+  props: {
+    direction: { type: 'enum', default: 'left', options: ['left', 'right', 'top', 'bottom', 'centre', 'edges'], label: 'Now at', animatable: false, description: 'the side that shows now; centre: now in the middle, the past around it; edges: the other way' },
+    depth: { type: 'number', default: 1, min: 0, max: 4, step: 0.01, unit: 's', label: 'Depth', description: 'how far back the other side goes' },
+    slices: { type: 'number', default: 16, min: 2, max: 16, step: 1, label: 'Slices' },
+    smooth: { type: 'bool', default: true, label: 'Blend', description: 'blends between two moments, or bands of one moment each' },
+    frames: FRAMES_PROP,
+  },
+  frames: (p, t) => sliceTimes(p.depth, p.slices, t),
+  canvas2d: { reach: () => Infinity },
+  gl: { code: `${SLICES}
+vec4 effect(vec2 uv) {
+  // from the top left, as the frame is read
+  vec2 q = vec2(uv.x, 1.0 - uv.y), c = (q - 0.5) * vec2(uRes.x / uRes.y, 1.0);
+  float d = u_direction < 0.5 ? q.x : u_direction < 1.5 ? 1.0 - q.x : u_direction < 2.5 ? q.y : u_direction < 3.5 ? 1.0 - q.y : u_direction < 4.5 ? length(c) / 0.75 : 1.0 - length(c) / 0.75;
+  return sliceAt(d, uv);
+}` },
+};
+
 export const shadow: EffectType<{ color: string; blur: number; offset: [number, number] }> = {
   type: 'fx.shadow', title: 'Drop shadow', category: 'Effects', stage: 'layer',
   props: {

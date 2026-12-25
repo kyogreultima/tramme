@@ -226,6 +226,33 @@ export function drawNode(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: 
   }
 }
 
+/** the most pixels the frames of one effect may take together: past it each is drawn smaller (plan H11) */
+const SHEET_PIXELS = 24_000_000;
+
+/**
+ * The layer at several times, each drawn without its effects where it was then, side by side in one picture
+ * (columns, then rows, from the top left; a null draws nothing): the cells are the size of the layer's canvas
+ * (w × h, at x, y in the frame), smaller when they would take too much
+ */
+function frameSheet(layers: (EvaluatedLayer | null)[], parent: DOMMatrix, w: number, h: number, x: number, y: number, env: DrawEnv): { ctx: CanvasRenderingContext2D; grid: [number, number, number] } {
+  const n = layers.length, cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
+  const s = Math.min(1, Math.sqrt(SHEET_PIXELS / Math.max(1, n * w * h)));
+  const cw = Math.max(1, Math.floor(w * s)), ch = Math.max(1, Math.floor(h * s));
+  const ctx = env.pool.get(cw * cols, ch * rows);
+  layers.forEach((B, i) => {
+    if (!B) return;
+    const cx = (i % cols) * cw, cy = Math.floor(i / cols) * ch;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(cx, cy, cw, ch); ctx.clip();
+    const bm = new DOMMatrix([s, 0, 0, s, cx, cy]).multiply(new DOMMatrix([1, 0, 0, 1, -x, -y])).multiply(parent.multiply(localMatrix(B.transform)));
+    ctx.setTransform(bm);
+    ctx.globalAlpha = B.transform.opacity;
+    drawContent(ctx, { ...B, effects: [] }, { ...env, motion: undefined });
+    ctx.restore();
+  });
+  return { ctx, grid: [cols, rows, n] };
+}
+
 /** another layer drawn alone on a canvas of the frame's size, as it shows in the frame (an effect's layer input) */
 /**
  * Where an effect's source layer is drawn in the picture being treated (plan B22). `follow`: the
@@ -234,7 +261,7 @@ export function drawNode(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: 
  * layer has there. Otherwise it stays where it is in the frame; on a tilted layer drawn flat (`flat`),
  * the frame's picture (the canvas the quad lands on, `canvas` its size) is carried back onto the flat one.
  */
-interface SourcePlace { follow: boolean; place: DOMMatrix; flat?: FlatPlan & { canvas: [number, number] }; under?: CanvasImageSource; before?: CanvasImageSource }
+interface SourcePlace { follow: boolean; place: DOMMatrix; flat?: FlatPlan & { canvas: [number, number] }; under?: CanvasImageSource; before?: CanvasImageSource; frames?: Map<unknown, { canvas: CanvasImageSource; grid: [number, number, number] }> }
 
 function layerPicture(like: CanvasRenderingContext2D, id: string, env: DrawEnv, at: SourcePlace): CanvasRenderingContext2D | null {
   const L = env.layerAt?.(id);
@@ -623,8 +650,19 @@ function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
         before.setTransform(bm.a, bm.b, bm.c, bm.d, bm.e - x, bm.f - y);
         drawContent(before, { ...B, effects: [] }, { ...env, motion: undefined });
       }
-      try { baked = runEffects(off, fx, L, env, k, { place: new DOMMatrix([at.a, at.b, at.c, at.d, at.e - x, at.f - y]), under: under?.canvas, before: before?.canvas }); }
-      finally { if (under) env.pool.release(under); if (before) env.pool.release(before); }
+      // an effect that reads the layer at other times (echoes, a trail, a held frame: plan H11) gets them side by side
+      const frames = new Map<unknown, { canvas: CanvasImageSource; grid: [number, number, number] }>(), sheets: CanvasRenderingContext2D[] = [];
+      for (const { e, type } of fx) {
+        if (!type?.frames || env.t === undefined || !env.layerAt) continue;
+        const start = L.layer.in ?? 0, now = env.t - start, span = (L.layer.out ?? Infinity) - start;
+        const times = type.frames(e.props as never, now, env.host(L.id).fps ?? 30).slice(0, 16);
+        if (!times.length) continue;
+        const sheet = frameSheet(times.map((lt) => lt < 0 || lt > span ? null : env.layerAt!(L.id, start + lt)), parent!, off.canvas.width, off.canvas.height, x, y, env);
+        sheets.push(sheet.ctx);
+        frames.set(e, { canvas: sheet.ctx.canvas, grid: sheet.grid });
+      }
+      try { baked = runEffects(off, fx, L, env, k, { place: new DOMMatrix([at.a, at.b, at.c, at.d, at.e - x, at.f - y]), under: under?.canvas, before: before?.canvas, frames }); }
+      finally { if (under) env.pool.release(under); if (before) env.pool.release(before); for (const c of sheets) env.pool.release(c); }
     }
     if (moving && moves) {
       const [A, B] = moves;
@@ -891,7 +929,7 @@ function runEffectsFully(off: CanvasRenderingContext2D, fx: LayerFx, L: Evaluate
       // each effect's passes, and which effect each step is (a step that fails is told by its effect)
       const owner: number[] = [];
       const steps = chain.flatMap(({ e, type }, n) => {
-        const layers: Record<string, CanvasImageSource | null> = {};
+        const layers: Record<string, CanvasImageSource | null> = {}, grids: Record<string, [number, number, number]> = {};
         // an effect with a \`follow\` prop set to 'layer' reads its sources as they sit on the treated layer
         const follow = e.props.follow === 'layer';
         for (const [name, d] of Object.entries(type!.props)) {
@@ -899,12 +937,14 @@ function runEffectsFully(off: CanvasRenderingContext2D, fx: LayerFx, L: Evaluate
           if (d.type === 'layer' && d.reads === 'under') { layers[name] = at.under ?? null; continue; }
           // the layer as it was at the effect's start (plan H7.3)
           if (d.type === 'layer' && d.reads === 'before') { layers[name] = at.before ?? null; continue; }
+          // the layer at other times, side by side, and how they sit (plan H11)
+          if (d.type === 'layer' && d.reads === 'frames') { const f = at.frames?.get(e); layers[name] = f?.canvas ?? null; if (f) grids[`${name}:grid`] = f.grid; continue; }
           if (d.type !== 'layer' || typeof e.props[name] !== 'string' || e.props[name] === L.id) continue;
           const c = layerPicture(off, e.props[name] as string, env, { ...at, follow });
           if (c) held.push(c);
           layers[name] = c?.canvas ?? null;
         }
-        const mine = effectSteps(type!.gl!, type!.props, e.props, layers);
+        const mine = effectSteps(type!.gl!, type!.props, Object.keys(grids).length ? { ...e.props, ...grids } : e.props, layers);
         owner.push(...mine.map(() => n));
         return mine;
       });

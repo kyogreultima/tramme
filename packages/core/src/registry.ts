@@ -63,9 +63,11 @@ export interface PropDef {
   /**
    * a layer property the renderer fills itself: 'under', the picture already drawn under the layer (frosted glass,
    * plan H4); 'before', the layer itself as it was drawn at the effect's `start` (s of the layer's time), without
-   * its effects (a datamosh, plan H7.3)
+   * its effects (a datamosh, plan H7.3); 'frames', the layer drawn without its effects at each of the times its
+   * effect's `frames()` gives, side by side in one picture (`uniform vec3 u_<name>_grid`: its columns, its rows and how
+   * many; the GLSL library's `<frames>` reads one: plan H11)
    */
-  reads?: 'under' | 'before';
+  reads?: 'under' | 'before' | 'frames';
   /** a json list of [x, y] points an effect's GLSL reads as \`uniform vec2 u_<name>[glPoints]\` and \`u_<name>_count\` (plan H8.4) */
   glPoints?: number;
   /** false: static only (no keyframes, expression or link) */
@@ -367,6 +369,12 @@ export interface EffectType<P = any> {
   measures?: 'motion';
   /** the points the editor shows on the picture to be dragged (plan H8.4) */
   handles?(props: P): EffectHandle[];
+  /**
+   * the times (s of the layer's time, since its in point) at which the renderer draws the layer, without its effects,
+   * into its layer prop that `reads` 'frames' (at most 16; none: the effect has nothing to show then): echoes, a
+   * trail, a held frame, a time displacement (plan H11). A time outside the layer's span draws nothing.
+   */
+  frames?(props: P, layerTime: number, fps: number): number[];
   /** 'push': Alt+drag on the picture adds a push to its `points` list (from where it starts to where it ends: plan H8.4) */
   drags?: 'push';
   /**

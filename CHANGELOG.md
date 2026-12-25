@@ -122,6 +122,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Lens flare, anamorphic streaks, halation and volumetric light effects.
 - Generator layers: gradient (linear, radial, conic, mesh), noise (Perlin, simplex, cells, fractal), stripes, dots, grid, checker and waves.
 - Sunburst, clouds, stars, water, fire, electricity and plasma generator layers.
+- Echo, trail, frame rate, freeze frame, time displacement and slit-scan effects, drawn from the layer at other moments.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -33,7 +33,7 @@ export function uniformsOf(schema: PropSchema): string {
     if (d.type === 'vec2') return `uniform vec2 ${n};`;
     if (d.type === 'color') return `uniform vec4 ${n};`;
     // a layer, and whether one is named (a mask left out acts as all white, by the effect's choice)
-    if (d.type === 'layer') return `uniform sampler2D ${n}; uniform float ${n}_set;`;
+    if (d.type === 'layer') return `uniform sampler2D ${n}; uniform float ${n}_set;${d.reads === 'frames' ? ` uniform vec3 ${n}_grid;` : ''}`;
     if (d.type === 'asset' && d.assetType === 'lut') return `uniform highp sampler3D ${n}; uniform float ${n}_size; uniform vec3 ${n}_min; uniform vec3 ${n}_max;`;
     if (d.type === 'path' && isCurve(d.format)) return `uniform sampler2D ${n};`;
     if (d.type === 'json' && d.glPoints) return `uniform vec2 ${n}[${d.glPoints}]; uniform float ${n}_count;`;
@@ -46,6 +46,16 @@ export function uniformsOf(schema: PropSchema): string {
  * once, so a blur, a noise or a colour space is the same in every effect.
  */
 export const GLSL_LIBRARY: Record<string, string> = {
+  // one of the frames of a layer prop that reads 'frames' (plan H11): number i (0 the first the effect asked for), at uv,
+  // kept inside its cell (half a texel in, so a neighbour never bleeds); transparent past the last
+  frames: `
+vec4 frameOf(sampler2D s, vec3 grid, float i, vec2 uv) {
+  i = floor(i + 0.5);
+  if (i < 0.0 || i >= grid.z) return vec4(0.0);
+  vec2 h = 0.5 * grid.xy / vec2(textureSize(s, 0));
+  vec2 cell = vec2(mod(i, grid.x), grid.y - 1.0 - floor(i / grid.x));
+  return texture(s, (cell + clamp(uv, h, 1.0 - h)) / grid.xy);
+}`,
   // a gaussian along one direction, `sigma` in pixels of `res` (the texture read; transparent past its edges): up to 64 taps a
   // side, one a pixel for a deviation up to 21 px, spread wider (each read bilinear) beyond
   blur: `
@@ -244,6 +254,8 @@ export function setUniforms(gl: WebGL2RenderingContext, p: WebGLProgram, schema:
       gl.uniform1i(loc, unit++);
       // set when a picture came: a layer named, or one the renderer fills itself (PropDef.reads)
       gl.uniform1f(gl.getUniformLocation(p, `u_${k.replace(/\W/g, '_')}_set`), tex ? 1 : 0);
+      // the frames side by side: their columns, rows and count (plan H11)
+      if (d.reads === 'frames') gl.uniform3fv(gl.getUniformLocation(p, `u_${k.replace(/\W/g, '_')}_grid`), (props[`${k}:grid`] as number[] | undefined) ?? [1, 1, 0]);
     } else if (d.type === 'path' && isCurve(d.format)) {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, curveTexture(gl, ((v as PathValue | undefined)?.v ?? []) as number[][]));

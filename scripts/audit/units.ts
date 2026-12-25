@@ -45,7 +45,9 @@ const under = {
 /** a small LUT that warms the picture: what the LUT effect is shown with */
 const WARM_LUT = `data:text/plain,${encodeURIComponent(['LUT_3D_SIZE 2', ...[0, 1].flatMap((b) => [0, 1].flatMap((g) => [0, 1].map((r) => `${Math.min(1, r * 1.0 + 0.08).toFixed(3)} ${(g * 0.95).toFixed(3)} ${(b * 0.8).toFixed(3)}`)))].join('\n'))}`;
 /** what an effect cannot do without, given from the picture: the disc as a matte, the photo as depth, the warm LUT */
-const SAMPLES: Record<string, Record<string, unknown>> = { 'fx.matte': { source: 'disc' }, 'fx.parallax': { source: 'photo', pan: [60, 0] }, 'fx.lut': { lut: 'warm' }, 'fx.glitch': { rate: 4, length: 0.5 }, 'fx.datamosh': { motion: [60, 0] }, 'fx.liquify': { points: [[0.5, 0.5], [0.62, 0.42]] }, 'fx.lightSweep': { delay: 1.1 }, 'fx.mesh': { cols: 2, rows: 2, points: [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.62, 0.42], [1, 0.5], [0, 1], [0.5, 1], [1, 1]] } };
+const SAMPLES: Record<string, Record<string, unknown>> = { 'fx.matte': { source: 'disc' }, 'fx.parallax': { source: 'photo', pan: [60, 0] }, 'fx.lut': { lut: 'warm' }, 'fx.glitch': { rate: 4, length: 0.5 }, 'fx.datamosh': { motion: [60, 0] }, 'fx.liquify': { points: [[0.5, 0.5], [0.62, 0.42]] }, 'fx.lightSweep': { delay: 1.1 }, 'fx.posterizeTime': { fps: 4 }, 'fx.timeDisplace': { source: 'disc' }, 'fx.mesh': { cols: 2, rows: 2, points: [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.62, 0.42], [1, 0.5], [0, 1], [0.5, 1], [1, 1]] } };
+/** effects that read the layer at other moments: they show only on a picture that moves, so theirs crosses the frame */
+const MOVING = new Set(['fx.echo', 'fx.trail', 'fx.posterizeTime', 'fx.freeze', 'fx.timeDisplace', 'fx.slitScan']);
 // (fx.glitch comes in bursts: one that never stops shows it on a still; a datamosh drags along the movement the editor measures; a liquify and a mesh wait for points pushed by hand; a light sweep passes at its time)
 /** when a unit is drawn: at 1.6 s, an entrance in the middle of its way */
 export const timeOf = (u: Unit) => (u.name === 'fx.reveal' ? 0.3 : 1.6);
@@ -61,7 +63,7 @@ export function docOf(u: Unit, props: Record<string, unknown> = {}) {
   const finish = list.filter((e: any) => finishing.has(e.type)), own = list.filter((e: any) => !finishing.has(e.type));
   // the picture on a grey table, so that what falls outside it (a shadow) shows
   const table = { type: 'shape.rect', transform: { position: [W / 2, H / 2] }, props: { size: [W, H], fill: '#5A606A' } };
-  const layers = layer ? { a: layer } : { table, ...under, g: { type: 'group', children: Object.keys(under), ...(own.length ? { effects: own } : {}) } };
+  const layers = layer ? { a: layer } : { table, ...under, g: { type: 'group', children: Object.keys(under), ...(own.length ? { effects: own } : {}), ...(MOVING.has(u.name) ? { transform: { position: { $k: [{ t: 0, v: [-80, 0] }, { t: 3, v: [80, 0] }] } } } : {}) } };
   return {
     schema: 'tramme/1', meta: { title: u.name }, tokens: TOKENS, root: 'main',
     assets: { ...(u.pack ? { pack: { type: 'module', src: `plugins/${u.pack}` } } : {}), ...(u.name === 'fx.lut' ? { warm: { type: 'lut', name: 'Warm', src: WARM_LUT } } : {}) }, ...(u.pack ? { plugins: ['pack'] } : {}),

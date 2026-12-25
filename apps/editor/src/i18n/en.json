@@ -1346,6 +1346,12 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "behind": "Behind",
+    "front": "In front",
+    "holdAfter": "From then on",
+    "holdBefore": "Until then",
+    "centre": "Centre",
+    "edges": "Edges",
     "conic": "Conic",
     "mesh": "Mesh",
     "perlin": "Perlin",
