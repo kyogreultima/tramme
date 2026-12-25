@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyOps, splitLayerOps, validate, type TrammeDoc } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
-import { choiceName, choiceOf, choiceOfWord, choiceWord, cutNear, cutsAmong, cutTime, nearestCut, onEveryCut, outgoingOf, TRANSITION_KINDS, transitionChoices, transitionFamilies, transitionPlan, varied, withoutTransitionOps } from '../src/transitions.ts';
+import { choiceName, choiceOf, choiceOfWord, choiceWord, cutNear, cutsAmong, cutTime, loneTransitionOf, lonePlan, nearestCut, transitionOf, withoutLoneOps, onEveryCut, outgoingOf, TRANSITION_KINDS, transitionChoices, transitionFamilies, transitionPlan, varied, withoutTransitionOps } from '../src/transitions.ts';
 import { duplicateOps } from '../src/model.ts';
 
 /** two shots of one take cut at 4 s: the first plays the file from 0, the second from 10 s */
@@ -325,5 +325,48 @@ describe('files short of frames for a transition (plan G5.3)', () => {
     if ('error' in r) throw new Error(r.error);
     const l = applyOps(tight(), r.ops).doc.compositions.main.layers;
     expect([l.two.in, l.two.props!.start, l.one.out]).toEqual([3.5, 0, 4.5]);
+  });
+});
+
+describe('a layer\'s entrance and exit alone (plan G6)', () => {
+  const reg = builtinRegistry();
+  /** a picture all along, a title over it from 1 s to 3 s, and a clip alone later */
+  const doc = (): TrammeDoc => ({
+    schema: 'tramme/1', meta: { title: 'lone' }, tokens: {}, root: 'main', assets: {},
+    compositions: { main: { name: 'Main', width: 640, height: 360, fps: 25, duration: 8, background: null, order: ['bg', 'title', 'late'], layers: {
+      bg: { type: 'shape.rect', in: 0, out: 4, props: { size: [640, 360] } },
+      title: { type: 'text', in: 1, out: 3, props: { text: 'Hello' } },
+      late: { type: 'shape.rect', in: 5, out: 8, props: { size: [100, 100] } },
+    } } },
+  } as unknown as TrammeDoc);
+
+  it('comes in over the layer under it when there is one, from nothing otherwise', () => {
+    const over = applyOps(doc(), lonePlan(doc(), 'main', 'title', 'push', 'in', 0.5, reg)).doc;
+    expect(loneTransitionOf(over.compositions.main.layers.title, 'in')!.props).toMatchObject({ from: 'bg', other: 'over', edge: 'start', kind: 'push', duration: 0.52 });
+    const alone = applyOps(doc(), lonePlan(doc(), 'main', 'late', 'crossfade', 'out', 0.6, reg)).doc;
+    expect(loneTransitionOf(alone.compositions.main.layers.late, 'out')!.props).toMatchObject({ from: null, other: 'empty', edge: 'end', duration: 0.6 });
+    expect(validate(alone, reg)).toEqual([]);
+    // no cut there: the cut's own functions do not see them
+    expect(transitionOf(over.compositions.main.layers.title)).toBeUndefined();
+    expect(cutsAmong(over, 'main')).toEqual([]);
+  });
+
+  it('changed for another keeps what it runs with and its settings; taken off, nothing is left', () => {
+    let d = applyOps(doc(), lonePlan(doc(), 'main', 'late', 'push', 'in', 0.5, reg)).doc;
+    d = applyOps(d, [{ op: 'add', path: '/compositions/main/layers/late/effects/0/props/other', value: 'colour' }, { op: 'add', path: '/compositions/main/layers/late/effects/0/props/colour', value: '#FFFFFF' }]).doc;
+    d = applyOps(d, lonePlan(d, 'main', 'late', 'dip', 'in', 0.8, reg)).doc;
+    const fx = d.compositions.main.layers.late.effects!;
+    expect(fx).toHaveLength(1);
+    expect(fx[0].props).toMatchObject({ kind: 'dip', other: 'colour', colour: '#FFFFFF', duration: 0.8 });
+    // an exit beside it
+    d = applyOps(d, lonePlan(d, 'main', 'late', 'zoom', 'out', 0.5, reg)).doc;
+    expect(d.compositions.main.layers.late.effects).toHaveLength(2);
+    d = applyOps(d, withoutLoneOps(d, 'main', 'late', 'in')).doc;
+    expect(d.compositions.main.layers.late.effects!.map((e) => e.props?.edge)).toEqual(['end']);
+  });
+
+  it('is never longer than the layer', () => {
+    const short = applyOps(doc(), lonePlan(doc(), 'main', 'title', 'push', 'in', 9, reg)).doc;
+    expect(loneTransitionOf(short.compositions.main.layers.title, 'in')!.props?.duration).toBe(2);
   });
 });

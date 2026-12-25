@@ -6,7 +6,7 @@
 // effect: the built-in fx.transition with its kind, or any effect that is a
 // transition (a plugin's, plan G1). A file without enough handle says so instead.
 
-import { applyOps, isTransitionType, pointer, staticValue, transitionEffectOf, trimInOps, type Composition, type Effect, type Layer, type Op, type PropSchema, type Registry, type TrammeDoc } from '@tramme/core';
+import { applyOps, isTransitionType, loneTransitionsOf, pointer, staticValue, transitionEdge, transitionEffectOf, trimInOps, type Composition, type Effect, type Layer, type Op, type PropSchema, type Registry, type TrammeDoc } from '@tramme/core';
 import { m, tr } from './i18n/index.ts';
 
 export const TRANSITION_KINDS = ['crossfade', 'dip', 'push', 'slide', 'zoom', 'whip', 'luma', 'glitch'] as const;
@@ -90,6 +90,8 @@ export function outgoingOf(doc: TrammeDoc, compId: string, id: string): string |
     if (l.track !== undefined && ol.track !== l.track) continue;
     const out = ol.out ?? c.duration;
     if (out < tin - half) continue;
+    // a layer that runs on past this one's end is under it, not a shot it cuts from (plan G6: it comes in over it)
+    if (out >= (l.out ?? c.duration) - half) continue;
     const g = Math.abs(out - tin);
     if (g < gap) { gap = g; best = o; }
   }
@@ -278,4 +280,48 @@ export function withoutTransitionOps(doc: TrammeDoc, compId: string, id: string)
   const o = typeof from === 'string' ? c.layers[from] : undefined;
   if (o && (o.out ?? c.duration) > at + 1e-6) ops.push({ op: 'add', path: `${pointer('compositions', compId, 'layers', from as string)}/out`, value: r4(at) });
   return ops;
+}
+
+// ── a layer alone: its entrance and its exit (plan G6) ──────
+
+/** the layer under `id` while [t0, t1] plays: the nearest one before it in its stack that is there then */
+export function layerUnder(doc: TrammeDoc, compId: string, id: string, t0: number, t1: number): string | null {
+  const c = doc.compositions[compId], { ids } = stackOf(c, id);
+  for (let i = ids.indexOf(id) - 1; i >= 0; i--) {
+    const o = c.layers[ids[i]];
+    if (o && o.visible !== false && (o.in ?? 0) < t1 && (o.out ?? c.duration) > t0) return ids[i];
+  }
+  return null;
+}
+
+/** the transition a layer comes in by alone (`in`) or goes out by (`out`), if any */
+export const loneTransitionOf = (l: Layer, edge: 'in' | 'out') => loneTransitionsOf(l).find((e) => transitionEdge(e) === edge);
+
+/**
+ * A transition as a layer's entrance (`in`) or exit (`out`), with no shot before it: over the layer under it
+ * when one is there then (from it, this one laid over it), from or to nothing otherwise; one already there on
+ * that edge is replaced, keeping the settings both have.
+ */
+export function lonePlan(doc: TrammeDoc, compId: string, id: string, choice: TransitionChoice, edge: 'in' | 'out', duration: number, reg?: Pick<Registry, 'hasEffect' | 'effect'>): Op[] {
+  const c = doc.compositions[compId], l = c?.layers[id];
+  if (!l) return [];
+  const tin = l.in ?? 0, tout = l.out ?? c.duration, d = Math.min(Math.max(1, Math.round(duration * c.fps)) / c.fps, Math.max(1 / c.fps, tout - tin));
+  const had = loneTransitionOf(l, edge), type = typeof choice === 'string' ? 'fx.transition' : choice.effect;
+  const under = edge === 'in' ? layerUnder(doc, compId, id, tin, tin + d) : layerUnder(doc, compId, id, tout - d, tout);
+  const keptProps = kept(had, type, reg);
+  // what it runs with: as it was when it was already there, else the layer under it, else nothing
+  const other = had ? keptProps.other ?? (under ? 'over' : 'empty') : under ? 'over' : 'empty';
+  const props: Record<string, unknown> = { ...keptProps, from: other === 'over' ? (typeof keptProps.from === 'string' && c.layers[keptProps.from as string] ? keptProps.from : under) : null, ...(typeof choice === 'string' ? { kind: choice } : {}), duration: r4(d), edge: edge === 'in' ? 'start' : 'end', other };
+  if (props.other === 'over' && !props.from) props.other = 'empty';
+  const lp = pointer('compositions', compId, 'layers', id), effects = l.effects ?? [];
+  const effect = { id: had?.id ?? (edge === 'in' ? 'entrance' : 'exit'), type, props };
+  return [had
+    ? { op: 'replace', path: `${lp}/effects/${effects.indexOf(had)}`, value: effect }
+    : { op: 'add', path: `${lp}/effects`, value: [...effects, effect] }];
+}
+
+/** a layer's entrance or exit taken off */
+export function withoutLoneOps(doc: TrammeDoc, compId: string, id: string, edge: 'in' | 'out'): Op[] {
+  const l = doc.compositions[compId]?.layers[id], had = l && loneTransitionOf(l, edge);
+  return had ? [{ op: 'replace', path: `${pointer('compositions', compId, 'layers', id)}/effects`, value: (l.effects ?? []).filter((e) => e !== had) }] : [];
 }

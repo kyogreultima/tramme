@@ -6,9 +6,9 @@
 
 import { getAt, pointer, type Op } from './ops.ts';
 import { propKind, staticValue } from './props.ts';
-import { isTransition } from './transition-effects.ts';
+import { isTransition, transitionEdge } from './transition-effects.ts';
 import { shiftProp } from './components.ts';
-import type { Composition, Keyframe, KeyframedProp, Layer, Prop, TrammeDoc } from './types.ts';
+import type { Composition, Effect, Keyframe, KeyframedProp, Layer, Prop, TrammeDoc } from './types.ts';
 
 export const snap = (t: number, fps: number) => Math.round(t * fps) / fps;
 
@@ -139,13 +139,16 @@ export function splitLayerOps(doc: TrammeDoc, compId: string, id: string, at: nu
   while (c.layers[`${stem}-${n}`]) n++;
   const nid = `${stem}-${n}`;
   const rest: Layer = { ...structuredClone(l), in: r4(at) };
-  // the transition it comes in by stays with its first part: the rest starts on no cut (plan G1)
-  if (rest.effects?.some(isTransition)) rest.effects = rest.effects.filter((e) => !isTransition(e));
+  // the transition it comes in by stays with its first part: the rest starts on no cut (plan G1); an exit alone
+  // goes with the rest, which ends where the layer ended (plan G6)
+  const exit = (e: Effect) => isTransition(e) && transitionEdge(e) === 'out';
+  if (rest.effects?.some(isTransition)) rest.effects = rest.effects.filter((e) => !isTransition(e) || exit(e));
   const s = carriedStart(l, at - tin);
   if (s !== null) rest.props = { ...rest.props, start: r4(s) };
   const parent = parentOf(c, id), list = parent ? c.layers[parent].children! : c.order, i = list.indexOf(id);
   const ops: Op[] = [
     { op: 'add', path: pointer('compositions', compId, 'layers', id, 'out'), value: r4(at) },
+    ...(l.effects?.some(exit) ? [{ op: 'replace' as const, path: pointer('compositions', compId, 'layers', id, 'effects'), value: l.effects.filter((e) => !exit(e)) }] : []),
     { op: 'add', path: pointer('compositions', compId, 'layers', nid), value: rest },
     { op: 'replace', path: parent ? pointer('compositions', compId, 'layers', parent, 'children') : pointer('compositions', compId, 'order'), value: [...list.slice(0, i + 1), nid, ...list.slice(i + 1)] },
   ];

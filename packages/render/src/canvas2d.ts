@@ -10,7 +10,7 @@
 // When the environment isolates errors (the editor's preview), a layer that
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
-import { applyMat, cameraPlace, DEFAULT_PERSPECTIVE, failureOf, isTransitionType, transitionProgress, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
+import { applyMat, cameraPlace, DEFAULT_PERSPECTIVE, failureOf, isTransitionType, transitionEdge, transitionOther, transitionProgress, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
 import { effectSteps, glChain, maxTextureSize, nodeContext, resizeNode, seedOf, warpQuad, type LayerInfo } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
@@ -861,9 +861,10 @@ function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLaye
     const take = (c: CanvasRenderingContext2D | null) => { if (c) held.push(c); return c; };
     try {
       const { width: w, height: h } = off.canvas, mirror = e.props.mirror === 'horizontal' ? 'h' : e.props.mirror === 'vertical' ? 'v' : null;
+      const blank = () => { const c = take(env.pool.get(w, h))!; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); return c; };
       const flip = (c: CanvasRenderingContext2D) => {
         if (!mirror) return;
-        const copy = take(env.pool.get(w, h))!;
+        const copy = blank();
         copy.drawImage(c.canvas, 0, 0);
         c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h);
         c.setTransform(mirror === 'h' ? -1 : 1, 0, 0, mirror === 'v' ? -1 : 1, mirror === 'h' ? w : 0, mirror === 'v' ? h : 0);
@@ -873,23 +874,29 @@ function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLaye
       for (const [name, d] of Object.entries(type!.props)) {
         if (d.type !== 'layer' || typeof e.props[name] !== 'string' || e.props[name] === L.id) continue;
         const c = take(layerPicture(off, e.props[name] as string, env, { ...at, follow }));
-        if (c) flip(c);
         layers[name] = c?.canvas ?? null;
       }
-      // reversed: the outgoing shot is what the transition reads as its own picture, the layer's as the outgoing
-      if (e.props.reversed === true) {
-        const own = take(env.pool.get(w, h))!;
-        own.drawImage(off.canvas, 0, 0);
-        flip(own);
-        off.save(); off.setTransform(1, 0, 0, 1, 0, 0); off.clearRect(0, 0, w, h);
-        if (layers.from) off.drawImage(layers.from, 0, 0);
-        off.restore();
-        layers.from = own.canvas;
-      } else flip(off);
-      const lt = (env.t ?? 0) - (L.layer.in ?? 0), d = Number(e.props.duration) || 0;
-      const info = layerInfo(off, L, env, at.place);
+      // what it runs with (plan G6): the outgoing shot, the layer under it (this one laid over it), a colour, nothing
+      const other = transitionOther(e), edge = transitionEdge(e), them = blank();
+      if (other === 'colour') { them.fillStyle = typeof e.props.colour === 'string' ? e.props.colour : '#000000'; them.fillRect(0, 0, w, h); }
+      else if (other !== 'empty' && layers.from) them.drawImage(layers.from, 0, 0);
+      const info = layerInfo(off, L, env, at.place), d = Number(e.props.duration) || 0;
+      // an exit runs up to the layer's out point: its time counted from the start of its window there
+      const lt = (env.t ?? 0) - (L.layer.in ?? 0) - (edge === 'out' ? (info.duration ?? 0) - d : 0);
+      // over the layer under it, only inside its window (outside, that layer is drawn as ever: inTransition)
+      const own = blank();
+      if (other === 'over' && lt >= 0 && lt < d) own.drawImage(them.canvas, 0, 0);
+      own.drawImage(off.canvas, 0, 0);
+      // an entrance runs from them to it, an exit from it to them; reversed, the other way, backwards (each keeps its place)
+      let [from, to] = edge === 'out' ? [own, them] : [them, own];
+      if (e.props.reversed === true) [from, to] = [to, from];
+      flip(from); flip(to);
+      off.save(); off.setTransform(1, 0, 0, 1, 0, 0); off.clearRect(0, 0, w, h); off.drawImage(to.canvas, 0, 0); off.restore();
+      layers.from = from.canvas;
+      for (const [name, c] of Object.entries(layers)) if (name !== 'from' && c) { const m = blank(); m.drawImage(c, 0, 0); flip(m); layers[name] = m.canvas; }
       // the shader reads its progress as uLayerTime over its duration: the time it is given carries the curve
-      glChain(off, effectSteps(type!.gl!, type!.props, e.props, layers), env.t ?? 0, k, { ...info, in: (env.t ?? 0) - transitionProgress(lt, d, e.props) * d }, lutsOf(env, L.id), env.onError ? (_, err) => fail(e.type, err) : undefined);
+      const p = transitionProgress(lt, d, { curve: e.props.curve });
+      glChain(off, effectSteps(type!.gl!, type!.props, e.props, layers), env.t ?? 0, k, { ...info, in: (env.t ?? 0) - (e.props.reversed === true ? 1 - p : p) * d }, lutsOf(env, L.id), env.onError ? (_, err) => fail(e.type, err) : undefined);
       flip(off);
     } catch (err) {
       fail(e.type, err);
@@ -931,19 +938,23 @@ function layerInfo(off: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEn
  * (its `from`), so it is not drawn again under it, where a shot with transparent parts would show twice. Before
  * the transition starts the shot is drawn as ever; once it ends the shot has ended too (its overlap).
  */
-export function inTransition(layers: readonly EvaluatedLayer[], t: number | undefined): Set<string> {
+export function inTransition(layers: readonly EvaluatedLayer[], t: number | undefined, compDuration: number | ((L: EvaluatedLayer) => number) = Infinity): Set<string> {
   const out = new Set<string>();
   if (t === undefined) return out;
   for (const L of layers) for (const e of L.effects) {
     if (!isTransitionType(e.type)) continue;
-    const from = e.props.from, d = Number(e.props.duration), lt = t - (L.layer.in ?? 0);
-    if (typeof from === 'string' && from !== L.id && lt >= 0 && lt < (Number.isFinite(d) ? d : 0)) out.add(from);
+    // with nothing or a colour, it reads no other layer (plan G6)
+    if (transitionOther(e) === 'colour' || transitionOther(e) === 'empty') continue;
+    const from = e.props.from, d = Number.isFinite(Number(e.props.duration)) ? Number(e.props.duration) : 0;
+    // an exit runs up to the layer's out point
+    const lt = transitionEdge(e) === 'out' ? t - ((L.layer.out ?? (typeof compDuration === 'number' ? compDuration : compDuration(L))) - d) : t - (L.layer.in ?? 0);
+    if (typeof from === 'string' && from !== L.id && lt >= 0 && lt < d) out.add(from);
   }
   return out;
 }
 
 export function drawLayers(ctx: CanvasRenderingContext2D, layers: EvaluatedLayer[], env: DrawEnv) {
-  const drawn = inTransition(layers, env.t);
+  const drawn = inTransition(layers, env.t, (L) => env.host(L.id).duration);
   for (const L of layers) {
     if (drawn.has(L.id)) continue;
     if (L.node.composes === 'adjust') adjustOver(ctx, L, env);
@@ -1033,7 +1044,7 @@ function drawThroughCamera(ctx: CanvasRenderingContext2D, frame: EvaluatedFrame,
   // a root layer drawn alone for an effect (a matte, a displacement map) goes through the camera too, so it lines up with what it shapes
   const roots = new Set(frame.comp.order);
   const seen: DrawEnv = { ...env, perspective: cam.perspective, layerAt: (id) => { const L = env.layerAt?.(id) ?? null; return L && roots.has(id) ? place(L) : L; } };
-  const drawn = inTransition(frame.layers, env.t);
+  const drawn = inTransition(frame.layers, env.t, frame.comp.duration);
   for (const L of frame.layers) {
     if (drawn.has(L.id)) continue;
     const placed = place(L);

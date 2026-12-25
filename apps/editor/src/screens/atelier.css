@@ -303,6 +303,8 @@
 .tr-band { position: absolute; left: 0; bottom: 0; height: 9px; background: repeating-linear-gradient(135deg, var(--c) 0 4px, transparent 4px 8px); opacity: .8; border-radius: 0 0 0 var(--r-xs); z-index: 2; cursor: pointer; }
 .tr-band .tr-edge { position: absolute; right: -4px; top: -2px; bottom: -2px; width: 8px; cursor: ew-resize; pointer-events: auto; border-radius: 2px; background: var(--c); }
 .tr-band .tr-edge.left { right: auto; left: -4px; }
+.tr-band.lone { opacity: .6; }
+.tr-band.lone.out { left: auto; right: 0; border-radius: 0 0 var(--r-xs) 0; }
 .tr-band .tr-cut { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); opacity: .7; pointer-events: none; }
 .fade-h.l { left: 0; border-radius: var(--r-xs) 0 0 0; }
 .fade-h.r { right: 0; border-radius: 0 var(--r-xs) 0 0; }

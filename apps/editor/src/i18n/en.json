@@ -1345,6 +1345,12 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "atStart": "Start",
+    "atEnd": "End",
+    "withShot": "Shot",
+    "withOver": "Over",
+    "withColour": "Colour",
+    "withEmpty": "Nothing",
     "horizontal": "Horizontal",
     "vertical": "Vertical",
     "volume": "Volume",
@@ -1947,6 +1953,12 @@
     "viewHint": "The studio: you direct the film in words, Tramme stages it, builds it and reviews it. The atelier: the layers, the timeline and the inspector, for the detail. The same project either way."
   },
   "timeline": {
+    "entranceTransition": "Entrance transition…",
+    "exitTransition": "Exit transition…",
+    "loneHint": "Alone, over the layer under it or from nothing",
+    "defaultTransitionItem": "The default: {name}",
+    "entranceBand": "Entrance: {name} · {seconds} s",
+    "exitBand": "Exit: {name} · {seconds} s",
     "shortFiles": "The files lack {missing} s of frames for it",
     "shortenTransition": "Shorten it to what fits",
     "shortenTo": "{seconds} s",

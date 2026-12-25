@@ -1345,6 +1345,12 @@
     "noProjectNamed": "Rien qui s'appelle « {query} »."
   },
   "inspector": {
+    "atStart": "Début",
+    "atEnd": "Fin",
+    "withShot": "Plan",
+    "withOver": "Dessus",
+    "withColour": "Couleur",
+    "withEmpty": "Rien",
     "horizontal": "Horizontal",
     "vertical": "Vertical",
     "volume": "Volume",
@@ -1947,6 +1953,12 @@
     "viewHint": "Le studio : vous dirigez le film avec des mots, Tramme le met en scène, le fabrique et le revoit. L'atelier : les calques, la timeline et l'inspecteur, pour le détail. Le même projet dans les deux cas."
   },
   "timeline": {
+    "entranceTransition": "Transition d’entrée…",
+    "exitTransition": "Transition de sortie…",
+    "loneHint": "Seule, sur le calque du dessous ou depuis le vide",
+    "defaultTransitionItem": "Celle par défaut : {name}",
+    "entranceBand": "Entrée : {name} · {seconds} s",
+    "exitBand": "Sortie : {name} · {seconds} s",
     "shortFiles": "Il manque {missing} s d’images aux fichiers pour elle",
     "shortenTransition": "La raccourcir à ce qui tient",
     "shortenTo": "{seconds} s",
@@ -2664,6 +2676,11 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "At": "À",
+    "With": "Avec",
+    "start: from the layer's in point (a cut, or its entrance); end: up to its out point (its exit)": "début : depuis le point d'entrée du calque (une coupe, ou son entrée) ; fin : jusqu'à son point de sortie (sa sortie)",
+    "shot: the outgoing shot (from), at a cut; over: the layer chosen as from, this one laid over it; colour: a plain colour; empty: nothing": "plan : le plan sortant (depuis), à une coupe ; dessus : le calque choisi comme source, celui-ci posé dessus ; couleur : une couleur unie ; vide : rien",
+    "the colour it comes from or goes to (with: colour)": "la couleur d'où elle vient ou vers laquelle elle va (avec : couleur)",
     "Cut at": "Coupe à",
     "Reversed": "À rebours",
     "how the transition runs: evenly, slow at its start, at its end, at both": "comment la transition avance : régulièrement, lente au début, à la fin, aux deux",

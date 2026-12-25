@@ -20,7 +20,7 @@ import { INTRO_NAMES, INTROS } from './intros.ts';
 import { END_SCREEN_NAMES, END_SCREENS } from './end-screens.ts';
 import { SHOW_NAMES, SHOW_PACKAGES } from './show-packages.ts';
 import { CAMERA_MOVE_NAMES, CAMERA_MOVES } from './camera-moves.ts';
-import { TRANSITION_KINDS, TRANSITION_NAMES, transitionChoices, transitionPlan, type TransitionChoice } from './transitions.ts';
+import { lonePlan, TRANSITION_KINDS, TRANSITION_NAMES, transitionChoices, transitionPlan, type TransitionChoice } from './transitions.ts';
 import { motionSoundTimes, TRANSITION_SOUNDS } from './sound-pairs.ts';
 import { KIT_WITH_TOKENS, stringToken } from './recipes.ts';
 import type { SoundEntry } from '@tramme/core';
@@ -275,8 +275,9 @@ export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<s
     const id = selection[0];
     if (!id) return { needs: 'selection' };
     const plan = transitionPlan(doc, compId, id, a.transition, 0.5, undefined, reg);
-    // the files short of frames for it: what to do is asked (plan G5.3)
-    return 'error' in plan ? (plan.error === 'no-handle' ? { needs: 'handles', missing: plan.missing } : { needs: 'cut' }) : { label: tr(e.title), ops: plan.ops };
+    // the files short of frames for it: what to do is asked (plan G5.3); a layer with no shot before it comes in by it alone (plan G6)
+    if ('error' in plan && plan.error === 'no-cut') { const ops = lonePlan(doc, compId, id, a.transition, 'in', 0.5, reg); return ops.length ? { label: tr(e.title), ops } : { needs: 'cut' }; }
+    return 'error' in plan ? { needs: 'handles', missing: plan.missing } : { label: tr(e.title), ops: plan.ops };
   }
   const full = { ...a.input, ...input };
   if (a.required.some((k) => full[k] === undefined || full[k] === '')) return { needs: 'input', tool: a.tool };

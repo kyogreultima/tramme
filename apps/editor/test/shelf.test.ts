@@ -104,3 +104,11 @@ describe('the library\'s catalogue', () => {
     expect(bad).toEqual([]);
   }, 120_000);
 });
+
+it('a transition taken for a layer with no cut is its entrance alone (plan G6)', async () => {
+  const { doc } = film(), e = shelfEntries(reg).find((x) => x.id === 'transition:push')!;
+  const r = await shelfOps(e, { doc, compId: doc.root, selection: ['words'], time: 1, reg });
+  if ('needs' in r) throw new Error(r.needs);
+  const fx = applyOps(doc, r.ops).doc.compositions[doc.root].layers.words.effects![0];
+  expect(fx.props).toMatchObject({ kind: 'push', edge: 'start' });
+});

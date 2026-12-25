@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { sequenceCheck } from '../src/montage-checks.ts';
-import { applyOps, audioClips, gainAt, isTransition, isTransitionType, Registry, rippleDeleteOps, TRANSITION_SETTINGS, transitionEffectOf, transitionProgress, transitionTypeProblem, type Composition, type EffectType, type TrammeDoc } from '../src/index.ts';
+import { applyOps, audioClips, gainAt, isTransition, isTransitionType, Registry, rippleDeleteOps, splitLayerOps, isCutTransition, loneTransitionsOf, transitionEdge, transitionOther, TRANSITION_SETTINGS, transitionEffectOf, transitionProgress, transitionTypeProblem, type Composition, type EffectType, type TrammeDoc } from '../src/index.ts';
 
 const iris: EffectType = {
   type: 'demo.iris', title: 'Iris', category: 'Transitions', stage: 'layer', transition: true,
@@ -81,5 +81,32 @@ describe('the settings every transition has (plan G5.1)', () => {
     expect(transitionProgress(0.5, 2, { curve: 'easeOut' })).toBeCloseTo(1 - 27 / 64, 9);
     expect(transitionProgress(-1, 2, {})).toBe(0);
     expect(transitionProgress(9, 2, {})).toBe(1);
+  });
+});
+
+describe('a layer\'s entrance and exit alone (plan G6)', () => {
+  it('are not cut transitions: no overlap allowed for them, no sound crossed', () => {
+    const at = (props: Record<string, unknown>) => ({ id: 't', type: 'fx.transition', props: { from: null, duration: 0.5, ...props } });
+    expect(isCutTransition(at({ from: 'a' }))).toBe(true);
+    expect(isCutTransition(at({ edge: 'end', other: 'empty' }))).toBe(false);
+    expect(isCutTransition(at({ other: 'over', from: 'a' }))).toBe(false);
+    expect(transitionEdge(at({ edge: 'end' }))).toBe('out');
+    expect(transitionOther(at({ other: 'colour' }))).toBe('colour');
+    const l = { effects: [at({ edge: 'end', other: 'empty' }), at({ from: 'a' })] };
+    expect(transitionEffectOf(l)?.props?.from).toBe('a');
+    expect(loneTransitionsOf(l)).toHaveLength(1);
+  });
+
+  it('an exit goes with the second part of a split, the cut transition with the first', () => {
+    const doc = {
+      schema: 'tramme/1', meta: { title: 'split' }, tokens: {}, root: 'main', assets: {},
+      compositions: { main: { name: 'Main', width: 64, height: 36, fps: 25, duration: 4, background: null, order: ['a'], layers: {
+        a: { type: 'shape.rect', in: 0, out: 4, props: {}, effects: [{ id: 'exit', type: 'fx.transition', props: { from: null, duration: 0.5, edge: 'end', other: 'empty' } }, { id: 'tint', type: 'fx.tint', props: {} }] },
+      } } },
+    } as unknown as TrammeDoc;
+    const r = splitLayerOps(doc, 'main', 'a', 2)!;
+    const l = applyOps(doc, r.ops).doc.compositions.main.layers;
+    expect(l.a.effects!.map((e) => e.id)).toEqual(['tint']);
+    expect(l[r.id].effects!.map((e) => e.id)).toEqual(['exit', 'tint']);
   });
 });

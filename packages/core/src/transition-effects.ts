@@ -7,6 +7,7 @@
 
 import type { EffectType, PropSchema } from './registry.ts';
 import type { Effect, Layer } from './types.ts';
+import { staticValue } from './props.ts';
 
 const TYPES = new Set<string>(['fx.transition']);
 
@@ -22,7 +23,23 @@ export const TRANSITION_SETTINGS: PropSchema = {
   cutAt: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.05, label: 'Cut at', animatable: false, group: 'Timing', description: 'where the cut falls in the transition: 0 at its start, 0.5 in its middle, 1 at its end' },
   mirror: { type: 'enum', default: 'none', options: ['none', 'horizontal', 'vertical'], label: 'Mirror', animatable: false, group: 'Timing', description: 'its pattern mirrored, the shots kept the right way round' },
   reversed: { type: 'bool', default: false, label: 'Reversed', animatable: false, group: 'Timing', description: 'played backwards, each shot keeping its place' },
+  // a layer alone (plan G6): its entrance or its exit by the same transitions, with nothing, a colour or the layer under it
+  edge: { type: 'enum', default: 'start', options: ['start', 'end'], label: 'At', animatable: false, group: 'With', description: "start: from the layer's in point (a cut, or its entrance); end: up to its out point (its exit)" },
+  other: { type: 'enum', default: 'shot', options: ['shot', 'over', 'colour', 'empty'], label: 'With', animatable: false, group: 'With', description: 'shot: the outgoing shot (from), at a cut; over: the layer chosen as from, this one laid over it; colour: a plain colour; empty: nothing' },
+  colour: { type: 'color', default: '#000000', label: 'Colour', animatable: false, group: 'With', description: 'the colour it comes from or goes to (with: colour)' },
 };
+
+/** where a transition runs on its layer: from its in point, or up to its out point (an exit, plan G6) */
+export const transitionEdge = (e: Pick<Effect, 'props'>): 'in' | 'out' => (staticValue(e.props?.edge) === 'end' ? 'out' : 'in');
+
+/** what a transition runs with: the outgoing shot at a cut, the layer under it, a colour or nothing (plan G6) */
+export function transitionOther(e: Pick<Effect, 'props'>): 'shot' | 'over' | 'colour' | 'empty' {
+  const o = staticValue(e.props?.other);
+  return o === 'over' || o === 'colour' || o === 'empty' ? o : 'shot';
+}
+
+/** a transition at a cut: from the shot before, at the layer's in point (an entrance or an exit alone is not one) */
+export const isCutTransition = (e: Pick<Effect, 'type' | 'props'>) => TYPES.has(e.type) && transitionEdge(e) === 'in' && transitionOther(e) === 'shot';
 
 /** how far a transition has run at `lt` seconds from its start (0 to 1), its curve applied; reversed: from 1 back to 0 */
 export function transitionProgress(lt: number, duration: number, props: { curve?: unknown; reversed?: unknown }): number {
@@ -50,5 +67,8 @@ export const isTransitionType = (type: string) => TYPES.has(type);
 /** whether this effect is a transition */
 export const isTransition = (e: Pick<Effect, 'type'>) => TYPES.has(e.type);
 
-/** the transition a layer comes in by, if any */
-export const transitionEffectOf = (l: Pick<Layer, 'effects'>) => (l.effects ?? []).find(isTransition);
+/** the transition a layer comes in by at a cut, if any */
+export const transitionEffectOf = (l: Pick<Layer, 'effects'>) => (l.effects ?? []).find(isCutTransition);
+
+/** the transitions a layer comes in or goes out by alone: from or to nothing, a colour, the layer under it (plan G6) */
+export const loneTransitionsOf = (l: Pick<Layer, 'effects'>) => (l.effects ?? []).filter((e) => isTransition(e) && !isCutTransition(e));

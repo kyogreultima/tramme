@@ -26,7 +26,7 @@ import { GraphEditor } from './GraphEditor.tsx';
 import { addLayerMenu, FoldButtons, openLayerMenu } from './LeftPanel.tsx';
 import { peaksOf, wavePath, wavesReady } from '../waveforms.ts';
 import { m, t, tr } from '../i18n/index.ts';
-import { choiceName, choiceOf, cutFraction, cutNear, outgoingOf, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
+import { choiceName, choiceOf, choiceOfWord, cutFraction, cutNear, loneTransitionOf, lonePlan, outgoingOf, withoutLoneOps, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
 import { laneHeight, TrackHeader } from './timeline/Tracks.tsx';
 import { VolumeBlocks } from './timeline/VolumeBlocks.tsx';
 import { addTrackOps, clipsOn, laneOrder } from './timeline/tracks.ts';
@@ -36,7 +36,8 @@ import { placeAsset, placeComp } from './timeline/place.ts';
 import { carriesFiles, draggedCount, dropHint, dropOnTrack, takeDrag } from './file-drop.tsx';
 import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged, takeAtMoment } from './shelf-take.ts';
 import { showLibrary } from './LeftPanel.tsx';
-import { everyCutItems, makeDefault, removeTransitions, shortFilesChoice } from './timeline/transition-actions.ts';
+import { prefs } from '../settings.ts';
+import { defaultTransition, everyCutItems, makeDefault, removeTransitions, shortFilesChoice } from './timeline/transition-actions.ts';
 
 export const pps = signal(0);              // pixels per second (0: fit)
 const expanded = signal<Set<string>>(new Set());
@@ -398,6 +399,25 @@ export function Timeline() {
             ]);
           },
         },
+        // the same transitions as the clip's entrance or exit, alone (plan G6)
+        ...(['in', 'out'] as const).map((edge) => {
+          const had = loneTransitionOf(l, edge), reg = S.registry.peek();
+          return {
+            label: edge === 'in' ? t('timeline.entranceTransition') : t('timeline.exitTransition'), icon: edge === 'in' ? 'cutHead' as const : 'cutTail' as const,
+            detail: had ? choiceName(choiceOf(had), reg) : t('timeline.loneHint'),
+            onClick: () => {
+              const lazy = (choice: TransitionChoice) => typeof choice !== 'string' && choice.effect.startsWith('glt.');
+              const d = Number(staticValue(had?.props?.duration)) || prefs.peek().defaultTransitionSeconds;
+              const put = (choice: TransitionChoice) => commit(edge === 'in' ? t('timeline.entranceTransition') : t('timeline.exitTransition'), lonePlan(S.doc.peek(), compId, id, choice, edge, d, reg));
+              openMenu(e, [
+                ...transitionChoices(reg).filter((choice) => !lazy(choice) || (had && sameChoice(choiceOf(had), choice))).map((choice) => ({ label: choiceName(choice, reg), icon: had && sameChoice(choiceOf(had), choice) ? 'check' as const : undefined, onClick: () => put(choice) })),
+                'sep' as const,
+                { label: t('timeline.defaultTransitionItem', { name: choiceName(choiceOfWord(prefs.peek().defaultTransition), reg) }), icon: 'star' as const, onClick: () => { void defaultTransition().then((x) => put(x.choice)); } },
+                ...(had ? [{ label: t('timeline.removeTransition'), icon: 'x' as const, onClick: () => commit(t('timeline.removeTransition'), withoutLoneOps(S.doc.peek(), compId, id, edge)) }] : []),
+              ]);
+            },
+          };
+        }),
         // every cut between the chosen clips at once (plan G4)
         ...(S.selection.peek().length > 1 && S.selection.peek().includes(id) ? everyCutItems(S.selection.peek(), e) : []),
         ...(media && start0 !== null ? [{
@@ -487,6 +507,8 @@ export function Timeline() {
       {l.type === 'webscene' && !S.playing.value && <SceneFilm layer={l} from={a} seconds={b - a} width={(b - a) * k} />}
       {(l.type === 'audio' || l.type === 'video') && (b - a) * k > 60 && <ClipFades compId={compId} id={id} layer={l} seconds={b - a} k={k} />}
       <TransitionBand compId={compId} id={id} layer={l} k={k} />
+      <LoneBand compId={compId} id={id} layer={l} k={k} edge="in" />
+      <LoneBand compId={compId} id={id} layer={l} k={k} edge="out" />
       {(b - a) * k > 60 && <span class="label">{layerName(id, l)}</span>}
       <span class="edge l" onPointerDown={(e) => dragClip(e, id, 'in')} />
       <span class="edge r" onPointerDown={(e) => dragClip(e, id, 'out')} />
@@ -784,6 +806,48 @@ function TransitionBand({ compId, id, layer, k }: { compId: string; id: string; 
       <span class="tr-edge left" onPointerDown={drag('left')} />
       {f0 > 0.02 && f0 < 0.98 && <span class="tr-cut" style={{ left: d0 * f0 * k }} aria-hidden="true" />}
       <span class="tr-edge" onPointerDown={drag('right')} />
+    </span>
+  );
+}
+
+/** a clip's entrance or exit alone as a band over its start or its end (plan G6): its inner edge changes its length */
+function LoneBand({ compId, id, layer, k, edge }: { compId: string; id: string; layer: Layer; k: number; edge: 'in' | 'out' }) {
+  const tr0 = loneTransitionOf(layer, edge);
+  if (!tr0) return null;
+  const choice = choiceOf(tr0), name = choiceName(choice, S.registry.peek()), d0 = Number(staticValue(tr0.props?.duration)) || 0.5;
+  const span = (layer.out ?? comp.peek().duration) - (layer.in ?? 0);
+  const drag = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const fps = comp.peek().fps, x0 = e.clientX;
+    let ops: Op[] | null = null;
+    const move = (ev: PointerEvent) => {
+      const d = Math.min(span, Math.max(1 / fps, snap(d0 + ((edge === 'in' ? 1 : -1) * (ev.clientX - x0)) / k, fps)));
+      ops = Math.abs(d - d0) < 1e-6 ? null : lonePlan(S.doc.peek(), compId, id, choice, edge, d, S.registry.peek());
+      if (ops) draft(ops); else cancelDraft();
+    };
+    const up = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      if (ops) commit(t('timeline.transitionName', { name }), ops); else cancelDraft();
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+  };
+  const settings = () => { select([id]); S.focusProp.value = `${id}.effects.${tr0.id}.duration`; };
+  const menu = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openMenu(e, [
+      { label: t('timeline.transitionSettings'), icon: 'sliders', onClick: settings },
+      { label: t('timeline.removeTransition'), icon: 'x', onClick: () => commit(t('timeline.removeTransition'), withoutLoneOps(S.doc.peek(), compId, id, edge)) },
+    ]);
+  };
+  return (
+    <span class={`tr-band lone ${edge}`} style={{ width: d0 * k }} role="button" tabIndex={-1} title={t(edge === 'in' ? 'timeline.entranceBand' : 'timeline.exitBand', { name, seconds: d0.toFixed(2) })}
+      onPointerDown={(e) => { if (e.button === 0) e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); settings(); }} onContextMenu={menu}>
+      <span class={`tr-edge${edge === 'out' ? ' left' : ''}`} onPointerDown={drag} />
     </span>
   );
 }

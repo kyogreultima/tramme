@@ -92,6 +92,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Every transition can run slow at its start or end, be mirrored or played backwards, its first and last frames still exactly the two shots.
 - A transition's band stretches by either edge around the cut, and its right-click menu places it centred on the cut, before it or after it.
 - When the files lack frames for a transition, you can shorten it, hold the first and last frames, or lay it anyway, instead of a refusal.
+- Any transition can be a clip's, a title's or a group's entrance or exit alone, from nothing, a colour or the layer under it.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

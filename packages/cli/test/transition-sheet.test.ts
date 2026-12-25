@@ -94,4 +94,33 @@ describe.skipIf(!CHROME)('the transitions, drawn', () => {
       }
     }
   }, 300_000);
+
+  it('comes in and goes out alone, from nothing, a colour or over the layer under it, exact at both ends (plan G6)', async () => {
+    /** a dark layer under all the film, and a see-through blue one from 1 s to 2.5 s that comes in or goes out alone */
+    const lone = (fx: Record<string, unknown> | null, keep: 'both' | 'under' = 'both') => {
+      const layers: Record<string, unknown> = {
+        u: { type: 'shape.rect', transform: { position: [120, 75] }, props: { size: [200, 120], fill: '#E0302099' } },
+        b: { type: 'shape.rect', in: 1, out: 2.5, transform: { position: [215, 100] }, props: { size: [140, 150], fill: '#2050E0B0' }, effects: fx ? [{ id: 't', type: 'glt.DirectionalWipe', props: { duration: D, ...fx } }] : [] },
+      };
+      const order = keep === 'both' ? ['u', 'b'] : ['u'];
+      return { ...film(null), compositions: { main: { ...film(null).compositions.main, order, layers: Object.fromEntries(order.map((k) => [k, layers[k]])) } } };
+    };
+    await page.call('open', lone(null, 'under'), { raster: 'gpu' });
+    const under = await still(1);
+    await page.call('open', lone(null), { raster: 'gpu' });
+    const whole = await still(1 + D), wholeLate = await still(2.5 - D);
+    for (const fx of [{ other: 'empty' }, { other: 'over', from: 'u' }]) {
+      await page.call('open', lone({ edge: 'start', ...fx }), { raster: 'gpu' });
+      expect([JSON.stringify(fx), gap(await still(1), under), gap(await still(1 + D), whole)]).toEqual([JSON.stringify(fx), 0, 0]);
+      expect(gap(await still(1 + D / 2), whole)).toBeGreaterThan(24);
+      await page.call('open', lone({ edge: 'end', ...fx }), { raster: 'gpu' });
+      expect([JSON.stringify(fx), gap(await still(2.5 - D), wholeLate)]).toEqual([JSON.stringify(fx), 0]);
+      expect(gap(await still(2.5 - D / 2), wholeLate)).toBeGreaterThan(24);
+    }
+    // from a colour: the frame that colour at the start, the layer as it is at the end
+    await page.call('open', lone({ edge: 'start', other: 'colour', colour: '#00FF00' }), { raster: 'gpu' });
+    const first = await still(1);
+    expect([first[0], first[1], first[2]]).toEqual([0, 255, 0]);
+    expect(gap(await still(1 + D), whole)).toBe(0);
+  }, 120_000);
 });
