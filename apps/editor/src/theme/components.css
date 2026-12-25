@@ -301,3 +301,10 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 
 /* a heavy effect's mark (plan H16) */
 .fx-heavy { font-size: var(--fs-xs); padding: 0 6px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); white-space: nowrap; }
+
+/* the text layer's text in several styles (plan I3) */
+.rich-text { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.rich-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.rich-color { position: relative; overflow: hidden; }
+.rich-color input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.rich-preview { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

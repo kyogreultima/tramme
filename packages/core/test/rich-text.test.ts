@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRuns, plainText, quickStyle, runsIssue, simplifyRuns, textRuns, validate } from '../src/index.ts';
+import { editRuns, isRuns, plainText, quickStyle, runsIssue, simplifyRuns, styleOf, styleRuns, textRuns, validate } from '../src/index.ts';
 import { builtinRegistry } from '@tramme/nodes';
 import { Evaluator, runChecks, sampleAt } from '../src/index.ts';
 
@@ -49,5 +49,23 @@ describe('a text in several styles (plan I3)', () => {
     expect(quickStyle('no marks here')).toBe('no marks here');
     expect(quickStyle('**open only')).toBe('**open only');
     expect(simplifyRuns([{ text: 'a' }, { text: 'b' }])).toBe('ab');
+  });
+});
+
+describe('editing runs (plan I3)', () => {
+  const runs = [{ text: 'Big ' }, { text: 'news', style: { weight: 800 } }, { text: ' today' }];
+  it('keeps the runs when words are typed, the typed ones in the style before them', () => {
+    expect(editRuns(runs, 8, 8, '!')).toEqual([{ text: 'Big ' }, { text: 'news!', style: { weight: 800 } }, { text: ' today' }]);
+    expect(editRuns(runs, 0, 3, 'Good')).toEqual([{ text: 'Good ' }, { text: 'news', style: { weight: 800 } }, { text: ' today' }]);
+    expect(editRuns(runs, 4, 8, '')).toBe('Big  today');
+    expect(editRuns('plain', 0, 0, 'A ')).toBe('A plain');
+  });
+  it('lays a style on a passage, takes it off, and reads what a passage shares', () => {
+    const bold = styleRuns('make this bold', 5, 9, { weight: 700 });
+    expect(bold).toEqual([{ text: 'make ' }, { text: 'this', style: { weight: 700 } }, { text: ' bold' }]);
+    expect(styleRuns(bold, 5, 9, { weight: undefined })).toBe('make this bold');
+    expect(styleRuns(bold, 0, 14, null)).toBe('make this bold');
+    expect(styleOf(bold, 5, 9)).toEqual({ weight: 700 });
+    expect(styleOf(bold, 3, 9)).toEqual({});
   });
 });

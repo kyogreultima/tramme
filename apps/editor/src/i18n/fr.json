@@ -1362,6 +1362,19 @@
     "exampleRings": "Anneaux",
     "exampleGrid": "Grille lumineuse"
   },
+  "richText": {
+    "tools": "Styles du texte",
+    "bold": "Gras",
+    "boldHint": "Mettre les mots choisis en gras, ou les remettre",
+    "italic": "Italique",
+    "italicHint": "Mettre les mots choisis en italique, ou les remettre",
+    "highlight": "Surligner",
+    "highlightHint": "Surligner les mots choisis, ou enlever le surligné",
+    "color": "Couleur",
+    "colorHint": "Donner une couleur à part aux mots choisis",
+    "clear": "Sans style",
+    "clearHint": "Retirer tous les styles des mots choisis"
+  },
   "inspector": {
     "wrapWords": "Mots",
     "wrapLetters": "Lettres",
@@ -1838,6 +1851,8 @@
     "cliDefault": "Son modèle par défaut"
   },
   "settings": {
+    "quickMarks": "Styles tapés avec des marques",
+    "quickMarksHint": "Dans un texte, **gras**, _italique_ et ==surligné== deviennent des styles quand vous quittez le texte",
     "lightEffects": "Effets lourds allégés pendant la lecture",
     "lightEffectsHint": "Pendant la lecture, un calque à effet lourd voit ses effets calculés à demi-taille ; l’image arrêtée et l’export restent toujours complets",
     "watermark": "Filigrane",

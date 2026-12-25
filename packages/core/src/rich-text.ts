@@ -164,3 +164,60 @@ export function runChunks(l: { size: number; column: number | null; lines: { tex
   });
   return out;
 }
+
+/** runs cut so that `at` falls between two of them */
+function cutAt(runs: TextRun[], at: number): TextRun[] {
+  const out: TextRun[] = [];
+  let pos = 0;
+  for (const r of runs) {
+    const end = pos + r.text.length;
+    if (at > pos && at < end) out.push({ ...r, text: r.text.slice(0, at - pos) }, { ...r, text: r.text.slice(at - pos) });
+    else out.push({ ...r });
+    pos = end;
+  }
+  return out;
+}
+
+/**
+ * A text with the words between `from` and `to` (of its plain text) replaced by `insert`: what is typed takes the
+ * style of the letter before it (of the one after at the very start), the rest keeps its runs (plan I3).
+ */
+export function editRuns(v: unknown, from: number, to: number, insert: string): RichText {
+  if (!isRuns(v)) { const s = plainText(v); return s.slice(0, from) + insert + s.slice(to); }
+  const runs = cutAt(cutAt(v, from), to), out: TextRun[] = [];
+  let pos = 0, put = false;
+  const style = (() => { let p = 0; let st: TextRunStyle | undefined = v[0]?.style; for (const r of v) { if (from > p) st = r.style; p += r.text.length; if (p >= from) break; } return st; })();
+  for (const r of runs) {
+    const end = pos + r.text.length;
+    if (!put && pos >= from) { if (insert) out.push(style ? { text: insert, style } : { text: insert }); put = true; }
+    if (end <= from || pos >= to) out.push(r);
+    pos = end;
+  }
+  if (!put && insert) out.push(style ? { text: insert, style } : { text: insert });
+  return simplifyRuns(out);
+}
+
+/** a text with a style laid on the words between `from` and `to` (a key set to undefined taken off), or every style taken off (null) */
+export function styleRuns(v: unknown, from: number, to: number, patch: Partial<Record<keyof TextRunStyle, unknown>> | null): RichText {
+  if (to <= from) return isRuns(v) ? v : plainText(v);
+  const runs = cutAt(cutAt(textRuns(v), from), to);
+  let pos = 0;
+  const out = runs.map((r) => {
+    const a = pos;
+    pos += r.text.length;
+    if (a < from || a >= to) return r;
+    if (patch === null) return { text: r.text };
+    const st: Record<string, unknown> = { ...(r.style ?? {}) };
+    for (const [k, x] of Object.entries(patch)) { if (x === undefined) delete st[k]; else st[k] = x; }
+    return Object.keys(st).length ? { text: r.text, style: st as TextRunStyle } : { text: r.text };
+  });
+  return simplifyRuns(out);
+}
+
+/** the style every letter between `from` and `to` shares (a key all of them have alike) */
+export function styleOf(v: unknown, from: number, to: number): TextRunStyle {
+  const pieces = runsBetween(textRuns(v), from, Math.max(to, from + 1));
+  if (!pieces.length) return {};
+  const first = pieces[0].style as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(first).filter(([k, x]) => pieces.every((p) => JSON.stringify((p.style as Record<string, unknown>)[k]) === JSON.stringify(x)))) as TextRunStyle;
+}

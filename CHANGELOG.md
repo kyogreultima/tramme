@@ -140,6 +140,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The text layer's text can be a list of runs in several styles, read everywhere by its plain words.
 - Runs of a text are measured, broken and drawn each in its own style.
 - SVG exports set each run of a text in a tspan of its own style.
+- The inspector sets a chosen passage of a text in bold, italic, a colour or a highlight, and can turn typed marks into styles.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

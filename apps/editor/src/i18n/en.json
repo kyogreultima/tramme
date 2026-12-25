@@ -1362,6 +1362,19 @@
     "exampleRings": "Rings",
     "exampleGrid": "Glowing grid"
   },
+  "richText": {
+    "tools": "Text styles",
+    "bold": "Bold",
+    "boldHint": "Set the chosen words in bold, or back",
+    "italic": "Italic",
+    "italicHint": "Set the chosen words in italic, or back",
+    "highlight": "Highlight",
+    "highlightHint": "Highlight the chosen words, or take it off",
+    "color": "Colour",
+    "colorHint": "Give the chosen words a colour of their own",
+    "clear": "Plain",
+    "clearHint": "Take every style off the chosen words"
+  },
   "inspector": {
     "wrapWords": "Words",
     "wrapLetters": "Letters",
@@ -1838,6 +1851,8 @@
     "cliDefault": "Its default model"
   },
   "settings": {
+    "quickMarks": "Styles typed with marks",
+    "quickMarksHint": "In a text, **bold**, _italic_ and ==highlight== become styles when you leave the text",
     "lightEffects": "Heavy effects lighter while playing",
     "lightEffectsHint": "While the preview plays, a layer with a heavy effect has its effects worked out at half size; a still picture and the export are always in full",
     "watermark": "Watermark",

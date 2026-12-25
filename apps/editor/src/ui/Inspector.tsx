@@ -22,6 +22,7 @@ import { pickColor } from '../dropper.ts';
 import { SceneCode, sceneFolder } from './SceneCode.tsx';
 import { TimeVolumeView, type VolumeRows } from './TimeVolume.tsx';
 import { CodeEditor } from './CodeEditor.tsx';
+import { RichTextField } from './RichTextField.tsx';
 import { effectAdvice } from '../effect-advice.ts';
 import { GLSL_EXAMPLES } from '../glsl.ts';
 import { distributionVolume, modifierVolume } from '../field-volume.ts';
@@ -535,6 +536,8 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: {
       return def.format === 'code'
         // GLSL: in colour, its compile error at its line, examples for an effect or a shader layer (plan H15.2)
         ? <CodeEditor value={String(value ?? '')} onCommit={onCommit} error={address ? S.layerErrors.value.get(address.split('.')[0]) : null} examples={GLSL_EXAMPLES[address?.includes('.effects.') ? 'effect' : 'shader']} kind={address?.includes('.effects.') ? 'effect' : 'shader'} />
+        // the text layer's text, in several styles (plan I3)
+        : def.rich ? <RichTextField value={value} onCommit={onCommit} />
         : <TextInput area value={String(value ?? '')} onCommit={onCommit} />;
     case 'comp': {
       const opts = Object.entries(ctx.doc.compositions).filter(([id]) => id !== ctx.compId).map(([id, c]) => [id, c.name] as [string, string]);
