@@ -2707,6 +2707,11 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Shot movement": "Mouvement des plans",
+    "Shot zoom": "Zoom des plans",
+    "along the move (push, slide, whip, zoom): 1 is a camera's, the shutter open half of each frame": "le long du mouvement (poussée, glissement, fouet, zoom) : 1 est celui d'une caméra, l'obturateur ouvert la moitié de chaque image",
+    "the shots' own movement at the cut, in pixels a second (the editor measures it): push, slide and whip go its way, push and slide at its speed": "le mouvement propre des plans à la coupe, en pixels par seconde (l'éditeur le mesure) : poussée, glissement et fouet vont dans son sens, poussée et glissement à sa vitesse",
+    "how fast the shots grow at the cut, in times their size a second (the editor measures it): a zoom starts and ends at that pace": "à quelle vitesse les plans grossissent à la coupe, en fois leur taille par seconde (l'éditeur le mesure) : un zoom commence et finit à cette allure",
     "Wipe pattern": "Motif du volet",
     "a grey picture or video of your own, usually hidden: dark opens first (luma)": "une image ou une vidéo grise à vous, souvent masquée : le sombre s'ouvre d'abord (volet luma)",
     "what a luma wipe opens along when it is given no picture": "ce que suit un volet luma pour s'ouvrir quand il n'a pas d'image",
@@ -3100,7 +3105,6 @@
     "Motion blur": "Flou de mouvement",
     "Softness": "Douceur",
     "Wipe picture": "Image du volet",
-    "along the move (push, slide, whip)": "le long du mouvement (poussée, glissé, filé)",
     "from the layer's in point": "depuis le point d'entrée du calque",
     "from the shot under it (from) to this one, over the overlap: crossfade, dip, push, slide, zoom, whip pan, luma wipe, glitch": "du plan en dessous (depuis) à celui-ci, sur leur chevauchement : fondu enchaîné, fondu à la couleur, poussée, glissé, zoom, panoramique filé, volet luma, glitch",
     "the colour dipped to (dip)": "la couleur du fondu (fondu à la couleur)",

@@ -149,6 +149,28 @@ describe.skipIf(!CHROME)('the transitions, drawn', () => {
     expect(gap(mid, second)).toBeGreaterThan(24);
   }, 120_000);
 
+  it('follows the shots\' own movement: its way, its pace at the ends, still exact at both ends (plan G11)', async () => {
+    await page.call('open', film(null, 'a'), { raster: 'gpu' });
+    const outgoing = await still(IN);
+    await page.call('open', film(null, 'b'), { raster: 'gpu' });
+    const incoming = await still(IN + D);
+    // where the red shot's left edge is on its middle row
+    const edge = (px: Buffer) => { for (let x = 0; x < W; x++) { const i = (75 * W + x) * 3; if (px[i] > 120 && px[i] > px[i + 2] + 40) return x; } return -1; };
+    const off: string[] = [];
+    for (const [kind, motion] of [['push', [400, 0]], ['push', [-400, 0]], ['slide', [0, 300]], ['whip', [300, -300]], ['zoom', [0, 0]]] as const) {
+      await page.call('open', film('fx.transition', 'both', { kind, motion, motionZoom: kind === 'zoom' ? 1.5 : 0 }), { raster: 'gpu' });
+      const ends = [gap(await still(IN), outgoing), gap(await still(IN + D), incoming)];
+      if (ends[0] || ends[1]) off.push(`${kind} ${motion}: ends ${ends}`);
+    }
+    // a push one frame in: the outgoing shot has already gone about as far as the shots move in a frame, their way
+    const first = async (motion: [number, number]) => { await page.call('open', film('fx.transition', 'both', { kind: 'push', motion }), { raster: 'gpu' }); return edge(await still(IN + 1 / 40)) - edge(outgoing); };
+    const right = await first([400, 0]), left = await first([-400, 0]), held = await first([0, 0]);
+    expect(off).toEqual([]);
+    expect(right).toBeGreaterThanOrEqual(8);
+    expect(left).toBeLessThanOrEqual(-8);
+    expect(Math.abs(held)).toBeLessThanOrEqual(1);
+  }, 120_000);
+
   it('opens along each of the 24 wipe patterns, exact at both ends, the dark first (plan G10)', async () => {
     const full = (keep: 'both' | 'a' | 'b', pattern?: string) => {
       const f = film(pattern ? 'fx.transition' : null, keep, { kind: 'luma', pattern, softness: 0.05 }), L = f.compositions.main.layers as Record<string, any>;

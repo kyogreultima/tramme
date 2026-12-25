@@ -116,6 +116,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Colour look thumbnails in the Library show the look on your own picture: the chosen video or image layer at the playhead.
 - Applying another style kit re-dresses the film: its colours, its font in place of the old one, and its backdrop, previewed before you apply it.
 - Credits now list the icons and emoji placed in a film, beside the photos, clips and models.
+- Push, slide, whip and zoom transitions are blurred as a camera would blur them, and follow the shots' own movement when it is known.
 
 ### Fixed
 

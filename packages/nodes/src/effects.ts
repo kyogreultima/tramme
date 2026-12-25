@@ -613,7 +613,7 @@ export const grade: EffectType<{ lift: number; gain: number; saturation: number;
 /** the wipe patterns a luma wipe draws itself when it is given no picture (plan G10), in the order of the shader's */
 export const WIPE_PATTERNS = ['ink', 'pour', 'smoke', 'brush', 'tear', 'fabric', 'shards', 'iris', 'clock', 'diamond', 'blinds', 'checker', 'dissolve', 'clouds', 'ripples', 'spiral', 'dots', 'diagonal', 'doors', 'cross', 'waves', 'honeycomb', 'cracks', 'bubbles'] as const;
 
-export const transition: EffectType<{ from: string | null; kind: string; duration: number; direction: string; color: string; map: string | null; pattern: string; softness: number; blur: number; sound: boolean }> = {
+export const transition: EffectType<{ from: string | null; kind: string; duration: number; direction: string; color: string; map: string | null; pattern: string; softness: number; blur: number; motion: [number, number]; motionZoom: number; sound: boolean }> = {
   type: 'fx.transition', title: 'Transition', category: 'Effects', stage: 'layer', transition: true,
   description: 'from the shot under it (from) to this one, over the overlap: crossfade, dip, push, slide, zoom, whip pan, luma wipe, glitch',
   props: {
@@ -625,7 +625,9 @@ export const transition: EffectType<{ from: string | null; kind: string; duratio
     map: { type: 'layer', default: null, nullable: true, label: 'Wipe picture', animatable: false, format: 'picture', description: 'a grey picture or video of your own, usually hidden: dark opens first (luma)' },
     pattern: { type: 'enum', default: 'ink', options: [...WIPE_PATTERNS], label: 'Wipe pattern', animatable: false, description: 'what a luma wipe opens along when it is given no picture' },
     softness: { type: 'number', default: 0.1, min: 0, max: 1, step: 0.01, label: 'Softness', description: 'the edge of a luma wipe' },
-    blur: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: 'Motion blur', description: 'along the move (push, slide, whip)' },
+    blur: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: 'Motion blur', description: 'along the move (push, slide, whip, zoom): 1 is a camera\'s, the shutter open half of each frame' },
+    motion: { type: 'vec2', default: [0, 0], label: 'Shot movement', animatable: false, description: 'the shots\' own movement at the cut, in pixels a second (the editor measures it): push, slide and whip go its way, push and slide at its speed' },
+    motionZoom: { type: 'number', default: 0, step: 0.01, label: 'Shot zoom', animatable: false, description: 'how fast the shots grow at the cut, in times their size a second (the editor measures it): a zoom starts and ends at that pace' },
     sound: { type: 'bool', default: true, label: 'Sound crossfade', animatable: false, description: "the two shots' sounds cross with the picture" },
   },
   gl: {
@@ -692,7 +694,20 @@ float pattern(vec2 uv) {
   vec3 c = cells(q * 5.0);
   return clamp(0.5 * clamp(c.x * 1.4, 0.0, 1.0) + 0.5 * c.z, 0.0, 1.0);
 }
-vec2 way() { return u_direction < 0.5 ? vec2(-1.0, 0.0) : u_direction < 1.5 ? vec2(1.0, 0.0) : u_direction < 2.5 ? vec2(0.0, 1.0) : vec2(0.0, -1.0); }
+// where the move goes, in the picture's units: the shots' own movement when it has one (scaled to clear the frame), else the direction
+vec2 way() {
+  vec2 m = vec2(u_motion.x / uRes.x * uScale, -u_motion.y / uRes.y * uScale);
+  if (length(m) > 0.0) return m / max(abs(m.x), abs(m.y));
+  return u_direction < 0.5 ? vec2(-1.0, 0.0) : u_direction < 1.5 ? vec2(1.0, 0.0) : u_direction < 2.5 ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
+}
+// a move from 0 to 1 that starts and ends at slope k (a cubic Hermite): k = 0 eases in and out, k = 1 is even
+float paced(float p, float k) { float p2 = p * p, p3 = p2 * p; return (p3 - 2.0 * p2 + p) * k + (-2.0 * p3 + 3.0 * p2) + (p3 - p2) * k; }
+float pacedSlope(float p, float k) { return (3.0 * p * p - 4.0 * p + 1.0) * k + (-6.0 * p * p + 6.0 * p) + (3.0 * p * p - 2.0 * p) * k; }
+// the slope at the ends that keeps the shots' own pace: their speed over the window, in frames crossed
+float pace(float perSecond) { return clamp(perSecond * u_duration, 0.0, 2.5); }
+// frames per second (frame over time), and the span the shutter stays open for: half a frame, times the blur setting
+// (none in the first and last few hundredths of the window, so its two ends stay the two shots exactly)
+float shutter(float p) { float fps = uTime > 0.0 ? clamp(uFrame / uTime, 12.0, 120.0) : 30.0; return 0.5 * u_blur / fps * clamp(16.0 * min(p, 1.0 - p), 0.0, 1.0); }
 // the two shots at a step e of a move along d (push: both move; slide: the new one over the old)
 vec4 moved(vec2 uv, float e, vec2 d, bool both) {
   vec4 b = pic(uImage, uv - d * (e - 1.0));
@@ -708,20 +723,33 @@ vec4 effect(vec2 uv) {
   if (k == 0) return mix(a, b, p);
   if (k == 1) { vec4 c = vec4(u_color.rgb * u_color.a, u_color.a); return p < 0.5 ? mix(a, c, p * 2.0) : mix(c, b, p * 2.0 - 1.0); }
   if (k == 2 || k == 3 || k == 5) {
-    // the move eased (a whip: harder), blurred along itself by its speed
-    float sharp = k == 5 ? 3.0 : 1.0;
-    float e = k == 5 ? (p < 0.5 ? 0.5 * pow(2.0 * p, sharp) : 1.0 - 0.5 * pow(2.0 - 2.0 * p, sharp)) : easeIO(p);
-    float de = (k == 5 ? 0.3 : 0.08) * u_blur * (1.0 - abs(2.0 * p - 1.0));
+    // the move: a whip hard in the middle; a push or a slide at the shots' own pace at its ends (eased when they hold)
+    vec2 d = way();
+    // the shots' speed in frames crossed per second, along the longer side of the move
+    vec2 m = vec2(u_motion.x / uRes.x, u_motion.y / uRes.y) * uScale;
+    float kk = pace(max(abs(m.x), abs(m.y)));
+    float h = 2.0 * min(p, 1.0 - p);
+    float e = k == 5 ? (p < 0.5 ? 0.5 * pow(h, 5.0) : 1.0 - 0.5 * pow(h, 5.0)) : kk > 0.0 ? paced(p, kk) : easeIO(p);
+    float slope = k == 5 ? 5.0 * pow(h, 4.0) : kk > 0.0 ? pacedSlope(p, kk) : 3.0 * h * h;
+    // blurred over what it crosses while the shutter is open (plan G11)
+    float de = abs(slope) / max(u_duration, 0.001) * shutter(p);
     vec4 sum = vec4(0.0);
-    for (int i = 0; i < 12; i++) sum += moved(uv, clamp(e + de * (float(i) / 11.0 - 0.5), 0.0, 1.0), way(), k != 3);
-    return sum / 12.0;
+    for (int i = 0; i < 24; i++) sum += moved(uv, clamp(e + de * (float(i) / 23.0 - 0.5), 0.0, 1.0), d, k != 3);
+    return sum / 24.0;
   }
   if (k == 4) {
-    float e = easeIO(p);
+    // at the shots' own pace of growing at its ends (the outgoing one grows by 0.6 over the window), blurred along it
+    float kk = pace(max(u_motionZoom, 0.0) / 0.6), h = 2.0 * min(p, 1.0 - p);
+    float e = kk > 0.0 ? paced(p, kk) : easeIO(p), de = (kk > 0.0 ? abs(pacedSlope(p, kk)) : 3.0 * h * h) / max(u_duration, 0.001) * shutter(p);
     vec2 c = uv - 0.5;
-    vec4 za = texture(u_from, 0.5 + c / (1.0 + 0.6 * e)), zb = pic(uImage, 0.5 + c / (0.7 + 0.3 * e));
-    // the incoming shot grows over the outgoing one: around it, the outgoing one alone (the shot is not drawn under)
-    return mix(za, zb + za * (1.0 - zb.a), e);
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 8; i++) {
+      float f = clamp(e + de * (float(i) / 7.0 - 0.5), 0.0, 1.0);
+      vec4 za = texture(u_from, 0.5 + c / (1.0 + 0.6 * f)), zb = pic(uImage, 0.5 + c / (0.7 + 0.3 * f));
+      // the incoming shot grows over the outgoing one: around it, the outgoing one alone (the shot is not drawn under)
+      sum += mix(za, zb + za * (1.0 - zb.a), f);
+    }
+    return sum / 8.0;
   }
   if (k == 6) {
     // a picture of its own when it has one, else its pattern
