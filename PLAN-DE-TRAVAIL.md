@@ -902,8 +902,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - 12 bandeaux de nom, 10 titres d'ouverture, 8 têtes de chapitre, 6 génériques, 6 citations, 6 cartes de statistique, 6 listes, 4 comparaisons avant/après, 4 tableaux de prix. Tous passent `fitText` (C1), les quatre formats, un nom de 3 et de 40 lettres.
   - **Fait** : 62 cartes dans apps/editor/src/title-cards.ts (12 bandeaux, 10 ouvertures, 8 chapitres, 6 génériques, 6 citations, 6 statistiques, 6 listes, 4 avant/après, 4 prix), outil title-card et entrées « Titres » de la galerie ; chaque texte passe fitText, l'entrée posée en moins d'une demi-seconde. Tests : title-cards.test.ts (nom de 3 et 40 lettres, 4 formats) et les 62 cartes dans one-click.test.ts.
 
-- [ ] **F6 · Fonds animés** `fonction` `lu` `M`
+- [x] **F6 · Fonds animés** `fonction` `lu` `M`
   - En plus des 9 surfaces : dégradé en mailles · aurore · vagues · points en perspective · lignes de niveau · bruit doux · formes géométriques · papier découpé · confettis lents · pluie · neige · bokeh · étoiles · tunnel · grille rétro · fluide · rayures · fumée · lumière de fenêtre. Boucle parfaite sur une durée choisie (E5 vérifie l'image du début et celle de la fin).
+  - **Fait** : 19 fonds animés ajoutés à apps/editor/src/surfaces.ts (dégradé en mailles, aurore, vagues, points en perspective, lignes de niveau, bruit doux, formes, papier découpé, confettis, pluie, neige, bokeh de nuit, étoiles, tunnel, grille rétro, fluide, rayures, fumée, lumière de fenêtre), dans la galerie « Fonds » ; chacun boucle sur la durée du calque ou celle choisie (réglage Boucle). Tests : surfaces.test.ts et packages/cli/test/surface-loops.test.ts (dans Chrome : l'image de fin de boucle est celle du début, celle du milieu diffère).
 
 - [ ] **F7 · Formes et repères animés** `fonction` `idée` `M`
   - Flèches (6 styles, tracées), cercles et soulignés à la main, crochets, cadres de visée, loupe, projecteur, numéros d'étapes, puces, séparateurs, bulles, bannières, badges, étoiles, ruban « nouveau », barre de progression, compte à rebours (5 styles), minuteur, jauge. Dépend de J1 et J3.

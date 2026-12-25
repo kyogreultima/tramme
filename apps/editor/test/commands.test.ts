@@ -34,7 +34,7 @@ describe('the / menu', () => {
 
   it('finds commands by name first, then by title or description', () => {
     expect(matchCommands(list, 'ti').map((c) => c.name)[0]).toBe('title');
-    expect(matchCommands(list, 'stars').map((c) => c.name)).toEqual(['demo.stars']);
+    expect(matchCommands(list, 'stars').map((c) => c.name)).toEqual(['demo.stars', 'surface']); // by name first, then by its description (the surface tool draws stars)
     expect(matchCommands(list, 'night scene').map((c) => c.name)).toEqual(['night']);
     expect(matchCommands(list, '').length).toBe(list.length);
   });

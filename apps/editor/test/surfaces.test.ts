@@ -16,8 +16,10 @@ function project(w = 1080, h = 1920, tokens = true): TrammeDoc {
 const run = (doc: TrammeDoc, input: Record<string, unknown>) => tool.run(input as never, { doc, compId: doc.root, time: 0, selection: [], registry: reg } as unknown as ToolContext) as Promise<ToolOutput>;
 
 describe('the surface presets', () => {
-  it('are nine, each with a shade function and the line of when it fits', () => {
-    expect(kinds).toEqual(['grain', 'paper', 'halftone', 'gradient', 'glow', 'ribbons', 'grid', 'bokeh', 'caustics']);
+  it('are the nine of before and the nineteen animated backgrounds, each with a shade function and the line of when it fits', () => {
+    expect(kinds.slice(0, 9)).toEqual(['grain', 'paper', 'halftone', 'gradient', 'glow', 'ribbons', 'grid', 'bokeh', 'caustics']);
+    expect(kinds.slice(9)).toEqual(['mesh', 'aurora', 'waves', 'dots', 'contours', 'softNoise', 'shapes', 'cutout', 'confetti', 'rain', 'snow', 'bokehNight', 'stars', 'tunnel', 'retro', 'fluid', 'stripes', 'smoke', 'window']);
+    for (const k of kinds.slice(9)) expect(SURFACES[k].loop, k).toBe(true);
     for (const k of kinds) {
       expect(SURFACES[k].code, k).toContain('vec4 shade(vec2 uv)');
       expect(SURFACES[k].line.length, k).toBeGreaterThan(20);
@@ -81,5 +83,33 @@ describe('the surface tool', () => {
       const doc = project();
       expect(validate(applyOps(doc, (await run(doc, { kind: k })).ops!).doc, reg), k).toEqual([]);
     }
+  });
+});
+
+describe('the animated backgrounds (plan F6)', () => {
+  const loops = kinds.filter((k) => SURFACES[k].loop);
+  it('move only by whole turns of their loop: time enters through turns(), never on its own', () => {
+    for (const k of loops) {
+      const body = SURFACES[k].code.split('vec4 shade(vec2 uv)')[1];
+      expect(body, k).not.toMatch(/uTime/);
+      expect(body, k).toMatch(/turns\(\)/);
+    }
+  });
+
+  it('loop over the layer by default, or over the time asked', async () => {
+    const doc = project(1920, 1080);
+    const whole = applyOps(doc, (await run(doc, { kind: 'aurora' })).ops!).doc, c = whole.compositions[whole.root];
+    expect(c.layers[c.order[0]].props).toMatchObject({ p4: 8 });
+    const span = applyOps(doc, (await run(doc, { kind: 'snow', at: 1, duration: 3 })).ops!).doc, s = span.compositions[span.root];
+    expect(s.layers[s.order.at(-1)!].props).toMatchObject({ p4: 3 });
+    const asked = applyOps(doc, (await run(doc, { kind: 'tunnel', loop: 2 })).ops!).doc, a = asked.compositions[asked.root];
+    expect(a.layers[a.order[0]].props).toMatchObject({ p4: 2 });
+    expect(validate(asked, reg)).toEqual([]);
+  });
+
+  it('a texture of before keeps its own fourth setting', async () => {
+    const doc = project();
+    const applied = applyOps(doc, (await run(doc, { kind: 'halftone' })).ops!).doc, c = applied.compositions[applied.root];
+    expect(c.layers[c.order[0]].props).toMatchObject({ p4: 0 });
   });
 });

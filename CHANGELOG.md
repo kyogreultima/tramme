@@ -59,6 +59,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Save as preset now asks for a name, a folder, what to keep (the layer, a group, its effects, its animation, its text style or its colour) and whether it is for every project or this one; My presets in the Library lists them by folder.
 - Preset files: export one of My presets as a .tramme-preset file, import one (only data is accepted, never code), or share it on the marketplace; the pictures and fonts it uses come with it, with their licence.
 - 62 title cards in the Library's Titles: name lower thirds, openings, chapter heads, credits, quotes, stats, lists, before/after and price tables. Each fits its words in any format and enters in one click.
+- 19 animated backgrounds in the Library: mesh gradient, aurora, waves, perspective dots, contour lines, soft noise, shapes, cut paper, slow confetti, rain, snow, night bokeh, stars, tunnel, retro grid, fluid, stripes, smoke and window light. Each loops seamlessly over the layer or over the time you choose.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
