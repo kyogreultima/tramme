@@ -2,7 +2,7 @@
 // (the tracking added after the last glyph is not counted). Weight is a
 // number so variable fonts animate continuously.
 
-import { fitText, type Host, type NodeType, type Paint, type PropSchema, type Vec2, graphemes } from '@tramme/core';
+import { cachedMeasure, fitText, layoutTextBox, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
 import { canvasPaint, roundRect } from './paint.ts';
 
 export const TYPE: PropSchema = {
@@ -92,7 +92,64 @@ export function drawChip(ctx: CanvasRenderingContext2D, c: Chip, x: number, y: n
   }
 }
 
-interface TextProps extends TypeProps { text: string; lineHeight: number; baseline: CanvasTextBaseline; reveal: number }
+interface TextProps extends TypeProps {
+  text: string; lineHeight: number; baseline: CanvasTextBaseline; reveal: number;
+  width: number | null; height: number | null; wrap: 'words' | 'letters' | 'balance' | 'pretty'; verticalAlign: 'top' | 'middle' | 'bottom';
+  justify: boolean; fit: 'none' | 'shrink' | 'grow'; minSize: number; maxLines: number; padding: number;
+  box: Paint | null; boxRadius: number; boxMode: 'block' | 'line' | 'word';
+}
+
+/** the settings of a text set in a column (plan I1): all of them leave a text without a width as it always was */
+export const TEXT_BOX: PropSchema = {
+  width: { type: 'number', default: null, nullable: true, min: 1, unit: 'px', label: 'Width', group: 'Box', description: 'the column the lines break to; empty, a line ends only where a line break is typed' },
+  height: { type: 'number', default: null, nullable: true, min: 1, unit: 'px', label: 'Height', group: 'Box', description: 'the box the lines sit in (with a width); empty, as tall as its lines' },
+  wrap: { type: 'enum', default: 'words', options: ['words', 'letters', 'balance', 'pretty'], label: 'Line breaks', group: 'Box', description: 'between words, between any two letters, in lines about as long as each other, or with no word alone on the last line' },
+  verticalAlign: { type: 'enum', default: 'top', options: ['top', 'middle', 'bottom'], label: 'Vertical alignment', group: 'Box' },
+  justify: { type: 'bool', default: false, label: 'Justify', group: 'Box', description: 'each line but a paragraph\'s last spread to the width' },
+  fit: { type: 'enum', default: 'none', options: ['none', 'shrink', 'grow'], label: 'Fit', group: 'Box', description: 'shrink: smaller, down to the smallest size, until the text fits; grow: as large as fits the box' },
+  minSize: { type: 'number', default: 16, min: 1, unit: 'px', label: 'Smallest size', group: 'Box' },
+  maxLines: { type: 'number', default: 0, min: 0, step: 1, label: 'Most lines', group: 'Box', description: 'past them, the last line ends in an ellipsis; 0, no limit' },
+  padding: { type: 'number', default: 0, min: 0, unit: 'px', label: 'Padding', group: 'Box' },
+  box: { type: 'paint', default: null, nullable: true, label: 'Background', group: 'Box' },
+  boxRadius: { type: 'number', default: 0, min: 0, unit: 'px', label: 'Background radius', group: 'Box' },
+  boxMode: { type: 'enum', default: 'block', options: ['block', 'line', 'word'], label: 'Background shape', group: 'Box', description: 'one box around the text, one per line, or one per word' },
+};
+
+/** a text's lines set as its settings say, measured with the type set on ctx (plan I1) */
+export function textLayout(ctx: CanvasRenderingContext2D, p: TextProps): TextBox {
+  const base = cachedMeasure(`${ctx.font}|${p.tracking}`, (s: string) => runWidth(ctx, s, p));
+  return layoutTextBox(p, (s, size) => base(s) * (size / p.size));
+}
+
+/** the backgrounds behind a text: one box, a box per line or a box per word, the padding around each */
+function drawBoxes(ctx: CanvasRenderingContext2D, p: TextProps, l: TextBox, words: (line: TextBox['lines'][number]) => { x: number; w: number }[]) {
+  const fill = canvasPaint(ctx, p.box!);
+  if (!fill) return;
+  const keep = ctx.fillStyle, pad = Math.max(0, p.padding), r = Math.max(0, p.boxRadius);
+  ctx.fillStyle = fill;
+  if (p.boxMode === 'block') { roundRect(ctx, l.box.x, l.box.y, l.box.w, l.box.h, r); ctx.fill(); } else {
+    for (const line of l.lines) {
+      const y = line.y + l.top - pad, h = l.size + pad * 2;
+      const parts = p.boxMode === 'word' ? words(line) : [{ x: line.x, w: l.column != null && p.justify && !line.end ? l.column : line.width }];
+      for (const b of parts) if (b.w > 0) { roundRect(ctx, b.x - pad, y, b.w + pad * 2, h, r); ctx.fill(); }
+    }
+  }
+  ctx.fillStyle = keep;
+}
+
+/** where each word of a line is drawn: spread to the column when justified */
+function lineWords(ctx: CanvasRenderingContext2D, p: TextProps, l: TextBox, line: TextBox['lines'][number]): { text: string; x: number; w: number }[] {
+  const parts = line.text.split(/(\s+)/u), gaps = parts.filter((x, i) => i % 2 === 1 && x).length;
+  const extra = p.justify && l.column != null && !line.end && gaps > 0 ? (l.column - line.width) / gaps : 0;
+  const out: { text: string; x: number; w: number }[] = [];
+  let prefix = '', gap = 0;
+  parts.forEach((part, i) => {
+    if (i % 2 === 0 && part) out.push({ text: part, x: line.x + (prefix ? ctx.measureText(prefix).width : 0) + extra * gap, w: runWidth(ctx, part, p) });
+    if (i % 2 === 1 && part) gap++;
+    prefix += part;
+  });
+  return out;
+}
 
 export const text: NodeType<TextProps> = {
   type: 'text', title: 'Text', category: 'Text',
@@ -103,30 +160,35 @@ export const text: NodeType<TextProps> = {
     lineHeight: { type: 'number', default: 1.2, label: 'Line height', step: 0.05, unit: 'em', group: 'Typography' },
     baseline: { type: 'enum', default: 'alphabetic', options: ['alphabetic', 'top', 'middle', 'bottom'], label: "Baseline", group: 'Typography' },
     reveal: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: 'Letters shown', group: 'Appearance', description: 'the share of its letters drawn, in reading order, each in its place (a typewriter): 1 shows them all' },
+    ...TEXT_BOX,
   },
   bounds(p, host) {
     const ctx = measureCtx();
     setType(ctx, p, host);
-    const lines = (p.text || ' ').split('\n'), w = Math.max(...lines.map((l) => runWidth(ctx, l, p)));
-    const top = p.baseline === 'top' ? 0 : p.baseline === 'middle' ? -p.size * 0.5 : p.baseline === 'bottom' ? -p.size : -p.size * 0.8;
-    return { x: alignX(p.align, w), y: top, w, h: p.size * (1 + (lines.length - 1) * p.lineHeight) };
+    return textLayout(ctx, { ...p, text: p.text || ' ' }).box;
   },
   render: {
     canvas2d(ctx, p, host) {
       if (!p.text) return;
       setType(ctx, p, host);
+      const l = textLayout(ctx, p);
+      // shrunk or filled: the type set again at the size that fits
+      if (l.size !== p.size) setType(ctx, { ...p, size: l.size }, host);
+      const q = { ...p, size: l.size };
+      if (p.box) drawBoxes(ctx, q, l, (line) => lineWords(ctx, q, l, line));
       ctx.textBaseline = p.baseline;
       ctx.textAlign = 'left';
-      const lines = p.text.split('\n');
-      if (!(p.reveal < 1)) { lines.forEach((line, i) => ctx.fillText(line, alignX(p.align, runWidth(ctx, line, p)), i * p.lineHeight * p.size)); return; }
+      const spread = p.justify && l.column != null;
       // a typewriter: whole letters (as a reader counts them) in reading order, each where the whole line puts it
-      const all = lines.map((line) => graphemes(line)), total = all.reduce((n, g) => n + g.length, 0);
-      let left = Math.floor(Math.max(0, p.reveal) * total + 1e-6);
-      lines.forEach((line, i) => {
+      const all = l.lines.map((line) => graphemes(line.text)), total = all.reduce((n, g) => n + g.length, 0);
+      let left = p.reveal < 1 ? Math.floor(Math.max(0, p.reveal) * total + 1e-6) : Infinity;
+      l.lines.forEach((line, i) => {
         if (left <= 0) return;
-        const shown = all[i].slice(0, left).join('');
+        if (spread && !line.end) {
+          let n = left;
+          for (const w of lineWords(ctx, q, l, line)) { if (n <= 0) break; const g = graphemes(w.text); ctx.fillText(g.slice(0, n).join(''), w.x, line.y); n -= g.length + 1; }
+        } else ctx.fillText(left >= all[i].length ? line.text : all[i].slice(0, left).join(''), line.x, line.y);
         left -= all[i].length;
-        ctx.fillText(shown, alignX(p.align, runWidth(ctx, line, p)), i * p.lineHeight * p.size);
       });
     },
   },

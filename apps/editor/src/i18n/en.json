@@ -1363,6 +1363,15 @@
     "exampleGrid": "Glowing grid"
   },
   "inspector": {
+    "wrapWords": "Words",
+    "wrapLetters": "Letters",
+    "wrapBalance": "Balanced",
+    "wrapPretty": "Pretty",
+    "fitShrink": "Shrink",
+    "fitGrow": "Fill",
+    "boxBlock": "Block",
+    "boxLine": "Line",
+    "boxWord": "Word",
     "heavyEffect": "Heavy",
     "heavyEffectHint": "This effect costs a lot to draw: the preview can draw it lighter while it plays (Settings), the export is always in full",
     "adviceFlat": "A plain colour that fills the frame looks the same blurred: this effect costs for nothing here",

@@ -216,8 +216,8 @@ export function wrapText(text: string, measure: (s: string) => number, o: WrapOp
 export interface BoxFit {
   /** the type size to start from */
   size: number;
-  /** none: that size; shrink: smaller down to `min` until the text fits; fill: the largest size that fits, up to `max` */
-  fit?: 'none' | 'shrink' | 'fill';
+  /** none: that size; shrink: smaller down to `min` until the text fits; grow: the largest size that fits, up to `max` */
+  fit?: 'none' | 'shrink' | 'grow';
   min?: number;
   max?: number;
   /** the box's height (nothing: as tall as the lines) and the line height in em */
@@ -239,10 +239,10 @@ export function wrapToBox(text: string, measureAt: (s: string, size: number) => 
   const fit = o.fit ?? 'none';
   if (fit === 'none') return { ...at(o.size), size: o.size };
   const min = Math.max(1, Math.min(o.min ?? o.size * 0.5, o.size));
-  const max = fit === 'fill' ? Math.max(o.size, o.max ?? (o.height != null ? o.height : o.size * 4)) : o.size;
+  const max = fit === 'grow' ? Math.max(o.size, o.max ?? (o.height != null ? o.height : o.size * 4)) : o.size;
   const top = at(max);
   if (fits(max, top)) return { ...top, size: max };
-  const low = fit === 'fill' ? 1 : min, bottom = at(low);
+  const low = fit === 'grow' ? 1 : min, bottom = at(low);
   if (!fits(low, bottom)) return { ...bottom, size: low };
   let lo = low, hi = max, best = { ...bottom, size: low };
   for (let i = 0; i < 18 && hi - lo > 0.05; i++) {
@@ -266,3 +266,73 @@ export function cachedMeasure<F extends (s: string) => number>(style: string, me
   }) as F;
 }
 const caches = new Map<string, Map<string, number>>();
+
+/** what sets a text in a box: the text layer's settings that bear on where its lines go (plan I1) */
+export interface TextBoxProps {
+  text: string;
+  size: number;
+  lineHeight: number;
+  align: 'left' | 'center' | 'right';
+  baseline?: string;
+  /** the column's width: nothing, the lines are the text's own (as before) */
+  width?: number | null;
+  height?: number | null;
+  wrap?: WrapMode;
+  verticalAlign?: 'top' | 'middle' | 'bottom';
+  justify?: boolean;
+  fit?: 'none' | 'shrink' | 'grow';
+  minSize?: number;
+  maxLines?: number;
+  padding?: number;
+  lang?: string;
+}
+
+export interface LaidLine { text: string; x: number; y: number; width: number; end: boolean }
+
+export interface TextBox {
+  /** the type size the lines are set at (another than the layer's when shrunk or filled) */
+  size: number;
+  lines: LaidLine[];
+  /** the box the lines sit in, padding included: what a background fills, what the layer measures */
+  box: { x: number; y: number; w: number; h: number };
+  /** how far above its baseline a line's type starts, at that size */
+  top: number;
+  /** the column's width when set (lines justified to it); null when the text has none */
+  column: number | null;
+  cut: boolean;
+}
+
+/** how far above the baseline the type starts, for a baseline setting (as the text layer measures it) */
+export function typeTop(baseline: string | undefined, size: number): number {
+  return baseline === 'top' ? 0 : baseline === 'middle' ? -size * 0.5 : baseline === 'bottom' ? -size : -size * 0.8;
+}
+
+const alignedX = (align: TextBoxProps['align'], w: number) => (align === 'center' ? -w / 2 : align === 'right' ? -w : 0);
+
+/**
+ * Where a text's lines go, measured by `measureAt(line, size)`. The origin is the first line's
+ * baseline. With no width, the lines are the text's own, aligned on the origin (as the text layer
+ * always set them). With a width, the column runs from the origin to the right, around it or to its
+ * left by the alignment; the lines are broken to it, sized to fit when asked, and with a height they
+ * sit at its top, middle or bottom.
+ */
+export function layoutTextBox(p: TextBoxProps, measureAt: (s: string, size: number) => number): TextBox {
+  const pad = Math.max(0, p.padding ?? 0), text = String(p.text ?? '');
+  if (!(typeof p.width === 'number' && p.width > 0)) {
+    const size = p.size, top = typeTop(p.baseline, size);
+    const lines = text.split('\n').map((t, i) => { const w = measureAt(t, size); return { text: t, x: alignedX(p.align, w), y: i * p.lineHeight * size, width: w, end: true }; });
+    const w = Math.max(0, ...lines.map((l) => l.width)), h = linesHeight(lines.length, size, p.lineHeight);
+    return { size, lines, box: { x: alignedX(p.align, w) - pad, y: top - pad, w: w + pad * 2, h: h + pad * 2 }, top, column: null, cut: false };
+  }
+  const width = p.width, height = typeof p.height === 'number' && p.height > 0 ? p.height : null;
+  const r = wrapToBox(text, measureAt, { width, mode: p.wrap, maxLines: p.maxLines, lang: p.lang, size: p.size, fit: p.fit, min: p.minSize, height, lineHeight: p.lineHeight });
+  const size = r.size, top = typeTop(p.baseline, size), left = alignedX(p.align, width);
+  const used = linesHeight(r.lines.length, size, p.lineHeight), room = height ?? used;
+  const dy = height == null ? 0 : p.verticalAlign === 'middle' ? (room - used) / 2 : p.verticalAlign === 'bottom' ? room - used : 0;
+  const lines = r.lines.map((l, i) => ({
+    text: l.text, width: l.width, end: l.end,
+    x: left + (p.justify ? 0 : p.align === 'center' ? (width - l.width) / 2 : p.align === 'right' ? width - l.width : 0),
+    y: dy + i * p.lineHeight * size,
+  }));
+  return { size, lines, box: { x: left - pad, y: top - pad, w: width + pad * 2, h: room + pad * 2 }, top, column: width, cut: r.cut };
+}

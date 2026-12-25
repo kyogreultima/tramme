@@ -133,6 +133,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Shadertoy code converted into an effect or a shader layer with its licence noted, and code effects exported as plugin modules.
 - Heavy effects are marked in the inspector, with a word when they cost for nothing, and can be drawn lighter while the preview plays.
 - A pure line-breaking function shared by every place that sets text to a width, with French, Chinese, Japanese and Thai rules.
+- Text layers can be set in a column: width, height, line breaking modes, justification, shrink or grow to fit, a most-lines limit with an ellipsis, padding and a background per block, line or word.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

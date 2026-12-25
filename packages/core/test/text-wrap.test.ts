@@ -95,7 +95,7 @@ describe('a size that fits the box', () => {
     expect(wrapToBox(text, at, { width: 300, size: r.size + 1, maxLines: 2, lineHeight: 1.2 }).cut).toBe(true);
   });
   it('fills the box: grows to the largest size that fits its height', () => {
-    const r = wrapToBox('Hi there', at, { width: 400, height: 300, size: 20, fit: 'fill', lineHeight: 1.2 });
+    const r = wrapToBox('Hi there', at, { width: 400, height: 300, size: 20, fit: 'grow', lineHeight: 1.2 });
     expect(r.size).toBeGreaterThan(20);
     expect(r.size * (1 + (r.lines.length - 1) * 1.2)).toBeLessThanOrEqual(300.01);
   });
