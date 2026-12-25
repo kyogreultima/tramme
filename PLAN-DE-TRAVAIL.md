@@ -867,7 +867,7 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : apps/editor/src/ui/shelf-take.ts : un seul chemin pour le clic, le dépôt et l'essai ; glisser sur l'image pose au point, sur un calque ou un clip applique, un survol de 0,7 s essaie en brouillon ; essayé dans le vrai éditeur (packages/cli/test/editor/library.test.ts).
   - **Fait** : fait en quatre sous-cases (F1.1 à F1.4) : catalogue, vignettes du moteur, onglet Bibliothèque, gestes.
 
-- [ ] **F2 · Animations d'entrée, de sortie et en boucle, d'un clic** `fonction` `mesuré` `L`
+- [x] **F2 · Animations d'entrée, de sortie et en boucle, d'un clic** `fonction` `mesuré` `L`
   - **Constat** : animer l'apparition d'un calque demande de poser des images clés à la main.
   - **À faire** : un nouveau genre de preset, `motion` : une fonction pure qui rend des images clés et des modificateurs pour un calque, sa durée et la taille de l'image (`{ in?: …, out?: …, loop?: … }`). Réglages communs : durée, retard, courbe, distance, direction, intensité. Appliquer remplace la précédente du même genre et garde les autres animations du calque.
   - **Entrées et sorties** (21, chacune dans les deux sens) : fondu · montée · descente · glissé depuis la gauche ou la droite · zoom avant · zoom arrière · rebond · élastique · chute avec rebond · rotation · bascule 3D horizontale · bascule 3D verticale · volet · iris · flou · machine à écrire · tracé progressif (formes) · étirement · glitch · dissolution en particules · claquement (de grand à sa place en 4 images).
@@ -879,7 +879,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : packages/core/src/motion-presets.ts (modificateur motion, 21 entrées et sorties, 14 boucles, motionOps, motionOf, motionTarget), effet fx.reveal qui se met de côté une fois fini (idle), lettres montrées du texte ; prouvé à l'évaluateur (packages/core/test/motion-presets.test.ts) et au pixel près dans Chrome (packages/cli/test/motion-pixels.test.ts).
     - [x] **F2.2** L'outil `animate` de l'assistant (avec ses notes ; groupe et sélection décalés) et la catégorie « Animations » de la Bibliothèque, avec ses vignettes.
       - **Fait** : outil animate (apps/editor/src/motion-tool.ts : animateOps partagé, groupe et sélection décalés, musique pour le battement), 56 entrées dans la catégorie Animations de la Bibliothèque avec vignettes qui bougent ; tests apps/editor/test/motion-tool.test.ts et vignettes dans Chrome.
-    - [ ] **F2.3** La section « Animation » de l'inspecteur (entrée, sortie, boucle et leurs réglages) et le menu du calque.
+    - [x] **F2.3** La section « Animation » de l'inspecteur (entrée, sortie, boucle et leurs réglages) et le menu du calque.
+      - **Fait** : section Animation de l'inspecteur et entrée « Animer… » du menu du calque (apps/editor/src/ui/AnimationSection.tsx), essayées dans le vrai éditeur (packages/cli/test/editor/animation-section.test.ts).
+  - **Fait** : fait en trois sous-cases (F2.1 à F2.3) : moteur prouvé au pixel près, outil animate et Bibliothèque, inspecteur et menu du calque.
 
 - [ ] **F3 · Mes presets** `fonction` `lu` `M`
   - « Enregistrer comme preset » depuis un calque, un groupe, une pile d'effets, une animation, un style de texte, une couleur ; nom, dossier, vignette ; dans le projet ou dans la bibliothèque personnelle ; exporter et importer un fichier `.tramme-preset` ; partager par la place de marché comme un pack sans code. Les fichiers et polices utilisés suivent, avec leur licence.

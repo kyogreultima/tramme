@@ -464,6 +464,12 @@
     }
   },
   "motion": {
+    "section": "Animation",
+    "animate": "Animate…",
+    "noneRole": {"in": "No entrance", "out": "No exit", "loop": "No loop"},
+    "setting": {"duration": "Duration", "delay": "Delay", "ease": "Curve", "distance": "Distance", "direction": "Direction", "intensity": "Intensity", "period": "Cycle"},
+    "ease": {"linear": "Even", "in": "Speeding up", "out": "Slowing down", "inOut": "Smooth", "back": "Overshoot", "elastic": "Elastic", "bounce": "Bounce"},
+    "direction": {"left": "Left", "right": "Right", "up": "Up", "down": "Down"},
     "listed": "Animations listed.",
     "given": "{name} given.",
     "removed": "Animation taken away.",

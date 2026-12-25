@@ -37,6 +37,7 @@ import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts'
 import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteLayers, replaceMediaMenu, resetTransform, revealInList, saveAsPreset, toggleLock, ungroupSelection } from './layer-actions.ts';
 import { mediaPropOf } from '../layer-ops.ts';
 import { ShelfPanel } from './Shelf.tsx';
+import { animateMenu } from './AnimationSection.tsx';
 
 const tab = signal<'layers' | 'assets' | 'tokens' | 'library'>('layers');
 
@@ -338,6 +339,7 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
       { label: t('panel.alignMenu'), icon: 'grid' as const, onClick: () => alignMenu(at) },
       { label: t('panel.resetTransform'), icon: 'loop' as const, onClick: resetTransform },
     ] : []),
+    ...(l.type !== 'audio' ? [{ label: t('motion.animate'), icon: 'play' as const, onClick: () => animateMenu(at, id) }] : []),
     'sep',
     ...(mediaPropOf(l) ? [{ label: t('panel.replaceMediaMenu'), icon: 'image' as const, onClick: () => replaceMediaMenu(at, id) }] : []),
     { label: t('panel.saveAsPreset'), icon: 'star', onClick: () => { void saveAsPreset(id); } },

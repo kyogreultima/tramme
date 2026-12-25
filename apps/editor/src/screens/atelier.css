@@ -500,6 +500,9 @@
 .prop.flash { animation: flash-row 1.2s ease-out; border-radius: 6px; }
 @keyframes flash-row { from { background: color-mix(in srgb, var(--accent) 28%, transparent); } }
 .prop { display: grid; grid-template-columns: 18px minmax(64px, 92px) minmax(0, 1fr) 22px; align-items: center; gap: 8px; min-height: 32px; }
+/* the Animation section: a role, then the settings of its animation, set in a little */
+.motion-role + .motion-role { margin-top: 4px; }
+.motion-role .prop.sub .plabel { padding-left: 10px; color: var(--text-3); }
 /* a narrow inspector: the labels' column and the fields' margins give their room to the values, so a pair
    (W and H, X and Y) still shows four digits and more; the axis letters go last (the label drags too) */
 .inspector-wrap { container: inspector / inline-size; }

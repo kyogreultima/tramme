@@ -464,6 +464,12 @@
     }
   },
   "motion": {
+    "section": "Animation",
+    "animate": "Animer…",
+    "noneRole": {"in": "Pas d'entrée", "out": "Pas de sortie", "loop": "Pas de boucle"},
+    "setting": {"duration": "Durée", "delay": "Retard", "ease": "Courbe", "distance": "Distance", "direction": "Direction", "intensity": "Intensité", "period": "Cycle"},
+    "ease": {"linear": "Régulière", "in": "Qui accélère", "out": "Qui ralentit", "inOut": "Douce", "back": "Avec dépassement", "elastic": "Élastique", "bounce": "Rebond"},
+    "direction": {"left": "Gauche", "right": "Droite", "up": "Haut", "down": "Bas"},
     "listed": "Animations listées.",
     "given": "Animation « {name} » appliquée.",
     "removed": "Animation retirée.",
