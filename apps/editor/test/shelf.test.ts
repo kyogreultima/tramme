@@ -31,14 +31,14 @@ describe('the library\'s catalogue', () => {
   it('holds everything that can be added or applied', () => {
     for (const n of reg.listNodes()) if (!(n as { hidden?: boolean }).hidden) expect(ids.has(`node:${n.type}`), n.type).toBe(true);
     for (const { preset } of reg.listPresets()) if (preset.layer ? reg.hasNode(preset.layer.type) : preset.effects?.length) expect(ids.has(`preset:${preset.name}`), preset.name).toBe(true);
-    for (const fx of reg.listEffects()) if (fx.type !== 'fx.transition') expect(ids.has(`effect:${fx.type}`), fx.type).toBe(true);
+    for (const fx of reg.listEffects()) if (fx.type !== 'fx.transition' && fx.type !== 'fx.reveal') expect(ids.has(`effect:${fx.type}`), fx.type).toBe(true);
     for (const k of Object.keys(SURFACES)) expect(ids.has(`surface:${k}`), k).toBe(true);
     for (const { kit } of reg.listKits()) expect(ids.has(`kit:${kit.name}`), kit.name).toBe(true);
     for (const k of TRANSITION_KINDS) expect(ids.has(`transition:${k}`), k).toBe(true);
     for (const s of SOUND_PRESETS) expect(ids.has(`sound:${s.id}`), s.id).toBe(true);
     for (const name of ['title', 'keyword', 'lower-third', 'end-card', 'progress']) expect(ids.has(`tool:${name}`), name).toBe(true);
-    // every tab has something but mine (F3) and the animations (F2)
-    for (const c of ['layers', 'titles', 'transitions', 'effects', 'colours', 'backgrounds', 'sounds', 'models']) expect(entries.some((e) => e.category === c), c).toBe(true);
+    // every tab has something but mine (F3)
+    for (const c of ['layers', 'titles', 'animations', 'transitions', 'effects', 'colours', 'backgrounds', 'sounds', 'models']) expect(entries.some((e) => e.category === c), c).toBe(true);
   });
 
   it('names each category, background and transition in both languages', () => {

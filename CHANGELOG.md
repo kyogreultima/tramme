@@ -53,6 +53,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Library tab: every layer, title, transition, effect, look, sound and preset as an animated thumbnail, with search in English and French, favourites, recent picks and keyboard arrows; on a phone it opens as a two-column sheet.
 - Library gestures: drag a tile onto the picture to place it there, onto a layer or a clip to apply it, or rest the pointer on an effect to try it on the chosen layer before taking it.
 - Animation engine: 21 entrances (each also an exit) and 14 loops that play over a layer's own values, so an entrance always ends exactly on the layer as it is, even when it is already animated, turned or scaled.
+- Animations in the Library and for the assistant: every entrance, exit and loop is a tile that plays on hover, and the assistant's animate tool gives them, staggering a group's items one after another.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

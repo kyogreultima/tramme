@@ -463,6 +463,53 @@
       "glitch": "Glitch"
     }
   },
+  "motion": {
+    "listed": "Animations listées.",
+    "given": "Animation « {name} » appliquée.",
+    "removed": "Animation retirée.",
+    "role": {
+      "in": "Entrée",
+      "out": "Sortie",
+      "loop": "Boucle"
+    },
+    "kind": {
+      "fade": "Fondu",
+      "rise": "Montée",
+      "fall": "Descente",
+      "slide": "Glissé",
+      "zoomIn": "Zoom avant",
+      "zoomOut": "Zoom arrière",
+      "bounce": "Rebond",
+      "elastic": "Élastique",
+      "drop": "Chute avec rebond",
+      "spin": "Rotation",
+      "flipX": "Bascule 3D horizontale",
+      "flipY": "Bascule 3D verticale",
+      "wipe": "Volet",
+      "iris": "Iris",
+      "blur": "Flou",
+      "typewriter": "Machine à écrire",
+      "draw": "Tracé progressif",
+      "stretch": "Étirement",
+      "glitch": "Glitch",
+      "dissolve": "Dissolution en particules",
+      "slam": "Claquement",
+      "float": "Flottement",
+      "pulse": "Pulsation",
+      "sway": "Balancement",
+      "turn": "Rotation continue",
+      "tremble": "Tremblement",
+      "breathe": "Respiration",
+      "blink": "Clignotement",
+      "orbit": "Orbite",
+      "drift": "Dérive lente",
+      "wave": "Vague",
+      "beat": "Battement sur la musique",
+      "glow": "Lueur qui respire",
+      "shake": "Secousse",
+      "marquee": "Défilement"
+    }
+  },
   "saveHeld": {
     "conflictTitle": "Une autre version de ce projet",
     "conflictLead": "Ce projet a été enregistré depuis un autre onglet ou un autre appareil depuis que vous l'avez ouvert. Quelle version garder ?",

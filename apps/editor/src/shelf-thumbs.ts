@@ -4,7 +4,8 @@
 // still ones keep one. A sound shows its waveform. 320 × 180, WebP, made on demand, one at a time when
 // nothing plays, and kept in the browser's cache under the app's version (a new version draws them again).
 
-import { applyOps, type Registry, type TrammeDoc } from '@tramme/core';
+import { applyOps, motionSettings, type MotionKind, type MotionRole, type Registry, type TrammeDoc } from '@tramme/core';
+import { STAGGER } from './motion-tool.ts';
 import { Renderer } from '@tramme/render';
 import { canvas as soundCanvas, caption, drawWave, INK } from './sound-pictures.ts';
 import { sampleInput, shelfOps, type ShelfEntry } from './shelf.ts';
@@ -57,7 +58,7 @@ export async function thumbFilm(e: ShelfEntry, reg: Registry): Promise<{ doc: Tr
   if (e.category === 'sounds') return null;
   const a = e.action;
   const cut = e.category === 'transitions';
-  const kind = a.kind === 'stack' ? 'subject' : cut ? 'cut' : 'empty';
+  const kind = a.kind === 'stack' || a.kind === 'motion' ? 'subject' : cut ? 'cut' : 'empty';
   // a layer alone is drawn large, then framed on what it draws (drawThumb)
   const { doc, selection } = a.kind === 'layer' ? sampleFilm(kind, LAYER_W, LAYER_H) : sampleFilm(kind);
   const r = await shelfOps(e, { doc, compId: doc.root, selection, time: cut ? CUT : kind === 'empty' ? 0.3 : 0, reg }, { ...sampleInput(e), ...(a.kind === 'tool' && a.tool === 'captions' ? { transcript: 'words' } : {}) });
@@ -68,7 +69,15 @@ export async function thumbFilm(e: ShelfEntry, reg: Registry): Promise<{ doc: Tr
     const t = await reg.tool('kinetic-title').tool.run({ text: 'Tramme en mouvement', at: 0.2 }, { doc: film, compId: film.root, time: 0.2, selection: [], registry: reg } as never) as { ops?: [] };
     film = applyOps(film, t?.ops ?? []).doc;
   }
-  return { doc: film, times: cut ? AROUND : TIMES };
+  return { doc: film, times: cut ? AROUND : a.kind === 'motion' ? motionTimes(a.role, a.motion, selection.length) : TIMES };
+}
+
+/** six instants over an animation's time on the sample film (3 s): an entrance from the start, an exit up to the end, a loop over its cycles */
+function motionTimes(role: MotionRole, kind: MotionKind, layers: number): number[] {
+  if (role === 'loop') return TIMES;
+  const s = motionSettings(kind), d = (kind === 'slam' ? 4 / 30 : s.duration) + STAGGER * Math.max(0, layers - 1);
+  const from = role === 'in' ? 0.02 : Math.max(0, 3 - d - 0.02), to = role === 'in' ? Math.min(2.9, d + 0.02) : 2.98;
+  return Array.from({ length: 6 }, (_, i) => from + ((to - from) * i) / 5);
 }
 
 /** a thumbnail drawn by the engine: the film's instants, kept whole when they differ, one when they do not */

@@ -8,11 +8,12 @@
 // recent uses are kept on this device; the format filter keeps what suits the composition's shape.
 
 import { signal } from '@preact/signals';
-import { presetLayerOf, type Composition, type Layer, type NodeType, type Op, type PresetType, type Registry, type ToolContext, type TrammeDoc, type Vec2 } from '@tramme/core';
+import { isLoop, MOTIONS, presetLayerOf, type Composition, type MotionKind, type MotionRole, type Layer, type NodeType, type Op, type PresetType, type Registry, type ToolContext, type TrammeDoc, type Vec2 } from '@tramme/core';
 import { inEveryLanguage, m, tr } from './i18n/index.ts';
 import { fitOnAdd, insertOps, newLayer } from './model.ts';
 import { stackOps } from './presets.ts';
 import { SURFACES, type SurfaceKind } from './surfaces.ts';
+import { animateOps, MOTION_NAMES, ROLE_NAMES } from './motion-tool.ts';
 import { TRANSITION_KINDS, transitionPlan, type TransitionKind } from './transitions.ts';
 import type { SoundEntry } from '@tramme/core';
 
@@ -36,13 +37,17 @@ export type ShelfAction =
   /** a tool of the vocabulary run with this input; required: what the person must still give (a title's words) */
   | { kind: 'tool'; tool: string; input: Record<string, unknown>; required: string[] }
   /** a transition laid on the cut before the selected clip */
-  | { kind: 'transition'; transition: TransitionKind };
+  | { kind: 'transition'; transition: TransitionKind }
+  /** an entrance, an exit or a loop on the selected layers (motion-tool.ts) */
+  | { kind: 'motion'; role: MotionRole; motion: MotionKind };
 
 export interface ShelfEntry {
   id: string;
   category: ShelfCategory;
   /** the key or English text of its name, shown translated (tr) */
   title: string;
+  /** a second word after the name, shown translated (an animation's role: entrance, exit, loop) */
+  suffix?: string;
   detail?: string;
   /** its names and words, in both languages, for search */
   words: string[];
@@ -89,7 +94,8 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   }
   // effects one by one: a stack of one
   for (const fx of reg.listEffects()) {
-    if (fx.type === 'fx.transition') continue;
+    // a transition goes on a cut, a reveal comes with an animation: each through its own entries
+    if (fx.type === 'fx.transition' || fx.type === 'fx.reveal') continue;
     out.push({ id: `effect:${fx.type}`, category: 'effects', title: fx.title, detail: fx.category, words: words(fx.title, fx.category, fx.type, fx.description), action: { kind: 'stack', preset: { name: fx.type, title: fx.title, effects: [{ type: fx.type, props: structuredClone(fx.added ?? {}) }] } } });
   }
   // the dressings and recipes the / menu offers, by kind
@@ -109,6 +115,11 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   // the style kits, through the kit tool
   if (tools.has('kit')) for (const { kit } of reg.listKits()) out.push({ id: `kit:${kit.name}`, category: 'models', title: kit.title ?? kit.name, detail: kit.description, words: words(kit.title ?? kit.name, kit.description, kit.name, m('shelf.kit')), action: { kind: 'tool', tool: 'kit', input: { kit: kit.name }, required: [] } });
   for (const kind of TRANSITION_KINDS) out.push({ id: `transition:${kind}`, category: 'transitions', title: TRANSITION_NAMES[kind], words: words(TRANSITION_NAMES[kind], kind), action: { kind: 'transition', transition: kind } });
+  // the animations: each entrance, each as an exit, each loop
+  if (tools.has('animate')) for (const roleOf of ['in', 'out', 'loop'] as const) for (const mo of MOTIONS) {
+    if ((roleOf === 'loop') !== isLoop(mo.kind)) continue;
+    out.push({ id: `motion:${roleOf}:${mo.kind}`, category: 'animations', title: MOTION_NAMES[mo.kind], suffix: ROLE_NAMES[roleOf], detail: mo.description, words: words(MOTION_NAMES[mo.kind], ROLE_NAMES[roleOf], mo.kind, mo.title, mo.description), action: { kind: 'motion', role: roleOf, motion: mo.kind } });
+  }
   return withCategory(out);
 }
 
@@ -156,6 +167,10 @@ export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<s
   if (a.kind === 'stack') {
     const out = stackOps(doc, compId, selection, reg, a.preset);
     return out === 'needs-selection' ? { needs: 'selection' } : { label: tr(e.title), ops: out.ops };
+  }
+  if (a.kind === 'motion') {
+    if (!selection.length) return { needs: 'selection' };
+    return { label: tr(e.title), ops: animateOps(doc, compId, selection, { role: a.role, kind: a.motion }, reg) };
   }
   if (a.kind === 'transition') {
     const id = selection[0];

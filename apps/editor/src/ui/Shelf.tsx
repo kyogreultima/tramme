@@ -133,7 +133,7 @@ function Tile({ e, favourite, onTake }: { e: ShelfEntry; favourite: boolean; onT
   const stopTry = () => { if (hold.current) clearTimeout(hold.current); hold.current = null; untryShelf(e); };
   useEffect(() => stopTry, [e.id]);
   const icon = e.action.kind === 'layer' && e.action.node ? kindIcon(e.action.node.type) : TAB_ICONS[e.category];
-  const name = tr(e.title);
+  const name = e.suffix ? `${tr(e.title)} · ${tr(e.suffix)}` : tr(e.title);
   return (
     <div class="shelf-tile" role="listitem" ref={ref}>
       <button class="shelf-pick" title={e.detail ? `${name} · ${tr(e.detail)}` : name} onClick={() => { stopTry(); onTake(); }} draggable

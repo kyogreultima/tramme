@@ -83,12 +83,15 @@ it.skipIf(!CHROME)('every entry of the library has its thumbnail', async () => {
       if ((t as { blank?: boolean }).blank) { if (!t.id.startsWith('node:')) bad.push(`${t.id}: blank, though it is not a layer alone`); continue; }
       // a flash or a full wipe fills each frame with one colour: it shows itself by changing from frame to frame
       if ((t.busy ?? 0) < 0.05 && !t.moving) bad.push(`${t.id}: nothing on its frame`);
+      // an animation shows itself moving (plan F2.2)
+      if (t.id.startsWith('motion:') && !t.moving) bad.push(`${t.id}: an animation whose thumbnail does not move`);
     }
     expect(bad).toEqual([]);
     const q = await launched.page.evaluate(() => (globalThis as any).queueCheck());
     expect(q).toEqual({ whileBusy: 0, got: [['a', 2], ['b', 2], ['a-again', 2]], made: 2, kept: 2 });
     // something moves: a title enters, a transition runs, particles fly
     expect(all.filter((t) => t.moving).length).toBeGreaterThan(10);
+    expect(all.filter((t) => t.id.startsWith('motion:')).length).toBe(56);
     expect(all.filter((t) => t.id.startsWith('sound:')).length).toBeGreaterThan(40);
     expect(Math.max(...all.map((t) => t.size ?? 0))).toBeLessThan(60_000);
   } finally {

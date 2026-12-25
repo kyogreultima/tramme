@@ -877,7 +877,8 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - Découpée (plus de dix fichiers) :
     - [x] **F2.1** Le moteur : un modificateur `motion` qui agit par-dessus la valeur du calque (position, échelle, rotation, bascules, opacité, tracé), un effet `fx.reveal` pour ce qui n'est pas une transformation (volet, iris, flou, machine à écrire, glitch, dissolution), le catalogue des 21 entrées et sorties et des 14 boucles avec leurs réglages, et les opérations qui remplacent l'animation du même genre. Preuve : à la fin de l'entrée et avant la sortie, les valeurs et les pixels sont ceux du calque sans animation, sur un calque animé, tourné ou à l'échelle.
       - **Fait** : packages/core/src/motion-presets.ts (modificateur motion, 21 entrées et sorties, 14 boucles, motionOps, motionOf, motionTarget), effet fx.reveal qui se met de côté une fois fini (idle), lettres montrées du texte ; prouvé à l'évaluateur (packages/core/test/motion-presets.test.ts) et au pixel près dans Chrome (packages/cli/test/motion-pixels.test.ts).
-    - [ ] **F2.2** L'outil `animate` de l'assistant (avec ses notes ; groupe et sélection décalés) et la catégorie « Animations » de la Bibliothèque, avec ses vignettes.
+    - [x] **F2.2** L'outil `animate` de l'assistant (avec ses notes ; groupe et sélection décalés) et la catégorie « Animations » de la Bibliothèque, avec ses vignettes.
+      - **Fait** : outil animate (apps/editor/src/motion-tool.ts : animateOps partagé, groupe et sélection décalés, musique pour le battement), 56 entrées dans la catégorie Animations de la Bibliothèque avec vignettes qui bougent ; tests apps/editor/test/motion-tool.test.ts et vignettes dans Chrome.
     - [ ] **F2.3** La section « Animation » de l'inspecteur (entrée, sortie, boucle et leurs réglages) et le menu du calque.
 
 - [ ] **F3 · Mes presets** `fonction` `lu` `M`

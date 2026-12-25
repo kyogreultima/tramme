@@ -463,6 +463,53 @@
       "glitch": "Glitch"
     }
   },
+  "motion": {
+    "listed": "Animations listed.",
+    "given": "{name} given.",
+    "removed": "Animation taken away.",
+    "role": {
+      "in": "Entrance",
+      "out": "Exit",
+      "loop": "Loop"
+    },
+    "kind": {
+      "fade": "Fade",
+      "rise": "Rise",
+      "fall": "Descend",
+      "slide": "Slide",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "bounce": "Bounce",
+      "elastic": "Elastic",
+      "drop": "Drop",
+      "spin": "Spin",
+      "flipX": "Flip horizontal",
+      "flipY": "Flip vertical",
+      "wipe": "Wipe",
+      "iris": "Iris",
+      "blur": "Blur",
+      "typewriter": "Typewriter",
+      "draw": "Draw on",
+      "stretch": "Stretch",
+      "glitch": "Glitch",
+      "dissolve": "Dissolve",
+      "slam": "Slam",
+      "float": "Float",
+      "pulse": "Pulse",
+      "sway": "Sway",
+      "turn": "Turn",
+      "tremble": "Tremble",
+      "breathe": "Breathe",
+      "blink": "Blink",
+      "orbit": "Orbit",
+      "drift": "Slow drift",
+      "wave": "Wave",
+      "beat": "Beat",
+      "glow": "Breathing glow",
+      "shake": "Shake",
+      "marquee": "Marquee"
+    }
+  },
   "saveHeld": {
     "conflictTitle": "Another version of this project",
     "conflictLead": "This project was saved from another tab or another device since you opened it. Which version should stay?",
