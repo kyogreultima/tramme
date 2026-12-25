@@ -44,7 +44,8 @@ function context(): GL {
 }
 
 function program(g: GL, code: string, head = HEAD): WebGLProgram {
-  const src = head + code + TAIL;
+  // the code numbered from its first line, so a compile error names the line as written (plan H15.2)
+  const src = `${head}\n#line 1\n${code}${TAIL}`;
   const hit = g.programs.get(src);
   if (hit instanceof Error) throw hit;
   if (hit) return hit;

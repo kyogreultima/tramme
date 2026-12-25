@@ -511,6 +511,7 @@ class Preview {
         // the layers that wait for a setting (a transcript, an event list): the viewport offers a button to it (plan C6)
         const waiting = [...r.waiting].map(([id, prop]) => `${id}\u0000${prop}`).sort().join('\u0001');
         if (waiting !== [...S.waiting.peek()].map(([id, prop]) => `${id}\u0000${prop}`).sort().join('\u0001')) S.waiting.value = new Map(r.waiting);
+        if ([...r.errors].map(([id, m]) => `${id}\u0000${m}`).join('\u0001') !== [...S.layerErrors.peek()].map(([id, m]) => `${id}\u0000${m}`).join('\u0001')) S.layerErrors.value = new Map(r.errors);
         if (r.errors.size) S.renderError.value = `render: ${[...r.errors].map(([id, m]) => `${id}: ${m}`).join(' · ')}`;
         else if (S.renderError.peek()?.startsWith('render')) S.renderError.value = null;
         // still for a moment: the sharp picture, with its motion blur, at the still size

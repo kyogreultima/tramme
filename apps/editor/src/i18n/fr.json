@@ -1345,6 +1345,17 @@
     "findAProject": "Trouver un projet",
     "noProjectNamed": "Rien qui s'appelle « {query} »."
   },
+  "glsl": {
+    "examples": "Exemples",
+    "code": "Code GLSL",
+    "errorAt": "Ligne {line} : {message}",
+    "exampleDuotone": "Bichromie",
+    "exampleRipple": "Ondulation",
+    "examplePixels": "Pixels",
+    "exampleWaves": "Vagues",
+    "exampleRings": "Anneaux",
+    "exampleGrid": "Grille lumineuse"
+  },
   "inspector": {
     "reactCurve": "Ce que donne le son, deux secondes avant et après maintenant",
     "signalBeat": "Temps",

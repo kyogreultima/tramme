@@ -55,6 +55,8 @@ export const S = {
   save: signal<'saved' | 'dirty' | 'saving' | 'error'>('saved'),
   version: signal(0),
   renderError: signal<string | null>(null),
+  /** what failed on each layer in the preview's last frame, by layer id (a code's compile error: plan H15.2) */
+  layerErrors: signal<ReadonlyMap<string, string>>(new Map()),
   /** the preview's layers that wait for a setting to be chosen, with its name (plan C6) */
   waiting: signal<Map<string, string>>(new Map()),
   /** a setting of the selected layer the inspector brings into view and focuses, once (the viewport's « Choose » button) */

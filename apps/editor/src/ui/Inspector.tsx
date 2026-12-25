@@ -21,6 +21,8 @@ import { followTrackOps, tracksOf } from '../masks.ts';
 import { pickColor } from '../dropper.ts';
 import { SceneCode, sceneFolder } from './SceneCode.tsx';
 import { TimeVolumeView, type VolumeRows } from './TimeVolume.tsx';
+import { CodeEditor } from './CodeEditor.tsx';
+import { GLSL_EXAMPLES } from '../glsl.ts';
 import { distributionVolume, modifierVolume } from '../field-volume.ts';
 import { ColorField, NumberField, openMenu, Popover, Select, Seg, TextInput, Toggle, type MenuItem } from './controls.tsx';
 import { JsonEditor } from './JsonEditor.tsx';
@@ -162,7 +164,7 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
       <span class={`plabel${scrubLabel ? '' : ' static'}`} title={tr(def.description) || label}>{label}</span>
       <div class="pvalue">
         {editable
-          ? <Field def={def} value={value} ctx={ctx} label={label} onDraft={live} onCommit={set} onPick={def.type === 'color' ? async () => {
+          ? <Field def={def} value={value} ctx={ctx} label={label} address={address} onDraft={live} onCommit={set} onPick={def.type === 'color' ? async () => {
             // an effect's colour is picked with the effect off: a key picks the screen as filmed
             const fx = /^(.*\/effects\/\d+)\/props\/[^/]+$/.exec(path)?.[1];
             const hex = await pickColor(fx ? [{ op: 'add', path: `${fx}/enabled`, value: false }] : []);
@@ -506,7 +508,7 @@ function LinkField({ ctx, def, value, onCommit }: { ctx: Ctx; def: PropDef; valu
 }
 
 // ── fields by type ───────────────────────────────────────────
-function Field({ def, value, ctx, label, onDraft, onCommit, onPick }: { def: PropDef; value: unknown; ctx: Ctx; label: string; onDraft: (v: unknown) => void; onCommit: (v: unknown) => void; onPick?: () => void }) {
+function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: { def: PropDef; value: unknown; ctx: Ctx; label: string; onDraft: (v: unknown) => void; onCommit: (v: unknown) => void; onPick?: () => void; address?: string }) {
   const unit = def.unit ? UNIT[def.unit] : undefined;
   switch (def.type) {
     case 'number':
@@ -530,7 +532,8 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick }: { def: Pro
       return <TextInput value={String(value ?? '')} onCommit={onCommit} />;
     case 'text':
       return def.format === 'code'
-        ? <TextInput code value={String(value ?? '')} onCommit={onCommit} />
+        // GLSL: in colour, its compile error at its line, examples for an effect or a shader layer (plan H15.2)
+        ? <CodeEditor value={String(value ?? '')} onCommit={onCommit} error={address ? S.layerErrors.value.get(address.split('.')[0]) : null} examples={GLSL_EXAMPLES[address?.includes('.effects.') ? 'effect' : 'shader']} />
         : <TextInput area value={String(value ?? '')} onCommit={onCommit} />;
     case 'comp': {
       const opts = Object.entries(ctx.doc.compositions).filter(([id]) => id !== ctx.compId).map(([id, c]) => [id, c.name] as [string, string]);

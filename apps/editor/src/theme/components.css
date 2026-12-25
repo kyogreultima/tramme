@@ -64,6 +64,24 @@ a.btn { text-decoration: none; }
 .field.area { height: auto; align-items: stretch; padding: 8px 10px; }
 .field.area textarea { resize: vertical; min-height: 44px; line-height: var(--lh-text); }
 .field.code textarea { font-family: var(--mono); font-size: 11px; color: var(--code); min-height: 60px; tab-size: 2; white-space: pre; }
+/* the GLSL editor (plan H15.2): the coloured code under a text area that takes the typing, both on the same lines */
+.code-editor { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.code-examples { display: flex; justify-content: flex-end; }
+.code-field { position: relative; border: 1px solid var(--line); border-radius: 6px; background: var(--field); min-width: 0; }
+.code-field.has-error { border-color: var(--danger); }
+.code-field textarea, .code-field .code-colours { margin: 0; padding: 8px 10px; font-family: var(--mono); font-size: 11px; line-height: 16px; tab-size: 2; white-space: pre; overflow: auto; box-sizing: border-box; width: 100%; height: calc(var(--rows, 6) * 16px + 16px); }
+.code-field textarea { position: relative; z-index: 1; display: block; resize: vertical; background: transparent; color: transparent; caret-color: var(--text, currentColor); border: 0; outline: none; }
+.code-field .code-colours { position: absolute; inset: 0; color: var(--code, currentColor); pointer-events: none; overflow: hidden; }
+.code-field .code-line { min-height: 16px; }
+.code-field .code-line.bad { background: color-mix(in srgb, var(--danger) 22%, transparent); }
+.code-field .tok-comment { color: var(--text-3); font-style: italic; }
+.code-field .tok-param { color: var(--accent, #c9a227); font-style: italic; }
+.code-field .tok-directive { color: #b48ead; }
+.code-field .tok-number { color: #d08770; }
+.code-field .tok-keyword { color: #c678dd; }
+.code-field .tok-type { color: #56b6c2; }
+.code-field .tok-builtin { color: #61afef; }
+.code-field .tok-uniform { color: #98c379; }
 .field.invalid { box-shadow: 0 0 0 2px var(--danger); }
 input[type=text].plain, input.plain { background: transparent; border: 0; outline: none; }
 

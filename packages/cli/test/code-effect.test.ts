@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHROME } from '../src/browser.ts';
 import type { AuditPage } from '../../../scripts/audit/units.ts';
+import { GLSL_EXAMPLES } from '../../../apps/editor/src/glsl.ts';
 
 const units = CHROME ? await import('../../../scripts/audit/units.ts') : null;
 const W = 160, H = 90;
@@ -45,5 +46,20 @@ vec4 effect(vec2 uv) {
     expect(JSON.stringify(bad.errors)).toMatch(/0:3/);
     const afterInclude = await still(film(`#include <blur>\nvec4 effect(vec2 uv) {\n  return nothing;\n}`));
     expect(JSON.stringify(afterInclude.errors)).toMatch(/0:3/);
+  }, 60_000);
+
+  it('compiles each of the editor\'s examples, for an effect and for a shader layer', async () => {
+    for (const x of GLSL_EXAMPLES.effect) {
+      const r = await still(film(x.code));
+      expect(JSON.stringify(r.errors), x.title).toBe('[]');
+    }
+    for (const x of GLSL_EXAMPLES.shader) {
+      const doc = { ...film(''), compositions: { main: { name: 'main', width: W, height: H, fps: 30, duration: 1, background: '#000000', order: ['s'], layers: { s: { type: 'shader', transform: { position: [W / 2, H / 2] }, props: { code: x.code, size: [W, H], colorA: '#000000', colorB: '#FFFFFF' } } } } } };
+      const r = await still(doc);
+      expect(JSON.stringify(r.errors), x.title).toBe('[]');
+    }
+    // a shader layer's mistake is told by its line too
+    const bad = { ...film(''), compositions: { main: { name: 'main', width: W, height: H, fps: 30, duration: 1, background: '#000000', order: ['s'], layers: { s: { type: 'shader', transform: { position: [W / 2, H / 2] }, props: { code: 'vec4 shade(vec2 uv) {\n  return nothing;\n}', size: [W, H] } } } } } };
+    expect(JSON.stringify((await still(bad)).errors)).toMatch(/0:2/);
   }, 60_000);
 });
