@@ -75,7 +75,11 @@ for (const card of CARDS) pieces.push({ name: `card ${card.id}`, ops: async (doc
 for (const x of INTROS) pieces.push({ name: `intro ${x.id}`, ops: async (doc, reg, text) => introOps(doc, doc.root, reg, x.id, { text: text.replace(/\n/g, ' '), subtitle: text.replace(/\n/g, ' '), kicker: 'Episode one', logo: 'logo' }, 0).ops });
 // the end screens (plan F12.2)
 for (const x of END_SCREENS) pieces.push({ name: `end ${x.id}`, ops: async (doc, reg, text) => endScreenOps(doc, doc.root, reg, x.id, { text: text.replace(/\n/g, ' '), subtitle: '@' + text.replace(/\s+/g, '').slice(0, 20), items: `${text.replace(/\n/g, ' ')}\n@tramme\ntramme.app`, logo: 'logo' }, 0, 4).ops });
-for (const k of BUILTIN_KITS) pieces.push({ name: `kit ${k.name}`, ops: async (doc, reg) => ((await reg.tool('kit').tool.run({ kit: k.name }, ctxOf(doc, reg))) as { ops: Op[] }).ops });
+// each kit, in each of its versions, with a title laid after it: the title reads on the kit's plate (plan F15.2)
+for (const k of BUILTIN_KITS) for (const scheme of ['light', 'dark'] as const) pieces.push({ name: `kit ${k.name} ${scheme}`, ops: async (doc, reg, text) => {
+  const kitOps = ((await reg.tool('kit').tool.run({ kit: k.name, scheme }, ctxOf(doc, reg))) as { ops: Op[] }).ops, next = applyOps(doc, kitOps).doc;
+  return [...kitOps, ...((await reg.tool('kinetic-title').tool.run({ text: text.replace(/\n/g, ' ').slice(0, 60), at: 0.2 }, ctxOf(next, reg))) as { ops: Op[] }).ops];
+} });
 
 /** what is wrong with a document after one click: invalid, a check failing, an added layer that does not show, text out of the frame or unreadable */
 async function problems(before: TrammeDoc, after: TrammeDoc, reg: Registry): Promise<string[]> {

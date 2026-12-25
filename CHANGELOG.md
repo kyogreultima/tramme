@@ -77,6 +77,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Split screen in 8 layouts, and picture in picture in 6 places with an optional border and shadow.
 - Mirror and kaleidoscope effect, and a long screenshot that scrolls inside a phone frame.
 - Style kits have a light and a dark version, and bring their transition, background and sounds.
+- 15 more style kits, 20 in all, for tech, wellness, sport, luxury, kids, food, finance, education, fashion, gaming, nonprofits, real estate, travel, music and news.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
