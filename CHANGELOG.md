@@ -69,6 +69,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - 10 end screens (subscribe, links, next video) with slots where the platform's end screen elements go, kept out of what vertical apps cover.
 - 6 show packages: an introduction, a host lower third, a transition and an end screen laid in one go, restyled by the brand's colours and font.
 - Sound tiles in the gallery show their length and kind, and play while you hover or focus them.
+- A « Sounds with animations » box in the gallery: taking an animation or a transition also places its matching sound (a swoosh with a slide), undoable on its own.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -434,6 +434,8 @@
     "groupEnds": "Écrans de fin",
     "groupShows": "Habillages d’émission",
     "seconds": "{n} s",
+    "pairSounds": "Sons avec les animations",
+    "pairedSaid": "Le son de « {name} »",
     "otherLooks": "Autres rendus",
     "words": "Les mots à montrer",
     "add": "Ajouter",

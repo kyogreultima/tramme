@@ -14,6 +14,7 @@ import { shapeOf, SHELF_CATEGORIES, shelfEntries, shelfMarks, shelfShown, soundE
 import { drawThumb, lookSubject, thumbId, soundThumb, ThumbQueue, type LookSubject, type Thumb } from '../shelf-thumbs.ts';
 import { samplesOf, soundLibrary } from '../sound.ts';
 import { hear, stopHearing } from './hear.ts';
+import { prefs, setPrefs } from '../settings.ts';
 import { comp, commit, S, toast } from '../state.ts';
 import { presetFile, presetHome, removeProjectPresetOps } from '../my-presets.ts';
 import { projectAssetUrl } from '../project-asset-url.ts';
@@ -122,6 +123,9 @@ export function ShelfPanel() {
           ))}
           <div class="shelf-ask-foot"><button type="button" class="btn ghost sm" onClick={() => setAsking(null)}>{t('common.cancel')}</button><button type="submit" class="btn solid sm" disabled={asking.fields.some((f) => !asking.values[f]?.trim())}>{t('shelf.add')}</button></div>
         </form>
+      )}
+      {(tab.value === 'animations' || tab.value === 'transitions') && !query.value && (
+        <label class="shelf-pair"><input type="checkbox" checked={prefs.value.pairSounds} onChange={(ev) => setPrefs({ pairSounds: (ev.target as HTMLInputElement).checked })} /><span>{t('shelf.pairSounds')}</span></label>
       )}
       {tab.value === 'mine' && (
         <div class="shelf-mine-bar">

@@ -20,6 +20,7 @@ import { INTRO_NAMES, INTROS } from './intros.ts';
 import { END_SCREEN_NAMES, END_SCREENS } from './end-screens.ts';
 import { SHOW_NAMES, SHOW_PACKAGES } from './show-packages.ts';
 import { TRANSITION_KINDS, transitionPlan, type TransitionKind } from './transitions.ts';
+import { motionSoundTimes, TRANSITION_SOUNDS } from './sound-pairs.ts';
 import type { SoundEntry } from '@tramme/core';
 
 export type ShelfCategory = 'layers' | 'titles' | 'animations' | 'transitions' | 'effects' | 'colours' | 'backgrounds' | 'sounds' | 'models' | 'mine';
@@ -269,6 +270,15 @@ export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<s
   catch (err) { return { needs: 'nothing', said: (err as Error).message }; }
   const ops = r && typeof r === 'object' && 'ops' in r ? ((r as { ops?: Op[] }).ops ?? []) : [];
   return ops.length ? { label: tr(e.title), ops } : { needs: 'nothing' };
+}
+
+/** the sound that goes with an animation or a transition taken on this document, and the moments it lands on (plan F13.2); null for any other entry */
+export function pairedSound(e: ShelfEntry, ctx: Pick<ShelfContext, 'doc' | 'compId' | 'selection'>): { sound: string; times: number[] } | null {
+  const a = e.action;
+  if (a.kind === 'motion') return ctx.selection.length ? motionSoundTimes(ctx.doc, ctx.compId, ctx.selection, a.role, a.motion) : null;
+  // the cut is where the chosen clip starts: the transition is centred on it
+  if (a.kind === 'transition') { const l = ctx.doc.compositions[ctx.compId]?.layers[ctx.selection[0]]; return l ? { sound: TRANSITION_SOUNDS[a.transition], times: [l.in ?? 0] } : null; }
+  return null;
 }
 
 /** a colour look whose effects all act on a layer (not on the whole frame): one the person can dose */

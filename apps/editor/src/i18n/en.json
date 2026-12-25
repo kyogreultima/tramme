@@ -434,6 +434,8 @@
     "groupEnds": "End screens",
     "groupShows": "Show packages",
     "seconds": "{n} s",
+    "pairSounds": "Sounds with animations",
+    "pairedSaid": "The sound of {name}",
     "otherLooks": "Other looks",
     "words": "Words to show",
     "add": "Add",

@@ -4,13 +4,14 @@
 // transitions) goes on the layer or the clip it is dropped on, and a long hover tries it on the
 // chosen layers as a draft (S.draft), written nowhere until taken.
 
+import { prefs } from '../settings.ts';
 import { signal } from '@preact/signals';
 import type { Vec2 } from '@tramme/core';
 import { listCommands } from '../ai/commands.ts';
-import { runCommand } from '../ai/conversation.ts';
-import { t } from '../i18n/index.ts';
+import { decide, runCommand } from '../ai/conversation.ts';
+import { t, tr } from '../i18n/index.ts';
 import { pointer, type PresetType } from '@tramme/core';
-import { markUsed, presetEntry, shelfOps, type ShelfEntry } from '../shelf.ts';
+import { markUsed, pairedSound, presetEntry, shelfOps, type ShelfEntry } from '../shelf.ts';
 import { installed } from '../installed.ts';
 import { cancelDraft, commit, draft, S, select, toast } from '../state.ts';
 import { addNodeLayer, importFiles } from './LeftPanel.tsx';
@@ -44,7 +45,8 @@ export async function takeShelf(e: ShelfEntry, input: Record<string, unknown> = 
     void runCommand(cmd, { ...a.input, ...input });
     return true;
   }
-  const r = await shelfOps(e, { doc: S.doc.peek(), compId: S.compId.peek(), selection: S.selection.peek(), time: S.time.peek(), reg, at: where.at }, input);
+  const ctx = { doc: S.doc.peek(), compId: S.compId.peek(), selection: S.selection.peek(), time: S.time.peek(), reg, at: where.at };
+  const r = await shelfOps(e, ctx, input);
   if ('needs' in r) {
     if (r.needs === 'input' && a.kind === 'tool') { shelfAsking.value = { e, fields: a.required, values: {} }; return false; }
     toast(r.said ?? (r.needs === 'selection' ? t('shelf.needsSelection') : r.needs === 'cut' ? t('shelf.needsCut') : t('shelf.nothingHere')), 'info');
@@ -53,6 +55,14 @@ export async function takeShelf(e: ShelfEntry, input: Record<string, unknown> = 
   if (!commit(r.label, r.ops)) return false;
   if (r.select) select(r.select);
   markUsed(e.id);
+  // its sound, when the box says so (plan F13.2): placed the way of the / menu, as a change of its own that can be undone alone
+  const pair = prefs.peek().pairSounds ? pairedSound(e, ctx) : null, sfx = pair && listCommands(reg).find((c) => c.name === 'sfx');
+  if (pair && sfx) {
+    // the box ticked is the person's yes: the sound's change is applied as soon as it is proposed
+    const before = S.proposal.peek()?.id;
+    void runCommand(sfx, { sound: pair.sound, at: pair.times.join(', '), align: 'peak', vary: false, tune: false }, t('shelf.pairedSaid', { name: tr(e.title) }))
+      .then(() => { const p = S.proposal.peek(); if (p && p.id !== before && p.status === 'pending') decide(true); });
+  }
   shelfAsking.value = null;
   if (S.mobileTab.peek() === 'effects') S.mobileTab.value = 'viewport';
   return true;
