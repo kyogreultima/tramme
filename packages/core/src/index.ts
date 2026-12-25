@@ -23,6 +23,7 @@ export * from './validate.ts';
 export * from './doc-version.ts';
 export * from './format.ts';
 export * from './modifiers.ts';
+export * from './effect-cost.ts';
 export * from './sequence.ts';
 export * from './lipsync.ts';
 export * from './space.ts';

@@ -1363,6 +1363,10 @@
     "exampleGrid": "Glowing grid"
   },
   "inspector": {
+    "heavyEffect": "Heavy",
+    "heavyEffectHint": "This effect costs a lot to draw: the preview can draw it lighter while it plays (Settings), the export is always in full",
+    "adviceFlat": "A plain colour that fills the frame looks the same blurred: this effect costs for nothing here",
+    "adviceStill": "This layer does not move: its moments are all the same, so this effect costs for nothing here",
     "reactCurve": "What the sound gives, two seconds before and after now",
     "signalBeat": "Beat",
     "signalBar": "Bar",
@@ -1825,6 +1829,8 @@
     "cliDefault": "Its default model"
   },
   "settings": {
+    "lightEffects": "Heavy effects lighter while playing",
+    "lightEffectsHint": "While the preview plays, a layer with a heavy effect has its effects worked out at half size; a still picture and the export are always in full",
     "watermark": "Watermark",
     "watermarkHint": "The Tramme logo in the top left corner of your exported films. You can turn it off.",
     "watermarkBasic": "The Tramme logo in the top left corner of your exported films. Plus and Pro can turn it off.",

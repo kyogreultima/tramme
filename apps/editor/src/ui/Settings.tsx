@@ -133,6 +133,9 @@ function Preview() {
       <Row label={t('settings.prepareHeavy')} hint={t('settings.prepareHeavyHint')}>
         <Toggle on={p.prepare} onChange={(v) => setPrefs({ prepare: v })} />
       </Row>
+      <Row label={t('settings.lightEffects')} hint={t('settings.lightEffectsHint')}>
+        <Toggle on={p.lightEffects} onChange={(v) => setPrefs({ lightEffects: v })} />
+      </Row>
       <Row label={t('settings.sandboxPreview')} hint={t('settings.sandboxPreviewHint')}>
         <Toggle on={p.sandboxPreview} onChange={(v) => { setPrefs({ sandboxPreview: v }); void preview.reloadPlugins(); }} />
       </Row>

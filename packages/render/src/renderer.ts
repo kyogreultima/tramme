@@ -168,6 +168,8 @@ export interface RendererOptions {
   /** false: the picture is read right after drawing, never later (preview): one copy less per frame */
   preserve?: boolean;
   /** true (the editor's preview): a layer or effect that fails is drawn as a red frame and listed in `errors`, the rest renders; exports keep failing */
+  /** heavy effects worked out at half size (the preview while it plays: plan H16) */
+  lightEffects?: boolean;
   isolate?: boolean;
   /** true (the editor's preview, when its setting asks): a video with a proxy plays its proxy; exports leave it out */
   proxies?: boolean;
@@ -220,6 +222,8 @@ export class Renderer {
   private sy = 1;
   /** frames drawn quickly, a little less finely (Host.quick): the preview sets it while it moves; exports keep false */
   quick = false;
+  /** heavy effects worked out at half size (plan H16): the preview sets it while it plays, when the person asks for it; exports keep false */
+  lightEffects = false;
   /** seed of the last finished frame (for the YUV / RGBA dither) */
   lastSeed = 0;
   /** the picture laid over every frame this renderer finishes, by the frame's time, at the render's size, straight alpha: the watermark of an export (null: none) */
@@ -268,6 +272,7 @@ export class Renderer {
     r.scale = opts.scale ?? 1;
     r.preserve = opts.preserve ?? true;
     r.isolate = opts.isolate ?? false;
+    r.lightEffects = opts.lightEffects ?? false;
     r.canvasFilters = opts.canvasFilters;
     r.failureLabels = opts.failureLabels;
     r.pluginModule = opts.pluginModule;
@@ -459,6 +464,7 @@ export class Renderer {
   private env(frame: { t: number; frame: number; instance?: Instance }, compId = this.compId): DrawEnv {
     return {
       host: this.hostFactory(frame, compId), registry: this.registry, pool: this.pool, scale: [this.sx, this.sy], t: frame.t,
+      ...(this.lightEffects ? { lightEffects: true } : {}),
       ...(this.canvasFilters !== undefined ? { canvasFilters: this.canvasFilters } : {}),
       ...(this.failureLabels ? { failureLabels: this.failureLabels } : {}),
       layerAt: (id, t) => this.layerOf(id, t ?? frame.t, compId, frame.instance),

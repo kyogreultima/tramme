@@ -393,7 +393,7 @@ class Preview {
       return new Promise((res) => small.toBlob(res, 'image/webp', 0.82));
     }
     // every video frame exact, then drawn once more right before reading (the canvas keeps nothing between tasks)
-    r.quick = false;
+    r.quick = false; r.lightEffects = false;
     await r.renderComplete(t);
     r.render(t);
     const k = Math.min(1, width / this.canvas.width);
@@ -466,6 +466,8 @@ class Preview {
     if (!sandboxed) this.setScale(r, scale, still);
     // moving: the videos drawn quickly (Host.quick); the sharp picture that follows draws them finely
     r.quick = moving || scrubbing;
+    // heavy effects drawn lighter while the picture plays, when the person asks for it (plan H16); a still picture is full
+    r.lightEffects = playing && prefs.peek().lightEffects;
     const t0 = performance.now();
     try {
       if (sandboxed) {
@@ -573,7 +575,7 @@ class Preview {
     const r = this.renderer;
     if (!r) return;
     const still = this.stillScale(), t = S.time.peek();
-    r.quick = false;
+    r.quick = false; r.lightEffects = false;
     try {
       // a new size clears the canvas: show a quick frame at that size first
       if (Math.abs(r.scale - still) > 1e-6) { this.setScale(r, still, still); r.render(t, { samples: 1, checker: true }); }

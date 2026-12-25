@@ -1363,6 +1363,10 @@
     "exampleGrid": "Grille lumineuse"
   },
   "inspector": {
+    "heavyEffect": "Lourd",
+    "heavyEffectHint": "Cet effet coûte cher à dessiner : l’aperçu peut l’alléger pendant la lecture (Réglages), l’export reste toujours complet",
+    "adviceFlat": "Un aplat qui remplit l’image ne change pas une fois flouté : cet effet coûte pour rien ici",
+    "adviceStill": "Ce calque ne bouge pas : tous ses instants sont les mêmes, cet effet coûte donc pour rien ici",
     "reactCurve": "Ce que donne le son, deux secondes avant et après maintenant",
     "signalBeat": "Temps",
     "signalBar": "Mesure",
@@ -1825,6 +1829,8 @@
     "cliDefault": "Son modèle par défaut"
   },
   "settings": {
+    "lightEffects": "Effets lourds allégés pendant la lecture",
+    "lightEffectsHint": "Pendant la lecture, un calque à effet lourd voit ses effets calculés à demi-taille ; l’image arrêtée et l’export restent toujours complets",
     "watermark": "Filigrane",
     "watermarkHint": "Le logo Tramme en haut à gauche de vos films exportés. Vous pouvez le retirer.",
     "watermarkBasic": "Le logo Tramme en haut à gauche de vos films exportés. Plus et Pro peuvent le retirer.",

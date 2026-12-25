@@ -298,3 +298,6 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .driver-popover.tramme-tour .driver-popover-arrow-side-top { border-top-color: var(--raised); }
 .driver-popover.tramme-tour .driver-popover-arrow-side-bottom { border-bottom-color: var(--raised); }
 .driver-active-element { border-radius: var(--r-sm); }
+
+/* a heavy effect's mark (plan H16) */
+.fx-heavy { font-size: var(--fs-xs); padding: 0 6px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); white-space: nowrap; }

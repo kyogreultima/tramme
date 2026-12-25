@@ -22,6 +22,7 @@ import { pickColor } from '../dropper.ts';
 import { SceneCode, sceneFolder } from './SceneCode.tsx';
 import { TimeVolumeView, type VolumeRows } from './TimeVolume.tsx';
 import { CodeEditor } from './CodeEditor.tsx';
+import { effectAdvice } from '../effect-advice.ts';
 import { GLSL_EXAMPLES } from '../glsl.ts';
 import { distributionVolume, modifierVolume } from '../field-volume.ts';
 import { ColorField, NumberField, openMenu, Popover, Select, Seg, TextInput, Toggle, type MenuItem } from './controls.tsx';
@@ -1074,11 +1075,14 @@ function EffectsSection({ ctx, base, address, effects, stage, title }: { ctx: Ct
       {effects.map((fx, i) => {
         const def = reg.hasEffect(fx.type) ? reg.effect(fx.type) : null;
         const wanted = def?.needs && fx.enabled !== false && staticValue(fx.props?.[def.needs] as Prop) == null ? def.props[def.needs] : null;
+        // what it costs on this layer: a mark when heavy, a word when heavy for nothing (plan H16)
+        const cost = layer && def ? effectAdvice(reg, ctx.doc.compositions[ctx.compId], layer, fx) : null;
         return (
           <div key={fx.id} class={`fx${dragging === i ? ' dragging' : ''}`} onDragOver={(e) => { if (from.current !== null) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); drop(i); }}>
             <div class="fx-head" draggable onDragStart={(e) => { drag(i); e.dataTransfer?.setData('text/plain', fx.id); }} onDragEnd={() => drag(null)}>
               <Toggle on={fx.enabled !== false} onChange={(v) => commit(v ? t('inspector.enableEffect') : t('inspector.disableEffect'), setAtOps(ctx.doc, `${base}/effects/${i}/enabled`, v))} />
               <span class="fx-title">{def ? tr(def.title) : fx.type}</span>
+              {cost?.heavy && <span class="fx-heavy" title={t('inspector.heavyEffectHint')}>{t('inspector.heavyEffect')}</span>}
               {def?.measures === 'motion' && layerId && <button class="icon-btn xs" title={t('inspector.measureMotion')} onClick={() => void measureMotion(ctx.compId, layerId, fx.id)}><Icon name="target" /></button>}
               {def && Object.keys(fx.props ?? {}).length > 0 && <button class="icon-btn xs" title={t('inspector.resetEffect')} onClick={() => commit(t('inspector.resetEffect'), [{ op: 'replace', path: `${base}/effects/${i}/props`, value: addedProps(def, at()) }])}><Icon name="undo" /></button>}
               <button class="icon-btn xs" title={t('inspector.copyEffect')} onClick={() => { copiedEffect.value = structuredClone(fx); toast(t('inspector.effectCopied', { name: def ? tr(def.title) : fx.type }), 'info'); }}><Icon name="copy" /></button>
@@ -1086,6 +1090,7 @@ function EffectsSection({ ctx, base, address, effects, stage, title }: { ctx: Ct
               <button class="icon-btn xs" title={t('common.remove')} onClick={() => commit(t('common.removeName', { name: def ? tr(def.title) : fx.type }), [{ op: 'remove', path: `${base}/effects/${i}` }])}><Icon name="x" /></button>
             </div>
             {wanted && <div class="fx-needs"><Icon name="info" />{t('inspector.effectNeeds', { name: tr(wanted.label ?? def!.needs!) })}</div>}
+            {cost?.advice && fx.enabled !== false && <div class="fx-needs fx-advice"><Icon name="info" />{t(cost.advice)}</div>}
             {def && fx.enabled !== false && (Object.values(def.props).some((d) => d.group)
               ? grouped(def.schemaOf?.(fx.props as never) ?? def.props, '').map(([g, schema]) => (
                 <FxGroup key={g} id={`${fx.type}.${g}`} title={tr(g)}>

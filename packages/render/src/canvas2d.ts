@@ -10,7 +10,7 @@
 // When the environment isolates errors (the editor's preview), a layer that
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
-import { applyMat, cameraPlace, DEFAULT_PERSPECTIVE, failureOf, isTransitionType, transitionEdge, transitionOther, transitionProgress, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
+import { applyMat, cameraPlace, effectCost, HEAVY_EFFECT, DEFAULT_PERSPECTIVE, failureOf, isTransitionType, transitionEdge, transitionOther, transitionProgress, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
 import { effectSteps, glChain, maxTextureSize, nodeContext, resizeNode, seedOf, warpQuad, type LayerInfo } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
@@ -82,6 +82,8 @@ export interface DrawEnv {
   layerAt?: (layerId: string, t?: number) => EvaluatedLayer | null;
   /** a morph between two scenes drawn at p, in the incoming scene's frame (plan G9): false when it cannot be */
   morph?: (ctx: CanvasRenderingContext2D, into: EvaluatedLayer, fromId: string, p: number, links: string) => boolean;
+  /** the preview while it plays: a layer with a heavy effect has its effects worked out at half size (plan H16); exports never */
+  lightEffects?: boolean;
   /** the composition time of the frame (GLSL effects' uTime) */
   t?: number;
   /** the composition camera's perspective, px: the distance layers turned around x or y are seen from (1000 without a camera) */
@@ -628,7 +630,9 @@ function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
     const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
     // effects run as GLSL go over the layer's box grown by their reach, not the whole frame, when each says how far it reaches
     let baked = false;
-    const glBox = fx.some(({ type }) => usesGl(type!, env)) && !moving && !crop && mixOf(L) >= 1 && fx.every(({ type }) => !Object.values(type!.props).some((d) => d.type === 'layer'))
+    // while the preview plays, a heavy effect is worked out at half size (plan H16)
+    const light = !!env.lightEffects && fx.some(({ e, type }) => !!type && effectCost(type, e.props, k) >= HEAVY_EFFECT);
+    const glBox = !light && fx.some(({ type }) => usesGl(type!, env)) && !moving && !crop && mixOf(L) >= 1 && fx.every(({ type }) => !Object.values(type!.props).some((d) => d.type === 'layer'))
       ? filterBox(L, env, at, fx, k, w, h, 0, true) : null;
     if (glBox && glBox.w > 0 && glBox.h > 0 && glBox.w * glBox.h < 0.6 * w * h) {
       const part = env.pool.get(glBox.w, glBox.h);
@@ -661,7 +665,23 @@ function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
         sheets.push(sheet.ctx);
         frames.set(e, { canvas: sheet.ctx.canvas, grid: sheet.grid });
       }
-      try { baked = runEffects(off, fx, L, env, k, { place: new DOMMatrix([at.a, at.b, at.c, at.d, at.e - x, at.f - y]), under: under?.canvas, before: before?.canvas, frames }); }
+      const place = new DOMMatrix([at.a, at.b, at.c, at.d, at.e - x, at.f - y]);
+      try {
+        if (!light) baked = runEffects(off, fx, L, env, k, { place, under: under?.canvas, before: before?.canvas, frames });
+        else {
+          // the layer at half size: its effects and their filters worked out there, then laid back at full size
+          const W2 = Math.max(1, Math.ceil(w / 2)), H2 = Math.max(1, Math.ceil(h / 2)), half = env.pool.get(W2, H2), done = env.pool.get(W2, H2);
+          const env2 = { ...env, scale: [(env.scale?.[0] ?? 1) / 2, (env.scale?.[1] ?? 1) / 2] as [number, number] };
+          try {
+            half.drawImage(off.canvas, 0, 0, W2, H2);
+            const filtered = runEffects(half, fx, L, env2, k / 2, { place: new DOMMatrix([0.5, 0, 0, 0.5, 0, 0]).multiply(place), under: under?.canvas, before: before?.canvas, frames });
+            const f2 = filtered ? '' : filterOf(fx, env2, k / 2);
+            done.save(); if (f2) done.filter = f2; done.drawImage(half.canvas, 0, 0); done.restore();
+            off.save(); off.setTransform(1, 0, 0, 1, 0, 0); off.clearRect(0, 0, w, h); off.drawImage(done.canvas, 0, 0, W2, H2, 0, 0, w, h); off.restore();
+            baked = true;
+          } finally { env.pool.release(half); env.pool.release(done); }
+        }
+      }
       finally { if (under) env.pool.release(under); if (before) env.pool.release(before); for (const c of sheets) env.pool.release(c); }
     }
     if (moving && moves) {
