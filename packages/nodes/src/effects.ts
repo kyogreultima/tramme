@@ -1792,6 +1792,111 @@ vec4 effect(vec2 uv) {
   },
 };
 
+/** Distortions (plan H8.3): moving noise, heat, a bend, a plane seen at an angle */
+const FBM = `#include <noise>
+float fbm(vec2 p, float octaves) { float s = 0.0, a = 0.5, n = 0.0; for (int i = 0; i < 6; i++) { if (float(i) >= octaves) break; s += a * valueNoise(p); n += a; p = p * 2.03 + 17.1; a *= 0.5; } return s / max(n, 1e-3); }`;
+
+export const turbulence: EffectType<{ amount: number; size: number; speed: number; detail: number }> = {
+  type: 'fx.turbulence', title: 'Turbulence', category: 'Distort', stage: 'layer',
+  description: 'the picture pushed about by moving noise, as through rough glass, smoke or water',
+  props: {
+    amount: { type: 'number', default: 12, min: 0, max: 200, step: 0.5, unit: 'px', label: 'Amount' },
+    size: { type: 'number', default: 80, min: 4, max: 2000, step: 1, unit: 'px', label: 'Size', description: 'how big the swirls are' },
+    speed: { type: 'number', default: 0.5, min: 0, max: 10, step: 0.05, label: 'Speed' },
+    detail: { type: 'number', default: 3, min: 1, max: 6, step: 1, label: 'Detail' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.amount * k) + 1 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+${FBM}
+vec4 effect(vec2 uv) {
+  vec2 p = uv * uRes, q = p / max(u_size * uScale, 1e-3) + uSeed * 13.0;
+  float t = uTime * u_speed;
+  vec2 d = vec2(fbm(q + vec2(t, 0.0), u_detail), fbm(q + vec2(5.2, 1.3) - vec2(0.0, t), u_detail)) - 0.5;
+  return readPx(p + d * 2.0 * u_amount * uScale);
+}`,
+  },
+};
+
+export const heatHaze: EffectType<{ amount: number; size: number; speed: number; height: number }> = {
+  type: 'fx.heatHaze', title: 'Heat haze', category: 'Distort', stage: 'layer',
+  description: 'the air shimmering over something hot, rising from the bottom of the layer',
+  props: {
+    amount: { type: 'number', default: 3, min: 0, max: 40, step: 0.1, unit: 'px', label: 'Amount' },
+    size: { type: 'number', default: 18, min: 2, max: 400, step: 0.5, unit: 'px', label: 'Size' },
+    speed: { type: 'number', default: 60, min: 0, max: 1000, step: 1, unit: 'px', label: 'Rise', description: 'pixels a second the shimmer rises' },
+    height: { type: 'number', default: 1, min: 0.05, max: 1, step: 0.01, label: 'Height', description: 'how far up the layer it reaches' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.amount * k) + 1 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+${FBM}
+vec4 effect(vec2 uv) {
+  vec2 p = uv * uRes;
+  float h = (uBox.w - uv.y) / max(uBox.w - uBox.y, 1e-6);
+  // strongest at the bottom, fading up to its height
+  float fade = smoothstep(1.0, 0.0, (1.0 - h) / max(u_height, 1e-3));
+  vec2 q = vec2(p.x, p.y - u_speed * uScale * uTime) / max(u_size * uScale, 1e-3) + uSeed * 7.0;
+  float d = fbm(q * vec2(1.0, 0.5), 3.0) - 0.5;
+  return readPx(p + vec2(d * 2.0, d * 0.6) * u_amount * uScale * fade);
+}`,
+  },
+};
+
+export const bend: EffectType<{ amount: number; axis: string }> = {
+  type: 'fx.bend', title: 'Bend', category: 'Distort', stage: 'layer',
+  description: 'the layer bent along an arc: its ends drawn down while its middle stays, or up',
+  props: {
+    amount: { type: 'number', default: 0.3, min: -1, max: 1, step: 0.01, label: 'Amount', description: 'above 0 the ends go down (an arch), below 0 up (a smile)' },
+    axis: { type: 'enum', default: 'horizontal', options: ['horizontal', 'vertical'], label: 'Along' },
+  },
+  canvas2d: { reach: () => Infinity },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec2 c = boxPoint(vec2(0.5)), p = uv * uRes, size = (uBox.zw - uBox.xy) * uRes;
+  if (u_axis < 0.5) {
+    float x = (p.x - c.x) / max(size.x, 1e-3) * 2.0;
+    return readPx(p + vec2(0.0, u_amount * size.y * 0.5 * x * x));
+  }
+  float y = (p.y - c.y) / max(size.y, 1e-3) * 2.0;
+  return readPx(p - vec2(u_amount * size.x * 0.5 * y * y, 0.0));
+}`,
+  },
+};
+
+export const perspective: EffectType<{ tilt: number; turn: number; fov: number }> = {
+  type: 'fx.perspective', title: 'Perspective', category: 'Distort', stage: 'layer',
+  description: 'the layer\'s picture seen at an angle, as a sign or a screen turned away, inside its own box',
+  props: {
+    tilt: { type: 'number', default: 0, min: -80, max: 80, step: 0.5, unit: 'deg', label: 'Tilt', description: 'turned around its width: the top leaning away above 0' },
+    turn: { type: 'number', default: 25, min: -80, max: 80, step: 0.5, unit: 'deg', label: 'Turn', description: 'turned around its height: the right side away above 0' },
+    fov: { type: 'number', default: 50, min: 5, max: 140, step: 1, unit: 'deg', label: 'Field of view', description: 'wider shows the angle more strongly' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec2 c = boxPoint(vec2(0.5)), p = uv * uRes, size = (uBox.zw - uBox.xy) * uRes;
+  float d = length(size) * 0.5 / tan(radians(u_fov) * 0.5);
+  float a = radians(u_tilt), b = -radians(u_turn);
+  // the plane turned (around y, then x); a ray from the eye through the point meets it
+  mat3 R = mat3(1.0, 0.0, 0.0, 0.0, cos(a), sin(a), 0.0, -sin(a), cos(a)) * mat3(cos(b), 0.0, -sin(b), 0.0, 1.0, 0.0, sin(b), 0.0, cos(b));
+  vec3 n = R * vec3(0.0, 0.0, 1.0), eye = vec3(0.0, 0.0, -d), dir = vec3(p - c, 0.0) - eye;
+  float den = dot(dir, n);
+  if (abs(den) < 1e-5) return vec4(0.0);
+  float t = -dot(eye, n) / den;
+  if (t <= 0.0) return vec4(0.0);
+  vec3 local = transpose(R) * (eye + dir * t);
+  return readPx(c + local.xy);
+}`,
+  },
+};
+
 export const shadow: EffectType<{ color: string; blur: number; offset: [number, number] }> = {
   type: 'fx.shadow', title: 'Drop shadow', category: 'Effects', stage: 'layer',
   props: {

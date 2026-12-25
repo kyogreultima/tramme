@@ -109,4 +109,32 @@ describe.skipIf(!CHROME)('distortions', () => {
     let arms = 0; for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; if (at(k, Math.round(160 + 60 * Math.cos(a)), Math.round(90 + 60 * Math.sin(a))) > 128) arms++; }
     expect(arms).toBe(6);
   }, 60_000);
+
+  it('pushes the picture about by its amount at most, differently from one moment to the next (turbulence, heat haze)', async () => {
+    const line = { l: rect(160, 90, 2, H) };
+    const a = await still(film({ type: 'fx.turbulence', props: { amount: 10, size: 40 } }, line), 0);
+    const b = await still(film({ type: 'fx.turbulence', props: { amount: 10, size: 40 } }, line), 1);
+    let far = 0, moved = 0, differs = 0;
+    for (let y = 2; y < H - 2; y++) { const x = colOf(a, y); if (x < 0) continue; far = Math.max(far, Math.abs(x - 160)); moved += Math.abs(x - 160) > 1.5 ? 1 : 0; differs += Math.abs(colOf(b, y) - x) > 1 ? 1 : 0; }
+    expect(far).toBeLessThanOrEqual(11.5); expect(moved).toBeGreaterThan(30); expect(differs).toBeGreaterThan(30);
+    const h = await still(film({ type: 'fx.heatHaze', props: { amount: 4, height: 0.5 } }, line), 0.5);
+    let top = 0, bottom = 0; for (let y = 2; y < 60; y++) top = Math.max(top, Math.abs(colOf(h, y) - 160)); for (let y = 120; y < 178; y++) bottom = Math.max(bottom, Math.abs(colOf(h, y) - 160));
+    expect(top).toBeLessThan(1); expect(bottom).toBeGreaterThan(1);
+  }, 60_000);
+
+  it('bends a line into an arch, and shows a plane turned away as a trapezium', async () => {
+    const line = { l: rect(160, 90, W, 2) };
+    const rowOf = (b: Buffer, x: number) => { let s = 0, n = 0; for (let y = 0; y < H; y++) if (at(b, x, y) > 128) { s += y; n++; } return n ? s / n : -1; };
+    const b = await still(film({ type: 'fx.bend', props: { amount: 0.3 } }, line));
+    // the box is the frame: its ends 0.3 of half its height lower (27 px), its middle where it was
+    expect(Math.abs(rowOf(b, 160) - 89.5)).toBeLessThan(1.5);
+    expect(rowOf(b, 10) - rowOf(b, 160)).toBeGreaterThan(18);
+    const card = { c: rect(160, 90, 200, 120) };
+    const p = await still(film({ type: 'fx.perspective', props: { turn: 35, fov: 60 } }, card));
+    const heightAt = (x: number) => { let n = 0; for (let y = 0; y < H; y++) n += at(p, x, y) > 128 ? 1 : 0; return n; };
+    // its right side turned away: shorter than its left
+    const lit2 = (x: number) => heightAt(x) > 0;
+    let left = 0, right = W - 1; while (left < W && !lit2(left)) left++; while (right > 0 && !lit2(right)) right--;
+    expect(heightAt(left + 3)).toBeGreaterThan(heightAt(right - 3) + 10);
+  }, 60_000);
 });
