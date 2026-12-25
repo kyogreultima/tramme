@@ -1346,6 +1346,12 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "hexagon": "Hexagon",
+    "triangle": "Triangle",
+    "bayer": "Grid",
+    "blueNoise": "Blue noise",
+    "mono": "Black and white",
+    "twoColours": "Two colours",
     "lookLines": "Lines",
     "lookGrey": "Grey",
     "radial": "Radial",

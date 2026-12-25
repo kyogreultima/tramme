@@ -683,6 +683,140 @@ export const emboss: EffectType<{ angle: number; height: number; mode: string }>
   },
 };
 
+/** Stylisation (plan H6.1) */
+const LUMA = 'vec3(0.2126, 0.7152, 0.0722)';
+
+export const pixelate: EffectType<{ size: number; shape: string }> = {
+  type: 'fx.pixelate', title: 'Pixelate', category: 'Stylize', stage: 'layer',
+  description: 'the picture in cells of one colour each: squares, hexagons or triangles',
+  props: {
+    size: { type: 'number', default: 12, min: 2, max: 120, step: 1, unit: 'px', label: 'Size' },
+    shape: { type: 'enum', default: 'square', options: ['square', 'hexagon', 'triangle'], label: 'Shape' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.size * k) },
+  gl: {
+    code: `vec2 cellOf(vec2 p, float s) {
+  if (u_shape < 0.5) return (floor(p / s) + 0.5) * s;
+  if (u_shape < 1.5) {
+    // the nearer of the two hexagon grids' centres
+    vec2 r = vec2(1.0, 1.7320508) * s, h = r * 0.5;
+    vec2 a = mod(p, r) - h, b = mod(p - h, r) - h;
+    return dot(a, a) < dot(b, b) ? p - a : p - b;
+  }
+  // a square halved along its diagonal: the triangle the point is in, by its middle
+  vec2 o = floor(p / s) * s, f = (p - o) / s;
+  return o + (f.x > f.y ? vec2(2.0, 1.0) : vec2(1.0, 2.0)) / 3.0 * s;
+}
+vec4 effect(vec2 uv) {
+  float s = max(u_size * uScale, 1.0);
+  vec2 c = cellOf(uv * uRes, s);
+  // a few points about the cell's middle: one colour that does not flicker as the picture moves under it
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 || i == 3 ? -0.2 : 0.2, i < 2 ? -0.2 : 0.2) * s; sum += texture(uImage, clamp((c + o) / uRes, vec2(0.0), vec2(1.0))); }
+  return sum * 0.25;
+}`,
+  },
+};
+
+export const posterize: EffectType<{ levels: number }> = {
+  type: 'fx.posterize', title: 'Posterize', category: 'Stylize', stage: 'layer',
+  description: 'each colour channel cut to a few levels: flat areas of colour, as a screen print',
+  props: { levels: { type: 'number', default: 5, min: 2, max: 32, step: 1, label: 'Levels' } },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv);
+  if (c.a <= 0.0) return c;
+  float n = max(floor(u_levels + 0.5) - 1.0, 1.0);
+  return vec4(floor(c.rgb / c.a * n + 0.5) / n * c.a, c.a);
+}`,
+  },
+};
+
+export const threshold: EffectType<{ level: number; softness: number; dark: string; light: string }> = {
+  type: 'fx.threshold', title: 'Threshold', category: 'Stylize', stage: 'layer',
+  description: 'two colours only: what is lighter than the level in one, the rest in the other',
+  props: {
+    level: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: 'Level' },
+    softness: { type: 'number', default: 0, min: 0, max: 0.5, step: 0.01, label: 'Softness' },
+    dark: { type: 'color', default: '#000000', label: 'Dark' },
+    light: { type: 'color', default: '#FFFFFF', label: 'Light' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv);
+  if (c.a <= 0.0) return c;
+  float y = dot(c.rgb / c.a, ${LUMA}), w = max(u_softness, 0.002);
+  vec4 o = mix(u_dark, u_light, smoothstep(u_level - w, u_level + w, y));
+  return vec4(o.rgb * o.a, o.a) * c.a;
+}`,
+  },
+};
+
+export const gradientMap: EffectType<{ count: number; color1: string; color2: string; color3: string; color4: string; color5: string; amount: number }> = {
+  type: 'fx.gradientMap', title: 'Gradient map', category: 'Colour', stage: 'layer',
+  description: 'the picture\'s light laid along two to five colours: its shadows in the first, its highlights in the last',
+  props: {
+    count: { type: 'number', default: 3, min: 2, max: 5, step: 1, label: 'Colours' },
+    color1: { type: 'color', default: '#1B1035', label: 'Colour 1', description: 'the shadows' },
+    color2: { type: 'color', default: '#C2365F', label: 'Colour 2' },
+    color3: { type: 'color', default: '#FFD37A', label: 'Colour 3' },
+    color4: { type: 'color', default: '#FFF6E0', label: 'Colour 4' },
+    color5: { type: 'color', default: '#FFFFFF', label: 'Colour 5' },
+    amount: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: 'Amount' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv);
+  if (c.a <= 0.0) return c;
+  vec3 rgb = c.rgb / c.a;
+  float n = clamp(floor(u_count + 0.5), 2.0, 5.0) - 1.0, x = clamp(dot(rgb, ${LUMA}), 0.0, 1.0) * n;
+  vec4 stops[5] = vec4[5](u_color1, u_color2, u_color3, u_color4, u_color5);
+  int i = int(min(floor(x), n - 1.0));
+  vec3 m = mix(stops[i].rgb, stops[i + 1].rgb, x - float(i));
+  return vec4(mix(rgb, m, u_amount) * c.a, c.a);
+}`,
+  },
+};
+
+export const dither: EffectType<{ method: string; levels: number; palette: string; dark: string; light: string; size: number }> = {
+  type: 'fx.dither', title: 'Dither', category: 'Stylize', stage: 'layer',
+  description: 'a few colours only, the shades between them made of patterned dots, as old screens and printers did',
+  props: {
+    method: { type: 'enum', default: 'bayer', options: ['bayer', 'blueNoise'], label: 'Pattern', description: 'an ordered grid, or blue noise (even, without a grid)' },
+    levels: { type: 'number', default: 2, min: 2, max: 16, step: 1, label: 'Levels', description: 'per channel' },
+    palette: { type: 'enum', default: 'colour', options: ['colour', 'mono', 'twoColours'], label: 'Palette', description: 'the picture\'s own channels, black and white, or two colours of your choice' },
+    dark: { type: 'color', default: '#1B1035', label: 'Dark' },
+    light: { type: 'color', default: '#F2E9DC', label: 'Light' },
+    size: { type: 'number', default: 2, min: 1, max: 12, step: 1, unit: 'px', label: 'Dot size' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `float bayer8(vec2 p) {
+  // the 8 by 8 ordered matrix, from its coordinates' bits interleaved
+  ivec2 q = ivec2(mod(p, 8.0)); int x = q.x, y = q.y ^ q.x, v = 0;
+  for (int b = 0; b < 3; b++) { v = (v << 2) | (((y >> (2 - b)) & 1) << 1) | ((x >> (2 - b)) & 1); }
+  return (float(v) + 0.5) / 64.0;
+}
+float blueish(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+vec4 effect(vec2 uv) {
+  float s = max(floor(u_size * uScale + 0.5), 1.0);
+  vec2 cell = floor(uv * uRes / s);
+  vec4 c = texture(uImage, clamp((cell + 0.5) * s / uRes, vec2(0.0), vec2(1.0)));
+  if (c.a <= 0.0) return c;
+  float t = (u_method < 0.5 ? bayer8(cell) : blueish(cell)) - 0.5;
+  float n = max(floor(u_levels + 0.5) - 1.0, 1.0);
+  vec3 rgb = c.rgb / c.a;
+  if (u_palette < 0.5) return vec4(clamp(floor(rgb * n + 0.5 + t), 0.0, n) / n * c.a, c.a);
+  float y = clamp(floor(dot(rgb, ${LUMA}) * n + 0.5 + t), 0.0, n) / n;
+  vec3 o = u_palette < 1.5 ? vec3(y) : mix(u_dark.rgb, u_light.rgb, y);
+  return vec4(o * c.a, c.a);
+}`,
+  },
+};
+
 export const shadow: EffectType<{ color: string; blur: number; offset: [number, number] }> = {
   type: 'fx.shadow', title: 'Drop shadow', category: 'Effects', stage: 'layer',
   props: {

@@ -1,0 +1,78 @@
+// Stylisation (plan H6): pixelate, posterize, threshold, gradient map, dither and the rest, drawn in Chrome.
+// Contributors without Chrome skip it.
+
+import sharp from 'sharp';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CHROME } from '../src/browser.ts';
+import type { AuditPage } from '../../../scripts/audit/units.ts';
+
+const units = CHROME ? await import('../../../scripts/audit/units.ts') : null;
+const W = 320, H = 180;
+
+/** a grey ramp, black at the left to white at the right, carrying the effect */
+const film = (effect: Record<string, unknown> | null, layer?: Record<string, unknown>) => ({
+  schema: 'tramme/1', meta: { title: 'stylize' }, tokens: {}, assets: {}, root: 'main',
+  compositions: { main: { name: 'main', width: W, height: H, fps: 30, duration: 1, background: '#000000', order: ['a'], layers: {
+    a: { ...(layer ?? { type: 'shape.rect', transform: { position: [160, 90] }, props: { size: [W, H], fill: { type: 'linear', from: [-160, 0], to: [160, 0], stops: [[0, '#000000'], [1, '#FFFFFF']] } } }), ...(effect ? { effects: [{ id: 'e', ...effect }] } : {}) },
+  } } },
+});
+
+describe.skipIf(!CHROME)('stylisation', () => {
+  let page: AuditPage;
+  beforeAll(async () => { page = await units!.openAuditPage(); }, 120_000);
+  afterAll(async () => { await page?.close(); });
+  const still = async (doc: unknown) => {
+    await page.call('open', doc, { raster: 'gpu' });
+    const r = await page.call('still', 0.5);
+    expect(r.errors).toEqual([]);
+    return sharp(Buffer.from((r.url as string).split(',')[1], 'base64')).removeAlpha().raw().toBuffer();
+  };
+  const at = (b: Buffer, x: number, y: number, ch = 0) => b[(y * W + x) * 3 + ch];
+  const row = (b: Buffer, y: number) => Array.from({ length: W }, (_, x) => at(b, x, y));
+  /** the values of a row, each put to the nearest of `levels` within a step (half floats round 85 to 84) */
+  const near = (r: number[], levels: number[]) => [...new Set(r.map((v) => levels.find((l) => Math.abs(l - v) <= 1) ?? v))].sort((a, b) => a - b);
+
+  it('pixelates in square cells of its size, one colour each; in hexagons and triangles too', async () => {
+    const sq = await still(film({ type: 'fx.pixelate', props: { size: 16 } }));
+    const r = row(sq, 40);
+    // one value across a cell, another across the next
+    expect(new Set(r.slice(33, 47)).size).toBe(1);
+    expect(r[40]).not.toBe(r[56]);
+    expect(new Set([at(sq, 40, 33), at(sq, 40, 46), at(sq, 46, 40)]).size).toBe(1);
+    for (const shape of ['hexagon', 'triangle']) {
+      const b = await still(film({ type: 'fx.pixelate', props: { size: 16, shape } }));
+      // flat cells: few steps along a row, where the ramp changes at almost every pixel
+      const r2 = row(b, 40);
+      expect(r2.filter((v, x) => x > 0 && Math.abs(v - r2[x - 1]) > 1).length).toBeLessThan(50);
+    }
+  }, 60_000);
+
+  it('posterizes to its number of levels, and thresholds to two colours at its level', async () => {
+    const p = await still(film({ type: 'fx.posterize', props: { levels: 4 } }));
+    expect(near(row(p, 90), [0, 85, 170, 255])).toEqual([0, 85, 170, 255]);
+    const t = await still(film({ type: 'fx.threshold', props: { level: 0.5, dark: '#000000', light: '#FF0000' } }));
+    expect([at(t, 100, 90), at(t, 220, 90), at(t, 220, 90, 1)]).toEqual([0, 255, 0]);
+  }, 60_000);
+
+  it('maps the light along its colours: the first at black, the last at white, the middle one halfway', async () => {
+    const g = await still(film({ type: 'fx.gradientMap', props: { count: 3, color1: '#0000FF', color2: '#00FF00', color3: '#FF0000' } }));
+    const px = (x: number) => [at(g, x, 90), at(g, x, 90, 1), at(g, x, 90, 2)];
+    expect(px(0)[2]).toBeGreaterThan(240);
+    expect(px(319)[0]).toBeGreaterThan(240);
+    // the ramp's middle (a luma near half) on the second colour
+    expect(px(160)[1]).toBeGreaterThan(200);
+  }, 60_000);
+
+  it('dithers a mid grey to about half black and half white dots, in its two colours too', async () => {
+    const d = await still(film({ type: 'fx.dither', props: { palette: 'mono', size: 1 } }));
+    // only the two levels; around the middle, about half of each
+    expect(near(row(d, 90), [0, 255])).toEqual([0, 255]);
+    let white = 0; for (let y = 80; y < 96; y++) for (let x = 152; x < 168; x++) white += at(d, x, y) > 128 ? 1 : 0;
+    expect(Math.abs(white - 128)).toBeLessThan(24);
+    for (const method of ['bayer', 'blueNoise']) {
+      const two = await still(film({ type: 'fx.dither', props: { method, palette: 'twoColours', dark: '#0000FF', light: '#FFFF00', size: 2 } }));
+      expect(new Set(row(two, 90).map((_, x) => `${at(two, x, 90) > 128 ? 255 : 0},${at(two, x, 90, 2) > 128 ? 255 : 0}`))).toEqual(new Set(['0,255', '255,0']));
+      expect(row(two, 90).every((v, x) => v <= 1 || v >= 254) && row(two, 90).every((_, x) => at(two, x, 90, 2) <= 1 || at(two, x, 90, 2) >= 254)).toBe(true);
+    }
+  }, 60_000);
+});

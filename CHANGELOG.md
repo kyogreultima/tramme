@@ -107,6 +107,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Gradient overlay, long shadow, extrude and reflection styles; effects keyed to a group now follow its layers' box.
 - Glass effect: what is under a layer seen through its shape, frosted or bent at the rim like liquid glass.
 - Sharpen, denoise, find edges and emboss effects.
+- Pixelate, posterize, threshold, gradient map and dither effects.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
