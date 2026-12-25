@@ -119,10 +119,10 @@ export function ShelfPanel() {
       )}
       <div class="shelf-grid" role="list" ref={grid} onKeyDown={keys}>
         {!shown.length && <div class="empty">{tab.value === 'mine' && !query.value ? t('shelf.mineEmpty') : t('common.noMatch')}</div>}
-        {tab.value === 'mine' && !query.value
-          // my presets by folder, the ones in none last
-          ? byFolder(shown).map(([folder, list]) => [
-            <div key={`folder:${folder}`} class="shelf-folder" role="presentation">{folder || t('myPresets.noFolder')}</div>,
+        {(tab.value === 'mine' || tab.value === 'colours') && !query.value
+          // my presets by folder, the ones in none last; the colour looks by family, in the order they come
+          ? byFolder(shown, tab.value === 'mine').map(([folder, list]) => [
+            <div key={`folder:${folder}`} class="shelf-folder" role="presentation">{tab.value === 'mine' ? folder || t('myPresets.noFolder') : tr(folder) || t('shelf.otherLooks')}</div>,
             ...list.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} />),
           ])
           : shown.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} />)}
@@ -131,11 +131,11 @@ export function ShelfPanel() {
   );
 }
 
-/** entries grouped by their folder (their detail), folders in order, the ones in none last */
-function byFolder(list: ShelfEntry[]): [string, ShelfEntry[]][] {
+/** entries grouped by their folder, the ones in none last; the folders in alphabetical order, or in the order they come */
+function byFolder(list: ShelfEntry[], sorted: boolean): [string, ShelfEntry[]][] {
   const groups = new Map<string, ShelfEntry[]>();
-  for (const e of list) { const f = e.detail ?? ''; groups.set(f, [...(groups.get(f) ?? []), e]); }
-  return [...groups].sort(([a], [b]) => (a ? (b ? a.localeCompare(b) : -1) : b ? 1 : 0));
+  for (const e of list) { const f = e.group ?? ''; groups.set(f, [...(groups.get(f) ?? []), e]); }
+  return [...groups].sort(([a], [b]) => (a ? (b ? (sorted ? a.localeCompare(b) : 0) : -1) : b ? 1 : 0));
 }
 
 function Tile({ e, favourite, onTake }: { e: ShelfEntry; favourite: boolean; onTake: () => void }) {

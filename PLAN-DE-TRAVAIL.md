@@ -914,6 +914,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **F9 · Couleurs : 40 rendus** `fonction` `mesuré` `M`
   - En plus des 8 : 8 pellicules, 6 saisons et heures, 6 humeurs, 4 noir et blanc, 4 rétro (années 70, 90, VHS, Super 8), 4 réseaux sociaux, 4 corrections (sous-exposé, trop jaune, trop bleu, terne), 4 voyages. Vignette calculée sur **l'image de l'utilisateur**. Curseur d'intensité, comparaison avant/après, « même rendu sur tous les plans ». Des noms qui n'appartiennent à aucune marque.
+  - Découpage (case découpée avant d'être faite) :
+    - [x] **F9.1** Les 40 rendus en presets de couleur (fx.grade, fx.film, fx.vignette), rangés par famille dans l'onglet Couleurs de la galerie, noms et descriptions en anglais et en français, aucun nom de marque. Test : chaque rendu est valide, ses réglages dans leurs bornes, et deux rendus ne donnent jamais la même image (rendu dans Chrome).
+      - **Fait** : 40 rendus dans apps/editor/src/colour-looks.ts (8 pellicules, 6 saisons et heures, 6 humeurs, 4 noir et blanc, 4 rétro, 4 réseaux sociaux, 4 corrections, 4 voyages), rangés par famille dans l'onglet Couleurs (les 8 d'avant sous « Essentiels ») ; noms sans marque. Tests : colour-looks.test.ts (bornes, familles, aucune marque) et packages/cli/test/colour-looks-pixels.test.ts (dans Chrome, les 48 rendus changent l'image et sont tous différents).
+    - [ ] **F9.2** La vignette d'un rendu est calculée sur l'image de la personne : le calque vidéo ou image choisi, à l'instant de la tête de lecture, sinon l'image d'exemple. Test navigateur : la vignette change avec l'image choisie.
+    - [ ] **F9.3** Intensité, avant/après, même rendu partout : un rendu posé se règle d'un curseur (0 à 100 %), un bouton maintenu montre l'image sans lui, « Même rendu sur tous les plans » le pose sur chaque calque vidéo et image du film (en une seule annulation). Tests unitaires et navigateur.
 
 - [ ] **F10 · Maquettes d'écrans** `fonction` `lu` `M`
   - `ui.device` existe (pack `walkthrough`). Ajouter : téléphones (3), tablette, portable, écran, montre, navigateur (clair, sombre), fenêtre de bureau, carte bancaire, affiche, boîte, tasse, tee-shirt ; en 2D et en 3D légère (O3) ; on y glisse une image, une vidéo ou une composition, qui épouse l'écran (B8).

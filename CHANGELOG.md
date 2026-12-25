@@ -60,6 +60,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Preset files: export one of My presets as a .tramme-preset file, import one (only data is accepted, never code), or share it on the marketplace; the pictures and fonts it uses come with it, with their licence.
 - 62 title cards in the Library's Titles: name lower thirds, openings, chapter heads, credits, quotes, stats, lists, before/after and price tables. Each fits its words in any format and enters in one click.
 - 19 animated backgrounds in the Library: mesh gradient, aurora, waves, perspective dots, contour lines, soft noise, shapes, cut paper, slow confetti, rain, snow, night bokeh, stars, tunnel, retro grid, fluid, stripes, smoke and window light. Each loops seamlessly over the layer or over the time you choose.
+- 40 new colour looks in the Library's Colours tab, grouped by family: film stocks, seasons and hours, moods, black and white, retro, social media, corrections and travel.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

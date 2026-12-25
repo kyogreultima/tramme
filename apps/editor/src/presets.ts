@@ -6,6 +6,7 @@ import { applyOps, motionInfo, pointer, presetTreeOf, type MotionKind, type Moti
 import { freshId, insertOps } from './model.ts';
 import { animateOps } from './motion-tool.ts';
 import { m } from './i18n/index.ts';
+import { LOOK_PRESETS } from './colour-looks.ts';
 
 // The layers are relative (plan C19): positions in fractions of the width and the height, lengths in
 // fractions of the shorter side (1080 px of a 1080 × 1920 or a 1920 × 1080 composition is 1).
@@ -89,7 +90,9 @@ export const EDITOR_PRESETS: PresetType[] = [
       [{ type: 'fx.grade', props: { fade: 0.5, contrast: -0.15, saturation: -0.15, highlightsColor: [0.1, 0.06] } }]],
     ['look-black-white', 'Black and white', 'black and white with contrast and texture',
       [{ type: 'fx.grade', props: { saturation: -1, contrast: 0.25, clarity: 0.15 } }]],
-  ] as [string, string, string, { type: string; props: Record<string, unknown> }[]][]).map(([name, title, description, effects]): PresetType => ({ name, title, description, category: m('panel.colourLooks'), effects })),
+  ] as [string, string, string, { type: string; props: Record<string, unknown> }[]][]).map(([name, title, description, effects]): PresetType => ({ name, title, description, category: m('panel.colourLooks'), folder: m('looks.essentials'), effects })),
+  // forty more, by family (plan F9)
+  ...LOOK_PRESETS,
 ];
 
 /**

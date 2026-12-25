@@ -428,6 +428,7 @@
     "needsCut": "Choose the clip after a cut: a transition goes between two clips that touch.",
     "nothingHere": "Nothing to do on this composition.",
     "mineEmpty": "Your presets come here: choose a layer and use Save as preset in its menu.",
+    "otherLooks": "Other looks",
     "words": "Words to show",
     "add": "Add",
     "layers": "Layers",
@@ -641,6 +642,17 @@
       "price-accent": "Price table with an accent",
       "price-outline": "Framed prices"
     }
+  },
+  "looks": {
+    "essentials": "Essentials",
+    "film": "Film stocks",
+    "time": "Seasons and hours",
+    "mood": "Moods",
+    "mono": "Black and white",
+    "retro": "Retro",
+    "social": "Social media",
+    "fix": "Corrections",
+    "travel": "Travel"
   },
   "saveHeld": {
     "conflictTitle": "Another version of this project",

@@ -56,6 +56,8 @@ export interface ShelfEntry {
   /** who brought it: 'tramme' or a plugin's id (a preset's files come from its plugin) */
   from?: string;
   detail?: string;
+  /** the folder it is shown in when the tab is not searched: a preset's own folder, a look's family (shown translated) */
+  group?: string;
   /** its names and words, in both languages, for search */
   words: string[];
   action: ShelfAction;
@@ -226,7 +228,7 @@ export function presetEntry(reg: Registry, preset: PresetType, from?: string): S
   // the person's own presets sit together under My presets, each with its folder as its detail
   const category: ShelfCategory = preset.kept ? 'mine' : preset.layer ? (preset.layer.type.startsWith('text') ? 'titles' : 'layers') : colour || preset.color ? 'colours' : preset.motion?.length ? 'animations' : preset.text ? 'titles' : preset.tree ? 'layers' : 'effects';
   return {
-    id: `preset:${preset.name}`, category, from, title: preset.title ?? preset.name, detail: preset.folder ?? preset.description, words: words(preset.title ?? preset.name, preset.description, preset.category, preset.name, preset.folder),
+    id: `preset:${preset.name}`, category, from, title: preset.title ?? preset.name, detail: preset.kept ? preset.folder ?? preset.description : preset.description, group: preset.folder, words: words(preset.title ?? preset.name, preset.description, preset.category, preset.name, preset.folder),
     action: preset.layer
       ? { kind: 'layer', base: preset.name, preset, make: (doc, compId, r) => presetLayerFor(doc, compId, r, preset) }
       : preset.tree ? { kind: 'tree', preset } : style ? { kind: 'style', preset } : { kind: 'stack', preset },
