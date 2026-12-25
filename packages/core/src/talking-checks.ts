@@ -189,7 +189,7 @@ export const insertStill: CheckType = {
 /** the kind of picture a node type draws by itself, when it is one: the film plan's kinds (the scene forms read it too) */
 export function pictureKindOfType(type: string): 'interface' | 'data' | 'diagram' | '3d' | 'map' | null {
   if (type.startsWith('ui.') || type.startsWith('chat.') || type.startsWith('codeview.')) return 'interface';
-  if (type.startsWith('chart.') || type === 'text.counter') return 'data';
+  if (type.startsWith('chart.') || type === 'text.counter' || type === 'text.number') return 'data';
   if (type.startsWith('diagram.') || type === 'math.formula') return 'diagram';
   if (type.startsWith('map.')) return 'map';
   if (type === 'model.3d' || type === 'solid.3d') return '3d';

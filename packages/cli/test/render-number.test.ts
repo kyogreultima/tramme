@@ -38,4 +38,25 @@ describe.skipIf(!CHROME)('the number layer in Chrome', () => {
     const { lit } = await still(doc({ from: '0', to: '1234,5', format: 'currency', currency: 'EUR', decimals: 2 }), 0);
     expect(lit).toBeGreaterThan(1000);
   }, 60_000);
+  /** the mean difference of two frames inside x0..x1 */
+  const diffIn = (a: Uint8Array | number[], b: Uint8Array | number[], x0: number, x1: number) => {
+    let d = 0;
+    for (let y = 0; y < H; y++) for (let x = x0; x < x1; x++) d += Math.abs(a[(y * W + x) * 3] - b[(y * W + x) * 3]);
+    return d / (H * (x1 - x0));
+  };
+  it('turns the tens wheel only as the units pass from 9 to 0', async () => {
+    const wheels = doc({ from: '0', to: '99', mode: 'timer', rate: 1, style: 'mechanical', align: 'center' }, 'en');
+    const [a, b, c, d] = [await still(wheels, 12.2), await still(wheels, 12.8), await still(wheels, 19.2), await still(wheels, 19.8)];
+    // the tens on the left half of the figures, the units on the right
+    expect(diffIn(a.px, b.px, 0, W / 2 - 2)).toBeLessThan(0.05);
+    expect(diffIn(a.px, b.px, W / 2 + 2, W)).toBeGreaterThan(1);
+    expect(diffIn(c.px, d.px, 0, W / 2 - 2)).toBeGreaterThan(1);
+  }, 60_000);
+  it('lets a split flap fall in two halves', async () => {
+    const flaps = doc({ from: '5', to: '0', mode: 'timer', rate: -1, style: 'flap' }, 'en');
+    const rest = await still(flaps, 0.9), falling = await still(flaps, 1.08), after = await still(flaps, 1.7);
+    expect(falling.px).not.toEqual(rest.px);
+    expect(falling.px).not.toEqual(after.px);
+    expect(after.lit).toBeGreaterThan(300);
+  }, 60_000);
 });

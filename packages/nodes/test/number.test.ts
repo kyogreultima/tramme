@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { numberNode, numberNow } from '../src/index.ts';
+import { wheelTurn } from '../src/number.ts';
 
 const defaults = Object.fromEntries(Object.entries(numberNode.props).map(([k, d]) => [k, d.default])) as any;
 /** a canvas that writes down what it is asked to write */
 const recorder = () => {
   const said: string[] = [];
-  const ctx: any = new Proxy({ said }, {
-    get: (t: any, k) => (k in t ? t[k] : k === 'fillText' ? (s: string) => said.push(s) : k === 'measureText' ? (s: string) => ({ width: s.length * 10 }) : () => {}),
+  const at: [string, number][] = [];
+  const ctx: any = new Proxy({ said, at }, {
+    get: (t: any, k) => (k in t ? t[k] : k === 'fillText' ? (s: string, _x: number, y: number) => { said.push(s); at.push([s, y]); } : k === 'measureText' ? (s: string) => ({ width: s.length * 10 }) : () => {}),
     set: (t: any, k, v) => { t[k] = v; return true; },
   });
-  return { ctx, said };
+  return { ctx, said, at };
 };
 const host = (t: number, lang = 'fr') => ({ t, layerIn: 0, lang, asset: () => 'sans-serif' }) as any;
 
@@ -37,5 +39,28 @@ describe('the number layer (plan I12)', () => {
     expect(rest.said.join('')).toBe('0:00');
     const start = recorder(); numberNode.render.canvas2d!(start.ctx, p, host(0, 'en'));
     expect(start.said.join('')).toBe('1:00');
+  });
+  it('turns the tens wheel only while the units pass from 9 to 0', () => {
+    expect(wheelTurn(12.5, 0)).toEqual({ digit: 2, turn: 0.5 });
+    expect(wheelTurn(12.5, 1)).toEqual({ digit: 1, turn: 0 });
+    expect(wheelTurn(19.5, 1)).toEqual({ digit: 1, turn: 0.5 });
+    expect(wheelTurn(99.5, 2).turn).toBeCloseTo(0.5, 9);
+    expect(wheelTurn(98.5, 2).turn).toBe(0);
+    const p = { ...defaults, from: '0', to: '100', mode: 'timer', rate: 1, style: 'mechanical' };
+    const draw = (t: number) => { const r = recorder(); numberNode.render.canvas2d!(r.ctx, p, host(t, 'en')); return r.at; };
+    // at 12.5 the tens rest on 1 while the units roll from 2 to 3; at 19.5 both roll
+    expect(draw(12.5)).toEqual([['1', 0], ['2', -32.64], ['3', 32.64]].map(([s, y]) => [s, expect.closeTo(y as number, 0)]));
+    const late = draw(19.5);
+    expect(late.map(([s]) => s)).toEqual(['1', '2', '9', '0']);
+  });
+  it('lets a flap fall in two halves', () => {
+    const p = { ...defaults, from: '5', to: '0', mode: 'timer', rate: -1, style: 'flap' };
+    const r = recorder(); numberNode.render.canvas2d!(r.ctx, p, host(1.1, 'en'));
+    // the new top, the old bottom, and the old top folding down: both figures in the fall
+    expect(r.said).toEqual(['4', '5', '5']);
+    const late = recorder(); numberNode.render.canvas2d!(late.ctx, p, host(1.3, 'en'));
+    expect(late.said).toEqual(['4', '5', '4']);
+    const rest = recorder(); numberNode.render.canvas2d!(rest.ctx, p, host(1.8, 'en'));
+    expect(rest.said).toEqual(['4', '4']);
   });
 });

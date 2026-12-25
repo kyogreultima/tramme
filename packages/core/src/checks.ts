@@ -88,7 +88,7 @@ function boxOf(m: Mat2D, r: Rect): Rect {
   return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
 }
 
-const TEXT_NODES = new Set(['text', 'text.counter', 'captions']);
+const TEXT_NODES = new Set(['text', 'text.counter', 'text.number', 'captions']);
 export const isTextLayer = (L: { node: NodeType }) => TEXT_NODES.has(L.node.type);
 
 /** a host good enough to measure: fonts by their family, as the asset store registers them */

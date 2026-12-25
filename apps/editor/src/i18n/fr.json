@@ -1480,6 +1480,8 @@
     "numCompact": "Court (1,2 M)",
     "numDuration": "Durée",
     "numDate": "Date",
+    "numMechanical": "Mécanique",
+    "numFlap": "Volets",
     "dirAuto": "Auto",
     "ltr": "De gauche à droite",
     "rtl": "De droite à gauche",
@@ -2881,6 +2883,9 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Flap colour": "Couleur des volets",
+    "count: the figures change in place; roll: they roll like a counter's wheels; mechanical: each wheel turned by the one before it, as an odometer; flap: split flaps that fall": "comptage : les chiffres changent sur place ; roulement : ils roulent comme les roues d’un compteur ; mécanique : chaque roue entraînée par la précédente, comme un compteur kilométrique ; volets : des volets qui basculent",
+    "the cards of the split flaps": "les cartes des volets",
     "Counting": "Comptage",
     "Currency": "Monnaie",
     "Decimals": "Décimales",

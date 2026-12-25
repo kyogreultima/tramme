@@ -457,7 +457,7 @@ export function newLayer(doc: TrammeDoc, compId: string, node: NodeType, extra: 
     case 'shape.rect': Object.assign(props, { size: [Math.round(u * 0.4), Math.round(u * 0.4)], fill: color }); break;
     case 'shape.ellipse': Object.assign(props, { size: [Math.round(u * 0.4), Math.round(u * 0.4)], fill: color }); break;
     case 'shape.path': Object.assign(props, { fill: color }); break;
-    case 'text': case 'text.counter': {
+    case 'text': case 'text.counter': case 'text.number': {
       const font = firstAsset(doc, 'font');
       Object.assign(props, { size: Math.round(u * 0.09), weight: 700, align: 'center', color: ink, ...(font ? { font } : {}) });
       if (node.type === 'text') props.text = t('panel.text');

@@ -193,7 +193,7 @@ export class SvgWriter {
       }
       case 'shape.path': return `<path d="${pathData(p.path)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
       // a counter rolls its digits through a window: its canvas drawing, recorded, shows the frame as it is
-      case 'text.counter': return this.drawnByCode(L, compId, t);
+      case 'text.counter': case 'text.number': return this.drawnByCode(L, compId, t);
       case 'text': {
         // start and end made left or right by the way the text runs (plan I11)
         const dir = textDirection(p.direction, plainText(p.text), typeof this.doc.meta?.lang === 'string' ? this.doc.meta.lang : undefined);

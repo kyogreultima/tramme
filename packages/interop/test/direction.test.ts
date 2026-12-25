@@ -20,3 +20,13 @@ describe('a text written from the right, exported (plan I11)', () => {
     expect(j).toBe(1);
   });
 });
+
+describe('the number layer exported (plan I12)', () => {
+  it('is drawn by its code in an SVG, as the counter is', () => {
+    const d = doc({});
+    d.compositions.main.layers.t = { type: 'text.number', transform: { position: [320, 180] }, props: { from: '0', to: '42', style: 'flap' } };
+    const r = toSvg(d, reg, 0);
+    expect(r.svg).not.toMatch(/<text[^>]*>42</);
+    expect(r.svg).toMatch(/<image|<path|<g/);
+  });
+});

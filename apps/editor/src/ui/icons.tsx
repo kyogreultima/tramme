@@ -123,7 +123,7 @@ export function kindIcon(type: string): IconName {
   if (type.startsWith('shape.rect')) return 'rect';
   if (type.startsWith('shape.ellipse')) return 'ellipse';
   if (type.startsWith('shape')) return 'path';
-  if (type === 'text.counter') return 'counter';
+  if (type === 'text.counter' || type === 'text.number') return 'counter';
   if (type.startsWith('text') || type === 'captions') return 'text';
   if (type === 'image') return 'image';
   if (type === 'sequence' || type === 'video') return 'film';
