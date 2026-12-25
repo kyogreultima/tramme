@@ -7,10 +7,12 @@
 // Durable Object's alarm, a sleeping container or a fetch waits for. One render
 // at a time: the queue never sends two.
 //
-//   POST   /render?comp=<id>&format=mp4|premiere&profile=master&render=fast   body: the .tramme archive   -> 202 {id}
-//          (render: the render profile, packages/render/src/profiles.ts; faithful when absent)
+//   POST   /render?comp=<id>&format=mp4|webm|mov|gif|png|premiere&profile=master&render=fast&level=&size=&fps=&from=&to=&transparent=1
+//          body: the .tramme archive   -> 202 {id}
+//          (render: the render profile, packages/render/src/profiles.ts; faithful when absent; the film's settings read by
+//          core's export-settings.ts and handed to the command line as its flags)
 //   GET    /render/<id>                            -> {status: rendering|done|failed, error?}
-//   GET    /render/<id>/film                       -> the MP4, or the Premiere Pro timeline (a zip)
+//   GET    /render/<id>/film                       -> the film (PNG pictures as a zip), or the Premiere Pro timeline (a zip)
 //   DELETE /render/<id>                            the film taken: its folder removed
 //   GET    /health
 //
@@ -24,7 +26,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lastReason } from '../../packages/cli/src/plain-error.ts';
-import { isExportLevel, type ExportLevel } from '../../packages/core/src/export-levels.ts';
+import { cloudArgs, cloudFile, cloudFromQuery, type CloudSettings } from '../../packages/core/src/export-settings.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CLI = path.join(ROOT, 'packages/cli/src/main.ts');
@@ -49,19 +51,22 @@ function cli(args: string[]): Promise<void> {
 /** what a render hands back: the film, or the Premiere Pro timeline with its clips (a zip) */
 export type Format = 'mp4' | 'premiere';
 
-/** a project's archive rendered into `dir`: unpacked (and checked) by the CLI, then rendered as the desktop export does, or as a Premiere Pro timeline; the file made */
-export async function render(dir: string, archive: Buffer, comp?: string, format: Format = 'mp4', profile?: 'master', fast = false, level?: ExportLevel): Promise<string> {
-  const file = path.join(dir, 'project.tramme'), folder = path.join(dir, 'project'), out = path.join(dir, format === 'premiere' ? 'premiere.zip' : 'film.mp4');
+/** a project's archive rendered into `dir`: unpacked (and checked) by the CLI, then rendered as the desktop export does, with the settings asked, or as a Premiere Pro timeline; the file made */
+export async function render(dir: string, archive: Buffer, comp?: string, format: Format = 'mp4', profile?: 'master', fast = false, settings: CloudSettings = {}): Promise<string> {
+  const file = path.join(dir, 'project.tramme'), folder = path.join(dir, 'project');
+  const out = path.join(dir, format === 'premiere' ? 'premiere.zip' : `film.${cloudFile(settings.format).ext}`);
   fs.writeFileSync(file, archive);
   // the archive's issues are named by its project, not by the folder it was unpacked into here
   await cli(['unpack', file, '--out', folder]).catch((e: Error) => { throw new Error(e.message.replaceAll(file, 'the project')); });
   const on = comp ? ['--comp', comp] : [];
   if (format === 'premiere') await cli(['premiere', folder, '--out', path.join(dir, 'premiere'), '--zip', out, ...on]);
-  else await cli(['render', folder, '--format', 'mp4', '--out', out, ...on, ...(profile === 'master' ? ['--master'] : []), ...(fast ? ['--fast'] : []), ...(level ? ['--quality', level] : [])]);
+  // PNG pictures: written in a folder, handed back as one zip
+  else if (settings.format === 'png') await cli(['render', folder, ...cloudArgs(settings), '--out', path.join(dir, 'pictures'), '--zip', out, ...on, ...(fast ? ['--fast'] : [])]);
+  else await cli(['render', folder, ...cloudArgs(settings), '--out', out, ...on, ...(profile === 'master' ? ['--master'] : []), ...(fast ? ['--fast'] : [])]);
   return out;
 }
 
-interface Render { id: string; status: 'rendering' | 'done' | 'failed'; error?: string; dir: string; file?: string; format: Format; over?: number }
+interface Render { id: string; status: 'rendering' | 'done' | 'failed'; error?: string; dir: string; file?: string; format: Format; mime: string; over?: number }
 const renders = new Map<string, Render>();
 
 function drop(r: Render) {
@@ -100,12 +105,13 @@ export const server = http.createServer(async (req, res) => {
       const format: Format = url.searchParams.get('format') === 'premiere' ? 'premiere' : 'mp4';
       const profile = url.searchParams.get('profile') === 'master' ? 'master' : undefined;
       const fast = url.searchParams.get('render') === 'fast';
-      const level = url.searchParams.get('level') ?? undefined;
-      if (level !== undefined && !isExportLevel(level)) { res.writeHead(400).end('invalid quality'); return; }
+      const settings = cloudFromQuery(url.searchParams);
+      const level = url.searchParams.get('level');
+      if (level !== null && settings.level === undefined) { res.writeHead(400).end('invalid quality'); return; }
       const archive = await body(req);
-      const r: Render = { id: randomUUID(), status: 'rendering', dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tramme-render-')), format };
+      const r: Render = { id: randomUUID(), status: 'rendering', dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tramme-render-')), format, mime: format === 'premiere' ? 'application/zip' : cloudFile(settings.format).mime };
       renders.set(r.id, r);
-      render(r.dir, archive, comp, format, profile, fast, level)
+      render(r.dir, archive, comp, format, profile, fast, settings)
         .then((file) => Object.assign(r, { status: 'done', file }))
         .catch((e: Error) => Object.assign(r, { status: 'failed', error: e.message || 'the render failed' }))
         .finally(() => { r.over = Date.now(); });
@@ -117,7 +123,7 @@ export const server = http.createServer(async (req, res) => {
     if (!r) { json(res, 404, { error: 'the renderer stopped during the export' }); return; }
     if (req.method === 'GET' && !sub) { json(res, 200, { status: r.status, ...(r.error ? { error: r.error } : {}) }); return; }
     if (req.method === 'GET' && sub === 'film' && r.status === 'done' && r.file) {
-      res.writeHead(200, { 'content-type': r.format === 'premiere' ? 'application/zip' : 'video/mp4', 'content-length': fs.statSync(r.file).size });
+      res.writeHead(200, { 'content-type': r.mime, 'content-length': fs.statSync(r.file).size });
       fs.createReadStream(r.file).pipe(res);
       return;
     }

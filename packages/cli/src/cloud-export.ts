@@ -4,15 +4,16 @@
 // is), rendered by the app's renderer (apps/worker/src/renders.ts), and its film
 // brought back.
 //
-//   tramme cloud-export <folder | project.tramme> [--app https://app.tramme.dev] [--token tr_…] [--out film.mp4] [--master] [--quality light|normal|high|max]
+//   tramme cloud-export <folder | project.tramme> [--app https://app.tramme.dev] [--token tr_…] [--out film.mp4] [--master] [--fast]
+//                       [--format mp4|webm|mov|gif|png] [--quality light|normal|high|max] [--size 720p|50%] [--fps n] [--from s] [--to s] [--transparent]
 //   (the token can also come from TRAMME_TOKEN, the address from TRAMME_APP_URL)
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ExportLevel } from '@tramme/core';
+import type { CloudSettings } from '@tramme/core';
 import { DOCUMENT, MANIFEST, checkProject, type Manifest } from '@tramme/project';
 
-export interface CloudExportOptions { app: string; token: string; out: string; comp?: string; profile?: 'master'; render?: 'fast'; level?: ExportLevel; wait?: (ms: number) => Promise<void>; log?: (line: string) => void }
+export interface CloudExportOptions { app: string; token: string; out: string; comp?: string; profile?: 'master'; render?: 'fast'; settings?: CloudSettings; wait?: (ms: number) => Promise<void>; log?: (line: string) => void }
 
 interface Job { id: string; status: 'queued' | 'rendering' | 'done' | 'failed'; file?: string; error?: string }
 
@@ -48,7 +49,7 @@ export async function cloudExport(files: Map<string, Uint8Array>, opts: CloudExp
   await ask(at(DOCUMENT), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: files.get(DOCUMENT) as BodyInit });
 
   let job = (await (await ask(`/api/projects/${encodeURIComponent(made.id)}/renders`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ comp: opts.comp, profile: opts.profile, ...(opts.render ? { render: opts.render } : {}), ...(opts.level ? { level: opts.level } : {}) }),
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ comp: opts.comp, profile: opts.profile, ...(opts.render ? { render: opts.render } : {}), ...(opts.settings ?? {}) }),
   })).json()) as Job;
   log(`export ${job.id}: ${job.status}`);
   for (let said = job.status; job.status === 'queued' || job.status === 'rendering';) {

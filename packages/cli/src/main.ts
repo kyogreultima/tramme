@@ -2,13 +2,15 @@
 //   tramme validate <doc>
 //   tramme check    <doc> [--comp id] [--isolate]                      the picture checks, issues folded by cause
 //   tramme still    <doc> --t 0.5,1.2 [--out dir] [--samples n] [--comp id]
-//   tramme cloud-export <doc|project.tramme> [--app url] [--token tr_…] [--out film.mp4] [--comp id] [--master] [--fast] [--quality light|normal|high|max]   rendered in the cloud of an account (cloud-export.ts)
-//   tramme render   <doc> [--format mp4|mov|webm|gif|png] [--out file] [--samples n] [--from s] [--to s] [--crf n] [--mute] [--comp id] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--fast] [--isolate] [--quality light|normal|high|max] [--size 720p|50%] [--fps n] [--alpha prores|hevc]
+//   tramme cloud-export <folder|doc|project.tramme> [--app url] [--token tr_…] [--out film.mp4] [--comp id] [--master] [--fast] [--format mp4|webm|mov|gif|png]
+//                   [--quality light|normal|high|max] [--size 720p|50%] [--fps n] [--from s] [--to s] [--transparent]   rendered in the cloud of an account (cloud-export.ts)
+//   tramme render   <doc> [--format mp4|mov|webm|gif|png] [--out file] [--samples n] [--from s] [--to s] [--crf n] [--mute] [--comp id] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--fast] [--isolate] [--quality light|normal|high|max] [--size 720p|50%] [--fps n] [--alpha prores|hevc] [--transparent] [--zip file]
 //                   --hdr: an HDR signal at 10 bits (mp4, mov, webm), the film's white at the reference white of HDR (203 cd/m²)
 //                   --master: the encoder's slow settings, the best picture for its size (default: fast, for the web)
 //                   --quality light|normal|high|max: a bitrate, named as in the editor (4, 8, 14, 26 Mb/s in 1080p30); the weight expected is printed
 //                   --size 720p|1080p|4k|50%: the film's size (its short side, or a percentage); --fps n: its rate. The document is not changed
 //                   --alpha hevc (with --format mov, on a Mac): HEVC with transparency for Safari, in place of ProRes 4444
+//                   --transparent: the composition's background left out (webm, mov, gif, png); --zip file: PNG pictures as one zip
 //                   --fast: the fast render profile, one picture a frame blurred along each layer's move (default: the composition's sub-frames, as the editor's export)
 //                   --isolate: a project with code drawn in its sandbox, not on the render page (slower)
 //   tramme export   <doc> --format lottie|svg|wav [--t s] [--comp id] [--out file] [--outline-text] [--animated]
@@ -28,7 +30,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { audioBitrate, estimateBytes, EXPORT_LEVELS, exportSizeOf, isExportLevel, isolateExpressions, upgradeDoc, documentJsonSchema, stringifyDoc, validate, videoBitrate, type ExportLevel, type TrammeDoc } from '@tramme/core';
+import { audioBitrate, cloudFile, readCloudSettings, estimateBytes, type CloudSettings, EXPORT_LEVELS, exportSizeOf, isExportLevel, isolateExpressions, keepsTransparency, transparentDoc, upgradeDoc, documentJsonSchema, stringifyDoc, validate, videoBitrate, type ExportLevel, type TrammeDoc } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { fromLottie } from '@tramme/interop';
 import { isolateProjects, launch, openDoc } from './browser.ts';
@@ -61,7 +63,7 @@ const asDoc = (p?: string) => {
   // a folder of a former name (document.trame.json, document.emotion.json) is read as well
   return [DOCUMENT, ...LEGACIES.map((l) => l.document)].map((d) => path.join(p, d)).find((f) => fs.existsSync(f)) ?? p;
 };
-if (!['compare', 'import', 'pack', 'unpack', 'bench', 'load', 'agent', 'check-media'].includes(cmd)) pos[0] = asDoc(pos[0])!;
+if (!['compare', 'import', 'pack', 'unpack', 'bench', 'load', 'agent', 'check-media', 'cloud-export'].includes(cmd)) pos[0] = asDoc(pos[0])!;
 const num = (k: string) => (flags[k] === undefined ? undefined : Number(flags[k]));
 const str = (k: string) => (typeof flags[k] === 'string' ? (flags[k] as string) : undefined);
 /** --hdr: pq or hlg, nothing else */
@@ -93,11 +95,29 @@ function readDoc(file: string): TrammeDoc {
 const stem = (file: string) => ([DOCUMENT, ...LEGACIES.map((l) => l.document)].includes(path.basename(file)) ? path.basename(path.dirname(path.resolve(file))) : path.basename(file).replace(/(\.tramme|\.emotion)?\.json$/, ''));
 
 /** a running server + headless Chrome on one document */
-async function session(docFile: string) {
+/** the flags of a render that the online render takes (plan D20); one it does not take, an error that names it */
+function cloudSettingsOf(): CloudSettings {
+  const refused = ['samples', 'crf', 'pages', 'depth', 'hdr', 'alpha', 'mute', 'isolate'].filter((k) => flags[k] !== undefined);
+  if (refused.length) throw new Error(`the online render does not take ${refused.map((k) => `--${k}`).join(', ')}: render here with tramme render for those`);
+  const asked = { format: str('format') ?? 'mp4', level: str('quality'), size: str('size'), fps: num('fps'), from: num('from'), to: num('to'), transparent: !!flags.transparent };
+  const s = readCloudSettings(asked);
+  const bad = (Object.keys(asked) as (keyof typeof asked)[]).filter((k) => asked[k] !== undefined && asked[k] !== false && s[k] === undefined);
+  if (bad.length) throw new Error(`the online render cannot use ${bad.map((k) => `--${k === 'level' ? 'quality' : k} ${asked[k]}`).join(', ')}${bad.includes('transparent') ? ' (a transparent background goes with webm, mov, gif or png)' : ''}`);
+  return s;
+}
+
+async function session(docFile: string, served?: TrammeDoc) {
   const server = new Server(readConfig(path.resolve(docFile)));
+  const docUrl = '/project/' + encodeURIComponent(path.basename(docFile));
+  // a document other than the file's (its background left out, --transparent): served in its place, the file left as it is
+  if (served) server.use((_req, res, url) => {
+    if (url.pathname !== docUrl) return false;
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(served));
+    return true;
+  });
   const port = await server.start();
   const { browser, page } = await launch({ quiet: !flags.verbose });
-  const docUrl = '/project/' + encodeURIComponent(path.basename(docFile));
   const info = await openDoc(page, port, docUrl, str('comp'));
   return { server, browser, page, info, docUrl, close: async () => { await browser.close(); server.close(); } };
 }
@@ -164,10 +184,13 @@ async function cmdRender(file: string) {
   // web scenes are captured to pictures first (and only again when their folder changed)
   const scenes = await prepareWebScenes(file, doc, engineCapture, await registryOf(file, doc).registry);
   if (scenes.captured || scenes.reused) console.log(`  web scenes: ${scenes.captured} captured, ${scenes.reused} reused from renders/webscene`);
-  const s = await session(scenes.file).catch((error) => { scenes.cleanup(); throw error; });
+  const format = (str('format') ?? 'mp4') as VideoFormat;
+  if (!VIDEO_FORMATS.includes(format)) { scenes.cleanup(); throw new Error(`unknown video format: ${format} (${VIDEO_FORMATS.join(', ')})`); }
+  // --transparent (plan D20): the composition's background left out, in a format that keeps it
+  if (flags.transparent && !keepsTransparency(format)) { scenes.cleanup(); throw new Error('--transparent goes with --format webm, mov, gif or png: an MP4 has no transparency'); }
+  const served = flags.transparent ? transparentDoc(readDoc(scenes.file), str('comp') ?? doc.root) : undefined;
+  const s = await session(scenes.file, served).catch((error) => { scenes.cleanup(); throw error; });
   try {
-    const format = (str('format') ?? 'mp4') as VideoFormat;
-    if (!VIDEO_FORMATS.includes(format)) throw new Error(`unknown video format: ${format} (${VIDEO_FORMATS.join(', ')})`);
     const out = path.resolve(str('out') ?? path.join('out', format === 'png' ? `${stem(file)}_png` : `${stem(file)}.${format}`));
     // pages rendering segments at once: as many as the machine takes, unless --pages says otherwise (1: one after the other)
     const pages = num('pages') ?? defaultPages(s.info.width, s.info.height);
@@ -185,6 +208,8 @@ async function cmdRender(file: string) {
       const seconds = r.frames / fps, estimate = estimateBytes(seconds, videoBitrate(level, width, height, fps, format === 'webm' ? 'vp9' : 'avc'), r.audio ? audioBitrate(level, format === 'webm' ? 'opus' : 'aac') : 0);
       console.log(`  weight: ${(fs.statSync(out).size / 1e6).toFixed(1)} MB (about ${(estimate / 1e6).toFixed(1)} MB expected at ${level})`);
     }
+    // PNG pictures as one zip (the online render hands back one file)
+    if (format === 'png' && str('zip')) { const { zipFolder } = await import('./premiere.ts'); zipFolder(out, path.resolve(str('zip')!)); console.log(`  -> ${str('zip')}`); }
     console.log(r.verification ? '  Delivery checked: decoded dimensions, cadence, frame count and duration match the render.' : '  Delivery check skipped: GIF and PNG sequences use different timing rules.');
   } finally { await s.close(); scenes.cleanup(); }
 }
@@ -380,10 +405,14 @@ const COMMANDS: Record<string, () => Promise<void> | void> = {
     const { cloudExport } = await import('./cloud-export.ts');
     const src = pos[0];
     if (!src || !fs.existsSync(src)) throw new Error(`project not found: ${src ?? '(none)'}`);
-    const files = fs.statSync(src).isDirectory() ? readFolder(src) : unpackProject(new Uint8Array(fs.readFileSync(src)));
+    // a project folder, its document (the folder sent), or a .tramme archive
+    const folder = fs.statSync(src).isDirectory() ? src : src.endsWith('.json') ? path.dirname(src) : null;
+    const files = folder ? readFolder(folder) : unpackProject(new Uint8Array(fs.readFileSync(src)));
     const token = str('token') ?? process.env.TRAMME_TOKEN;
     if (!token) throw new Error('an API token is needed: --token tr_… or TRAMME_TOKEN (made in the app, Your space, API tokens)');
-    await cloudExport(files, { app: str('app') ?? process.env.TRAMME_APP_URL ?? 'https://app.tramme.dev', token, out: str('out') ?? `${path.basename(src).replace(/\.(tramme|trame|emotion)$/, '')}.mp4`, comp: str('comp'), ...(flags.master ? { profile: 'master' } : {}), ...(flags.fast ? { render: 'fast' as const } : {}), level: levelOf(str('quality')) });
+    // the same settings as a render here (plan D20): what the online render does not take is said before anything is sent
+    const settings = cloudSettingsOf();
+    await cloudExport(files, { app: str('app') ?? process.env.TRAMME_APP_URL ?? 'https://app.tramme.dev', token, out: str('out') ?? `${path.basename(src).replace(/\.(tramme|trame|emotion)$/, '')}.${cloudFile(settings.format).ext}`, comp: str('comp'), ...(flags.master ? { profile: 'master' } : {}), ...(flags.fast ? { render: 'fast' as const } : {}), settings });
   },
   nodes: () => cmdNodes(pos[0]),
   bench: async () => { const { bench } = await import('./bench.ts'); await bench(pos[0], { layer: str('layer'), t: num('t'), width: num('width'), height: num('height'), dpr: num('dpr') }); },

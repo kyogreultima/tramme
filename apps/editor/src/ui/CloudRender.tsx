@@ -20,17 +20,19 @@ import { computed, signal } from '@preact/signals';
 import { account } from '../accounts.ts';
 import { api, ApiError } from '../api.ts';
 import { inAccount } from '../bring.ts';
-import { t } from '../i18n/index.ts';
+import { m, t } from '../i18n/index.ts';
 import { cloud } from '../mode.ts';
 import { allowNotifications, notify } from '../notify.ts';
 import { nextWait } from '../render-pace.ts';
 import { S, toast } from '../state.ts';
 import { tauri } from '../tauri.ts';
 import { Icon } from './icons.tsx';
-import { loadExportSettings } from '../export-settings.ts';
+import type { cloudRequestOf, CloudUnsupported } from '../export-settings.ts';
 
 
-interface Job { id: string; project: string; status: 'queued' | 'rendering' | 'done' | 'failed'; file?: string; error?: string; format?: 'mp4' | 'premiere' }
+interface Job { id: string; project: string; status: 'queued' | 'rendering' | 'done' | 'failed'; file?: string; error?: string; format?: 'mp4' | 'premiere'; settings?: { format?: string } }
+/** what the panel asks of the online render (plan D20) */
+export type CloudAsk = ReturnType<typeof cloudRequestOf>;
 /** a job followed from this browser, with the name of its project for the notification and its id as this page knows it (an app shows the account's under its own) */
 interface Followed { job: Job; name: string; project?: string }
 const projectOf = (f: Followed) => f.project ?? f.job.project;
@@ -91,14 +93,14 @@ function follow(wait = nextWait(asked, hidden())) {
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!hidden() && timer) follow(0); });
 
 /** a job asked for: the film, or the Premiere Pro timeline with its clips (a zip: the XML, the media, the drawings as ProRes with alpha, the subtitles) */
-async function start(format: 'mp4' | 'premiere' = 'mp4') {
+async function start(format: 'mp4' | 'premiere' = 'mp4', ask?: CloudAsk) {
   // asked from the click: the browser shows its question only then
   void allowNotifications();
   const project = S.project.peek();
   try {
     const job = await answered(await fetch(`/api/projects/${encodeURIComponent(project.id)}/renders`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, // the film at the quality chosen in the export panel (plan D3), its name the same as on the command line
-      body: JSON.stringify({ comp: S.compId.peek(), ...(format === 'premiere' ? { format } : { level: loadExportSettings(project.id).level }) }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, // the film with the export panel's settings (plans D3, D20), named as on the command line
+      body: JSON.stringify({ comp: S.compId.peek(), ...(format === 'premiere' ? { format } : { ...ask?.settings, ...(ask?.render ? { render: ask.render } : {}) }) }),
     }));
     keep([...followed.peek().filter((f) => projectOf(f) !== project.id || under(f.job)), { job, name: project.name, project: project.id }]);
     // a new job: asked about soon again
@@ -116,14 +118,27 @@ export function resumeRenders() {
 }
 
 /** the export's panel: the button, then where the job is, then the film */
-export function CloudRender({ disabled }: { disabled?: boolean }) {
+const UNSUPPORTED: Record<CloudUnsupported, ReturnType<typeof m>> = {
+  format: m('cloudRender.not.format'), transparent: m('cloudRender.not.transparent'), codec: m('cloudRender.not.codec'), rate: m('cloudRender.not.rate'), keyInterval: m('cloudRender.not.keyInterval'),
+  audio: m('cloudRender.not.audio'), depth: m('cloudRender.not.depth'), gif: m('cloudRender.not.gif'), subtitles: m('cloudRender.not.subtitles'), blur: m('cloudRender.not.blur'),
+};
+
+/**
+ * The export's panel: the button, then where the job is, then the film. The
+ * film follows the panel's settings (`ask`); what the online render does not
+ * take is said above the button, and a film long for this device is said too
+ * (`heavy`), the choice left to the person.
+ */
+export function CloudRender({ disabled, ask, heavy }: { disabled?: boolean; ask?: CloudAsk; heavy?: { seconds: number; why: 'long' | 'memory' } | null }) {
   const project = S.project.value, mine = [...followed.value].reverse().find((f) => projectOf(f) === project.id)?.job;
   // in an app, a project of this device only: the server does not have it
   const onDevice = !!tauri && !inAccount(project);
   const button = (
     <div class="export-saves">
       {onDevice && <div class="prop-note">{t('cloudRender.accountOnly')}</div>}
-      <button class="btn outline" disabled={disabled || onDevice} title={serverOfOne.value ? t('cloudRender.hintServer') : t('cloudRender.hint')} onClick={() => start()}><Icon name="upload" />{serverOfOne.value ? t('cloudRender.startServer') : t('cloudRender.start')}</button>
+      {heavy && <div class="prop-note">{heavy.why === 'memory' ? t('cloudRender.suggestMemory') : t('cloudRender.suggestLong', { min: Math.round(heavy.seconds / 60) })}</div>}
+      {ask && ask.unsupported.length > 0 && <div class="faint export-estimate">{t('cloudRender.unsupported', { list: ask.unsupported.map((u) => t(UNSUPPORTED[u])).join(', ') })}</div>}
+      <button class="btn outline" disabled={disabled || onDevice} title={serverOfOne.value ? t('cloudRender.hintServer') : t('cloudRender.hint')} onClick={() => start('mp4', ask)}><Icon name="upload" />{serverOfOne.value ? t('cloudRender.startServer') : t('cloudRender.start')}</button>
       <button class="btn outline" disabled={disabled || onDevice} title={t('cloudRender.premiereHint')} onClick={() => start('premiere')}><Icon name="film" />{t('cloudRender.premiere')}</button>
     </div>
   );
@@ -131,7 +146,7 @@ export function CloudRender({ disabled }: { disabled?: boolean }) {
   if (mine.status === 'done' && mine.file) {
     return (
       <div class="export-saves">
-        <a class="btn sm" href={api.fileUrl(project.id, mine.file)} download><Icon name="download" />{mine.format === 'premiere' ? t('cloudRender.downloadPremiere') : t('cloudRender.download')}</a>
+        <a class="btn sm" href={api.fileUrl(project.id, mine.file)} download><Icon name="download" />{mine.format === 'premiere' ? t('cloudRender.downloadPremiere') : mine.settings?.format === 'png' ? t('cloudRender.downloadPictures') : t('cloudRender.download')}</a>
         <span class="faint" style={{ fontSize: 11 }}>{t('topbar.keptInPath', { path: mine.file })}</span>
         {button}
       </div>

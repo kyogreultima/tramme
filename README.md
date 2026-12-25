@@ -57,7 +57,7 @@ tramme pack     <folder> [--out project.tramme]        a project folder as a .tr
 tramme unpack   <project.tramme> [--out folder]        a .tramme archive as a project folder (checked)
 tramme nodes    [<doc>]                               the available vocabulary
 tramme agent    [--origin https://…] [--port 4317]    the assistant's local companion
-tramme cloud-export <doc> [--app url] [--token tr_…] [--out film.mp4] [--master] [--fast] [--quality light|normal|high|max]   rendered in the cloud of an account (API token from your space)
+tramme cloud-export <doc> [--app url] [--token tr_…] [--out film.mp4] [--master] [--fast] [--format mp4|webm|mov|gif|png] [--quality light|normal|high|max] [--size 720p|50%] [--fps n] [--from s] [--to s] [--transparent]   rendered in the cloud of an account (API token from your space), with the same settings as a render here
 tramme compare  <ref> <test> [--diff folder]          PSNR and an image of the differences
 tramme check-export <doc> --format lottie|svg --t … [--min dB]   export read back (lottie-web, Chrome) against Tramme
 tramme check-media <file> [--width n --height n --fps n --frames n --duration s] [--json]   decode and verify MP4, MOV or WebM delivery

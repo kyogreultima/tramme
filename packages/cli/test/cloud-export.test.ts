@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -45,5 +46,20 @@ describe('tramme cloud-export', () => {
     expect(instant.start.mock.calls[0][1].profile).toBe('master');
     expect([...fs.readFileSync(out)]).toEqual([7, 7, 7]);
     expect(lines.some((l) => l.includes(': done'))).toBe(true);
+    // the same settings as a render here (plan D20): carried with the job to the renderer
+    await cloudExport(project.files, { app: APP, token: TOKEN, out, settings: { format: 'webm', size: '50%', fps: 24, from: 0, to: 0.5, transparent: true }, wait: async () => {}, log: () => {} });
+    expect((instant.start.mock.calls[1][1] as { settings?: unknown }).settings).toEqual({ format: 'webm', size: '50%', fps: 24, from: 0, to: 0.5, transparent: true });
+  });
+
+  it('says what the online render does not take before anything is sent', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-export-flags-'));
+    const made = newProject({ name: 'Flags', width: 320, height: 180, fps: 30, duration: 1 });
+    fs.writeFileSync(path.join(dir, DOCUMENT), JSON.stringify(made.doc));
+    fs.writeFileSync(path.join(dir, MANIFEST), JSON.stringify(made.manifest));
+    const main = path.resolve(import.meta.dirname, '../src/main.ts');
+    const run = (...args: string[]) => spawnSync(process.execPath, [main, 'cloud-export', dir, '--token', TOKEN, '--app', 'http://127.0.0.1:9', ...args], { encoding: 'utf8' });
+    expect(run('--samples', '8', '--depth', '10').stderr).toContain('the online render does not take --samples, --depth');
+    expect(run('--format', 'mp4', '--transparent').stderr).toContain('a transparent background goes with webm, mov, gif or png');
+    expect(run('--size', 'huge').stderr).toContain('cannot use --size huge');
   });
 });

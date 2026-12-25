@@ -39,6 +39,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Vector exports: layers drawn by code (particles, shaders, plugin nodes, 3D) now reach SVG files as shapes or as pictures, and Lottie files as pictures, with the weight announced before the export; SVG can carry its text as outlines, and a simple film can be exported as an animated SVG.
 - Export: captions can go apart from the picture or both ways, as an SRT, WebVTT, ASS or plain text file within the exported range, and MP4 and WebM films carry them as a captions track.
 - Export: a Preview to send button makes a light 540p MP4 with the fast blur in moments, with the project's name and the time burned in, and the blur menu offers the fast blur for any export.
+- Online render: the export panel's format, quality, size, frame rate, range and transparent background now go with the film, what it does not take is named, and the panel suggests it for a film that is long for this device.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -115,6 +116,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Exports put in the queue now keep every choice of the export panel (quality, size, weight, sound, GIF and image settings)
 - The weight an H.264 export expects is corrected by the bytes actually written again.
 - SVG export: clipped layers, compositions with a camera and its depth of field, track mattes and sound-reactive expressions now look as they do in Tramme.
+- CLI: tramme cloud-export works on a project folder again.
 
 ## [0.39.1] - 2026-12-07
 

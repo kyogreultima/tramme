@@ -29,6 +29,7 @@ import { APP_VERSION } from '../version.ts';
 import { explainExportError, exportReport, type ExportProblem } from '../export-error.ts';
 import { exportProject, requireExportProject, sameExportProject, type ExportProject } from '../export-project.ts';
 import { exportRangeOf } from '../exportspan.ts';
+import { exportPace, heavyHere, thisDevice } from '../export-pace.ts';
 import { VIDEO, WEB_FORMATS, type WebFormat } from '../formats.ts';
 import { Icon } from './icons.tsx';
 import { Brand } from './Logo.tsx';
@@ -40,7 +41,7 @@ import { AccountMenu } from './AccountMenu.tsx';
 import { locale, m, t } from '../i18n/index.ts';
 import { go } from '../nav.ts';
 import { encodableDeep, warmEncoder } from '../encoders.ts';
-import { exportOptionsOf, exportSettings, keepsAlpha, loadExportSettings, saveExportSettings, transparentDoc } from '../export-settings.ts';
+import { cloudRequestOf, exportOptionsOf, exportSettings, keepsAlpha, loadExportSettings, saveExportSettings, transparentDoc } from '../export-settings.ts';
 import { ExportSettings } from './ExportSettings.tsx';
 
 const FORMATS: [string, string, number, number][] = [
@@ -393,7 +394,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
       {/* what to look at before exporting (plan D13): said, never in the way */}
       {VIDEO.has(format) && !running() && <ExportPoints />}
       {gallery && gallery !== 'ready' && <div class="faint export-gallery">{t(GALLERY_NEEDS[gallery])}</div>}
-      {serverRender.value && <CloudRender disabled={running()} />}
+      {serverRender.value && <CloudRender disabled={running()} ask={cloudRequestOf(format, exportSettings.value, { range, depth: expDeep.value && deepable && deepLabel ? 10 : 8, samples })} heavy={video ? heavyHere(chosen.width, chosen.height, Math.round((range ? range[1] - range[0] : c.duration) * fps), exportPace(), thisDevice()) : null} />}
       <ExportQueueList />
       </div>
       {running()

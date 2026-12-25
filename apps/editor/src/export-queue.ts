@@ -13,7 +13,8 @@ import { ExportQueue, type ExportJob, type QueuedJob } from './exports.ts';
 import { FrameClock, titleWith, type ExportDetails } from './export-progress.ts';
 import type { ExportProject } from './export-project.ts';
 import { safeName } from './files.ts';
-import type { WebFormat } from './formats.ts';
+import { VIDEO, type WebFormat } from './formats.ts';
+import { recordExportPace } from './export-pace.ts';
 import { t } from './i18n/index.ts';
 import { S } from './state.ts';
 import { THUMB_W, thumbOf } from './verify-export.ts';
@@ -109,6 +110,11 @@ export const exportQueue = new ExportQueue<Exported>(async (job, signal, progres
     warnings: r.check && !r.check.ok ? [...r.warnings, t('export.checkFailed'), ...r.check.problems] : r.warnings,
     ...(r.savedAs ? { savedAs: r.savedAs } : {}), ...(r.check ? { check: r.check } : {}),
   };
+  // the pace of this device (plan D20): what the panel says a long film would take here
+  if (VIDEO.has(j.format)) {
+    const c = j.doc.compositions[j.compId], scale = j.scale ?? j.encode?.scale ?? 1, fps = j.fps ?? j.encode?.fps ?? c?.fps ?? 30;
+    if (c) recordExportPace(c.width * scale, c.height * scale, Math.round((j.range ? j.range[1] - j.range[0] : c.duration) * fps), done.seconds);
+  }
   if (r.subtitles) done.subtitles = { blob: r.subtitles.blob, name: `${done.name.replace(/\.[^./]+$/, '')}.${r.subtitles.ext}` };
   await j.after?.(done);
   return done;

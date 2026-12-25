@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./export-levels": "./src/export-levels.ts",
+    "./export-settings": "./src/export-settings.ts",
     "./ops": "./src/ops.ts",
     "./schema": "./src/schema.ts",
     "./types": "./src/types.ts"

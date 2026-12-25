@@ -4,7 +4,7 @@
 // make, come from the same settings.
 
 import { signal } from '@preact/signals';
-import { audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, exportSizeOf, isExportLevel, videoBitrate, type Composition, type ExportLevel } from '@tramme/core';
+import { audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, exportSizeOf, isExportLevel, readCloudSettings, videoBitrate, type CloudSettings, type Composition, type ExportLevel } from '@tramme/core';
 import type { VideoCodec } from 'mediabunny';
 import type { WebFormat } from './formats.ts';
 import type { GifDither } from './gif/encoder.ts';
@@ -149,9 +149,39 @@ export function keepsAlpha(format: WebFormat, s: Pick<ExportSettings, 'imageType
   return format === 'png' || format === 'gif' || format === 'animated';
 }
 
-/** the document with a composition's background left out (a copy; the document itself is left as it is) */
-export function transparentDoc<D extends { compositions: Record<string, { background?: unknown }> }>(doc: D, compId: string): D {
-  const c = doc.compositions[compId];
-  if (!c?.background) return doc;
-  return { ...doc, compositions: { ...doc.compositions, [compId]: { ...c, background: null } } };
+/** the document with a composition's background left out (core, export-settings.ts: the command line and the online render use it too) */
+export { transparentDoc } from '@tramme/core';
+
+/**
+ * What the online render is asked for from the panel (plan D20): the film's
+ * kind, quality, size, rate, part and transparency, as core reads them; and
+ * the panel's choices it does not take, to say so before it is asked.
+ */
+export function cloudRequestOf(format: WebFormat, s: ExportSettings, opts: { range?: [number, number]; depth?: 8 | 10; samples?: string } = {}): { settings: CloudSettings; render?: 'fast'; unsupported: CloudUnsupported[] } {
+  const unsupported: CloudUnsupported[] = [];
+  const kind = (['mp4', 'webm', 'gif', 'png'] as const).find((f) => f === format);
+  if (!kind) unsupported.push('format');
+  const asked: CloudSettings = {
+    format: kind ?? 'mp4', level: s.level,
+    ...(s.size !== 'own' ? { size: s.size } : {}), ...(s.fps ? { fps: s.fps } : {}),
+    ...(opts.range ? { from: opts.range[0], to: opts.range[1] } : {}),
+    ...(s.transparent ? { transparent: true } : {}),
+  };
+  const settings = readCloudSettings(asked);
+  if (asked.transparent && !settings.transparent) unsupported.push('transparent');
+  if (kind === 'mp4' || kind === 'webm') {
+    if (s.codec && s.codec !== (kind === 'webm' ? 'vp9' : 'avc')) unsupported.push('codec');
+    if (s.rateBy !== 'quality') unsupported.push('rate');
+    if (s.keyInterval) unsupported.push('keyInterval');
+    if (s.audioKbps) unsupported.push('audio');
+    if (opts.depth === 10) unsupported.push('depth');
+  }
+  if (kind === 'gif' && (s.gifDither || s.gifLoop !== undefined || s.gifMaxMb)) unsupported.push('gif');
+  if (s.subtitles) unsupported.push('subtitles');
+  if (opts.samples && opts.samples !== 'doc' && opts.samples !== 'fast') unsupported.push('blur');
+  return { settings, ...(opts.samples === 'fast' ? { render: 'fast' as const } : {}), unsupported };
 }
+
+/** a panel choice the online render does not take */
+export type CloudUnsupported = 'format' | 'transparent' | 'codec' | 'rate' | 'keyInterval' | 'audio' | 'depth' | 'gif' | 'subtitles' | 'blur';
+

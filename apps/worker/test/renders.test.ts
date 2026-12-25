@@ -134,8 +134,8 @@ describe('export on a server of one', () => {
     const id = ((await (await local(env, '/api/projects', { method: 'POST', body: JSON.stringify({ name: 'Film' }) })).json()) as { id: string }).id;
     const light = await (await local(env, `/api/projects/${id}/renders`, { method: 'POST', body: JSON.stringify({ level: 'light' }) })).json() as Job;
     const odd = await (await local(env, `/api/projects/${id}/renders`, { method: 'POST', body: JSON.stringify({ level: 'huge' }) })).json() as Job;
-    expect(light.level).toBe('light');
-    expect(odd.level).toBeUndefined();
+    expect(light.settings).toEqual({ level: 'light' });
+    expect(odd.settings).toBeUndefined();
     const asked: string[] = [];
     const real = globalThis.fetch;
     globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
@@ -147,6 +147,30 @@ describe('export on a server of one', () => {
     }) as typeof fetch;
     try { await runJob(files, SERVER, light.id, rendererOf(env), 1); } finally { globalThis.fetch = real; }
     expect(asked[0]).toMatch(/^POST http:\/\/127\.0\.0\.1:8080\/render\?quality=1080p&level=light/);
+  });
+
+  it("carries the export panel's settings to the renderer, keeps the film by its kind, and leaves out what is not valid (plan D20)", async () => {
+    const { env, files } = server();
+    const id = ((await (await local(env, '/api/projects', { method: 'POST', body: JSON.stringify({ name: 'Film' }) })).json()) as { id: string }).id;
+    const job = await (await local(env, `/api/projects/${id}/renders`, { method: 'POST', body: JSON.stringify({ format: 'webm', level: 'normal', size: '720p', fps: 24, from: 1, to: 3.5, transparent: true }) })).json() as Job;
+    expect(job.settings).toEqual({ format: 'webm', level: 'normal', size: '720p', fps: 24, from: 1, to: 3.5, transparent: true });
+    // an MP4 has no transparency; a size, a rate or a part that is not one is left out
+    const odd = await (await local(env, `/api/projects/${id}/renders`, { method: 'POST', body: JSON.stringify({ format: 'mp4', size: 'huge', fps: 900, from: 4, to: 2, transparent: true }) })).json() as Job;
+    expect(odd.settings).toEqual({ format: 'mp4' });
+    const asked: string[] = [], types: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+      asked.push(`${init.method ?? 'GET'} ${url}`);
+      if (init.method === 'POST') return Response.json({ id: 'r1' }, { status: 202 });
+      if (init.method === 'DELETE') return new Response(null, { status: 204 });
+      if (url.endsWith('/film')) return new Response(new Uint8Array([7]));
+      return Response.json({ status: 'done' });
+    }) as typeof fetch;
+    try { expect(await runJob(files, SERVER, job.id, rendererOf(env), 1)).toMatchObject({ status: 'done', file: `renders/cloud-${job.id}.webm` }); } finally { globalThis.fetch = real; }
+    expect(asked[0]).toContain('format=webm&level=normal&size=720p&fps=24&from=1&to=3.5&transparent=1');
+    const kept = await local(env, `/api/projects/${id}/files/renders/cloud-${job.id}.webm`);
+    types.push(kept.headers.get('content-type') ?? '');
+    expect(types[0]).toMatch(/video\/webm/);
   });
 
   it('fails a job whose renderer restarted during it, with that reason, and leaves a renderer that does not answer for a while be', async () => {

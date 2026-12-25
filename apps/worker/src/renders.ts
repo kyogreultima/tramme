@@ -4,7 +4,9 @@
 // for it; the job waits in the queue (RenderQueue, one at a time, the plans with
 // a priority first) and says where it is until the film is there.
 //
-//   POST /api/projects/<id>/renders {comp?, profile?}     a job (above 1080p, a 4K export: the plans that have it)
+//   POST /api/projects/<id>/renders {comp?, profile?, render?, format?, level?, size?, fps?, from?, to?, transparent?}
+//                                                       a job (above 1080p, a 4K export: the plans that have it); the settings read by
+//                                                       core's export-settings.ts, what is not valid left out
 //   GET  /api/renders                                                  this person's jobs, the newest first
 //   GET  /api/renders/<job>                                            one, and where it is
 //
@@ -16,7 +18,8 @@ import { internal } from './accounts.ts';
 
 import { DurableObject } from 'cloudflare:workers';
 import { HttpError, json, prefixedBucket, readJson, storageRoute, workspacePrefix, type Bucket, type Edge } from '@tramme/api';
-import { isExportLevel, type ExportLevel } from '@tramme/core/export-levels';
+import { exportSizeOf, type ExportLevel } from '@tramme/core/export-levels';
+import { cloudFile, cloudQuery, readCloudSettings, type CloudSettings } from '@tramme/core/export-settings';
 import { termsOf } from '@tramme/plans';
 import type { Env } from './http.ts';
 import { limitsOn } from './limits.ts';
@@ -33,7 +36,9 @@ export interface Job {
   profile?: 'master';
   /** the render profile (packages/render/src/profiles.ts): fast, or faithful when absent */
   render?: 'fast';
-  /** a quality as the editor names it (light, normal, high, max): the film at its bitrate; the encoder's own when absent */
+  /** the film's settings, as the export panel or the command line gave them (plan D20): kind, quality, size, rate, part, transparency */
+  settings?: CloudSettings;
+  /** a job made before the settings: its quality alone (read as settings.level) */
   level?: ExportLevel;
   comp?: string;
   status: 'queued' | 'rendering' | 'done' | 'failed';
@@ -50,6 +55,9 @@ export interface Job {
   renderId?: string;
   startedAt?: string;
 }
+
+/** a job's settings, those of a job made before them included (its quality alone) */
+export const settingsOf = (job: Pick<Job, 'settings' | 'level'>): CloudSettings => job.settings ?? (job.level ? { level: job.level } : {});
 
 const JOB = (id: string) => `renders/${id}.json`;
 const newJob = () => `${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}-${Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 6)}`;
@@ -71,10 +79,12 @@ export async function renderRoute(req: Request, env: Env, edge: Pick<Edge, 'work
     // the project must be there (its manifest), read through the storage routes
     const info = await storageRoute(new Request(new URL(`/api/projects/${project}`, url)), files, new URL(`/api/projects/${project}`, url)).catch(() => null);
     if (!info?.ok) throw new HttpError(404, 'project not found');
-    const body = await readJson<{ comp?: unknown; format?: unknown; profile?: unknown; render?: unknown; level?: unknown }>(req);
-    // the film is rendered at the project's size: above 1080p, it is a 4K export
+    const body = await readJson<{ comp?: unknown; format?: unknown; profile?: unknown; render?: unknown } & Record<string, unknown>>(req);
+    const settings = body.format === 'premiere' ? {} : readCloudSettings(body);
+    // the film is rendered at the project's size, or the size asked: above 1080p, it is a 4K export
     const { manifest } = (await info.json()) as { manifest: { width?: number; height?: number } };
-    const quality: Quality = (manifest.width ?? 0) * (manifest.height ?? 0) > 1920 * 1080 ? '4k' : '1080p';
+    const w = manifest.width ?? 0, h = manifest.height ?? 0, sized = settings.size ? exportSizeOf(w, h, settings.size) : null;
+    const quality: Quality = (sized?.width ?? w) * (sized?.height ?? h) > 1920 * 1080 ? '4k' : '1080p';
     const terms = termsOf(edge.plan);
     if (quality === '4k' && limitsOn(env) && !terms.export4k) return json({ error: 'plan_limit', limit: 'export4k', max: false }, 403);
     const now = new Date().toISOString();
@@ -82,7 +92,7 @@ export async function renderRoute(req: Request, env: Env, edge: Pick<Edge, 'work
       id: newJob(), project, quality, ...(body.format === 'premiere' ? { format: 'premiere' as const } : {}), ...(typeof body.comp === 'string' && /^[\w-]{1,64}$/.test(body.comp) ? { comp: body.comp } : {}),
       ...(body.profile === 'master' && body.format !== 'premiere' ? { profile: 'master' as const } : {}),
       ...(body.render === 'fast' && body.format !== 'premiere' ? { render: 'fast' as const } : {}),
-      ...(isExportLevel(body.level) && body.format !== 'premiere' ? { level: body.level } : {}),
+      ...(Object.keys(settings).length ? { settings } : {}),
       status: 'queued', createdAt: now, updatedAt: now, priority: terms.priorityQueue, ...(edge.userId ? { userId: edge.userId } : {}),
     };
     await writeJob(files, job);
@@ -179,9 +189,9 @@ export async function checkJob(bucket: Bucket, workspaceId: string, jobId: strin
   try {
     if (state.status === 'failed') { await step({ status: 'failed', error: (state.error || 'the export failed').slice(0, 500) }); return job; }
     const made = await render.film(id);
-    const premiere = job.format === 'premiere';
-    const file = premiere ? `renders/premiere-${job.id}.zip` : `renders/cloud-${job.id}.mp4`;
-    await files.put(`projects/${job.project}/${file}`, made instanceof Response ? await streamed(made) : made, { httpMetadata: { contentType: premiere ? 'application/zip' : 'video/mp4' } });
+    const premiere = job.format === 'premiere', kind = cloudFile(settingsOf(job).format);
+    const file = premiere ? `renders/premiere-${job.id}.zip` : `renders/cloud-${job.id}.${kind.ext}`;
+    await files.put(`projects/${job.project}/${file}`, made instanceof Response ? await streamed(made) : made, { httpMetadata: { contentType: premiere ? 'application/zip' : kind.mime } });
     await step({ status: 'done', file });
   } catch (e) {
     await step({ status: 'failed', error: (e as Error).message.slice(0, 500) });
@@ -256,7 +266,7 @@ export function rendererOf(env: Env): Renderer {
   const refused = async (res: Response) => new Error((await res.text()).trim().slice(0, 480) || `the renderer answered ${res.status}`);
   return {
     async start(archive, job) {
-      const q = new URLSearchParams({ quality: job.quality, ...(job.format ? { format: job.format } : {}), ...(job.profile ? { profile: job.profile } : {}), ...(job.render ? { render: job.render } : {}), ...(job.level ? { level: job.level } : {}), ...(job.comp ? { comp: job.comp } : {}) });
+      const q = new URLSearchParams({ quality: job.quality, ...(job.profile ? { profile: job.profile } : {}), ...(job.render ? { render: job.render } : {}), ...(job.comp ? { comp: job.comp } : {}), ...cloudQuery(settingsOf(job)), ...(job.format ? { format: job.format } : {}) });
       const res = await call(`/render?${q}`, { method: 'POST', body: archive });
       if (!res.ok) throw await refused(res);
       return ((await res.json()) as { id: string }).id;

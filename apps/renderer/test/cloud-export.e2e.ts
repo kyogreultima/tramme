@@ -84,8 +84,8 @@ async function upload(name: string, project: Map<string, Uint8Array>): Promise<s
 }
 
 /** the export asked for as the editor asks for it, then run as the queue runs it */
-async function exportInTheCloud(id: string): Promise<Job> {
-  const asked = await call(`/api/projects/${id}/renders`, { method: 'POST', body: '{}' });
+async function exportInTheCloud(id: string, settings: Record<string, unknown> = {}): Promise<Job> {
+  const asked = await call(`/api/projects/${id}/renders`, { method: 'POST', body: JSON.stringify(settings) });
   expect(asked.status).toBe(202);
   const job = await asked.json() as Job;
   const done = await runJob(files, SERVER, job.id, rendererOf(env), 1000);
@@ -98,7 +98,7 @@ async function exportInTheCloud(id: string): Promise<Job> {
 async function filmOf(id: string, job: Job): Promise<string> {
   const res = await call(`/api/projects/${id}/files/${job.file}`);
   expect(res.status).toBe(200);
-  const out = path.join(tmp, `${id}.mp4`);
+  const out = path.join(tmp, `${id}.${job.file!.split('.').pop()}`);
   fs.writeFileSync(out, new Uint8Array(await res.arrayBuffer()));
   return out;
 }
@@ -192,7 +192,28 @@ function assistantFilm({ isolated }: { isolated: boolean }): Map<string, Uint8Ar
 const wanted = (process.env.CLOUD_CASES ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const run = (name: string) => (!wanted.length || wanted.some((w) => name.includes(w)) ? it : it.skip);
 
+/** the export panel's settings carried to the renderer (plan D20): a WebM in 720p at 24 fps of seconds 1 to 3, its background left out */
+async function rendersWithSettings() {
+  const project = assistantFilm({ isolated: false });
+  const id = await upload('settings', project);
+  const job = await exportInTheCloud(id, { format: 'webm', level: 'light', size: '360p', fps: 24, from: 1, to: 3, transparent: true });
+  expect(job.error ?? '', 'the export failed').toBe('');
+  expect(job.file).toBe(`renders/cloud-${job.id}.webm`);
+  const film = await filmOf(id, job);
+  const check = await verifyMedia(film, { width: 640, height: 360, fps: 24, frames: 48, duration: 2 });
+  expect(check.ok, mediaReport(check)).toBe(true);
+  // the transparency kept: VP9 with an alpha plane
+  expect(spawnSync(FFMPEG, ['-hide_banner', '-i', film], { encoding: 'utf8' }).stderr).toMatch(/alpha_mode\s*:\s*1/i);
+  // PNG pictures come back as one zip
+  const pictures = await exportInTheCloud(id, { format: 'png', size: '360p', from: 0, to: 0.5 });
+  expect(pictures.error ?? '').toBe('');
+  expect(pictures.file).toBe(`renders/cloud-${pictures.id}.png.zip`);
+  const zip = new Uint8Array(await (await call(`/api/projects/${id}/files/${pictures.file}`)).arrayBuffer());
+  expect([zip[0], zip[1]]).toEqual([0x50, 0x4b]);
+}
+
 describe.skipIf(!CHROME)('the export in the cloud, from end to end', () => {
+  run('settings')('the export panel\'s settings: a WebM of a part, smaller, slower, transparent; PNG pictures as a zip', rendersWithSettings, CASE_MS);
   run('assistant film')('a film made as the assistant makes one: voice, sounds, font, PNG and SVG, footage', () => rendersWell('assistant film', assistantFilm({ isolated: false })), CASE_MS);
   run('assistant film isolated')('the same film isolated by an expression: drawn in the sandbox, its footage at the layer\'s own time', () => rendersWell('assistant film isolated', assistantFilm({ isolated: true })), CASE_MS);
   run('night-sky')('a project plugin (night-sky)', () => rendersWell('night sky', folder(path.join(ROOT, 'packages/cli/test/fixtures/night-sky'))), CASE_MS);
