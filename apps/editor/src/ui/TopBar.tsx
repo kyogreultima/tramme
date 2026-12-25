@@ -24,6 +24,7 @@ import type { QueuedJob } from '../exports.ts';
 import { stageText, type ExportDetails } from '../export-progress.ts';
 import { allowNotifications } from '../notify.ts';
 import { ExportPoints } from './ExportPoints.tsx';
+import { ExportBatch } from './ExportBatch.tsx';
 import { APP_VERSION } from '../version.ts';
 import { explainExportError, exportReport, type ExportProblem } from '../export-error.ts';
 import { exportProject, requireExportProject, sameExportProject, type ExportProject } from '../export-project.ts';
@@ -253,6 +254,19 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
     panelJob.value = job.id;
   };
   // all the shorts, each an export of the queue named after its title, saved and kept in renders/ once made
+  // several files from the cut chosen (plan D14): each an export of the queue, named from the pattern, saved once made
+  const sizeOf = (cid: string) => { const o = exportOptionsOf(exportSettings.peek(), S.doc.peek().compositions[cid], cid === S.compId.peek() ? target : null, format); return `${o.width}x${o.height}`; };
+  const queueBatch = (files: import('./ExportBatch.tsx').BatchFile[]) => {
+    void allowNotifications();
+    const doc = S.doc.peek();
+    for (const { item, name } of files) {
+      exportQueue.add(jobOf({
+        id: `${Date.now()}-${exportQueue.jobs.length}`, label: name, compId: item.compId, range: item.range, fileName: name,
+        scale: exportOptionsOf(exportSettings.peek(), doc.compositions[item.compId], item.compId === S.compId.peek() ? target : null, format).scale,
+        after: async (r) => { await saveBlob(r.blob, r.name); },
+      }));
+    }
+  };
   const exportAll = () => {
     const doc = S.doc.peek(), project = exportProject();
     void allowNotifications();
@@ -303,6 +317,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
             : <span class="faint" style={{ fontSize: 11 }}>{deepLabel === null ? t('topbar.tenBitUnavailable') : t('common.searching')}</span>}
         </div>}
       </ExportSettings>
+      {video && <ExportBatch projectId={projectId} format={format} size={sizeOf} disabled={running()} onQueue={queueBatch} />}
       {marked && video && <label class="row export-range"><span class="muted">{t('topbar.onlyMarked', { from: fmtSeconds(marked[0]), to: fmtSeconds(marked[1]) })}</span><Toggle on={expRange.value} onChange={(v) => { expRange.value = v; }} /></label>}
       {empty && <div class="export-trim"><span>{t('topbar.contentEndsAt', { end: fmtSeconds(end), duration: fmtSeconds(c.duration) })}</span><button class="btn sm" disabled={running()} onClick={trim}>{t('topbar.trimToContent')}</button></div>}
       {shorts.length > 1 && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

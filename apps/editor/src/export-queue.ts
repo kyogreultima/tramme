@@ -48,6 +48,8 @@ export interface QueuedExport extends ExportJob {
   where?: ExportProject;
   /** the segments it takes up again, when they were kept (plan D11); its own id otherwise */
   resumeId?: string;
+  /** the file's name without its extension (a pattern's, plan D14); the project's otherwise */
+  fileName?: string;
   /** done once the file is made (the shorts: saved and kept in renders/) */
   after?: (r: Exported) => Promise<void>;
 }
@@ -101,7 +103,7 @@ export const exportQueue = new ExportQueue<Exported>(async (job, signal, progres
   });
   const stem = safeName(j.project);
   const done: Exported = {
-    blob: r.blob, ext: r.ext, name: r.savedAs ?? (j.format === 'svg' ? `${stem}_${j.t.toFixed(2)}.svg` : `${stem}.${r.ext}`), seconds: (performance.now() - t0) / 1000,
+    blob: r.blob, ext: r.ext, name: r.savedAs ?? (j.fileName ? `${j.fileName}.${r.ext}` : j.format === 'svg' ? `${stem}_${j.t.toFixed(2)}.svg` : `${stem}.${r.ext}`), seconds: (performance.now() - t0) / 1000,
     warnings: r.check && !r.check.ok ? [...r.warnings, t('export.checkFailed'), ...r.check.problems] : r.warnings,
     ...(r.savedAs ? { savedAs: r.savedAs } : {}), ...(r.check ? { check: r.check } : {}),
   };

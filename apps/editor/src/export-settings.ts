@@ -9,6 +9,7 @@ import type { VideoCodec } from 'mediabunny';
 import type { WebFormat } from './formats.ts';
 import type { GifDither } from './gif/encoder.ts';
 import type { AnimatedType, ImageType, SoundContainer } from './webexport.ts';
+import { BATCH_BY, type BatchBy } from './export-batch.ts';
 
 /** how the bitrate is chosen: by the quality, in Mb/s, or by a weight not to pass */
 export type RateBy = 'quality' | 'bitrate' | 'weight';
@@ -44,6 +45,9 @@ export interface ExportSettings {
   animatedType?: AnimatedType;
   animatedQuality?: number;
   animatedLoop?: number;
+  /** several files (plan D14): cut by markers, scenes, compositions or languages, named from a pattern */
+  batchBy?: BatchBy;
+  namePattern?: string;
 }
 
 export const DEFAULT_EXPORT_SETTINGS: ExportSettings = { level: DEFAULT_EXPORT_LEVEL, size: 'own', rateBy: 'quality' };
@@ -78,6 +82,7 @@ export function loadExportSettings(projectId: string): ExportSettings {
       imageType: v.imageType === 'jpeg' || v.imageType === 'webp' || v.imageType === 'avif' ? v.imageType : undefined, imageScale: num(v.imageScale, 1, 3), imageQuality: num(v.imageQuality, 0.3, 1), sheet: num(v.sheet, 0, 64),
       soundContainer: v.soundContainer === 'm4a' || v.soundContainer === 'mp3' ? v.soundContainer : undefined, soundBits: v.soundBits === 24 || v.soundBits === 32 ? v.soundBits : undefined, soundRate: v.soundRate === 44100 ? 44100 : undefined, stems: v.stems === true ? true : undefined,
       animatedType: v.animatedType === 'avif' || v.animatedType === 'apng' || v.animatedType === 'sprites' ? v.animatedType : undefined, animatedQuality: num(v.animatedQuality, 0.3, 1), animatedLoop: num(v.animatedLoop, 0, 100),
+      batchBy: BATCH_BY.includes(v.batchBy as BatchBy) ? v.batchBy : undefined, namePattern: typeof v.namePattern === 'string' && v.namePattern.length <= 200 ? v.namePattern : undefined,
     };
   } catch { return DEFAULT_EXPORT_SETTINGS; }
 }
