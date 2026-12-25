@@ -81,6 +81,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Make a style kit from a logo, a picture or a website: its colours, its typeface, and both versions.
 - Presets are checked before they ship: an unknown type or setting, a value out of range, a missing thumbnail, a finishing effect on a layer or a file without its licence stops the build, and stops a plugin from being published.
 - A Media catalogue for the Library: free photos and clips, icons and emoji, searched in English or French and filtered by kind, orientation, colour, length and licence.
+- A Media tab in the Library: browse free photos, clips, icons and emoji, preview clips on hover, find similar ones, and place them with a click, a key, a tap or by dragging onto the picture or the timeline.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

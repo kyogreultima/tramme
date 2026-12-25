@@ -827,6 +827,17 @@ svg.i.flip { transform: rotate(180deg); }
 /* what moves says so: a small dot in the corner, played on hover or focus */
 .shelf-moving { position: absolute; right: 6px; bottom: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .shelf-name { padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf-thumb.contain img { object-fit: contain; padding: 14%; box-sizing: border-box; }
+.shelf-thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+/* the Media tab (plan F17.2): its kinds, its filters, what is said of the search */
+.media-bar { display: flex; flex-direction: column; gap: 6px; padding: 0 10px 8px; flex: none; }
+.media-kinds { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.media-kinds::-webkit-scrollbar { display: none; }
+.media-kinds .chip { flex: none; height: 30px; padding: 0 10px; gap: 6px; }
+.media-kinds .chip svg.i { width: 14px; height: 14px; }
+.media-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.media-filters select { flex: 1 1 120px; min-width: 0; }
+.media-bar .empty, .media-bar .hint { font-size: 12px; color: var(--text-2); padding: 4px 0; }
 .shelf-pair { display: flex; align-items: center; gap: 6px; padding: 2px 10px 6px; color: var(--text-2); font-size: 12px; cursor: pointer; }
 .shelf-pair input { accent-color: var(--accent); margin: 0; }
 .shelf-seconds { position: absolute; right: 4px; top: 4px; padding: 1px 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 10px; font-variant-numeric: tabular-nums; }
@@ -841,6 +852,7 @@ svg.i.flip { transform: rotate(180deg); }
   .shelf-tabs .chip, .shelf-head .icon-btn, .shelf-head .field { min-height: 44px; }
   .shelf-head .icon-btn { min-width: 44px; }
   .shelf-star { opacity: 1; min-width: 44px; min-height: 44px; }
+  .media-kinds .chip, .media-filters select { min-height: 44px; }
 }
 
 /* the prompter: the script written, then said to the camera while it scrolls */

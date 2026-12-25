@@ -27,6 +27,7 @@ import { openMenu } from './controls.tsx';
 import { APP_VERSION } from '../version.ts';
 import { Icon, kindIcon } from './icons.tsx';
 import { SHELF_MIME, shelfAsking, shelfDragged, takeShelf, tryShelf, untryShelf } from './shelf-take.ts';
+import { MediaBar, MediaTiles } from './MediaShelf.tsx';
 
 type Tab = ShelfCategory | 'favourites' | 'recent';
 const tab = signal<Tab>('layers');
@@ -87,7 +88,7 @@ export function ShelfPanel() {
   const tabs = [
     ...(marks.favourites.length ? [['favourites', m('shelf.favourites')] as [Tab, string]] : []),
     ...(marks.recent.length ? [['recent', m('shelf.recent')] as [Tab, string]] : []),
-    ...SHELF_CATEGORIES.filter(([c]) => c === 'mine' || all.some((e) => e.category === c)),
+    ...SHELF_CATEGORIES.filter(([c]) => c === 'mine' || c === 'media' || all.some((e) => e.category === c)),
   ];
 
   // arrows between the tiles: left and right in reading order, up and down by the grid's columns
@@ -109,7 +110,7 @@ export function ShelfPanel() {
         <div class="field"><Icon name="search" /><input type="search" value={query.value} placeholder={t('shelf.search')} aria-label={t('shelf.search')} spellcheck={false} onInput={(ev) => { query.value = (ev.target as HTMLInputElement).value; }} /></div>
         <button class={`icon-btn sm${thisShape.value ? ' on' : ''}`} aria-pressed={thisShape.value} title={t('shelf.thisFormat')} aria-label={t('shelf.thisFormat')} onClick={() => { thisShape.value = !thisShape.value; }}><Icon name="frame" /></button>
       </div>
-      {!query.value.trim() && (
+      {(!query.value.trim() || tab.value === 'media') && (
         <div class="shelf-tabs" role="tablist" aria-label={t('shelf.title')}>
           {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab.value === id} class={`chip${tab.value === id ? ' on' : ''}`} onClick={() => { tab.value = id; }}><Icon name={TAB_ICONS[id]} /><span>{t(label)}</span></button>)}
         </div>
@@ -134,9 +135,11 @@ export function ShelfPanel() {
           </label>
         </div>
       )}
+      {tab.value === 'media' && <MediaBar query={query.value} />}
       <div class="shelf-grid" role="list" ref={grid} onKeyDown={keys}>
-        {!shown.length && <div class="empty">{tab.value === 'mine' && !query.value ? t('shelf.mineEmpty') : t('common.noMatch')}</div>}
-        {(tab.value === 'mine' || tab.value === 'colours' || tab.value === 'backgrounds' || tab.value === 'sounds' || tab.value === 'titles' || tab.value === 'animations') && !query.value
+        {tab.value === 'media' && <MediaTiles query={query.value} setQuery={(q) => { query.value = q; }} tile={(e, similar) => <Tile key={e.id} e={e} favourite={false} onTake={() => void takeShelf(e)} onSimilar={similar} />} />}
+        {tab.value !== 'media' && !shown.length && <div class="empty">{tab.value === 'mine' && !query.value ? t('shelf.mineEmpty') : t('common.noMatch')}</div>}
+        {tab.value === 'media' ? null : (tab.value === 'mine' || tab.value === 'colours' || tab.value === 'backgrounds' || tab.value === 'sounds' || tab.value === 'titles' || tab.value === 'animations') && !query.value
           // my presets by folder, the ones in none last; the colour looks by family, in the order they come
           ? byFolder(shown, tab.value === 'mine').map(([folder, list]) => [
             // a tab's entries in no folder (the titles of the cards) come last, under no heading
@@ -156,15 +159,15 @@ function byFolder(list: ShelfEntry[], sorted: boolean): [string, ShelfEntry[]][]
   return [...groups].sort(([a], [b]) => (a ? (b ? (sorted ? a.localeCompare(b) : 0) : -1) : b ? 1 : 0));
 }
 
-function Tile({ e, favourite, onTake }: { e: ShelfEntry; favourite: boolean; onTake: () => void }) {
+function Tile({ e, favourite, onTake, onSimilar }: { e: ShelfEntry; favourite: boolean; onTake: () => void; onSimilar?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const id = e.category === 'colours' ? thumbId(e, lookOn.value) : e.id, pic = pictures.value.get(id);
+  const id = e.category === 'colours' ? thumbId(e, lookOn.value) : e.id, pic = e.thumb ? { urls: [e.thumb], blank: false } : pictures.value.get(id);
   // made while on screen, let go when scrolled away
   useEffect(() => {
     const el = ref.current;
-    if (!el || pictures.peek().has(id)) return;
+    if (!el || e.thumb || pictures.peek().has(id)) return;
     const seen = new IntersectionObserver(([x]) => { if (x.isIntersecting) want(e); else thumbs().drop(id); }, { rootMargin: '120px' });
     seen.observe(el);
     return () => seen.disconnect();
@@ -188,8 +191,9 @@ function Tile({ e, favourite, onTake }: { e: ShelfEntry; favourite: boolean; onT
         onDragEnd={() => { shelfDragged.value = null; }}
         onPointerEnter={(ev) => { setPlaying(true); if (sound) { if (ev.pointerType === 'mouse') hear(sound); } else if (ev.pointerType === 'mouse') hold.current = setTimeout(() => void tryShelf(e), HOVER_TRY); }}
         onPointerLeave={() => { setPlaying(false); stopTry(); }} onFocus={() => { setPlaying(true); if (sound) hear(sound); }} onBlur={() => { setPlaying(false); if (sound) stopHearing(); }}>
-        <span class="shelf-thumb">
-          {pic ? <img src={pic.urls[Math.min(frame, pic.urls.length - 1)]} alt="" draggable={false} /> : null}
+        <span class={`shelf-thumb${e.media?.kind === 'icon' || e.media?.kind === 'emoji' ? ' contain' : ''}`}>
+          {pic ? <img src={pic.urls[Math.min(frame, pic.urls.length - 1)]} alt="" draggable={false} loading="lazy" /> : null}
+          {e.preview && playing && <video src={e.preview} muted autoplay loop playsInline aria-hidden="true" />}
           {(!pic || pic.blank) && <Icon name={icon} />}
           {pic && pic.urls.length > 1 && <i class="shelf-moving" aria-hidden="true" />}
           {e.seconds !== undefined && <span class="shelf-seconds">{t('shelf.seconds', { n: num(e.seconds, 1) })}</span>}
@@ -197,7 +201,9 @@ function Tile({ e, favourite, onTake }: { e: ShelfEntry; favourite: boolean; onT
         <span class="shelf-name">{name}</span>
         {e.category === 'sounds' && e.detail && <span class="shelf-sub">{tr(e.detail)}</span>}
       </button>
-      <button class={`icon-btn xs shelf-star${favourite ? ' on' : ''}`} aria-pressed={favourite} title={favourite ? t('shelf.unfavourite') : t('shelf.favourite')} aria-label={`${favourite ? t('shelf.unfavourite') : t('shelf.favourite')} · ${name}`} onClick={() => toggleFavourite(e.id)}><Icon name="star" /></button>
+      {onSimilar
+        ? <button class="icon-btn xs shelf-star" title={t('media.similarTo', { name })} aria-label={t('media.similarTo', { name })} onClick={onSimilar}><Icon name="search" /></button>
+        : <button class={`icon-btn xs shelf-star${favourite ? ' on' : ''}`} aria-pressed={favourite} title={favourite ? t('shelf.unfavourite') : t('shelf.favourite')} aria-label={`${favourite ? t('shelf.unfavourite') : t('shelf.favourite')} · ${name}`} onClick={() => toggleFavourite(e.id)}><Icon name="star" /></button>}
     </div>
   );
 }

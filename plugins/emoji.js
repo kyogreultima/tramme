@@ -82,6 +82,7 @@ const emoji = {
       layout: { enum: ['row', 'grid', 'one'], title: 'Layout', description: 'how several are laid: a row, a grid, or each alone (one by default)' },
       at: { type: 'array', title: 'At', items: { type: 'number' }, description: 'the times each one shows, in seconds (from the start by default)' },
       duration: { type: 'number', title: 'Duration', description: 'how long each shows (2 s by default)' },
+      place: { type: 'array', title: 'Place', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[x, y] of a single emoji, or of the middle of a row or grid (the frame\'s middle by default)' },
     },
   },
   ai: { when: 'emoji from the pack\'s own set: a point a picture says faster than a word: a reaction on a message in a chat thread, a celebration on a result, one clear pictogram in a title; the pack\'s set draws the same on every machine', avoid: 'an emoji per word, more than three on screen, emoji as decoration around everything, and the system font (never: the pack ships its own)' },
@@ -125,11 +126,13 @@ const emoji = {
       const from = +(t0 ?? 0).toFixed(3), at = Array.isArray(a.at) ? +(a.at[k] ?? from).toFixed(3) : from;
       const lid = take(`emoji-${k + 1}`);
       const rows = Math.ceil(named.length / cols);
+      // where they sit: the place asked (a drop on the picture), else the frame's middle
+      const [cx, cy] = Array.isArray(a.place) && a.place.length === 2 && a.place.every(Number.isFinite) ? a.place : [comp.width / 2, comp.height / 2];
       const pos = layout === 'grid' && named.length > 1
-        ? [Math.round(comp.width / 2 + ((k % cols) - (cols - 1) / 2) * size * 1.2), Math.round(comp.height / 2 + (Math.floor(k / cols) - (rows - 1) / 2) * size * 1.2)]
+        ? [Math.round(cx + ((k % cols) - (cols - 1) / 2) * size * 1.2), Math.round(cy + (Math.floor(k / cols) - (rows - 1) / 2) * size * 1.2)]
         : layout === 'row' && named.length > 1
-          ? [Math.round(comp.width / 2 + (k - (named.length - 1) / 2) * size * 1.2), Math.round(comp.height / 2)]
-          : [Math.round(comp.width / 2), Math.round(comp.height / 2)];
+          ? [Math.round(cx + (k - (named.length - 1) / 2) * size * 1.2), Math.round(cy)]
+          : [Math.round(cx), Math.round(cy)];
       ops.push({ op: 'add', path: `/compositions/${ctx.compId}/layers/${lid}`, value: {
         type: 'image', name: e.name, in: at, out: Math.min(comp.duration, at + duration),
         transform: { position: pos, scale: [size / 512, size / 512] },
@@ -175,7 +178,7 @@ async function threadEmoji(layerId, thread, data, ctx) {
   };
 }
 
-export const meta = { id: 'tramme/emoji', name: 'emoji', version: '1.0.0', description: 'Emoji as pictures: the 300 most used (Fluent Emoji Flat, MIT) shipped as SVG, found by name or character, drawing the same on every machine', api: 1 };
+export const meta = { id: 'tramme/emoji', name: 'emoji', version: '1.1.0', description: 'Emoji as pictures: the 300 most used (Fluent Emoji Flat, MIT) shipped as SVG, found by name or character, drawing the same on every machine', api: 1 };
 export const tools = [emoji];
 export const messages = {
   fr: {
@@ -188,6 +191,7 @@ export const messages = {
     'how several are laid: a row, a grid, or each alone (one by default)': 'comment plusieurs se disposent : en ligne, en grille, ou chacun seul (un par défaut)',
     'the times each one shows, in seconds (all the composition by default)': 'les temps où chacun se montre, en secondes (toute la composition par défaut)',
     'how long each shows (2 s by default)': 'combien de temps chacun se montre (2 s par défaut)',
+    'Place': 'Place', "[x, y] of a single emoji, or of the middle of a row or grid (the frame's middle by default)": "[x, y] d'un emoji seul, ou du milieu d'une rangée ou d'une grille (le milieu de l'image par défaut)",
     'one or several emoji as picture layers, found by name or by the character itself, the files they use copied into the project so they draw the same everywhere': 'un ou plusieurs emoji comme couches d’image, trouvés par nom ou par le caractère lui-même, les fichiers utilisés copiés dans le projet pour qu’ils se dessinent pareil partout',
     'a point a picture says faster than a word: a reaction on a message in a chat thread, a celebration on a result, one clear pictogram in a title; the pack\'s set draws the same on every machine': 'ce qu’une image dit plus vite qu’un mot : une réaction sur un message d’un fil de discussion, une célébration sur un résultat, un pictogramme clair dans un titre ; la série du pack se dessine pareil partout',
     'an emoji per word, more than three on screen, emoji as decoration around everything, and the system font (never: the pack ships its own)': 'un emoji par mot, plus de trois à l’écran, les emoji en décoration autour de tout, et la police du système (jamais : le pack livre les siens)',

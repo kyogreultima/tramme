@@ -163,3 +163,19 @@ export function mediaEntry(x: MediaItem): ShelfEntry {
     action: { kind: 'tool', tool: x.tool, input: x.input, required: [] },
   };
 }
+
+/** the main colour of a picture, read from a few of its pixels (the colour filter); null when it cannot be read */
+export async function colourOf(url: string): Promise<string | null> {
+  try {
+    const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+    const c = new OffscreenCanvas(8, 8), g = c.getContext('2d')!;
+    g.drawImage(bitmap, 0, 0, 8, 8);
+    bitmap.close();
+    const px = g.getImageData(0, 0, 8, 8).data;
+    let r = 0, gr = 0, b = 0, n = 0;
+    for (let i = 0; i < px.length; i += 4) { if (px[i + 3] < 128) continue; r += px[i]; gr += px[i + 1]; b += px[i + 2]; n++; }
+    if (!n) return null;
+    const hex = (v: number) => Math.round(v / n).toString(16).padStart(2, '0');
+    return `#${hex(r)}${hex(gr)}${hex(b)}`;
+  } catch { return null; }
+}

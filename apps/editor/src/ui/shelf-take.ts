@@ -13,7 +13,7 @@ import { t, tr } from '../i18n/index.ts';
 import { pointer, type PresetType } from '@tramme/core';
 import { markUsed, pairedSound, presetEntry, shelfOps, type ShelfEntry } from '../shelf.ts';
 import { installed } from '../installed.ts';
-import { cancelDraft, commit, draft, S, select, toast } from '../state.ts';
+import { cancelDraft, commit, draft, S, select, setTime, toast } from '../state.ts';
 import { addNodeLayer, importFiles } from './LeftPanel.tsx';
 
 /** the drag data type of a Library entry (its id; the entry itself is in `shelfDragged`) */
@@ -23,8 +23,11 @@ export const shelfDragged = signal<ShelfEntry | null>(null);
 /** the entry whose words the panel asks for, and what was typed */
 export const shelfAsking = signal<{ e: ShelfEntry; fields: string[]; values: Record<string, string> } | null>(null);
 
-/** the tools that write into the project (a sound's file, a kit's font) go the way of the / menu */
-const WRITES = new Set(['sfx', 'kit']);
+/** the tools that write into the project (a sound's file, a kit's font, a photo, an icon or emoji of the Media tab) go the way of the / menu */
+const WRITES = new Set(['sfx', 'kit', 'stock', 'icon', 'emoji']);
+
+/** where a tool of the Media tab puts what it keeps, dropped at a point of the picture (plan F17.2): an icon or an emoji there */
+const placedAt = (tool: string, at: Vec2 | undefined): Record<string, unknown> => (!at ? {} : tool === 'icon' ? { at: [Math.round(at[0]), Math.round(at[1])] } : tool === 'emoji' ? { place: [Math.round(at[0]), Math.round(at[1])] } : {});
 
 /** entries that act on layers already there, rather than add one */
 export const actsOnLayers = (e: ShelfEntry) => e.action.kind === 'stack' || e.action.kind === 'style' || e.action.kind === 'motion' || e.action.kind === 'transition' || e.category === 'effects' || e.category === 'colours' || e.category === 'animations' || e.category === 'transitions';
@@ -42,7 +45,7 @@ export async function takeShelf(e: ShelfEntry, input: Record<string, unknown> = 
     const cmd = listCommands(reg).find((c) => c.name === a.tool);
     if (!cmd) return false;
     markUsed(e.id);
-    void runCommand(cmd, { ...a.input, ...input });
+    void runCommand(cmd, { ...a.input, ...placedAt(a.tool, where.at), ...input });
     return true;
   }
   const ctx = { doc: S.doc.peek(), compId: S.compId.peek(), selection: S.selection.peek(), time: S.time.peek(), reg, at: where.at };
@@ -73,6 +76,14 @@ export function dropShelf(e: ShelfEntry, at: Vec2, layerUnder: string | null) {
   shelfDragged.value = null;
   if (actsOnLayers(e)) return takeShelf(e, {}, layerUnder ? { on: layerUnder } : {});
   return takeShelf(e, {}, { at });
+}
+
+/** a tile of the Media tab dropped on the timeline: the playhead goes to that moment and what it keeps starts there (plan F17.2) */
+export function takeAtMoment(e: ShelfEntry, time: number) {
+  setTime(time);
+  const a = e.action;
+  if (a.kind !== 'tool') return takeShelf(e);
+  return takeShelf(e, a.tool === 'stock' ? { at: time } : a.tool === 'emoji' ? { at: [time] } : {});
 }
 
 // the try of a long hover: one draft at a time, taken back when the pointer leaves
