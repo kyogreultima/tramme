@@ -10,6 +10,7 @@ import { cameraPlace, CanvasPool, canvasOptions, scenePlate, drawComposed, drawF
 import { Compositor, type Finish, type FinishPass, type Look } from './compositor.ts';
 import { finishPasses } from './passes.ts';
 import { noParts, type FrameParts } from './timing.ts';
+import type { VectorScope } from './vector.ts';
 
 export interface RenderOptions {
   /** sub-frames: overrides the composition's motion blur (1 for a fast preview) */
@@ -445,6 +446,15 @@ export class Renderer {
   /** a layer at time t even when hidden or out of its range (layer inputs), or null */
   private layerOf(id: string, t: number, compId: string, instance?: Instance) {
     try { return this.doc.compositions[compId]?.layers[id] ? this.evaluator.layerAt(id, t, compId, instance) : null; } catch { return null; }
+  }
+
+  /** what a vector export draws layers by code with (plan D16): this renderer's hosts and drawing environment, at any time (the assets it uses loaded first: renderComplete) */
+  vectorScope(): VectorScope {
+    return {
+      host: (compId, t) => this.hostFactory({ t, frame: Math.round(t * this.evaluator.comp(compId).fps) }, compId),
+      env: (compId, t) => this.env({ t, frame: Math.round(t * this.evaluator.comp(compId).fps) }, compId),
+      data: (id) => (this.assets.has(id) ? this.assets.get(id) : undefined),
+    };
   }
 
   private env(frame: { t: number; frame: number; instance?: Instance }, compId = this.compId): DrawEnv {

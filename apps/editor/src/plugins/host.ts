@@ -5,7 +5,7 @@
 // registry carries — plugins/vocabulary.ts puts them there).
 
 import { readBounded, toolOutput, type CheckContext, type MotionReport, type NodeType, type PlacedLayer, type Quad, type QualityIssue, type SoundCue, type ToolContext, type ToolOutput } from '@tramme/core';
-import type { VectorAnswer, VectorFile, VectorFormat } from './protocol.ts';
+import { vectorOptions, type VectorAnswer, type VectorFile, type VectorFormat, type VectorOptions } from './protocol.ts';
 import type { BuildData } from '../build-kit.ts';
 import type { Ask, ClockSample, DrawPayload, DrawResult, FrameAnswer, FramePayload, FromWorker, LayerSample, MotionSample, PlacedSample, PluginDecl, SandboxDoc, ToWorker } from './protocol.ts';
 
@@ -153,7 +153,7 @@ export interface PluginHost {
   samplePlaced(t: number, compId: string): Promise<PlacedSample[]>;
   qualityChecks(compId: string): Promise<QualityIssue[]>;
   /** a whole SVG still or Lottie file converted in the sandbox, from approved asset bytes */
-  vector(format: VectorFormat, doc: unknown, t: number, compId: string, files: Record<string, VectorFile>): Promise<VectorAnswer>;
+  vector(format: VectorFormat, doc: unknown, t: number, compId: string, files: Record<string, VectorFile>, opts?: VectorOptions): Promise<VectorAnswer>;
   /** stop: every call waiting is refused, with `reason` when there is one; a deliberate reload does not report a failure */
   dispose(reason?: string, reportFailure?: boolean): void;
   /** disposed (its worker stopped): the next project's or call's sandbox is a new one */
@@ -635,9 +635,11 @@ export function connectHost(send: (m: ToWorker) => void, docUrl: () => string, o
           !validSay(v.say))) throw new Error('invalid sandbox quality response');
       return values;
     },
-    async vector(format, doc, t, compId, files) {
+    async vector(format, doc, t, compId, files, opts) {
       if ((format !== 'svg' && format !== 'lottie') || !Number.isFinite(t) || typeof compId !== 'string' || compId.length > 256) throw new Error('invalid sandbox vector request');
-      return await run({ kind: 'vector', call: ++call, format, doc, t, compId, files }, undefined, undefined, EXPORT_FRAME_SECONDS) as VectorAnswer;
+      // a whole film (Lottie, with pictures of the layers drawn by code, or an animated SVG) takes longer than one still
+      const seconds = EXPORT_FRAME_SECONDS * (format === 'lottie' || opts?.animated ? 4 : 1);
+      return await run({ kind: 'vector', call: ++call, format, doc, t, compId, files, opts: vectorOptions(opts) }, undefined, undefined, seconds) as VectorAnswer;
     },
     dispose(reason, reportFailure = true) {
       const wasOpen = !closed;

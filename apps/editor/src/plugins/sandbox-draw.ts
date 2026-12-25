@@ -14,7 +14,7 @@ import { sandboxedDoc } from '../installed.ts';
 import type { Renderer } from '@tramme/render';
 import { fetchAssetFiles } from '@tramme/interop';
 import { approvedProjectResource, type PluginHost } from './host.ts';
-import { videoKey, type DrawResult, type VectorAnswer, type VectorFormat, type FrameAnswer, type FramePayload, type PluginDecl, type SandboxDoc, type SchemaModifier, type SchemaNode, type VideoNeed } from './protocol.ts';
+import { videoKey, type DrawResult, type VectorAnswer, type VectorFormat, type VectorOptions, type FrameAnswer, type FramePayload, type PluginDecl, type SandboxDoc, type SchemaModifier, type SchemaNode, type VideoNeed } from './protocol.ts';
 
 /** what the wrapper needs from the editor: the document and its loaded assets */
 export interface SandboxContext {
@@ -455,9 +455,9 @@ const VECTOR_FILE_LIMIT = 32 * 1024 * 1024;
  * (its expressions, modifiers and plugin nodes run there): the page reads only
  * the images, fonts and data of the project's own folder, and receives the text.
  */
-export async function sandboxVector(host: PluginHost, doc: TrammeDoc, docUrl: string, format: VectorFormat, t: number, compId: string): Promise<VectorAnswer> {
+export async function sandboxVector(host: PluginHost, doc: TrammeDoc, docUrl: string, format: VectorFormat, t: number, compId: string, opts?: VectorOptions): Promise<VectorAnswer> {
   await ensureDeclared(host, moduleItemsOf(doc, docUrl));
   const root = new URL('./', new URL(docUrl, location.href));
   const files = await fetchAssetFiles(doc, docUrl, { approve: (url) => approvedProjectResource(url, root.pathname, location.origin, location.protocol), limit: VECTOR_FILE_LIMIT });
-  return host.vector(format, doc, t, compId, Object.fromEntries(files));
+  return host.vector(format, doc, t, compId, Object.fromEntries(files), opts);
 }

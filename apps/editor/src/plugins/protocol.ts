@@ -172,6 +172,13 @@ export interface FrameAnswer { bitmap?: unknown; err?: string; need?: VideoNeed[
 export type VectorFormat = 'svg' | 'lottie';
 /** an approved asset's bytes for a vector conversion (the sandbox reads no file itself) */
 export interface VectorFile { data: Uint8Array; mime: string; width: number; height: number }
+/** how an SVG is written (plan D16): its text as outlines rather than with its fonts, the film as an animated SVG rather than a still */
+export interface VectorOptions { text?: 'embed' | 'outline'; animated?: boolean }
+/** the options a page may ask for, nothing else crossing */
+export function vectorOptions(o: unknown): VectorOptions {
+  const v = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
+  return { ...(v.text === 'outline' ? { text: 'outline' as const } : {}), ...(v.animated === true ? { animated: true } : {}) };
+}
 /** the converted text (SVG markup or Lottie JSON) and what the conversion could not carry */
 export interface VectorAnswer { text: string; warnings: string[] }
 
@@ -218,7 +225,7 @@ export type ToWorker =
   | { kind: 'qualityChecks'; call: number; compId: string }
   | { kind: 'samplePlaced'; call: number; t: number; compId: string }
   | { kind: 'export'; call: number; type: string; props: unknown }
-  | { kind: 'vector'; call: number; format: VectorFormat; doc: unknown; t: number; compId: string; files: Record<string, VectorFile> }
+  | { kind: 'vector'; call: number; format: VectorFormat; doc: unknown; t: number; compId: string; files: Record<string, VectorFile>; opts?: VectorOptions }
   | { kind: 'abort'; call: number }
   | { kind: 'answer'; id: number; ok?: unknown; err?: string };
 

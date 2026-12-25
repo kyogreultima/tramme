@@ -9,10 +9,13 @@
     "./node": "./src/node.ts"
   },
   "dependencies": {
-    "@tramme/core": "workspace:*"
+    "@tramme/core": "workspace:*",
+    "fflate": "^0.8.3",
+    "opentype.js": "^1.3.4"
   },
   "devDependencies": {
     "@tramme/nodes": "workspace:*",
-    "@tramme/project": "workspace:*"
+    "@tramme/project": "workspace:*",
+    "@types/opentype.js": "^1.3.10"
   }
 }

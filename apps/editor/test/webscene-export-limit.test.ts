@@ -36,7 +36,8 @@ describe('browser web scene export', () => {
       compId: 'main', registry: builtinRegistry(), t: 0.5,
     });
     expect(await result.blob.text()).toBe('<svg>from the sandbox</svg>');
-    expect(sandbox.calls).toEqual([['svg', doc, 0.5, 'main', {}]]);
+    // the SVG's options cross too (plan D16): none asked here
+    expect(sandbox.calls).toEqual([['svg', doc, 0.5, 'main', {}, {}]]);
     expect((globalThis as { __pageRan?: boolean }).__pageRan).toBeUndefined();
     vi.unstubAllGlobals();
     prefs.value = was;

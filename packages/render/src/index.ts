@@ -9,3 +9,4 @@ export { finishOf, FIRST_SETTLE_LIMIT, frameLook, GpuLostError, RESTORE_WAIT_MS,
 export { DEFAULT_RENDER_PROFILE, isRenderProfile, profileFrameOptions, RENDER_PROFILES, type RenderProfile, type RenderProfileName } from './profiles.ts';
 export { createPitchShifter, loadPitch, PITCH_WORKLET } from './pitch.ts';
 export { deepCodec, i420p10, type DeepCodec } from './deep.ts';
+export { codeDrawing, PICTURE_SIDE, type VectorScope } from './vector.ts';

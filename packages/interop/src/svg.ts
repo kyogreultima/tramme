@@ -1,31 +1,42 @@
 // Export of one frame as SVG: shapes, paths, text (fonts embedded), images
 // (embedded), groups and nested compositions stay vector; clips become
 // clipPaths; layer effects become SVG filters; blend modes become
-// mix-blend-mode. Nodes drawn by code (code, shader, particles) are left out
-// and reported. Finishing effects (grain, bloom) and motion blur are not part
-// of a vector frame.
+// mix-blend-mode. Nodes drawn on a canvas by code are recorded as vector
+// shapes (record2d.ts); what that cannot carry, and nodes drawn with WebGL,
+// come as the layer's picture where the caller can draw one (code-drawing.ts),
+// and are left out and reported otherwise. Text may come as outlines, its
+// fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
+// motion blur are not part of a vector frame.
 
-import { drawingAt, Evaluator, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { applyMat, cameraPlace, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
+import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
+import { pngFile } from './png.ts';
+import { alphabeticShift, recordDrawing } from './record2d.ts';
+import { isVariableFont, textOutline } from './text-outline.ts';
 
 export interface SvgOptions {
   compId?: string;
   readAsset?: (assetId: string) => { data: Uint8Array; mime: string; width: number; height: number } | null;
+  /** how layers drawn by code come in: a host to record their canvas drawing with, their picture as a fallback (a page or the sandbox gives them; without, the drawing is recorded with a plain host) */
+  code?: CodeDrawing;
+  /** the text: its fonts embedded (default), or its letters as outlines and the fonts left out (lighter, and nothing to license) */
+  text?: 'embed' | 'outline';
 }
 
-const n = (x: number) => String(Math.round(x * 1000) / 1000);
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const n = (x: number) => String(Math.round(x * 1000) / 1000);
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const b64 = toBase64;
 
 /** colour and its opacity as SVG attributes */
-function colorAttrs(css: string, name: 'fill' | 'stroke' | 'stop-color' | 'flood-color'): string {
+export function colorAttrs(css: string, name: 'fill' | 'stroke' | 'stop-color' | 'flood-color'): string {
   const [r, g, b, a] = parseColor(css);
   const hex = '#' + [r, g, b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
   const op = name === 'stop-color' ? 'stop-opacity' : name === 'flood-color' ? 'flood-opacity' : `${name}-opacity`;
   return a < 1 ? `${name}="${hex}" ${op}="${n(a)}"` : `${name}="${hex}"`;
 }
 
-function matrix(tr: EvaluatedLayer['transform']): string {
+export function matrix(tr: EvaluatedLayer['transform']): string {
   const r = (tr.rotation * Math.PI) / 180, cos = Math.cos(r), sin = Math.sin(r);
   const a = cos * tr.scale[0], b = sin * tr.scale[0], c = -sin * tr.scale[1], d = cos * tr.scale[1];
   const e = tr.position[0] - tr.anchor[0] * a - tr.anchor[1] * c, f = tr.position[1] - tr.anchor[0] * b - tr.anchor[1] * d;
@@ -45,15 +56,30 @@ export function pathData(p: PathValue): string {
   return d;
 }
 
-const BLEND: Record<string, string> = { multiply: 'multiply', screen: 'screen', overlay: 'overlay', darken: 'darken', lighten: 'lighten', add: 'plus-lighter' };
+/** a canvas text baseline as SVG writes it */
+export const TEXT_BASELINE: Record<string, string> = { top: 'text-before-edge', hanging: 'hanging', middle: 'central', bottom: 'text-after-edge', ideographic: 'ideographic' };
 
-class SvgWriter {
+/** a nested composition's own time when its layer shows composition time t */
+export function nestedTime(p: { remap?: number | null; start: number; speed: number; loop?: boolean }, layerIn: number, t: number, duration: number): number {
+  let lt = p.remap ?? p.start + (t - layerIn) * p.speed;
+  if (p.loop && duration > 0) lt = ((lt % duration) + duration) % duration;
+  return lt;
+}
+
+/** a layer's picture over its box */
+function pictureMarkup(pic: LayerPicture): string {
+  return `<image href="data:image/png;base64,${b64(pngFile(pic.rgba, pic.width, pic.height))}" x="${n(pic.box.x)}" y="${n(pic.box.y)}" width="${n(pic.box.w)}" height="${n(pic.box.h)}" preserveAspectRatio="none"/>`;
+}
+
+export const BLEND: Record<string, string> = { multiply: 'multiply', screen: 'screen', overlay: 'overlay', darken: 'darken', lighten: 'lighten', add: 'plus-lighter' };
+
+export class SvgWriter {
   doc: TrammeDoc; ev: Evaluator; reg: Registry; opts: SvgOptions;
   defs: string[] = [];
   fonts = new Set<string>();
   warnings: string[] = [];
   private ids = 0;
-  constructor(doc: TrammeDoc, reg: Registry, opts: SvgOptions) { this.doc = doc; this.reg = reg; this.opts = opts; this.ev = new Evaluator(doc, reg); }
+  constructor(doc: TrammeDoc, reg: Registry, opts: SvgOptions) { this.doc = doc; this.reg = reg; this.opts = opts; this.ev = new Evaluator(doc, reg, { data: jsonData(opts.code, opts.readAsset) }); }
   id(p: string) { return `${p}${++this.ids}`; }
   warn(s: string) { if (!this.warnings.includes(s)) this.warnings.push(s); }
 
@@ -103,17 +129,35 @@ class SvgWriter {
         return `<ellipse cx="0" cy="0" rx="${n(rx)}" ry="${n(ry)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
       }
       case 'shape.path': return `<path d="${pathData(p.path)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
-      case 'text': case 'text.counter': {
-        if (L.layer.type === 'text.counter') this.warn(`counter "${L.layer.name ?? L.id}": exported as fixed text`);
+      // a counter rolls its digits through a window: its canvas drawing, recorded, shows the frame as it is
+      case 'text.counter': return this.drawnByCode(L, compId, t);
+      case 'text': {
         const family = p.font ? this.doc.assets[p.font]?.family || p.font : 'sans-serif';
-        if (p.font) this.fonts.add(p.font);
-        const text: string = L.layer.type === 'text' ? String(p.text) : String(p.progress >= 1 ? p.to : p.from);
+        const text = String(p.text);
         const anchor = p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start';
         const lines = text.split('\n');
+        const baseline = p.baseline ?? 'alphabetic';
         const color = typeof p.color === 'string' ? colorAttrs(p.color, 'fill') : this.paint(p.color, 'fill');
-        const attrs = `font-family="${esc(family)}, sans-serif" font-size="${n(p.size)}" font-weight="${Math.round(p.weight)}"${p.italic ? ' font-style="italic"' : ''}${p.tracking ? ` letter-spacing="${n(p.tracking * p.size)}"` : ''} text-anchor="${anchor}" ${color}`;
-        if (lines.length === 1) return `<text x="0" y="0" ${attrs} xml:space="preserve">${esc(text)}</text>`;
-        return `<text ${attrs} xml:space="preserve">${lines.map((l, i) => `<tspan x="0" y="${n(i * (p.lineHeight ?? 1.2) * p.size)}">${esc(l)}</tspan>`).join('')}</text>`;
+        if (this.opts.text === 'outline') {
+          const file = p.font ? this.opts.readAsset?.(p.font) : null;
+          const d = file ? textOutline(file.data, lines, { size: p.size, align: p.align, tracking: p.tracking ?? 0, lineHeight: p.lineHeight ?? 1.2, baseline }) : null;
+          if (d !== null) {
+            if (file && Math.round(p.weight) !== 400 && isVariableFont(file.data)) this.warn(`"${L.layer.name ?? L.id}": its font is variable, the outlines come at the font's own weight`);
+            return `<path d="${d}" ${color}/>`;
+          }
+          this.warn(`"${L.layer.name ?? L.id}": its font file could not be read, the text stays text in the SVG`);
+        }
+        if (p.font) this.fonts.add(p.font);
+        // alignment is optical, as the text node draws it: the tracking after the last letter is not counted
+        const track = (p.tracking ?? 0) * p.size, x = p.align === 'center' ? track / 2 : p.align === 'right' ? track : 0;
+        // the first baseline where the text node puts it: measured as its canvas measures it, else the SVG's own baselines
+        const measure = this.opts.code?.measure, font = `${p.italic ? 'italic ' : ''}${Math.round(p.weight)} ${Number(p.size).toFixed(2)}px "${family}", sans-serif`;
+        const y0 = baseline !== 'alphabetic' && measure ? alphabeticShift(measure(font, lines[0] || ' ') as Partial<TextMetrics>, baseline, p.size) : 0;
+        const base = !y0 && TEXT_BASELINE[baseline] && !measure ? ` dominant-baseline="${TEXT_BASELINE[baseline]}"` : '';
+        // the family named as the text node names it on its canvas (quoted, then the generic family): the same font where both are read
+        const attrs = `font-family="${esc(`"${family}"`)}, sans-serif" font-size="${n(p.size)}" font-weight="${Math.round(p.weight)}"${p.italic ? ' font-style="italic"' : ''}${track ? ` letter-spacing="${n(track)}"` : ''} text-anchor="${anchor}"${base} ${color}`;
+        if (lines.length === 1) return `<text x="${n(x)}" y="${n(y0)}" ${attrs} xml:space="preserve">${esc(text)}</text>`;
+        return `<text ${attrs} xml:space="preserve">${lines.map((l, i) => `<tspan x="${n(x)}" y="${n(y0 + i * (p.lineHeight ?? 1.2) * p.size)}">${esc(l)}</tspan>`).join('')}</text>`;
       }
       case 'image': {
         if (!p.image) return '';
@@ -152,8 +196,7 @@ class SvgWriter {
       case 'comp': {
         const c = p.comp ? this.doc.compositions[p.comp] : null;
         if (!c) return '';
-        let lt = p.remap ?? p.start + (t - (L.layer.in ?? 0)) * p.speed;
-        if (p.loop && c.duration > 0) lt = ((lt % c.duration) + c.duration) % c.duration;
+        const lt = nestedTime(p as { start: number; speed: number }, L.layer.in ?? 0, t, c.duration);
         let clip = '';
         if (p.crop) {
           const id = this.id('c');
@@ -166,9 +209,50 @@ class SvgWriter {
       default:
         // a plugin node may say how it looks in SVG
         if (L.node.export?.svg) return L.node.export.svg(L.props, this.svgHost(compId));
-        this.warn(`"${L.layer.name ?? L.id}" (${L.layer.type}) is drawn by code: left out of the SVG`);
-        return '';
+        return this.drawnByCode(L, compId, t);
     }
+  }
+
+  /** a node drawn by code: its canvas drawing recorded as shapes, else its picture, else left out */
+  drawnByCode(L: EvaluatedLayer, compId: string, t: number): string {
+    const name = `"${L.layer.name ?? L.id}" (${L.layer.type})`;
+    const code = this.opts.code ?? {};
+    const draw = L.node.render.canvas2d;
+    let lossy = '', partial: ReturnType<typeof recordDrawing> | null = null;
+    if (draw) {
+      const host = code.host ? code.host(L, compId, t) : plainHost(this.doc, this.reg, this.ev, this.opts.readAsset, compId, t, L.id);
+      if (host) {
+        const c = this.doc.compositions[compId];
+        try {
+          const rec = recordDrawing((ctx) => draw(ctx, L.props, host), { measure: code.measure, pixels: code.pixels, id: (p) => this.id(p), canvasSize: [c.width, c.height] });
+          if (!rec.lossy.size) return this.take(rec);
+          lossy = [...rec.lossy].join(', ');
+          partial = rec;
+        } catch (e) { lossy = (e as Error).message; }
+      }
+    }
+    let pic: LayerPicture | null = null;
+    try { pic = code.picture?.(L, compId, t, frameInLayer(this.doc, this.ev, compId, L.id, t)) ?? null; } catch (e) { lossy ||= (e as Error).message; }
+    if (pic) {
+      this.warn(`${name} comes as a picture in the SVG${lossy ? ` (${lossy})` : ''}`);
+      return pictureMarkup(pic);
+    }
+    if (partial) {
+      this.warn(`${name}: drawn without ${lossy} in the SVG`);
+      return this.take(partial);
+    }
+    this.warn(`${name} is drawn by code: left out of the SVG${lossy ? ` (${lossy})` : ''}`);
+    return '';
+  }
+
+  /** a recording's markup, its defs, and the fonts of the document its text used */
+  private take(rec: ReturnType<typeof recordDrawing>): string {
+    this.defs.push(...rec.defs);
+    for (const family of rec.families) {
+      const id = Object.keys(this.doc.assets).find((k) => this.doc.assets[k].type === 'font' && (this.doc.assets[k].family === family || k === family));
+      if (id) this.fonts.add(id);
+    }
+    return rec.svg();
   }
 
   /** what a plugin node's SVG hook reads besides its props: the composition's size, the JSON assets it drew from */
@@ -189,12 +273,40 @@ class SvgWriter {
     };
   }
 
+  /**
+   * A track matte (fx.matte) as an SVG mask: the source layer drawn where it is in the frame (or inside the layer, when it
+   * follows it), its alpha or its brightness, straight or inverted. The mask is in the space of the layer's parent.
+   */
+  matte(L: EvaluatedLayer, compId: string, t: number): string {
+    const fx = L.effects.find((e) => e.type === 'fx.matte');
+    const p = fx?.props as { source?: string | null; mode?: string; follow?: string } | undefined;
+    if (!p?.source || !this.doc.compositions[compId]?.layers[p.source]) return '';
+    let S: EvaluatedLayer;
+    try { S = this.ev.layerAt(p.source, t, compId); } catch { return ''; }
+    const drawn = this.layer({ ...S, layer: { ...S.layer, visible: true } }, compId, t, true);
+    // where the source lands, in the space of the masked layer's parent
+    const place = p.follow === 'layer'
+      ? matrix(L.transform)
+      : (() => { const back = invertMat(worldMatrix(this.doc, this.ev, compId, L.id, t, false)), to = worldMatrix(this.doc, this.ev, compId, p.source!, t, false); return back ? `matrix(${matMul(back, to).map(n).join(' ')})` : ''; })();
+    const c = this.doc.compositions[compId], id = this.id('m');
+    const whole = `<rect x="${-c.width * 4}" y="${-c.height * 4}" width="${c.width * 9}" height="${c.height * 9}" fill="#ffffff"/>`;
+    const recolor = (values: string) => { const f = this.id('mf'); this.defs.push(`<filter id="${f}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${values}"/></filter>`); return ` filter="url(#${f})"`; };
+    const src = (extra = '') => `<g${place ? ` transform="${place}"` : ''}${extra}>${drawn}</g>`;
+    const body = p.mode === 'alpha-inverted' ? whole + src(recolor('0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'))
+      : p.mode === 'luma' ? src()
+        : p.mode === 'luma-inverted' ? whole + src(recolor('-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0'))
+          : src();
+    this.defs.push(`<mask id="${id}" maskUnits="userSpaceOnUse" x="${-c.width * 4}" y="${-c.height * 4}" width="${c.width * 9}" height="${c.height * 9}"${!p.mode || p.mode === 'alpha' ? ' style="mask-type:alpha"' : ''}>${body}</mask>`);
+    return ` mask="url(#${id})"`;
+  }
+
   filter(L: EvaluatedLayer): string {
     const parts: string[] = [];
     let last = 'SourceGraphic', k = 0;
     const out = () => `f${++k}`;
     for (const fx of L.effects) {
       const p = fx.props as Record<string, any>;
+      if (fx.type === 'fx.matte') continue;
       if (fx.type === 'fx.blur') { const o = out(); parts.push(`<feGaussianBlur in="${last}" stdDeviation="${n(p.radius)}" result="${o}"/>`); last = o; }
       else if (fx.type === 'fx.shadow') { const o = out(); parts.push(`<feDropShadow in="${last}" dx="${n(p.offset[0])}" dy="${n(p.offset[1])}" stdDeviation="${n(p.blur / 2)}" ${colorAttrs(p.color, 'flood-color')} result="${o}"/>`); last = o; }
       else if (fx.type === 'fx.glow') { for (let i = 0; i < Math.max(1, Math.round(p.strength)); i++) { const o = out(); parts.push(`<feDropShadow in="${last}" dx="0" dy="0" stdDeviation="${n(p.radius / 2)}" ${colorAttrs(p.color, 'flood-color')} result="${o}"/>`); last = o; } }
@@ -218,20 +330,23 @@ class SvgWriter {
     return ` filter="url(#${id})"`;
   }
 
-  layer(L: EvaluatedLayer, compId: string, t: number): string {
+  layer(L: EvaluatedLayer, compId: string, t: number, asMatte = false): string {
     if (L.transform.opacity <= 0) return '';
     if (isTilted(L.transform) || L.effects.some((e) => e.type === 'fx.pin')) this.warn(`"${L.layer.name ?? L.id}" is turned or pinned in perspective: drawn flat in SVG`);
     let clip = '';
     if (L.clip) {
       const id = this.id('c');
-      this.defs.push(`<clipPath id="${id}"><g transform="${matrix(L.clip.transform)}">${this.content(L.clip, compId, t)}</g></clipPath>`);
+      // the clip's own transform on the clipPath: a clipPath holds shapes, a group inside it would clip everything away
+      this.defs.push(`<clipPath id="${id}" transform="${matrix(L.clip.transform)}">${this.content(L.clip, compId, t)}</clipPath>`);
       clip = ` clip-path="url(#${id})"`;
     }
     const style = L.layer.blend && BLEND[L.layer.blend] ? ` style="mix-blend-mode:${BLEND[L.layer.blend]}"` : '';
     const op = L.transform.opacity < 1 ? ` opacity="${n(L.transform.opacity)}"` : '';
     const inner = `<g transform="${matrix(L.transform)}">${this.content(L, compId, t)}${L.children.map((c) => this.layer(c, compId, t)).join('')}</g>`;
     const name = esc(L.layer.name ?? L.id);
-    return `<g id="${esc(L.id)}" data-name="${name}"${clip}${op}${style}${this.filter(L)}>${inner}</g>`;
+    // a matte's own copy carries no id: the layer may be drawn as itself elsewhere
+    const mask = asMatte ? '' : this.matte(L, compId, t);
+    return `<g${asMatte ? '' : ` id="${esc(L.id)}"`} data-name="${name}"${clip}${op}${style}${mask}${this.filter(L)}>${inner}</g>`;
   }
 
   composition(compId: string, t: number, root: boolean): string {
@@ -240,7 +355,20 @@ class SvgWriter {
     const bg = f.background ? `<rect width="${c.width}" height="${c.height}" ${colorAttrs(f.background, 'fill')}/>` : '';
     if (root && f.motionBlur.samples > 1) this.warn('motion blur: not shown in a vector image');
     if (root && f.effects.length) this.warn('finishing effects (grain, glow, vignette): not shown in SVG');
-    return bg + f.layers.map((L) => this.layer(L, compId, t)).join('');
+    // through the composition's camera: each root layer moved and scaled by its depth, as the renderer places it
+    const cam = f.camera;
+    if (!cam) return bg + f.layers.map((L) => this.layer(L, compId, t)).join('');
+    return bg + f.layers.map((L) => {
+      const placed = L.node.composes === 'adjust' ? L : cameraPlace(L, cam, c.width, c.height);
+      if (!placed) return '';
+      // the camera's depth of field: a blur by the layer's distance to the focus, over its finished picture, as the renderer blurs it
+      const blur = cam.blur > 0 ? (cam.blur * Math.abs((L.transform.depth ?? 0) - cam.focus)) / 1000 : 0;
+      const out = this.layer(placed, compId, t);
+      if (blur <= 0.25 || !out) return out;
+      const id = this.id('db');
+      this.defs.push(`<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${n(blur)}"/></filter>`);
+      return `<g filter="url(#${id})">${out}</g>`;
+    }).join('');
   }
 }
 
@@ -250,14 +378,19 @@ export function toSvg(doc: TrammeDoc, registry: Registry, t: number, opts: SvgOp
   const c = doc.compositions[compId];
   const w = new SvgWriter(doc, registry, opts);
   const body = w.composition(compId, t, true);
+  return { svg: svgDocument(w, c.width, c.height, body), warnings: w.warnings };
+}
+
+/** the SVG document around a writer's body: its fonts embedded, its defs, and a style sheet of its own (`css`: an animated SVG's keyframes) */
+export function svgDocument(w: SvgWriter, width: number, height: number, body: string, css = ''): string {
   const fonts = [...w.fonts].map((id) => {
-    const a = doc.assets[id], file = opts.readAsset?.(id);
+    const a = w.doc.assets[id], file = w.opts.readAsset?.(id);
     if (!file) return '';
     return `@font-face{font-family:"${esc(a.family || id)}";src:url(data:${file.mime};base64,${b64(file.data)});font-weight:${a.weight || '400'};font-style:${a.style || 'normal'};}`;
   }).join('');
-  const defs = `${fonts ? `<style>${fonts}</style>` : ''}${w.defs.join('')}`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${c.width}" height="${c.height}" viewBox="0 0 ${c.width} ${c.height}">${defs ? `<defs>${defs}</defs>` : ''}${body}</svg>\n`;
-  return { svg, warnings: w.warnings };
+  const style = fonts + css;
+  const defs = `${style ? `<style>${style}</style>` : ''}${w.defs.join('')}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${defs ? `<defs>${defs}</defs>` : ''}${body}</svg>\n`;
 }
 
 // ── reading SVG into paths ──────────────────────────────────────────────────
@@ -289,18 +422,11 @@ export interface SvgRead {
   warnings: string[];
 }
 
-type Mat = [number, number, number, number, number, number]; // a b c d e f: x' = a x + c y + e
+type Mat = Mat2D; // a b c d e f: x' = a x + c y + e
 
 const IDENTITY: Mat = [1, 0, 0, 1, 0, 0];
 
-function matMul(m: Mat, k: Mat): Mat {
-  const [a1, b1, c1, d1, e1, f1] = m, [a2, b2, c2, d2, e2, f2] = k;
-  return [a1 * a2 + c1 * b2, b1 * a2 + d1 * b2, a1 * c2 + c1 * d2, b1 * c2 + d1 * d2, a1 * e2 + c1 * f2 + e1, b1 * e2 + d1 * f2 + f1];
-}
-
-function apply(m: Mat, p: [number, number]): [number, number] {
-  return [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]];
-}
+const apply = (m: Mat, p: [number, number]): [number, number] => applyMat(m, p);
 
 function applyVec(m: Mat, v: [number, number]): [number, number] {
   return [m[0] * v[0] + m[2] * v[1], m[1] * v[0] + m[3] * v[1]];

@@ -9,7 +9,8 @@ import { EXPORT_LEVELS, type Composition } from '@tramme/core';
 import { CODEC_CHOICES, keepsAlpha, estimateOf, exportOptionsOf, exportSettings, FPS_CHOICES, saveExportSettings, SIZE_CHOICES, type ExportSettings as Settings, type RateBy } from '../export-settings.ts';
 import { encodableAudio, encodableVideo } from '../encoders.ts';
 import { fmtSeconds } from '../model.ts';
-import { transparentView } from '../state.ts';
+import { S, transparentView } from '../state.ts';
+import { animatedSvgProblem, lottiePictureEstimate, type AnimatedSvgProblem } from '@tramme/interop';
 import { animatedSupported, type AnimatedType } from '../webexport.ts';
 import { m, t } from '../i18n/index.ts';
 import type { WebFormat } from '../formats.ts';
@@ -69,6 +70,15 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
     transparentView.value = pictured && alpha && !!s.transparent && !!c.background;
     return () => { transparentView.value = false; };
   }, [pictured, alpha, s.transparent, c.background]);
+  // SVG and Lottie (plan D16): whether the film is simple enough to be an animated SVG, and what a Lottie file takes as pictures
+  const [problem, setProblem] = useState<AnimatedSvgProblem | null>(null);
+  useEffect(() => {
+    if (format !== 'svg' || !s.svgAnimated) { setProblem(null); return; }
+    const id = setTimeout(() => { try { setProblem(animatedSvgProblem(S.doc.peek(), S.registry.peek(), { compId: S.compId.peek(), rate: 10 })); } catch { setProblem(null); } }, 0);
+    return () => clearTimeout(id);
+  }, [format, s.svgAnimated, S.doc.value, S.compId.value]);
+  const pictures = format === 'lottie' ? lottiePictureEstimate(S.doc.value, S.registry.value, { compId: S.compId.value }) : [];
+  const picturesBytes = pictures.reduce((n, p) => n + p.bytes, 0);
   const sizeLabel = (v: string) => (v === 'own' ? t('export.size.own', { size: `${Math.round(c.width * (target?.scale ?? 1))}×${Math.round(c.height * (target?.scale ?? 1))}` }) : v.endsWith('p') ? (v === '2160p' ? '4K · 2160p' : v) : v);
   return (
     <div class="export-settings">
@@ -81,6 +91,14 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
       {pictured && c.background && <label class="row"><span class="muted">{t('export.transparent')}</span><Toggle on={!!s.transparent} onChange={(v) => set({ transparent: v || undefined })} /></label>}
       {clear && !alpha && <div class="export-trim"><span>{format === 'image' ? t('export.noAlphaJpeg') : t('export.noAlpha', { format: format.toUpperCase() })}</span>{onFormat && format !== 'image' && <button class="btn sm" disabled={disabled} onClick={() => onFormat('webm')}>{t('export.useWebm')}</button>}</div>}
       {clear && alpha && pictured && <div class="faint export-estimate">{c.background ? t('export.transparentShown') : t('export.transparentKept')}</div>}
+      {format === 'svg' && <>
+        <label class="row"><span class="muted">{t('export.svgAnimated')}</span><Toggle on={!!s.svgAnimated} onChange={(v) => set({ svgAnimated: v || undefined })} /></label>
+        {s.svgAnimated && !problem && <div class="faint export-estimate">{t('export.svgAnimatedHint')}</div>}
+        {s.svgAnimated && problem && <div class="export-trim"><span>{problem.kind === 'code' ? t('export.svgNotSimpleCode', { layer: problem.layer }) : t('export.svgNotSimpleContent', { layer: problem.layer })}</span><button class="btn sm" disabled={disabled} onClick={() => set({ svgAnimated: undefined })}>{t('export.svgStill')}</button></div>}
+        <label class="row"><span class="muted">{t('export.svgOutline')}</span><Toggle on={!!s.svgOutline} onChange={(v) => set({ svgOutline: v || undefined })} /></label>
+        {s.svgOutline && <div class="faint export-estimate">{t('export.svgOutlineHint')}</div>}
+      </>}
+      {format === 'lottie' && pictures.length > 0 && <div class="faint export-estimate">{t('export.lottiePictures', { n: pictures.length, names: pictures.slice(0, 3).map((p) => p.name).join(', ') + (pictures.length > 3 ? '…' : ''), weight: mb(picturesBytes) })}</div>}
       {format === 'wav' && <>
         <div class="row"><span class="muted">{t('export.soundKind')}</span>
           <Seg size="sm" value={s.soundContainer ?? 'wav'} options={[['wav', 'WAV'], ...(m4a ? [['m4a', 'M4A'] as [string, string]] : []), ...(mp3 ? [['mp3', 'MP3'] as [string, string]] : [])]} onChange={(v) => set({ soundContainer: v === 'wav' ? undefined : v as Settings['soundContainer'] })} ariaLabel={t('export.soundKind')} />

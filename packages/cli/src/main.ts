@@ -11,7 +11,7 @@
 //                   --alpha hevc (with --format mov, on a Mac): HEVC with transparency for Safari, in place of ProRes 4444
 //                   --fast: the fast render profile, one picture a frame blurred along each layer's move (default: the composition's sub-frames, as the editor's export)
 //                   --isolate: a project with code drawn in its sandbox, not on the render page (slower)
-//   tramme export   <doc> --format lottie|svg|wav [--t s] [--comp id] [--out file]
+//   tramme export   <doc> --format lottie|svg|wav [--t s] [--comp id] [--out file] [--outline-text] [--animated]
 //   tramme premiere <doc> [--out folder] [--comp id] [--zip file]       a Premiere Pro timeline: XML, the footage and sounds, the drawings as ProRes clips with alpha, SRT (premiere.ts)
 //   tramme import   <animation.json> [--out folder]                     Lottie to a Tramme project folder
 //   tramme pack     <folder> [--out project.tramme]                    a project folder as a .tramme archive (checked)
@@ -19,7 +19,7 @@
 //   tramme nodes    [<doc>]                                            the node and effect vocabulary (plugins included)
 //   tramme bench    <editor url> [--layer id] [--t s]                  how the editor holds up: playback, drag, hover
 //   tramme load     [case...] [--frames n] [--out folder] [--json file] [--before file]   the load cases of bench/load: where a frame's time goes
-//   tramme check-export <doc> --format lottie|svg --t 0.5,1.5 [--out dir]   an export played back (lottie-web, Chrome) vs Tramme
+//   tramme check-export <doc> --format lottie|svg --t 0.5,1.5 [--out dir] [--min dB] [--outline-text] [--animated]   an export played back (lottie-web, Chrome) vs Tramme
 //   tramme check-media <file> [--width n --height n --fps n --frames n --duration s] [--json] [--timeout ms]
 //   tramme compare  <ref> <test> [--diff dir] [--threshold 16]     files, or folders paired by time
 //   tramme schema   [--out schema/tramme-1.schema.json]
@@ -30,17 +30,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { audioBitrate, estimateBytes, EXPORT_LEVELS, exportSizeOf, isExportLevel, isolateExpressions, upgradeDoc, documentJsonSchema, stringifyDoc, validate, videoBitrate, type ExportLevel, type TrammeDoc } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
-import { fromLottie, toLottie, toSvg } from '@tramme/interop';
-import { fileAssetReader } from '@tramme/interop/node';
+import { fromLottie } from '@tramme/interop';
 import { isolateProjects, launch, openDoc } from './browser.ts';
 import { compareFiles } from './compare.ts';
 import { formatParts } from '@tramme/render/src/timing.ts';
-import { defaultPages, renderAudio, renderVideo, vectorInSandbox } from './jobs.ts';
+import { defaultPages, renderAudio, renderVideo, vectorOnPage } from './jobs.ts';
 import { VIDEO_FORMATS, type AlphaCodec, type VideoFormat } from './media.ts';
 import { docRegistry, filesRegistry } from './plugins.ts';
 import { plainError } from './plain-error.ts';
 import { readConfig, resolveMountedPath, Server } from './server.ts';
-import { checkProject, containsExpression, DOCUMENT, needsIsolation, isChatPath, MANIFEST, newProject, packProject, unpackProject, LEGACIES, migrateProject } from '@tramme/project';
+import { checkProject, containsExpression, DOCUMENT, isChatPath, MANIFEST, newProject, packProject, unpackProject, LEGACIES, migrateProject } from '@tramme/project';
 import { lintSceneFiles, MAX_SCENE_SOURCE } from '@tramme/project/src/scene-lint.ts';
 import { engineCapture, prepareWebScenes } from './webscene.ts';
 
@@ -224,32 +223,18 @@ async function cmdExport(file: string) {
   const write = (out: string, text: string) => { fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, text); };
   const t = num('t') ?? 0;
   const outOf = () => path.resolve(str('out') ?? path.join('out', format === 'lottie' ? `${stem(file)}.lottie.json` : `${stem(file)}_${t.toFixed(3)}.svg`));
-  // a project with code converts in the render page's sandbox: its expressions and plugins never run in this process
-  if ((format === 'lottie' || format === 'svg') && needsIsolation(doc)) {
+  // converted by the render page: its renderer records or draws the layers drawn by code (plan D16), and a project with
+  // code converts in the page's sandbox, its expressions and plugins never running in this process
+  if (format === 'lottie' || format === 'svg') {
+    const animated = format === 'svg' && !!flags.animated;
+    const out = animated && !str('out') ? path.resolve(path.join('out', `${stem(file)}.svg`)) : outOf();
     const s = await session(file);
     try {
-      const { text, warnings } = await vectorInSandbox(s.page, format, t, compId);
-      const out = outOf();
+      const { text, warnings } = await vectorOnPage(s.page, format, t, compId, { ...(flags['outline-text'] ? { text: 'outline' as const } : {}), ...(animated ? { animated: true } : {}) });
       write(out, text);
-      console.log(`wrote ${path.relative(process.cwd(), out)}${format === 'lottie' ? ` (${(fs.statSync(out).size / 1024).toFixed(0)} KB)` : ''}`);
+      console.log(`wrote ${path.relative(process.cwd(), out)}${format === 'lottie' || animated ? ` (${(fs.statSync(out).size / 1024).toFixed(0)} KB)` : ''}`);
       report(warnings);
     } finally { await s.close(); }
-    return;
-  }
-  const { registry, resolve, dir } = registryOf(file, doc);
-  const readAsset = fileAssetReader(doc, dir, resolve);
-  if (format === 'lottie') {
-    const { lottie, warnings } = toLottie(doc, await registry, { compId, readAsset });
-    const out = outOf();
-    write(out, JSON.stringify(lottie));
-    console.log(`wrote ${path.relative(process.cwd(), out)} (${(fs.statSync(out).size / 1024).toFixed(0)} KB)`);
-    report(warnings);
-  } else if (format === 'svg') {
-    const { svg, warnings } = toSvg(doc, await registry, t, { compId, readAsset });
-    const out = outOf();
-    write(out, svg);
-    console.log(`wrote ${path.relative(process.cwd(), out)}`);
-    report(warnings);
   } else if (format === 'wav') {
     const out = path.resolve(str('out') ?? path.join('out', `${stem(file)}.wav`));
     const s = await session(file);
@@ -407,7 +392,10 @@ const COMMANDS: Record<string, () => Promise<void> | void> = {
     const format = str('format') ?? 'lottie';
     if (format !== 'lottie' && format !== 'svg') throw new Error('check-export: --format lottie or svg');
     const { checkExport } = await import('./check-export.ts');
-    await checkExport(pos[0], format, String(flags.t ?? '0').split(',').map(Number), path.resolve(str('out') ?? `out/check-${format}`), str('comp'));
+    const worst = await checkExport(pos[0], format, String(flags.t ?? '0').split(',').map(Number), path.resolve(str('out') ?? `out/check-${format}`), { compId: str('comp'), outlineText: !!flags['outline-text'], animated: !!flags.animated });
+    // --min 30: the check passes when every instant reaches that PSNR
+    const min = num('min');
+    if (min !== undefined && !(worst >= min)) throw new Error(`check-export: lowest PSNR ${worst.toFixed(1)} dB, under ${min} dB`);
   },
   'check-media': async () => {
     if (!pos[0]) throw new Error('check-media: supply an MP4, MOV or WebM file');

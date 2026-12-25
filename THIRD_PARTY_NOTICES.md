@@ -23,6 +23,7 @@ These packages end up in the editor's build (`apps/editor/dist`). The build also
 | [mediabunny](https://github.com/Vanilagy/mediabunny) | MPL-2.0 | Video decoding and encoding (MP4, WebM) |
 | [gifenc](https://github.com/mattdesl/gifenc) | MIT | GIF export |
 | [fflate](https://github.com/101arrowz/fflate) | MIT | `.tramme` archives, PNG sequences |
+| [opentype.js](https://github.com/opentypejs/opentype.js) | MIT | Text turned into outlines in SVG export |
 | [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`) | Apache-2.0 | Reading PDF documents (the sources of a project); its worker is copied beside the editor (`pdf.worker.mjs`) |
 | [@fontsource-variable/geist](https://github.com/fontsource/font-files) (`@fontsource-variable/geist-mono`) | OFL-1.1 | Geist and Geist Mono, the interface fonts (bundled as `.woff2`) |
 

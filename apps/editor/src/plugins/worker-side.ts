@@ -5,7 +5,7 @@
 // project is a message answered by the page. Nothing here touches the DOM.
 
 import { fitText, readableColor, readNumber, Registry, safeArea, type TrammeDoc, type CheckContext, type CheckType, type EffectType, type ModifierType, type MotionReport, type NodeType, type PluginModule, type Quad, type QualityIssue, type SoundCue, type ToolContext, type ToolOutput } from '@tramme/core';
-import type { VectorAnswer, VectorFile, VectorFormat } from './protocol.ts';
+import { vectorOptions, type VectorAnswer, type VectorFile, type VectorFormat, type VectorOptions } from './protocol.ts';
 import { estimate, makeKit, type Measure } from '../build-kit.ts';
 import type { Ask, CheckCtxData, ClockSample, DrawPayload, DrawResult, FrameAnswer, FramePayload, FromWorker, LayerSample, MotionSample, PlacedSample, PluginDecl, SandboxDoc, SchemaEffect, SchemaModifier, SchemaNode, ToWorker, ToolCtxData } from './protocol.ts';
 
@@ -39,7 +39,7 @@ export interface SandboxDrawSide {
   qualityChecks(compId: string): Promise<QualityIssue[]>;
   samplePlaced(t: number, compId: string): Promise<PlacedSample[]>;
   /** a whole SVG still or Lottie file of the document, converted here with the project's modules */
-  vector(format: VectorFormat, doc: TrammeDoc, t: number, compId: string, files: Record<string, VectorFile>): Promise<VectorAnswer>;
+  vector(format: VectorFormat, doc: TrammeDoc, t: number, compId: string, files: Record<string, VectorFile>, opts?: VectorOptions): Promise<VectorAnswer>;
   /** settled once the document's fonts are loaded here: a scene builder measures its text with them */
   fontsReady?(): Promise<void>;
 }
@@ -330,7 +330,7 @@ export function startWorkerSide({ post, importModule, sandbox: makeSandbox }: Wo
             !m.doc || typeof m.doc !== 'object' || !m.files || typeof m.files !== 'object') {
           post({ kind: 'vectored', call: m.call, err: 'invalid sandbox vector request' }); return;
         }
-        void sandbox.vector(m.format, m.doc as TrammeDoc, m.t, m.compId, m.files)
+        void sandbox.vector(m.format, m.doc as TrammeDoc, m.t, m.compId, m.files, vectorOptions(m.opts))
           .then((r) => post({ kind: 'vectored', call: m.call, text: r.text, warnings: r.warnings }))
           .catch((e: Error) => post({ kind: 'vectored', call: m.call, err: e.message }));
         return;

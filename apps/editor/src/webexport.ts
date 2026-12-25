@@ -9,7 +9,6 @@ import { ALL_FORMATS, AudioBufferSource, BufferSource as MemorySource, BufferTar
 import { encodableAudio, encodableDeep, encodableVideo, encoderKnown, videoCodecsOf } from './encoders.ts';
 import { SOUND_ROLES, audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, videoBitrate, type ExportLevel } from '@tramme/core';
 import { LayerError, type TrammeDoc, type Registry } from '@tramme/core';
-import { fetchAssetReader, toLottie, toSvg } from '@tramme/interop';
 import { encodeWav, ExportAudioError, resampleAudio, GpuLostError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type RenderProfileName } from '@tramme/render';
 
 import { AVC_FROM_STREAM } from './avc.ts';
@@ -28,6 +27,7 @@ import { openSegments, type SegmentStore } from './export-resume.ts';
 import { watermarkStamp } from './watermark-draw.ts';
 import { withSceneCapture } from './webscene-snapshot.ts';
 import { editorRenderer } from './render-options.ts';
+import { vectorWithRenderer } from './vector-export.ts';
 
 export interface WebExportOptions {
   compId: string;
@@ -38,6 +38,10 @@ export interface WebExportOptions {
   profile?: RenderProfileName;
   /** time of the SVG */
   t?: number;
+  /** the SVG's text as outlines, its fonts left out (plan D16) */
+  outlineText?: boolean;
+  /** the whole film as an animated SVG (a film whose layers only move, turn, scale and fade) */
+  animatedSvg?: boolean;
   onProgress?: (done: number, total: number, weight?: ExportWeight) => void;
   signal?: AbortSignal;
   /** MP4 and WebM: 10 bits a channel when this browser encodes it (deepCodec), read from the half-float frame */
@@ -370,27 +374,28 @@ export async function exportInBrowser(doc: TrammeDoc, base: string, format: WebF
 const hasWebScene = (doc: TrammeDoc) => Object.values(doc.compositions).some((comp) => Object.values(comp.layers).some((layer) => layer.type === 'webscene'));
 
 /** an isolated project's SVG still or Lottie file, converted in its sandbox */
-async function vectorInSandbox(doc: TrammeDoc, base: string, format: 'svg' | 'lottie', opts: WebExportOptions): Promise<WebExportResult> {
-  const { text, warnings } = await sandboxVector(pluginHost(base), doc, base, format, opts.t ?? 0, opts.compId);
+/** an SVG still, an animated SVG or a Lottie file: converted in the sandbox for an isolated project, beside a renderer otherwise (its layers drawn by code recorded or drawn as pictures, plan D16) */
+async function vectorExport(doc: TrammeDoc, base: string, format: 'svg' | 'lottie', opts: WebExportOptions): Promise<WebExportResult> {
+  const vector = { ...(opts.outlineText ? { text: 'outline' as const } : {}), ...(opts.animatedSvg ? { animated: true } : {}) };
+  let answer: { text: string; warnings: string[] };
+  if (sandboxedDoc(doc)) answer = await sandboxVector(pluginHost(base), doc, base, format, opts.t ?? 0, opts.compId, vector);
+  else {
+    // the sandboxed nodes' vector exports are computed in the sandbox first: the conversion reads them synchronously
+    await primeSandboxExports(doc, opts.registry, opts.t ?? 0);
+    const canvas = document.createElement('canvas');
+    const r = await Renderer.open(doc, opts.registry, base, canvas, { ...editorRenderer(false, opts.compId), scale: 1 });
+    try { answer = await vectorWithRenderer(r, base, format, opts.t ?? 0, opts.compId, vector); }
+    finally { r.dispose(true); }
+  }
   aborted(opts.signal);
+  const { text, warnings } = answer;
   return format === 'lottie'
     ? { blob: new Blob([text], { type: 'application/json' }), ext: 'lottie.json', warnings }
     : { blob: new Blob([text], { type: 'image/svg+xml' }), ext: 'svg', warnings };
 }
 
 async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts: WebExportOptions): Promise<WebExportResult> {
-  if (format === 'lottie' || format === 'svg') {
-    if (sandboxedDoc(doc)) return vectorInSandbox(doc, base, format, opts);
-    const readAsset = await fetchAssetReader(doc, base);
-    // the sandboxed nodes' vector exports are computed in the sandbox first: the conversion reads them synchronously
-    await primeSandboxExports(doc, opts.registry, opts.t ?? 0);
-    if (format === 'lottie') {
-      const { lottie, warnings } = toLottie(doc, opts.registry, { compId: opts.compId, readAsset });
-      return { blob: new Blob([JSON.stringify(lottie)], { type: 'application/json' }), ext: 'lottie.json', warnings };
-    }
-    const { svg, warnings } = toSvg(doc, opts.registry, opts.t ?? 0, { compId: opts.compId, readAsset });
-    return { blob: new Blob([svg], { type: 'image/svg+xml' }), ext: 'svg', warnings };
-  }
+  if (format === 'lottie' || format === 'svg') return vectorExport(doc, base, format, opts);
 
   const canvas = document.createElement('canvas');
   // the flag: the whole picture — plugins, modifiers, effects, simulations — is evaluated and drawn in the sandbox

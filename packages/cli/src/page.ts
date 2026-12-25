@@ -16,6 +16,8 @@ import { blitSandboxFrame, declarationsModule, ensureDeclared, ensureSandboxDoc,
 import { browserHost, type PluginHost } from '../../../apps/editor/src/plugins/host.ts';
 import { needsIsolation } from '@tramme/project';
 import { watermarkStamp } from '../../../apps/editor/src/watermark-draw.ts';
+import { vectorWithRenderer } from '../../../apps/editor/src/vector-export.ts';
+import { vectorOptions, type VectorOptions } from '../../../apps/editor/src/plugins/protocol.ts';
 
 const q = new URLSearchParams(location.search);
 const docUrl = new URL(q.get('doc') || '', location.href).href;
@@ -151,12 +153,18 @@ const api = {
     ctx.drawImage(out, 0, 0, small.width, small.height);
     return dataUrl(small);
   },
-  /** a document with code as an SVG still or a Lottie file, converted in its sandbox (the command line's Node process runs no project code) */
-  async vector(format: 'svg' | 'lottie', t: number, compId?: string): Promise<{ text: string; warnings: string[] }> {
+  /**
+   * The document as an SVG still, an animated SVG or a Lottie file, converted where its frames are drawn: beside this page's
+   * renderer, or in the sandbox with &isolate=1 for a project with code (the command line's Node process runs no project
+   * code either way); its layers drawn by code are recorded or drawn as pictures (plan D16)
+   */
+  async vector(format: 'svg' | 'lottie', t: number, compId?: string, opts?: VectorOptions): Promise<{ text: string; warnings: string[] }> {
     if (!currentDoc) throw new Error('no document');
+    const cid = compId || currentDoc.root, vector = vectorOptions(opts);
+    if (!isolatedDoc(currentDoc)) return vectorWithRenderer(renderer, docUrl, format, t, cid, vector);
     sandbox ??= browserHost(docUrl);
     await ensureDeclared(sandbox, moduleItemsOf(currentDoc, docUrl), { strict: true });
-    return sandboxVector(sandbox, currentDoc, docUrl, format, t, compId || currentDoc.root);
+    return sandboxVector(sandbox, currentDoc, docUrl, format, t, cid, vector);
   },
   /** the sound over [from, to] through the mixer of the editor, as a WAV in base64; null when there is none */
   async mix(from: number, to: number): Promise<string | null> {

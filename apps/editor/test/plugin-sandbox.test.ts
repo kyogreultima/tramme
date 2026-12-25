@@ -958,12 +958,14 @@ describe('the recording path', () => {
     p.rect(0, 0, 5, 5);
     p.closePath();
     const d = p.toString();
-    expect(d).toContain('M 10 10');
+    expect(d).toContain('M 10 10.005');
     expect(d).toContain('L 20 10');
     expect(d).toContain('C 30 10 40 20 50 20');
-    expect(d).toContain('Q 60 20 70 20');
-    expect(d).toContain('R 0 0 5 5');
-    expect(d).toContain('Z');
+    // a quadratic raised to its cubic, landing on the same end
+    expect(d).toContain('C 56.667 20 63.333 20 70 20');
+    // a rectangle as a closed contour: plain SVG data, which any Path2D parses
+    expect(d).toContain('M 0 0 L 5 0 L 5 5 L 0 5 Z');
+    expect(d).not.toMatch(/[RQ]/);
   });
 
   it('turns arcs into cubic beziers a real Path2D can parse', () => {

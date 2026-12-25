@@ -14,12 +14,12 @@
 // back. The page ships the document (setDoc) and each video asset's current
 // frame (their decoding still happens there, for now).
 
-import { Evaluator, failureOf, fitText, graphemes, textUnits, LayerError, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc } from '@tramme/core';
+import { Evaluator, failureOf, fitText, graphemes, textUnits, LayerError, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Composition, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc } from '@tramme/core';
 import { quadAt } from '../quad.ts';
 import { builtinRegistry, setWebSceneState } from '@tramme/nodes';
-import { CanvasPool, Compositor, drawComposed, drawFrame, drawLayers, finishPasses, frameLook, subTimes, velocityOf } from '@tramme/render/src/index.ts';
+import { CanvasPool, codeDrawing, Compositor, drawComposed, drawFrame, drawLayers, finishPasses, frameLook, subTimes, velocityOf } from '@tramme/render/src/index.ts';
 import { nodeContext, resizeNode } from '@tramme/render/src/gpu.ts';
-import { toLottie, toSvg } from '@tramme/interop';
+import { toAnimatedSvg, toLottie, toSvg } from '@tramme/interop';
 import { RecordingPath2D } from './recording-path.ts';
 import { videoKey, type DrawPayload, type DrawResult, type FramePayload, type LayerSample, type SandboxDoc, type VideoNeed } from './protocol.ts';
 import type { SandboxDrawSide } from './worker-side.ts';
@@ -160,24 +160,22 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
     return kept;
   };
 
-  const renderFrame = async (p: FramePayload) => {
-    const doc = theDoc();
-    if (!doc) return { err: 'no document in the sandbox' };
-    const comp = doc.compositions[p.compId];
-    if (!comp) return { err: `unknown composition: ${p.compId}` };
-    const videos = new Map(Object.entries(p.videos ?? {}));
-    const sizes: Record<string, [number, number]> = {};
-    for (const [id, s] of Object.entries(p.videoSizes ?? {})) if (Array.isArray(s) && s.every((v) => Number.isSafeInteger(v) && v > 0 && v <= 16384)) sizes[id] = [s[0], s[1]];
+  /**
+   * A document's hosts and drawing environment for one composition, as a frame
+   * draws with them (renderFrame) and as a vector export records its layers
+   * drawn by code (vector): videos are the frames the page sent.
+   */
+  const scopeOf = (doc: TrammeDoc, comp: Composition, videos: Map<string, unknown>, sizes: Record<string, [number, number]>) => {
     const need = new Map<string, VideoNeed>(), drew = new Map<string, VideoNeed>();
+    const st = { blur: null as { span: number; samples: number } | null, scaleX: 1, scaleY: 1 };
     const { reg, evaluator, sims } = frameTools(doc);
     const layerOf = (id: string, t: number, cid: string) => {
       try { return doc.compositions[cid]?.layers[id] ? evaluator.layerAt(id, t, cid) : null; } catch { return null; }
     };
-    // during a fast motion blur: how long the shutter stays open in the composition being drawn (s), the sub-frames of a changing layer
-    let blur: { span: number; samples: number } | null = null;
+    // st.blur, during a fast motion blur: how long the shutter stays open in the composition being drawn (s), the sub-frames of a changing layer
     const hostAt = (f: { t: number; frame: number }, cid: string) => (layerId: string): Host => ({
       layerId,
-      ...(blur ? { shutterSpan: blur.span } : {}),
+      ...(st.blur ? { shutterSpan: st.blur.span } : {}),
       layerIn: doc.compositions[cid]?.layers[layerId]?.in ?? 0,
       t: f.t,
       frame: f.frame,
@@ -194,9 +192,9 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
         const fr = evaluator.frame(t2, cid2, inst);
         if (fr.background) { ctx.fillStyle = fr.background; ctx.fillRect(0, 0, fr.comp.width, fr.comp.height); }
         // the fast motion blur goes on inside, from the composition's own times at the shutter's edges
-        const outer = blur, motion = outer && edges ? velocityOf(evaluator, fr, 0, outer.samples, edges) : undefined;
-        if (outer) blur = edges && edges[1] > edges[0] ? { span: edges[1] - edges[0], samples: outer.samples } : null;
-        try { drawComposed(ctx, fr, { ...envOf(fr, cid2), motion }); } finally { blur = outer; }
+        const outer = st.blur, motion = outer && edges ? velocityOf(evaluator, fr, 0, outer.samples, edges) : undefined;
+        if (outer) st.blur = edges && edges[1] > edges[0] ? { span: edges[1] - edges[0], samples: outer.samples } : null;
+        try { drawComposed(ctx, fr, { ...envOf(fr, cid2), motion }); } finally { st.blur = outer; }
       },
       drawLayer: (ctx: CanvasRenderingContext2D, lid: string) => { const L = layerOf(lid, f.t, cid); if (L) drawLayers(ctx, [{ ...L, layer: { ...L.layer, visible: true } }], envOf({ t: f.t }, cid)); },
       layer: (lid: string) => { const L = layerOf(lid, f.t, cid); return L ? { props: L.props, transform: L.transform, in: L.layer.in ?? 0, out: L.layer.out ?? comp.duration } : null; },
@@ -207,7 +205,7 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
     const envOf = (frame: { t: number }, cid: string) => ({
       registry: reg,
       pool,
-      scale: [scaleX, scaleY] as [number, number],
+      scale: [st.scaleX, st.scaleY] as [number, number],
       t: frame.t,
       host: hostAt({ t: frame.t, frame: Math.round(frame.t * comp.fps) }, cid),
       layerAt: (id: string) => layerOf(id, frame.t, cid),
@@ -229,7 +227,18 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
       sims.set(key, s);
       return s.state;
     };
-    let scaleX = 1, scaleY = 1;
+    return { reg, evaluator, need, drew, st, hostAt, envOf };
+  };
+
+  const renderFrame = async (p: FramePayload) => {
+    const doc = theDoc();
+    if (!doc) return { err: 'no document in the sandbox' };
+    const comp = doc.compositions[p.compId];
+    if (!comp) return { err: `unknown composition: ${p.compId}` };
+    const videos = new Map(Object.entries(p.videos ?? {}));
+    const sizes: Record<string, [number, number]> = {};
+    for (const [id, s] of Object.entries(p.videoSizes ?? {})) if (Array.isArray(s) && s.every((v) => Number.isSafeInteger(v) && v > 0 && v <= 16384)) sizes[id] = [s[0], s[1]];
+    const { reg, evaluator, need, drew, st, hostAt, envOf } = scopeOf(doc, comp, videos, sizes);
     try {
       // The trusted renderer skips Free code's load hook in isolated mode.
       // Run each module's init here, once for each document snapshot.
@@ -243,7 +252,7 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
         preparedCode.add(key);
       }
       const w = Math.max(8, Math.round(comp.width * p.scale / 8) * 8), h = Math.max(2, Math.round(comp.height * p.scale / 2) * 2);
-      scaleX = w / comp.width; scaleY = h / comp.height;
+      st.scaleX = w / comp.width; st.scaleY = h / comp.height;
       // One GPU context per sandbox: a context per frame exhausts Chrome's
       // context limit during playback and leaves subsequent pictures black.
       if (!output || !compositor) {
@@ -264,8 +273,8 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
       for (const ts of times) {
         const frame = ts === p.t ? frame0 : evaluator.frame(ts, p.compId);
         const scratch = pool.get(w, h);
-        blur = motion ? { span: shutter / comp.fps, samples } : null;
-        try { drawFrame(scratch, frame, { ...envOf({ t: ts }, p.compId), motion, ...(plate ? { plate } : {}) }); } finally { blur = null; }
+        st.blur = motion ? { span: shutter / comp.fps, samples } : null;
+        try { drawFrame(scratch, frame, { ...envOf({ t: ts }, p.compId), motion, ...(plate ? { plate } : {}) }); } finally { st.blur = null; }
         compositor.add(scratch.canvas as unknown as OffscreenCanvas, 1 / times.length);
         pool.release(scratch);
       }
@@ -273,7 +282,7 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
       const passes = finishPasses(reg, frame.effects);
       // video frames missing: the page decodes them and asks for this frame again
       if (need.size) return { need: [...need.values()].slice(0, 512) };
-      compositor.finish(fx, look, seed, { passes, t: frame.t, scale: (scaleX + scaleY) / 2, onError: (e: Error) => { throw e; }, frame: frame.frame, duration: frame.comp.duration, aspect: frame.comp.width / frame.comp.height });
+      compositor.finish(fx, look, seed, { passes, t: frame.t, scale: (st.scaleX + st.scaleY) / 2, onError: (e: Error) => { throw e; }, frame: frame.frame, duration: frame.comp.duration, aspect: frame.comp.width / frame.comp.height });
       const bitmap = await createImageBitmap(output);
       return { bitmap, drew: [...drew.values()].slice(0, 512), transfer: [bitmap as unknown as Transferable] };
     } catch (e) {
@@ -371,17 +380,20 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
       if (values.length > 4096) throw new Error('too many sandbox quality issues');
       return values;
     },
-    async vector(format, doc, t, compId, files) {
+    async vector(format, doc, t, compId, files, opts) {
       if (!doc.compositions?.[compId]) throw new Error('unknown sandbox composition');
       await fontsReady;
-      const reg = builtinRegistry().clone();
-      for (const [id, mod] of modules) reg.use(mod, id);
+      // the layers drawn by code: recorded with this sandbox's hosts, or drawn here as pictures (plan D16)
+      const scope = scopeOf(doc, doc.compositions[compId], new Map(), {});
+      const fpsOf = (cid: string) => doc.compositions[cid]?.fps ?? 30;
+      const code = codeDrawing({ host: (cid, at) => scope.hostAt({ t: at, frame: Math.round(at * fpsOf(cid)) }, cid), env: (cid, at) => scope.envOf({ t: at }, cid), data: (id) => side.json.get(id) });
       const readAsset = (id: string) => (Object.hasOwn(files, id) ? files[id] : null);
       if (format === 'lottie') {
-        const { lottie, warnings } = toLottie(doc, reg, { compId, readAsset });
+        const { lottie, warnings } = toLottie(doc, scope.reg, { compId, readAsset, code });
         return { text: JSON.stringify(lottie), warnings };
       }
-      const { svg, warnings } = toSvg(doc, reg, t, { compId, readAsset });
+      const svgOpts = { compId, readAsset, code, text: opts?.text === 'outline' ? 'outline' as const : 'embed' as const };
+      const { svg, warnings } = opts?.animated ? toAnimatedSvg(doc, scope.reg, svgOpts) : toSvg(doc, scope.reg, t, svgOpts);
       return { text: svg, warnings };
     },
     async samplePlaced(t, compId) {

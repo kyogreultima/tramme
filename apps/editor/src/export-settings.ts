@@ -47,6 +47,10 @@ export interface ExportSettings {
   animatedLoop?: number;
   /** a transparent background (plan D15): the composition's background left out of the export, in the formats that keep alpha */
   transparent?: boolean;
+  /** SVG (plan D16): the text as outlines, its fonts left out */
+  svgOutline?: boolean;
+  /** SVG: the whole film as an animated SVG rather than the picture at the playhead */
+  svgAnimated?: boolean;
   /** several files (plan D14): cut by markers, scenes, compositions or languages, named from a pattern */
   batchBy?: BatchBy;
   namePattern?: string;
@@ -85,6 +89,8 @@ export function loadExportSettings(projectId: string): ExportSettings {
       soundContainer: v.soundContainer === 'm4a' || v.soundContainer === 'mp3' ? v.soundContainer : undefined, soundBits: v.soundBits === 24 || v.soundBits === 32 ? v.soundBits : undefined, soundRate: v.soundRate === 44100 ? 44100 : undefined, stems: v.stems === true ? true : undefined,
       animatedType: v.animatedType === 'avif' || v.animatedType === 'apng' || v.animatedType === 'sprites' ? v.animatedType : undefined, animatedQuality: num(v.animatedQuality, 0.3, 1), animatedLoop: num(v.animatedLoop, 0, 100),
       transparent: v.transparent === true ? true : undefined,
+      svgOutline: v.svgOutline === true ? true : undefined,
+      svgAnimated: v.svgAnimated === true ? true : undefined,
       batchBy: BATCH_BY.includes(v.batchBy as BatchBy) ? v.batchBy : undefined, namePattern: typeof v.namePattern === 'string' && v.namePattern.length <= 200 ? v.namePattern : undefined,
     };
   } catch { return DEFAULT_EXPORT_SETTINGS; }
@@ -112,6 +118,8 @@ export function exportOptionsOf(s: ExportSettings, c: Composition, target?: { sc
     image: { type: s.imageType ?? 'png', quality: s.imageQuality, sheet: s.sheet },
     sound: { container: s.soundContainer ?? 'wav', bits: s.soundBits, rate: s.soundRate, stems: s.stems },
     animated: { type: s.animatedType ?? 'webp', quality: s.animatedQuality, loop: s.animatedLoop },
+    outlineText: format === 'svg' && s.svgOutline ? true : undefined,
+    animatedSvg: format === 'svg' && s.svgAnimated ? true : undefined,
   };
 }
 

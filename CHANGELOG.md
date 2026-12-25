@@ -36,6 +36,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The export panel looks the film over first and says what to look at (text past the safe zone, contrast, empty layers, a frozen end, missing files, a sound too loud or a silence), without ever blocking the export.
 - Export one file per section between markers, per scene, per composition or per language, each named from a pattern ({project}-{composition}-{size}-{n}…) that Windows accepts too.
 - A Transparent background option in the export: the preview shows the checkerboard, and formats that cannot keep transparency (MP4, JPEG) say so.
+- Vector exports: layers drawn by code (particles, shaders, plugin nodes, 3D) now reach SVG files as shapes or as pictures, and Lottie files as pictures, with the weight announced before the export; SVG can carry its text as outlines, and a simple film can be exported as an animated SVG.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -110,6 +111,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Long exports no longer have to fit in memory: the film is written as it is made, to the place you choose when your browser asks where to save, or to the browser's private storage otherwise, with a clear message when there is not enough room; PNG sequences are written as a streamed ZIP
 - Exports put in the queue now keep every choice of the export panel (quality, size, weight, sound, GIF and image settings)
 - The weight an H.264 export expects is corrected by the bytes actually written again.
+- SVG export: clipped layers, compositions with a camera and its depth of field, track mattes and sound-reactive expressions now look as they do in Tramme.
 
 ## [0.39.1] - 2026-12-07
 

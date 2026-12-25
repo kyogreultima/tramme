@@ -172,9 +172,12 @@ describe('plugin nodes in vector exports', () => {
     expect(lw).toEqual([]);
   });
 
-  it('leave out, with a warning, a node that says nothing', () => {
-    const silent = builtinRegistry().clone().use({ nodes: [{ ...star, export: undefined }] }, 'demo');
-    expect(toSvg(doc, silent, 0).warnings[0]).toMatch(/left out of the SVG/);
+  it('record the canvas drawing of a node that says nothing, and leave it out of a Lottie nothing draws', () => {
+    const drawn = { ...star, export: undefined, render: { canvas2d(ctx: CanvasRenderingContext2D, p: { r: number }) { ctx.fillStyle = '#FFD400'; ctx.fillRect(-p.r, -p.r, p.r * 2, p.r * 2); } } };
+    const silent = builtinRegistry().clone().use({ nodes: [drawn] }, 'demo');
+    const { svg, warnings } = toSvg(doc, silent, 0);
+    expect(svg).toContain('<path d="M-40 -40L40 -40L40 40L-40 40Z" fill="#FFD400"/>');
+    expect(warnings).toEqual([]);
     expect(toLottie(doc, silent).warnings[0]).toMatch(/no Lottie equivalent/);
   });
 });

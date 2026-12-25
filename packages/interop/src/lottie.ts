@@ -6,11 +6,15 @@
 //   - text becomes a text layer (static weight); images are embedded
 //   - groups become null parents; nested compositions become precomps
 //   - clips become alpha track mattes; blur and drop shadow become Lottie effects
-// What Lottie cannot express (code, shaders, particles, finishing effects) is
-// left out and reported in `warnings`.
+// A layer drawn by code comes as pictures where the caller can draw it (plan
+// D16): one still picture when it does not change, a picture per frame
+// otherwise, the weight reported. What Lottie cannot express otherwise
+// (finishing effects, motion blur) is left out and reported in `warnings`.
 
 import { drawingAt, Evaluator, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
+import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
+import { pngFile } from './png.ts';
 
 type Json = Record<string, any>;
 
@@ -18,7 +22,12 @@ export interface LottieOptions {
   compId?: string;
   /** bytes of an asset file, for embedding images (Node: read from disk) */
   readAsset?: (assetId: string) => { data: Uint8Array; mime: string; width: number; height: number } | null;
+  /** how layers drawn by code come in: their pictures, frame by frame (a page or the sandbox gives them; without, they are left out) */
+  code?: CodeDrawing;
 }
+
+/** the most pictures a layer drawn by code takes in Lottie: a minute at 30 fps (the rest of a longer layer holds its last picture) */
+export const LOTTIE_PICTURE_FRAMES = 1800;
 
 export interface LottieResult { lottie: Json; warnings: string[] }
 
@@ -37,7 +46,7 @@ class Exporter {
 
   constructor(doc: TrammeDoc, reg: Registry, opts: LottieOptions) {
     this.doc = doc; this.reg = reg; this.opts = opts;
-    this.ev = new Evaluator(doc, reg);
+    this.ev = new Evaluator(doc, reg, { data: jsonData(opts.code, opts.readAsset) });
   }
 
   warn(s: string) { if (!this.warnings.includes(s)) this.warnings.push(s); }
@@ -236,9 +245,59 @@ class Exporter {
           return { ...this.base(compId, id, layer, range, ind, 4), ks: this.transform(compId, id, layer, range), shapes: [{ ty: 'gr', nm: name, it: items }] };
         }
       }
-        this.warn(`"${name}" (${layer.type}) has no Lottie equivalent: left out`);
-        return null;
+        return this.pictures(compId, id, layer, range, ind);
     }
+  }
+
+  /**
+   * A layer drawn by code, as pictures: a precomposition over the union of the
+   * pictures' boxes, holding an image layer per run of the same picture (one
+   * when it never changes).
+   */
+  pictures(compId: string, id: string, layer: Layer, range: [number, number], ind: number): Json | null {
+    const name = layer.name ?? id;
+    const picture = this.opts.code?.picture;
+    if (!picture) { this.warn(`"${name}" (${layer.type}) has no Lottie equivalent: left out`); return null; }
+    const fps = this.doc.compositions[compId].fps;
+    const f0 = Math.floor(range[0] * fps + 1e-6), f1 = Math.ceil(range[1] * fps - 1e-6), last = Math.min(f1, f0 + LOTTIE_PICTURE_FRAMES);
+    const runs: { key: string; f0: number; f1: number; box: { x: number; y: number; w: number; h: number } }[] = [];
+    const kept = new Map<string, { refId: string; width: number; height: number; bytes: number }>();
+    for (let f = f0; f < last; f++) {
+      const t = f / fps;
+      let pic;
+      try { pic = picture(this.ev.layerAt(id, t, compId), compId, t, frameInLayer(this.doc, this.ev, compId, id, t)); } catch { pic = null; }
+      if (!pic) continue;
+      const key = `${pictureKey(pic.rgba)}:${pic.width}x${pic.height}`;
+      const prev = runs.at(-1);
+      const same = prev && prev.key === key && prev.f1 === f && prev.box.x === pic.box.x && prev.box.y === pic.box.y && prev.box.w === pic.box.w && prev.box.h === pic.box.h;
+      if (same) { prev.f1 = f + 1; continue; }
+      if (!kept.has(key)) {
+        const png = pngFile(pic.rgba, pic.width, pic.height), refId = `pic_${compId}_${id}_${kept.size}`;
+        this.assets.push({ id: refId, w: pic.width, h: pic.height, u: '', p: `data:image/png;base64,${toBase64(png)}`, e: 1 });
+        kept.set(key, { refId, width: pic.width, height: pic.height, bytes: png.length });
+      }
+      runs.push({ key, f0: f, f1: f + 1, box: { ...pic.box } });
+    }
+    if (!runs.length) { this.warn(`"${name}" (${layer.type}) could not be drawn as pictures: left out of the Lottie`); return null; }
+    // a longer layer holds its last picture
+    if (last < f1) { runs.at(-1)!.f1 = f1; this.warn(`"${name}": only its first ${LOTTIE_PICTURE_FRAMES / 30 | 0} s come as pictures in Lottie, its last picture stays on after`); }
+    const ux0 = Math.min(...runs.map((r) => r.box.x)), uy0 = Math.min(...runs.map((r) => r.box.y));
+    const ux1 = Math.max(...runs.map((r) => r.box.x + r.box.w)), uy1 = Math.max(...runs.map((r) => r.box.y + r.box.h));
+    const w = Math.max(1, Math.ceil(ux1 - ux0)), h = Math.max(1, Math.ceil(uy1 - uy0));
+    const inner: Json[] = runs.map((r, i) => {
+      const k = kept.get(r.key)!;
+      return {
+        ddd: 0, ind: i + 1, ty: 2, nm: `${name} ${i + 1}`, refId: k.refId, sr: 1, ao: 0, ip: r.f0, op: r.f1, st: 0, bm: 0,
+        ks: { o: { a: 0, k: 100 }, r: { a: 0, k: 0 }, p: { a: 0, k: [r3(r.box.x - ux0), r3(r.box.y - uy0), 0] }, a: { a: 0, k: [0, 0, 0] }, s: { a: 0, k: [r3((r.box.w / k.width) * 100), r3((r.box.h / k.height) * 100), 100] } },
+      };
+    });
+    const bytes = [...kept.values()].reduce((n, k) => n + k.bytes, 0);
+    this.warn(kept.size === 1
+      ? `"${name}" (${layer.type}) comes as a still picture in Lottie (${kb(bytes)})`
+      : `"${name}" (${layer.type}) comes as ${kept.size} pictures in Lottie (${kb(bytes)})`);
+    const refId = `pics_${compId}_${id}`;
+    this.assets.push({ id: refId, nm: name, fr: fps, layers: inner });
+    return { ...this.base(compId, id, layer, range, ind, 0), refId, w, h, ks: this.transform(compId, id, layer, range, [-ux0, -uy0]) };
   }
 
   pathProp(compId: string, id: string, raw: unknown, range: [number, number]): Json {
@@ -421,12 +480,64 @@ class Exporter {
   }
 }
 
+const kb = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+
+/** a quick fingerprint of a picture's pixels (FNV-1a over every byte), to find the frames that repeat one */
+function pictureKey(rgba: Uint8Array | Uint8ClampedArray): string {
+  let h1 = 0x811c9dc5, h2 = 0x01000193 ^ rgba.length;
+  for (let i = 0; i < rgba.length; i++) { h1 = Math.imul(h1 ^ rgba[i], 0x01000193); if ((i & 3) === 3) h2 = Math.imul(h2 ^ h1, 0x85ebca6b); }
+  return `${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
+}
+
 const BLEND: Record<string, number> = { normal: 0, multiply: 1, screen: 2, overlay: 3, darken: 4, lighten: 5, add: 16 };
 
 function toHex(color: unknown, doc: TrammeDoc): string {
   const c = resolveTokens('color', color, doc.tokens) as string;
   const [r, g, b] = parseColor(c);
   return '#' + [r, g, b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
+}
+
+/** the layer types the Lottie export writes as Lottie layers of their own (the others, without a Lottie form of their own, come as pictures) */
+const NATIVE = new Set(['group', 'shape.rect', 'shape.ellipse', 'shape.path', 'text', 'image', 'sequence', 'comp', 'audio']);
+
+/** what a pixel of a layer's picture weighs in a Lottie file, on average (a PNG of a drawing over transparency, in base64): measured on the examples, from sparse particles to a full-frame shader */
+const PICTURE_BYTES = 0.05;
+
+export interface PictureEstimate { compId: string; id: string; name: string; type: string; frames: number; bytes: number }
+
+/**
+ * Before a Lottie export, the layers that will come as pictures and about how
+ * heavy they get: every frame of the layer as a PNG of its bounds (the frame
+ * for a node that cannot say), at PICTURE_BYTES a pixel. A layer that does
+ * not change takes one picture, and lighter drawings weigh less.
+ */
+export function lottiePictureEstimate(doc: TrammeDoc, registry: Registry, opts: { compId?: string } = {}): PictureEstimate[] {
+  const out: PictureEstimate[] = [], seen = new Set<string>();
+  const ev = new Evaluator(doc, registry);
+  const walk = (compId: string) => {
+    if (seen.has(compId)) return;
+    seen.add(compId);
+    const comp = doc.compositions[compId];
+    if (!comp) return;
+    for (const [id, layer] of Object.entries(comp.layers)) {
+      if (layer.visible === false || !registry.hasNode(layer.type)) continue;
+      if (layer.type === 'comp') { const target = layer.props?.comp; if (typeof target === 'string') walk(target); continue; }
+      const node = registry.node(layer.type);
+      if (NATIVE.has(layer.type) || node.export?.lottie) continue;
+      const t0 = layer.in ?? 0, t1 = Math.min(layer.out ?? comp.duration, comp.duration);
+      const frames = Math.min(LOTTIE_PICTURE_FRAMES, Math.max(1, Math.ceil((t1 - t0) * comp.fps)));
+      let area = comp.width * comp.height;
+      try {
+        const props = ev.layerAt(id, t0, compId).props;
+        const host = plainHost(doc, registry, ev, undefined, compId, t0, id);
+        const b = node.inkBounds?.(props, host) ?? node.bounds?.(props, host);
+        if (b && b.w > 0 && b.h > 0) area = Math.min(area, b.w * b.h);
+      } catch { /* the composition's size stands */ }
+      out.push({ compId, id, name: layer.name ?? id, type: layer.type, frames, bytes: Math.round(frames * area * PICTURE_BYTES) });
+    }
+  };
+  walk(opts.compId ?? doc.root);
+  return out;
 }
 
 /** a Lottie animation of one composition (the root by default) */
@@ -440,6 +551,7 @@ export function toLottie(doc: TrammeDoc, registry: Registry, opts: LottieOptions
   }
   if ((comp.effects || []).some((e) => e.enabled !== false)) x.warn('finishing effects (grain, glow, vignette): not exported to Lottie');
   if (comp.motionBlur && Number(getAt(doc, pointer('compositions', compId, 'motionBlur', 'samples'))) > 1) x.warn('motion blur: not exported to Lottie');
+  for (const [cid, c] of Object.entries(doc.compositions)) if (c.camera && (cid === compId || x.assets.some((a) => a.id === `comp_${cid}`))) x.warn(`the camera of "${c.name ?? cid}": not exported to Lottie, its layers are seen without it`);
   const lottie: Json = {
     v: '5.7.4', fr: comp.fps, ip: 0, op: Math.round(comp.duration * comp.fps), w: comp.width, h: comp.height,
     nm: doc.meta.title, ddd: 0, assets: x.assets, layers,

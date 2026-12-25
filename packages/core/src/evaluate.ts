@@ -14,7 +14,7 @@ import { trackOff } from './montage.ts';
 import { compileExpr, type ExprScope } from './expr.ts';
 import { fieldOf, modifierParams, seedOf, type ModifierContext, type ModifierType, type TimeField } from './modifiers.ts';
 import { asExpr, asKeyframed, asLink, easeFn, modsOf, propKind, resolveDefault, resolveTokens, sampleKeyframes, staticValue, tokenValue } from './props.ts';
-import { CAMERA_SCHEMA, MASK_SCHEMA, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type NodeType, type PathValue, type PropDef, type Registry } from './registry.ts';
+import { CAMERA_SCHEMA, MASK_SCHEMA, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type Host, type NodeType, type PathValue, type PropDef, type Registry } from './registry.ts';
 import type { Composition, TrammeDoc, KeyframedProp, Layer, Marker, ModifierSpec, Prop, Vec2 } from './types.ts';
 
 export interface EvaluatedTransform {
@@ -34,6 +34,31 @@ export interface EvaluatedEffect {
   id: string;
   type: string;
   props: Record<string, unknown>;
+}
+
+/** a layer's own drawing as pixels (straight RGBA) over `box`, a rectangle of its local space (vector exports, plan D16) */
+export interface LayerPicture {
+  rgba: Uint8ClampedArray | Uint8Array;
+  width: number;
+  height: number;
+  box: { x: number; y: number; w: number; h: number };
+}
+
+/** how layers drawn by code come into a vector export: what the caller that can draw gives the converter (plan D16) */
+export interface CodeDrawing {
+  /** the host a node draws with (as the renderer gives it), or null when this caller has none */
+  host?(L: EvaluatedLayer, compId: string, t: number): Host | null;
+  /**
+   * The layer's own drawing (without its children) as a picture, or null when it cannot be drawn here.
+   * `area`: the part of its local space the composition's frame covers, for a node that cannot say where it draws.
+   */
+  picture?(L: EvaluatedLayer, compId: string, t: number, area: LayerPicture['box']): LayerPicture | null;
+  /** the text's measure of a real canvas (`letterSpacing` as a canvas takes it, '0px' when absent) */
+  measure?(font: string, text: string, letterSpacing?: string): TextMetrics | { width: number };
+  /** the pixels of a picture a node draws (straight RGBA), or null when they cannot be read */
+  pixels?(source: unknown): { rgba: Uint8ClampedArray | Uint8Array; width: number; height: number } | null;
+  /** the loaded content of a JSON asset (the analyses the expressions that follow the music read), as the caller's evaluator has it */
+  data?(assetId: string): unknown;
 }
 
 export interface EvaluatedLayer {
@@ -738,4 +763,13 @@ export function layerClock(ev: Evaluator, compId: string, layerId: string): { cl
 /** shorthand: eval(doc, t) */
 export function evaluate(doc: TrammeDoc, registry: Registry, t: number, compId?: string): EvaluatedFrame {
   return new Evaluator(doc, registry).frame(t, compId);
+}
+
+/** a root layer as the composition's camera sees it (moved, scaled by its depth); null at or behind the eye */
+export function cameraPlace(L: EvaluatedLayer, cam: NonNullable<EvaluatedFrame['camera']>, W: number, H: number): EvaluatedLayer | null {
+  const d = L.transform.depth ?? 0;
+  if (cam.perspective + d <= 1) return null;
+  const s = (cam.zoom * cam.perspective) / (cam.perspective + d);
+  const [x, y] = L.transform.position, [sx, sy] = L.transform.scale;
+  return { ...L, transform: { ...L.transform, position: [W / 2 + (x - W / 2 - cam.pan[0]) * s, H / 2 + (y - H / 2 - cam.pan[1]) * s] as [number, number], scale: [sx * s, sy * s] as [number, number] } };
 }

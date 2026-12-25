@@ -3,16 +3,7 @@
 // browser encodes each frame (its canvas writes PNG and WebP); these only lay the
 // frames' compressed data in the animated container, without decoding them.
 
-/** the CRC-32 of PNG chunks */
-const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
-  return t;
-})();
-function crc32(bytes: Uint8Array, crc = 0xffffffff): number {
-  for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 255] ^ (crc >>> 8);
-  return crc;
-}
+import { pngChunk as chunk } from '@tramme/interop';
 
 interface PngChunk { type: string; data: Uint8Array }
 function pngChunks(png: Uint8Array): PngChunk[] {
@@ -23,14 +14,6 @@ function pngChunks(png: Uint8Array): PngChunk[] {
     out.push({ type, data: png.subarray(at + 8, at + 8 + len) });
     at += 12 + len;
   }
-  return out;
-}
-function chunk(type: string, data: Uint8Array): Uint8Array {
-  const out = new Uint8Array(12 + data.length), v = new DataView(out.buffer);
-  v.setUint32(0, data.length);
-  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
-  out.set(data, 8);
-  v.setUint32(8 + data.length, (crc32(out.subarray(4, 8 + data.length)) ^ 0xffffffff) >>> 0);
   return out;
 }
 const u32 = (...n: number[]) => { const b = new Uint8Array(n.length * 4), v = new DataView(b.buffer); n.forEach((x, i) => v.setUint32(i * 4, x)); return b; };

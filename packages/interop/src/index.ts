@@ -1,6 +1,11 @@
-export { toLottie, type LottieOptions, type LottieResult } from './lottie.ts';
+export { LOTTIE_PICTURE_FRAMES, lottiePictureEstimate, toLottie, type LottieOptions, type LottieResult, type PictureEstimate } from './lottie.ts';
 export { fromLottie, type ImportResult } from './lottie-import.ts';
 export { toSvg, pathData, parsePathData, readSvg, type SvgOptions, type SvgRead, type SvgShape } from './svg.ts';
 export { assetFile, fetchAssetFiles, fetchAssetReader, type AssetFetchOptions, fromBase64, imageSize, mimeOfName, toBase64, type AssetFile, type AssetReader } from './bytes.ts';
 export { readingFromLottie } from './lottie-reading.ts';
 export { captionCues, footageClips, footageSplit, pathUrl, soundClips, toSrt, toXmeml, type Cue, type Timeline, type TimelineClip } from './premiere.ts';
+export { cleanTransparent, crc32, pngChunk, pngFile, pngParts, pngRows, PNG_SIGNATURE } from './png.ts';
+export { alphabeticShift, parseFont, recordDrawing, RecordedPath, SvgRecorder, type RecordOptions } from './record2d.ts';
+export { frameInLayer, plainHost, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
+export { isVariableFont, textOutline, type OutlineLayout } from './text-outline.ts';
+export { ANIMATED_SAMPLES, animatedSvgProblem, problemText, toAnimatedSvg, type AnimatedSvgProblem } from './animated-svg.ts';

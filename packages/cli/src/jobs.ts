@@ -227,9 +227,9 @@ async function renderSegments(server: Server, first: Page, job: VideoJob, info: 
   }
 }
 
-/** an isolated document's SVG still or Lottie file, converted in the sandbox of a render page that opened it */
-export async function vectorInSandbox(page: Page, format: 'svg' | 'lottie', t: number, compId: string | undefined): Promise<{ text: string; warnings: string[] }> {
-  return page.evaluate((x) => (window as any).TRAMME.vector(x.format, x.t, x.compId), { format, t, compId });
+/** a document's SVG still, animated SVG or Lottie file, converted by the render page that opened it (in its sandbox for a document with code) */
+export async function vectorOnPage(page: Page, format: 'svg' | 'lottie', t: number, compId: string | undefined, opts: { text?: 'embed' | 'outline'; animated?: boolean } = {}): Promise<{ text: string; warnings: string[] }> {
+  return page.evaluate((x) => (window as any).TRAMME.vector(x.format, x.t, x.compId, x.opts), { format, t, compId, opts });
 }
 
 /** the composition's sound alone, as a WAV */

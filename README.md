@@ -51,7 +51,7 @@ tramme validate <doc>                                 structure, references, typ
 tramme check    <doc> [--comp id]                     the picture checks, issues folded by cause
 tramme still    <doc> --t 0.5,1.2 [--samples n]       PNG stills
 tramme render   <doc> [--format mp4|mov|webm|gif|png] [--from s --to s] [--samples n] [--mute] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--fast] [--quality light|normal|high|max] [--size 720p|50%] [--fps n] [--alpha prores|hevc]
-tramme export   <doc> --format lottie|svg|wav [--t s] vector export, or sound only
+tramme export   <doc> --format lottie|svg|wav [--t s] [--outline-text] [--animated]   vector export (layers drawn by code recorded or as pictures), or sound only
 tramme import   <animation.json> [--out folder]       Lottie to a Tramme project
 tramme pack     <folder> [--out project.tramme]        a project folder as a .tramme archive (checked)
 tramme unpack   <project.tramme> [--out folder]        a .tramme archive as a project folder (checked)
@@ -59,7 +59,7 @@ tramme nodes    [<doc>]                               the available vocabulary
 tramme agent    [--origin https://…] [--port 4317]    the assistant's local companion
 tramme cloud-export <doc> [--app url] [--token tr_…] [--out film.mp4] [--master] [--fast] [--quality light|normal|high|max]   rendered in the cloud of an account (API token from your space)
 tramme compare  <ref> <test> [--diff folder]          PSNR and an image of the differences
-tramme check-export <doc> --format lottie|svg --t …   export read back (lottie-web, Chrome) against Tramme
+tramme check-export <doc> --format lottie|svg --t … [--min dB]   export read back (lottie-web, Chrome) against Tramme
 tramme check-media <file> [--width n --height n --fps n --frames n --duration s] [--json]   decode and verify MP4, MOV or WebM delivery
 tramme bench    <url of an open project>              how the editor holds up: playback, drag, hover
 tramme load     [case…] [--json file] [--before file] the load cases of bench/load: where a frame's time goes

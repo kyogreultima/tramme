@@ -10,7 +10,7 @@
 // When the environment isolates errors (the editor's preview), a layer that
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
-import { applyMat, DEFAULT_PERSPECTIVE, failureOf, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
+import { applyMat, cameraPlace, DEFAULT_PERSPECTIVE, failureOf, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
 import { effectSteps, glChain, maxTextureSize, nodeContext, resizeNode, seedOf, warpQuad, type LayerInfo } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
@@ -31,14 +31,7 @@ export type HostFactory = (layerId: string) => Host;
  */
 export type LayerMotion = { edges: [Mat2D, Mat2D] } | { frames: EvaluatedLayer[] };
 
-/** a root layer as the composition's camera sees it (moved, scaled by its depth); null at or behind the eye */
-export function cameraPlace(L: EvaluatedLayer, cam: NonNullable<EvaluatedFrame['camera']>, W: number, H: number): EvaluatedLayer | null {
-  const d = L.transform.depth ?? 0;
-  if (cam.perspective + d <= 1) return null;
-  const s = (cam.zoom * cam.perspective) / (cam.perspective + d);
-  const [x, y] = L.transform.position, [sx, sy] = L.transform.scale;
-  return { ...L, transform: { ...L.transform, position: [W / 2 + (x - W / 2 - cam.pan[0]) * s, H / 2 + (y - H / 2 - cam.pan[1]) * s] as [number, number], scale: [sx * s, sy * s] as [number, number] } };
-}
+export { cameraPlace };
 
 /**
  * A 2D context's options. Deep: its pixels kept as half floats (Chrome's
@@ -191,6 +184,21 @@ function nodeFailed(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
 
 /** the node and its children, in the layer's local space (transform already applied) */
 function drawContent(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv) {
+  drawNode(ctx, L, env);
+  if (!L.children.some((c) => c.node.composes === 'adjust')) { for (const child of L.children) drawLayer(ctx, child, env); return; }
+  // an adjustment inside the group treats the group's layers under it, nothing else: the group is drawn apart, then laid down
+  const { width: w, height: h } = ctx.canvas, apart = env.pool.get(w, h);
+  apart.setTransform(ctx.getTransform());
+  drawLayers(apart, L.children, env);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(apart.canvas, 0, 0);
+  ctx.restore();
+  env.pool.release(apart);
+}
+
+/** the node's own drawing alone (its canvas drawing, its WebGL picture), in the layer's local space: no children, no effects */
+export function drawNode(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv) {
   const draw = L.node.render.canvas2d;
   if (draw) {
     ctx.save();
@@ -214,16 +222,6 @@ function drawContent(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: Draw
     } catch (e) { nodeFailed(ctx, L, env, e); }
     ctx.restore();
   }
-  if (!L.children.some((c) => c.node.composes === 'adjust')) { for (const child of L.children) drawLayer(ctx, child, env); return; }
-  // an adjustment inside the group treats the group's layers under it, nothing else: the group is drawn apart, then laid down
-  const { width: w, height: h } = ctx.canvas, apart = env.pool.get(w, h);
-  apart.setTransform(ctx.getTransform());
-  drawLayers(apart, L.children, env);
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(apart.canvas, 0, 0);
-  ctx.restore();
-  env.pool.release(apart);
 }
 
 /** another layer drawn alone on a canvas of the frame's size, as it shows in the frame (an effect's layer input) */
@@ -666,7 +664,7 @@ function flatNode(L: EvaluatedLayer): boolean {
   return f === true || (!L.node.render.canvas2d && !L.node.render.gl);
 }
 
-type Box = { x: number; y: number; w: number; h: number };
+export type Box = { x: number; y: number; w: number; h: number };
 /** what a node may draw past its bounds (a stroke's half, a glyph's overhang), in its own pixels */
 const INK = 48;
 
@@ -679,7 +677,7 @@ const grow = (b: Box, m: number): Box => ({ x: b.x - m, y: b.y - m, w: b.w + 2 *
  * cannot say (no bounds; what simulates or holds a composition, without an
  * ink box, may draw anywhere).
  */
-function inkBox(L: EvaluatedLayer, env: DrawEnv): Box | null {
+export function inkBox(L: EvaluatedLayer, env: DrawEnv): Box | null {
   try {
     if (L.node.inkBounds) { const b = L.node.inkBounds(L.props, env.host(L.id)); return b ? grow(b, 2) : null; }
     if (!L.node.bounds || L.node.simulate || L.node.composes || L.layer.type === 'comp') return null;
