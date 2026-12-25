@@ -1346,6 +1346,8 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "keepBright": "The bright",
+    "keepDark": "The dark",
     "chanRgb": "All",
     "chanLuminance": "Brightness only",
     "chanRed": "Red",

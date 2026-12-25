@@ -230,26 +230,26 @@ export function drawNode(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: 
 const SHEET_PIXELS = 24_000_000;
 
 /**
- * The layer at several times, each drawn without its effects where it was then, side by side in one picture
- * (columns, then rows, from the top left; a null draws nothing): the cells are the size of the layer's canvas
- * (w × h, at x, y in the frame), smaller when they would take too much
+ * The layer at several times, each drawn as it was then with its masks and the effects before the one asking
+ * (`upTo`, its id), side by side in one picture (columns, then rows, from the top left; a null draws nothing):
+ * the cells are the size of the layer's canvas (w × h, at x, y in the frame), smaller when they would take too much
  */
-function frameSheet(layers: (EvaluatedLayer | null)[], parent: DOMMatrix, w: number, h: number, x: number, y: number, env: DrawEnv): { ctx: CanvasRenderingContext2D; grid: [number, number, number] } {
+function frameSheet(layers: (EvaluatedLayer | null)[], upTo: string, parent: DOMMatrix, w: number, h: number, x: number, y: number, env: DrawEnv): { ctx: CanvasRenderingContext2D; grid: [number, number, number] } {
   const n = layers.length, cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
   const s = Math.min(1, Math.sqrt(SHEET_PIXELS / Math.max(1, n * w * h)));
   const cw = Math.max(1, Math.floor(w * s)), ch = Math.max(1, Math.floor(h * s));
-  const ctx = env.pool.get(cw * cols, ch * rows);
-  layers.forEach((B, i) => {
-    if (!B) return;
-    const cx = (i % cols) * cw, cy = Math.floor(i / cols) * ch;
-    ctx.save();
-    ctx.beginPath(); ctx.rect(cx, cy, cw, ch); ctx.clip();
-    const bm = new DOMMatrix([s, 0, 0, s, cx, cy]).multiply(new DOMMatrix([1, 0, 0, 1, -x, -y])).multiply(parent.multiply(localMatrix(B.transform)));
-    ctx.setTransform(bm);
-    ctx.globalAlpha = B.transform.opacity;
-    drawContent(ctx, { ...B, effects: [] }, { ...env, motion: undefined });
-    ctx.restore();
-  });
+  const ctx = env.pool.get(cw * cols, ch * rows), one = env.pool.get(w, h);
+  const inner = { ...env, motion: undefined };
+  try {
+    layers.forEach((B, i) => {
+      if (!B) return;
+      const at = B.effects.findIndex((f) => f.id === upTo);
+      one.save(); one.setTransform(1, 0, 0, 1, 0, 0); one.clearRect(0, 0, w, h); one.restore();
+      one.setTransform(new DOMMatrix([1, 0, 0, 1, -x, -y]).multiply(parent));
+      drawLayer(one, { ...B, effects: at >= 0 ? B.effects.slice(0, at) : [], layer: { ...B.layer, blend: undefined } }, inner);
+      ctx.drawImage(one.canvas, 0, 0, w, h, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch);
+    });
+  } finally { env.pool.release(one); }
   return { ctx, grid: [cols, rows, n] };
 }
 
@@ -657,7 +657,7 @@ function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
         const start = L.layer.in ?? 0, now = env.t - start, span = (L.layer.out ?? Infinity) - start;
         const times = type.frames(e.props as never, now, env.host(L.id).fps ?? 30).slice(0, 16);
         if (!times.length) continue;
-        const sheet = frameSheet(times.map((lt) => lt < 0 || lt > span ? null : env.layerAt!(L.id, start + lt)), parent!, off.canvas.width, off.canvas.height, x, y, env);
+        const sheet = frameSheet(times.map((lt) => lt < 0 || lt > span ? null : env.layerAt!(L.id, start + lt)), e.id, parent!, off.canvas.width, off.canvas.height, x, y, env);
         sheets.push(sheet.ctx);
         frames.set(e, { canvas: sheet.ctx.canvas, grid: sheet.grid });
       }

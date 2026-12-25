@@ -563,6 +563,7 @@ const ENUM_LABEL: Record<string, string> = {
   // where an outline runs (plan H3)
   outside: m('inspector.outside'), inside: m('inspector.inside'),
   radial: m('inspector.radial'),
+  keepBright: m('inspector.keepBright'), keepDark: m('inspector.keepDark'),
   rgb: m('inspector.chanRgb'), luminance: m('inspector.chanLuminance'), red: m('inspector.chanRed'), green: m('inspector.chanGreen'), blue: m('inspector.chanBlue'),
   behind: m('inspector.behind'), front: m('inspector.front'), holdAfter: m('inspector.holdAfter'), holdBefore: m('inspector.holdBefore'), centre: m('inspector.centre'), edges: m('inspector.edges'),
   conic: m('inspector.conic'), mesh: m('inspector.mesh'), perlin: m('inspector.perlin'), simplex: m('inspector.simplex'), cells: m('inspector.cells'), fractal: m('inspector.fractal'),

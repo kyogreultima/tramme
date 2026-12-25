@@ -2327,7 +2327,7 @@ vec4 effect(vec2 uv) { return u_frames_grid.z > 0.5 ? frameOf(u_frames, u_frames
 
 export const posterizeTime: EffectType<{ fps: number; frames: string | null }> = {
   type: 'fx.posterizeTime', title: 'Frame rate', category: 'Time', stage: 'layer',
-  description: 'the layer moves at fewer images a second than the film, on twos or threes: the jerky charm of stop motion and hand animation; put it first on the layer',
+  description: 'the layer moves at fewer images a second than the film, on twos or threes: the jerky charm of stop motion and hand animation',
   props: {
     fps: { type: 'number', default: 12, min: 1, max: 60, step: 1, label: 'Images a second', description: '12 is on twos at 24, 8 on threes; 6 for a choppy look' },
     frames: FRAMES_PROP,
@@ -2339,7 +2339,7 @@ export const posterizeTime: EffectType<{ fps: number; frames: string | null }> =
 
 export const freeze: EffectType<{ at: number; mode: 'holdAfter' | 'holdBefore'; frames: string | null }> = {
   type: 'fx.freeze', title: 'Freeze frame', category: 'Time', stage: 'layer',
-  description: 'holds the layer on one image: from a moment on, or until a moment and then lets it play; put it first on the layer',
+  description: 'holds the layer on one image: from a moment on, or until a moment and then lets it play',
   props: {
     at: { type: 'number', default: 0.5, min: 0, step: 0.04, unit: 's', label: 'At', description: 'seconds into the layer: the image held' },
     mode: { type: 'enum', default: 'holdAfter', options: ['holdAfter', 'holdBefore'], label: 'Holds', animatable: false, description: 'after: frozen from that moment to the end; before: frozen on that image from the start, then it plays on' },

@@ -63,7 +63,7 @@ export interface PropDef {
   /**
    * a layer property the renderer fills itself: 'under', the picture already drawn under the layer (frosted glass,
    * plan H4); 'before', the layer itself as it was drawn at the effect's `start` (s of the layer's time), without
-   * its effects (a datamosh, plan H7.3); 'frames', the layer drawn without its effects at each of the times its
+   * its effects (a datamosh, plan H7.3); 'frames', the layer drawn as it was (its masks, the effects before this one) at each of the times its
    * effect's `frames()` gives, side by side in one picture (`uniform vec3 u_<name>_grid`: its columns, its rows and how
    * many; the GLSL library's `<frames>` reads one: plan H11)
    */
@@ -370,7 +370,7 @@ export interface EffectType<P = any> {
   /** the points the editor shows on the picture to be dragged (plan H8.4) */
   handles?(props: P): EffectHandle[];
   /**
-   * the times (s of the layer's time, since its in point) at which the renderer draws the layer, without its effects,
+   * the times (s of the layer's time, since its in point) at which the renderer draws the layer, with the effects before this one,
    * into its layer prop that `reads` 'frames' (at most 16; none: the effect has nothing to show then): echoes, a
    * trail, a held frame, a time displacement (plan H11). A time outside the layer's span draws nothing.
    */

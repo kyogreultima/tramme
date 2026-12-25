@@ -124,6 +124,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Sunburst, clouds, stars, water, fire, electricity and plasma generator layers.
 - Echo, trail, frame rate, freeze frame, time displacement and slit-scan effects, drawn from the layer at other moments.
 - Levels, channel mixer, colour balance, temperature, invert, replace colour, selective colour, bleach bypass, cross process and skin tone effects.
+- Matte choke, edge feather, light wrap, luma, difference and multi-colour keys, gradient and depth masks.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
