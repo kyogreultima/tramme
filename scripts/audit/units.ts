@@ -45,7 +45,8 @@ const under = {
 /** a small LUT that warms the picture: what the LUT effect is shown with */
 const WARM_LUT = `data:text/plain,${encodeURIComponent(['LUT_3D_SIZE 2', ...[0, 1].flatMap((b) => [0, 1].flatMap((g) => [0, 1].map((r) => `${Math.min(1, r * 1.0 + 0.08).toFixed(3)} ${(g * 0.95).toFixed(3)} ${(b * 0.8).toFixed(3)}`)))].join('\n'))}`;
 /** what an effect cannot do without, given from the picture: the disc as a matte, the photo as depth, the warm LUT */
-const SAMPLES: Record<string, Record<string, unknown>> = { 'fx.matte': { source: 'disc' }, 'fx.parallax': { source: 'photo', pan: [60, 0] }, 'fx.lut': { lut: 'warm' } };
+const SAMPLES: Record<string, Record<string, unknown>> = { 'fx.matte': { source: 'disc' }, 'fx.parallax': { source: 'photo', pan: [60, 0] }, 'fx.lut': { lut: 'warm' }, 'fx.glitch': { rate: 4, length: 0.5 } };
+// (fx.glitch comes in bursts: one that never stops shows it on a still)
 /** when a unit is drawn: at 1.6 s, an entrance in the middle of its way */
 export const timeOf = (u: Unit) => (u.name === 'fx.reveal' ? 0.3 : 1.6);
 export function docOf(u: Unit, props: Record<string, unknown> = {}) {

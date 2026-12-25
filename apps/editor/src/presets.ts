@@ -58,11 +58,11 @@ export const EDITOR_PRESETS: PresetType[] = [
     ],
   },
   {
-    name: 'vhs', title: 'VHS', description: 'a worn tape look: loud colours, softened edges, a magenta drift', category: m('panel.effectStacks'),
+    name: 'vhs', title: 'VHS', description: 'a worn tape: colours smeared to the right, wobbling lines, a noisy band at the bottom, scanlines', category: m('panel.effectStacks'),
     effects: [
-      { type: 'fx.color', props: { saturation: 1.18, contrast: 0.96 } },
-      { type: 'fx.blur', props: { radius: 1.6 } },
-      { type: 'fx.tint', props: { color: '#FF3EF2', amount: 0.1 } },
+      { type: 'fx.vhs', props: {} },
+      { type: 'fx.scanlines', props: { spacing: 3, strength: 0.18 } },
+      { type: 'fx.color', props: { saturation: 1.12, contrast: 0.94 } },
     ],
   },
   {

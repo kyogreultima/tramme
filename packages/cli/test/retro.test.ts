@@ -59,4 +59,46 @@ describe.skipIf(!CHROME)('glitch and retro', () => {
     expect(px(c, 160, 10)[0]).toBeGreaterThan(200);
     expect(px(c, 16, 90)[0]).toBeGreaterThan(200);
   }, 60_000);
+
+  /** a picture with detail everywhere: bars of four greys and a white square */
+  const busy = { type: 'group', children: ['g0', 'g1', 'g2', 'g3', 'sq'] };
+  const busyDoc = (effect: Record<string, unknown> | null) => {
+    const d = film(effect, busy) as { compositions: { main: { layers: Record<string, unknown> } } };
+    ['#202020', '#606060', '#A0A0A0', '#E0E0E0'].forEach((fill, i) => { d.compositions.main.layers[`g${i}`] = { type: 'shape.rect', transform: { position: [40 + 80 * i, 90] }, props: { size: [80, H], fill } }; });
+    d.compositions.main.layers.sq = { type: 'shape.rect', transform: { position: [160, 90] }, props: { size: [60, 60], fill: '#FF0000' } };
+    return d;
+  };
+  const same = (a: Buffer, b: Buffer) => { let n = 0; for (let i = 0; i < a.length; i++) n += Math.abs(a[i] - b[i]) > 2 ? 1 : 0; return n === 0; };
+
+  it('glitches in bursts only, the same picture at the same instant', async () => {
+    const fx = { type: 'fx.glitch', props: { rate: 2, length: 0.25 } };
+    let on = 0, off = 0;
+    for (let i = 0; i < 40; i++) {
+      const t = i * 0.1 + 0.03;
+      const g = await still(busyDoc(fx), t), plain = await still(busyDoc(null), t);
+      if (same(g, plain)) off++; else on++;
+    }
+    // about a burst of a quarter second in most half-second windows
+    expect(on).toBeGreaterThan(4); expect(off).toBeGreaterThan(15);
+    // a burst's frame drawn twice: the same
+    let t = 0.03; for (let i = 0; i < 40; i++) { const t2 = i * 0.1 + 0.03; if (!same(await still(busyDoc(fx), t2), await still(busyDoc(null), t2))) { t = t2; break; } }
+    expect(same(await still(busyDoc(fx), t), await still(busyDoc(fx), t))).toBe(true);
+  }, 180_000);
+
+  it('smears the tape to the right of what is bright (VHS)', async () => {
+    const v = await still(film({ type: 'fx.vhs', props: { smear: 10, chroma: 0, jitter: 0, noise: 0 } }));
+    // the bar from 150 to 170: light trailing after its right edge, none before its left one
+    expect(px(v, 174, 60)[0]).toBeGreaterThan(30);
+    expect(px(v, 146, 60)[0]).toBeLessThan(5);
+  }, 60_000);
+
+  it('makes an old TV grey and snowy, and Super 8 warm with dark edges', async () => {
+    const red = { type: 'shape.rect', transform: { position: [160, 90] }, props: { size: [W, H], fill: '#C04040' } };
+    const tv = await still(film({ type: 'fx.oldTv', props: { snow: 0, jump: 0, mono: 1, flicker: 0 } }, red));
+    const [r, g, b] = px(tv, 160, 90);
+    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(3);
+    const film8 = await still(film({ type: 'fx.film8', props: { scratches: 0, dust: 0, jitter: 0, edges: 1, warmth: 1 } }, white));
+    expect(px(film8, 160, 90)[2]).toBeLessThan(px(film8, 160, 90)[0]);
+    expect(px(film8, 2, 2)[0]).toBeLessThan(px(film8, 160, 90)[0] - 60);
+  }, 60_000);
 });

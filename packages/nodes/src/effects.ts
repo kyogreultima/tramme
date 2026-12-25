@@ -1334,6 +1334,177 @@ vec4 effect(vec2 uv) {
   },
 };
 
+/**
+ * Retro helpers (plan H7.2): hashes, points in composition pixels from the top left, and the bursts a glitch
+ * comes in: per window of 1/rate seconds, most windows hold one burst of `len` seconds at a place of their own;
+ * a burst as long as the window or longer never stops.
+ */
+const RETRO = `#include <noise>
+float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float h21(vec2 p) { return hash12(p + uSeed * 17.31); }
+vec2 compPx(vec2 uv) { return vec2(uv.x, 1.0 - uv.y) * uRes / max(uScale, 1e-3); }
+vec2 toUv(vec2 p) { vec2 q = p * max(uScale, 1e-3) / uRes; return vec2(q.x, 1.0 - q.y); }
+float burst(float t, float rate, float len, float seed) {
+  float w = 1.0 / max(rate, 0.01), slot = floor(t / w), h = h11(slot * 1.37 + seed * 91.7);
+  // bursts longer than the gap between them: one long break-up
+  if (len >= w) return 1.0;
+  if (h > 0.75) return 0.0;
+  float start = h11(slot * 7.11 + seed * 13.3 + 4.0) * max(w - len, 0.0), at = t - slot * w;
+  return at >= start && at < start + len ? 1.0 : 0.0;
+}`;
+
+export const glitch: EffectType<{ blocks: number; lines: number; rate: number; length: number; colour: number }> = {
+  type: 'fx.glitch', title: 'Glitch', category: 'Stylize', stage: 'layer',
+  description: 'the picture breaking up in sudden bursts: blocks and lines thrown aside, colours torn apart, then clean again',
+  props: {
+    blocks: { type: 'number', default: 0.6, min: 0, max: 1, step: 0.01, label: 'Blocks' },
+    lines: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: 'Lines' },
+    rate: { type: 'number', default: 1.2, min: 0.1, max: 12, step: 0.1, label: 'Bursts a second' },
+    length: { type: 'number', default: 0.25, min: 0.04, max: 2, step: 0.01, unit: 's', label: 'Burst length' },
+    colour: { type: 'number', default: 0.6, min: 0, max: 1, step: 0.01, label: 'Colour tearing' },
+  },
+  canvas2d: { reach: () => Infinity },
+  gl: {
+    code: `${RETRO}
+vec4 effect(vec2 uv) {
+  float t = uLayerTime, on = burst(t, u_rate, u_length, uSeed);
+  if (on <= 0.0) return texture(uImage, uv);
+  // a new break-up twelve times a second while the burst lasts
+  float f = floor(t * 12.0);
+  vec2 p = compPx(uv), shift = vec2(0.0);
+  float bandH = 6.0 + 40.0 * h21(vec2(f, 3.0)), band = floor(p.y / bandH);
+  if (h21(vec2(band, f)) < u_blocks * 0.5) shift.x += (h21(vec2(band, f + 0.5)) - 0.5) * 160.0 * u_blocks;
+  float line = floor(p.y / 2.0);
+  if (h21(vec2(line, f + 9.0)) < u_lines * 0.08) shift.x += (h21(vec2(line, f + 2.0)) - 0.5) * 80.0;
+  vec2 bw = vec2(24.0 + 60.0 * h21(vec2(f, 5.0)), bandH), cell = floor(p / bw);
+  bool hole = h21(cell + f * 1.3) < u_blocks * 0.12;
+  vec2 q = toUv(p + shift);
+  vec2 d = vec2(u_colour * 12.0 * (h21(vec2(f, 7.0)) - 0.3) * max(uScale, 1e-3) / uRes.x, 0.0);
+  vec4 r = texture(uImage, q + d), g = texture(uImage, q), b = texture(uImage, q - d);
+  vec4 c = vec4(r.r, g.g, b.b, max(g.a, max(r.a, b.a)));
+  return hole ? texture(uImage, toUv(p + vec2(bw.x * 1.5, 0.0))).bgra : c;
+}`,
+  },
+};
+
+export const vhs: EffectType<{ smear: number; chroma: number; jitter: number; noise: number }> = {
+  type: 'fx.vhs', title: 'VHS', category: 'Stylize', stage: 'layer',
+  description: 'a worn videotape: colours smeared to the right and off their shapes, wobbling lines, a noisy band at the bottom',
+  props: {
+    smear: { type: 'number', default: 5, min: 0, max: 40, step: 0.5, unit: 'px', label: 'Smear' },
+    chroma: { type: 'number', default: 4, min: 0, max: 30, step: 0.5, unit: 'px', label: 'Colour shift' },
+    jitter: { type: 'number', default: 1.5, min: 0, max: 20, step: 0.1, unit: 'px', label: 'Line wobble' },
+    noise: { type: 'number', default: 0.35, min: 0, max: 1, step: 0.01, label: 'Tape noise' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil((p.smear * 2 + p.chroma + p.jitter) * k) + 2 },
+  gl: {
+    code: `${RETRO}
+vec3 yiq(vec3 c) { return vec3(dot(c, vec3(0.299, 0.587, 0.114)), dot(c, vec3(0.596, -0.274, -0.322)), dot(c, vec3(0.211, -0.523, 0.312))); }
+vec3 rgbOf(vec3 c) { return vec3(c.x + 0.956 * c.y + 0.621 * c.z, c.x - 0.272 * c.y - 0.647 * c.z, c.x - 1.106 * c.y + 1.703 * c.z); }
+vec4 effect(vec2 uv) {
+  vec2 p = compPx(uv);
+  float f = floor(uLayerTime * 30.0), H = uRes.y / max(uScale, 1e-3);
+  // each line wobbles a little; at the bottom the tape's tracking tears it
+  float bottom = smoothstep(H * 0.9, H, p.y);
+  p.x += (valueNoise(vec2(p.y * 0.05, uLayerTime * 2.0)) - 0.5) * 2.0 * u_jitter + bottom * (h21(vec2(floor(p.y), f)) - 0.5) * 40.0 * u_noise;
+  // the picture smeared to the right: what is left of a point bleeds into it, the colour more than the light
+  vec3 luma = vec3(0.0), chroma = vec3(0.0); float a = 0.0, wl = 0.0, wc = 0.0;
+  for (int i = 0; i < 8; i++) {
+    float k = float(i) / 7.0;
+    vec4 cl = texture(uImage, toUv(p - vec2(k * u_smear, 0.0)));
+    vec4 cc = texture(uImage, toUv(p - vec2(u_chroma + k * u_smear * 2.0, 0.0)));
+    float w = 1.0 - k * 0.7;
+    luma += yiq(cl.a > 0.0 ? cl.rgb / cl.a : vec3(0.0)) * cl.a * w; wl += w; a += cl.a * w;
+    chroma += yiq(cc.a > 0.0 ? cc.rgb / cc.a : vec3(0.0)) * cc.a * w; wc += w;
+  }
+  a /= wl;
+  vec3 y = luma / wl, c = chroma / wc;
+  vec3 rgb = rgbOf(vec3(y.x, c.y, c.z) / max(a, 1e-4));
+  // the tape's noise: specks, and the band at the bottom
+  float speck = step(1.0 - u_noise * 0.004, h21(floor(p / vec2(3.0, 1.0)) + f * 3.1));
+  rgb = mix(rgb, vec3(h21(p + f)), clamp(bottom * u_noise * 0.8 + speck, 0.0, 1.0));
+  return vec4(clamp(rgb, 0.0, 1.0) * a, a);
+}`,
+  },
+};
+
+export const oldTv: EffectType<{ snow: number; jump: number; mono: number; flicker: number }> = {
+  type: 'fx.oldTv', title: 'Old TV', category: 'Stylize', stage: 'layer',
+  description: 'a picture on an old television: grey, snowy, flickering, now and then jumping a frame',
+  props: {
+    snow: { type: 'number', default: 0.3, min: 0, max: 1, step: 0.01, label: 'Snow' },
+    jump: { type: 'number', default: 0.5, min: 0, max: 4, step: 0.05, label: 'Jumps a second' },
+    mono: { type: 'number', default: 0.85, min: 0, max: 1, step: 0.01, label: 'Black and white' },
+    flicker: { type: 'number', default: 0.3, min: 0, max: 1, step: 0.01, label: 'Flicker' },
+  },
+  canvas2d: { reach: () => Infinity },
+  gl: {
+    code: `${RETRO}
+vec4 effect(vec2 uv) {
+  float t = uLayerTime, f = floor(t * 24.0);
+  // the frame jumps: the picture rolls up a little for a moment, its edge showing as a dark bar
+  float roll = u_jump > 0.0 ? burst(t, u_jump, 0.12, uSeed + 3.0) * (0.08 + 0.2 * h11(floor(t * u_jump) + 2.0)) : 0.0;
+  vec2 q = vec2(uv.x, fract(uv.y - roll));
+  vec4 c = texture(uImage, q);
+  float bar = roll > 0.0 ? smoothstep(0.0, 0.02, abs(fract(uv.y - roll) - (1.0 - roll)) ) : 1.0;
+  vec3 rgb = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);
+  rgb = mix(rgb, vec3(dot(rgb, vec3(0.299, 0.587, 0.114))), u_mono);
+  vec2 p = compPx(uv);
+  // snow in grains of 2 composition pixels, read at 4 points over the pixel: the same snow at any size
+  float sn = 0.0;
+  for (int i = 0; i < 4; i++) sn += h21(floor((p + (vec2(float(i / 2), float(i - (i / 2) * 2)) - 0.5) * 0.5 / max(uScale, 1e-3)) * 0.5) + f * 7.7);
+  rgb = mix(rgb, vec3(sn * 0.25), u_snow * 0.5);
+  rgb *= 1.0 - u_flicker * 0.25 * h11(f * 3.3);
+  rgb *= bar;
+  return vec4(clamp(rgb, 0.0, 1.0) * c.a, c.a);
+}`,
+  },
+};
+
+export const film8: EffectType<{ scratches: number; dust: number; jitter: number; edges: number; warmth: number }> = {
+  type: 'fx.film8', title: 'Super 8 film', category: 'Stylize', stage: 'layer',
+  description: 'home movie film: scratches and dust, a frame that shakes in the gate, warm faded colours, dark edges',
+  props: {
+    scratches: { type: 'number', default: 0.4, min: 0, max: 1, step: 0.01, label: 'Scratches' },
+    dust: { type: 'number', default: 0.4, min: 0, max: 1, step: 0.01, label: 'Dust' },
+    jitter: { type: 'number', default: 1.5, min: 0, max: 12, step: 0.1, unit: 'px', label: 'Gate weave' },
+    edges: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: 'Dark edges' },
+    warmth: { type: 'number', default: 0.35, min: 0, max: 1, step: 0.01, label: 'Warmth' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.jitter * k) + 2 },
+  gl: {
+    code: `${RETRO}
+vec4 effect(vec2 uv) {
+  float f = floor(uLayerTime * 18.0);
+  vec2 shake = (vec2(h11(f), h11(f + 5.3)) - 0.5) * 2.0 * u_jitter;
+  vec2 p = compPx(uv) + shake, size = uRes / max(uScale, 1e-3);
+  vec4 c = texture(uImage, toUv(p));
+  vec3 rgb = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);
+  // faded, warm: the blacks lifted, the colours pulled toward amber
+  rgb = mix(rgb, rgb * vec3(1.08, 0.98, 0.82) * 0.9 + vec3(0.06, 0.04, 0.02), u_warmth);
+  // a scratch or two down the frame, kept for a few frames at a time
+  for (int i = 0; i < 2; i++) {
+    float s = floor(f / 3.0) * 2.0 + float(i);
+    if (h11(s * 1.7) < u_scratches) {
+      float x = h11(s * 3.1 + 1.0) * size.x;
+      rgb = mix(rgb, vec3(0.92, 0.9, 0.85), clamp(1.0 - abs(p.x - x) * max(uScale, 1e-3), 0.0, 1.0) * 0.7);
+    }
+  }
+  // dust: dark specks a frame long
+  vec2 cell = floor(p / 24.0);
+  if (h21(cell + f * 0.37) < u_dust * 0.05) {
+    vec2 at = (cell + vec2(h21(cell + f), h21(cell - f))) * 24.0;
+    rgb *= 1.0 - 0.8 * clamp(2.0 - length(p - at) * max(uScale, 1e-3) * 0.6, 0.0, 1.0);
+  }
+  // the gate's dark rounded edges and a flicker
+  vec2 e = abs(compPx(uv) / size - 0.5) * 2.0;
+  rgb *= 1.0 - u_edges * smoothstep(0.75, 1.05, length(pow(e, vec2(4.0))) * 1.1);
+  rgb *= 1.0 - 0.06 * h11(f * 9.1);
+  return vec4(clamp(rgb, 0.0, 1.0) * c.a, c.a);
+}`,
+  },
+};
+
 export const shadow: EffectType<{ color: string; blur: number; offset: [number, number] }> = {
   type: 'fx.shadow', title: 'Drop shadow', category: 'Effects', stage: 'layer',
   props: {

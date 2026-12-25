@@ -112,6 +112,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Painting (Kuwahara), oil paint, watercolour and pencil effects.
 - Mosaic, stained glass and low poly effects.
 - RGB split, scanlines, interlace and CRT screen effects.
+- Glitch (in bursts), VHS, old TV and Super 8 film effects.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -132,6 +133,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Credits now list the icons and emoji placed in a film, beside the photos, clips and models.
 - Push, slide, whip and zoom transitions are blurred as a camera would blur them, and follow the shots' own movement when it is known.
 - The print pack's grain is visible at its default amount (pack 1.0.2).
+- The VHS effect stack now smears colour, wobbles lines and adds tape noise and scanlines.
 
 ### Fixed
 
