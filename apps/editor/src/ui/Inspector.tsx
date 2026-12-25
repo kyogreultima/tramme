@@ -373,6 +373,7 @@ function AssetsField({ def, value, ctx, onCommit }: { def: PropDef; value: unkno
 const MOD_LABEL: Record<string, string> = {
   cycle: m('inspector.cycle'), pingpong: m('inspector.pingPong'), offset: m('inspector.accumulate'), first: m('inspector.first'), last: m('inspector.last'),
   rank: m('inspector.fieldRank'), angle: m('inspector.fieldAngle'), distance: m('inspector.fieldDistance'), noise: m('inspector.fieldNoise'),
+  beat: m('inspector.signalBeat'), bar: m('inspector.signalBar'), hit: m('inspector.signalHit'), rms: m('inspector.signalRms'), low: m('inspector.signalLow'), mid: m('inspector.signalMid'), high: m('inspector.signalHigh'), band: m('inspector.signalBand'),
 };
 
 /** a time field's volume, opened on demand: it reads the property of every element at many instants */

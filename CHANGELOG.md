@@ -125,6 +125,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Echo, trail, frame rate, freeze frame, time displacement and slit-scan effects, drawn from the layer at other moments.
 - Levels, channel mixer, colour balance, temperature, invert, replace colour, selective colour, bleach bypass, cross process and skin tone effects.
 - Matte choke, edge feather, light wrap, luma, difference and multi-colour keys, gradient and depth masks.
+- The react modifier follows a band of frequencies, with a threshold, an attack and a release.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -216,6 +217,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Closing a renderer (an export, a still) now frees its decoded pictures and videos instead of keeping them in memory.
 - The export panel's choices (quality, a weight not to pass) no longer run past the panel; long words shorten with a tooltip.
 - A see-through shot no longer shows twice while a transition plays from it, and every transition starts exactly on the outgoing shot and ends exactly on the incoming one.
+- The plugin sandbox bundle leaves out the engine modules it does not use, so it stays under the size its data: URL allows.
 
 ## [0.39.1] - 2026-12-07
 

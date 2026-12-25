@@ -199,13 +199,13 @@ export class Evaluator {
    * source is a sound or video layer (its own time: in point and start in
    * the file), or an asset id: the analysis itself, or the media analysed.
    */
-  private audioAt(ctx: FrameCtx, source: string): AudioReader {
+  private audioAt(ctx: FrameCtx, source: string, at = ctx.t): AudioReader {
     const layer = ctx.comp.layers[source];
-    let asset = source, t = ctx.t;
+    let asset = source, t = at;
     if (layer && (layer.type === 'audio' || layer.type === 'video')) {
       asset = String(staticValue(layer.props?.[layer.type]) ?? '');
       const start = Number(staticValue(layer.props?.start) ?? 0) || 0;
-      t = ctx.t - (layer.in ?? 0) + start;
+      t = at - (layer.in ?? 0) + start;
     }
     const a = this.doc.assets[asset];
     const id = a && a.type !== 'json' ? `analysis-${asset}`.slice(0, 64) : asset;
@@ -583,7 +583,7 @@ export class Evaluator {
       const m = this.registry.modifier(spec.type);
       const mc: ModifierContext = {
         t: ctx.t, fps: ctx.comp.fps, index, count, seed, size: [ctx.comp.width, ctx.comp.height], span,
-        audio: (source: string) => this.audioAt(ctx, source),
+        audio: (source: string, t2?: number) => this.audioAt(ctx, source, t2),
         position: (id: string, t2?: number) => this.layerPosition(ctx, address, id || selfId, t2 ?? ctx.t),
         keys: kp ? kp.$k : null,
         keyValues: kp ? this.keyValues(kp, def) : null,
@@ -708,7 +708,7 @@ export class Evaluator {
       prop: (a: string) => { this.depend(address, a); return this.read(ctx, a); },
       token: (name: string) => tokenValue(tokens, name),
       marker: (q: string) => markerInfo(comp, q),
-      audio: (source: string) => this.audioAt(ctx, source),
+      audio: (source: string, t2?: number) => this.audioAt(ctx, source, t2),
       events: (source: string) => this.eventsAt(ctx, source),
       track: (layer: string, name?: string, at?: number) => {
         this.depend(address, `${layer}.transform.position`);

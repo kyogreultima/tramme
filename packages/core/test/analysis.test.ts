@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyseAudio, audioReader, logBands, Evaluator, type AudioAnalysis, type TrammeDoc } from '../src/index.ts';
+import { analyseAudio, audioReader, logBands, reactSignal, Evaluator, type AudioAnalysis, type TrammeDoc } from '../src/index.ts';
 import { builtinRegistry } from '@tramme/nodes';
 
 const registry = builtinRegistry();
@@ -125,5 +125,43 @@ describe('following the music', () => {
     const ev = new Evaluator(doc(), registry);
     expect(ev.value('dot.size', 3.5)).toEqual([10, 10]);
     expect(ev.value('dot.transform.opacity', 3)).toBe(0);
+  });
+});
+
+describe('the react modifier tuned by ear (plan H14)', () => {
+  // a kick every second in the lowest bands, a hat in the highest, at 12.5 band frames a second
+  const frames = 125, band = (on: (f: number) => number) => Array.from({ length: frames }, (_, f) => on(f));
+  const kick = (f: number) => (f % 12.5 < 1.5 ? 1 : 0.1), hat = (f: number) => ((f + 7.5) % 12.5 < 2.5 ? 0.9 : 0.05);
+  const a: AudioAnalysis = {
+    version: 1, kind: 'audio-analysis', duration: 10, rate: 50,
+    envelope: { rms: Array(500).fill(0.4), low: Array(500).fill(0.4), mid: Array(500).fill(0.4), high: Array(500).fill(0.4) },
+    onsets: [], tempo: 60, beats: [0, 1, 2, 3], downbeats: [0], sections: [], bandsRate: 12.5,
+    bands: Array.from({ length: 32 }, (_, b) => band(b < 5 ? kick : b > 26 ? hat : () => 0.2)),
+  };
+  const at = (t: number) => audioReader(a, t);
+
+  it('reads the loudness of a band of frequencies', () => {
+    expect(at(2.0).bands(40, 100)).toBeGreaterThan(0.9);
+    expect(at(2.5).bands(40, 100)).toBeLessThan(0.2);
+    expect(at(2.5).bands(8000, 16000)).toBeGreaterThan(0.8);
+    expect(at(2.0).bands(8000, 16000)).toBeLessThan(0.1);
+    // with no bands it reads the whole loudness
+    expect(audioReader({ ...a, bands: undefined }, 2).bands(40, 100)).toBeCloseTo(0.4);
+  });
+
+  it('leaves out what is under the threshold and stretches the rest', () => {
+    const p = { signal: 'band', decay: 0.2, low: 40, high: 100, threshold: 0.5 };
+    expect(reactSignal(at, p, 2.5)).toBe(0);
+    expect(reactSignal(at, p, 2.0)).toBeCloseTo(1, 1);
+  });
+
+  it('rises with the attack and falls with the release, the same frame alone or after others', () => {
+    const p = { signal: 'band', decay: 0.2, low: 40, high: 100, attack: 0, release: 0.5 };
+    // just after the kick ends, a slow release still holds most of it; without, it is gone
+    expect(reactSignal(at, p, 2.2)).toBeGreaterThan(0.6);
+    expect(reactSignal(at, { ...p, release: 0 }, 2.2)).toBeLessThan(0.2);
+    const slow = { ...p, attack: 0.3, release: 0 };
+    expect(reactSignal(at, slow, 2.04)).toBeLessThan(0.5);
+    expect(reactSignal(at, p, 2.2)).toBe(reactSignal(at, p, 2.2));
   });
 });

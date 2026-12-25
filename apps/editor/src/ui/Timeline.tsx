@@ -852,7 +852,7 @@ function LoneBand({ compId, id, layer, k, edge }: { compId: string; id: string; 
     ]);
   };
   return (
-    <span class={`tr-band lone ${edge}`} style={{ width: d0 * k }} role="button" tabIndex={-1} title={t(edge === 'in' ? 'timeline.entranceBand' : 'timeline.exitBand', { name, seconds: d0.toFixed(2) })}
+    <span class={`tr-band lone ${edge}`} style={{ width: d0 * k }} role="button" tabIndex={-1} title={edge === 'in' ? t('timeline.entranceBand', { name, seconds: d0.toFixed(2) }) : t('timeline.exitBand', { name, seconds: d0.toFixed(2) })}
       onPointerDown={(e) => { if (e.button === 0) e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); settings(); }} onContextMenu={menu}>
       <span class={`tr-edge${edge === 'out' ? ' left' : ''}`} onPointerDown={drag} />
     </span>

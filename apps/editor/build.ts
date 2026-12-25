@@ -236,11 +236,25 @@ const sandboxSize: esbuild.Plugin = {
     else throw new Error(why);
   }),
 };
+/**
+ * The engine's sources have no effect of their own when imported (nothing registers itself at import): told so,
+ * the sandbox bundle leaves out the modules the worker never uses (the document schema and its validator among
+ * them), which keeps its data: URL far under the limit as the built-in effects grow.
+ */
+const enginePure: esbuild.Plugin = {
+  name: 'engine-pure',
+  setup: (b) => b.onResolve({ filter: /\.ts$/ }, async (a) => {
+    if (a.pluginData === 'engine-pure') return undefined;
+    const r = await b.resolve(a.path, { resolveDir: a.resolveDir, kind: a.kind, importer: a.importer, pluginData: 'engine-pure' });
+    if (r.errors.length || !/[\\/]packages[\\/](core|nodes|render|interop)[\\/]src[\\/]/.test(r.path)) return undefined;
+    return { path: r.path, sideEffects: false };
+  }),
+};
 const sandboxOptions: esbuild.BuildOptions = {
   absWorkingDir: ROOT,
   entryPoints: [path.join(HERE, 'src/plugins/worker.ts')], outfile: path.join(DIST, 'plugin-worker.js'),
   bundle: true, format: 'esm', platform: 'browser', target: 'chrome120',
-  minify: true, sourcemap: 'linked', logLevel: 'warning', legalComments: 'none', plugins: [sandboxSize],
+  minify: true, sourcemap: 'linked', logLevel: 'warning', legalComments: 'none', plugins: [enginePure, sandboxSize],
 };
 
 /** the GIF encoder's own thread (gif/worker.ts, plan D5) */

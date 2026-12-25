@@ -255,6 +255,8 @@ export interface AudioReader {
   barPulse(decay?: number): number;
   /** the same on each hit */
   hit(decay?: number): number;
+  /** loudness 0..1 at t of the frequencies between `low` and `high` (Hz), from the 32 bands (the whole loudness when the analysis has none) */
+  bands(low: number, high: number): number;
   /** rank of the current beat (0 for the first, -1 before it) */
   beat: number;
   /** rank of the current bar */
@@ -265,7 +267,7 @@ export interface AudioReader {
   section: number;
 }
 
-const silent: AudioReader = { energy: () => 0, pulse: () => 0, barPulse: () => 0, hit: () => 0, beat: -1, bar: -1, phase: 0, section: 0 };
+const silent: AudioReader = { energy: () => 0, pulse: () => 0, barPulse: () => 0, hit: () => 0, bands: () => 0, beat: -1, bar: -1, phase: 0, section: 0 };
 
 /** what an analysis says at time t (time of the sound); neutral values when there is none */
 export function audioReader(a: unknown, t: number): AudioReader {
@@ -283,6 +285,18 @@ export function audioReader(a: unknown, t: number): AudioReader {
     pulse: (decay = 0.2) => fade(a.beats, decay),
     barPulse: (decay = 0.4) => fade(a.downbeats, decay),
     hit: (decay = 0.15) => fade(a.onsets, decay),
+    bands(low: number, high: number) {
+      const list = a.bands;
+      if (!list?.length) return this.energy('rms');
+      // the bands are log-spaced from 40 Hz to 16 kHz: the ones whose middle falls between the two
+      const at = (hz: number) => (Math.log(Math.max(40, Math.min(16000, hz)) / 40) / Math.log(16000 / 40)) * list.length - 0.5;
+      const b0 = Math.max(0, Math.min(list.length - 1, Math.round(at(Math.min(low, high))))), b1 = Math.max(b0, Math.min(list.length - 1, Math.round(at(Math.max(low, high)))));
+      const f = t * (a.bandsRate ?? a.rate / 4), i = Math.floor(f), u = f - i;
+      if (i < 0) return 0;
+      let sum = 0;
+      for (let b = b0; b <= b1; b++) { const band = list[b], j = Math.min(band.length - 1, i), k = Math.min(band.length - 1, i + 1); sum += (band[j] ?? 0) + ((band[k] ?? 0) - (band[j] ?? 0)) * u; }
+      return sum / (b1 - b0 + 1);
+    },
     beat: b,
     bar: lastIndex(a.downbeats, t),
     phase: b < 0 || !period ? 0 : Math.min(1, (t - a.beats[b]) / ((a.beats[b + 1] ?? a.beats[b] + period) - a.beats[b])),

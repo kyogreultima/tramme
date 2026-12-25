@@ -6,7 +6,7 @@
 
 import { hash, noise3 } from './math.ts';
 import type { PropSchema } from './registry.ts';
-import type { AudioReader } from './analysis.ts';
+import type { AudioReader, Band } from './analysis.ts';
 import type { AiNotes } from './tools.ts';
 import type { Keyframe, Vec2 } from './types.ts';
 import type { PathValue } from './registry.ts';
@@ -29,7 +29,7 @@ export interface ModifierContext {
   /** a stable number for this property (distinct noise per property) */
   seed: number;
   /** the music or sound at this instant (see the expressions' audio()) */
-  audio?(source: string): AudioReader;
+  audio?(source: string, t?: number): AudioReader;
   /**
    * The position (transform.position) of a layer at another time: the layer
    * owning this property when the id is empty — its rest position, without its
@@ -308,18 +308,51 @@ export const smooth: ModifierType = {
 
 
 /** follows the music: the value moves with the beats, the bars, the hits or the loudness of a band */
+/** the react modifier's settings that shape the signal (plan H14) */
+export interface ReactShape { signal: string; decay: number; low?: number; high?: number; threshold?: number; attack?: number; release?: number }
+
+/**
+ * What the react modifier follows at t, 0 to 1, before its amount: the signal read from the sound (a beat, a bar, a
+ * hit fading by its decay; the loudness of a band), what is under the threshold taken off and the rest stretched back
+ * to 0..1, then eased by an attack and a release as a compressor's meter would be. The ease is worked out from a few
+ * seconds before t each time, so the value stays a pure function of t. `at(t)` reads the sound at another moment.
+ */
+export function reactSignal(at: (t: number) => AudioReader, p: ReactShape, t: number): number {
+  const raw = (x: number) => {
+    const a = at(x);
+    const s = p.signal === 'beat' ? a.pulse(p.decay) : p.signal === 'bar' ? a.barPulse(p.decay) : p.signal === 'hit' ? a.hit(p.decay)
+      : p.signal === 'band' ? a.bands(p.low ?? 40, p.high ?? 16000) : a.energy(p.signal as Band);
+    const th = Math.min(0.99, Math.max(0, p.threshold ?? 0));
+    return th > 0 ? Math.max(0, s - th) / (1 - th) : s;
+  };
+  const attack = Math.max(0, p.attack ?? 0), release = Math.max(0, p.release ?? 0);
+  if (attack <= 0 && release <= 0) return raw(t);
+  const dt = 1 / 120, span = Math.min(4, 5 * Math.max(attack, release)), steps = Math.ceil(span / dt);
+  let y = raw(t - steps * dt);
+  for (let i = steps - 1; i >= 0; i--) {
+    const x = raw(t - i * dt), k = x > y ? attack : release;
+    y += k > 0 ? (x - y) * (1 - Math.exp(-dt / k)) : x - y;
+  }
+  return y;
+}
+
 export const react: ModifierType = {
   type: 'react', title: 'React to sound', description: 'moves with the beats or the loudness of an analysed sound',
   params: {
     source: { type: 'string', default: '', label: 'Sound', description: 'a sound or video layer id, or the asset of its analysis' },
-    signal: { type: 'enum', default: 'beat', options: ['beat', 'bar', 'hit', 'rms', 'low', 'mid', 'high'], label: 'Follows' },
+    signal: { type: 'enum', default: 'beat', options: ['beat', 'bar', 'hit', 'rms', 'low', 'mid', 'high', 'band'], label: 'Follows', description: 'band: the loudness between two frequencies' },
     amount: { type: 'number', default: 0.1, step: 0.01, label: 'Amount' },
     decay: { type: 'number', default: 0.2, min: 0.02, step: 0.01, unit: 's', label: 'Decay', description: 'how fast a beat, bar or hit fades' },
+    low: { type: 'number', default: 40, min: 20, max: 20000, step: 10, label: 'From (Hz)', description: 'the band\'s lowest frequency: 40 to 120 for a kick, 2000 and up for cymbals' },
+    high: { type: 'number', default: 16000, min: 20, max: 20000, step: 10, label: 'To (Hz)', description: 'the band\'s highest frequency' },
+    threshold: { type: 'number', default: 0, min: 0, max: 0.99, step: 0.01, label: 'Threshold', description: 'what is quieter than this is left out, so only the peaks move it' },
+    attack: { type: 'number', default: 0, min: 0, max: 2, step: 0.01, unit: 's', label: 'Attack', description: 'how long it takes to rise: 0 at once' },
+    release: { type: 'number', default: 0, min: 0, max: 4, step: 0.01, unit: 's', label: 'Release', description: 'how long it takes to fall back: 0 at once' },
   },
   apply(v, p, c) {
-    const a = c.audio?.(String(p.source ?? ''));
-    if (!a) return v;
-    const s = p.signal === 'beat' ? a.pulse(p.decay) : p.signal === 'bar' ? a.barPulse(p.decay) : p.signal === 'hit' ? a.hit(p.decay) : a.energy(p.signal);
+    if (!c.audio) return v;
+    const source = String(p.source ?? '');
+    const s = reactSignal((t) => c.audio!(source, t), p as unknown as ReactShape, c.t);
     return each(v, (x) => x + p.amount * s);
   },
 };

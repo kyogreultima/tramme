@@ -1346,6 +1346,14 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "signalBeat": "Beat",
+    "signalBar": "Bar",
+    "signalHit": "Hit",
+    "signalRms": "Loudness",
+    "signalLow": "Lows",
+    "signalMid": "Mids",
+    "signalHigh": "Highs",
+    "signalBand": "Band",
     "keepBright": "The bright",
     "keepDark": "The dark",
     "chanRgb": "All",

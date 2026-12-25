@@ -1346,6 +1346,14 @@
     "noProjectNamed": "Rien qui s'appelle « {query} »."
   },
   "inspector": {
+    "signalBeat": "Temps",
+    "signalBar": "Mesure",
+    "signalHit": "Impact",
+    "signalRms": "Volume",
+    "signalLow": "Graves",
+    "signalMid": "Médiums",
+    "signalHigh": "Aigus",
+    "signalBand": "Bande",
     "keepBright": "Le clair",
     "keepDark": "Le sombre",
     "chanRgb": "Toutes",
@@ -2763,6 +2771,16 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Attack": "Attaque",
+    "From (Hz)": "De (Hz)",
+    "Release": "Relâchement",
+    "To (Hz)": "À (Hz)",
+    "band: the loudness between two frequencies": "bande : le volume entre deux fréquences",
+    "how long it takes to fall back: 0 at once": "le temps qu'il met à retomber : 0 aussitôt",
+    "how long it takes to rise: 0 at once": "le temps qu'il met à monter : 0 aussitôt",
+    "the band's highest frequency": "la fréquence la plus haute de la bande",
+    "the band's lowest frequency: 40 to 120 for a kick, 2000 and up for cymbals": "la fréquence la plus basse de la bande : 40 à 120 pour une grosse caisse, 2000 et plus pour les cymbales",
+    "what is quieter than this is left out, so only the peaks move it": "ce qui est plus faible est laissé de côté, pour que seuls les pics le fassent bouger",
     "Clean plate": "Plaque vide",
     "Colour key": "Incrustation par couleur",
     "Depth mask": "Masque de profondeur",
