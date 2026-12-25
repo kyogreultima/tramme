@@ -85,6 +85,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Plugins can declare an effect as a transition: Tramme crosses the sounds over it, allows its overlap and removes it with its shot, as for the built-in transitions.
 - Transitions from plugins appear in the cut's menu and the Library, and are put on a cut, changed and stretched like the built-in ones; changing a transition keeps its length and sound.
 - The Premiere Pro export carries transitions: each one becomes a transition of the sequence, the two clips meeting at its middle.
+- 144 new transitions in ten families (wipes, 3D, matter, light, glitch…) and the rest of the gl-transitions collection, each with its author and licence.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

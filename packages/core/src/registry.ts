@@ -347,6 +347,8 @@ export interface EffectType<P = any> {
    * sounds cross over it, the timeline shows its band. A type that says so without both settings is refused.
    */
   transition?: boolean;
+  /** who made it and under which licence, when it comes from elsewhere (a collection a pack converts): the credits name it */
+  credit?: { author: string; licence: string; source?: string };
   /** true when, at this instant (seconds since the layer's in point, of its span), the effect leaves the picture as it is: it is not drawn at all, so the frame is exactly the layer's own */
   idle?(props: P, layerTime: number, layerSpan: number): boolean;
   /**

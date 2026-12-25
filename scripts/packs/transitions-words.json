@@ -1,0 +1,3290 @@
+{
+ "families": [
+  {
+   "id": "fades",
+   "en": "Fades and colour",
+   "fr": "Fondus et couleur",
+   "names": [
+    "Fade",
+    "FadeColor",
+    "FadeGrayscale",
+    "HsvFade",
+    "ColorPhase",
+    "DuotoneFade",
+    "CrossProcess",
+    "PhotoDevelop",
+    "Overexposure",
+    "Dreamy",
+    "DreamyZoom"
+   ]
+  },
+  {
+   "id": "wipes",
+   "en": "Wipes",
+   "fr": "Volets",
+   "names": [
+    "DirectionalWipe",
+    "ClockWipe",
+    "RadialWipe",
+    "CurvedWipe",
+    "WedgeWipe",
+    "BandWipe",
+    "BrushWipe",
+    "InsetWipe",
+    "StarWipe",
+    "HeartWipe",
+    "ApertureWipe",
+    "ArrowWipe",
+    "DiamondWipe",
+    "WindowBlinds",
+    "VerticalOpen",
+    "VerticalClose",
+    "HorizontalOpen",
+    "HorizontalClose",
+    "SpiralWipe"
+   ]
+  },
+  {
+   "id": "slides",
+   "en": "Slides",
+   "fr": "Glissements",
+   "names": [
+    "Directional",
+    "DirectionalEased",
+    "SplitSlideInHorizontal",
+    "SplitSlideInVertical",
+    "SplitSlideInOutHorizontal",
+    "SplitSlideInOutVertical",
+    "StretchSlide",
+    "EchoSlide",
+    "LensPush",
+    "ParallaxPush",
+    "WhipPan",
+    "BlockSlide",
+    "Comb",
+    "Slides"
+   ]
+  },
+  {
+   "id": "zooms",
+   "en": "Zoom and spin",
+   "fr": "Zoom et rotation",
+   "names": [
+    "CrossZoom",
+    "SimpleZoom",
+    "SimpleZoomOut",
+    "ZoomInOut",
+    "ZoomInCircles",
+    "WhipSpin",
+    "RotateScaleFade",
+    "RotateScaleVanish",
+    "FallOver",
+    "Swirl",
+    "Tunnel",
+    "WarpSpeed"
+   ]
+  },
+  {
+   "id": "3d",
+   "en": "3D",
+   "fr": "3D",
+   "names": [
+    "Cube",
+    "InsideCube",
+    "Swap",
+    "Doorway",
+    "BookFlip",
+    "InvertedPageCurl",
+    "Fold",
+    "Accordion",
+    "GridFlip",
+    "Gallery",
+    "CylinderRoll",
+    "Sphere",
+    "Globe",
+    "PaperPlane",
+    "SimpleFlip"
+   ]
+  },
+  {
+   "id": "shapes",
+   "en": "Shapes and mosaics",
+   "fr": "Formes et mosaïques",
+   "names": [
+    "CircleOpen",
+    "CircleIris",
+    "CropCircles",
+    "Mosaic",
+    "Hexagonalize",
+    "Honeycomb",
+    "RandomSquares",
+    "SquaresWipe",
+    "Pixelize",
+    "PolkaDotsCurtain",
+    "Halftone",
+    "TriangleFlip",
+    "Treemap",
+    "LayoutGrid",
+    "SlidingGrid",
+    "TileShuffle"
+   ]
+  },
+  {
+   "id": "matter",
+   "en": "Matter",
+   "fr": "Matières",
+   "names": [
+    "InkBleed",
+    "WatercolorDissolve",
+    "PaintDissolve",
+    "SplatterWipe",
+    "BurnThrough",
+    "FilmBurn",
+    "SmokeDissolve",
+    "PaperTear",
+    "Crumple",
+    "Shatter",
+    "GlassRelief",
+    "ReededGlass",
+    "FrostWipe",
+    "HoneyDrip",
+    "LiquidFill",
+    "GooeyWipe",
+    "Ripple",
+    "WaterDrop",
+    "SandDrift"
+   ]
+  },
+  {
+   "id": "light",
+   "en": "Light and camera",
+   "fr": "Lumière et caméra",
+   "names": [
+    "LightStreaks",
+    "LensFlare",
+    "LightRays",
+    "BloomDissolve",
+    "BokehDissolve",
+    "DefocusBlur",
+    "CameraShake",
+    "Viewfinder",
+    "ShutterWipe",
+    "GoldenHour",
+    "LightWipe"
+   ]
+  },
+  {
+   "id": "retro",
+   "en": "Glitch and retro",
+   "fr": "Glitch et rétro",
+   "names": [
+    "GlitchBands",
+    "GlitchDisplace",
+    "GlitchMemories",
+    "VhsTracking",
+    "TvStatic",
+    "TvTurnOff",
+    "TvLostSignal",
+    "StaticFade",
+    "FilmStrip",
+    "FilmLeader",
+    "SlideProjector",
+    "DotMatrix",
+    "MotionDrift",
+    "StripDatamoshGlitch",
+    "PixelStretch"
+   ]
+  },
+  {
+   "id": "warps",
+   "en": "Distortions",
+   "fr": "Distorsions",
+   "names": [
+    "Morph",
+    "Undulate",
+    "CrossWarp",
+    "DirectionalWarp",
+    "GravityLens",
+    "HeatHaze",
+    "PerlinDissolve",
+    "NoiseDissolve",
+    "DitherDissolve",
+    "LuminanceMelt",
+    "DoomMelt",
+    "Kaleidoscope"
+   ]
+  }
+ ],
+ "titles": {
+  "Fade": [
+   "Fade",
+   "Fondu"
+  ],
+  "FadeColor": [
+   "Fade through colour",
+   "Fondu par une couleur"
+  ],
+  "FadeGrayscale": [
+   "Fade through grey",
+   "Fondu par le gris"
+  ],
+  "HsvFade": [
+   "HSV fade",
+   "Fondu TSV"
+  ],
+  "ColorPhase": [
+   "Colour phase",
+   "Phase de couleur"
+  ],
+  "DuotoneFade": [
+   "Duotone fade",
+   "Fondu bichromie"
+  ],
+  "CrossProcess": [
+   "Cross process",
+   "Traitement croisé"
+  ],
+  "PhotoDevelop": [
+   "Photo develop",
+   "Révélation photo"
+  ],
+  "Overexposure": [
+   "Overexposure",
+   "Surexposition"
+  ],
+  "Dreamy": [
+   "Dreamy",
+   "Rêveur"
+  ],
+  "DreamyZoom": [
+   "Dreamy zoom",
+   "Zoom rêveur"
+  ],
+  "DirectionalWipe": [
+   "Directional wipe",
+   "Volet orienté"
+  ],
+  "ClockWipe": [
+   "Clock wipe",
+   "Volet horloge"
+  ],
+  "RadialWipe": [
+   "Radial wipe",
+   "Volet radial"
+  ],
+  "CurvedWipe": [
+   "Curved wipe",
+   "Volet courbe"
+  ],
+  "WedgeWipe": [
+   "Wedge wipe",
+   "Volet en coin"
+  ],
+  "BandWipe": [
+   "Band wipe",
+   "Volet en bandes"
+  ],
+  "BrushWipe": [
+   "Brush wipe",
+   "Volet au pinceau"
+  ],
+  "InsetWipe": [
+   "Inset wipe",
+   "Volet incrusté"
+  ],
+  "StarWipe": [
+   "Star wipe",
+   "Volet étoile"
+  ],
+  "HeartWipe": [
+   "Heart wipe",
+   "Volet cœur"
+  ],
+  "ApertureWipe": [
+   "Aperture wipe",
+   "Volet diaphragme"
+  ],
+  "ArrowWipe": [
+   "Arrow wipe",
+   "Volet flèche"
+  ],
+  "DiamondWipe": [
+   "Diamond wipe",
+   "Volet losange"
+  ],
+  "WindowBlinds": [
+   "Window blinds",
+   "Stores"
+  ],
+  "VerticalOpen": [
+   "Vertical open",
+   "Ouverture verticale"
+  ],
+  "VerticalClose": [
+   "Vertical close",
+   "Fermeture verticale"
+  ],
+  "HorizontalOpen": [
+   "Horizontal open",
+   "Ouverture horizontale"
+  ],
+  "HorizontalClose": [
+   "Horizontal close",
+   "Fermeture horizontale"
+  ],
+  "SpiralWipe": [
+   "Spiral wipe",
+   "Volet spirale"
+  ],
+  "Directional": [
+   "Directional slide",
+   "Glissé orienté"
+  ],
+  "DirectionalEased": [
+   "Eased slide",
+   "Glissé adouci"
+  ],
+  "SplitSlideInHorizontal": [
+   "Split slide in, horizontal",
+   "Glissé partagé entrant, horizontal"
+  ],
+  "SplitSlideInVertical": [
+   "Split slide in, vertical",
+   "Glissé partagé entrant, vertical"
+  ],
+  "SplitSlideInOutHorizontal": [
+   "Split slide in and out, horizontal",
+   "Glissé partagé croisé, horizontal"
+  ],
+  "SplitSlideInOutVertical": [
+   "Split slide in and out, vertical",
+   "Glissé partagé croisé, vertical"
+  ],
+  "StretchSlide": [
+   "Stretch slide",
+   "Glissé étiré"
+  ],
+  "EchoSlide": [
+   "Echo slide",
+   "Glissé en écho"
+  ],
+  "LensPush": [
+   "Lens push",
+   "Poussée optique"
+  ],
+  "ParallaxPush": [
+   "Parallax push",
+   "Poussée en parallaxe"
+  ],
+  "WhipPan": [
+   "Whip pan",
+   "Filé"
+  ],
+  "BlockSlide": [
+   "Block slide",
+   "Glissé en blocs"
+  ],
+  "Comb": [
+   "Comb",
+   "Peigne"
+  ],
+  "Slides": [
+   "Slides",
+   "Glissés"
+  ],
+  "CrossZoom": [
+   "Cross zoom",
+   "Zoom croisé"
+  ],
+  "SimpleZoom": [
+   "Zoom in",
+   "Zoom avant"
+  ],
+  "SimpleZoomOut": [
+   "Zoom out",
+   "Zoom arrière"
+  ],
+  "ZoomInOut": [
+   "Zoom in and out",
+   "Zoom aller-retour"
+  ],
+  "ZoomInCircles": [
+   "Zoom in circles",
+   "Zoom en cercles"
+  ],
+  "WhipSpin": [
+   "Whip spin",
+   "Rotation filée"
+  ],
+  "RotateScaleFade": [
+   "Spin and fade",
+   "Rotation et fondu"
+  ],
+  "RotateScaleVanish": [
+   "Spin and vanish",
+   "Rotation et disparition"
+  ],
+  "FallOver": [
+   "Fall over",
+   "Chute"
+  ],
+  "Swirl": [
+   "Swirl",
+   "Tourbillon"
+  ],
+  "Tunnel": [
+   "Tunnel",
+   "Tunnel"
+  ],
+  "WarpSpeed": [
+   "Warp speed",
+   "Vitesse lumière"
+  ],
+  "Cube": [
+   "Cube",
+   "Cube"
+  ],
+  "InsideCube": [
+   "Inside cube",
+   "Intérieur du cube"
+  ],
+  "Swap": [
+   "Swap",
+   "Échange"
+  ],
+  "Doorway": [
+   "Doorway",
+   "Portes"
+  ],
+  "BookFlip": [
+   "Book flip",
+   "Page de livre"
+  ],
+  "InvertedPageCurl": [
+   "Page curl",
+   "Page tournée"
+  ],
+  "Fold": [
+   "Fold",
+   "Pliage"
+  ],
+  "Accordion": [
+   "Accordion",
+   "Accordéon"
+  ],
+  "GridFlip": [
+   "Grid flip",
+   "Grille retournée"
+  ],
+  "Gallery": [
+   "Gallery",
+   "Galerie"
+  ],
+  "CylinderRoll": [
+   "Cylinder roll",
+   "Rouleau"
+  ],
+  "Sphere": [
+   "Sphere",
+   "Sphère"
+  ],
+  "Globe": [
+   "Globe",
+   "Globe"
+  ],
+  "PaperPlane": [
+   "Paper plane",
+   "Avion en papier"
+  ],
+  "SimpleFlip": [
+   "Flip",
+   "Retournement"
+  ],
+  "CircleOpen": [
+   "Circle open",
+   "Ouverture en cercle"
+  ],
+  "CircleIris": [
+   "Iris",
+   "Iris"
+  ],
+  "CropCircles": [
+   "Crop circles",
+   "Cercles"
+  ],
+  "Mosaic": [
+   "Mosaic",
+   "Mosaïque"
+  ],
+  "Hexagonalize": [
+   "Hexagons",
+   "Hexagones"
+  ],
+  "Honeycomb": [
+   "Honeycomb",
+   "Nid d'abeille"
+  ],
+  "RandomSquares": [
+   "Random squares",
+   "Carrés au hasard"
+  ],
+  "SquaresWipe": [
+   "Squares wipe",
+   "Volet en carrés"
+  ],
+  "Pixelize": [
+   "Pixelate",
+   "Pixellisation"
+  ],
+  "PolkaDotsCurtain": [
+   "Polka dots",
+   "Pois"
+  ],
+  "Halftone": [
+   "Halftone",
+   "Trame"
+  ],
+  "TriangleFlip": [
+   "Triangle flip",
+   "Triangles retournés"
+  ],
+  "Treemap": [
+   "Treemap",
+   "Carte en blocs"
+  ],
+  "LayoutGrid": [
+   "Layout grid",
+   "Grille de mise en page"
+  ],
+  "SlidingGrid": [
+   "Sliding grid",
+   "Grille glissante"
+  ],
+  "TileShuffle": [
+   "Tile shuffle",
+   "Tuiles mélangées"
+  ],
+  "InkBleed": [
+   "Ink bleed",
+   "Encre qui bave"
+  ],
+  "WatercolorDissolve": [
+   "Watercolour",
+   "Aquarelle"
+  ],
+  "PaintDissolve": [
+   "Paint",
+   "Peinture"
+  ],
+  "SplatterWipe": [
+   "Splatter",
+   "Éclaboussures"
+  ],
+  "BurnThrough": [
+   "Burn through",
+   "Brûlure"
+  ],
+  "FilmBurn": [
+   "Film burn",
+   "Pellicule brûlée"
+  ],
+  "SmokeDissolve": [
+   "Smoke",
+   "Fumée"
+  ],
+  "PaperTear": [
+   "Paper tear",
+   "Papier déchiré"
+  ],
+  "Crumple": [
+   "Crumple",
+   "Froissé"
+  ],
+  "Shatter": [
+   "Shatter",
+   "Éclats"
+  ],
+  "GlassRelief": [
+   "Glass relief",
+   "Verre en relief"
+  ],
+  "ReededGlass": [
+   "Reeded glass",
+   "Verre cannelé"
+  ],
+  "FrostWipe": [
+   "Frost",
+   "Givre"
+  ],
+  "HoneyDrip": [
+   "Honey drip",
+   "Miel qui coule"
+  ],
+  "LiquidFill": [
+   "Liquid fill",
+   "Remplissage liquide"
+  ],
+  "GooeyWipe": [
+   "Gooey wipe",
+   "Volet visqueux"
+  ],
+  "Ripple": [
+   "Ripple",
+   "Ondulation"
+  ],
+  "WaterDrop": [
+   "Water drop",
+   "Goutte d'eau"
+  ],
+  "SandDrift": [
+   "Sand drift",
+   "Sable emporté"
+  ],
+  "LightStreaks": [
+   "Light streaks",
+   "Traînées de lumière"
+  ],
+  "LensFlare": [
+   "Lens flare",
+   "Reflet d'objectif"
+  ],
+  "LightRays": [
+   "Light rays",
+   "Rayons de lumière"
+  ],
+  "BloomDissolve": [
+   "Bloom",
+   "Halo"
+  ],
+  "BokehDissolve": [
+   "Bokeh",
+   "Bokeh"
+  ],
+  "DefocusBlur": [
+   "Defocus",
+   "Mise au point"
+  ],
+  "CameraShake": [
+   "Camera shake",
+   "Caméra qui tremble"
+  ],
+  "Viewfinder": [
+   "Viewfinder",
+   "Viseur"
+  ],
+  "ShutterWipe": [
+   "Shutter",
+   "Obturateur"
+  ],
+  "GoldenHour": [
+   "Golden hour",
+   "Heure dorée"
+  ],
+  "LightWipe": [
+   "Light wipe",
+   "Volet de lumière"
+  ],
+  "GlitchBands": [
+   "Glitch bands",
+   "Bandes glitch"
+  ],
+  "GlitchDisplace": [
+   "Glitch displace",
+   "Glitch décalé"
+  ],
+  "GlitchMemories": [
+   "Glitch memories",
+   "Souvenirs glitch"
+  ],
+  "VhsTracking": [
+   "VHS tracking",
+   "Défilement VHS"
+  ],
+  "TvStatic": [
+   "TV static",
+   "Neige télé"
+  ],
+  "TvTurnOff": [
+   "TV turn off",
+   "Télé qui s'éteint"
+  ],
+  "TvLostSignal": [
+   "TV lost signal",
+   "Signal perdu"
+  ],
+  "StaticFade": [
+   "Static fade",
+   "Fondu parasité"
+  ],
+  "FilmStrip": [
+   "Film strip",
+   "Bande de film"
+  ],
+  "FilmLeader": [
+   "Film leader",
+   "Amorce de film"
+  ],
+  "SlideProjector": [
+   "Slide projector",
+   "Projecteur de diapositives"
+  ],
+  "DotMatrix": [
+   "Dot matrix",
+   "Matrice de points"
+  ],
+  "MotionDrift": [
+   "Motion drift",
+   "Dérive"
+  ],
+  "StripDatamoshGlitch": [
+   "Datamosh",
+   "Datamosh"
+  ],
+  "PixelStretch": [
+   "Pixel stretch",
+   "Pixels étirés"
+  ],
+  "Morph": [
+   "Morph",
+   "Morphose"
+  ],
+  "Undulate": [
+   "Undulate",
+   "Ondoiement"
+  ],
+  "CrossWarp": [
+   "Cross warp",
+   "Déformation croisée"
+  ],
+  "DirectionalWarp": [
+   "Directional warp",
+   "Déformation orientée"
+  ],
+  "GravityLens": [
+   "Gravity lens",
+   "Lentille gravitationnelle"
+  ],
+  "HeatHaze": [
+   "Heat haze",
+   "Brume de chaleur"
+  ],
+  "PerlinDissolve": [
+   "Noise dissolve, soft",
+   "Dissolution bruitée douce"
+  ],
+  "NoiseDissolve": [
+   "Noise dissolve",
+   "Dissolution bruitée"
+  ],
+  "DitherDissolve": [
+   "Dither dissolve",
+   "Dissolution tramée"
+  ],
+  "LuminanceMelt": [
+   "Luminance melt",
+   "Fonte de lumière"
+  ],
+  "DoomMelt": [
+   "Melt down",
+   "Fonte vers le bas"
+  ],
+  "Kaleidoscope": [
+   "Kaleidoscope",
+   "Kaléidoscope"
+  ]
+ },
+ "params": {
+  "FadeInSecond": [
+   "Fade in the second picture",
+   "Fondu sur la seconde image"
+  ],
+  "In": [
+   "In",
+   "Entrée"
+  ],
+  "ReverseEffect": [
+   "Reverse effect",
+   "Effet inversé"
+  ],
+  "ReverseRotation": [
+   "Reverse rotation",
+   "Rotation inversée"
+  ],
+  "RotDown": [
+   "Rotate down",
+   "Rotation vers le bas"
+  ],
+  "Seed": [
+   "Seed",
+   "Graine"
+  ],
+  "a": [
+   "A",
+   "A"
+  ],
+  "above": [
+   "Above",
+   "Par-dessus"
+  ],
+  "accent": [
+   "Accent",
+   "Accent"
+  ],
+  "accentColor": [
+   "Accent colour",
+   "Couleur d'accent"
+  ],
+  "adjust": [
+   "Adjust",
+   "Réglage"
+  ],
+  "amplitude": [
+   "Amplitude",
+   "Amplitude"
+  ],
+  "ampx": [
+   "Horizontal amplitude",
+   "Amplitude horizontale"
+  ],
+  "ampy": [
+   "Vertical amplitude",
+   "Amplitude verticale"
+  ],
+  "anchor": [
+   "Anchor",
+   "Point d'ancrage"
+  ],
+  "angle": [
+   "Angle",
+   "Angle"
+  ],
+  "arch": [
+   "Arch",
+   "Arche"
+  ],
+  "b": [
+   "B",
+   "B"
+  ],
+  "b_strength": [
+   "Blue strength",
+   "Force du bleu"
+  ],
+  "backColor": [
+   "Back colour",
+   "Couleur du fond"
+  ],
+  "background": [
+   "Background",
+   "Fond"
+  ],
+  "badge": [
+   "Badge",
+   "Badge"
+  ],
+  "ballColor": [
+   "Ball colour",
+   "Couleur des boules"
+  ],
+  "band": [
+   "Band",
+   "Bande"
+  ],
+  "bands": [
+   "Bands",
+   "Bandes"
+  ],
+  "barColor": [
+   "Bar colour",
+   "Couleur des barres"
+  ],
+  "barHeight": [
+   "Bar height",
+   "Hauteur des barres"
+  ],
+  "barWidth": [
+   "Bar width",
+   "Largeur des barres"
+  ],
+  "barrel": [
+   "Barrel",
+   "Tonneau"
+  ],
+  "bars": [
+   "Bars",
+   "Barres"
+  ],
+  "bead": [
+   "Bead",
+   "Perle"
+  ],
+  "beadSize": [
+   "Bead size",
+   "Taille des perles"
+  ],
+  "beamColor": [
+   "Beam colour",
+   "Couleur du faisceau"
+  ],
+  "beats": [
+   "Beats",
+   "Temps"
+  ],
+  "bend": [
+   "Bend",
+   "Courbure"
+  ],
+  "bevel": [
+   "Bevel",
+   "Biseau"
+  ],
+  "bgcolor": [
+   "Background colour",
+   "Couleur du fond"
+  ],
+  "big": [
+   "Big",
+   "Grand"
+  ],
+  "billow": [
+   "Billow",
+   "Gonflement"
+  ],
+  "bites": [
+   "Bites",
+   "Morsures"
+  ],
+  "blades": [
+   "Blades",
+   "Lames"
+  ],
+  "bleed": [
+   "Bleed",
+   "Bavure"
+  ],
+  "blinks": [
+   "Blinks",
+   "Clignements"
+  ],
+  "blobs": [
+   "Blobs",
+   "Taches"
+  ],
+  "blockAmount": [
+   "Block amount",
+   "Quantité de blocs"
+  ],
+  "blocks": [
+   "Blocks",
+   "Blocs"
+  ],
+  "blooms": [
+   "Blooms",
+   "Halos"
+  ],
+  "blows": [
+   "Blows",
+   "Souffles"
+  ],
+  "blue": [
+   "Blue",
+   "Bleu"
+  ],
+  "blur": [
+   "Blur",
+   "Flou"
+  ],
+  "blurSize": [
+   "Blur size",
+   "Taille du flou"
+  ],
+  "blurStrength": [
+   "Blur strength",
+   "Force du flou"
+  ],
+  "boardColor": [
+   "Board colour",
+   "Couleur du plateau"
+  ],
+  "body": [
+   "Body",
+   "Corps"
+  ],
+  "bolts": [
+   "Bolts",
+   "Éclairs"
+  ],
+  "border": [
+   "Border",
+   "Bordure"
+  ],
+  "borderColor": [
+   "Border colour",
+   "Couleur de la bordure"
+  ],
+  "borderWidth": [
+   "Border width",
+   "Largeur de la bordure"
+  ],
+  "border_color": [
+   "Border colour",
+   "Couleur de la bordure"
+  ],
+  "border_thickness": [
+   "Border thickness",
+   "Épaisseur de la bordure"
+  ],
+  "bounce": [
+   "Bounce",
+   "Rebond"
+  ],
+  "bounces": [
+   "Bounces",
+   "Rebonds"
+  ],
+  "bow": [
+   "Bow",
+   "Arc"
+  ],
+  "boxes": [
+   "Boxes",
+   "Boîtes"
+  ],
+  "branches": [
+   "Branches",
+   "Branches"
+  ],
+  "brightness": [
+   "Brightness",
+   "Luminosité"
+  ],
+  "brushSize": [
+   "Brush size",
+   "Taille du pinceau"
+  ],
+  "brushiness": [
+   "Brushiness",
+   "Touche de pinceau"
+  ],
+  "bubbles": [
+   "Bubbles",
+   "Bulles"
+  ],
+  "bunch": [
+   "Bunch",
+   "Grappe"
+  ],
+  "burnColor": [
+   "Burn colour",
+   "Couleur de la brûlure"
+  ],
+  "burst": [
+   "Burst",
+   "Éclatement"
+  ],
+  "burstSize": [
+   "Burst size",
+   "Taille de l'éclatement"
+  ],
+  "canvasColor": [
+   "Canvas colour",
+   "Couleur de la toile"
+  ],
+  "capColor": [
+   "Cap colour",
+   "Couleur du bouchon"
+  ],
+  "card": [
+   "Card",
+   "Carte"
+  ],
+  "carveDensity": [
+   "Carve density",
+   "Densité de la gravure"
+  ],
+  "cellColor": [
+   "Cell colour",
+   "Couleur des cellules"
+  ],
+  "cellSize": [
+   "Cell size",
+   "Taille des cellules"
+  ],
+  "cells": [
+   "Cells",
+   "Cellules"
+  ],
+  "center": [
+   "Centre",
+   "Centre"
+  ],
+  "charges": [
+   "Charges",
+   "Charges"
+  ],
+  "chase": [
+   "Chase",
+   "Poursuite"
+  ],
+  "chroma": [
+   "Chroma",
+   "Chroma"
+  ],
+  "chrome": [
+   "Chrome",
+   "Chrome"
+  ],
+  "cling": [
+   "Cling",
+   "Adhérence"
+  ],
+  "clockwise": [
+   "Clockwise",
+   "Sens horaire"
+  ],
+  "cloudSize": [
+   "Cloud size",
+   "Taille des nuages"
+  ],
+  "coffee": [
+   "Coffee",
+   "Café"
+  ],
+  "colonies": [
+   "Colonies",
+   "Colonies"
+  ],
+  "color": [
+   "Colour",
+   "Couleur"
+  ],
+  "color1": [
+   "Colour 1",
+   "Couleur 1"
+  ],
+  "color2": [
+   "Colour 2",
+   "Couleur 2"
+  ],
+  "color3": [
+   "Colour 3",
+   "Couleur 3"
+  ],
+  "color4": [
+   "Colour 4",
+   "Couleur 4"
+  ],
+  "color5": [
+   "Colour 5",
+   "Couleur 5"
+  ],
+  "colorA": [
+   "Colour a",
+   "Couleur A"
+  ],
+  "colorB": [
+   "Colour b",
+   "Couleur B"
+  ],
+  "colorC": [
+   "Colour c",
+   "Couleur C"
+  ],
+  "colorPhase": [
+   "Colour phase",
+   "Phase de couleur"
+  ],
+  "colorSeparation": [
+   "Colour separation",
+   "Séparation des couleurs"
+  ],
+  "colored": [
+   "Coloured",
+   "En couleur"
+  ],
+  "colorful": [
+   "Colourful",
+   "Coloré"
+  ],
+  "columns": [
+   "Columns",
+   "Colonnes"
+  ],
+  "contrast": [
+   "Contrast",
+   "Contraste"
+  ],
+  "coolColor": [
+   "Cool colour",
+   "Couleur froide"
+  ],
+  "copies": [
+   "Copies",
+   "Copies"
+  ],
+  "coreColor": [
+   "Core colour",
+   "Couleur du cœur"
+  ],
+  "corner": [
+   "Corner",
+   "Coin"
+  ],
+  "corner_radius": [
+   "Corner radius",
+   "Rayon des coins"
+  ],
+  "count": [
+   "Count",
+   "Nombre"
+  ],
+  "crackle": [
+   "Crackle",
+   "Craquelures"
+  ],
+  "crayons": [
+   "Crayons",
+   "Crayons"
+  ],
+  "cream": [
+   "Cream",
+   "Crème"
+  ],
+  "creases": [
+   "Creases",
+   "Plis"
+  ],
+  "crispness": [
+   "Crispness",
+   "Netteté"
+  ],
+  "crossing": [
+   "Crossing",
+   "Croisement"
+  ],
+  "crumple": [
+   "Crumple",
+   "Froissement"
+  ],
+  "curl": [
+   "Curl",
+   "Enroulement"
+  ],
+  "cursor": [
+   "Cursor",
+   "Curseur"
+  ],
+  "curvature": [
+   "Curvature",
+   "Courbure"
+  ],
+  "cuts": [
+   "Cuts",
+   "Coupes"
+  ],
+  "darkShade": [
+   "Dark shade",
+   "Teinte sombre"
+  ],
+  "darkness": [
+   "Darkness",
+   "Obscurité"
+  ],
+  "dawn": [
+   "Dawn",
+   "Aube"
+  ],
+  "decay": [
+   "Decay",
+   "Atténuation"
+  ],
+  "deck": [
+   "Deck",
+   "Paquet"
+  ],
+  "deep": [
+   "Deep",
+   "Profond"
+  ],
+  "defocus": [
+   "Defocus",
+   "Flou de mise au point"
+  ],
+  "density": [
+   "Density",
+   "Densité"
+  ],
+  "depth": [
+   "Depth",
+   "Profondeur"
+  ],
+  "depthSpread": [
+   "Depth spread",
+   "Étalement en profondeur"
+  ],
+  "diagonal": [
+   "Diagonal",
+   "Diagonale"
+  ],
+  "diagonals": [
+   "Diagonals",
+   "Diagonales"
+  ],
+  "dim": [
+   "Dim",
+   "Atténuation"
+  ],
+  "direction": [
+   "Direction",
+   "Direction"
+  ],
+  "dispersion": [
+   "Dispersion",
+   "Dispersion"
+  ],
+  "dividerWidth": [
+   "Divider width",
+   "Largeur du séparateur"
+  ],
+  "dotScale": [
+   "Dot scale",
+   "Échelle des points"
+  ],
+  "dotSize": [
+   "Dot size",
+   "Taille des points"
+  ],
+  "dots": [
+   "Dots",
+   "Points"
+  ],
+  "down": [
+   "Down",
+   "Vers le bas"
+  ],
+  "downward": [
+   "Downward",
+   "Vers le bas"
+  ],
+  "drift": [
+   "Drift",
+   "Dérive"
+  ],
+  "dripScale": [
+   "Drip scale",
+   "Taille des coulures"
+  ],
+  "drips": [
+   "Drips",
+   "Coulures"
+  ],
+  "droop": [
+   "Droop",
+   "Affaissement"
+  ],
+  "dropSize": [
+   "Drop size",
+   "Taille des gouttes"
+  ],
+  "droplets": [
+   "Droplets",
+   "Gouttelettes"
+  ],
+  "drops": [
+   "Drops",
+   "Gouttes"
+  ],
+  "dusk": [
+   "Dusk",
+   "Crépuscule"
+  ],
+  "dust": [
+   "Dust",
+   "Poussière"
+  ],
+  "dyeColor": [
+   "Dye colour",
+   "Couleur de la teinture"
+  ],
+  "dyeColor2": [
+   "Dye colour 2",
+   "Deuxième couleur de teinture"
+  ],
+  "echoes": [
+   "Echoes",
+   "Échos"
+  ],
+  "edgeColor": [
+   "Edge colour",
+   "Couleur du bord"
+  ],
+  "edgeStrength": [
+   "Edge strength",
+   "Force du bord"
+  ],
+  "edge_brightness": [
+   "Edge brightness",
+   "Luminosité du bord"
+  ],
+  "edge_thickness": [
+   "Edge thickness",
+   "Épaisseur du bord"
+  ],
+  "edges": [
+   "Edges",
+   "Bords"
+  ],
+  "electron": [
+   "Electron",
+   "Électron"
+  ],
+  "endColor": [
+   "End colour",
+   "Couleur de fin"
+  ],
+  "endx": [
+   "End x",
+   "Fin horizontale"
+  ],
+  "endy": [
+   "End y",
+   "Fin verticale"
+  ],
+  "facets": [
+   "Facets",
+   "Facettes"
+  ],
+  "fade": [
+   "Fade",
+   "Fondu"
+  ],
+  "fadeEdge": [
+   "Fade edge",
+   "Bord en fondu"
+  ],
+  "fall": [
+   "Fall",
+   "Chute"
+  ],
+  "fibers": [
+   "Fibers",
+   "Fibres"
+  ],
+  "filaments": [
+   "Filaments",
+   "Filaments"
+  ],
+  "filmColor": [
+   "Film colour",
+   "Couleur de la pellicule"
+  ],
+  "fingers": [
+   "Fingers",
+   "Doigts"
+  ],
+  "firstColor": [
+   "First colour",
+   "Première couleur"
+  ],
+  "fizz": [
+   "Fizz",
+   "Pétillement"
+  ],
+  "flame": [
+   "Flame",
+   "Flamme"
+  ],
+  "flaps": [
+   "Flaps",
+   "Volets"
+  ],
+  "flash": [
+   "Flash",
+   "Éclair"
+  ],
+  "flashAmount": [
+   "Flash amount",
+   "Force de l'éclair"
+  ],
+  "flashIntensity": [
+   "Flash intensity",
+   "Intensité de l'éclair"
+  ],
+  "flashes": [
+   "Flashes",
+   "Éclairs"
+  ],
+  "flatness": [
+   "Flatness",
+   "Planéité"
+  ],
+  "flicker": [
+   "Flicker",
+   "Scintillement"
+  ],
+  "flip": [
+   "Flip",
+   "Retournement"
+  ],
+  "flipX": [
+   "Flip x",
+   "Retourner horizontalement"
+  ],
+  "flipY": [
+   "Flip y",
+   "Retourner verticalement"
+  ],
+  "flips": [
+   "Flips",
+   "Retournements"
+  ],
+  "floating": [
+   "Floating",
+   "Flottement"
+  ],
+  "flour": [
+   "Flour",
+   "Farine"
+  ],
+  "flow": [
+   "Flow",
+   "Écoulement"
+  ],
+  "flutter": [
+   "Flutter",
+   "Battement"
+  ],
+  "foam": [
+   "Foam",
+   "Mousse"
+  ],
+  "foamColor": [
+   "Foam colour",
+   "Couleur de la mousse"
+  ],
+  "focus": [
+   "Focus",
+   "Mise au point"
+  ],
+  "fogColor": [
+   "Fog colour",
+   "Couleur du brouillard"
+  ],
+  "foilColor": [
+   "Foil colour",
+   "Couleur de la feuille"
+  ],
+  "folds": [
+   "Folds",
+   "Plis"
+  ],
+  "follow": [
+   "Follow",
+   "Suivi"
+  ],
+  "fov": [
+   "Field of view",
+   "Champ de vision"
+  ],
+  "frameRate": [
+   "Frame rate",
+   "Cadence"
+  ],
+  "frames": [
+   "Frames",
+   "Images"
+  ],
+  "freq": [
+   "Freq",
+   "Fréquence"
+  ],
+  "frequency": [
+   "Frequency",
+   "Fréquence"
+  ],
+  "fringe": [
+   "Fringe",
+   "Frange"
+  ],
+  "fromStep": [
+   "From step",
+   "Pas de départ"
+  ],
+  "frost": [
+   "Frost",
+   "Givre"
+  ],
+  "fur": [
+   "Fur",
+   "Fourrure"
+  ],
+  "g_strength": [
+   "Green strength",
+   "Force du vert"
+  ],
+  "gap": [
+   "Gap",
+   "Écart"
+  ],
+  "gate": [
+   "Gate",
+   "Fenêtre"
+  ],
+  "ghostAmount": [
+   "Ghost amount",
+   "Quantité de fantôme"
+  ],
+  "glide": [
+   "Glide",
+   "Glisse"
+  ],
+  "glint": [
+   "Glint",
+   "Scintillement"
+  ],
+  "glintColor": [
+   "Glint colour",
+   "Couleur du scintillement"
+  ],
+  "gloss": [
+   "Gloss",
+   "Brillance"
+  ],
+  "glow": [
+   "Glow",
+   "Lueur"
+  ],
+  "glowColor": [
+   "Glow colour",
+   "Couleur de la lueur"
+  ],
+  "goldColor": [
+   "Gold colour",
+   "Couleur dorée"
+  ],
+  "gooeyness": [
+   "Gooeyness",
+   "Viscosité"
+  ],
+  "grain": [
+   "Grain",
+   "Grain"
+  ],
+  "grainSize": [
+   "Grain size",
+   "Taille du grain"
+  ],
+  "granulation": [
+   "Granulation",
+   "Granulation"
+  ],
+  "gravity": [
+   "Gravity",
+   "Gravité"
+  ],
+  "green": [
+   "Green",
+   "Vert"
+  ],
+  "grid": [
+   "Grid",
+   "Grille"
+  ],
+  "gridColor": [
+   "Grid colour",
+   "Couleur de la grille"
+  ],
+  "grid_num": [
+   "Grid size",
+   "Taille de la grille"
+  ],
+  "grit": [
+   "Grit",
+   "Grain abrasif"
+  ],
+  "groove": [
+   "Groove",
+   "Sillon"
+  ],
+  "gutter": [
+   "Gutter",
+   "Gouttière"
+  ],
+  "gutterColor": [
+   "Gutter colour",
+   "Couleur de la gouttière"
+  ],
+  "hatching": [
+   "Hatching",
+   "Hachures"
+  ],
+  "hazeColor": [
+   "Haze colour",
+   "Couleur de la brume"
+  ],
+  "heat": [
+   "Heat",
+   "Chaleur"
+  ],
+  "heatColor": [
+   "Heat colour",
+   "Couleur de la chaleur"
+  ],
+  "height": [
+   "Height",
+   "Hauteur"
+  ],
+  "hexagons": [
+   "Hexagons",
+   "Hexagones"
+  ],
+  "highlight": [
+   "Highlight",
+   "Reflet"
+  ],
+  "highlightInk": [
+   "Highlight ink",
+   "Encre des reflets"
+  ],
+  "hitch": [
+   "Hitch",
+   "Accroc"
+  ],
+  "hold": [
+   "Hold",
+   "Maintien"
+  ],
+  "hole": [
+   "Hole",
+   "Trou"
+  ],
+  "holeColor": [
+   "Hole colour",
+   "Couleur du trou"
+  ],
+  "holeSize": [
+   "Hole size",
+   "Taille des trous"
+  ],
+  "holes": [
+   "Holes",
+   "Trous"
+  ],
+  "honeyColor": [
+   "Honey colour",
+   "Couleur du miel"
+  ],
+  "horizontal": [
+   "Horizontal",
+   "Horizontal"
+  ],
+  "horizontalBars": [
+   "Horizontal bars",
+   "Barres horizontales"
+  ],
+  "horizontalHexagons": [
+   "Horizontal hexagons",
+   "Hexagones horizontaux"
+  ],
+  "hotColor": [
+   "Hot colour",
+   "Couleur chaude"
+  ],
+  "hudColor": [
+   "Display colour",
+   "Couleur de l'affichage"
+  ],
+  "impasto": [
+   "Impasto",
+   "Empâtement"
+  ],
+  "ink": [
+   "Ink",
+   "Encre"
+  ],
+  "inkColor": [
+   "Ink colour",
+   "Couleur de l'encre"
+  ],
+  "innerColor": [
+   "Inner colour",
+   "Couleur intérieure"
+  ],
+  "intensity": [
+   "Intensity",
+   "Intensité"
+  ],
+  "interval": [
+   "Interval",
+   "Intervalle"
+  ],
+  "inward": [
+   "Inward",
+   "Vers l'intérieur"
+  ],
+  "iridescence": [
+   "Iridescence",
+   "Irisation"
+  ],
+  "jag": [
+   "Jag",
+   "Dent"
+  ],
+  "jaggedness": [
+   "Jaggedness",
+   "Dentelure"
+  ],
+  "jaws": [
+   "Jaws",
+   "Mâchoires"
+  ],
+  "jetColor": [
+   "Jet colour",
+   "Couleur des jets"
+  ],
+  "jets": [
+   "Jets",
+   "Jets"
+  ],
+  "jitter": [
+   "Jitter",
+   "Tremblement"
+  ],
+  "joints": [
+   "Joints",
+   "Joints"
+  ],
+  "jolt": [
+   "Jolt",
+   "Secousse"
+  ],
+  "jolts": [
+   "Jolts",
+   "Secousses"
+  ],
+  "keystone": [
+   "Keystone",
+   "Trapèze"
+  ],
+  "kick": [
+   "Kick",
+   "Impulsion"
+  ],
+  "kneads": [
+   "Kneads",
+   "Pétrissages"
+  ],
+  "knock": [
+   "Knock",
+   "Coup"
+  ],
+  "l_threshold": [
+   "Luminance threshold",
+   "Seuil de luminance"
+  ],
+  "lag": [
+   "Lag",
+   "Retard"
+  ],
+  "lamp": [
+   "Lamp",
+   "Lampe"
+  ],
+  "lampColor": [
+   "Lamp colour",
+   "Couleur de la lampe"
+  ],
+  "lanes": [
+   "Lanes",
+   "Couloirs"
+  ],
+  "laps": [
+   "Laps",
+   "Tours"
+  ],
+  "layers": [
+   "Layers",
+   "Couches"
+  ],
+  "leaderColor": [
+   "Leader colour",
+   "Couleur de l'amorce"
+  ],
+  "lean": [
+   "Lean",
+   "Penchement"
+  ],
+  "leftward": [
+   "Leftward",
+   "Vers la gauche"
+  ],
+  "levels": [
+   "Levels",
+   "Niveaux"
+  ],
+  "lichenColor": [
+   "Lichen colour",
+   "Couleur du lichen"
+  ],
+  "lift": [
+   "Lift",
+   "Levée"
+  ],
+  "light": [
+   "Light",
+   "Lumière"
+  ],
+  "lightShade": [
+   "Light shade",
+   "Teinte claire"
+  ],
+  "likeness": [
+   "Likeness",
+   "Ressemblance"
+  ],
+  "line": [
+   "Line",
+   "Ligne"
+  ],
+  "lineColor": [
+   "Line colour",
+   "Couleur des lignes"
+  ],
+  "lineWidth": [
+   "Line width",
+   "Épaisseur des lignes"
+  ],
+  "lines": [
+   "Lines",
+   "Lignes"
+  ],
+  "loops": [
+   "Loops",
+   "Boucles"
+  ],
+  "loss": [
+   "Loss",
+   "Perte"
+  ],
+  "marbles": [
+   "Marbles",
+   "Billes"
+  ],
+  "margin": [
+   "Margin",
+   "Marge"
+  ],
+  "maxRotation": [
+   "Max rotation",
+   "Rotation maximale"
+  ],
+  "metal": [
+   "Metal",
+   "Métal"
+  ],
+  "midColor": [
+   "Mid colour",
+   "Couleur du milieu"
+  ],
+  "milk": [
+   "Milk",
+   "Lait"
+  ],
+  "mines": [
+   "Mines",
+   "Mines"
+  ],
+  "misregister": [
+   "Misregister",
+   "Décalage de repérage"
+  ],
+  "misregistration": [
+   "Misregistration",
+   "Décalage de repérage"
+  ],
+  "modeX": [
+   "Mode x",
+   "Mode horizontal"
+  ],
+  "modeY": [
+   "Mode y",
+   "Mode vertical"
+  ],
+  "moldColor": [
+   "Mold colour",
+   "Couleur de la moisissure"
+  ],
+  "moon": [
+   "Moon",
+   "Lune"
+  ],
+  "motionBlur": [
+   "Motion blur",
+   "Flou de mouvement"
+  ],
+  "n_noise_pixels": [
+   "Noise pixels",
+   "Pixels de bruit"
+  ],
+  "neck": [
+   "Neck",
+   "Col"
+  ],
+  "needles": [
+   "Needles",
+   "Aiguilles"
+  ],
+  "night": [
+   "Night",
+   "Nuit"
+  ],
+  "noise": [
+   "Noise",
+   "Bruit"
+  ],
+  "noiseAmount": [
+   "Noise amount",
+   "Quantité de bruit"
+  ],
+  "notch": [
+   "Notch",
+   "Encoche"
+  ],
+  "offset": [
+   "Offset",
+   "Décalage"
+  ],
+  "oil": [
+   "Oil",
+   "Huile"
+  ],
+  "one": [
+   "One",
+   "Un"
+  ],
+  "opening": [
+   "Opening",
+   "Ouverture"
+  ],
+  "order": [
+   "Order",
+   "Ordre"
+  ],
+  "origin": [
+   "Origin",
+   "Origine"
+  ],
+  "originX": [
+   "Origin x",
+   "Origine horizontale"
+  ],
+  "originY": [
+   "Origin y",
+   "Origine verticale"
+  ],
+  "outerColor": [
+   "Outer colour",
+   "Couleur extérieure"
+  ],
+  "outline": [
+   "Outline",
+   "Contour"
+  ],
+  "outlineColor": [
+   "Outline colour",
+   "Couleur du contour"
+  ],
+  "overlap": [
+   "Overlap",
+   "Chevauchement"
+  ],
+  "overshoot": [
+   "Overshoot",
+   "Dépassement"
+  ],
+  "pad": [
+   "Pad",
+   "Coussin"
+  ],
+  "paneWidth": [
+   "Pane width",
+   "Largeur des panneaux"
+  ],
+  "panel": [
+   "Panel",
+   "Panneau"
+  ],
+  "panels": [
+   "Panels",
+   "Panneaux"
+  ],
+  "paper": [
+   "Paper",
+   "Papier"
+  ],
+  "paperColor": [
+   "Paper colour",
+   "Couleur du papier"
+  ],
+  "parallax": [
+   "Parallax",
+   "Parallaxe"
+  ],
+  "particleSize": [
+   "Particle size",
+   "Taille des particules"
+  ],
+  "passes": [
+   "Passes",
+   "Passes"
+  ],
+  "pause": [
+   "Pause",
+   "Pause"
+  ],
+  "peakZoom": [
+   "Peak zoom",
+   "Zoom maximal"
+  ],
+  "pen": [
+   "Pen",
+   "Plume"
+  ],
+  "persp": [
+   "Perspective",
+   "Perspective"
+  ],
+  "perspective": [
+   "Perspective",
+   "Perspective"
+  ],
+  "petalColor": [
+   "Petal colour",
+   "Couleur des pétales"
+  ],
+  "petals": [
+   "Petals",
+   "Pétales"
+  ],
+  "phosphorColor": [
+   "Phosphor colour",
+   "Couleur du phosphore"
+  ],
+  "pieces": [
+   "Pieces",
+   "Morceaux"
+  ],
+  "pillar": [
+   "Pillar",
+   "Colonne"
+  ],
+  "pinColor": [
+   "Pin colour",
+   "Couleur des épingles"
+  ],
+  "pinpoint": [
+   "Pinpoint",
+   "Point précis"
+  ],
+  "pitch": [
+   "Pitch",
+   "Inclinaison"
+  ],
+  "pits": [
+   "Pits",
+   "Creux"
+  ],
+  "pixelCount": [
+   "Pixel count",
+   "Nombre de pixels"
+  ],
+  "plasmaColor": [
+   "Plasma colour",
+   "Couleur du plasma"
+  ],
+  "plaster": [
+   "Plaster",
+   "Plâtre"
+  ],
+  "plate": [
+   "Plate",
+   "Plaque"
+  ],
+  "plates": [
+   "Plates",
+   "Plaques"
+  ],
+  "pleats": [
+   "Pleats",
+   "Plis"
+  ],
+  "pole": [
+   "Pole",
+   "Pôle"
+  ],
+  "pop": [
+   "Pop",
+   "Éclat"
+  ],
+  "pours": [
+   "Pours",
+   "Versements"
+  ],
+  "powder": [
+   "Powder",
+   "Poudre"
+  ],
+  "power": [
+   "Power",
+   "Puissance"
+  ],
+  "press": [
+   "Press",
+   "Pression"
+  ],
+  "primer": [
+   "Primer",
+   "Apprêt"
+  ],
+  "prism": [
+   "Prism",
+   "Prisme"
+  ],
+  "prismRadius": [
+   "Prism radius",
+   "Rayon du prisme"
+  ],
+  "prismShift": [
+   "Prism shift",
+   "Décalage du prisme"
+  ],
+  "puff": [
+   "Puff",
+   "Bouffée"
+  ],
+  "pull": [
+   "Pull",
+   "Traction"
+  ],
+  "pullBack": [
+   "Pull back",
+   "Recul"
+  ],
+  "pulse": [
+   "Pulse",
+   "Pulsation"
+  ],
+  "pulseColor": [
+   "Pulse colour",
+   "Couleur de la pulsation"
+  ],
+  "punch": [
+   "Punch",
+   "Frappe"
+  ],
+  "r_strength": [
+   "Red strength",
+   "Force du rouge"
+  ],
+  "racers": [
+   "Racers",
+   "Coureurs"
+  ],
+  "radial": [
+   "Radial",
+   "Radial"
+  ],
+  "radius": [
+   "Radius",
+   "Rayon"
+  ],
+  "rain": [
+   "Rain",
+   "Pluie"
+  ],
+  "rainColor": [
+   "Rain colour",
+   "Couleur de la pluie"
+  ],
+  "rainbow": [
+   "Rainbow",
+   "Arc-en-ciel"
+  ],
+  "randomness": [
+   "Randomness",
+   "Hasard"
+  ],
+  "rays": [
+   "Rays",
+   "Rayons"
+  ],
+  "reach": [
+   "Reach",
+   "Portée"
+  ],
+  "red": [
+   "Red",
+   "Rouge"
+  ],
+  "redCyan": [
+   "Red and cyan",
+   "Rouge et cyan"
+  ],
+  "reels": [
+   "Reels",
+   "Bobines"
+  ],
+  "reflection": [
+   "Reflection",
+   "Reflet"
+  ],
+  "refraction": [
+   "Refraction",
+   "Réfraction"
+  ],
+  "relief": [
+   "Relief",
+   "Relief"
+  ],
+  "repeats": [
+   "Repeats",
+   "Répétitions"
+  ],
+  "residue": [
+   "Residue",
+   "Résidu"
+  ],
+  "reverse": [
+   "Reverse",
+   "Inverser"
+  ],
+  "reversed": [
+   "Reversed",
+   "Inversé"
+  ],
+  "rgbOffset": [
+   "RGB offset",
+   "Décalage RVB"
+  ],
+  "ribbon": [
+   "Ribbon",
+   "Ruban"
+  ],
+  "ribbonA": [
+   "Ribbon a",
+   "Ruban A"
+  ],
+  "ribbonB": [
+   "Ribbon b",
+   "Ruban B"
+  ],
+  "ribbonC": [
+   "Ribbon c",
+   "Ruban C"
+  ],
+  "ribbonWidth": [
+   "Ribbon width",
+   "Largeur du ruban"
+  ],
+  "ribs": [
+   "Ribs",
+   "Cannelures"
+  ],
+  "rim": [
+   "Rim",
+   "Bord"
+  ],
+  "rimColor": [
+   "Rim colour",
+   "Couleur du bord"
+  ],
+  "ring": [
+   "Ring",
+   "Anneau"
+  ],
+  "rings": [
+   "Rings",
+   "Anneaux"
+  ],
+  "ripples": [
+   "Ripples",
+   "Ondulations"
+  ],
+  "rise": [
+   "Rise",
+   "Montée"
+  ],
+  "rivalry": [
+   "Rivalry",
+   "Rivalité"
+  ],
+  "roll": [
+   "Roll",
+   "Roulis"
+  ],
+  "rolls": [
+   "Rolls",
+   "Rouleaux"
+  ],
+  "rotation": [
+   "Rotation",
+   "Rotation"
+  ],
+  "rotations": [
+   "Rotations",
+   "Rotations"
+  ],
+  "roughness": [
+   "Roughness",
+   "Rugosité"
+  ],
+  "rounds": [
+   "Rounds",
+   "Tours"
+  ],
+  "rows": [
+   "Rows",
+   "Rangées"
+  ],
+  "ruffles": [
+   "Ruffles",
+   "Volants"
+  ],
+  "rust": [
+   "Rust",
+   "Rouille"
+  ],
+  "sag": [
+   "Sag",
+   "Affaissement"
+  ],
+  "sand": [
+   "Sand",
+   "Sable"
+  ],
+  "sandColor": [
+   "Sand colour",
+   "Couleur du sable"
+  ],
+  "satellites": [
+   "Satellites",
+   "Satellites"
+  ],
+  "saturation": [
+   "Saturation",
+   "Saturation"
+  ],
+  "scale": [
+   "Scale",
+   "Échelle"
+  ],
+  "scanAmount": [
+   "Scan amount",
+   "Balayage"
+  ],
+  "scanline": [
+   "Scanline",
+   "Ligne de balayage"
+  ],
+  "scanlines": [
+   "Scanlines",
+   "Lignes de balayage"
+  ],
+  "scatter": [
+   "Scatter",
+   "Dispersion"
+  ],
+  "sclera": [
+   "Sclera",
+   "Blanc de l'œil"
+  ],
+  "scorch": [
+   "Scorch",
+   "Roussi"
+  ],
+  "score": [
+   "Score",
+   "Entaille"
+  ],
+  "scratches": [
+   "Scratches",
+   "Rayures"
+  ],
+  "scrolls": [
+   "Scrolls",
+   "Défilements"
+  ],
+  "seamWidth": [
+   "Seam width",
+   "Largeur de la couture"
+  ],
+  "seams": [
+   "Seams",
+   "Coutures"
+  ],
+  "secondColor": [
+   "Second colour",
+   "Deuxième couleur"
+  ],
+  "seeThrough": [
+   "See through",
+   "Transparence"
+  ],
+  "seed": [
+   "Seed",
+   "Graine"
+  ],
+  "seedA": [
+   "Seed a",
+   "Graine A"
+  ],
+  "seedB": [
+   "Seed b",
+   "Graine B"
+  ],
+  "seeds": [
+   "Seeds",
+   "Graines"
+  ],
+  "segments": [
+   "Segments",
+   "Segments"
+  ],
+  "separation": [
+   "Separation",
+   "Séparation"
+  ],
+  "separator": [
+   "Separator",
+   "Séparateur"
+  ],
+  "settle": [
+   "Settle",
+   "Retombée"
+  ],
+  "shade": [
+   "Shade",
+   "Teinte"
+  ],
+  "shadeColor": [
+   "Shade colour",
+   "Couleur de l'ombre"
+  ],
+  "shading": [
+   "Shading",
+   "Ombrage"
+  ],
+  "shadow": [
+   "Shadow",
+   "Ombre"
+  ],
+  "shadowInk": [
+   "Shadow ink",
+   "Encre des ombres"
+  ],
+  "shadowStrength": [
+   "Shadow strength",
+   "Force de l'ombre"
+  ],
+  "shadow_colour": [
+   "Shadow colour",
+   "Couleur de l'ombre"
+  ],
+  "shadow_height": [
+   "Shadow height",
+   "Hauteur de l'ombre"
+  ],
+  "shake": [
+   "Shake",
+   "Tremblement"
+  ],
+  "shallow": [
+   "Shallow",
+   "Peu profond"
+  ],
+  "shards": [
+   "Shards",
+   "Éclats"
+  ],
+  "shear": [
+   "Shear",
+   "Cisaillement"
+  ],
+  "sheen": [
+   "Sheen",
+   "Lustre"
+  ],
+  "sheet": [
+   "Sheet",
+   "Feuille"
+  ],
+  "sheets": [
+   "Sheets",
+   "Feuilles"
+  ],
+  "shieldColor": [
+   "Shield colour",
+   "Couleur du bouclier"
+  ],
+  "shift": [
+   "Shift",
+   "Décalage"
+  ],
+  "shimmer": [
+   "Shimmer",
+   "Miroitement"
+  ],
+  "shine": [
+   "Shine",
+   "Éclat"
+  ],
+  "shrink": [
+   "Shrink",
+   "Rétrécissement"
+  ],
+  "sides": [
+   "Sides",
+   "Côtés"
+  ],
+  "sink": [
+   "Sink",
+   "Enfoncement"
+  ],
+  "size": [
+   "Size",
+   "Taille"
+  ],
+  "skew": [
+   "Skew",
+   "Biais"
+  ],
+  "sky": [
+   "Sky",
+   "Ciel"
+  ],
+  "skyColor": [
+   "Sky colour",
+   "Couleur du ciel"
+  ],
+  "slats": [
+   "Slats",
+   "Lattes"
+  ],
+  "slices": [
+   "Slices",
+   "Tranches"
+  ],
+  "slips": [
+   "Slips",
+   "Glissements"
+  ],
+  "slit": [
+   "Slit",
+   "Fente"
+  ],
+  "slitGlow": [
+   "Slit glow",
+   "Lueur de la fente"
+  ],
+  "sloppiness": [
+   "Sloppiness",
+   "Négligence"
+  ],
+  "slot": [
+   "Slot",
+   "Fente"
+  ],
+  "smoothness": [
+   "Smoothness",
+   "Douceur"
+  ],
+  "snap": [
+   "Snap",
+   "Saccade"
+  ],
+  "snow": [
+   "Snow",
+   "Neige"
+  ],
+  "snowColor": [
+   "Snow colour",
+   "Couleur de la neige"
+  ],
+  "softness": [
+   "Softness",
+   "Douceur du bord"
+  ],
+  "source": [
+   "Source",
+   "Source"
+  ],
+  "spacing": [
+   "Spacing",
+   "Espacement"
+  ],
+  "span": [
+   "Span",
+   "Étendue"
+  ],
+  "sparkColor": [
+   "Spark colour",
+   "Couleur des étincelles"
+  ],
+  "sparkle": [
+   "Sparkle",
+   "Pétillement"
+  ],
+  "sparks": [
+   "Sparks",
+   "Étincelles"
+  ],
+  "speed": [
+   "Speed",
+   "Vitesse"
+  ],
+  "spikiness": [
+   "Spikiness",
+   "Pointes"
+  ],
+  "spin": [
+   "Spin",
+   "Rotation"
+  ],
+  "splashes": [
+   "Splashes",
+   "Éclaboussures"
+  ],
+  "splats": [
+   "Splats",
+   "Taches"
+  ],
+  "split": [
+   "Split",
+   "Séparation"
+  ],
+  "spray": [
+   "Spray",
+   "Pulvérisation"
+  ],
+  "spread": [
+   "Spread",
+   "Étalement"
+  ],
+  "sputter": [
+   "Sputter",
+   "Crépitement"
+  ],
+  "square": [
+   "Square",
+   "Carré"
+  ],
+  "squares": [
+   "Squares",
+   "Carrés"
+  ],
+  "squaresMin": [
+   "Fewest squares",
+   "Carrés au minimum"
+  ],
+  "squash": [
+   "Squash",
+   "Écrasement"
+  ],
+  "stages": [
+   "Stages",
+   "Étapes"
+  ],
+  "stagger": [
+   "Stagger",
+   "Décalage successif"
+  ],
+  "stain": [
+   "Stain",
+   "Tache"
+  ],
+  "star_center": [
+   "Star centre",
+   "Centre de l'étoile"
+  ],
+  "star_rotation": [
+   "Star rotation",
+   "Rotation de l'étoile"
+  ],
+  "stars": [
+   "Stars",
+   "Étoiles"
+  ],
+  "start": [
+   "Start",
+   "Début"
+  ],
+  "startColor": [
+   "Start colour",
+   "Couleur de début"
+  ],
+  "startingAngle": [
+   "Starting angle",
+   "Angle de départ"
+  ],
+  "startle": [
+   "Startle",
+   "Sursaut"
+  ],
+  "static_luminosity": [
+   "Static brightness",
+   "Luminosité de la neige"
+  ],
+  "steps": [
+   "Steps",
+   "Étapes"
+  ],
+  "stippleDensity": [
+   "Stipple density",
+   "Densité du pointillé"
+  ],
+  "stir": [
+   "Stir",
+   "Remous"
+  ],
+  "storm": [
+   "Storm",
+   "Tempête"
+  ],
+  "strands": [
+   "Strands",
+   "Brins"
+  ],
+  "strapColor": [
+   "Strap colour",
+   "Couleur de la sangle"
+  ],
+  "strapWidth": [
+   "Strap width",
+   "Largeur de la sangle"
+  ],
+  "straw": [
+   "Straw",
+   "Paille"
+  ],
+  "streak": [
+   "Streak",
+   "Traînée"
+  ],
+  "streakColor": [
+   "Streak colour",
+   "Couleur des traînées"
+  ],
+  "streaks": [
+   "Streaks",
+   "Traînées"
+  ],
+  "strength": [
+   "Strength",
+   "Force"
+  ],
+  "stretch": [
+   "Stretch",
+   "Étirement"
+  ],
+  "strictness": [
+   "Strictness",
+   "Rigueur"
+  ],
+  "strike": [
+   "Strike",
+   "Frappe"
+  ],
+  "strikes": [
+   "Strikes",
+   "Frappes"
+  ],
+  "strings": [
+   "Strings",
+   "Cordes"
+  ],
+  "stripe": [
+   "Stripe",
+   "Rayure"
+  ],
+  "stripes": [
+   "Stripes",
+   "Rayures"
+  ],
+  "strips": [
+   "Strips",
+   "Bandes"
+  ],
+  "stroke": [
+   "Stroke",
+   "Trait"
+  ],
+  "strokes": [
+   "Strokes",
+   "Traits"
+  ],
+  "sunsetColor": [
+   "Sunset colour",
+   "Couleur du couchant"
+  ],
+  "swags": [
+   "Swags",
+   "Guirlandes"
+  ],
+  "sway": [
+   "Sway",
+   "Balancement"
+  ],
+  "swell": [
+   "Swell",
+   "Houle"
+  ],
+  "swing": [
+   "Swing",
+   "Balancement"
+  ],
+  "swings": [
+   "Swings",
+   "Balancements"
+  ],
+  "swirl": [
+   "Swirl",
+   "Tourbillon"
+  ],
+  "switchEnd": [
+   "Switch end",
+   "Fin du passage"
+  ],
+  "switchStart": [
+   "Switch start",
+   "Début du passage"
+  ],
+  "taper": [
+   "Taper",
+   "Effilement"
+  ],
+  "target": [
+   "Target",
+   "Cible"
+  ],
+  "teamA": [
+   "Team a",
+   "Équipe A"
+  ],
+  "teamB": [
+   "Team b",
+   "Équipe B"
+  ],
+  "tear": [
+   "Tear",
+   "Déchirure"
+  ],
+  "teeth": [
+   "Teeth",
+   "Dents"
+  ],
+  "tendrils": [
+   "Tendrils",
+   "Volutes"
+  ],
+  "thick": [
+   "Thick",
+   "Épais"
+  ],
+  "thickness": [
+   "Thickness",
+   "Épaisseur"
+  ],
+  "threads": [
+   "Threads",
+   "Fils"
+  ],
+  "three": [
+   "Three",
+   "Trois"
+  ],
+  "threshold": [
+   "Threshold",
+   "Seuil"
+  ],
+  "tightness": [
+   "Tightness",
+   "Serrage"
+  ],
+  "tileCount": [
+   "Tile count",
+   "Nombre de tuiles"
+  ],
+  "tileSize": [
+   "Tile size",
+   "Taille des tuiles"
+  ],
+  "tiles": [
+   "Tiles",
+   "Tuiles"
+  ],
+  "tilt": [
+   "Tilt",
+   "Inclinaison"
+  ],
+  "tines": [
+   "Tines",
+   "Dents"
+  ],
+  "tint": [
+   "Tint",
+   "Teinte"
+  ],
+  "toStep": [
+   "To step",
+   "Pas d'arrivée"
+  ],
+  "tolerance": [
+   "Tolerance",
+   "Tolérance"
+  ],
+  "toner": [
+   "Toner",
+   "Toner"
+  ],
+  "traceColor": [
+   "Trace colour",
+   "Couleur du tracé"
+  ],
+  "traces": [
+   "Traces",
+   "Tracés"
+  ],
+  "track": [
+   "Track",
+   "Piste"
+  ],
+  "trail": [
+   "Trail",
+   "Traînée"
+  ],
+  "trailLength": [
+   "Trail length",
+   "Longueur de la traînée"
+  ],
+  "transparency": [
+   "Transparency",
+   "Transparence"
+  ],
+  "travel": [
+   "Travel",
+   "Course"
+  ],
+  "tray": [
+   "Tray",
+   "Plateau"
+  ],
+  "triads": [
+   "Triads",
+   "Triades"
+  ],
+  "tumble": [
+   "Tumble",
+   "Culbute"
+  ],
+  "turn": [
+   "Turn",
+   "Tour"
+  ],
+  "turns": [
+   "Turns",
+   "Tours"
+  ],
+  "twist": [
+   "Twist",
+   "Torsion"
+  ],
+  "two": [
+   "Two",
+   "Deux"
+  ],
+  "type": [
+   "Type",
+   "Type"
+  ],
+  "uHotClr": [
+   "Hot colour",
+   "Couleur chaude"
+  ],
+  "uIntensity": [
+   "Intensity",
+   "Intensité"
+  ],
+  "uLineWidth": [
+   "Line width",
+   "Épaisseur des lignes"
+  ],
+  "uPow": [
+   "Power",
+   "Puissance"
+  ],
+  "uSpreadClr": [
+   "Spread colour",
+   "Couleur de l'étalement"
+  ],
+  "u_max_static_span": [
+   "Widest static span",
+   "Étendue maximale de la neige"
+  ],
+  "u_transitionUpToDown": [
+   "Top to bottom",
+   "Du haut vers le bas"
+  ],
+  "unzoom": [
+   "Pull back",
+   "Recul"
+  ],
+  "veins": [
+   "Veins",
+   "Veines"
+  ],
+  "vertical": [
+   "Vertical",
+   "Vertical"
+  ],
+  "verticalSlits": [
+   "Vertical slits",
+   "Fentes verticales"
+  ],
+  "violet": [
+   "Violet",
+   "Violet"
+  ],
+  "viscosity": [
+   "Viscosity",
+   "Viscosité"
+  ],
+  "vivid": [
+   "Vivid",
+   "Vivacité"
+  ],
+  "vividness": [
+   "Vividness",
+   "Vivacité"
+  ],
+  "voltage": [
+   "Voltage",
+   "Tension"
+  ],
+  "wallColor": [
+   "Wall colour",
+   "Couleur du mur"
+  ],
+  "warmth": [
+   "Warmth",
+   "Chaleur"
+  ],
+  "wash": [
+   "Wash",
+   "Lavis"
+  ],
+  "water": [
+   "Water",
+   "Eau"
+  ],
+  "wave": [
+   "Wave",
+   "Vague"
+  ],
+  "waveAmp": [
+   "Wave amp",
+   "Amplitude de la vague"
+  ],
+  "waveAmplitude": [
+   "Wave amplitude",
+   "Amplitude de la vague"
+  ],
+  "waves": [
+   "Waves",
+   "Vagues"
+  ],
+  "waviness": [
+   "Waviness",
+   "Ondulation"
+  ],
+  "wax": [
+   "Wax",
+   "Cire"
+  ],
+  "waxColor": [
+   "Wax colour",
+   "Couleur de la cire"
+  ],
+  "wear": [
+   "Wear",
+   "Usure"
+  ],
+  "weave": [
+   "Weave",
+   "Trame"
+  ],
+  "wetness": [
+   "Wetness",
+   "Humidité"
+  ],
+  "wheat": [
+   "Wheat",
+   "Blé"
+  ],
+  "whey": [
+   "Whey",
+   "Petit-lait"
+  ],
+  "whirls": [
+   "Whirls",
+   "Tourbillons"
+  ],
+  "width": [
+   "Width",
+   "Largeur"
+  ],
+  "wind": [
+   "Wind",
+   "Vent"
+  ],
+  "winding": [
+   "Winding",
+   "Enroulement"
+  ],
+  "wireColor": [
+   "Wire colour",
+   "Couleur du fil"
+  ],
+  "wireWidth": [
+   "Wire width",
+   "Épaisseur du fil"
+  ],
+  "wobble": [
+   "Wobble",
+   "Vacillement"
+  ],
+  "wrinkles": [
+   "Wrinkles",
+   "Rides"
+  ],
+  "writhe": [
+   "Writhe",
+   "Torsion"
+  ],
+  "yellow": [
+   "Yellow",
+   "Jaune"
+  ],
+  "z": [
+   "Z",
+   "Z"
+  ],
+  "zoom": [
+   "Zoom",
+   "Zoom"
+  ],
+  "zoom_quickness": [
+   "Zoom quickness",
+   "Vitesse du zoom"
+  ]
+ }
+}
