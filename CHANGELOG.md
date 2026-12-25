@@ -173,6 +173,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Undoing a deletion now gives back the project file exactly as it was: a removed item no longer comes back at the end of its list.
 - Closing a renderer (an export, a still) now frees its decoded pictures and videos instead of keeping them in memory.
 - The export panel's choices (quality, a weight not to pass) no longer run past the panel; long words shorten with a tooltip.
+- A see-through shot no longer shows twice while a transition plays from it, and every transition starts exactly on the outgoing shot and ends exactly on the incoming one.
 
 ## [0.39.1] - 2026-12-07
 

@@ -10,7 +10,7 @@
 // When the environment isolates errors (the editor's preview), a layer that
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
-import { applyMat, cameraPlace, DEFAULT_PERSPECTIVE, failureOf, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
+import { applyMat, cameraPlace, DEFAULT_PERSPECTIVE, failureOf, isTransitionType, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
 import { effectSteps, glChain, maxTextureSize, nodeContext, resizeNode, seedOf, warpQuad, type LayerInfo } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
@@ -880,8 +880,26 @@ function layerInfo(off: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEn
 }
 
 /** draw layers over what the context already holds (nested compositions) */
+/**
+ * The shots a transition draws from at this instant (plan G2.3): each is in the transition's picture already
+ * (its `from`), so it is not drawn again under it, where a shot with transparent parts would show twice. Before
+ * the transition starts the shot is drawn as ever; once it ends the shot has ended too (its overlap).
+ */
+export function inTransition(layers: readonly EvaluatedLayer[], t: number | undefined): Set<string> {
+  const out = new Set<string>();
+  if (t === undefined) return out;
+  for (const L of layers) for (const e of L.effects) {
+    if (!isTransitionType(e.type)) continue;
+    const from = e.props.from, d = Number(e.props.duration), lt = t - (L.layer.in ?? 0);
+    if (typeof from === 'string' && from !== L.id && lt >= 0 && lt < (Number.isFinite(d) ? d : 0)) out.add(from);
+  }
+  return out;
+}
+
 export function drawLayers(ctx: CanvasRenderingContext2D, layers: EvaluatedLayer[], env: DrawEnv) {
+  const drawn = inTransition(layers, env.t);
   for (const L of layers) {
+    if (drawn.has(L.id)) continue;
     if (L.node.composes === 'adjust') adjustOver(ctx, L, env);
     else drawLayer(ctx, L, env);
   }
@@ -969,7 +987,9 @@ function drawThroughCamera(ctx: CanvasRenderingContext2D, frame: EvaluatedFrame,
   // a root layer drawn alone for an effect (a matte, a displacement map) goes through the camera too, so it lines up with what it shapes
   const roots = new Set(frame.comp.order);
   const seen: DrawEnv = { ...env, perspective: cam.perspective, layerAt: (id) => { const L = env.layerAt?.(id) ?? null; return L && roots.has(id) ? place(L) : L; } };
+  const drawn = inTransition(frame.layers, env.t);
   for (const L of frame.layers) {
+    if (drawn.has(L.id)) continue;
     const placed = place(L);
     if (!placed) continue;
     const d = L.transform.depth ?? 0;

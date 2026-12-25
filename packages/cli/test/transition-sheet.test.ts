@@ -1,0 +1,69 @@
+// The 144 chosen transitions drawn in Chrome (plan G2.3): each at a quarter, a half and three quarters of its
+// length, and exact at both ends: at its start the frame is the outgoing shot's, at its end the incoming one's,
+// to the pixel, with two shots of different sizes and transparent parts (neither drawn twice under the
+// transition). TRAMME_LOOK=dir writes the sheet. Contributors without Chrome skip it.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import sharp from 'sharp';
+import { CHROME } from '../src/browser.ts';
+import type { AuditPage } from '../../../scripts/audit/units.ts';
+
+const units = CHROME ? await import('../../../scripts/audit/units.ts') : null;
+const W = 320, H = 180, IN = 1, D = 0.5;
+const pack = CHROME ? await import('../../../plugins/transitions.js') : null;
+
+/** a red shot and a blue one, neither filling the frame and both see-through, the blue one overlapping from 1 s */
+function film(type: string | null, keep: 'both' | 'a' | 'b' = 'both') {
+  const layers: Record<string, unknown> = {
+    a: { type: 'shape.rect', in: 0, out: IN + D, transform: { position: [120, 75] }, props: { size: [200, 120], fill: '#E0302099' } },
+    b: { type: 'shape.rect', in: IN, out: 3, transform: { position: [215, 100] }, props: { size: [140, 150], fill: '#2050E0B0' },
+      effects: type ? [{ id: 't', type, props: { from: 'a', duration: D } }] : [] },
+  };
+  const order = keep === 'both' ? ['a', 'b'] : [keep];
+  return {
+    schema: 'tramme/1', meta: { title: 'sheet' }, tokens: {}, root: 'main',
+    assets: { glt: { type: 'module', src: 'plugins/transitions.js' } }, plugins: ['glt'],
+    compositions: { main: { name: 'Main', width: W, height: H, fps: 40, duration: 3, background: '#203040', motionBlur: { samples: 1, shutter: 0 }, order, layers: Object.fromEntries(order.map((k) => [k, layers[k]])) } },
+  };
+}
+
+describe.skipIf(!CHROME)('the transitions, drawn', () => {
+  let page: AuditPage;
+  beforeAll(async () => { page = await units!.openAuditPage(); }, 120_000);
+  afterAll(async () => { await page?.close(); });
+  const still = async (t: number) => {
+    const r = await page.call('still', t);
+    expect(r.errors).toEqual([]);
+    return sharp(Buffer.from((r.url as string).split(',')[1], 'base64')).removeAlpha().raw().toBuffer();
+  };
+  const gap = (x: Buffer, y: Buffer) => { let m = 0; for (let i = 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i] - y[i])); return m; };
+
+  it('each of the 144 is exact at both ends and drawn between them', async () => {
+    await page.call('open', film(null, 'a'), { raster: 'gpu' });
+    const outgoing = await still(IN);
+    await page.call('open', film(null, 'b'), { raster: 'gpu' });
+    const incoming = await still(IN + D);
+    const sheet: Buffer[] = [], off: string[] = [], still_: string[] = [];
+    for (const e of pack!.effects) {
+      await page.call('open', film(e.type), { raster: 'gpu' });
+      const start = await still(IN), end = await still(IN + D);
+      const mids = [await still(IN + D / 4), await still(IN + D / 2), await still(IN + (3 * D) / 4)];
+      if (gap(start, outgoing) > 0 || gap(end, incoming) > 0) off.push(`${e.type} ${gap(start, outgoing)}/${gap(end, incoming)}`);
+      // somewhere between it is neither shot (a transition that does nothing would pass the ends; a quick one, like
+      // the melt, may be all but done by halfway)
+      if (mids.every((m) => gap(m, outgoing) < 24 || gap(m, incoming) < 24)) still_.push(e.type);
+      if (process.env.TRAMME_LOOK) sheet.push(...mids);
+    }
+    expect(off).toEqual([]);
+    expect(still_).toEqual([]);
+    if (process.env.TRAMME_LOOK) {
+      // three columns (a quarter, a half, three quarters), a row for each transition, at half size
+      const w = W / 2, h = H / 2, tiles = await Promise.all(sheet.map((px) => sharp(px, { raw: { width: W, height: H, channels: 3 } }).resize(w, h).png().toBuffer()));
+      fs.mkdirSync(process.env.TRAMME_LOOK, { recursive: true });
+      await sharp({ create: { width: w * 3, height: h * (sheet.length / 3), channels: 3, background: '#000' } })
+        .composite(tiles.map((input, i) => ({ input, left: (i % 3) * w, top: Math.floor(i / 3) * h }))).png().toFile(path.join(process.env.TRAMME_LOOK, 'transitions.png'));
+    }
+  }, 600_000);
+});

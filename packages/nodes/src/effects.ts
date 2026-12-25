@@ -656,7 +656,8 @@ vec4 effect(vec2 uv) {
     float e = easeIO(p);
     vec2 c = uv - 0.5;
     vec4 za = texture(u_from, 0.5 + c / (1.0 + 0.6 * e)), zb = pic(uImage, 0.5 + c / (0.7 + 0.3 * e));
-    return mix(za, zb, e);
+    // the incoming shot grows over the outgoing one: around it, the outgoing one alone (the shot is not drawn under)
+    return mix(za, zb + za * (1.0 - zb.a), e);
   }
   if (k == 6) {
     vec4 m = texture(u_map, uv);
