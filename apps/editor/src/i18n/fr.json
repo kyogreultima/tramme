@@ -2113,6 +2113,9 @@
     "viewHint": "Le studio : vous dirigez le film avec des mots, Tramme le met en scène, le fabrique et le revoit. L'atelier : les calques, la timeline et l'inspecteur, pour le détail. Le même projet dans les deux cas."
   },
   "timeline": {
+    "textAnimationBand": "{name} : {seconds} s. Glissez pour la déplacer, glissez son bord pour changer sa durée",
+    "textAnimation": "Animation de texte",
+    "textAnimationChanged": "Modifier l’animation de texte",
     "invisibleCut": "Coupe invisible avec le plan d'avant",
     "invisibleCutHint": "son début décalé pour que son mouvement prolonge celui de l'autre, puis un coup de fouet",
     "noGesture": "Les deux plans ne montrent pas de mouvement à accorder ici",

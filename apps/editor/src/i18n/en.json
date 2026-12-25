@@ -2113,6 +2113,9 @@
     "viewHint": "The studio: you direct the film in words, Tramme stages it, builds it and reviews it. The atelier: the layers, the timeline and the inspector, for the detail. The same project either way."
   },
   "timeline": {
+    "textAnimationBand": "{name}: {seconds} s. Drag to move, drag its edge to change its length",
+    "textAnimation": "Text animation",
+    "textAnimationChanged": "Change the text animation",
     "invisibleCut": "Invisible cut with the shot before",
     "invisibleCutHint": "its start moved so its movement goes on from the other's, then a whip",
     "noGesture": "The two shots show no movement to match here",

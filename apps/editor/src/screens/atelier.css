@@ -307,6 +307,11 @@
 .tr-band.lone { opacity: .6; }
 .tr-band.lone.out { left: auto; right: 0; border-radius: 0 0 var(--r-xs) 0; }
 .tr-band .tr-cut { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); opacity: .7; pointer-events: none; }
+.anim-band { position: absolute; top: 0; height: 7px; background: var(--accent); opacity: .7; border-radius: 0 0 var(--r-xs) var(--r-xs); z-index: 2; cursor: grab; }
+.anim-band.out { opacity: .55; }
+.anim-band.loop { background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 9px); }
+.anim-band .anim-edge { position: absolute; right: -4px; top: -2px; bottom: -2px; width: 8px; cursor: ew-resize; border-radius: 2px; background: var(--accent); }
+.anim-band .anim-edge.left { right: auto; left: -4px; }
 .fade-h.l { left: 0; border-radius: var(--r-xs) 0 0 0; }
 .fade-h.r { right: 0; border-radius: 0 var(--r-xs) 0 0; }
 .fade-h.set { background: linear-gradient(to right, var(--c, var(--t-audio)), transparent); opacity: .5; }

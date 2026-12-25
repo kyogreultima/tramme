@@ -11,11 +11,13 @@
 // otherwise, the weight reported. What Lottie cannot express otherwise
 // (finishing effects, motion blur) is left out and reported in `warnings`.
 
-import { drawingAt, Evaluator, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry } from '@tramme/core';
+import { drawingAt, Evaluator, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
 import { exportedTextBox, isBoxText } from './text-box.ts';
 import { pngFile } from './png.ts';
+import { straightKeys } from './lottie-keys.ts';
+import { lottieTextAnimators } from './lottie-text-animators.ts';
 
 type Json = Record<string, any>;
 
@@ -100,27 +102,7 @@ class Exporter {
       const v = map(this.ev.value(address, f / fps, compId));
       vals.push(Array.isArray(v) ? v : [v]);
     }
-    const same = (x: number[], y: number[]) => x.every((n, i) => Math.abs(n - y[i]) < 1e-4);
-    if (vals.every((v) => same(v, vals[0]))) return { a: 0, k: vals[0].length === 1 ? vals[0][0] : vals[0] };
-    const kept = [0];
-    const fits = (a: number, b: number) => {
-      for (let j = a + 1; j < b; j++) {
-        const u = (j - a) / (b - a);
-        if (vals[j].some((v, k) => Math.abs(v - (vals[a][k] + (vals[b][k] - vals[a][k]) * u)) > 0.01)) return false;
-      }
-      return true;
-    };
-    for (let i = 1; i < vals.length; i++) {
-      // extend the current straight run as long as it fits, keep the frame before it breaks
-      if (i < vals.length - 1 && fits(kept[kept.length - 1], i + 1)) continue;
-      kept.push(i);
-    }
-    const keys = kept.map((i, n) => {
-      const key: Json = { t: f0 + i, s: vals[i].map(r3) };
-      if (n < kept.length - 1) { key.o = { x: [0], y: [0] }; key.i = { x: [1], y: [1] }; if (spatial) { key.to = [0, 0, 0]; key.ti = [0, 0, 0]; } }
-      return key;
-    });
-    return { a: 1, k: keys };
+    return straightKeys(vals, f0, spatial);
   }
 
   // ── layers ─────────────────────────────────────────────────
@@ -378,7 +360,11 @@ class Exporter {
     // its outline (plan I2): Lottie strokes a text on the letters' edge, behind them or over them
     const stroke = layer.props?.stroke ? v('stroke') : null, sw = Number(layer.props?.strokeWidth != null ? v('strokeWidth') : 4);
     if (typeof stroke === 'string' && sw > 0) Object.assign(doc, { sc: rgba01(stroke).slice(0, 3), sw: r3(v('strokePosition') === 'front' ? sw : sw * 2), of: v('strokePosition') === 'front' });
-    return { ...this.base(compId, id, layer, range, ind, 5), ks: this.transform(compId, id, layer, range), t: { d: { k: [{ s: doc, t: 0 }] }, p: {}, m: { g: 1, a: { a: 0, k: [0, 0] } }, a: [] } };
+    // its animators (plan I5.4): Lottie's own range selectors, their offsets swept frame by frame
+    const comp = this.doc.compositions[compId], animators = Array.isArray(v('animators')) ? v('animators') as TextAnimator[] : [];
+    const anim = animators.length ? lottieTextAnimators(animators, { fps: comp.fps, layerIn: layer.in ?? 0, layerOut: layer.out ?? comp.duration, range, size, color: typeof color === 'string' ? color : '#FFFFFF' }) : { a: [], warnings: [] };
+    for (const w of anim.warnings) this.warn(`"${layer.name ?? id}": ${w}`);
+    return { ...this.base(compId, id, layer, range, ind, 5), ks: this.transform(compId, id, layer, range), t: { d: { k: [{ s: doc, t: 0 }] }, p: {}, m: { g: 1, a: { a: 0, k: [0, 0] } }, a: anim.a } };
   }
 
   /** a bitmap asset of the animation, once; null when the file cannot be read */
@@ -573,3 +559,4 @@ export function toLottie(doc: TrammeDoc, registry: Registry, opts: LottieOptions
   if (x.fonts.size) lottie.fonts = { list: [...x.fonts.values()] };
   return { lottie, warnings: x.warnings };
 }
+

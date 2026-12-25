@@ -27,7 +27,7 @@ describe.skipIf(!CHROME)('thirty text animations in Chrome', () => {
     return page.pixels(r.url, W, H);
   };
   const differ = (a: ArrayLike<number>, b: ArrayLike<number>) => { let n = 0; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 8) n++; return n; };
-  const ink = (a: ArrayLike<number>) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i] > 64) n++; return n; };
+  const ink = (a: ArrayLike<number>) => { let n = 0; for (let i = 0; i < a.length; i += 3) if (a[i] > 64) n++; return n; };
 
   for (const x of TEXT_ANIMATIONS) {
     it(`${x.id}: moves the text, shows it, and leaves it at rest`, async () => {

@@ -6,7 +6,9 @@
 
 import { signal } from '@preact/signals';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { chapterList, chaptersOf, cutsOf, isLocked, layerActive, pointer, rippleTrimOps, rollOps, slideOps, slipOps, staticValue, toSequenceOps, type ColorSpace, type Composition, type Keyframe, type Layer, type Op, type SequenceTrack } from '@tramme/core';
+import { chapterList, chaptersOf, cutsOf, isLocked, layerActive, pointer, rippleTrimOps, rollOps, slideOps, slipOps, staticValue, toSequenceOps, type ColorSpace, type Composition, type Keyframe, type Layer, type Op, type SequenceTrack, type TextAnimator } from '@tramme/core';
+import { animatorBands, animatorsOp, movedAnimators, type AnimatorBand } from '../animator-bands.ts';
+import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { clickSelect, comp, commit, draft, cancelDraft, S, select, selectAll, setTime, frameStep, toast, toggleFold, uiTime, viewDoc } from '../state.ts';
 import { animatedProps, contentEnd, crossfadeOps, flatTree, freshId, keysOf, layerName, parentOf, parseTime, propPath, rawProp, rulerLabel, shiftLayerOps, snap, splitLayerOps, subtree, timecode, topLayers, trimInOps, type TreeItem } from '../model.ts';
 import { bandOf, longPress, noBrowserMenu, openMenu, Popover, Seg, useFit, useSize } from './controls.tsx';
@@ -514,6 +516,7 @@ export function Timeline() {
       <TransitionBand compId={compId} id={id} layer={l} k={k} />
       <LoneBand compId={compId} id={id} layer={l} k={k} edge="in" />
       <LoneBand compId={compId} id={id} layer={l} k={k} edge="out" />
+      {l.type === 'text' && <AnimatorBands compId={compId} id={id} layer={l} span={b - a} k={k} />}
       {(b - a) * k > 60 && <span class="label">{layerName(id, l)}</span>}
       <span class="edge l" onPointerDown={(e) => dragClip(e, id, 'in')} />
       <span class="edge r" onPointerDown={(e) => dragClip(e, id, 'out')} />
@@ -815,6 +818,48 @@ function TransitionBand({ compId, id, layer, k }: { compId: string; id: string; 
       <span class="tr-edge" onPointerDown={drag('right')} />
     </span>
   );
+}
+
+/**
+ * A text's animators as bands over the clip's top (plan I5.4): dragged, the sweep starts later or earlier; its far
+ * edge (an exit's near one) makes it longer or shorter. A click shows the animators in the inspector.
+ */
+function AnimatorBands({ compId, id, layer, span, k }: { compId: string; id: string; layer: Layer; span: number; k: number }) {
+  const list = (layer.props?.animators ?? undefined) as TextAnimator[] | undefined;
+  const bands = Array.isArray(list) ? animatorBands(list, span) : [];
+  if (!bands.length) return null;
+  const drag = (band: AnimatorBand, how: 'move' | 'length') => (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const fps = comp.peek().fps, x0 = e.clientX, len = band.to - band.from;
+    let ops: Op[] | null = null;
+    const move = (ev: PointerEvent) => {
+      const dx = snap((ev.clientX - x0) / k, fps);
+      // an exit grows towards the clip's start: its near edge is the one dragged
+      const scale = how === 'length' ? Math.max(1 / fps, len + (band.role === 'out' ? -dx : dx)) / len : 1;
+      const shift = how === 'move' ? Math.max(-band.from, Math.min(span - band.to, dx)) : 0;
+      ops = shift || scale !== 1 ? [animatorsOp(compId, id, movedAnimators(list!, band, shift, scale))] : null;
+      if (ops) draft(ops); else cancelDraft();
+    };
+    const up = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      if (ops) commit(t('timeline.textAnimationChanged'), ops); else cancelDraft();
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+  };
+  return <>{bands.map((band) => {
+    const name = band.key.includes(':') ? TEXT_ANIMATION_NAMES[band.key.split(':')[1]]?.title : undefined;
+    return (
+      <span key={band.key} data-animator-band={band.key} class={`anim-band ${band.role}`} style={{ left: band.from * k, width: Math.max(4, (band.to - band.from) * k) }} role="button" tabIndex={-1}
+        title={t('timeline.textAnimationBand', { name: name ? tr(name) : t('timeline.textAnimation'), seconds: (band.to - band.from).toFixed(2) })}
+        onPointerDown={drag(band, 'move')} onClick={(e) => { e.stopPropagation(); select([id]); S.focusProp.value = `${id}.animators`; }}>
+        <span class={`anim-edge${band.role === 'out' ? ' left' : ''}`} onPointerDown={drag(band, 'length')} />
+      </span>
+    );
+  })}</>;
 }
 
 /** a clip's entrance or exit alone as a band over its start or its end (plan G6): its inner edge changes its length */
