@@ -6,7 +6,8 @@
 import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import type { Vec2 } from '@tramme/core';
-import { S } from '../state.ts';
+import { commit, S, select } from '../state.ts';
+import { fillFrameOps, fillsScreen } from '../frame-fill.ts';
 import { t } from '../i18n/index.ts';
 import { droppedOf } from '../importer.ts';
 import { importFiles, layerFromAsset } from './LeftPanel.tsx';
@@ -32,10 +33,14 @@ export function takeDrag(e: DragEvent, hint: string) {
   dropHint.value = hint;
 }
 
-/** files dropped on the picture: imported, then each a layer whose middle is at `at`, the next ones a little lower right */
-export async function dropOnPicture(dt: DataTransfer, at: Vec2) {
+/** files dropped on the picture: imported, then each a layer whose middle is at `at`, the next ones a little lower right; dropped on a mockup frame, the first picture or video covers its screen */
+export async function dropOnPicture(dt: DataTransfer, at: Vec2, frame: string | null = null) {
   dropHint.value = null;
   const ids = await importFiles(await droppedOf(dt));
+  if (frame) {
+    const first = ids.find((id) => fillsScreen(S.doc.peek(), S.compId.peek(), id));
+    if (first) { await dropOnFrame(frame, first, at); return; }
+  }
   let i = 0;
   for (const id of ids) {
     const a = S.doc.peek().assets[id];
@@ -43,6 +48,24 @@ export async function dropOnPicture(dt: DataTransfer, at: Vec2) {
     await layerFromAsset(id, a, [at[0] + 24 * i, at[1] + 24 * i]);
     i++;
   }
+}
+
+/** a picture, a video or a composition of the project dropped on the picture: on a frame it covers its screen, as one undo; elsewhere a picture or a video is a layer where it is dropped */
+export async function dropOnFrame(frame: string | null, fill: string, at: Vec2) {
+  const compId = S.compId.peek();
+  // the frame's tool answers from the plugin's sandbox: when the document changed meanwhile (its pack copied into
+  // the project as the frame was first used), the operations are made again on the document as it is now
+  for (let tries = 0; frame && tries < 3; tries++) {
+    const doc = S.doc.peek(), r = await fillFrameOps(doc, compId, frame, fill, S.registry.peek());
+    if (!r || S.compId.peek() !== compId) break;
+    if (S.doc.peek() !== doc) continue;
+    commit(t('viewport.frameFilled', { name: doc.assets[fill]?.name || doc.compositions[fill]?.name || fill }), r.ops);
+    if (r.select) select(r.select);
+    return;
+  }
+  if (frame) return;
+  const a = S.doc.peek().assets[fill];
+  if (a && (a.type === 'image' || a.type === 'video')) await layerFromAsset(fill, a, at);
 }
 
 /** files dropped on a track: imported, then placed from `at`, one after another */

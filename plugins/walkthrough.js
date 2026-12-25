@@ -265,7 +265,11 @@ const device = {
           if (iw && ih) {
             // a print is covered whole; a screen fits the width and scrolls
             if (kind.cover) { const k = Math.max(sc.w / iw, sc.h / ih); ctx.drawImage(img, sc.x + (sc.w - iw * k) / 2, sc.y + (sc.h - ih * k) / 2, iw * k, ih * k); }
-            else { const scale = sc.w / iw, total = ih * scale; ctx.drawImage(img, sc.x, sc.y - Math.max(0, total - sc.h) * clamp01(p.scroll), sc.w, total); }
+            else {
+              const scale = sc.w / iw, total = ih * scale;
+              if (total >= sc.h) ctx.drawImage(img, sc.x, sc.y - Math.max(0, total - sc.h) * clamp01(p.scroll), sc.w, total);
+              else { const k = sc.h / ih; ctx.drawImage(img, sc.x + (sc.w - iw * k) / 2, sc.y, iw * k, sc.h); }
+            }
           } else { ctx.fillStyle = p.fill; ctx.fillRect(sc.x, sc.y, sc.w, sc.h); }
           ctx.restore();
         }
@@ -287,8 +291,9 @@ const device = {
         ctx.beginPath(); ctx.roundRect(sx, sy, screenW, screenH, isPhone ? radius * 0.72 : [0, 0, radius * 0.6, radius * 0.6]); ctx.clip();
         if (iw && ih) {
           const scale = screenW / iw, total = ih * scale;
-          const y = sy - Math.max(0, total - screenH) * clamp01(p.scroll);
-          ctx.drawImage(img, sx, y, screenW, total);
+          // a screenshot taller than the screen fits its width and scrolls; a shorter picture covers the screen
+          if (total >= screenH) ctx.drawImage(img, sx, sy - Math.max(0, total - screenH) * clamp01(p.scroll), screenW, total);
+          else { const k = screenH / ih; ctx.drawImage(img, sx + (screenW - iw * k) / 2, sy, iw * k, screenH); }
         } else {
           ctx.fillStyle = p.fill;
           ctx.fillRect(sx, sy, screenW, screenH);
@@ -413,6 +418,69 @@ const walkthrough = {
 };
 
 
+/** what covers a screen: a picture or a video sized to it (covering), or a composition scaled to cover it, centred on the screen */
+function fillLayer(doc, fill, s) {
+  const a = doc.assets[fill];
+  if (a?.type === 'image' || a?.type === 'video') return { type: a.type, name: a.name || fill, transform: { position: [0, 0] }, props: { [a.type]: fill, size: [s.w, s.h], fit: 'cover' } };
+  const c = doc.compositions[fill], k = Math.max(s.w / c.width, s.h / c.height);
+  return { type: 'comp', name: c.name || fill, transform: { position: [0, 0], scale: [+k.toFixed(4), +k.toFixed(4)] }, props: { comp: fill } };
+}
+
+/** the group built as a frame (its under part, the screen that clips, the content, its over part) that this layer is or is in, if any */
+function frameGroupOf(comp, id) {
+  const isFrame = (g) => g?.type === 'group' && (g.children ?? []).some((k) => comp.layers[k]?.type === 'ui.device' && comp.layers[k].props?.part === 'under') && (g.children ?? []).some((k) => comp.layers[k]?.type === 'group' && comp.layers[k].clip);
+  if (isFrame(comp.layers[id])) return id;
+  return Object.keys(comp.layers).find((g) => isFrame(comp.layers[g]) && (comp.layers[g].children.includes(id) || comp.layers[g].children.some((k) => comp.layers[k]?.children?.includes(id))));
+}
+
+/**
+ * An existing frame filled (the device-screen tool's frame input): a device layer drawn whole becomes, under
+ * its own id and where it stands, the group of its under part, its screen, its content and its over part; a
+ * frame already built that way keeps its parts. The fill, if any, covers the screen in place of what was there.
+ */
+function fillFrame(doc, cid, id, fill, name) {
+  const comp = doc.compositions[cid], at = `/compositions/${cid}/layers`;
+  const taken = new Set(Object.keys(comp.layers));
+  const fresh = (base) => { let k = base, n = 2; while (taken.has(k)) k = `${base}-${n++}`; taken.add(k); return k; };
+  const built = frameGroupOf(comp, id);
+  if (built) {
+    const g = comp.layers[built], contentId = g.children.find((k) => comp.layers[k]?.type === 'group' && comp.layers[k].clip), content = comp.layers[contentId];
+    const device = comp.layers[g.children.find((k) => comp.layers[k]?.type === 'ui.device')];
+    if (fill === undefined) return { ops: [], text: `${g.name ?? built} is already a frame; give fill to put a picture, a video or a composition on its screen.` };
+    const s = screenOf(device.props), m = fresh(`${built}-fill`);
+    // what the screen showed goes: the layers in the content, unless something else still points to them
+    const old = (content.children ?? []).filter((k) => !Object.entries(comp.layers).some(([o, l]) => o !== contentId && (l.children?.includes(k) || l.clip === k)));
+    return {
+      ops: [{ op: 'add', path: `${at}/${m}`, value: fillLayer(doc, fill, s) }, { op: 'replace', path: `${at}/${contentId}/children`, value: [m] }, ...old.map((k) => ({ op: 'remove', path: `${at}/${k}` }))],
+      label: `${g.name ?? built} · ${fill}`, select: [built],
+      text: `${fill} covers the screen of ${g.name ?? built} (${Math.round(s.w)} x ${Math.round(s.h)} px)${old.length ? `, in place of ${old.join(', ')}` : ''}.`,
+    };
+  }
+  const frame = comp.layers[id];
+  if (frame?.type !== 'ui.device') throw new Error(`${id}: no device frame in this composition`);
+  const p = frame.props ?? {}, device = p.device ?? 'phone', s = screenOf({ size: p.size ?? [560, 1120], device });
+  const label = String(name || frame.name || FRAME_NAME[device] || 'Device');
+  const under = fresh(`${id}-frame`), clipId = fresh(`${id}-screen`), content = fresh(`${id}-content`), over = fresh(`${id}-over`);
+  const reach = BARRED.has(device) ? s.radius : 0, cx = s.x + s.w / 2, cy = s.y + s.h / 2;
+  const own = Object.fromEntries(Object.entries(frame).filter(([k]) => k !== 'type' && k !== 'props' && k !== 'children'));
+  const part = (which) => ({ type: 'ui.device', name: `${label} · ${which}`, props: { ...p, screen: null, part: which } });
+  const layers = {
+    [under]: part('under'),
+    [clipId]: { type: 'shape.rect', name: `${label} · screen`, visible: false, transform: { position: [cx, cy - reach / 2] }, props: { size: [s.w, s.h + reach], radius: s.radius } },
+    [content]: { type: 'group', name: `${label} · content`, clip: clipId, transform: { position: [cx, cy] }, children: [] },
+    [over]: part('over'),
+  };
+  if (fill !== undefined) { const m = fresh(`${id}-fill`); layers[m] = fillLayer(doc, fill, s); layers[content].children = [m]; }
+  return {
+    ops: [
+      ...Object.entries(layers).map(([k, value]) => ({ op: 'add', path: `${at}/${k}`, value })),
+      { op: 'replace', path: `${at}/${id}`, value: { ...own, type: 'group', name: label, children: [under, clipId, content, over] } },
+    ],
+    label: `${label} · ${fill ?? 'frame'}`, select: [id],
+    text: `${label}: the frame now holds its screen as a group (content "${label} · content")${fill !== undefined ? `, covered by ${fill}` : ''}. Its screen is ${Math.round(s.w)} x ${Math.round(s.h)} px.`,
+  };
+}
+
 const deviceScreen = {
   name: 'device-screen', title: 'Frame for an interface built in layers',
   description: 'a phone, browser or window frame whose screen holds layers you build: the frame under and over an empty content group that the screen clips',
@@ -422,14 +490,18 @@ const deviceScreen = {
       device: { enum: Object.keys(FRAME_RATIO), title: 'Device', description: 'phone by default; also a tablet, a laptop, a monitor, a watch, a light browser, a desktop window, a bank card, a poster, a box, a mug or a T-shirt (their printed area is the screen)' },
       height: { type: 'number', minimum: 100, title: 'Height (px)', description: '86 % of the composition by default' },
       name: { type: 'string', title: 'Name', description: 'the group\'s name; the device\'s by default' },
+      frame: { type: 'string', format: 'layer', title: 'Frame', description: 'a device layer already in the composition (or its group): it is turned into the frame and its screen, where it stands' },
+      fill: { type: 'string', title: 'Fill', description: 'an image or a video of the project, or one of its compositions: it covers the screen (in place of what was there)' },
       at: { type: 'number', minimum: 0, title: 'Starts at (s)' },
       duration: { type: 'number', minimum: 0.1, title: 'Lasts (s)' },
     },
   },
   ai: { when: 'an interface drawn in layers (rows, cards, buttons, prices) inside a phone, a browser or a window; build the layers in the content group it returns and the screen clips them', avoid: 'a screenshot of the interface exists (ui.device with screen shows it as it is)' },
-  async run({ device = 'phone', height, name, at, duration }, ctx) {
+  async run({ device = 'phone', height, name, at, duration, frame: frameId, fill }, ctx) {
     const cid = ctx.compId, comp = ctx.doc.compositions[cid];
     if (!comp) throw new Error(`unknown composition: ${cid}`);
+    if (fill !== undefined && !(ctx.doc.assets[fill]?.type === 'image' || ctx.doc.assets[fill]?.type === 'video' || (ctx.doc.compositions[fill] && fill !== cid))) throw new Error(`${fill}: no image, video or composition of the project by that name`);
+    if (frameId !== undefined) return fillFrame(ctx.doc, cid, frameId, fill, name);
     const label = String(name || FRAME_NAME[device] || 'Device');
     if (!FRAME_RATIO[device]) throw new Error(`unknown device: ${device} (${Object.keys(FRAME_RATIO).join(', ')})`);
     // as tall as asked (86 % of the composition by default), never wider than 92 % of it
@@ -452,6 +524,7 @@ const deviceScreen = {
       [content]: { type: 'group', name: `${label} · content`, clip: clipId, transform: { position: [cx, cy] }, children: [] },
       [over]: frame('over'),
     };
+    if (fill !== undefined) { const m = fresh(`${key}-fill`); layers[m] = fillLayer(ctx.doc, fill, s); layers[content].children = [m]; }
     const ops = [
       ...Object.entries(layers).map(([id, value]) => ({ op: 'add', path: `/compositions/${cid}/layers/${id}`, value })),
       { op: 'add', path: `/compositions/${cid}/order/-`, value: gid },
@@ -466,6 +539,7 @@ const deviceScreen = {
 export const meta = { id: 'tramme/walkthrough', name: 'walkthrough', version: '1.3.0', description: 'Frames for screenshots or for an interface built in layers (phones, a tablet, a laptop, a monitor, a watch, browsers and windows) and mockups whose print is filled (a bank card, a poster, a box, a mug, a T-shirt), a clicking cursor, and tools that lay out the walkthrough and the frame', api: 1 };
 export const nodes = [device, cursor];
 export const tools = [walkthrough, deviceScreen];
+export { frameGroupOf };
 export const presets = [
   { name: 'ui-phone', title: 'Phone with screenshot', category: 'UI', description: 'a phone frame, its screen to fill', relative: true, layer: { type: 'ui.device', name: 'Phone', props: { device: 'phone', size: [0.5185, 1.037] } } },
   { name: 'ui-browser', title: 'Browser with screenshot', category: 'UI', description: 'a browser window with its address bar', relative: true, layer: { type: 'ui.device', name: 'Browser', props: { device: 'browser', size: [1.0185, 0.6667], url: 'tramme.app' } } },
@@ -514,6 +588,9 @@ export const messages = {
     'Browser with screenshot': 'Navigateur avec capture',
     'a browser window with its address bar': 'une fenêtre de navigateur avec sa barre d\'adresse',
     'a pointer with its click ripple': 'un pointeur avec l\'onde de son clic',
+    'a device layer already in the composition (or its group): it is turned into the frame and its screen, where it stands': 'un calque d’appareil déjà dans la composition (ou son groupe) : il devient le cadre et son écran, là où il est',
+    'Fill': 'Remplissage',
+    'an image or a video of the project, or one of its compositions: it covers the screen (in place of what was there)': 'une image ou une vidéo du projet, ou l’une de ses compositions : elle couvre l’écran (à la place de ce qu’il montrait)',
     'phone by default; also a tablet, a laptop, a monitor, a watch, a light browser, a desktop window, a bank card, a poster, a box, a mug or a T-shirt (their printed area is the screen)': 'téléphone par défaut ; aussi une tablette, un portable, un écran, une montre, un navigateur clair, une fenêtre de bureau, une carte bancaire, une affiche, une boîte, une tasse ou un tee-shirt (leur zone imprimée est l’écran)',
     'phone by default; a phone, a tablet, a watch: a vertical film; the others: a horizontal one': 'téléphone par défaut ; un téléphone, une tablette, une montre : un film vertical ; les autres : un film horizontal',
     'Phone with a camera hole': 'Téléphone à caméra ronde',

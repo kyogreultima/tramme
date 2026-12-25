@@ -4,7 +4,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
+import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
 import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf } from '../../../plugins/charts.js';
@@ -1585,6 +1585,7 @@ function applyOp(doc: TrammeDoc, op: { op: string; path: string; value?: unknown
   let container = doc as unknown as Record<string, unknown>;
   for (let i = 0; i < parts.length - 1; i++) container = container[parts[i]] as Record<string, unknown>;
   const last = parts[parts.length - 1];
+  if (op.op === 'remove') { if (Array.isArray(container)) container.splice(Number(last), 1); else delete container[last]; return; }
   if (last === '-' && op.op === 'add' && Array.isArray(container)) container.push(op.value);
   else container[last] = op.value;
 }
@@ -2142,6 +2143,62 @@ describe('the mockup frames (plan F10.1)', () => {
       expect(validate(next, registryOf()), kind).toEqual([]);
     }
     await expect(runTool(walkthrough.tools[0], doc, { screens: ['shot'], device: 'mug' })).rejects.toThrow(/unknown device/);
+  });
+});
+
+describe('a picture, a video or a composition on a mockup frame (plan F10.2)', () => {
+  const project = () => {
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 6 });
+    doc.assets.shot = { type: 'image', src: 'assets/shot.png' } as never;
+    doc.assets.clip = { type: 'video', src: 'assets/clip.mp4' } as never;
+    doc.compositions.app = { name: 'App', width: 400, height: 800, fps: 30, duration: 3, layers: {}, order: [] } as never;
+    const c = doc.compositions[doc.root];
+    c.layers.lap = { type: 'ui.device', name: 'My laptop', in: 1, out: 5, transform: { position: [700, 500], rotation: 4 }, props: { device: 'laptop', size: [900, 562] } } as never;
+    c.layers.holder = { type: 'group', children: ['lap'] } as never;
+    c.order.push('holder');
+    return doc;
+  };
+  const tool = walkthrough.tools[1];
+
+  it('turns a frame drawn whole into its parts where it stands, the screen covered by the picture, one undo away', async () => {
+    const start = project();
+    const out = await runTool(tool, start, { frame: 'lap', fill: 'shot' });
+    const { doc, inverse } = applyCore(start, out.ops as never), c = doc.compositions[doc.root];
+    expect(c.layers.holder.children).toEqual(['lap']);
+    const g = c.layers.lap;
+    expect(g).toMatchObject({ type: 'group', name: 'My laptop', in: 1, out: 5, transform: { position: [700, 500], rotation: 4 } });
+    const [under, clip, content, over] = g.children!.map((k) => c.layers[k]);
+    expect([under.type, clip.type, content.type, over.type]).toEqual(['ui.device', 'shape.rect', 'group', 'ui.device']);
+    expect([under.props!.part, over.props!.part]).toEqual(['under', 'over']);
+    expect(content.clip).toBe(g.children![1]);
+    const s = walkthrough.screenOf({ size: [900, 562], device: 'laptop' });
+    expect(c.layers[content.children![0]]).toMatchObject({ type: 'image', props: { image: 'shot', size: [s.w, s.h], fit: 'cover' }, transform: { position: [0, 0] } });
+    expect(validate(doc, registryOf())).toEqual([]);
+    expect(applyCore(doc, inverse).doc).toEqual(start);
+  });
+
+  it('puts a video or a composition on a frame already built, in place of what its screen showed', async () => {
+    let doc = project();
+    doc = applyOps(doc, (await runTool(tool, doc, { frame: 'lap', fill: 'shot' })).ops as never).doc;
+    const c0 = doc.compositions[doc.root], picture = c0.layers[c0.layers.lap.children![2]].children![0];
+    // dropped on the over part: the frame it belongs to
+    doc = applyOps(doc, (await runTool(tool, doc, { frame: c0.layers.lap.children![3], fill: 'clip' })).ops as never).doc;
+    let c = doc.compositions[doc.root], content = c.layers[c.layers.lap.children![2]];
+    expect(content.children!.map((k) => c.layers[k].type)).toEqual(['video']);
+    expect(c.layers[picture]).toBeUndefined();
+    doc = applyOps(doc, (await runTool(tool, doc, { frame: 'lap', fill: 'app' })).ops as never).doc;
+    c = doc.compositions[doc.root]; content = c.layers[c.layers.lap.children![2]];
+    const s = walkthrough.screenOf({ size: [900, 562], device: 'laptop' }), k = Math.max(s.w / 400, s.h / 800);
+    expect(c.layers[content.children![0]]).toMatchObject({ type: 'comp', props: { comp: 'app' } });
+    expect((c.layers[content.children![0]].transform!.scale as number[])[0]).toBeCloseTo(k, 3);
+    expect(validate(doc, registryOf())).toEqual([]);
+  });
+
+  it('refuses what cannot cover a screen, and a layer that is no frame', async () => {
+    const doc = project();
+    await expect(runTool(tool, doc, { frame: 'lap', fill: 'nothing' })).rejects.toThrow(/no image, video or composition/);
+    await expect(runTool(tool, doc, { frame: 'lap', fill: doc.root })).rejects.toThrow(/no image, video or composition/);
+    await expect(runTool(tool, doc, { frame: 'holder', fill: 'shot' })).rejects.toThrow(/no device frame/);
   });
 });
 

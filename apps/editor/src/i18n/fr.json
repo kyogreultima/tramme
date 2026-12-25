@@ -2000,6 +2000,8 @@
     "hdrUnavailable": "HDR : le canevas de ce navigateur ne peut pas encore le tenir, l'export reste en SDR"
   },
   "viewport": {
+    "dropOnFrame": "Relâchez pour remplir l'écran",
+    "frameFilled": "{name} remplit l'écran",
     "scopes": "Scopes",
     "hideScopes": "Masquer les scopes",
     "parade": "Parade",

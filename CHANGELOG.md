@@ -63,6 +63,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - 40 new colour looks in the Library's Colours tab, grouped by family: film stocks, seasons and hours, moods, black and white, retro, social media, corrections and travel.
 - A Look section in the inspector: set how much of a colour look a layer shows, hold Before / after to compare, put the same look on every shot, or take it off.
 - 13 new mockup frames in the Library: phones with a camera hole or a home button, tablet, laptop, monitor, watch, light browser, desktop window, bank card, poster, box, mug and T-shirt.
+- Drop a picture, a video or a composition on a mockup frame and it fills the frame's screen.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
