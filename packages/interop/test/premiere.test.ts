@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newProject } from '@tramme/project';
-import type { TrammeDoc } from '@tramme/core';
+import { Registry, type TrammeDoc } from '@tramme/core';
 import { captionCues, footageClips, footageSplit, pathUrl, soundClips, toSrt, toXmeml, type Timeline } from '../src/premiere.ts';
 
 function film(): TrammeDoc {
@@ -62,5 +62,32 @@ describe('the export for Premiere Pro', () => {
     expect(xml).toContain('<value>0.50119</value>');
     expect(pathUrl('C:\\out\\media\\my shot.mp4')).toBe('file://localhost/C:/out/media/my%20shot.mp4');
     expect(pathUrl('/tmp/a b.mov')).toBe('file://localhost/tmp/a%20b.mov');
+  });
+
+  // plan G1.3: each transition between two shots of the footage is a transition of the XML
+  it('carries the transitions: the two clips meet at the middle of the window, the transition over it', () => {
+    new Registry().use({ effects: [{ type: 'demo.iris', title: 'Iris', category: 'Transitions', stage: 'layer', transition: true, props: { from: { type: 'layer', default: null, nullable: true }, duration: { type: 'number', default: 0.6 } } }] }, 'demo.js');
+    const { doc } = newProject({ name: 'Cuts', width: 1280, height: 720, fps: 25, duration: 9 });
+    doc.assets.take = { type: 'video', src: 'assets/take.mp4' } as never;
+    const c = doc.compositions[doc.root];
+    c.layers = {
+      a: { type: 'video', name: 'A', in: 0, out: 3.5, props: { video: 'take', start: 0 } },
+      b: { type: 'video', name: 'B', in: 3, out: 6.4, props: { video: 'take', start: 10 }, effects: [{ id: 't', type: 'fx.transition', props: { from: 'a', kind: 'push', duration: 1 } }] },
+      c: { type: 'video', name: 'C', in: 6, out: 9, props: { video: 'take', start: 20 }, effects: [{ id: 't', type: 'demo.iris', props: { from: 'b', duration: 0.4 } }] },
+    } as never;
+    c.order = ['a', 'b', 'c'];
+    const { clips, warnings } = footageClips(doc, doc.root, fileOf);
+    expect(clips.map((x) => [x.name, x.at, x.offset, +x.duration.toFixed(3)])).toEqual([['A', 0, 0, 3.5], ['B', 3.5, 10.5, 2.7], ['C', 6.2, 20.2, 2.8]]);
+    expect(clips[1].transition).toEqual({ at: 3, duration: 1, effect: { name: 'Push', id: 'Push', category: 'Slide' } });
+    expect(clips[2].transition).toMatchObject({ at: 6, duration: 0.4, effect: { name: 'Cross Dissolve' } });
+    expect(warnings).toEqual(['"C": its transition is carried as a cross dissolve']);
+    const xml = toXmeml({ name: 'Cuts', width: 1280, height: 720, fps: 25, duration: 9, video: [clips], audio: [] });
+    expect(xml.match(/<transitionitem>/g)).toHaveLength(2);
+    expect(xml).toContain('<start>75</start><end>100</end><alignment>center</alignment><effect><name>Push</name>');
+    expect(xml).toContain('<start>150</start><end>160</end><alignment>center</alignment><effect><name>Cross Dissolve</name>');
+    // the clips meet at the cut, the transition just before the clip it brings in
+    expect(xml).toMatch(/<\/transitionitem><clipitem id="clipitem-2"><name>B<\/name>.*?<start>88<\/start><end>155<\/end>/);
+    expect(xml).toMatch(/<clipitem id="clipitem-1"><name>A<\/name>.*?<start>0<\/start><end>88<\/end>/);
+    expect(xml).toMatch(/<clipitem id="clipitem-3"><name>C<\/name>.*?<start>155<\/start>/);
   });
 });

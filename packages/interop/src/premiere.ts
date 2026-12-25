@@ -7,7 +7,7 @@
 // the captions come as subtitles (SRT). After Effects imports the same clips.
 // This module is pure: it says what goes where; packages/cli renders and copies.
 
-import { audioClips, captionGroups, isTranscript, staticValue, type Composition, type Layer, type TrammeDoc } from '@tramme/core';
+import { audioClips, captionGroups, isTranscript, staticValue, transitionEffectOf, type Composition, type Layer, type TrammeDoc } from '@tramme/core';
 
 /** a clip on the timeline: its file (an absolute path), where it starts in the sequence, where it starts in its file, how long it plays (s) */
 export interface TimelineClip {
@@ -20,7 +20,18 @@ export interface TimelineClip {
   gainDb?: number;
   /** a file of pictures with sound: its picture is on a video track, its sound on an audio one */
   kind: 'video' | 'audio';
+  /** the transition it comes in by from the clip before it on its track (plan G1.3): from `at` for `duration` s, centred on the cut */
+  transition?: { at: number; duration: number; effect: XmlTransition };
 }
+
+/** a transition as the XML names it: Premiere reads these, and puts its own default where it knows none */
+export interface XmlTransition { name: string; id: string; category: string }
+const DISSOLVE: XmlTransition = { name: 'Cross Dissolve', id: 'Cross Dissolve', category: 'Dissolve' };
+/** the built-in transition's kinds as the XML's transitions; any other transition (a plugin's) as a cross dissolve */
+const XML_TRANSITIONS: Record<string, XmlTransition> = {
+  crossfade: DISSOLVE, dip: { name: 'Dip to Color Dissolve', id: 'Dip to Color Dissolve', category: 'Dissolve' },
+  push: { name: 'Push', id: 'Push', category: 'Slide' }, slide: { name: 'Push', id: 'Push', category: 'Slide' }, whip: { name: 'Push', id: 'Push', category: 'Slide' },
+};
 
 export interface Timeline {
   name: string;
@@ -56,14 +67,31 @@ export function footageSplit(doc: TrammeDoc, compId: string): { footage: string[
 /** the footage as clips: each video layer's file, from where it starts in it, for as long as the layer runs */
 export function footageClips(doc: TrammeDoc, compId: string, fileOf: (asset: string) => string): { clips: TimelineClip[]; warnings: string[] } {
   const comp = doc.compositions[compId], warnings: string[] = [];
-  const clips = footageSplit(doc, compId).footage.map((id): TimelineClip => {
+  const ids = footageSplit(doc, compId).footage;
+  const clips = ids.map((id): TimelineClip => {
     const l = comp.layers[id], asset = String(staticValue(l.props?.video));
     const at = Math.max(0, l.in ?? 0), end = Math.min(l.out ?? comp.duration, comp.duration);
     const rate = Number(staticValue(l.props?.rate) ?? 1);
     if (rate !== 1 || staticValue(l.props?.loop) === true) warnings.push(`"${l.name ?? id}": its speed or loop is not carried to the timeline (the clip plays at normal speed)`);
     return { name: l.name ?? id, file: fileOf(asset), at, offset: Math.max(0, Number(staticValue(l.props?.start) ?? 0)), duration: Math.max(0, end - at), kind: 'video' };
-  }).filter((c) => c.duration > 0);
-  return { clips, warnings };
+  });
+  // a transition between two shots of the footage (plan G1.3): the XML has the two clips meet at the middle of
+  // its window, each running into the other's half on its file's handle, and the transition over the window
+  for (const [i, id] of ids.entries()) {
+    const tr = transitionEffectOf(comp.layers[id]);
+    if (!tr || tr.enabled === false) continue;
+    const j = ids.indexOf(String(staticValue(tr.props?.from) ?? ''));
+    const name = comp.layers[id].name ?? id;
+    if (j < 0) { warnings.push(`"${name}": its transition comes from a layer that is not footage, so it is carried as a cut`); continue; }
+    const a = clips[j], b = clips[i], d = Math.min(Number(staticValue(tr.props?.duration)) || 0.5, b.duration), half = d / 2;
+    const cut = b.at + half;
+    const kind = tr.type === 'fx.transition' ? String(staticValue(tr.props?.kind) ?? 'crossfade') : '';
+    const effect = XML_TRANSITIONS[kind] ?? DISSOLVE;
+    if (effect === DISSOLVE && kind !== 'crossfade') warnings.push(`"${name}": its transition is carried as a cross dissolve`);
+    a.duration = Math.max(0, Math.min(a.at + a.duration, cut) - a.at);
+    clips[i] = { ...b, at: cut, offset: b.offset + half, duration: Math.max(0, b.duration - half), transition: { at: b.at, duration: d, effect } };
+  }
+  return { clips: clips.filter((c) => c.duration > 0), warnings };
 }
 
 /** the track a sound goes on: the voices first, then the music, then the rest */
@@ -157,13 +185,19 @@ export function toXmeml(tl: Timeline): string {
     return `<file id="${x.id}"><name>${esc(name)}</name><pathurl>${esc(pathUrl(path))}</pathurl>${rate}<duration>${x.frames}</duration><media>${media}</media></file>`;
   };
   const clip = (c: TimelineClip, audio: boolean) => {
-    const start = f(c.at), end = start + Math.max(1, f(c.duration)), inn = f(c.offset);
+    const start = f(c.at), end = Math.max(start + 1, f(c.at + c.duration)), inn = f(c.offset);
     const level = audio && c.gainDb !== undefined && c.gainDb !== 0
       ? `<filter><effect><name>Audio Levels</name><effectid>audiolevels</effectid><effectcategory>audiolevels</effectcategory><effecttype>audiolevels</effecttype><mediatype>audio</mediatype><parameter><parameterid>level</parameterid><name>Level</name><valuemin>0</valuemin><valuemax>3.98109</valuemax><value>${Math.min(3.98109, 10 ** (c.gainDb / 20)).toFixed(5)}</value></parameter></effect></filter>`
       : '';
     return `<clipitem id="clipitem-${++n}"><name>${esc(c.name)}</name><enabled>TRUE</enabled><duration>${files.get(c.file)!.frames}</duration>${rate}<start>${start}</start><end>${end}</end><in>${inn}</in><out>${inn + (end - start)}</out>${file(c.file)}${audio ? '<sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack>' : ''}${level}</clipitem>`;
   };
-  const track = (list: TimelineClip[], audio: boolean) => `<track>${[...list].sort((a, b) => a.at - b.at).map((c) => clip(c, audio)).join('')}</track>`;
+  // a transition before the clip it brings in: over its window, centred on the cut (the two clips meet there)
+  const transition = (c: TimelineClip) => {
+    if (!c.transition) return '';
+    const { at, duration, effect } = c.transition;
+    return `<transitionitem>${rate}<start>${f(at)}</start><end>${f(at + duration)}</end><alignment>center</alignment><effect><name>${esc(effect.name)}</name><effectid>${esc(effect.id)}</effectid><effectcategory>${esc(effect.category)}</effectcategory><effecttype>transition</effecttype><mediatype>video</mediatype></effect></transitionitem>`;
+  };
+  const track = (list: TimelineClip[], audio: boolean) => `<track>${[...list].sort((a, b) => a.at - b.at).map((c) => transition(c) + clip(c, audio)).join('')}</track>`;
   const format = `<format><samplecharacteristics>${rate}<width>${tl.width}</width><height>${tl.height}</height><pixelaspectratio>square</pixelaspectratio><fielddominance>none</fielddominance></samplecharacteristics></format>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE xmeml>
