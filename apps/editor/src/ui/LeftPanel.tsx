@@ -3,7 +3,7 @@
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { addLayer, applyOps, presetLayerOf, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext } from '@tramme/core';
+import { addLayer, applyOps, presetLayerOf, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext , embeddable, fontNames } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
 import { duplicateOps, fitCompOps, fitOnAdd, flatTree, freshId, insertOps, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
 import { ColorField, longPress, menuMatches, openMenu, phoneLayout, Seg, Swatch, useFit, TextInput, resolveColor, type MenuEntry, type MenuItem } from './controls.tsx';
@@ -603,6 +603,13 @@ export async function importFiles(picked: FileList | File[] | Picked[]): Promise
     }
     const type = typeOfFile(f.name);
     if (!type) { toast(unsupported(f.name), 'error'); continue; }
+    // a font: its own family name, and only when its licence lets it travel in a project (plan I4)
+    let named: string | null = null;
+    if (type === 'font') {
+      const n = fontNames(await f.arrayBuffer());
+      if (n && !embeddable(n.fsType)) { toast(t('fontPicker.restricted', { name: f.name }), 'error', 10000); continue; }
+      named = n?.family ?? null;
+    }
     // a video or a sound this browser cannot decode: refused now, with what to do, not imported to fail later (plan C17)
     if (type === 'video' || type === 'audio') {
       const verdict = await checkMedia(f, type);
@@ -624,7 +631,7 @@ export async function importFiles(picked: FileList | File[] | Picked[]): Promise
     added.set(hash, id);
     placed.push(id);
     const asset: Asset = { type, src, name: f.name.replace(/\.[^.]+$/, ''), hash };
-    if (type === 'font') asset.family = asset.name;
+    if (type === 'font') asset.family = named ?? asset.name;
     ops.push({ op: 'add' as const, path: pointer('assets', id), value: asset });
     // an animated GIF or WebP shows still as a picture: offered as a video (plan C17)
     if (type === 'image') void offerAnimatedAsVideo(f);

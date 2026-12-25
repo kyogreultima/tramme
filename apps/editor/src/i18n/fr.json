@@ -1376,6 +1376,12 @@
     "clearHint": "Retirer tous les styles des mots choisis"
   },
   "fontPicker": {
+    "local": "Polices de cet ordinateur",
+    "onComputer": "Sur cet ordinateur",
+    "localRefused": "Les polices de cet ordinateur n’ont pas pu être listées (la permission n’a pas été donnée)",
+    "restricted": "{name} : sa licence ne permet pas de l’inclure dans un projet",
+    "missing": "Cette police n’a pas pu être chargée : son fichier manque",
+    "dropHint": "Déposez un fichier de police ici pour l’ajouter",
     "search": "Chercher par nom, ou taper des lettres pour trouver les polices qui les ont",
     "inProject": "Dans le projet",
     "favourites": "Favorites",
@@ -2835,6 +2841,8 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Fallback font": "Police de secours",
+    "for the letters the font does not have (another script)": "pour les lettres que la police n’a pas (une autre écriture)",
     "OpenType features": "Fonctions OpenType",
     "Optical size": "Taille optique",
     "Other axes": "Autres axes",

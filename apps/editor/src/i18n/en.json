@@ -1376,6 +1376,12 @@
     "clearHint": "Take every style off the chosen words"
   },
   "fontPicker": {
+    "local": "Fonts on this computer",
+    "onComputer": "On this computer",
+    "localRefused": "The fonts on this computer could not be listed (the permission was not given)",
+    "restricted": "{name}: its licence does not let it be included in a project",
+    "missing": "This font could not be loaded: its file is missing",
+    "dropHint": "Drop a font file here to add it",
     "search": "Search by name, or type letters to find fonts that have them",
     "inProject": "In the project",
     "favourites": "Favourites",

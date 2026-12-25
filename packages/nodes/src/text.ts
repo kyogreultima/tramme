@@ -18,10 +18,12 @@ export const TYPE: PropSchema = {
 export interface TypeProps { font: string | null; size: number; weight: number; italic: boolean; tracking: number; color: Paint; align: 'left' | 'center' | 'right' }
 
 /** set font, tracking and colour on the context */
-export function setType(ctx: CanvasRenderingContext2D, p: Omit<TypeProps, 'align'> & FontSettings, host: Host) {
+export function setType(ctx: CanvasRenderingContext2D, p: Omit<TypeProps, 'align'> & FontSettings & { fallback?: string | null }, host: Host) {
   // the layer's axes and features (plan I4): a variant of its family, made once
   const base = p.font ? host.asset<string>(p.font) : 'sans-serif', family = p.font ? fontVariant(base, fontSettings(p)) : base;
-  ctx.font = `${p.italic ? 'italic ' : ''}${Math.round(p.weight)} ${p.size.toFixed(2)}px "${family}", sans-serif`;
+  // the letters the font lacks, in the fallback chosen (another script: plan I4), then the browser's own
+  const fallback = p.fallback ? `"${host.asset<string>(p.fallback)}", ` : '';
+  ctx.font = `${p.italic ? 'italic ' : ''}${Math.round(p.weight)} ${p.size.toFixed(2)}px "${family}", ${fallback}sans-serif`;
   ctx.letterSpacing = `${p.tracking * p.size}px`;
   const fill = canvasPaint(ctx, p.color);
   if (fill) ctx.fillStyle = fill;
@@ -98,7 +100,7 @@ interface TextProps extends TypeProps {
   width: number | null; height: number | null; wrap: 'words' | 'letters' | 'balance' | 'pretty'; verticalAlign: 'top' | 'middle' | 'bottom';
   justify: boolean; fit: 'none' | 'shrink' | 'grow'; minSize: number; maxLines: number; padding: number;
   box: Paint | null; boxRadius: number; boxMode: 'block' | 'line' | 'word';
-  wdth: number | null; slnt: number | null; opsz: number | null; axes: Record<string, number> | null; features: string;
+  wdth: number | null; slnt: number | null; opsz: number | null; axes: Record<string, number> | null; features: string; fallback: string | null;
   stroke: Paint | null; strokeWidth: number; strokePosition: 'behind' | 'front'; strokeJoin: CanvasLineJoin; stroke2: Paint | null; stroke2Width: number;
   underline: boolean; underlineWidth: number; underlineOffset: number; underlineColor: Paint | null; strike: boolean; highlight: Paint | null;
 }
@@ -109,6 +111,7 @@ export const TEXT_FONT: PropSchema = {
   slnt: { type: 'number', default: null, nullable: true, min: -90, max: 90, step: 0.5, unit: 'deg', label: 'Slant axis', group: 'Font', description: 'a variable font\'s slant (its slnt axis)' },
   opsz: { type: 'number', default: null, nullable: true, min: 1, step: 0.5, label: 'Optical size', group: 'Font', description: 'a variable font\'s optical size (its opsz axis); empty, the font follows the type size' },
   axes: { type: 'json', default: null, nullable: true, animatable: false, label: 'Other axes', group: 'Font', description: 'a variable font\'s own axes by their tags, as { "GRAD": 50 }' },
+  fallback: { type: 'asset', default: null, nullable: true, assetType: 'font', label: 'Fallback font', group: 'Font', description: 'for the letters the font does not have (another script)' },
   features: { type: 'string', default: '', animatable: false, label: 'OpenType features', group: 'Font', description: 'their tags, separated by spaces: tnum (figures of one width), onum (old-style figures), smcp (small capitals), frac (fractions), ss01 (a stylistic set); -liga turns ligatures off' },
 };
 
@@ -154,7 +157,7 @@ export function textLayout(ctx: CanvasRenderingContext2D, p: TextProps, host?: H
 
 /** the type of a run: the layer's, changed by the run's style (its size relative, at the size the lines are set at) */
 const runType = (p: TextProps, st: TextRunStyle, size: number) => ({
-  wdth: p.wdth, slnt: p.slnt, opsz: p.opsz, axes: p.axes, features: p.features,
+  wdth: p.wdth, slnt: p.slnt, opsz: p.opsz, axes: p.axes, features: p.features, fallback: p.fallback,
   font: st.font !== undefined ? st.font : p.font, size: size * (st.size ?? 1), weight: st.weight ?? p.weight, italic: st.italic ?? p.italic,
   tracking: st.tracking ?? p.tracking, color: st.color ?? p.color,
 });

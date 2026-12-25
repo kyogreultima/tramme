@@ -16,6 +16,11 @@ import { mainScript, scriptSample } from '../typefaces/samples.ts';
 import { findFamilies, projectFamilies, type Family } from '../typefaces/pick.ts';
 import { bringTypeface } from '../typefaces/tools.ts';
 import { Popover } from './controls.tsx';
+import { importFiles } from './LeftPanel.tsx';
+import { embeddable, fontNames } from '@tramme/core';
+
+/** a font installed on this computer, as Local Font Access gives it */
+interface LocalFont { family: string; fullName: string; postscriptName: string; style: string; blob(): Promise<Blob> }
 
 /** a catalogue family's preview face, fetched once (its regular weight, in its own script) */
 const previews = new Map<string, Promise<void>>();
@@ -61,6 +66,32 @@ export function FontField({ value, doc, onCommit, nullable }: { value: string | 
       onCommit(r.ids[0]); remember(f.family); setAnchor(null);
     } finally { setBusy(null); }
   };
+  /** font files dropped on the picker, or taken from this computer: imported, the first one chosen */
+  const take = async (files: File[]) => {
+    setError(null);
+    const ids = await importFiles(files);
+    const font = ids.find((id) => S.doc.peek().assets[id]?.type === 'font');
+    if (!font) return;
+    onCommit(font); remember(S.doc.peek().assets[font].family || font); setAnchor(null);
+  };
+  // the fonts installed on this computer, with the person's permission (Chromium's Local Font Access)
+  const [local, setLocal] = useState<LocalFont[] | null>(null);
+  const canLocal = typeof (globalThis as { queryLocalFonts?: unknown }).queryLocalFonts === 'function';
+  const listLocal = async () => {
+    setError(null);
+    try { setLocal(await (globalThis as unknown as { queryLocalFonts(): Promise<LocalFont[]> }).queryLocalFonts()); } catch { setError(t('fontPicker.localRefused')); }
+  };
+  const takeLocal = async (f: LocalFont) => {
+    setBusy(f.family);
+    try {
+      const blob = await f.blob(), n = fontNames(await blob.arrayBuffer());
+      // only a font whose licence lets it travel in a project is included (plan I4)
+      if (n && !embeddable(n.fsType)) { setError(t('fontPicker.restricted', { name: f.fullName })); return; }
+      await take([new File([blob], `${f.postscriptName || f.family}.${/OTTO/.test(String.fromCharCode(...new Uint8Array(await blob.slice(0, 4).arrayBuffer()))) ? 'otf' : 'ttf'}`)]);
+    } finally { setBusy(null); }
+  };
+  const localFamilies = local ? [...new Map(local.filter((f) => !query.trim() || f.family.toLowerCase().includes(query.trim().toLowerCase())).map((f) => [f.family, f])).values()].slice(0, 60) : [];
+
   const star = (f: string) => { const fav = prefs.peek().fontFavourites; setPrefs({ fontFavourites: fav.includes(f) ? fav.filter((x) => x !== f) : [f, ...fav].slice(0, 24) }); };
 
   const row = (f: Family, key: string) => {
@@ -83,8 +114,10 @@ export function FontField({ value, doc, onCommit, nullable }: { value: string | 
       <button class="field font-current" onClick={(e) => setAnchor(anchor ? null : e.currentTarget as HTMLElement)} style={family ? { fontFamily: `"${family}", sans-serif` } : {}}>
         {current?.name || family || t('fontPicker.none')}
       </button>
+      {value && S.offline.value.includes(value) && <div class="font-missing">{t('fontPicker.missing')}</div>}
       {anchor && (
         <Popover anchor={anchor} onClose={() => setAnchor(null)} class="font-picker">
+          <div class="font-drop" onDragOver={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} onDrop={(e) => { if (!e.dataTransfer?.files.length) return; e.preventDefault(); void take([...e.dataTransfer.files]); }}>
           <input ref={search} class="font-search" type="search" value={query} placeholder={t('fontPicker.search')} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
           {error && <div class="font-error">{error}</div>}
           {query.trim()
@@ -96,6 +129,12 @@ export function FontField({ value, doc, onCommit, nullable }: { value: string | 
               {section(t('fontPicker.recent'), recent, 'r')}
               {family && section(t('fontPicker.pairs', { name: family }), pairs, 'w')}
             </>}
+          {canLocal && (local === null
+            ? <button class="btn sm font-local" onClick={() => void listLocal()}>{t('fontPicker.local')}</button>
+            : <div class="font-section"><div class="font-head">{t('fontPicker.onComputer')}</div>{localFamilies.map((f) => (
+              <div class="font-row" key={f.postscriptName}><button class="font-pick" disabled={!!busy} onClick={() => void takeLocal(f)} style={{ fontFamily: `"${f.family}", sans-serif` }}><span class="font-name">{f.family}</span>{busy === f.family && <span class="font-sample">{t('fontPicker.bringing')}</span>}</button></div>))}</div>)}
+          <div class="font-empty">{t('fontPicker.dropHint')}</div>
+          </div>
         </Popover>
       )}
     </div>

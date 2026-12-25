@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHROME } from '../../src/browser.ts';
 import { openProject, startEditor, type Editor } from './editor.ts';
 
+const inter = fs.readFileSync(new URL('../../../../examples/launch-film/assets/fonts/Inter.ttf', import.meta.url)).toString('base64');
 const caveat = `data:font/woff2;base64,${fs.readFileSync(new URL('../../../../plugins/handmade/Caveat-Medium.woff2', import.meta.url)).toString('base64')}`;
 
 describe.skipIf(!CHROME)('the font picker', () => {
@@ -48,6 +49,16 @@ describe.skipIf(!CHROME)('the font picker', () => {
       await page.waitForFunction(() => document.querySelectorAll('.font-picker .font-row').length > 3, { timeout: 20_000 });
       const samples = await page.evaluate(() => [...document.querySelectorAll('.font-picker .font-sample')].map((e) => e.textContent ?? ''));
       expect(samples.length).toBeGreaterThan(3);
+      // a font file dropped on the picker: imported under its own family name, and chosen
+      await page.evaluate((b64) => {
+        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), dt = new DataTransfer();
+        dt.items.add(new File([bytes], 'some-file-name.ttf', { type: 'font/ttf' }));
+        document.querySelector('.font-drop')!.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      }, inter);
+      await page.waitForFunction(() => { const T = (window as any).__tramme, d = T.S.doc.peek(), f = d.compositions[T.S.compId.peek()].layers.t.props.font; return f && f !== 'cav' && d.assets[f]?.family === 'Inter'; }, { timeout: 20_000 });
+      // a font whose file is missing says so
+      await page.evaluate(() => { const T = (window as any).__tramme, c = T.S.compId.peek(); T.commit('gone', [{ op: 'add', path: '/assets/gone', value: { type: 'font', src: 'assets/no-such-font.ttf', family: 'Gone' } }, { op: 'replace', path: `/compositions/${c}/layers/t/props/font`, value: 'gone' }]); });
+      await page.waitForSelector('.font-missing', { timeout: 20_000 });
     } finally { await p.close(); }
   }, 180_000);
 });

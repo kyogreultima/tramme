@@ -74,3 +74,30 @@ export function fontVariant(family: string, s: { variation: string; feature: str
   variants.set(key, name);
   return name;
 }
+
+/** a font file's own family name (name table, typographic family first) and what its licence lets a project do with it (OS/2 fsType) */
+export function fontNames(bytes: ArrayBuffer | Uint8Array): { family: string | null; fsType: number | null } | null {
+  try {
+    const d = view(bytes), magic = d.getUint32(0);
+    if (magic !== 0x00010000 && magic !== 0x4f54544f && magic !== 0x74727565) return null;
+    const tables = d.getUint16(4), at: Record<string, number> = {};
+    for (let i = 0; i < tables; i++) at[tagAt(d, 12 + i * 16)] = d.getUint32(12 + i * 16 + 8);
+    let family: string | null = null;
+    if (at.name !== undefined) {
+      const base = at.name, count = d.getUint16(base + 2), strings = base + d.getUint16(base + 4);
+      const found: Record<number, string> = {};
+      for (let i = 0; i < count; i++) {
+        const r = base + 6 + i * 12, platform = d.getUint16(r), encoding = d.getUint16(r + 2), id = d.getUint16(r + 6), len = d.getUint16(r + 8), off = d.getUint16(r + 10);
+        if ((id !== 1 && id !== 16) || found[id]) continue;
+        if (platform === 3 && (encoding === 1 || encoding === 10)) { let s = ''; for (let k = 0; k < len; k += 2) s += String.fromCharCode(d.getUint16(strings + off + k)); found[id] = s; }
+        else if (platform === 1 && encoding === 0) { let s = ''; for (let k = 0; k < len; k++) s += String.fromCharCode(d.getUint8(strings + off + k)); found[id] ??= s; }
+      }
+      family = (found[16] || found[1] || '').trim() || null;
+    }
+    const fsType = at['OS/2'] !== undefined ? d.getUint16(at['OS/2'] + 8) : null;
+    return { family, fsType };
+  } catch { return null; }
+}
+
+/** a font whose licence lets it travel in a project: not restricted (fsType 2 alone) and not bitmaps only */
+export const embeddable = (fsType: number | null) => fsType === null || (!((fsType & 0x000f) === 0x0002) && !(fsType & 0x0200));
