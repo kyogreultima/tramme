@@ -1346,6 +1346,12 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "conic": "Conic",
+    "mesh": "Mesh",
+    "perlin": "Perlin",
+    "simplex": "Simplex",
+    "cells": "Cells",
+    "fractal": "Fractal",
     "lensDistort": "Bend",
     "lensCorrect": "Correct",
     "toPolar": "Wrap round",

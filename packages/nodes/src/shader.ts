@@ -4,7 +4,7 @@
 // uTime (layer time, s), uSize (px), uColorA, uColorB (rgba) and uParams
 // (p1..p4). Programs are compiled once per source.
 
-import { noteGpuLoss, parseColor, type NodeType, type Vec2 } from '@tramme/core';
+import { noteGpuLoss, parseColor, type Host, type NodeType, type Vec2 } from '@tramme/core';
 
 export const DEFAULT_SHADER = `// uv: 0..1, y pointing down; uTime: layer time (s)
 vec4 shade(vec2 uv) {
@@ -43,8 +43,9 @@ function context(): GL {
   return made;
 }
 
-function program(g: GL, code: string): WebGLProgram {
-  const hit = g.programs.get(code);
+function program(g: GL, code: string, head = HEAD): WebGLProgram {
+  const src = head + code + TAIL;
+  const hit = g.programs.get(src);
   if (hit instanceof Error) throw hit;
   if (hit) return hit;
   const { gl } = g;
@@ -57,18 +58,41 @@ function program(g: GL, code: string): WebGLProgram {
   try {
     const p = gl.createProgram()!;
     gl.attachShader(p, mk(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(p, mk(gl.FRAGMENT_SHADER, HEAD + code + TAIL));
+    gl.attachShader(p, mk(gl.FRAGMENT_SHADER, src));
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`shader : ${gl.getProgramInfoLog(p)}`);
-    g.programs.set(code, p);
+    g.programs.set(src, p);
     return p;
   } catch (e) {
-    g.programs.set(code, e as Error);
+    g.programs.set(src, e as Error);
     throw e;
   }
 }
 
-const rgba = (c: string) => { const [r, g, b, a] = parseColor(c); return [r / 255, g / 255, b / 255, a]; };
+/**
+ * Draws a fragment shader over a frame of this size, centred on the origin: `head` declares its
+ * uniforms (uTime and uSize among them), `code` defines `vec4 shade(vec2 uv)`, and `set` gives the
+ * values of the uniforms of its own (the shader layer's, a generator's)
+ */
+export function paintShader(ctx: CanvasRenderingContext2D, host: Host, size: Vec2, resolution: number, code: string, head: string, set: (gl: WebGL2RenderingContext, prog: WebGLProgram) => void) {
+  const [w, h] = size;
+  if (w <= 0 || h <= 0) return;
+  const g = context(), { gl } = g;
+  const pw = Math.max(1, Math.round(w * resolution)), ph = Math.max(1, Math.round(h * resolution));
+  if (g.canvas.width !== pw || g.canvas.height !== ph) { g.canvas.width = pw; g.canvas.height = ph; }
+  const prog = program(g, code, head);
+  gl.viewport(0, 0, pw, ph);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.useProgram(prog);
+  gl.uniform1f(gl.getUniformLocation(prog, 'uTime'), host.t - (host.layerIn ?? 0));
+  gl.uniform2f(gl.getUniformLocation(prog, 'uSize'), pw, ph);
+  set(gl, prog);
+  gl.bindVertexArray(g.vao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  ctx.drawImage(g.canvas, -w / 2, -h / 2, w, h);
+}
+
+export const rgba = (c: string) => { const [r, g, b, a] = parseColor(c); return [r / 255, g / 255, b / 255, a]; };
 
 interface ShaderProps { code: string; size: Vec2; colorA: string; colorB: string; p1: number; p2: number; p3: number; p4: number; resolution: number }
 
@@ -90,23 +114,11 @@ export const shader: NodeType<ShaderProps> = {
   bounds: ({ size: [w, h] }) => ({ x: -w / 2, y: -h / 2, w, h }),
   render: {
     canvas2d(ctx, p, host) {
-      const [w, h] = p.size;
-      if (w <= 0 || h <= 0) return;
-      const g = context(), { gl } = g;
-      const pw = Math.max(1, Math.round(w * p.resolution)), ph = Math.max(1, Math.round(h * p.resolution));
-      if (g.canvas.width !== pw || g.canvas.height !== ph) { g.canvas.width = pw; g.canvas.height = ph; }
-      const prog = program(g, p.code);
-      gl.viewport(0, 0, pw, ph);
-      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.useProgram(prog);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uTime'), host.t - (host.layerIn ?? 0));
-      gl.uniform2f(gl.getUniformLocation(prog, 'uSize'), pw, ph);
-      gl.uniform4fv(gl.getUniformLocation(prog, 'uColorA'), rgba(p.colorA));
-      gl.uniform4fv(gl.getUniformLocation(prog, 'uColorB'), rgba(p.colorB));
-      gl.uniform4f(gl.getUniformLocation(prog, 'uParams'), p.p1, p.p2, p.p3, p.p4);
-      gl.bindVertexArray(g.vao);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      ctx.drawImage(g.canvas, -w / 2, -h / 2, w, h);
+      paintShader(ctx, host, p.size, p.resolution, p.code, HEAD, (gl, prog) => {
+        gl.uniform4fv(gl.getUniformLocation(prog, 'uColorA'), rgba(p.colorA));
+        gl.uniform4fv(gl.getUniformLocation(prog, 'uColorB'), rgba(p.colorB));
+        gl.uniform4f(gl.getUniformLocation(prog, 'uParams'), p.p1, p.p2, p.p3, p.p4);
+      });
     },
   },
 };

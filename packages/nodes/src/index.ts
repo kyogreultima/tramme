@@ -5,6 +5,7 @@ import { GRADING } from './grading.ts';
 import { comp } from './comp.ts';
 import { particles } from './particles.ts';
 import { shader } from './shader.ts';
+import { GENERATORS } from './generators.ts';
 import { image } from './image.ts';
 import { model } from './model.ts';
 import { solid } from './solid.ts';
@@ -27,7 +28,7 @@ import { EFFECT_NOTES, NODE_NOTES } from './notes.ts';
 export { canvasPaint, fillStroke, toPath2D } from './paint.ts';
 export { setWebSceneSource, setWebSceneState, type WebSceneAsk, type WebSceneShot, type WebSceneState } from './webscene.ts';
 export type { CodeEntry } from './misc.ts';
-export const NODES = [rect, ellipse, path, image, model, solid, sequence, video, webscene, text, captions, counter, tag, receipt, callout, group, comp, adjust, particles, shader, follow, rope, cloth, flock, code, audio, timeShift];
+export const NODES = [rect, ellipse, path, image, model, solid, sequence, video, webscene, text, captions, counter, tag, receipt, callout, group, comp, adjust, particles, shader, follow, rope, cloth, flock, code, audio, timeShift, ...GENERATORS];
 export const EFFECTS = [vignette, grain, bloom, exposure, chromatic, whip, grade, blur, blurDirectional, blurRadial, blurZoom, tiltShift, blurVariable, bokeh, surfaceBlur, backdrop, sharpen, denoise, edges, emboss, pixelate, posterize, threshold, gradientMap, dither, halftone, crosshatch, ascii, comic, kuwahara, oil, watercolor, pencil, mosaic, stainedGlass, lowPoly, rgbSplit, scanlines, interlace, crt, glitch, vhs, oldTv, film8, datamosh, wave, ripple, twirl, bulge, pinch, lens, fisheye, polar, kaleidoscope, tile, turbulence, heatHaze, bend, perspective, liquify, mesh, lightRays, lightSweep, shimmer, spotlight, neon, lensFlare, anamorphic, halation, volumetric, outline, innerShadow, innerGlow, bevel, sticker, gradientOverlay, longShadow, extrude, reflection, shadow, glow, color, tint, matte, smooth, displace, mirror, parallax, depthBlur, transition, morph, reveal, key, lut, curves, wheels, ...GRADING, pin];
 // notes for the assistant (list_nodes)
 for (const n of NODES) n.ai ??= NODE_NOTES[n.type];
