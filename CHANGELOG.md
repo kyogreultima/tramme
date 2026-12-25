@@ -38,6 +38,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A Transparent background option in the export: the preview shows the checkerboard, and formats that cannot keep transparency (MP4, JPEG) say so.
 - Vector exports: layers drawn by code (particles, shaders, plugin nodes, 3D) now reach SVG files as shapes or as pictures, and Lottie files as pictures, with the weight announced before the export; SVG can carry its text as outlines, and a simple film can be exported as an animated SVG.
 - Export: captions can go apart from the picture or both ways, as an SRT, WebVTT, ASS or plain text file within the exported range, and MP4 and WebM films carry them as a captions track.
+- Export: a Preview to send button makes a light 540p MP4 with the fast blur in moments, with the project's name and the time burned in, and the blur menu offers the fast blur for any export.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

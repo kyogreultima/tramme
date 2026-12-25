@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
-import { audioClips, pointer, stringifyDoc, type TrammeDoc } from '@tramme/core';
+import { audioClips, exportSizeOf, pointer, stringifyDoc, type TrammeDoc } from '@tramme/core';
 import { DOCUMENT } from '@tramme/project';
 import { api } from '../api.ts';
 import { confirmWith } from '../confirm.ts';
@@ -40,7 +40,7 @@ import { AccountMenu } from './AccountMenu.tsx';
 import { locale, m, t } from '../i18n/index.ts';
 import { go } from '../nav.ts';
 import { encodableDeep, warmEncoder } from '../encoders.ts';
-import { exportOptionsOf, exportSettings, keepsAlpha, loadExportSettings, transparentDoc } from '../export-settings.ts';
+import { exportOptionsOf, exportSettings, keepsAlpha, loadExportSettings, saveExportSettings, transparentDoc } from '../export-settings.ts';
 import { ExportSettings } from './ExportSettings.tsx';
 
 const FORMATS: [string, string, number, number][] = [
@@ -187,6 +187,8 @@ function goToProblem(problem: ExportProblem) {
   if (problem.time !== undefined) setTime(problem.time);
   if (layer && comp.peek().layers[layer.id]) S.selection.value = [layer.id];
 }
+/** the size of a film for review (plan D18): small enough to send, large enough to read */
+const REVIEW_SIZE = '540p';
 const running = () => { const j = panelExport(); return !!j && (j.status === 'waiting' || j.status === 'running'); };
 
 function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
@@ -226,12 +228,13 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   const trim = () => commit(t('topbar.trimToContent'), [{ op: 'replace', path: pointer('compositions', S.compId.peek(), 'duration'), value: end }]);
   // the film as it is now, as an export of the queue; `skip`: layers left out of it only (one that stopped the last one), the document left as it is
   const jobOf = (extra: Partial<QueuedExport> = {}, skip: FailedLayer[] = []): QueuedExport => {
-    const compId = S.compId.peek(), format = expFormat.value;
+    const compId = S.compId.peek(), format = extra.format ?? expFormat.value;
     return {
       id: `${Date.now()}-${exportQueue.jobs.length}`, label: t('topbar.queuedName', { name: S.project.peek().name, format }), format,
       doc: S.doc.peek(), skip,
       base: new URL(S.docUrl.peek(), location.href).href, compId, registry: S.registry.peek(), project: S.project.peek().name, projectId: S.project.peek().id, where: exportProject(),
-      samples: expSamples.value === 'doc' ? undefined : Number(expSamples.value), depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, t: S.time.peek(), ...encode, encode,
+      samples: expSamples.value === 'doc' || expSamples.value === 'fast' ? undefined : Number(expSamples.value), depth: expDeep.value && deepable && deepLabel ? 10 : 8, range, t: S.time.peek(), ...encode, encode,
+      ...(expSamples.value === 'fast' ? { encode: { ...encode, profile: 'fast' as const } } : {}),
       ...extra,
       // a transparent background (plan D15): the composition's left out, in a format that keeps alpha
       ...(exportSettings.peek().transparent && keepsAlpha(format, exportSettings.peek(), expDeep.value && deepable && deepLabel ? 10 : 8)
@@ -253,6 +256,19 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
     const { withoutLayer } = await import('../webexport.ts');
     const doc = skip.reduce((d, l) => withoutLayer(d, l, S.compId.peek()), S.doc.peek());
     const job = jobOf({ picked, software, doc }, skip);
+    exportQueue.add(job);
+    panelJob.value = job.id;
+  };
+  // a film to send for review (plan D18): 540p, the fast blur, a light rate, in MP4, the name and the time burned in as chosen;
+  // the panel's own choices left as they are
+  const review = async () => {
+    void allowNotifications();
+    const p = S.project.peek(), s = exportSettings.peek(), cur = comp.peek();
+    const sized = exportSizeOf(cur.width, cur.height, REVIEW_SIZE);
+    const scale = sized && sized.scale < 1 ? sized.scale : undefined;
+    const burn = { name: s.reviewName === false ? undefined : p.name, timecode: s.reviewTimecode !== false };
+    const encode = { scale, level: 'light' as const, profile: 'fast' as const, review: burn };
+    const job = jobOf({ format: 'mp4', samples: undefined, depth: 8, scale, fps: undefined, encode, label: t('topbar.reviewQueued', { name: p.name }), fileName: `${safeName(p.name)}-${t('topbar.reviewFile')}` });
     exportQueue.add(job);
     panelJob.value = job.id;
   };
@@ -327,8 +343,12 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
         <button class="btn" onClick={exportAll}><Icon name="film" />{t('topbar.exportAllShorts', { n: shorts.length })}</button>
       </div>}
       {video && <div class="row"><span class="muted">{t('topbar.blur')}</span>
-        <Select value={samples} options={[['doc', t('topbar.documentSetting')], ['1', t('topbar.noBlurFast')], ['8', t('topbar.nSubFrames', { n: 8 })], ['16', t('topbar.nSubFrames', { n: 16 })]]} onChange={(v) => { expSamples.value = v; }} />
+        <Select value={samples} options={[['doc', t('topbar.documentSetting')], ['fast', t('topbar.blurFast')], ['1', t('topbar.noBlurFast')], ['8', t('topbar.nSubFrames', { n: 8 })], ['16', t('topbar.nSubFrames', { n: 16 })]]} onChange={(v) => { expSamples.value = v; }} />
       </div>}
+      {video && <div class="row"><span class="muted">{t('topbar.reviewBurn')}</span><div class="export-review">
+        <label><span class="faint">{t('topbar.reviewBurnName')}</span><Toggle on={exportSettings.value.reviewName !== false} onChange={(v) => saveExportSettings(projectId, { ...exportSettings.peek(), reviewName: v ? undefined : false })} /></label>
+        <label><span class="faint">{t('topbar.reviewBurnTime')}</span><Toggle on={exportSettings.value.reviewTimecode !== false} onChange={(v) => saveExportSettings(projectId, { ...exportSettings.peek(), reviewTimecode: v ? undefined : false })} /></label>
+      </div></div>}
       {deepable && !hdrCapability() && <div class="faint" style={{ fontSize: 11 }}>{t('topbar.hdrUnavailable')}</div>}
       {state && 'waiting' in state && <div class="faint" style={{ fontSize: 11 }}>{t('export.waitingInQueue', { n: state.ahead })}</div>}
       {state && 'total' in state && <div class="export-running">
@@ -382,6 +402,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
             <button class="btn" onClick={() => exportQueue.cancel(panelJob.peek()!)}><Icon name="stop" />{t('topbar.cancelExport')}</button>
           </div>
         : <div class="export-go">
+            {video && <button class="btn outline export-review-go" title={t('topbar.reviewHint')} onClick={() => void review()}><Icon name="send" />{t('topbar.review')}</button>}
             <button class="btn outline" title={t('topbar.addToQueue')} onClick={enqueue}><Icon name="plus" />{t('topbar.addToQueue')}</button>
             <button class="btn primary" onClick={() => run()}><Icon name="download" />{t('common.export')}</button>
           </div>}

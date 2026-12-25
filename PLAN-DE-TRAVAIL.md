@@ -746,8 +746,9 @@ Fichiers principaux : `apps/editor/src/webexport.ts`, `ui/TopBar.tsx` (`ExportPo
   - **À faire** : SRT, VTT, ASS (avec style et mots) et TXT dans le panneau d'export ; piste de sous-titres dans le MP4 et le WebM (Mediabunny le permet, à vérifier) ; choix « incrustés », « à part » ou « les deux ». Dans la limite de la plage exportée.
   - **Fait** : le panneau d'export propose, pour une composition à sous-titres, « dans l'image », « à part » ou « les deux », et le fichier SRT, VTT (mots datés), ASS (style du calque, mot prononcé en couleur) ou TXT, limité à la plage exportée ; le MP4 et le WebM portent une piste WebVTT (vérifiée avec ffprobe : wvtt et S_TEXT/WEBVTT, langue lue dans la transcription) ; « à part » retire les sous-titres de l'image ; bouton d'enregistrement du fichier dans l'export et la file. Test navigateur export-subtitles-browser.
 
-- [ ] **D18 · Export rapide pour relecture** `fonction` `idée` `S`
+- [x] **D18 · Export rapide pour relecture** `fonction` `idée` `S`
   - Un bouton « Aperçu à envoyer » : 540p, flou rapide, débit léger, code temporel et nom du projet en incrustation (facultatif), en quelques secondes. Décision DEC-1 pour le nom et la place de l'option « Rapide » dans l'export normal ; dépend de B5.
+  - **Fait** : bouton « Aperçu à envoyer » dans l'export : MP4 en 540p, flou rapide, qualité légère, nom du projet et temps (MM:SS:FF) incrustés dans un bandeau en bas, chacun désactivable (réglage gardé par projet) ; fichier « nom-apercu.mp4 » ; les choix du panneau restent tels quels. Le menu Flou de l'export normal gagne « Flou rapide » (profil fast), l'exact restant par défaut selon la recommandation de DEC-1 (à confirmer). Test navigateur export-review-browser : 960×540, bandeau lu aux deux bouts, 5,2 s contre 45,2 s pour le même film en 1080p exact.
 
 - [ ] **D19 · Un seul moteur d'export** `outillage` `lu` `L`
   - **Constat** : le navigateur, la ligne de commande et le rendu en ligne ont chacun leur boucle d'images, leurs réglages et leurs messages.

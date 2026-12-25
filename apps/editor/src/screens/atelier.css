@@ -418,6 +418,9 @@
 .publish-chapters .faint { flex: 1; }
 .export-go { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
 .export-go > .btn { width: 100%; min-width: 0; height: auto; min-height: 40px; padding: 10px 12px; white-space: normal; line-height: 1.3; }
+.export-go > .export-review-go { grid-column: 1 / -1; }
+.export-review { display: flex; gap: 14px; align-items: center; }
+.export-review > label { display: flex; gap: 6px; align-items: center; }
 /* what to do with the finished file: save it, keep it in the project */
 .export-gallery { font-size: var(--fs-xs); line-height: 1.45; }
 .export-saves { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

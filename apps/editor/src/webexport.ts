@@ -55,6 +55,8 @@ export interface WebExportOptions {
   range?: [number, number];
   /** the Tramme logo in a corner of the picture; the plan and the setting decide when it is not given (watermark.ts) */
   watermark?: boolean;
+  /** a film for review (plan D18): the project's name and the time burned in along the bottom */
+  review?: import('./review-stamp.ts').ReviewBurn;
   /** the project the document belongs to: its web scenes are read from it */
   projectId?: string;
   /** the picture rendered at this scale of the composition (a 1080p film as a 4K or a 640 px file, plan D1); the document is not changed */
@@ -450,6 +452,8 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     if (format === 'wav') return await soundExport(r, opts, opts.range && span ? { from: span.from, to: span.to } : undefined);
     // the watermark: drawn at the frame's size for each frame's time (the logo opens now and then), laid over it by the renderer
     if (opts.watermark ?? await (await import('./watermark.ts')).watermarkForExport()) r.stamp = await watermarkStamp(W, H);
+    // a film for review (plan D18): the name and the time over it, the time the composition's
+    if (opts.review) r.stamp = (await import('./review-stamp.ts')).reviewStamp(W, H, opts.review, fps, r.stamp as ((t: number) => CanvasImageSource) | null) ?? r.stamp;
     const frames = span.f1 - span.f0;
     // straight RGBA of frame f (alpha kept)
     const rgba = new Uint8Array(W * H * 4);

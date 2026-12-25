@@ -54,6 +54,9 @@ export interface ExportSettings {
   /** the captions (plan D17): burned in the picture (undefined), apart, or both; and the file they go apart in */
   subtitles?: 'separate' | 'both';
   subtitleFormat?: 'vtt' | 'ass' | 'txt';
+  /** the film for review (plan D18): its burn-in, both on unless turned off */
+  reviewName?: boolean;
+  reviewTimecode?: boolean;
   /** several files (plan D14): cut by markers, scenes, compositions or languages, named from a pattern */
   batchBy?: BatchBy;
   namePattern?: string;
@@ -96,6 +99,7 @@ export function loadExportSettings(projectId: string): ExportSettings {
       svgAnimated: v.svgAnimated === true ? true : undefined,
       subtitles: v.subtitles === 'separate' || v.subtitles === 'both' ? v.subtitles : undefined,
       subtitleFormat: v.subtitleFormat === 'vtt' || v.subtitleFormat === 'ass' || v.subtitleFormat === 'txt' ? v.subtitleFormat : undefined,
+      reviewName: v.reviewName === false ? false : undefined, reviewTimecode: v.reviewTimecode === false ? false : undefined,
       batchBy: BATCH_BY.includes(v.batchBy as BatchBy) ? v.batchBy : undefined, namePattern: typeof v.namePattern === 'string' && v.namePattern.length <= 200 ? v.namePattern : undefined,
     };
   } catch { return DEFAULT_EXPORT_SETTINGS; }
