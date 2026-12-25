@@ -19,6 +19,7 @@ import { estimateLineWidth, fitText, readableSize, safeArea } from './text-fit.t
 import { graphemes, textUnits } from './graphemes.ts';
 import { plainText } from './rich-text.ts';
 import { animatorStates } from './text-animator.ts';
+import { mirrorCanvas } from './direction.ts';
 import { layoutTextBox, type TextBoxProps } from './text-wrap.ts';
 import { speakerIn, TALKING_CHECKS } from './talking-checks.ts';
 import { PICTURE_CHECKS, pictureOf } from './picture-checks.ts';
@@ -96,7 +97,7 @@ function measureHost(doc: TrammeDoc, comp: Composition, t: number, layerId: stri
     layerId, t, frame: Math.round(t * comp.fps), fps: comp.fps, width: comp.width, height: comp.height, duration: comp.duration,
     asset: <T>(id: string) => (doc.assets[id]?.type === 'font' ? (doc.assets[id].family || id) : null) as T,
     assetInfo: (id: string) => doc.assets[id],
-    fitText, graphemes, textUnits, animatorStates,
+    fitText, graphemes, textUnits, animatorStates, mirror: mirrorCanvas,
     assetUrl: (id: string) => doc.assets[id]?.src ?? '',
   };
 }

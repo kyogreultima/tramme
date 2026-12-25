@@ -11,6 +11,7 @@ import { motion } from './motion-presets.ts';
 import type { fitText } from './text-fit.ts';
 import type { graphemes, textUnits } from './graphemes.ts';
 import type { animatorStates } from './text-animator.ts';
+import type { mirrorCanvas } from './direction.ts';
 import { TOOL_NAME, type AiNotes, type KitType, type PromptType, type ToolType } from './tools.ts';
 import type { CheckType } from './checks.ts';
 import type { Instance } from './components.ts';
@@ -148,6 +149,8 @@ export interface Host {
   textUnits?: typeof textUnits;
   /** what a text's animators do to each of its pieces (plan I5): a node that moves its own letters (a pack's) moves them as the text layer does */
   animatorStates?: typeof animatorStates;
+  /** a canvas drawn in a mirror whose writing stays readable (plan I11): a module laid out for the left, drawn for the right */
+  mirror?: typeof mirrorCanvas;
   /** in point of the layer (composition time, s) */
   layerIn?: number;
   /** out point of the layer (composition time, s): where an exit ends */

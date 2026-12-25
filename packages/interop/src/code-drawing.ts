@@ -4,7 +4,7 @@
 // layer's picture when the caller can draw one (a page or the plugins'
 // sandbox), and is left out otherwise.
 
-import { applyMat, fitText, graphemes, invertMat, layerMatrix, matMul, parentOf, textUnits, type CodeDrawing, type Evaluator, type Host, type LayerPicture, type Mat2D, type Registry, type TrammeDoc , animatorStates } from '@tramme/core';
+import { applyMat, fitText, graphemes, invertMat, layerMatrix, matMul, parentOf, textUnits, type CodeDrawing, type Evaluator, type Host, type LayerPicture, type Mat2D, type Registry, type TrammeDoc , animatorStates, mirrorCanvas } from '@tramme/core';
 export type { CodeDrawing, LayerPicture };
 
 type ReadAsset = (id: string) => { data: Uint8Array; mime: string } | null;
@@ -30,7 +30,7 @@ export function plainHost(doc: TrammeDoc, reg: Registry, ev: Evaluator, readAsse
     width: comp.width,
     height: comp.height,
     duration: comp.duration,
-    fitText, graphemes, textUnits, animatorStates,
+    fitText, graphemes, textUnits, animatorStates, mirror: mirrorCanvas,
     asset: (<T>(assetId: string): T => {
       const a = doc.assets[assetId];
       if (!a) throw new Error(`unknown asset: ${assetId}`);

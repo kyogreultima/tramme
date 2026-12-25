@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { builtinRegistry } from '@tramme/nodes';
+import { toLottie, toSvg } from '../src/index.ts';
+
+const reg = builtinRegistry();
+const doc = (props: Record<string, unknown>, lang?: string) => ({
+  schema: 'tramme/1', meta: { title: 'd', ...(lang ? { lang } : {}) }, tokens: {}, assets: {}, root: 'main',
+  compositions: { main: { name: 'main', width: 640, height: 360, fps: 30, duration: 1, order: ['t'], layers: { t: { type: 'text', transform: { position: [320, 180] }, props: { size: 40, ...props } } } } },
+}) as any;
+
+describe('a text written from the right, exported (plan I11)', () => {
+  it('aligns its start to the right, its direction said', () => {
+    const svg = toSvg(doc({ text: 'مرحبا بكم', align: 'start' }), reg, 0).svg;
+    expect(svg).toMatch(/text-anchor="end"/);
+    expect(svg).toMatch(/direction="rtl"/);
+    expect(toSvg(doc({ text: 'Hello', align: 'start' }), reg, 0).svg).toMatch(/text-anchor="start"/);
+    // a project in Hebrew: a text of figures runs from the right too
+    expect(toSvg(doc({ text: '2024', align: 'end' }, 'he'), reg, 0).svg).toMatch(/text-anchor="start"/);
+    const j = (toLottie(doc({ text: 'مرحبا', align: 'start' }), reg).lottie as any).layers[0].t.d.k[0].s.j;
+    expect(j).toBe(1);
+  });
+});

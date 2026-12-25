@@ -2,7 +2,7 @@
 // (the tracking added after the last glyph is not counted). Weight is a
 // number so variable fonts animate continuously.
 
-import { animatorStates, animatorsIssue, atRest, AT_REST, pathBounds, placeOnPath, plainText, textPathOf, type PathValue, cachedMeasure, fitText, fontSettings, mixColor, textUnits, type PieceState, type TextAnimator, fontVariant, isRuns, type FontSettings, layoutTextBox, lineWords, runChunks, runsWidthBetween, textBackgrounds, textDecorations, typeTop, type TextRun, type TextRunStyle, type Handle, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
+import { animatorStates, animatorsIssue, atRest, AT_REST, physicalAlign, textDirection, type Direction, pathBounds, placeOnPath, plainText, textPathOf, type PathValue, cachedMeasure, fitText, fontSettings, mixColor, textUnits, type PieceState, type TextAnimator, fontVariant, isRuns, type FontSettings, layoutTextBox, lineWords, runChunks, runsWidthBetween, textBackgrounds, textDecorations, typeTop, type TextRun, type TextRunStyle, type Handle, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
 import { canvasPaint, roundRect } from './paint.ts';
 
 export const TYPE: PropSchema = {
@@ -103,6 +103,7 @@ interface TextProps extends TypeProps {
   wdth: number | null; slnt: number | null; opsz: number | null; axes: Record<string, number> | null; features: string; fallback: string | null; animators: TextAnimator[] | null;
   stroke: Paint | null; strokeWidth: number; strokePosition: 'behind' | 'front'; strokeJoin: CanvasLineJoin; stroke2: Paint | null; stroke2Width: number;
   underline: boolean; underlineWidth: number; underlineOffset: number; underlineColor: Paint | null; strike: boolean; highlight: Paint | null;
+  direction: Direction;
   onPath: 'none' | 'circle' | 'arc' | 'path'; pathRadius: number; pathArc: number; pathLayer: string | null; pathOffset: number; pathSide: 'outside' | 'inside'; pathOrient: 'along' | 'upright'; pathFit: boolean;
 }
 
@@ -221,9 +222,15 @@ export function textLayout(ctx: CanvasRenderingContext2D, p: TextProps, host?: H
   return layoutTextBox(host?.lang ? { ...p, lang: host.lang } : p, (s, size) => base(s) * (size / p.size), runs ? (from, to, hyphen, size) => runsWidth(ctx, runs, p, host, size, from, to, hyphen) : undefined);
 }
 
+/** a text with its alignment on the page (start and end made left or right by the way it runs) and that way (plan I11) */
+export function directed<T extends { align: string; text?: unknown; direction?: Direction }>(p: T, host?: Pick<Host, 'lang'>): T & { align: 'left' | 'center' | 'right'; dir: 'ltr' | 'rtl' } {
+  const dir = textDirection(p.direction, plainText(p.text as never), host?.lang);
+  return { ...p, align: physicalAlign(p.align, dir), dir };
+}
+
 /** a text's lines where the preview draws them (their text, the start of each and its baseline) and the size they are set at (plan I7) */
-export function laidText(p: TextProps, host?: Host): { size: number; lines: { text: string; x: number; y: number; at: number[] }[] } {
-  const ctx = measureCtx();
+export function laidText(p0: TextProps, host?: Host): { size: number; lines: { text: string; x: number; y: number; at: number[] }[] } {
+  const p = directed(p0, host), ctx = measureCtx();
   // with no host, the type measured in the browser's own sans serif
   setType(ctx, p, host ?? ({ asset: () => 'sans-serif' } as unknown as Host));
   const l = textLayout(ctx, { ...p, text: p.text || ' ' }, host);
@@ -387,6 +394,9 @@ export const text: NodeType<TextProps> = {
   props: {
     text: { type: 'text', default: 'Text', label: 'Text', rich: true },
     ...TYPE,
+    // start and end follow the way the text runs (plan I11)
+    align: { ...TYPE.align, options: ['left', 'center', 'right', 'start', 'end'] },
+    direction: { type: 'enum', default: 'auto', options: ['auto', 'ltr', 'rtl'], label: 'Direction', group: 'Typography', animatable: false, description: 'the way the text runs: by its letters (auto), from left to right, or from right to left; start and end alignments follow it' },
     lineHeight: { type: 'number', default: 1.2, label: 'Line height', step: 0.05, unit: 'em', group: 'Typography' },
     baseline: { type: 'enum', default: 'alphabetic', options: ['alphabetic', 'top', 'middle', 'bottom'], label: "Baseline", group: 'Typography' },
     reveal: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: 'Letters shown', group: 'Appearance', description: 'the share of its letters drawn, in reading order, each in its place (a typewriter): 1 shows them all' },
@@ -395,8 +405,8 @@ export const text: NodeType<TextProps> = {
     ...TEXT_FONT,
     ...TEXT_PATH,
   },
-  bounds(p, host) {
-    const ctx = measureCtx();
+  bounds(p0, host) {
+    const p = directed(p0, host), ctx = measureCtx();
     setType(ctx, p, host);
     // on a path: the path's box, a type size all round (the letters stand on it, or hang under it)
     const pv = textPathOf(p, host), box = pv && pathBounds(pv);
@@ -404,7 +414,8 @@ export const text: NodeType<TextProps> = {
     return textLayout(ctx, { ...p, text: p.text || ' ' }).box;
   },
   // a column's sides set its width, a box's bottom its height (plan I1); its corners set the size (the viewport's own)
-  handles(p) {
+  handles(p0) {
+    const p = directed(p0);
     // a circle's or an arc's radius, by its top (plan I6)
     if (p.onPath === 'circle' || p.onPath === 'arc') return [{ prop: 'pathRadius', kind: 'distance', axis: 'y', at: [0, -Math.max(1, p.pathRadius)], from: [0, 0], min: 1 }];
     if (!(typeof p.width === 'number' && p.width > 0)) return [];
@@ -419,8 +430,11 @@ export const text: NodeType<TextProps> = {
     return out;
   },
   render: {
-    canvas2d(ctx, p, host) {
-      if (!p.text) return;
+    canvas2d(ctx, p0, host) {
+      if (!p0.text) return;
+      // its alignment on the page, and the way it runs (plan I11)
+      const p = directed(p0, host);
+      ctx.direction = p.dir;
       setType(ctx, p, host);
       // on a path (plan I6): one line along it
       const pv = textPathOf(p, host);

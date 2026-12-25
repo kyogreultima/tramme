@@ -1470,6 +1470,9 @@
     "noLanguage": "Non choisie",
     "typography": "Typographie à la saisie",
     "typographyHint": "Le texte saisi suit les règles de la langue du projet (espaces fines avant ; ! ? et dans les « », guillemets et apostrophes courbes, tirets, points de suspension) ; un Ctrl+Z rend le texte tel qu’il a été tapé",
+    "dirAuto": "Auto",
+    "ltr": "De gauche à droite",
+    "rtl": "De droite à gauche",
     "onCircle": "Cercle",
     "onArc": "Arc",
     "onPathLayer": "Calque de tracé",
@@ -2868,6 +2871,7 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "the way the text runs: by its letters (auto), from left to right, or from right to left; start and end alignments follow it": "le sens du texte : selon ses lettres (auto), de gauche à droite ou de droite à gauche ; les alignements début et fin le suivent",
     "Translation": "Traduction",
     "Translation color": "Couleur de la traduction",
     "Translation size": "Taille de la traduction",

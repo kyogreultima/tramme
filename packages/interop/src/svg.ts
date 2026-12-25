@@ -8,7 +8,7 @@
 // fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
 // motion blur are not part of a vector frame.
 
-import { applyMat, cameraPlace, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
 import { exportedTextBox, fontOf, isBoxText, runAdvanceOf, runTypeOf } from './text-box.ts';
@@ -178,7 +178,7 @@ export class SvgWriter {
 
   /** the node's own drawing in its local space */
   content(L: EvaluatedLayer, compId: string, t: number): string {
-    const p = L.props as Record<string, any>;
+    let p = L.props as Record<string, any>;
     switch (L.layer.type) {
       case 'shape.rect': {
         const [w, h] = p.size, r = Math.min(p.radius, Math.abs(w) / 2, Math.abs(h) / 2);
@@ -195,12 +195,16 @@ export class SvgWriter {
       // a counter rolls its digits through a window: its canvas drawing, recorded, shows the frame as it is
       case 'text.counter': return this.drawnByCode(L, compId, t);
       case 'text': {
+        // start and end made left or right by the way the text runs (plan I11)
+        const dir = textDirection(p.direction, plainText(p.text), typeof this.doc.meta?.lang === 'string' ? this.doc.meta.lang : undefined);
+        p = { ...p, align: physicalAlign(p.align, dir) };
         const family = p.font ? this.doc.assets[p.font]?.family || p.font : 'sans-serif';
         const text = plainText(p.text);
         const anchor = p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start';
         const lines = text.split('\n');
         const baseline = p.baseline ?? 'alphabetic';
-        const color = typeof p.color === 'string' ? colorAttrs(p.color, 'fill') : this.paint(p.color, 'fill');
+        // a text written from the right: its base direction said (plan I11)
+        const color = (typeof p.color === 'string' ? colorAttrs(p.color, 'fill') : this.paint(p.color, 'fill')) + (dir === 'rtl' ? ' direction="rtl"' : '');
         // on a path (plan I6): an SVG textPath along the same path, the text where the preview puts it
         if (p.onPath && p.onPath !== 'none') { const on = this.pathText(L, compId, t, p, family, color); if (on !== null) return on; }
         // set in a column or on a background (plan I1): the preview's lines, sizes and boxes

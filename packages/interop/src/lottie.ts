@@ -11,7 +11,7 @@
 // otherwise, the weight reported. What Lottie cannot express otherwise
 // (finishing effects, motion blur) is left out and reported in `warnings`.
 
-import { drawingAt, Evaluator, pathLength, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
+import { drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
 import { exportedTextBox, isBoxText } from './text-box.ts';
@@ -345,17 +345,19 @@ class Exporter {
     { const f = fontSettings({ wdth: v('wdth'), slnt: v('slnt'), opsz: v('opsz'), axes: v('axes'), features: v('features') }); if (f.variation || f.feature) this.warn(`"${layer.name ?? id}": Lottie leaves out its font's axes and features`); }
     const color = v('color');
     let size = v('size') as number, words = plainText(v('text'));
+    // start and end made left or right by the way the text runs (plan I11)
+    const align = physicalAlign(String(v('align')), textDirection(v('direction'), words, typeof this.doc.meta?.lang === 'string' ? this.doc.meta.lang : undefined));
     // set in a column (plan I1): the preview's lines and size, as typed lines (Lottie's own box breaks elsewhere)
     const props = Object.fromEntries(Object.keys(layer.props ?? {}).map((k) => [k, v(k)]));
     if (isBoxText(props)) {
-      const l = exportedTextBox({ ...(props as any), text: words, size, lineHeight: v('lineHeight'), align: v('align'), weight, tracking: v('tracking') }, family, this.opts.code);
+      const l = exportedTextBox({ ...(props as any), text: words, size, lineHeight: v('lineHeight'), align, weight, tracking: v('tracking') }, family, this.opts.code);
       size = l.size; words = l.lines.map((x) => x.text).join('\n');
       const what = [props.box && 'background', props.justify && 'justification', (l.lines[0]?.y ?? 0) !== 0 && 'vertical alignment', props.stroke2 && 'second stroke', props.underline && 'underline', props.strike && 'strikethrough', props.highlight && 'highlight', isRuns(props.text) && 'styles of its runs (drawn in the layer\'s)'].filter(Boolean);
       if (what.length) this.warn(`"${layer.name ?? id}": Lottie keeps its lines but not its ${what.join(', ')}`);
     }
     const doc: Json = {
       s: size, f: fName, t: words.replace(/\n/g, '\r'),
-      j: { left: 0, right: 1, center: 2 }[v('align') as string] ?? 0,
+      j: { left: 0, right: 1, center: 2 }[align] ?? 0,
       tr: r3((v('tracking') as number) * 1000), lh: r3(size * (v('lineHeight') as number)), ls: 0,
       fc: typeof color === 'string' ? rgba01(color).slice(0, 3) : [1, 1, 1],
     };
