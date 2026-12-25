@@ -66,6 +66,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Drop a picture, a video or a composition on a mockup frame and it fills the frame's screen.
 - Looping overlays in the Library: dust, scratches, film grain, projector flicker, lens glints, light leaks, paper texture, haze, sparks and rain, each in screen or multiply mode.
 - 12 introductions of 3 to 6 seconds in the Library's Titles: a background, your title, your logo if you have one, in your brand's colours and font.
+- 10 end screens (subscribe, links, next video) with slots where the platform's end screen elements go, kept out of what vertical apps cover.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

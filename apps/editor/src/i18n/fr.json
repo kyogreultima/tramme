@@ -431,6 +431,7 @@
     "groupBackgrounds": "Fonds",
     "groupOverlays": "Incrustations",
     "groupIntros": "Introductions",
+    "groupEnds": "Écrans de fin",
     "otherLooks": "Autres rendus",
     "words": "Les mots à montrer",
     "add": "Ajouter",
@@ -697,6 +698,28 @@
       "cinema-bars": "Bandes cinéma",
       "tunnel-rush": "Course dans le tunnel",
       "paper-cut": "Papier découpé"
+    }
+  },
+  "ends": {
+    "ground": "Fond de l'écran de fin",
+    "thanks": "Merci d'avoir regardé",
+    "nextUp": "À suivre",
+    "video": "Vidéo suivante",
+    "playlist": "Playlist",
+    "subscribe": "S'abonner",
+    "listed": "Écrans de fin listés.",
+    "made": "Écran de fin « {name} » posé.",
+    "name": {
+      "two-videos": "Deux vidéos",
+      "one-video": "Une vidéo",
+      "video-playlist": "Vidéo et playlist",
+      "subscribe-center": "Abonnement",
+      "links-list": "Liens",
+      "next-up": "À suivre",
+      "thanks-logo": "Merci et logo",
+      "grid-four": "Quatre vidéos",
+      "social-handles": "Comptes sociaux",
+      "split": "En deux"
     }
   },
   "saveHeld": {

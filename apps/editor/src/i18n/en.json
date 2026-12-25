@@ -431,6 +431,7 @@
     "groupBackgrounds": "Backgrounds",
     "groupOverlays": "Overlays",
     "groupIntros": "Introductions",
+    "groupEnds": "End screens",
     "otherLooks": "Other looks",
     "words": "Words to show",
     "add": "Add",
@@ -697,6 +698,28 @@
       "cinema-bars": "Cinema bars",
       "tunnel-rush": "Tunnel rush",
       "paper-cut": "Paper cut"
+    }
+  },
+  "ends": {
+    "ground": "End screen ground",
+    "thanks": "Thanks for watching",
+    "nextUp": "Next up",
+    "video": "Next video",
+    "playlist": "Playlist",
+    "subscribe": "Subscribe",
+    "listed": "End screens listed.",
+    "made": "{name} end screen laid.",
+    "name": {
+      "two-videos": "Two videos",
+      "one-video": "One video",
+      "video-playlist": "Video and playlist",
+      "subscribe-center": "Subscribe",
+      "links-list": "Links",
+      "next-up": "Next up",
+      "thanks-logo": "Thanks and logo",
+      "grid-four": "Four videos",
+      "social-handles": "Social accounts",
+      "split": "Split"
     }
   },
   "saveHeld": {
