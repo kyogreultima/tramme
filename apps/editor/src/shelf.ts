@@ -8,12 +8,13 @@
 // recent uses are kept on this device; the format filter keeps what suits the composition's shape.
 
 import { signal } from '@preact/signals';
-import { isLoop, isTransitionType, MOTIONS, presetLayerOf, type Composition, type MotionKind, type MotionRole, type Layer, type NodeType, type Op, type PresetType, type Registry, type ToolContext, type TrammeDoc, type Vec2 } from '@tramme/core';
+import { isLoop, isTransitionType, MOTIONS, presetLayerOf, propPath, staticValue, TEXT_ANIMATIONS, withTextAnimation, type TextAnimator, type Composition, type MotionKind, type MotionRole, type Layer, type NodeType, type Op, type PresetType, type Registry, type ToolContext, type TrammeDoc, type Vec2 } from '@tramme/core';
 import { inEveryLanguage, m, t, tr } from './i18n/index.ts';
 import { fitOnAdd, insertOps, newLayer } from './model.ts';
 import { stackOps, styleOps, treeOps } from './presets.ts';
 import { SURFACES, type SurfaceKind } from './surfaces.ts';
 import { animateOps, MOTION_NAMES, ROLE_NAMES } from './motion-tool.ts';
+import { TEXT_ANIMATION_NAMES } from './text-animation-names.ts';
 import { putLookOps } from './look-stack.ts';
 import { CARD_FIELDS, CARD_NAMES, CARD_SAMPLES, CARDS } from './title-cards.ts';
 import { INTRO_NAMES, INTROS } from './intros.ts';
@@ -51,7 +52,9 @@ export type ShelfAction =
   /** a group preset: its layers added together */
   | { kind: 'tree'; preset: PresetType }
   /** a style preset (animations, a text style, a colour) set on the selected layers */
-  | { kind: 'style'; preset: PresetType };
+  | { kind: 'style'; preset: PresetType }
+  /** a text animation (plan I5.3) laid on the selected text layers, in place of theirs of the same role */
+  | { kind: 'textAnimation'; id: string };
 
 export interface ShelfEntry {
   id: string;
@@ -178,6 +181,8 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
     if ((roleOf === 'loop') !== isLoop(mo.kind)) continue;
     out.push({ id: `motion:${roleOf}:${mo.kind}`, category: 'animations', group: MOTION_GROUPS[roleOf], title: MOTION_NAMES[mo.kind], suffix: ROLE_NAMES[roleOf], detail: mo.description, words: words(MOTION_NAMES[mo.kind], ROLE_NAMES[roleOf], mo.kind, mo.title, mo.description), action: { kind: 'motion', role: roleOf, motion: mo.kind } });
   }
+  // the text animations (plan I5.3): letters, words or lines moving in turn, on text layers
+  for (const x of TEXT_ANIMATIONS) { const n = TEXT_ANIMATION_NAMES[x.id] ?? { title: x.title, detail: x.description }; out.push({ id: `text-animation:${x.id}`, category: 'animations', group: TEXT_GROUPS[x.role], title: n.title, suffix: ROLE_NAMES[x.role], detail: n.detail, words: words(n.title, n.detail, ROLE_NAMES[x.role], x.id, x.title, 'text', 'letters', 'texte', 'lettres'), action: { kind: 'textAnimation', id: x.id } }); }
   // the camera moves on a shot (plan F14.1)
   if (tools.has('camera-move')) for (const mv of CAMERA_MOVES) out.push({ id: `camera:${mv}`, category: 'animations', group: m('shelf.groupCamera'), title: CAMERA_MOVE_NAMES[mv], words: words(CAMERA_MOVE_NAMES[mv], mv, 'camera', 'shot', 'zoom', 'pan'), action: { kind: 'tool', tool: 'camera-move', input: { move: mv }, required: [] } });
   return withCategory(out);
@@ -208,6 +213,19 @@ export const SOUND_KINDS: Record<string, string> = {
 
 /** the folders of the Animations tab: entrances, exits, loops (then the camera moves) */
 const MOTION_GROUPS = { in: m('shelf.groupEntrances'), out: m('shelf.groupExits'), loop: m('shelf.groupLoops') };
+/** the text animations' folders, after the others */
+const TEXT_GROUPS = { in: m('shelf.groupTextIn'), out: m('shelf.groupTextOut'), loop: m('shelf.groupTextLoops') };
+
+/** a text animation laid on the selected text layers (their type size sets its distances); none selected: nothing */
+export function textAnimationOps(doc: TrammeDoc, compId: string, selection: readonly string[], id: string): Op[] {
+  const c = doc.compositions[compId];
+  return selection.filter((x) => c?.layers[x]?.type === 'text').map((x) => {
+    const props = (c.layers[x].props ?? {}) as { animators?: TextAnimator[]; size?: unknown };
+    const size = Number(staticValue(props.size)) || 72;
+    const path = propPath(compId, x, 'animators');
+    return { op: props.animators === undefined ? 'add' : 'replace', path, value: withTextAnimation(props.animators, id, size) } as Op;
+  });
+}
 
 /** the sounds of the library (recorded, written as code, the user's), placed by the sfx tool */
 export function soundEntries(sounds: SoundEntry[]): ShelfEntry[] {
@@ -266,6 +284,11 @@ export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<s
   if (a.kind === 'style') {
     const ops = styleOps(doc, compId, selection, reg, a.preset);
     return ops === 'needs-selection' ? { needs: 'selection' } : ops.length ? { label: tr(e.title), ops } : { needs: 'nothing' };
+  }
+  if (a.kind === 'textAnimation') {
+    if (!selection.length) return { needs: 'selection' };
+    const ops = textAnimationOps(doc, compId, selection, a.id);
+    return ops.length ? { label: tr(e.title), ops } : { needs: 'nothing', said: t('shelf.needsText') };
   }
   if (a.kind === 'motion') {
     if (!selection.length) return { needs: 'selection' };

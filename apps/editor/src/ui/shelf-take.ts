@@ -32,7 +32,7 @@ const WRITES = new Set(['sfx', 'kit', 'stock', 'icon', 'emoji']);
 const placedAt = (tool: string, at: Vec2 | undefined): Record<string, unknown> => (!at ? {} : tool === 'icon' ? { at: [Math.round(at[0]), Math.round(at[1])] } : tool === 'emoji' ? { place: [Math.round(at[0]), Math.round(at[1])] } : {});
 
 /** entries that act on layers already there, rather than add one */
-export const actsOnLayers = (e: ShelfEntry) => e.action.kind === 'stack' || e.action.kind === 'style' || e.action.kind === 'motion' || e.action.kind === 'transition' || e.category === 'effects' || e.category === 'colours' || e.category === 'animations' || e.category === 'transitions';
+export const actsOnLayers = (e: ShelfEntry) => e.action.kind === 'stack' || e.action.kind === 'style' || e.action.kind === 'motion' || e.action.kind === 'textAnimation' || e.action.kind === 'transition' || e.category === 'effects' || e.category === 'colours' || e.category === 'animations' || e.category === 'transitions';
 
 /** where the entry goes: dropped at a point of the picture, or onto a layer (which becomes the chosen one) */
 export interface TakeAt { at?: Vec2; on?: string }

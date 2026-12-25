@@ -128,3 +128,24 @@ it('the morph goes on a cut between two scenes, and only there (plan G9)', async
   // nor alone: as an entrance it is refused
   expect(lonePlan(doc, doc.root, 'b', { effect: 'fx.morph' }, 'in', 0.5, reg)).toEqual([]);
 });
+
+describe('text animations in the library (plan I5.3)', () => {
+  it('lists the thirty under Animations, and lays each on the chosen text, in place of one of the same role', async () => {
+    const texts = entries.filter((e) => e.action.kind === 'textAnimation');
+    expect(texts).toHaveLength(30);
+    expect(texts.every((e) => e.category === 'animations')).toBe(true);
+    expect(searchShelf(entries, 'vague').some((e) => e.id === 'text-animation:wave')).toBe(true);
+    let { doc, selection } = film();
+    for (const id of ['text-animation:rise-letters', 'text-animation:wave', 'text-animation:pop-letters']) {
+      const r = await shelfOps(entries.find((e) => e.id === id)!, { doc, compId: doc.root, selection, time: 0, reg });
+      if ('needs' in r) throw new Error(id);
+      doc = applyOps(doc, r.ops).doc;
+    }
+    const animators = doc.compositions[doc.root].layers.words.props!.animators as { preset: string; values: { position?: number[] } }[];
+    expect(animators.map((a) => a.preset)).toEqual(['loop:wave', 'in:pop-letters']);
+    expect(validate(doc, reg)).toEqual([]);
+    // a picture chosen: nothing to animate, and it says so
+    const none = await shelfOps(texts[0], { doc, compId: doc.root, selection: ['a'], time: 0, reg });
+    expect('needs' in none && none.needs).toBe('nothing');
+  });
+});

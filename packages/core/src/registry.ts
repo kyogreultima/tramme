@@ -148,6 +148,8 @@ export interface Host {
   animatorStates?: typeof animatorStates;
   /** in point of the layer (composition time, s) */
   layerIn?: number;
+  /** out point of the layer (composition time, s): where an exit ends */
+  layerOut?: number;
   /** composition time (s), frame index at the composition rate */
   t: number;
   /**

@@ -381,7 +381,7 @@ export class Renderer {
     const { assets } = this;
     const comp = this.evaluator.comp(compId);
     return (layerId: string): Host => ({
-      layerId, layerIn: comp.layers[layerId]?.in ?? 0,
+      layerId, layerIn: comp.layers[layerId]?.in ?? 0, layerOut: comp.layers[layerId]?.out ?? comp.duration,
       t: f.t, frame: f.frame, shutter: this.shutterOffset, ...(this.blur ? { shutterSpan: this.blur.span } : {}), quick: this.quick, fps: comp.fps, width: comp.width, height: comp.height, duration: comp.duration,
       asset: <T>(id: string) => assets.use<T>(id, (p) => { this.pending.push(p); }),
       assetInfo: (id: string) => assets.info(id),

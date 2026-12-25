@@ -176,7 +176,7 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
     const hostAt = (f: { t: number; frame: number }, cid: string) => (layerId: string): Host => ({
       layerId,
       ...(st.blur ? { shutterSpan: st.blur.span } : {}),
-      layerIn: doc.compositions[cid]?.layers[layerId]?.in ?? 0,
+      layerIn: doc.compositions[cid]?.layers[layerId]?.in ?? 0, layerOut: doc.compositions[cid]?.layers[layerId]?.out ?? doc.compositions[cid]?.duration,
       t: f.t,
       frame: f.frame,
       fps: comp.fps,

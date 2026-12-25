@@ -212,7 +212,7 @@ function drawAnimated(ctx: CanvasRenderingContext2D, p: TextProps, host: Host, l
     }
   });
   const letters = pieces.filter((x) => !x.space);
-  const states = animatorStates(p.animators as TextAnimator[], { letter: letters.length, word: word + 1, line: l.lines.length }, (i) => letters[i], host.t, host.layerIn ?? 0);
+  const states = animatorStates(p.animators as TextAnimator[], { letter: letters.length, word: word + 1, line: l.lines.length }, (i) => letters[i], host.t, host.layerIn ?? 0, host.layerOut ?? Infinity);
   const stateOf = new Map<Piece, PieceState>(letters.map((x, i) => [x, states[i]]));
   // extra space an animator puts after a piece pushes what follows on its line
   const shift = new Map<Piece, number>(), pushed = new Array<number>(l.lines.length).fill(0);

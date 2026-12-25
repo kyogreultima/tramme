@@ -45,7 +45,15 @@ export interface TextAnimator {
   /** how much of its values it gives at most (0 to 1) */
   amount?: number;
   /** the range swept across the whole text over a time instead of `offset`: from `at` s after the layer starts, for `duration` s */
-  time?: { at?: number; duration: number; ease?: 'linear' | 'in' | 'out' | 'inOut' };
+  time?: {
+    at?: number; duration: number; ease?: 'linear' | 'in' | 'out' | 'inOut';
+    /** out: the sweep runs backwards and ends `at` s before the layer ends (an exit), the text at rest until it starts */
+    role?: 'in' | 'out';
+    /** the sweep starts again every `repeat` s (a loop): at rest between two sweeps */
+    repeat?: number;
+  };
+  /** the text animation it came from (a preset's role and name): another of the same role replaces it */
+  preset?: string;
   /** how a piece goes from covered to free once the range leaves it: evenly, easing out, or bouncing like a dropped ball */
   curve?: 'linear' | 'easeOut' | 'bounce';
   /** each piece gets its values times its own number from -1 to 1 (by `seed`), each value its own: a scatter */
@@ -88,10 +96,16 @@ export function orderOf(n: number, order: AnimatorOrder = 'normal', seed = 1): n
 }
 
 /** the animator's offset at a time: its keyframes, its number, or the sweep of its `time` across the text */
-export function animatorOffset(a: TextAnimator, t: number, layerIn = 0): number {
+export function animatorOffset(a: TextAnimator, t: number, layerIn = 0, layerOut = Infinity): number {
   if (a.time && a.time.duration > 0) {
-    const start = a.start ?? 0, end = a.end ?? 1;
-    const q = Math.max(0, Math.min(1, (t - layerIn - (a.time.at ?? 0)) / a.time.duration)), e = EASES[a.time.ease ?? 'inOut'](q);
+    const start = a.start ?? 0, end = a.end ?? 1, d = a.time.duration, out = a.time.role === 'out';
+    // an exit counts from the layer's end (a layer with no end: never leaves); a loop starts again every `repeat`
+    let local = out ? t - (layerOut - (a.time.at ?? 0) - d) : t - layerIn - (a.time.at ?? 0);
+    const every = a.time.repeat;
+    if (every && every >= d && local > 0) local %= every;
+    let q = Math.max(0, Math.min(1, local / d));
+    if (out) q = Number.isFinite(layerOut) ? 1 - q : 1;
+    const e = EASES[a.time.ease ?? 'inOut'](q);
     // from the range wholly before the first piece to wholly past the last
     return -end + e * (1 - start + end);
   }
@@ -124,8 +138,8 @@ export function bounceOut(q: number): number {
 const CURVES = { linear: (q: number) => q, easeOut: (q: number) => 1 - Math.pow(1 - q, 3), bounce: bounceOut };
 
 /** how much an animator acts on each of `n` pieces at a time */
-export function animatorAmounts(a: TextAnimator, n: number, t: number, layerIn = 0): number[] {
-  const offset = animatorOffset(a, t, layerIn), amount = Math.max(0, Math.min(1, a.amount ?? 1));
+export function animatorAmounts(a: TextAnimator, n: number, t: number, layerIn = 0, layerOut = Infinity): number[] {
+  const offset = animatorOffset(a, t, layerIn, layerOut), amount = Math.max(0, Math.min(1, a.amount ?? 1));
   const from = (a.start ?? 0) + offset, to = (a.end ?? 1) + offset, curve = CURVES[a.curve ?? 'linear'] ?? CURVES.linear;
   // the curve shapes how a piece is freed: covered 1 is not started, covered 0 is done
   return orderOf(n, a.order, a.seed ?? 1).map((x) => (1 - curve(1 - coverage(x, from, to, a.shape))) * amount);
@@ -136,11 +150,11 @@ export function animatorAmounts(a: TextAnimator, n: number, t: number, layerIn =
  * letter-level piece to its word and line, so an animator by word moves the whole word. Pieces no animator
  * reaches stay AT_REST.
  */
-export function animatorStates(animators: TextAnimator[], count: { letter: number; word: number; line: number }, of: (i: number) => { word: number; line: number }, t: number, layerIn = 0): PieceState[] {
+export function animatorStates(animators: TextAnimator[], count: { letter: number; word: number; line: number }, of: (i: number) => { word: number; line: number }, t: number, layerIn = 0, layerOut = Infinity): PieceState[] {
   const states = Array.from({ length: count.letter }, () => ({ ...AT_REST }));
   for (const a of animators) {
     if (!a || !a.values) continue;
-    const unit = a.unit ?? 'letter', amounts = animatorAmounts(a, count[unit], t, layerIn), v = a.values, seed = a.seed ?? 1;
+    const unit = a.unit ?? 'letter', amounts = animatorAmounts(a, count[unit], t, layerIn, layerOut), v = a.values, seed = a.seed ?? 1;
     for (let i = 0; i < count.letter; i++) {
       const at = unit === 'letter' ? i : of(i)[unit], k = amounts[at] ?? 0;
       if (!(k > 0)) continue;
@@ -173,6 +187,8 @@ export function animatorsIssue(v: unknown): string | null {
     if (a.order !== undefined && !['normal', 'reverse', 'center', 'edges', 'random'].includes(a.order)) return `animator ${i}: order is normal, reverse, center, edges or random`;
     if (a.curve !== undefined && !['linear', 'easeOut', 'bounce'].includes(a.curve)) return `animator ${i}: curve is linear, easeOut or bounce`;
     if (a.time !== undefined && !(a.time && typeof a.time.duration === 'number' && a.time.duration > 0)) return `animator ${i}: time needs a duration above 0`;
+    if (a.time?.role !== undefined && a.time.role !== 'in' && a.time.role !== 'out') return `animator ${i}: time.role is in or out`;
+    if (a.time?.repeat !== undefined && !(typeof a.time.repeat === 'number' && a.time.repeat >= a.time.duration)) return `animator ${i}: time.repeat is at least its duration`;
     for (const k of ['start', 'end', 'amount', 'seed'] as const) if (a[k] !== undefined && typeof a[k] !== 'number') return `animator ${i}: ${k} is not a number`;
     for (const [k, x] of Object.entries(a.values as Record<string, unknown>)) {
       if (!['position', 'scale', 'rotation', 'opacity', 'blur', 'color', 'tracking', 'skew'].includes(k)) return `animator ${i}: unknown value "${k}"`;
