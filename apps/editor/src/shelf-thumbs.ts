@@ -58,9 +58,9 @@ export async function thumbFilm(e: ShelfEntry, reg: Registry): Promise<{ doc: Tr
   if (e.category === 'sounds') return null;
   const a = e.action;
   const cut = e.category === 'transitions';
-  const kind = a.kind === 'stack' || a.kind === 'motion' ? 'subject' : cut ? 'cut' : 'empty';
+  const kind = a.kind === 'stack' || a.kind === 'motion' || a.kind === 'style' ? 'subject' : cut ? 'cut' : 'empty';
   // a layer alone is drawn large, then framed on what it draws (drawThumb)
-  const { doc, selection } = a.kind === 'layer' ? sampleFilm(kind, LAYER_W, LAYER_H) : sampleFilm(kind);
+  const { doc, selection } = a.kind === 'layer' || a.kind === 'tree' ? sampleFilm(kind, LAYER_W, LAYER_H) : sampleFilm(kind);
   const r = await shelfOps(e, { doc, compId: doc.root, selection, time: cut ? CUT : kind === 'empty' ? 0.3 : 0, reg }, { ...sampleInput(e), ...(a.kind === 'tool' && a.tool === 'captions' ? { transcript: 'words' } : {}) });
   if ('needs' in r) return null;
   let film = applyOps(doc, r.ops).doc;
@@ -91,7 +91,7 @@ export async function drawThumb(e: ShelfEntry, reg: Registry, base: string): Pro
     // every instant drawn first: a layer alone is framed on what all of them show
     const shots: ImageBitmap[] = [];
     for (const t of film.times) { await r.renderComplete(t); r.render(t); shots.push(await createImageBitmap(c)); }
-    const crop = e.action.kind === 'layer' ? frameOn(shots) : { x: 0, y: 0, w: c.width, h: c.height };
+    const crop = e.action.kind === 'layer' || e.action.kind === 'tree' ? frameOn(shots) : { x: 0, y: 0, w: c.width, h: c.height };
     const blank = !crop;
     const frames: Blob[] = [], prints: string[] = [];
     for (const shot of shots) {

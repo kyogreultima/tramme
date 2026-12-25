@@ -55,6 +55,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Animation engine: 21 entrances (each also an exit) and 14 loops that play over a layer's own values, so an entrance always ends exactly on the layer as it is, even when it is already animated, turned or scaled.
 - Animations in the Library and for the assistant: every entrance, exit and loop is a tile that plays on hover, and the assistant's animate tool gives them, staggering a group's items one after another.
 - Animation section in the inspector: choose a layer's entrance, exit and loop from a list and adjust their duration, delay, curve and distance; the layer menu's Animate entry does the same for every chosen layer.
+- Presets can now keep a group and what it holds, an effect stack, a layer's animations, a text style or a colour, each filed in a folder and applied to the chosen layers.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

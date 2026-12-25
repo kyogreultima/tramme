@@ -24,7 +24,7 @@ export const shelfAsking = signal<{ e: ShelfEntry; fields: string[]; values: Rec
 const WRITES = new Set(['sfx', 'kit']);
 
 /** entries that act on layers already there, rather than add one */
-export const actsOnLayers = (e: ShelfEntry) => e.category === 'effects' || e.category === 'colours' || e.category === 'animations' || e.category === 'transitions';
+export const actsOnLayers = (e: ShelfEntry) => e.action.kind === 'stack' || e.action.kind === 'style' || e.action.kind === 'motion' || e.action.kind === 'transition' || e.category === 'effects' || e.category === 'colours' || e.category === 'animations' || e.category === 'transitions';
 
 /** where the entry goes: dropped at a point of the picture, or onto a layer (which becomes the chosen one) */
 export interface TakeAt { at?: Vec2; on?: string }

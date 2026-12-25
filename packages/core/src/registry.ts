@@ -309,6 +309,23 @@ export interface PresetType {
   relative?: boolean;
   /** instead of a layer: effects pushed onto every selected layer at once (their ids are made at apply time) */
   effects?: { type: string; props?: Record<string, unknown> }[];
+  /** instead of a layer: a group and what it holds, each layer by its id (`root` the group); ids are made anew at apply time */
+  tree?: { root: string; layers: Record<string, Layer> };
+  /** instead of a layer: animations given to every selected layer (the animate tool's entrance, exit or loop) */
+  motion?: { role: 'in' | 'out' | 'loop'; kind: string; settings?: Record<string, unknown> }[];
+  /** instead of a layer: a text style, the type settings set on every selected layer that has them */
+  text?: Record<string, unknown>;
+  /** instead of a layer: a colour set as the fill (or the text's colour) of every selected layer */
+  color?: string;
+  /** made by the person (Save as preset): listed under My presets */
+  kept?: boolean;
+  /** where it is filed among the person's presets */
+  folder?: string;
+  /** the licence it is shared under, and its author */
+  licence?: string;
+  author?: string;
+  /** the files it uses (a picture, a font), by the asset id its layers name: kept in its package at `path`, each with its licence */
+  files?: Record<string, { path: string; type: string; name?: string; licence?: string }>;
 }
 
 export interface EffectType<P = any> {
@@ -572,7 +589,11 @@ export class Registry {
     }
     for (const p of mod.presets || []) {
       const stack = Array.isArray(p?.effects) && p.effects.length > 0 && p.effects.every((e) => e && typeof e.type === 'string');
-      if (!p || typeof p.name !== 'string' || !TOOL_NAME.test(p.name) || ((!p.layer || typeof p.layer.type !== 'string') && !stack)) throw new Error(`plugin ${from}: malformed preset${p && typeof p.name === 'string' ? ` "${p.name}"` : ''}`);
+      // a group (its root among its layers), animations, a text style, a colour (plan F3)
+      const tree = !!p?.tree && typeof p.tree.root === 'string' && !!p.tree.layers && typeof p.tree.layers[p.tree.root]?.type === 'string' && Object.values(p.tree.layers).every((l) => l && typeof l.type === 'string');
+      const motion = Array.isArray(p?.motion) && p.motion.length > 0 && p.motion.every((x) => x && typeof x.kind === 'string' && ['in', 'out', 'loop'].includes(x.role));
+      const style = motion || (!!p?.text && typeof p.text === 'object' && !Array.isArray(p.text)) || typeof p?.color === 'string';
+      if (!p || typeof p.name !== 'string' || !TOOL_NAME.test(p.name) || ((!p.layer || typeof p.layer.type !== 'string') && !stack && !tree && !style)) throw new Error(`plugin ${from}: malformed preset${p && typeof p.name === 'string' ? ` "${p.name}"` : ''}`);
       this.presets.set(p.name, { preset: p, from });
     }
     return this;

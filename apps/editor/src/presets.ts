@@ -2,8 +2,9 @@
 // already tuned. Effect stacks, below, apply several effects at once to the
 // selected layers. Plugins add theirs (`presets` export) the same way.
 
-import { pointer, type Op, type PresetType, type Registry, type TrammeDoc } from '@tramme/core';
-import { freshId } from './model.ts';
+import { applyOps, motionInfo, pointer, presetTreeOf, type MotionKind, type MotionSettings, type Op, type PresetType, type Registry, type TrammeDoc } from '@tramme/core';
+import { freshId, insertOps } from './model.ts';
+import { animateOps } from './motion-tool.ts';
 import { m } from './i18n/index.ts';
 
 // The layers are relative (plan C19): positions in fractions of the width and the height, lengths in
@@ -115,4 +116,38 @@ export function stackOps(doc: TrammeDoc, compId: string, selection: readonly str
   };
   const ops = [...sel.flatMap((id) => push(pointer('compositions', compId, 'layers', id), c.layers[id].effects ?? [], onLayer)), ...push(pointer('compositions', compId), c.effects ?? [], onFrame)];
   return { ops, onLayers: onLayer.length ? sel.length : 0, onFrame: onFrame.length };
+}
+
+// ── the person's presets applied (plan F3) ───────────────────
+/** a group preset added: its layers under fresh ids, the group placed above the selection (as one layer is) */
+export function treeOps(doc: TrammeDoc, compId: string, selection: readonly string[], reg: Registry, p: PresetType): { id: string; ops: Op[] } {
+  const c = doc.compositions[compId];
+  const taken: Record<string, unknown> = { ...c.layers };
+  const tree = presetTreeOf(p, c, reg, (wanted) => { const id = freshId(taken, wanted); taken[id] = 1; return id; });
+  const ops: Op[] = Object.entries(tree.layers).filter(([id]) => id !== tree.root).map(([id, value]) => ({ op: 'add' as const, path: pointer('compositions', compId, 'layers', id), value }));
+  const placed = insertOps(doc, compId, selection, reg, tree.layers[tree.root], tree.root);
+  return { id: placed.id, ops: [...ops, ...placed.ops] };
+}
+
+/** a style preset (animations, a text style, a colour) set on the selected layers: each takes what its node has */
+export function styleOps(doc: TrammeDoc, compId: string, selection: readonly string[], reg: Registry, p: PresetType): Op[] | 'needs-selection' {
+  const c = doc.compositions[compId];
+  const sel = selection.filter((id) => c.layers[id]);
+  if (!sel.length) return 'needs-selection';
+  let now = doc;
+  const ops: Op[] = [];
+  const add = (more: Op[]) => { ops.push(...more); now = applyOps(now, more).doc; };
+  for (const m of p.motion ?? []) if (motionInfo(m.kind)) add(animateOps(now, compId, sel, { role: m.role, kind: m.kind as MotionKind, settings: m.settings as Partial<MotionSettings> }, reg));
+  for (const id of sel) {
+    const l = now.compositions[compId].layers[id], schema = reg.hasNode(l.type) ? reg.node(l.type).props : {};
+    const lp = pointer('compositions', compId, 'layers', id);
+    const set: Record<string, unknown> = {};
+    // a type setting goes where it means the same thing (a text's size is not a rectangle's)
+    const typeDefs = reg.hasNode('text') ? reg.node('text').props : {};
+    for (const [k, v] of Object.entries(p.text ?? {})) if (k in schema && (!typeDefs[k] || typeDefs[k].type === schema[k].type)) set[k] = structuredClone(v);
+    if (p.color) { if ('fill' in schema) set.fill = p.color; else if ('color' in schema) set.color = p.color; }
+    if (!Object.keys(set).length) continue;
+    add(l.props ? Object.entries(set).map(([k, value]) => ({ op: 'add' as const, path: `${lp}/props/${k}`, value })) : [{ op: 'add', path: `${lp}/props`, value: set }]);
+  }
+  return ops;
 }

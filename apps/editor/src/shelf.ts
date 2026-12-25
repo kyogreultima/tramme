@@ -11,7 +11,7 @@ import { signal } from '@preact/signals';
 import { isLoop, MOTIONS, presetLayerOf, type Composition, type MotionKind, type MotionRole, type Layer, type NodeType, type Op, type PresetType, type Registry, type ToolContext, type TrammeDoc, type Vec2 } from '@tramme/core';
 import { inEveryLanguage, m, tr } from './i18n/index.ts';
 import { fitOnAdd, insertOps, newLayer } from './model.ts';
-import { stackOps } from './presets.ts';
+import { stackOps, styleOps, treeOps } from './presets.ts';
 import { SURFACES, type SurfaceKind } from './surfaces.ts';
 import { animateOps, MOTION_NAMES, ROLE_NAMES } from './motion-tool.ts';
 import { TRANSITION_KINDS, transitionPlan, type TransitionKind } from './transitions.ts';
@@ -39,7 +39,11 @@ export type ShelfAction =
   /** a transition laid on the cut before the selected clip */
   | { kind: 'transition'; transition: TransitionKind }
   /** an entrance, an exit or a loop on the selected layers (motion-tool.ts) */
-  | { kind: 'motion'; role: MotionRole; motion: MotionKind };
+  | { kind: 'motion'; role: MotionRole; motion: MotionKind }
+  /** a group preset: its layers added together */
+  | { kind: 'tree'; preset: PresetType }
+  /** a style preset (animations, a text style, a colour) set on the selected layers */
+  | { kind: 'style'; preset: PresetType };
 
 export interface ShelfEntry {
   id: string;
@@ -82,14 +86,16 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
     out.push({ id: `node:${n.type}`, category: 'layers', title: n.title, detail: n.category, words: words(n.title, n.category, n.type, n.description), action: { kind: 'layer', node: n, make: (doc, compId) => newLayer(doc, compId, n) } });
   }
   for (const { preset } of reg.listPresets()) {
-    if (preset.layer ? !reg.hasNode(preset.layer.type) : !preset.effects?.length) continue;
+    const style = !!(preset.motion?.length || preset.text || preset.color);
+    if (preset.layer ? !reg.hasNode(preset.layer.type) : !preset.effects?.length && !preset.tree && !style) continue;
     const colour = preset.category === 'panel.colourLooks';
-    const category: ShelfCategory = preset.layer ? (preset.layer.type.startsWith('text') ? 'titles' : 'layers') : colour ? 'colours' : 'effects';
+    // the person's own presets sit together under My presets, each with its folder as its detail
+    const category: ShelfCategory = preset.kept ? 'mine' : preset.layer ? (preset.layer.type.startsWith('text') ? 'titles' : 'layers') : colour || preset.color ? 'colours' : preset.motion?.length ? 'animations' : preset.text ? 'titles' : preset.tree ? 'layers' : 'effects';
     out.push({
-      id: `preset:${preset.name}`, category, title: preset.title ?? preset.name, detail: preset.description, words: words(preset.title ?? preset.name, preset.description, preset.category, preset.name),
+      id: `preset:${preset.name}`, category, title: preset.title ?? preset.name, detail: preset.folder ?? preset.description, words: words(preset.title ?? preset.name, preset.description, preset.category, preset.name, preset.folder),
       action: preset.layer
         ? { kind: 'layer', base: preset.name, make: (doc, compId, r) => presetLayerFor(doc, compId, r, preset) }
-        : { kind: 'stack', preset },
+        : preset.tree ? { kind: 'tree', preset } : style ? { kind: 'style', preset } : { kind: 'stack', preset },
     });
   }
   // effects one by one: a stack of one
@@ -167,6 +173,14 @@ export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<s
   if (a.kind === 'stack') {
     const out = stackOps(doc, compId, selection, reg, a.preset);
     return out === 'needs-selection' ? { needs: 'selection' } : { label: tr(e.title), ops: out.ops };
+  }
+  if (a.kind === 'tree') {
+    const { id, ops } = treeOps(doc, compId, selection, reg, a.preset);
+    return { label: tr(e.title), ops, select: [id] };
+  }
+  if (a.kind === 'style') {
+    const ops = styleOps(doc, compId, selection, reg, a.preset);
+    return ops === 'needs-selection' ? { needs: 'selection' } : ops.length ? { label: tr(e.title), ops } : { needs: 'nothing' };
   }
   if (a.kind === 'motion') {
     if (!selection.length) return { needs: 'selection' };
