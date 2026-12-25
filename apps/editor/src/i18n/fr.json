@@ -777,6 +777,11 @@
     "panUp": "Panoramique haut",
     "panDown": "Panoramique bas"
   },
+  "faceFollow": {
+    "findFirst": "Cherchez d'abord les personnes dans cette vidéo.",
+    "nobody": "Personne n'a été trouvé dans ce plan.",
+    "done": "Suivre un visage"
+  },
   "saveHeld": {
     "conflictTitle": "Une autre version de ce projet",
     "conflictLead": "Ce projet a été enregistré depuis un autre onglet ou un autre appareil depuis que vous l'avez ouvert. Quelle version garder ?",

@@ -777,6 +777,11 @@
     "panUp": "Pan up",
     "panDown": "Pan down"
   },
+  "faceFollow": {
+    "findFirst": "Find the people in this video first.",
+    "nobody": "Nobody was found in this clip.",
+    "done": "Follow a face"
+  },
   "saveHeld": {
     "conflictTitle": "Another version of this project",
     "conflictLead": "This project was saved from another tab or another device since you opened it. Which version should stay?",

@@ -166,7 +166,7 @@ async function analysesOf(ctx: ToolContext, assetId: string): Promise<{ audio: A
 
 // ── the frame follows the subject ────────────────────────────
 /** the subjects analysis of a video asset of the project (the subjects tool), when there is one */
-async function subjectsOf(ctx: ToolContext, assetId: string): Promise<Subjects | null> {
+export async function subjectsOf(ctx: ToolContext, assetId: string): Promise<Subjects | null> {
   const a = ctx.doc.assets[`subjects-${assetId}`.slice(0, 64)];
   if (!a || a.type !== 'json') return null;
   try {
@@ -194,12 +194,15 @@ function keysOf(points: { t: number; v: [number, number] }[]): { t: number; v: [
   return out;
 }
 
-/** the focus track of a passage: where the biggest person is (0..1 of the picture) at each analysed frame, held when nobody is found */
-export function focusTrack(subjects: Subjects, from: number, to: number): { t: number; v: [number, number] }[] {
+/**
+ * The focus track of a passage: where the biggest person is (0..1 of the picture) at each analysed frame, held when
+ * nobody is found; `on: 'face'` follows their head (the top of their box, where the detector puts it) rather than their middle.
+ */
+export function focusTrack(subjects: Subjects, from: number, to: number, on: 'body' | 'face' = 'body'): { t: number; v: [number, number] }[] {
   const points: { t: number; v: [number, number] }[] = [];
   for (const f of subjects.frames.filter((f) => f.t >= from && f.t <= to)) {
     const b = biggestOf(f);
-    if (b) points.push({ t: f.t, v: [b.x + b.w / 2, b.y + b.h / 2] });
+    if (b) points.push({ t: f.t, v: [b.x + b.w / 2, on === 'face' ? b.y + Math.min(b.w * 0.5, b.h * 0.13) : b.y + b.h / 2] });
   }
   return keysOf(points);
 }
