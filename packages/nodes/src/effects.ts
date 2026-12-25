@@ -1995,6 +1995,152 @@ vec4 effect(vec2 uv) {
   },
 };
 
+/** Light (plan H9.1) */
+export const lightRays: EffectType<{ center: [number, number]; strength: number; length: number; threshold: number; tint: string }> = {
+  type: 'fx.lightRays', title: 'Light rays', category: 'Light', stage: 'layer',
+  description: 'rays of light streaming from what is bright in the layer, away from a point: sun through clouds or a window',
+  props: {
+    center: { type: 'vec2', default: [0.5, 0.2], step: 0.01, label: 'Source', description: 'in the layer\'s box: 0, 0 its top left, 1, 1 its bottom right' },
+    strength: { type: 'number', default: 0.8, min: 0, max: 3, step: 0.01, label: 'Strength' },
+    length: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: 'Length' },
+    threshold: { type: 'number', default: 0.6, min: 0, max: 1, step: 0.01, label: 'Threshold', description: 'how bright a part must be to cast rays' },
+    tint: { type: 'color', default: '#FFF1CC', label: 'Tint' },
+  },
+  canvas2d: { reach: () => Infinity },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec4 o = texture(uImage, uv);
+  vec2 c = boxPoint(u_center) / uRes;
+  vec2 step_ = (c - uv) * u_length / 48.0;
+  // what is bright between the point and the source, nearer counting more
+  vec2 q = uv; float light = 0.0, w = 1.0;
+  for (int i = 0; i < 48; i++) {
+    q += step_;
+    vec4 s = insideUv(q) ? texture(uImage, q) : vec4(0.0);
+    float y = dot(s.rgb, vec3(0.2126, 0.7152, 0.0722));
+    light += smoothstep(u_threshold, min(u_threshold + 0.2, 1.0), y) * w;
+    w *= 0.97;
+  }
+  light = light / 24.0 * u_strength;
+  vec3 add = u_tint.rgb * light;
+  return vec4(o.rgb + add * (1.0 - o.rgb), max(o.a, clamp(light, 0.0, 1.0)));
+}`,
+  },
+};
+
+/** a band of light across the layer's box at an angle: where it stands now (0 one side, 1 the other), its width; its brightness at a point */
+const SWEEP = `float sweepAt(vec2 uv, float angle, float at, float width, float soft) {
+  vec2 f = vec2((uv.x - uBox.x) / max(uBox.z - uBox.x, 1e-6), (uBox.w - uv.y) / max(uBox.w - uBox.y, 1e-6)) - 0.5;
+  float a = radians(angle), d = dot(f, vec2(cos(a), sin(a))) / (abs(cos(a)) + abs(sin(a))) + 0.5;
+  float x = abs(d - mix(-width, 1.0 + width, at)) / max(width, 1e-3);
+  return 1.0 - smoothstep(1.0 - soft, 1.0, x);
+}`;
+
+export const lightSweep: EffectType<{ angle: number; width: number; duration: number; repeat: number; delay: number; color: string; strength: number }> = {
+  type: 'fx.lightSweep', title: 'Light sweep', category: 'Light', stage: 'layer',
+  description: 'a gleam passing across the layer, as light catching chrome or glass: a logo or a button\'s shine',
+  props: {
+    angle: { type: 'number', default: 20, min: -180, max: 180, step: 1, unit: 'deg', label: 'Angle' },
+    width: { type: 'number', default: 0.15, min: 0.01, max: 1, step: 0.01, label: 'Width', description: 'of the layer\'s box' },
+    duration: { type: 'number', default: 1, min: 0.05, max: 10, step: 0.05, unit: 's', label: 'Duration', description: 'how long one pass takes' },
+    repeat: { type: 'number', default: 3, min: 0, max: 30, step: 0.1, unit: 's', label: 'Every', description: 'seconds between passes; 0, once' },
+    delay: { type: 'number', default: 0.3, min: 0, max: 30, step: 0.05, unit: 's', label: 'Delay', description: 'seconds into the layer before the first pass' },
+    color: { type: 'color', default: '#FFFFFF', label: 'Colour' },
+    strength: { type: 'number', default: 0.8, min: 0, max: 2, step: 0.01, label: 'Strength' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `${SWEEP}
+vec4 effect(vec2 uv) {
+  vec4 o = texture(uImage, uv);
+  float t = uLayerTime - u_delay;
+  if (t < 0.0 || o.a <= 0.0) return o;
+  if (u_repeat > 0.0) t = mod(t, max(u_repeat, u_duration));
+  if (t > u_duration) return o;
+  float b = sweepAt(uv, u_angle, t / u_duration, u_width, 0.6) * u_strength;
+  vec3 rgb = o.rgb / o.a;
+  return vec4((rgb + u_color.rgb * b * (1.0 - rgb * 0.5)) * o.a, o.a);
+}`,
+  },
+};
+
+export const shimmer: EffectType<{ angle: number; width: number; speed: number; strength: number }> = {
+  type: 'fx.shimmer', title: 'Loading shimmer', category: 'Light', stage: 'layer',
+  description: 'a soft light gliding across again and again, as on content still loading',
+  props: {
+    angle: { type: 'number', default: 15, min: -180, max: 180, step: 1, unit: 'deg', label: 'Angle' },
+    width: { type: 'number', default: 0.35, min: 0.02, max: 1, step: 0.01, label: 'Width', description: 'of the layer\'s box' },
+    speed: { type: 'number', default: 0.8, min: 0.05, max: 10, step: 0.05, label: 'Passes a second' },
+    strength: { type: 'number', default: 0.35, min: 0, max: 1, step: 0.01, label: 'Strength' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `${SWEEP}
+vec4 effect(vec2 uv) {
+  vec4 o = texture(uImage, uv);
+  if (o.a <= 0.0) return o;
+  float b = sweepAt(uv, u_angle, fract(uLayerTime * u_speed), u_width, 1.0) * u_strength;
+  return vec4(mix(o.rgb / o.a, vec3(1.0), b) * o.a, o.a);
+}`,
+  },
+};
+
+export const spotlight: EffectType<{ center: [number, number]; radius: number; softness: number; darkness: number; color: string }> = {
+  type: 'fx.spotlight', title: 'Spotlight', category: 'Light', stage: 'layer',
+  description: 'a pool of light on part of the layer, the rest in shadow',
+  props: {
+    center: { type: 'vec2', default: [0.5, 0.5], step: 0.01, label: 'Centre', description: 'in the layer\'s box: 0, 0 its top left, 1, 1 its bottom right' },
+    radius: { type: 'number', default: 0.5, min: 0.02, max: 3, step: 0.01, label: 'Size', description: 'of the light: 1 the layer\'s box' },
+    softness: { type: 'number', default: 0.4, min: 0, max: 1, step: 0.01, label: 'Softness' },
+    darkness: { type: 'number', default: 0.75, min: 0, max: 1, step: 0.01, label: 'Darkness', description: 'how dark it is outside the light' },
+    color: { type: 'color', default: '#FFF4E0', label: 'Light colour' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec4 o = texture(uImage, uv);
+  if (o.a <= 0.0) return o;
+  float r = length(uv * uRes - boxPoint(u_center)) / boxRadius(u_radius);
+  float lit = 1.0 - smoothstep(1.0 - u_softness, 1.0, r);
+  vec3 rgb = o.rgb / o.a;
+  rgb = rgb * mix(1.0 - u_darkness, 1.0, lit) * mix(vec3(1.0), u_color.rgb, lit * 0.6);
+  return vec4(rgb * o.a, o.a);
+}`,
+  },
+};
+
+export const neon: EffectType<{ color: string; glow: number; intensity: number; flicker: number }> = {
+  type: 'fx.neon', title: 'Neon', category: 'Light', stage: 'layer',
+  description: 'the layer as a lit neon tube: a white-hot core and a coloured glow round it, flickering if you wish',
+  props: {
+    color: { type: 'color', default: '#FF2BD6', label: 'Colour' },
+    glow: { type: 'number', default: 14, min: 0, max: 120, step: 0.5, unit: 'px', label: 'Glow' },
+    intensity: { type: 'number', default: 1.2, min: 0, max: 3, step: 0.01, label: 'Intensity' },
+    flicker: { type: 'number', default: 0, min: 0, max: 1, step: 0.01, label: 'Flicker' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.glow * 3 * k) + 2 },
+  gl: {
+    passes: [
+      ...[['1.0, 0.0'], ['0.0, 1.0']].map(([d]) => ({ code: `#include <blur>\nvec4 effect(vec2 uv) { return blur1d(uImage, uv, vec2(${d}), u_glow * uScale, uRes); }`, scale: (p: { glow: number }) => (p.glow > 24 ? 0.5 : 1) as 1 | 0.5 })),
+      { code: `${RETRO}
+vec4 effect(vec2 uv) {
+  vec4 o = texture(uSource, uv), b = texture(uImage, uv);
+  // now and then the tube dips, a few frames at a time
+  float f = floor(uLayerTime * 12.0), dip = h11(f * 3.7 + uSeed * 9.0) < u_flicker * 0.3 ? 0.35 + 0.4 * h11(f) : 1.0;
+  float k = u_intensity * dip;
+  vec3 glow = u_color.rgb * b.a * k;
+  vec3 core = mix(u_color.rgb, vec3(1.0), 0.75) * o.a;
+  vec3 rgb = core * min(k, 1.0) + glow * (1.0 - o.a);
+  return vec4(min(rgb, vec3(1.0)), clamp(max(o.a * min(k, 1.0), b.a * k), 0.0, 1.0));
+}` },
+    ],
+  },
+};
+
 export const shadow: EffectType<{ color: string; blur: number; offset: [number, number] }> = {
   type: 'fx.shadow', title: 'Drop shadow', category: 'Effects', stage: 'layer',
   props: {
