@@ -8,7 +8,7 @@
 // fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
 // motion blur are not part of a vector frame.
 
-import { applyMat, cameraPlace, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { applyMat, cameraPlace, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
 import { exportedTextBox, fontOf, isBoxText, runAdvanceOf, runTypeOf } from './text-box.ts';
@@ -199,6 +199,8 @@ export class SvgWriter {
         const lines = text.split('\n');
         const baseline = p.baseline ?? 'alphabetic';
         const color = typeof p.color === 'string' ? colorAttrs(p.color, 'fill') : this.paint(p.color, 'fill');
+        // on a path (plan I6): an SVG textPath along the same path, the text where the preview puts it
+        if (p.onPath && p.onPath !== 'none') { const on = this.pathText(L, compId, t, p, family, color); if (on !== null) return on; }
         // set in a column or on a background (plan I1): the preview's lines, sizes and boxes
         if (isBoxText(p)) return this.boxText(L, p, family, color, baseline);
         if (this.opts.text === 'outline') {
@@ -211,7 +213,6 @@ export class SvgWriter {
           this.warn(`"${L.layer.name ?? L.id}": its font file could not be read, the text stays text in the SVG`);
         }
         if (p.font) this.fonts.add(p.font);
-    if (p.fallback) this.fonts.add(p.fallback);
         if (p.fallback) this.fonts.add(p.fallback);
         // alignment is optical, as the text node draws it: the tracking after the last letter is not counted
         const track = (p.tracking ?? 0) * p.size, x = p.align === 'center' ? track / 2 : p.align === 'right' ? track : 0;
@@ -279,6 +280,25 @@ export class SvgWriter {
   }
 
   /** a node drawn by code: its canvas drawing recorded as shapes, else its picture, else left out */
+  /** a text on a circle, an arc or a path layer (plan I6) as an SVG textPath; null when its path cannot be found */
+  pathText(L: EvaluatedLayer, compId: string, t: number, p: any, family: string, color: string): string | null {
+    const host = plainHost(this.doc, this.reg, this.ev, this.opts.readAsset, compId, t, L.id);
+    const pv = textPathOf(p, host ?? undefined);
+    if (!pv) return null;
+    const total = pathLength(pv), id = this.id('text-path');
+    let at = (p.pathOffset ?? 0.5) * total;
+    if (pv.closed) at = ((at % total) + total) % total;
+    const anchor = p.pathFit ? 'start' : p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start';
+    if (p.pathOrient === 'upright') this.warn(`"${L.layer.name ?? L.id}": its letters follow the path's turn in SVG (upright letters stay in the preview)`);
+    if (Array.isArray(p.animators) && p.animators.length) this.warn(`"${L.layer.name ?? L.id}": its text animators are left out of the SVG (the text at rest)`);
+    const track = (p.tracking ?? 0) * p.size;
+    const fit = p.pathFit ? ` textLength="${n(total)}" lengthAdjust="spacing"` : '';
+    const attrs = `font-family="${esc(`"${family}"`)}, sans-serif" font-size="${n(p.size)}" font-weight="${Math.round(p.weight)}"${p.italic ? ' font-style="italic"' : ''}${track ? ` letter-spacing="${n(track)}"` : ''}${settingsAttr(p)} ${color}`;
+    const words = esc(plainText(p.text).replace(/\s*\n\s*/g, ' '));
+    const stroke = p.stroke && typeof p.stroke === 'string' && p.strokeWidth > 0 ? ` stroke="${p.stroke}" stroke-width="${n(p.strokePosition === 'front' ? p.strokeWidth : p.strokeWidth * 2)}" stroke-linejoin="${p.strokeJoin ?? 'round'}"${p.strokePosition === 'front' ? '' : ' paint-order="stroke"'}` : '';
+    return `<defs><path id="${id}" d="${pathD(pv)}"/></defs><text ${attrs}${stroke} xml:space="preserve"><textPath href="#${id}" startOffset="${n(p.pathFit ? 0 : at)}" text-anchor="${anchor}"${fit}>${words}</textPath></text>`;
+  }
+
   drawnByCode(L: EvaluatedLayer, compId: string, t: number): string {
     const name = `"${L.layer.name ?? L.id}" (${L.layer.type})`;
     const code = this.opts.code ?? {};

@@ -147,6 +147,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Text animators: letters, words or lines moved, scaled, turned, faded, blurred, tinted, spaced or slanted by a sliding range.
 - Thirty text animations (16 entrances, 8 exits, 6 loops) built on text animators, in the Library's Animations tab; animators can now run as an exit or loop.
 - Text animations show as bands on their clip in the timeline (drag to move, drag the edge to change the length), and export to Lottie as real text animators.
+- Text can follow a circle, an arc or a path layer, with an animatable offset, a side, upright letters and spacing spread over the path; it exports as an SVG textPath and as Lottie text on a path.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -73,3 +73,4 @@ export * from './text-lines.ts';
 export * from './time-volume.ts';
 export * from './text-animator.ts';
 export * from './text-animations.ts';
+export * from './text-path.ts';

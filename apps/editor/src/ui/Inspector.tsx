@@ -592,6 +592,7 @@ const ENUM_LABEL: Record<string, string> = {
   // where an outline runs (plan H3)
   outside: m('inspector.outside'), inside: m('inspector.inside'),
   radial: m('inspector.radial'),
+  circle: m('inspector.onCircle'), arc: m('inspector.onArc'), path: m('inspector.onPathLayer'), along: m('inspector.alongPath'), upright: m('inspector.upright'),
   // a text in a column (plan I1)
   words: m('inspector.wrapWords'), letters: m('inspector.wrapLetters'), balance: m('inspector.wrapBalance'), pretty: m('inspector.wrapPretty'), shrink: m('inspector.fitShrink'), grow: m('inspector.fitGrow'), block: m('inspector.boxBlock'), line: m('inspector.boxLine'), word: m('inspector.boxWord'),
   keepBright: m('inspector.keepBright'), keepDark: m('inspector.keepDark'),

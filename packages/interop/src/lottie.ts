@@ -11,7 +11,7 @@
 // otherwise, the weight reported. What Lottie cannot express otherwise
 // (finishing effects, motion blur) is left out and reported in `warnings`.
 
-import { drawingAt, Evaluator, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
+import { drawingAt, Evaluator, pathLength, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
 import { exportedTextBox, isBoxText } from './text-box.ts';
@@ -364,7 +364,20 @@ class Exporter {
     const comp = this.doc.compositions[compId], animators = Array.isArray(v('animators')) ? v('animators') as TextAnimator[] : [];
     const anim = animators.length ? lottieTextAnimators(animators, { fps: comp.fps, layerIn: layer.in ?? 0, layerOut: layer.out ?? comp.duration, range, size, color: typeof color === 'string' ? color : '#FFFFFF' }) : { a: [], warnings: [] };
     for (const w of anim.warnings) this.warn(`"${layer.name ?? id}": ${w}`);
-    return { ...this.base(compId, id, layer, range, ind, 5), ks: this.transform(compId, id, layer, range), t: { d: { k: [{ s: doc, t: 0 }] }, p: {}, m: { g: 1, a: { a: 0, k: [0, 0] } }, a: anim.a } };
+    // on a path (plan I6): Lottie's own text on a path, along a mask that draws nothing
+    let onPath: Json = {}, masks: Json[] | null = null;
+    if (v('onPath') && v('onPath') !== 'none') {
+      const host = plainHost(this.doc, this.reg, this.ev, this.opts.readAsset, compId, range[0], id);
+      const pv = textPathOf(props as any, host ?? undefined);
+      if (pv) {
+        const total = pathLength(pv), j = v('align') as string;
+        // Lottie starts a left text at its first margin, centres a centred one on the path's middle plus it, ends a right one at the end plus it
+        const margin = (o: unknown) => r3(((Number(o) || 0) - (j === 'center' ? 0.5 : j === 'right' ? 1 : 0)) * total);
+        masks = [{ inv: false, mode: 'n', o: { a: 0, k: 100 }, x: { a: 0, k: 0 }, pt: { a: 0, k: { c: !!pv.closed, v: pv.v.map((q) => q.map(r3)), i: (pv.i ?? pv.v.map(() => [0, 0])).map((q) => q.map(r3)), o: (pv.o ?? pv.v.map(() => [0, 0])).map((q) => q.map(r3)) } } }];
+        onPath = { m: 0, f: v('pathFit') ? { a: 0, k: 0 } : this.prop(compId, `${id}.pathOffset`, layer.props?.pathOffset, { type: 'number', default: 0.5 }, margin, range), l: { a: 0, k: 0 }, r: { a: 0, k: 0 }, a: { a: 0, k: v('pathOrient') === 'upright' ? 0 : 1 }, p: { a: 0, k: v('pathFit') ? 1 : 0 } };
+      }
+    }
+    return { ...this.base(compId, id, layer, range, ind, 5), ...(masks ? { hasMask: true, masksProperties: masks } : {}), ks: this.transform(compId, id, layer, range), t: { d: { k: [{ s: doc, t: 0 }] }, p: onPath, m: { g: 1, a: { a: 0, k: [0, 0] } }, a: anim.a } };
   }
 
   /** a bitmap asset of the animation, once; null when the file cannot be read */

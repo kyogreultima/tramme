@@ -2,7 +2,7 @@
 // (the tracking added after the last glyph is not counted). Weight is a
 // number so variable fonts animate continuously.
 
-import { animatorStates, animatorsIssue, atRest, cachedMeasure, fitText, fontSettings, mixColor, textUnits, type PieceState, type TextAnimator, fontVariant, isRuns, type FontSettings, layoutTextBox, lineWords, runChunks, runsWidthBetween, textBackgrounds, textDecorations, typeTop, type TextRun, type TextRunStyle, type Handle, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
+import { animatorStates, animatorsIssue, atRest, AT_REST, pathBounds, placeOnPath, plainText, textPathOf, type PathValue, cachedMeasure, fitText, fontSettings, mixColor, textUnits, type PieceState, type TextAnimator, fontVariant, isRuns, type FontSettings, layoutTextBox, lineWords, runChunks, runsWidthBetween, textBackgrounds, textDecorations, typeTop, type TextRun, type TextRunStyle, type Handle, type Host, type NodeType, type Paint, type PropSchema, type TextBox, type Vec2, graphemes } from '@tramme/core';
 import { canvasPaint, roundRect } from './paint.ts';
 
 export const TYPE: PropSchema = {
@@ -103,6 +103,7 @@ interface TextProps extends TypeProps {
   wdth: number | null; slnt: number | null; opsz: number | null; axes: Record<string, number> | null; features: string; fallback: string | null; animators: TextAnimator[] | null;
   stroke: Paint | null; strokeWidth: number; strokePosition: 'behind' | 'front'; strokeJoin: CanvasLineJoin; stroke2: Paint | null; stroke2Width: number;
   underline: boolean; underlineWidth: number; underlineOffset: number; underlineColor: Paint | null; strike: boolean; highlight: Paint | null;
+  onPath: 'none' | 'circle' | 'arc' | 'path'; pathRadius: number; pathArc: number; pathLayer: string | null; pathOffset: number; pathSide: 'outside' | 'inside'; pathOrient: 'along' | 'upright'; pathFit: boolean;
 }
 
 /** a variable font's axes and the font's OpenType features (plan I4): none of them asked, the font as it comes */
@@ -131,6 +132,69 @@ export const TEXT_LINES: PropSchema = {
   strike: { type: 'bool', default: false, label: 'Strikethrough', group: 'Lines' },
   highlight: { type: 'paint', default: null, nullable: true, label: 'Highlight', group: 'Lines', description: 'a marker band behind the lower half of each line' },
 };
+
+/** a text along a circle, an arc or a drawn path (plan I6): all of them leave a text off a path as it always was */
+export const TEXT_PATH: PropSchema = {
+  onPath: { type: 'enum', default: 'none', options: ['none', 'circle', 'arc', 'path'], label: 'On a path', group: 'Path', animatable: false, description: 'the text set in one line along a circle or an arc around the layer\'s position, or along a path layer' },
+  pathRadius: { type: 'number', default: 240, min: 1, unit: 'px', label: 'Radius', group: 'Path', description: 'circle and arc: how far from the centre the letters sit' },
+  pathArc: { type: 'number', default: 180, min: 1, max: 360, unit: 'deg', label: 'Arc', group: 'Path', description: 'arc: how wide it opens, centred on its top' },
+  pathLayer: { type: 'layer', default: null, nullable: true, animatable: false, label: 'Path layer', group: 'Path', description: 'path: the path layer the text runs along (its position counts, not its turn or scale)' },
+  pathOffset: { type: 'number', default: 0.5, step: 0.01, label: 'Along the path', group: 'Path', description: 'where the text sits along the path, as a share of its length (its start, middle or end by the alignment): animate it to run the text along; round a circle it keeps going' },
+  pathSide: { type: 'enum', default: 'outside', options: ['outside', 'inside'], label: 'Side', group: 'Path', animatable: false, description: 'outside: the letters stand on the path; inside: they hang under it (a circle or an arc read upright at its bottom)' },
+  pathOrient: { type: 'enum', default: 'along', options: ['along', 'upright'], label: 'Letters', group: 'Path', animatable: false, description: 'turned with the path, or each kept upright' },
+  pathFit: { type: 'bool', default: false, label: 'Spread over the path', group: 'Path', description: 'the letters spaced out to fill the whole path (a circle all round)' },
+};
+
+/** the text on its path, one line: each piece (a letter, or a word where letters join) and where it goes */
+export function textOnPath(ctx: CanvasRenderingContext2D, p: TextProps, pv: PathValue): { text: string; x: number; y: number; angle: number; w: number }[] {
+  const line = plainText(p.text).replace(/\s*\n\s*/g, ' ');
+  const pieces: { text: string; at: number; w: number }[] = [];
+  let before = '';
+  for (const text of textUnits(line).units) { pieces.push({ text, at: before ? ctx.measureText(before).width : 0, w: runWidth(ctx, text, p) }); before += text; }
+  const width = runWidth(ctx, line, p);
+  const placed = placeOnPath(pieces, width, pv, { offset: p.pathOffset, align: p.align, orient: p.pathOrient, fit: p.pathFit });
+  return pieces.map((x, i) => ({ text: x.text, w: x.w, ...placed[i] }));
+}
+
+/** a text on a path drawn: its outlines and its letters, each piece where the path puts it, its animators applied */
+function drawOnPath(ctx: CanvasRenderingContext2D, p: TextProps, host: Host, pv: PathValue) {
+  const placed = textOnPath(ctx, p, pv);
+  const letters = placed.filter((x) => /\S/u.test(x.text));
+  let word = -1, lastSpace = true;
+  const words = placed.map((x) => { const space = !/\S/u.test(x.text); if (!space && lastSpace) word++; lastSpace = space; return Math.max(0, word); });
+  const wordOf = new Map(placed.map((x, i) => [x, words[i]]));
+  const states = Array.isArray(p.animators) && p.animators.length && !animatorsIssue(p.animators)
+    ? animatorStates(p.animators as TextAnimator[], { letter: letters.length, word: word + 1, line: 1 }, (i) => ({ word: wordOf.get(letters[i]) ?? 0, line: 0 }), host.t, host.layerIn ?? 0, host.layerOut ?? Infinity) : null;
+  const stateOf = new Map(letters.map((x, i) => [x, states?.[i] ?? AT_REST]));
+  const behind = p.strokePosition !== 'front', w1 = Math.max(0, p.strokeWidth);
+  const pass = (kind: 'stroke' | 'fill', paint: Paint | null | undefined, width: number) => {
+    const f = paint && canvasPaint(ctx, paint);
+    if (!f || (kind === 'stroke' && !(width > 0))) return;
+    ctx.save();
+    if (kind === 'stroke') { ctx.strokeStyle = f; ctx.lineWidth = width; ctx.lineJoin = p.strokeJoin; ctx.miterLimit = 3; } else ctx.fillStyle = f;
+    for (const x of letters) {
+      const st = stateOf.get(x)!;
+      if (!(st.opacity > 0.001)) continue;
+      ctx.save();
+      ctx.translate(x.x, x.y);
+      ctx.rotate(x.angle);
+      ctx.translate(st.dx, st.dy);
+      if (st.rotation) ctx.rotate((st.rotation * Math.PI) / 180);
+      if (st.skew) ctx.transform(1, 0, Math.tan((-st.skew * Math.PI) / 180), 1, 0, 0);
+      if (st.scale !== 1) ctx.scale(st.scale, st.scale);
+      ctx.globalAlpha *= Math.max(0, Math.min(1, st.opacity));
+      if (st.blur > 0.05) ctx.filter = `blur(${st.blur.toFixed(2)}px)`;
+      if (kind === 'fill' && st.color && st.colorAmount > 0 && typeof paint === 'string') { try { ctx.fillStyle = mixColor(paint, st.color, st.colorAmount); } catch { /* a colour this cannot mix */ } }
+      if (kind === 'stroke') ctx.strokeText(x.text, -x.w / 2, 0); else ctx.fillText(x.text, -x.w / 2, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+  if (p.stroke2) pass('stroke', p.stroke2, (w1 * (p.stroke ? 1 : 0) + Math.max(0, p.stroke2Width)) * (behind ? 2 : 1) + (behind ? 0 : w1));
+  if (p.stroke && behind) pass('stroke', p.stroke, w1 * 2);
+  pass('fill', p.color, 1);
+  if (p.stroke && !behind) pass('stroke', p.stroke, w1);
+}
 
 /** the settings of a text set in a column (plan I1): all of them leave a text without a width as it always was */
 export const TEXT_BOX: PropSchema = {
@@ -317,14 +381,20 @@ export const text: NodeType<TextProps> = {
     ...TEXT_BOX,
     ...TEXT_LINES,
     ...TEXT_FONT,
+    ...TEXT_PATH,
   },
   bounds(p, host) {
     const ctx = measureCtx();
     setType(ctx, p, host);
+    // on a path: the path's box, a type size all round (the letters stand on it, or hang under it)
+    const pv = textPathOf(p, host), box = pv && pathBounds(pv);
+    if (box) return { x: box.x - p.size, y: box.y - p.size, w: box.w + p.size * 2, h: box.h + p.size * 2 };
     return textLayout(ctx, { ...p, text: p.text || ' ' }).box;
   },
   // a column's sides set its width, a box's bottom its height (plan I1); its corners set the size (the viewport's own)
   handles(p) {
+    // a circle's or an arc's radius, by its top (plan I6)
+    if (p.onPath === 'circle' || p.onPath === 'arc') return [{ prop: 'pathRadius', kind: 'distance', axis: 'y', at: [0, -Math.max(1, p.pathRadius)], from: [0, 0], min: 1 }];
     if (!(typeof p.width === 'number' && p.width > 0)) return [];
     const w = p.width, pad = Math.max(0, p.padding ?? 0), top = typeTop(p.baseline, p.size), mid = top + p.size / 2;
     const left = alignX(p.align, w), right = left + w;
@@ -340,6 +410,9 @@ export const text: NodeType<TextProps> = {
     canvas2d(ctx, p, host) {
       if (!p.text) return;
       setType(ctx, p, host);
+      // on a path (plan I6): one line along it
+      const pv = textPathOf(p, host);
+      if (pv) { ctx.textBaseline = p.baseline; ctx.textAlign = 'left'; drawOnPath(ctx, p, host, pv); return; }
       const l = textLayout(ctx, p, host);
       // shrunk or filled: the type set again at the size that fits
       if (l.size !== p.size) setType(ctx, { ...p, size: l.size }, host);
