@@ -81,6 +81,15 @@ describe('a GIF made scene by scene', () => {
     expect(meta.loop).toBe(3);
   });
 
+  it('keeps the film\'s length at a rate that is not whole hundredths (30 fps: 3, 3, 4 hundredths, plan E8)', async () => {
+    const gif = new GifScenes({ width: W, height: H, delay: 1000 / 30 });
+    for (let k = 0; k < FRAMES; k++) gif.add(frame(k));
+    const meta = await sharp(Buffer.from(gif.finish()), { pages: -1 }).metadata();
+    const delays = meta.delay as number[];
+    expect(delays.reduce((a, b) => a + b, 0)).toBe(Math.round((FRAMES * 1000) / 30 / 10) * 10);
+    expect(new Set(delays)).toEqual(new Set(FRAMES >= 3 ? [30, 40] : delays));
+  });
+
   it('keeps the transparent pixels of a film with alpha', async () => {
     const gif = new GifScenes({ width: W, height: H, delay: 100 });
     for (let k = 0; k < 3; k++) { const f = frame(k); for (let p = 0; p < W * 10; p++) f[p * 4 + 3] = 0; gif.add(f); }

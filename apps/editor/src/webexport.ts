@@ -584,7 +584,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
       let bytes: Uint8Array | null = null, used: (typeof GIF_LIGHTER)[number] = ladder[0];
       for (const rung of ladder) {
         used = rung;
-        const step = base * rung.step, delay = Math.round((1000 * step) / fps), total = Math.ceil(frames / step);
+        const step = base * rung.step, delay = (1000 * step) / fps, total = Math.ceil(frames / step);
         const w = Math.max(2, Math.round(W * rung.shrink)), h = Math.max(2, Math.round(H * rung.shrink));
         const gif = await gifWriter({ width: w, height: h, delay, dither: opts.dither ?? 'none', loop: opts.loop ?? 0, colors: rung.colors });
         let over = false;

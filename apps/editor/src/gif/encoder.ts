@@ -15,7 +15,7 @@ export type GifDither = 'none' | 'bayer' | 'diffusion';
 export interface GifOptions {
   width: number;
   height: number;
-  /** ms a frame (a multiple of 10: GIF counts in hundredths) */
+  /** ms a frame, exact (33.33… at 30 fps): GIF counts in hundredths, so each frame is written to the hundredth its end falls on, and the film keeps its length (plan E8) */
   delay: number;
   dither?: GifDither;
   /** times the film plays: 0 forever (the default), 1 once */
@@ -64,7 +64,10 @@ export class GifScenes {
   /** the colours a player shows now (the palettes' colours), RGB */
   private colors: Uint8Array | null = null;
   /** the frame held back, its delay still growing while frames change nothing */
-  private held: { index: Uint8Array; palette: number[][]; transparent: number; delay: number; rect: [number, number, number, number] } | null = null;
+  private held: { index: Uint8Array; palette: number[][]; transparent: number; end: number; rect: [number, number, number, number] } | null = null;
+  /** ms from the film's start to the end of the last frame laid out, and to the end of the last frame written (whole hundredths) */
+  private clock = 0;
+  private written = 0;
   private first = true;
   private frames = 0;
 
@@ -110,6 +113,7 @@ export class GifScenes {
     const dither = this.o.dither ?? 'none';
     const err = dither === 'diffusion' ? new Float32Array((W + 2) * 3 * 2) : null;
     for (const f of frames) {
+      this.clock += this.o.delay;
       // a delta of the frame shown before, within a scene or across one: what did not change stays as shown
       const prev = !alpha && this.shown ? this.shown : null, seen = prev ? this.colors! : null;
       const colors = seen ? new Uint8Array(seen) : new Uint8Array(W * H * 3);
@@ -157,14 +161,14 @@ export class GifScenes {
       }
       this.shown = shown;
       this.colors = colors;
-      if (!changed && this.held) { this.held.delay += this.o.delay; continue; }
+      if (!changed && this.held) { this.held.end = this.clock; continue; }
       // the frame before stays in place under this one when it is a delta, which is written over its changed rectangle only
       this.release(!!prev);
       if (prev && x1 >= 0 && (x0 > 0 || y0 > 0 || x1 < W - 1 || y1 < H - 1)) {
         const w = x1 - x0 + 1, h = y1 - y0 + 1, part = new Uint8Array(w * h);
         for (let y = 0; y < h; y++) part.set(index.subarray((y0 + y) * W + x0, (y0 + y) * W + x0 + w), y * w);
-        this.held = { index: part, palette, transparent, delay: this.o.delay, rect: [x0, y0, w, h] };
-      } else this.held = { index, palette, transparent, delay: this.o.delay, rect: [0, 0, W, H] };
+        this.held = { index: part, palette, transparent, end: this.clock, rect: [x0, y0, w, h] };
+      } else this.held = { index, palette, transparent, end: this.clock, rect: [0, 0, W, H] };
     }
   }
 
@@ -174,8 +178,11 @@ export class GifScenes {
     if (!h) return;
     this.held = null;
     const [x, y, w, hh] = h.rect, at = this.gif.bytesView().length;
+    // the frame shown until the hundredth its end falls on: 3, 3, 4 hundredths at 30 fps, never a drift
+    const delay = Math.round(h.end / 10) * 10 - this.written;
+    this.written += delay;
     this.gif.writeFrame(h.index, w, hh, {
-      palette: h.palette, delay: h.delay, transparent: true, transparentIndex: h.transparent,
+      palette: h.palette, delay, transparent: true, transparentIndex: h.transparent,
       // left in place when the next frame is a delta over it; cleared otherwise (transparent pixels of the film, the loop's start)
       dispose: under ? 1 : 2,
       ...(this.first ? { repeat: this.o.loop === undefined || this.o.loop === 0 ? 0 : this.o.loop === 1 ? -1 : this.o.loop - 1 } : {}),

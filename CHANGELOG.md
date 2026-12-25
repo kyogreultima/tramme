@@ -122,6 +122,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - SVG export: clipped layers, compositions with a camera and its depth of field, track mattes and sound-reactive expressions now look as they do in Tramme.
 - CLI: tramme cloud-export works on a project folder again.
 - Recipes and dressings: labels, list items, subtitles and other secondary text no longer shrink below the size a phone can read; a text too long ends with an ellipsis instead.
+- GIF export: a film at 30 frames a second kept its length (it played 10 % fast before).
 
 ## [0.39.1] - 2026-12-07
 
