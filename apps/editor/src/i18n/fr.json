@@ -2820,6 +2820,16 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "OpenType features": "Fonctions OpenType",
+    "Optical size": "Taille optique",
+    "Other axes": "Autres axes",
+    "Slant axis": "Axe d’inclinaison",
+    "Width axis": "Axe de chasse",
+    "a variable font's optical size (its opsz axis); empty, the font follows the type size": "la taille optique d’une police variable (son axe opsz) ; vide, la police suit la taille du texte",
+    "a variable font's own axes by their tags, as { \"GRAD\": 50 }": "les axes propres d’une police variable par leur étiquette, comme { \"GRAD\": 50 }",
+    "a variable font's slant (its slnt axis)": "l’inclinaison d’une police variable (son axe slnt)",
+    "a variable font's width (its wdth axis: 100 is normal, less is narrower)": "la chasse d’une police variable (son axe wdth : 100 est normal, moins est plus étroit)",
+    "their tags, separated by spaces: tnum (figures of one width), onum (old-style figures), smcp (small capitals), frac (fractions), ss01 (a stylistic set); -liga turns ligatures off": "leurs étiquettes, séparées par des espaces : tnum (chiffres de même largeur), onum (chiffres elzéviriens), smcp (petites capitales), frac (fractions), ss01 (un jeu stylistique) ; -liga coupe les ligatures",
     "Corners": "Angles",
     "Second stroke": "Second contour",
     "Second stroke width": "Épaisseur du second contour",

@@ -8,10 +8,13 @@
 // fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
 // motion blur are not part of a vector frame.
 
-import { applyMat, cameraPlace, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { applyMat, cameraPlace, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
 import { exportedTextBox, fontOf, isBoxText, runAdvanceOf, runTypeOf } from './text-box.ts';
+
+/** a text's axes and features as CSS on its <text> (plan I4) */
+const settingsAttr = (p: Record<string, unknown>) => { const f = fontSettings(p); const css = [f.variation && `font-variation-settings: ${f.variation}`, f.feature && `font-feature-settings: ${f.feature}`].filter(Boolean).join('; '); return css ? ` style="${esc(css)}"` : ''; };
 import { pngFile } from './png.ts';
 import { alphabeticShift, recordDrawing } from './record2d.ts';
 import { isVariableFont, textOutline } from './text-outline.ts';
@@ -132,7 +135,7 @@ export class SvgWriter {
     const base = !y0 && TEXT_BASELINE[baseline] && !measure ? ` dominant-baseline="${TEXT_BASELINE[baseline]}"` : '';
     // with no column, the SVG aligns each line itself, as a text without a column always went (the measure may be an estimate)
     const own = l.column == null, anchor = p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start', ox = p.align === 'center' ? track / 2 : p.align === 'right' ? track : 0;
-    const attrs = `font-family="${esc(`"${family}"`)}, sans-serif" font-size="${n(size)}" font-weight="${Math.round(p.weight)}"${p.italic ? ' font-style="italic"' : ''}${track ? ` letter-spacing="${n(track)}"` : ''}${own && !isRuns(p.text) && anchor !== 'start' ? ` text-anchor="${anchor}"` : ''}${base} ${color}`;
+    const attrs = `font-family="${esc(`"${family}"`)}, sans-serif" font-size="${n(size)}" font-weight="${Math.round(p.weight)}"${p.italic ? ' font-style="italic"' : ''}${track ? ` letter-spacing="${n(track)}"` : ''}${own && !isRuns(p.text) && anchor !== 'start' ? ` text-anchor="${anchor}"` : ''}${base}${settingsAttr(p)} ${color}`;
     const spans = lines.flatMap((line) => (own ? [{ text: line.text, x: ox, y: line.y }] : p.justify && !line.end ? words(line).map((w) => ({ text: w.text, x: w.x, y: line.y })) : [{ text: line.text, x: line.x, y: line.y }]));
     // runs in several styles (plan I3): each word in a tspan of its run's type, colour and outline, raised by its shift
     const runs = isRuns(p.text) ? p.text : null;
@@ -214,7 +217,7 @@ export class SvgWriter {
         const y0 = baseline !== 'alphabetic' && measure ? alphabeticShift(measure(font, lines[0] || ' ') as Partial<TextMetrics>, baseline, p.size) : 0;
         const base = !y0 && TEXT_BASELINE[baseline] && !measure ? ` dominant-baseline="${TEXT_BASELINE[baseline]}"` : '';
         // the family named as the text node names it on its canvas (quoted, then the generic family): the same font where both are read
-        const attrs = `font-family="${esc(`"${family}"`)}, sans-serif" font-size="${n(p.size)}" font-weight="${Math.round(p.weight)}"${p.italic ? ' font-style="italic"' : ''}${track ? ` letter-spacing="${n(track)}"` : ''} text-anchor="${anchor}"${base} ${color}`;
+        const attrs = `font-family="${esc(`"${family}"`)}, sans-serif" font-size="${n(p.size)}" font-weight="${Math.round(p.weight)}"${p.italic ? ' font-style="italic"' : ''}${track ? ` letter-spacing="${n(track)}"` : ''} text-anchor="${anchor}"${base}${settingsAttr(p)} ${color}`;
         if (lines.length === 1) return `<text x="${n(x)}" y="${n(y0)}" ${attrs} xml:space="preserve">${esc(text)}</text>`;
         return `<text ${attrs} xml:space="preserve">${lines.map((l, i) => `<tspan x="${n(x)}" y="${n(y0 + i * (p.lineHeight ?? 1.2) * p.size)}">${esc(l)}</tspan>`).join('')}</text>`;
       }

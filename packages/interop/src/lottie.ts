@@ -11,7 +11,7 @@
 // otherwise, the weight reported. What Lottie cannot express otherwise
 // (finishing effects, motion blur) is left out and reported in `warnings`.
 
-import { drawingAt, Evaluator, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry } from '@tramme/core';
+import { drawingAt, Evaluator, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
 import { exportedTextBox, isBoxText } from './text-box.ts';
@@ -357,6 +357,8 @@ class Exporter {
     const fName = `${family}-${style}`.replace(/\s+/g, '');
     if (!this.fonts.has(fName)) this.fonts.set(fName, { fName, fFamily: family, fStyle: style, ascent: 75 });
     if (propKind(layer.props?.weight ?? 0) !== 'static') this.warn(`animated weight of "${layer.name ?? id}": Lottie keeps a fixed weight`);
+    // a variable font's axes and the font's features (plan I4): Lottie names a font, nothing more
+    { const f = fontSettings({ wdth: v('wdth'), slnt: v('slnt'), opsz: v('opsz'), axes: v('axes'), features: v('features') }); if (f.variation || f.feature) this.warn(`"${layer.name ?? id}": Lottie leaves out its font's axes and features`); }
     const color = v('color');
     let size = v('size') as number, words = plainText(v('text'));
     // set in a column (plan I1): the preview's lines and size, as typed lines (Lottie's own box breaks elsewhere)

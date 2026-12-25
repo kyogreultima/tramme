@@ -141,6 +141,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Runs of a text are measured, broken and drawn each in its own style.
 - SVG exports set each run of a text in a tspan of its own style.
 - The inspector sets a chosen passage of a text in bold, italic, a colour or a highlight, and can turn typed marks into styles.
+- Variable fonts follow the layer's weight along their axis, and text layers set other axes and OpenType features.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -233,6 +234,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The export panel's choices (quality, a weight not to pass) no longer run past the panel; long words shorten with a tooltip.
 - A see-through shot no longer shows twice while a transition plays from it, and every transition starts exactly on the outgoing shot and ends exactly on the incoming one.
 - The plugin sandbox bundle leaves out the engine modules it does not use, so it stays under the size its data: URL allows.
+- A variable font was registered at weight 400 only, so other weights were faked bold.
 
 ## [0.39.1] - 2026-12-07
 

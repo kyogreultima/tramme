@@ -14,7 +14,7 @@
 // back. The page ships the document (setDoc) and each video asset's current
 // frame (their decoding still happens there, for now).
 
-import { Evaluator, failureOf, fitText, graphemes, textUnits, LayerError, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Composition, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc } from '@tramme/core';
+import { Evaluator, faceWeight, failureOf, keepFontSource, fitText, graphemes, textUnits, LayerError, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Composition, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc } from '@tramme/core';
 import { quadAt } from '../quad.ts';
 import { builtinRegistry, setWebSceneState } from '@tramme/nodes';
 import { CanvasPool, codeDrawing, Compositor, drawComposed, drawFrame, drawLayers, finishPasses, frameLook, subTimes, velocityOf } from '@tramme/render/src/index.ts';
@@ -427,7 +427,10 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
         let pending = fontLoads.get(f.url);
         if (pending) return pending;
         if (!f.data) return Promise.reject(new Error(`font bytes missing: ${f.url}`));
-        const face = new FontFace(f.family, f.data, { weight: f.weight ?? '400' });
+        // a variable font covers its range of weights, and its file is kept for a layer's axes and features (plan I4)
+        const weight = faceWeight(f.data, f.weight);
+        keepFontSource(f.family, f.data, weight);
+        const face = new FontFace(f.family, f.data, { weight });
         pending = face.load().then((loaded) => { self_.fonts.add(loaded); side.fonts.add(f.url); }).catch((error) => { fontLoads.delete(f.url); throw error; });
         fontLoads.set(f.url, pending);
         return pending;

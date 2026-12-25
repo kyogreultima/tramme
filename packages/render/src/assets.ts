@@ -2,7 +2,7 @@
 // never waits and never depends on timing. Paths resolve against the
 // document's URL. sync() follows edits: only new or changed assets load.
 
-import { FileLoading, FileMissing, parseCube, readBounded, type Asset, type TrammeDoc } from '@tramme/core';
+import { faceWeight, FileLoading, FileMissing, keepFontSource, parseCube, readBounded, type Asset, type TrammeDoc } from '@tramme/core';
 import { VideoFrames } from './video.ts';
 
 /** the longest side, in pixels, of an SVG drawn without a size of its own */
@@ -334,9 +334,12 @@ export class AssetStore {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const family = a.family || id;
         const bytes = this.sandboxModules ? await boundedBytes(r, FONT_LIMIT, 'font') : await r.arrayBuffer();
-        const face = new FontFace(family, bytes, { weight: a.weight || '400', style: a.style || 'normal' });
+        // a variable font covers its range of weights: the layer's weight then drives its wght axis (plan I4)
+        const weight = faceWeight(bytes, a.weight), style = a.style || 'normal';
+        const face = new FontFace(family, bytes, { weight, style });
         await face.load();
         document.fonts.add(face);
+        keepFontSource(family, bytes, weight, style);
         return family;
       }
       case 'module':
