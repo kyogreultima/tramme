@@ -1346,6 +1346,8 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "outside": "Outside",
+    "inside": "Inside",
     "pasteEffect": "Paste the effect",
     "pasteEffectName": "Paste the effect {name}",
     "copyEffect": "Copy the effect",

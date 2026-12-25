@@ -1122,6 +1122,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 - [ ] **H3 · Styles de calque** `fonction` `lu` `L`
   - `fx.outline` (épaisseur, position dehors, dedans ou centrée, couleur ou dégradé, deux contours) · `fx.innerShadow` · `fx.innerGlow` · `fx.gradientOverlay` · `fx.bevel` (biseau, angle de lumière) · `fx.longShadow` (angle, longueur, fondu) · `fx.extrude` (profondeur, angle, couleurs des côtés) · `fx.sticker` (contour blanc, ombre, pli) · `fx.reflection` (hauteur, fondu, écart). Tous à partir d'un champ de distance du calque, calculé une fois et partagé (jump flooding, B26).
   - Fonctionnent sur un texte, une image détourée, un groupe, une vidéo à fond transparent.
+    - [x] **H3.1** Le champ de distance du calque (jump flooding en passes GLSL, code partagé `#include <jfa>`) et les styles qui le lisent : `fx.outline` (dehors, dedans, centré ; couleur ou dégradé ; deux contours), `fx.innerShadow`, `fx.innerGlow`, `fx.bevel`, `fx.sticker`. Test : dans Chrome, l'épaisseur d'un contour au pixel près, dedans et dehors, sur un texte et une forme.
+      - **Fait** : Le champ de distance du calque par jump flooding (#include <jfa> dans la bibliothèque GLSL : une passe qui sème, onze sauts de 256 px à 1 puis 2 et 1, chaque pixel gardant l'écart exact en demi-flottants jusqu'au plus proche pixel dedans et dehors, lu au pixel près sans filtrage), partagé par cinq styles : contour (dehors, dedans, centré ; couleur ou dégradé ; un second trait), lueur intérieure, ombre intérieure (angle de lumière), biseau (relief éclairé d'un côté) et autocollant (bord blanc, ombre douce, coin décollé replié). Le champ est recalculé par chaque style (le code est partagé, pas le résultat). Notes, en anglais et en français, documenté ; images de référence en attente de la question Q1. Tests : styles.test.ts dans Chrome (contour de 6 px au pixel près dehors, dedans, coin arrondi, second trait ; contour autour d'un texte ; lueur qui décroît vers l'intérieur ; autocollant bordé, coin décollé et rabat), effects-show.test.ts (chacun change l'image).
+    - [ ] **H3.2** Les styles qui n'en ont pas besoin : `fx.gradientOverlay`, `fx.longShadow`, `fx.extrude`, `fx.reflection`. Test : dans Chrome, la longueur d'une ombre longue, le reflet sous le calque et son écart.
 
 - [ ] **H4 · Verre et arrière-plan flouté** `fonction` `lu` `M`
   - `fx.backdrop` : ce qui est **sous** le calque, flouté, éclairci, saturé, réfracté, visible à travers sa forme (verre dépoli, verre liquide). Demande la même lecture de l'image du dessous que le calque d'ajustement (B1 à B3). Bruit et liseré au choix.
@@ -3475,7 +3478,8 @@ section('Packs', packs);
 
 La session écrit ici ce qu'elle ne peut pas trancher : la question, les choix possibles, ce qu'elle a fait en attendant. Les décisions déjà connues sont dans 0.7.
 
-*(vide)*
+- **Q1 · La place des images de référence (lot H)** : la règle du lot H veut une image de référence par effet (E2), et le test `references.test.ts` limite l'ensemble à 2 Mo. Avec les effets des lots H2 et H3.1, il en est à 1,97 Mo ; il reste une centaine d'effets à faire, d'environ 12 ko chacun (320 × 180, sans perte : une compression avec perte fait dépasser l'écart toléré sur 2 % des pixels, essayé). Choix : (a) relever la limite à 4 Mo ; (b) ne garder d'image que pour une partie des effets (un par famille) ; (c) stocker les images hors du dépôt (Git LFS ou un artefact de la CI). **En attendant** : les effets sont faits et testés dans Chrome, et l'image de référence des nouveaux effets n'est pas ajoutée ; la liste est ci-dessous, et une fois la réponse donnée chaque image s'ajoute par `node scripts/audit/references.ts accept --only <type> --add`.
+  - En attente d'image : `fx.outline`, `fx.innerGlow`, `fx.innerShadow`, `fx.bevel`, `fx.sticker`.
 
 ## Cases bloquées
 

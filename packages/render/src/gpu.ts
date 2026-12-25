@@ -82,6 +82,36 @@ vec3 oklabToLinear(vec3 c) {
   l = l * l * l;
   return vec3(4.0767416621 * l.x - 3.3077115913 * l.y + 0.2309699292 * l.z, -1.2684380046 * l.x + 2.6097574011 * l.y - 0.3413193965 * l.z, -0.0041960863 * l.x - 0.7034186147 * l.y + 1.7076147010 * l.z);
 }`,
+  // the layer's distance field by jump flooding (plan H3): each pixel keeps the offset (its pixels, exact in half
+  // floats) to the nearest pixel inside the layer (xy) and to the nearest outside it (zw)
+  jfa: `
+const float JFA_NONE = 30000.0;
+// read exactly at a pixel: no filtering may mix an offset with its neighbour's
+ivec2 jfaPixel(vec2 uv, vec2 res) { return ivec2(clamp(floor(uv * res), vec2(0.0), res - 1.0)); }
+vec4 jfaSeed(sampler2D img, vec2 uv) { return texture(img, uv).a >= 0.5 ? vec4(0.0, 0.0, JFA_NONE, JFA_NONE) : vec4(JFA_NONE, JFA_NONE, 0.0, 0.0); }
+vec4 jfaStep(sampler2D img, vec2 uv, vec2 res, float s) {
+  ivec2 p = jfaPixel(uv, res), size = ivec2(res);
+  vec4 best = texelFetch(img, p, 0);
+  float di = dot(best.xy, best.xy), dout = dot(best.zw, best.zw);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    if (x == 0 && y == 0) continue;
+    ivec2 o = ivec2(x, y) * int(s), q = p + o;
+    if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) continue;
+    vec4 c = texelFetch(img, q, 0);
+    if (c.x < JFA_NONE * 0.5) { vec2 v = c.xy + vec2(o); float d = dot(v, v); if (d < di) { di = d; best.xy = v; } }
+    if (c.z < JFA_NONE * 0.5) { vec2 v = c.zw + vec2(o); float d = dot(v, v); if (d < dout) { dout = d; best.zw = v; } }
+  }
+  return best;
+}
+// the signed distance to the layer's edge in pixels of the picture: negative inside; across the edge, its coverage
+float jfaDistance(sampler2D field, sampler2D layer, vec2 uv) {
+  vec2 res = vec2(textureSize(field, 0));
+  vec4 f = texelFetch(field, jfaPixel(uv, res), 0); float a = texture(layer, uv).a;
+  float dIn = f.x < JFA_NONE * 0.5 ? length(f.xy) : JFA_NONE, dOut = f.z < JFA_NONE * 0.5 ? length(f.zw) : JFA_NONE;
+  float d = a >= 0.5 ? 0.5 - dOut : dIn - 0.5;
+  return abs(d) < 1.0 ? 0.5 - a : d;
+}
+float jfaBand(float d, float lo, float hi) { return clamp(d - lo + 0.5, 0.0, 1.0) * clamp(hi - d + 0.5, 0.0, 1.0); }`,
   sdf: `
 float sdCircle(vec2 p, float r) { return length(p) - r; }
 float sdBox(vec2 p, vec2 half) { vec2 d = abs(p) - half; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }

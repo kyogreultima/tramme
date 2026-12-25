@@ -86,6 +86,165 @@ export const blur: EffectType<{ radius: number }> = {
   gl: { passes: [['1.0, 0.0'], ['0.0, 1.0']].map(([d]) => ({ code: `#include <blur>\nvec4 effect(vec2 uv) { return blur1d(uImage, uv, vec2(${d}), u_radius * uScale, uRes); }`, scale: (p: { radius: number }) => (p.radius > 96 ? 0.25 : p.radius > 24 ? 0.5 : 1) as 1 | 0.5 | 0.25 })) },
 };
 
+// ── the layer styles (plan H3) ──
+
+/**
+ * A style read from the layer's distance field: a pass that seeds it, eleven jumps (256 px down to 1, then 2 and 1), then `final`,
+ * which reads the field as uImage and the layer as uSource (`#include <jfa>`: jfaDistance, jfaBand)
+ */
+const fieldPasses = (final: string) => [
+  { code: `#include <jfa>\nvec4 effect(vec2 uv) { return jfaSeed(uImage, uv); }` },
+  // and two more jumps of 2 and 1 px, which mend the few places the first round got wrong (JFA+2)
+  ...[256, 128, 64, 32, 16, 8, 4, 2, 1, 2, 1].map((s) => ({ code: `#include <jfa>\nvec4 effect(vec2 uv) { return jfaStep(uImage, uv, uRes, ${s.toFixed(1)}); }` })),
+  { code: `#include <jfa>\n${final}` },
+];
+/** a straight colour uniform made premultiplied */
+const PREMUL = `vec4 premul(vec4 c) { return vec4(c.rgb * c.a, c.a); }`;
+/** the share of the way down the layer's box (0 its top, 1 its bottom) */
+const DOWN = `float down(vec2 uv) { return clamp((uBox.w - uv.y) / max(uBox.w - uBox.y, 1e-6), 0.0, 1.0); }`;
+
+export const outline: EffectType<{ width: number; position: 'outside' | 'inside' | 'center'; color: string; gradient: boolean; color2: string; width2: number; color3: string }> = {
+  type: 'fx.outline', title: 'Outline', category: 'Styles', stage: 'layer',
+  description: 'a line around the layer\'s shape, outside, inside or on its edge, in a colour or a gradient, and a second one',
+  props: {
+    width: { type: 'number', default: 6, min: 0, max: 200, step: 0.5, unit: 'px', label: 'Width' },
+    position: { type: 'enum', default: 'outside', options: ['outside', 'inside', 'center'], label: 'Position', animatable: false },
+    color: { type: 'color', default: '#FFFFFF', label: 'Colour' },
+    gradient: { type: 'bool', default: false, label: 'Gradient', animatable: false, description: 'from the colour at the top of the layer to the second colour at its bottom' },
+    color2: { type: 'color', default: '#2EC4B6', label: 'Second colour' },
+    width2: { type: 'number', default: 0, min: 0, max: 200, step: 0.5, unit: 'px', label: 'Second line', description: 'another line around the first, 0 for none' },
+    color3: { type: 'color', default: '#161B22', label: 'Second line\'s colour' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil((p.width + p.width2) * k) + 2 },
+  gl: {
+    passes: fieldPasses(`${PREMUL}
+${DOWN}
+vec4 effect(vec2 uv) {
+  float d = jfaDistance(uImage, uSource, uv), w = u_width * uScale, w2 = u_width2 * uScale;
+  int pos = int(u_position + 0.5);
+  float lo = pos == 0 ? 0.0 : pos == 1 ? -w : -0.5 * w, hi = lo + w;
+  vec4 src = texture(uSource, uv), line = premul(u_gradient > 0.5 ? mix(u_color, u_color2, down(uv)) : u_color) * jfaBand(d, lo, hi);
+  vec4 second = premul(u_color3) * (w2 > 0.0 ? jfaBand(d, max(hi, 0.0), max(hi, 0.0) + w2) : 0.0);
+  // a line outside goes under the layer; inside or on its edge, over it
+  vec4 shape = pos == 0 ? src + line * (1.0 - src.a) : line + src * (1.0 - line.a);
+  return shape + second * (1.0 - shape.a);
+}`),
+  },
+};
+
+export const innerGlow: EffectType<{ color: string; size: number; strength: number }> = {
+  type: 'fx.innerGlow', title: 'Inner glow', category: 'Styles', stage: 'layer',
+  description: 'a light along the inside of the layer\'s edge, fading inward',
+  props: {
+    color: { type: 'color', default: '#FFE9A8', label: 'Colour' },
+    size: { type: 'number', default: 14, min: 0, max: 200, step: 0.5, unit: 'px', label: 'Size' },
+    strength: { type: 'number', default: 0.8, min: 0, max: 1, step: 0.01, label: 'Strength' },
+  },
+  // a ring of the outside kept around it, where the field finds the edge
+  canvas2d: { reach: () => 4 },
+  gl: {
+    passes: fieldPasses(`vec4 effect(vec2 uv) {
+  vec4 src = texture(uSource, uv);
+  float d = jfaDistance(uImage, uSource, uv), g = (1.0 - smoothstep(0.0, max(u_size * uScale, 1.0), -d)) * u_strength * u_color.a;
+  return mix(src, vec4(u_color.rgb * src.a, src.a), g);
+}`),
+  },
+};
+
+export const innerShadow: EffectType<{ color: string; angle: number; distance: number; size: number }> = {
+  type: 'fx.innerShadow', title: 'Inner shadow', category: 'Styles', stage: 'layer',
+  description: 'a shadow inside the layer\'s edge, as if it were cut into the picture',
+  props: {
+    color: { type: 'color', default: 'rgba(0,0,0,0.65)', label: 'Colour' },
+    angle: { type: 'number', default: 120, step: 1, unit: 'deg', label: 'Light angle', description: 'where the light comes from: 90 above, 0 the right' },
+    distance: { type: 'number', default: 6, min: 0, step: 0.5, unit: 'px', label: 'Distance' },
+    size: { type: 'number', default: 10, min: 0, step: 0.5, unit: 'px', label: 'Size' },
+  },
+  // a ring of the outside kept around it, where the field finds the edge
+  canvas2d: { reach: () => 4 },
+  gl: {
+    passes: fieldPasses(`vec4 effect(vec2 uv) {
+  vec4 src = texture(uSource, uv);
+  // the edge seen from a little toward the light: the inside near it falls in shadow
+  vec2 off = vec2(cos(radians(u_angle)), sin(radians(u_angle))) * u_distance * uScale / uRes;
+  float d = jfaDistance(uImage, uSource, uv + off), s = smoothstep(-max(u_size * uScale, 1.0), 1.0, d) * u_color.a;
+  return mix(src, vec4(u_color.rgb * src.a, src.a), s);
+}`),
+  },
+};
+
+export const bevel: EffectType<{ size: number; angle: number; depth: number; highlight: string; shadow: string }> = {
+  type: 'fx.bevel', title: 'Bevel', category: 'Styles', stage: 'layer',
+  description: 'the layer\'s edges raised and lit from one side, as embossed metal or a button',
+  props: {
+    size: { type: 'number', default: 10, min: 0, max: 120, step: 0.5, unit: 'px', label: 'Size' },
+    angle: { type: 'number', default: 120, step: 1, unit: 'deg', label: 'Light angle', description: 'where the light comes from: 90 above, 0 the right' },
+    depth: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: 'Depth' },
+    highlight: { type: 'color', default: 'rgba(255,255,255,0.7)', label: 'Highlight' },
+    shadow: { type: 'color', default: 'rgba(0,0,0,0.55)', label: 'Shadow' },
+  },
+  // a ring of the outside kept around it, where the field finds the edge
+  canvas2d: { reach: () => 4 },
+  gl: {
+    passes: fieldPasses(`float height(vec2 uv) { float h = clamp(-jfaDistance(uImage, uSource, uv) / max(u_size * uScale, 1.0), 0.0, 1.0); return sin(h * 1.5707963); }
+vec4 effect(vec2 uv) {
+  vec4 src = texture(uSource, uv);
+  if (src.a <= 0.0) return src;
+  vec2 px = 1.0 / uRes;
+  vec2 g = vec2(height(uv + vec2(px.x, 0.0)) - height(uv - vec2(px.x, 0.0)), height(uv + vec2(0.0, px.y)) - height(uv - vec2(0.0, px.y))) * 0.5;
+  vec3 n = normalize(vec3(-g * u_depth * max(u_size * uScale, 1.0), 1.0)), l = normalize(vec3(cos(radians(u_angle)), sin(radians(u_angle)), 1.0));
+  float lit = dot(n, l) - l.z;
+  vec4 out1 = mix(src, vec4(u_highlight.rgb * src.a, src.a), clamp(lit * 2.0, 0.0, 1.0) * u_highlight.a);
+  return mix(out1, vec4(u_shadow.rgb * src.a, src.a), clamp(-lit * 2.0, 0.0, 1.0) * u_shadow.a);
+}`),
+  },
+};
+
+export const sticker: EffectType<{ width: number; color: string; shadow: number; fold: number }> = {
+  type: 'fx.sticker', title: 'Sticker', category: 'Styles', stage: 'layer',
+  description: 'the layer cut out as a sticker: a white border, a soft shadow and, if you like, a corner peeling',
+  props: {
+    width: { type: 'number', default: 12, min: 0, max: 80, step: 0.5, unit: 'px', label: 'Border' },
+    color: { type: 'color', default: '#FFFFFF', label: 'Border colour' },
+    shadow: { type: 'number', default: 0.35, min: 0, max: 1, step: 0.01, label: 'Shadow' },
+    fold: { type: 'number', default: 0, min: 0, max: 0.6, step: 0.01, label: 'Peel', description: 'how much of the bottom right corner peels back' },
+  },
+  added: { fold: 0.18 },
+  canvas2d: { reach: (p, k) => Math.ceil((p.width + 24) * k) + 2 },
+  gl: {
+    passes: fieldPasses(`${PREMUL}
+// the sticker at a place: the layer and its border (premultiplied)
+vec4 cut(vec2 q) {
+  float d = jfaDistance(uImage, uSource, q), w = u_width * uScale;
+  vec4 src = texture(uSource, q), border = premul(u_color) * clamp(w - d + 0.5, 0.0, 1.0);
+  return src + border * (1.0 - src.a);
+}
+// the place as shares of the layer's box, x right and y down
+vec2 inBox(vec2 q) { return vec2((q.x - uBox.x) / max(uBox.z - uBox.x, 1e-6), (uBox.w - q.y) / max(uBox.w - uBox.y, 1e-6)); }
+vec2 fromBox(vec2 b) { return vec2(mix(uBox.x, uBox.z, b.x), mix(uBox.w, uBox.y, b.y)); }
+vec4 effect(vec2 uv) {
+  vec2 b = inBox(uv);
+  float line = 2.0 - u_fold * 2.0;
+  // past the fold line the corner is gone: peeled back over the sticker
+  vec4 me = u_fold > 0.0 && b.x + b.y > line ? vec4(0.0) : cut(uv);
+  // the soft shadow it casts, a little down
+  vec2 off = vec2(0.0, 6.0) * uScale / uRes;
+  float sd = jfaDistance(uImage, uSource, uv + off) - u_width * uScale;
+  vec4 sh = vec4(0.0, 0.0, 0.0, 1.0) * (1.0 - smoothstep(-2.0, 10.0 * uScale, sd)) * u_shadow;
+  vec4 outv = me + sh * (1.0 - me.a);
+  // the flap: the corner mirrored across the fold line, its back pale and shaded toward the crease
+  if (u_fold > 0.0 && b.x + b.y <= line) {
+    vec2 m = vec2(line - b.y, line - b.x);
+    vec4 back = cut(fromBox(m));
+    float t = clamp((line - (b.x + b.y)) / max(u_fold, 1e-3), 0.0, 1.0);
+    vec4 flap = vec4(vec3(0.93 - 0.18 * t), 1.0) * back.a;
+    outv = flap + outv * (1.0 - flap.a);
+  }
+  return outv;
+}`),
+  },
+};
+
 // ── the blurs (plan H2): each a GLSL pass or two, its sizes in composition pixels ──
 
 /** a place given in fractions of the layer's box (0, 0 its top left), in pixels of the picture */
