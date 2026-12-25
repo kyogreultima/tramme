@@ -430,6 +430,7 @@
     "mineEmpty": "Vos presets viendront ici : choisissez un calque et prenez « Enregistrer comme preset » dans son menu.",
     "groupBackgrounds": "Fonds",
     "groupOverlays": "Incrustations",
+    "groupIntros": "Introductions",
     "otherLooks": "Autres rendus",
     "words": "Les mots à montrer",
     "add": "Ajouter",
@@ -674,6 +675,29 @@
     "everywhereDone": "{name} sur tous les plans",
     "remove": "Retirer le rendu",
     "removed": "{name} retiré"
+  },
+  "intros": {
+    "ground": "Fond de l'introduction",
+    "bar": "Barre de l'introduction",
+    "panel": "Volet de l'introduction",
+    "circle": "Cercle de l'introduction",
+    "logo": "Logo",
+    "listed": "Introductions listées.",
+    "made": "Introduction « {name} » posée.",
+    "name": {
+      "logo-pop": "Logo qui surgit",
+      "title-sweep": "Titre balayé",
+      "giant-slam": "Titre géant qui claque",
+      "gradient-rise": "Dégradé qui monte",
+      "retro-glitch": "Glitch rétro",
+      "aurora-calm": "Aurore calme",
+      "split-reveal": "Ouverture en deux",
+      "type-on": "Titre tapé",
+      "circle-burst": "Cercle qui s’ouvre",
+      "cinema-bars": "Bandes cinéma",
+      "tunnel-rush": "Course dans le tunnel",
+      "paper-cut": "Papier découpé"
+    }
   },
   "saveHeld": {
     "conflictTitle": "Une autre version de ce projet",

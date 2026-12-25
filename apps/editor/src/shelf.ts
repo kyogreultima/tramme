@@ -16,6 +16,7 @@ import { SURFACES, type SurfaceKind } from './surfaces.ts';
 import { animateOps, MOTION_NAMES, ROLE_NAMES } from './motion-tool.ts';
 import { putLookOps } from './look-stack.ts';
 import { CARD_FIELDS, CARD_NAMES, CARD_SAMPLES, CARDS } from './title-cards.ts';
+import { INTRO_NAMES, INTROS } from './intros.ts';
 import { TRANSITION_KINDS, transitionPlan, type TransitionKind } from './transitions.ts';
 import type { SoundEntry } from '@tramme/core';
 
@@ -148,6 +149,8 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   for (const kind of TRANSITION_KINDS) out.push({ id: `transition:${kind}`, category: 'transitions', title: TRANSITION_NAMES[kind], words: words(TRANSITION_NAMES[kind], kind), action: { kind: 'transition', transition: kind } });
   // the title cards (plan F5): each asks its words, its thumbnail shows its sample
   if (tools.has('title-card')) for (const card of CARDS) out.push({ id: `card:${card.id}`, category: 'titles', title: CARD_NAMES[card.id], detail: card.kind, words: words(CARD_NAMES[card.id], card.kind, card.id, card.title), action: { kind: 'tool', tool: 'title-card', input: { card: card.id }, required: CARD_FIELDS[card.kind], sample: CARD_SAMPLES[card.kind] } });
+  // the introductions (plan F12.1): each asks its title, its thumbnail shows a sample
+  if (tools.has('intro')) for (const x of INTROS) out.push({ id: `intro:${x.id}`, category: 'titles', group: m('shelf.groupIntros'), title: INTRO_NAMES[x.id], detail: `${x.duration} s`, words: words(INTRO_NAMES[x.id], x.id, 'intro', 'introduction', 'opening'), action: { kind: 'tool', tool: 'intro', input: { intro: x.id }, required: ['text'], sample: { text: 'Tramme', subtitle: 'A film in three parts', kicker: 'Episode one' } } });
   // the animations: each entrance, each as an exit, each loop
   if (tools.has('animate')) for (const roleOf of ['in', 'out', 'loop'] as const) for (const mo of MOTIONS) {
     if ((roleOf === 'loop') !== isLoop(mo.kind)) continue;

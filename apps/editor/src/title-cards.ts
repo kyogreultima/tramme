@@ -210,7 +210,7 @@ const GEOMETRIC = new Set<MotionKind>(['rise', 'fall', 'slide', 'zoomIn', 'zoomO
 const SETTLE = 0.46;
 
 /** lays a card out on a composition, filled with these words: the group's layers, its parts' animations */
-export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: string, fields: CardFields, at: number, duration?: number): { group: string; ops: Op[] } {
+export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: string, fields: CardFields, at: number, duration?: number): { group: string; ops: Op[]; box: { x: number; y: number; w: number; h: number } } {
   const card = CARDS.find((x) => x.id === id);
   if (!card) throw new Error(`${id}: no such card (${CARDS.map((x) => x.id).join(', ')})`);
   const c = doc.compositions[compId];
@@ -361,7 +361,7 @@ export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: strin
     motion.push(...one, ...out);
   });
   ops = [...ops, ...motion];
-  return { group, ops };
+  return { group, ops, box: { x: ox, y: oy, w: W, h: H } };
 }
 
 const applyLocal = (doc: TrammeDoc, ops: Op[]) => applyOps(doc, ops).doc;

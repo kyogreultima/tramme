@@ -938,6 +938,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **F12 · Introductions, fins et habillages complets** `fonction` `idée` `L`
   - 12 introductions de 3 à 6 s, 10 écrans de fin (abonnement, liens, prochaine vidéo, avec les zones de la plateforme), 6 habillages d'émission assortis (introduction, bandeaux, transition, fin) qu'un seul changement de couleurs et de police met à la charte.
+  - Découpage (case découpée avant d'être faite) :
+    - [x] **F12.1** 12 introductions de 3 à 6 s : un fond (surface ou aplat), un titre des cartes de F5, un logo s'il y en a un, une entrée et une sortie ; aux couleurs et à la police de la charte (jetons `plate`, `ink`, `accent` et police du projet). Test : les quatre formats, un nom court et long, rien hors du cadre sûr, texte lisible et contrasté.
+      - **Fait** : 12 introductions dans apps/editor/src/intros.ts (outil intro, entrées « Titres » de la galerie) : un fond (aplat ou surface aux couleurs de la charte), un titre des cartes de F5, le logo au-dessus du titre ou dans le coin opposé, une figure d'accent, une sortie en fondu ; elles ajoutent les jetons plate, ink et accent qui manquent. Tests : intros.test.ts et les 12 dans one-click.test.ts (4 formats, trois longueurs de texte) ; rendu regardé avec et sans logo.
+    - [ ] **F12.2** 10 écrans de fin (abonnement, liens, prochaine vidéo) avec les emplacements des éléments de fin de la plateforme (vidéos, bouton d'abonnement), placés hors des zones que l'interface couvre ; 5 à 20 s. Test : les quatre formats, les emplacements dans le cadre et hors des zones cachées.
+    - [ ] **F12.3** 6 habillages d'émission assortis (introduction, bandeau, transition, fin) posés en une fois ; changer les couleurs et la police de la charte les met tous à jour. Test : un changement de jetons et de police change toutes leurs couleurs et leur police.
 
 - [ ] **F13 · Presets de son** `fonction` `lu` `M`
   - Les 13 sons fabriqués et les 421 sons fournis : écoute au survol, forme d'onde, étiquettes, durée. Associer un son à une animation ou à une transition (« swoosh » avec « glissé »), activable d'une case. 20 ambiances et 20 lits de musique fabriqués par le code (`sound-presets.ts` montre comment), sans licence à suivre.

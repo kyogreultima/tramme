@@ -19,6 +19,7 @@ import { BUILTIN_KITS } from '../src/recipes.ts';
 import { editorRegistry } from '../src/vocabulary.ts';
 import { cardWords, DRESSINGS, FORMATS, RECIPES } from './one-click-inputs.ts';
 import { CARDS, cardOps } from '../src/title-cards.ts';
+import { INTROS, introOps } from '../src/intros.ts';
 
 const PLUGINS = path.resolve(import.meta.dirname, '../../../plugins');
 const TEXT = { short: 'Tramme', long: 'A short film about making things move with care, good taste and Pneumonoultramicroscopicsilicovolcanoconi' };
@@ -69,6 +70,8 @@ pieces.push({ name: 'dressing progress', ops: async (doc) => TEMPLATES.progress.
 for (const style of ['wipe', 'circle', 'bars', 'flash']) pieces.push({ name: `transition ${style}`, ops: async (doc, reg) => ((await reg.tool('transition').tool.run({ at: 2, style }, ctxOf(doc, reg))) as { ops: Op[] }).ops });
 // the title cards (plan F5)
 for (const card of CARDS) pieces.push({ name: `card ${card.id}`, ops: async (doc, reg, text) => cardOps(doc, doc.root, reg, card.id, cardWords(card.kind, text), 1).ops });
+// the introductions (plan F12.1), with the logo the project has
+for (const x of INTROS) pieces.push({ name: `intro ${x.id}`, ops: async (doc, reg, text) => introOps(doc, doc.root, reg, x.id, { text: text.replace(/\n/g, ' '), subtitle: text.replace(/\n/g, ' '), kicker: 'Episode one', logo: 'logo' }, 0).ops });
 for (const k of BUILTIN_KITS) pieces.push({ name: `kit ${k.name}`, ops: async (doc, reg) => ((await reg.tool('kit').tool.run({ kit: k.name }, ctxOf(doc, reg))) as { ops: Op[] }).ops });
 
 /** what is wrong with a document after one click: invalid, a check failing, an added layer that does not show, text out of the frame or unreadable */

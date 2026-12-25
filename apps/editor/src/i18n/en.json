@@ -430,6 +430,7 @@
     "mineEmpty": "Your presets come here: choose a layer and use Save as preset in its menu.",
     "groupBackgrounds": "Backgrounds",
     "groupOverlays": "Overlays",
+    "groupIntros": "Introductions",
     "otherLooks": "Other looks",
     "words": "Words to show",
     "add": "Add",
@@ -674,6 +675,29 @@
     "everywhereDone": "{name} on every shot",
     "remove": "Remove the look",
     "removed": "{name} removed"
+  },
+  "intros": {
+    "ground": "Intro ground",
+    "bar": "Intro bar",
+    "panel": "Intro panel",
+    "circle": "Intro circle",
+    "logo": "Logo",
+    "listed": "Introductions listed.",
+    "made": "{name} introduction laid.",
+    "name": {
+      "logo-pop": "Logo pop",
+      "title-sweep": "Title sweep",
+      "giant-slam": "Giant slam",
+      "gradient-rise": "Gradient rise",
+      "retro-glitch": "Retro glitch",
+      "aurora-calm": "Calm aurora",
+      "split-reveal": "Split reveal",
+      "type-on": "Typed on",
+      "circle-burst": "Circle burst",
+      "cinema-bars": "Cinema bars",
+      "tunnel-rush": "Tunnel rush",
+      "paper-cut": "Paper cut"
+    }
   },
   "saveHeld": {
     "conflictTitle": "Another version of this project",
