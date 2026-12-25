@@ -782,6 +782,10 @@
     "nobody": "Nobody was found in this clip.",
     "done": "Follow a face"
   },
+  "freeze": {
+    "still": "still",
+    "done": "Freeze frame"
+  },
   "saveHeld": {
     "conflictTitle": "Another version of this project",
     "conflictLead": "This project was saved from another tab or another device since you opened it. Which version should stay?",
@@ -1206,6 +1210,7 @@
     "speedRampIn": "Ramp in",
     "speedRampOut": "Ramp out",
     "speedHero": "Hero moment",
+    "speedSlowFast": "Slow then fast",
     "speedBullet": "Bullet",
     "speedPresetHint": "{name}: the speed curve of the selected video or sound, around the playhead",
     "speedCurveName": "Speed curve: {name}",

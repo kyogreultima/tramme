@@ -33,7 +33,7 @@ const PRESETS: [string, EaseSpec][] = [
 ];
 
 const SPEED_LABEL: Record<SpeedPreset, string> = {
-  rampIn: m('curves.speedRampIn'), rampOut: m('curves.speedRampOut'), hero: m('curves.speedHero'), bullet: m('curves.speedBullet'),
+  rampIn: m('curves.speedRampIn'), rampOut: m('curves.speedRampOut'), hero: m('curves.speedHero'), bullet: m('curves.speedBullet'), slowFast: m('curves.speedSlowFast'),
 };
 
 /** the speed presets for the selected video and sound layers, written around the playhead */

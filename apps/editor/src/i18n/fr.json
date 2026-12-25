@@ -782,6 +782,10 @@
     "nobody": "Personne n'a été trouvé dans ce plan.",
     "done": "Suivre un visage"
   },
+  "freeze": {
+    "still": "image figée",
+    "done": "Arrêt sur image"
+  },
   "saveHeld": {
     "conflictTitle": "Une autre version de ce projet",
     "conflictLead": "Ce projet a été enregistré depuis un autre onglet ou un autre appareil depuis que vous l'avez ouvert. Quelle version garder ?",
@@ -1206,6 +1210,7 @@
     "speedRampIn": "Ralenti entrant",
     "speedRampOut": "Ralenti sortant",
     "speedHero": "Moment clé",
+    "speedSlowFast": "Ralenti puis accéléré",
     "speedBullet": "Bullet time",
     "speedPresetHint": "{name} : la courbe de vitesse de la vidéo ou du son sélectionné, autour de la tête de lecture",
     "speedCurveName": "Courbe de vitesse : {name}",

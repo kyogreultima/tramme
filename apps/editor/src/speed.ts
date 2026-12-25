@@ -1,12 +1,13 @@
 // Speed presets (docs/editing-roadmap.md, step 2): the speed curves an editor
 // reaches for, written as `rate` keyframes around a moment of a video or
 // sound layer (the playhead): a ramp into slow motion, a ramp out of it, the
-// hero moment (fast, slow on the hit, fast) and the bullet (almost frozen).
+// hero moment (fast, slow on the hit, fast), the bullet (almost frozen), and slow then fast (a slow
+// motion that bursts into speed: plan F14.3).
 
 import type { Keyframe } from '@tramme/core';
 
-export type SpeedPreset = 'rampIn' | 'rampOut' | 'hero' | 'bullet';
-export const SPEED_PRESETS: SpeedPreset[] = ['rampIn', 'rampOut', 'hero', 'bullet'];
+export type SpeedPreset = 'rampIn' | 'rampOut' | 'hero' | 'bullet' | 'slowFast';
+export const SPEED_PRESETS: SpeedPreset[] = ['rampIn', 'rampOut', 'hero', 'bullet', 'slowFast'];
 
 const SMOOTH: [number, number, number, number] = [0.42, 0, 0.58, 1];
 
@@ -16,6 +17,7 @@ const SHAPES: Record<SpeedPreset, [number, number][]> = {
   rampOut: [[0, 0.3], [0.8, 1]],
   hero: [[-1, 2], [-0.25, 0.25], [0.25, 0.25], [1, 2]],
   bullet: [[-0.5, 1], [-0.1, 0.05], [0.6, 0.05], [1, 1]],
+  slowFast: [[0, 0.35], [0.9, 0.35], [1.5, 2.2]],
 };
 
 /**

@@ -73,6 +73,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - 20 ambiences and 20 music beds made by code, free of any licence, in their own folders of the Sounds tab.
 - Camera moves for a shot: slow zoom in or out, punch-in, hand-held, and pans, keeping the frame covered.
 - Follow a face: a wide shot in a vertical or square frame keeps the speaker's face centred, with eased moves.
+- Freeze frame with a title over the still, and a « slow then fast » speed curve.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
