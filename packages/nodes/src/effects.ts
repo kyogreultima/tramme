@@ -295,6 +295,83 @@ export const displace: EffectType<{ source: string | null; amount: number }> = {
   },
 };
 
+/** the layer's box in the frame's pixels, read from what it drew (its alpha), for the Canvas2D fallback of an effect that keys to it */
+function drawnBox(ctx: CanvasRenderingContext2D): [number, number, number, number] {
+  const W = ctx.canvas.width, H = ctx.canvas.height, step = Math.max(1, Math.round(Math.max(W, H) / 256));
+  const d = ctx.getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) if (d[(y * W + x) * 4 + 3] > 8) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  return x1 < 0 ? [0, 0, W, H] : [Math.max(0, x0 - step), Math.max(0, y0 - step), Math.min(W, x1 + step), Math.min(H, y1 + step)];
+}
+
+/**
+ * A mirror (plan F14.5): one half of the layer reflected onto the other (left, right, top or bottom), or a
+ * kaleidoscope: a wedge of it turned and reflected all the way round, its segments and turn animatable. It keys to
+ * the layer's own box, so a picture anywhere in the frame is mirrored about its own middle.
+ */
+export const mirror: EffectType<{ mode: 'left' | 'right' | 'top' | 'bottom' | 'kaleidoscope'; segments: number; angle: number }> = {
+  type: 'fx.mirror', title: 'Mirror', category: 'Distort', stage: 'layer',
+  description: 'reflects one half of the layer onto the other, or turns a wedge of it into a kaleidoscope',
+  props: {
+    mode: { type: 'enum', default: 'left', options: ['left', 'right', 'top', 'bottom', 'kaleidoscope'], label: 'Mode', description: 'left: the left half reflected onto the right; kaleidoscope: a wedge repeated all the way round' },
+    segments: { type: 'number', default: 6, min: 2, max: 24, step: 1, label: 'Segments', description: 'the kaleidoscope\'s wedges' },
+    angle: { type: 'number', default: 0, step: 1, unit: 'deg', label: 'Turn', description: 'turns the kaleidoscope (animate it to make it spin)' },
+  },
+  gl: {
+    code: `vec4 effect(vec2 uv) {
+  vec4 box = uBox.z > uBox.x ? uBox : vec4(0.0, 0.0, 1.0, 1.0);
+  vec2 c = (box.xy + box.zw) * 0.5, hs = abs(box.zw - box.xy) * 0.5 * uRes;
+  vec2 p = (uv - c) * uRes;
+  int mode = int(u_mode + 0.5);
+  if (mode == 0) p.x = -abs(p.x);
+  else if (mode == 1) p.x = abs(p.x);
+  else if (mode == 2) p.y = abs(p.y);
+  else if (mode == 3) p.y = -abs(p.y);
+  else {
+    float seg = 6.28318531 / max(2.0, floor(u_segments + 0.5)), turn = radians(u_angle);
+    float r = length(p) * min(hs.x, hs.y) / max(1.0, length(hs)), a = mod(atan(p.y, p.x) - turn, seg);
+    if (a > seg * 0.5) a = seg - a;
+    p = r * vec2(cos(a + turn), sin(a + turn));
+  }
+  return texture(uImage, c + p / uRes);
+}`,
+  },
+  canvas2d: {
+    apply(ctx, p) {
+      const [x0, y0, x1, y1] = drawnBox(ctx), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hw = (x1 - x0) / 2, hh = (y1 - y0) / 2;
+      const copy = document.createElement('canvas');
+      copy.width = ctx.canvas.width; copy.height = ctx.canvas.height;
+      copy.getContext('2d')!.drawImage(ctx.canvas, 0, 0);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (p.mode !== 'kaleidoscope') {
+        // the other half cleared, then the kept half drawn there flipped
+        const across = p.mode === 'left' || p.mode === 'right', keepFirst = p.mode === 'left' || p.mode === 'top';
+        ctx.beginPath();
+        if (across) ctx.rect(keepFirst ? cx : x0, y0, hw, y1 - y0); else ctx.rect(x0, keepFirst ? cy : y0, x1 - x0, hh);
+        ctx.clip();
+        ctx.clearRect(0, 0, copy.width, copy.height);
+        ctx.translate(cx, cy); ctx.scale(across ? -1 : 1, across ? 1 : -1); ctx.translate(-cx, -cy);
+        ctx.drawImage(copy, 0, 0);
+      } else {
+        const n = Math.max(2, Math.round(p.segments)), seg = (2 * Math.PI) / n, turn = (p.angle * Math.PI) / 180, R = Math.hypot(hw, hh), k = Math.min(hw, hh) / Math.max(1, R);
+        ctx.clearRect(0, 0, copy.width, copy.height);
+        for (let i = 0; i < 2 * n; i++) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(turn + (i * seg) / 2);
+          if (i % 2) { ctx.rotate(seg / 2); ctx.scale(1, -1); }
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R + 2, -0.002, seg / 2 + 0.002); ctx.closePath(); ctx.clip();
+          ctx.rotate(-turn); ctx.scale(k, k);
+          ctx.drawImage(copy, -cx, -cy);
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    },
+  },
+};
+
 /**
  * Depth parallax: each pixel moves the way the composition camera would place
  * it at the depth its map shows (grey levels, bright = near), so a still

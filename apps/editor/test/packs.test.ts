@@ -2194,6 +2194,27 @@ describe('a picture, a video or a composition on a mockup frame (plan F10.2)', (
     expect(validate(doc, registryOf())).toEqual([]);
   });
 
+  // plan F14.5: a long picture scrolls on the screen, from its top to its bottom, over the frame's time
+  it('scrolls a long picture on the screen, after a look at its top, until a look at its bottom', async () => {
+    const start = project();
+    const made = applyOps(start, (await runTool(tool, start, { device: 'phone', fill: 'shot', scroll: true, at: 1, duration: 4 })).ops as never).doc;
+    const c = made.compositions[made.root], fill = Object.values(c.layers).find((l) => l.type === 'image')!;
+    const k = (fill.props!.focus as { $k: { t: number; v: number[] }[] }).$k;
+    expect(k.map((x) => x.v)).toEqual([[0.5, 0], [0.5, 1]]);
+    expect(k[0].t).toBeCloseTo(1.6, 3);
+    expect(k[1].t).toBeCloseTo(4.4, 3);
+    expect(validate(made, registryOf())).toEqual([]);
+    // on a frame already there: over its own time
+    const framed = applyOps(start, (await runTool(tool, start, { frame: 'lap', fill: 'shot', scroll: true })).ops as never).doc, fc = framed.compositions[framed.root];
+    const fk = (Object.values(fc.layers).find((l) => l.type === 'image')!.props!.focus as { $k: { t: number }[] }).$k;
+    expect([fk[0].t, fk[1].t]).toEqual([1.6, 4.4]);
+    // without scroll, the picture stays put; a video does not scroll
+    const still = applyOps(start, (await runTool(tool, start, { device: 'phone', fill: 'shot' })).ops as never).doc;
+    expect(Object.values(still.compositions[still.root].layers).find((l) => l.type === 'image')!.props!.focus).toBeUndefined();
+    const clip = applyOps(start, (await runTool(tool, start, { device: 'phone', fill: 'clip', scroll: true })).ops as never).doc;
+    expect(Object.values(clip.compositions[clip.root].layers).find((l) => l.type === 'video')!.props!.focus).toBeUndefined();
+  });
+
   it('refuses what cannot cover a screen, and a layer that is no frame', async () => {
     const doc = project();
     await expect(runTool(tool, doc, { frame: 'lap', fill: 'nothing' })).rejects.toThrow(/no image, video or composition/);

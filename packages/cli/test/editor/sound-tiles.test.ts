@@ -21,8 +21,10 @@ describe.skipIf(!CHROME)('the sounds of the gallery', () => {
       await page.evaluateOnNewDocument(() => {
         const w = window as any; w.__heard = { started: 0, stopped: 0 };
         const proto = AudioBufferSourceNode.prototype, start = proto.start, stop = proto.stop;
-        proto.start = function (...a: any[]) { w.__heard.started++; return start.apply(this, a as never); };
-        proto.stop = function (...a: any[]) { w.__heard.stopped++; return stop.apply(this, a as never); };
+        // only what is heard: a sound written as code is first rendered offline, with sources of its own
+        const live = (node: AudioBufferSourceNode) => node.context instanceof AudioContext;
+        proto.start = function (...a: any[]) { if (live(this)) w.__heard.started++; return start.apply(this, a as never); };
+        proto.stop = function (...a: any[]) { if (live(this)) w.__heard.stopped++; return stop.apply(this, a as never); };
       });
       await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
       await p.open();
@@ -37,7 +39,6 @@ describe.skipIf(!CHROME)('the sounds of the gallery', () => {
       const box = await page.evaluate(() => { const b = [...document.querySelectorAll<HTMLElement>('.shelf-pick')].find((x) => x.querySelector('.shelf-name')?.textContent === 'Reverse swell')!; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
       await page.mouse.move(box.x, box.y);
       await page.waitForFunction(() => (window as any).__heard.started >= 1, { timeout: 15_000 });
-      await sleep(200);
       await page.mouse.move(2, 2);
       await page.waitForFunction(() => (window as any).__heard.stopped >= 1, { timeout: 5000 });
       // the keyboard: focus plays it, blur stops it

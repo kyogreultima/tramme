@@ -158,7 +158,8 @@ describe.skipIf(!CHROME)('the Library tab', () => {
       const written = JSON.stringify(await doc());
       const tileBox = await page.evaluate(() => { const b = [...document.querySelectorAll<HTMLElement>('.shelf-pick')].find((x) => x.querySelector('.shelf-name')?.textContent === 'Blur')!; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await page.mouse.move(tileBox.x, tileBox.y);
-      await sleep(1200);
+      // the try comes after the hover's delay, on a page that may still be drawing thumbnails: waited for, not timed
+      await page.waitForFunction(() => !!(window as any).__tramme.S.draft.peek(), { timeout: 10_000, polling: 50 }).catch(() => {});
       const tried = await page.evaluate((id) => { const T = (window as any).__tramme; const d = T.S.draft.peek(); return d ? (d.compositions[T.S.compId.peek()].layers[id].effects ?? []).map((x: any) => x.type) : null; }, rect);
       expect(tried).toContain('fx.blur');
       expect(JSON.stringify(await doc())).toBe(written);

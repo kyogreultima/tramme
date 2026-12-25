@@ -419,12 +419,17 @@ const walkthrough = {
 
 
 /** what covers a screen: a picture or a video sized to it (covering), or a composition scaled to cover it, centred on the screen */
-function fillLayer(doc, fill, s) {
+function fillLayer(doc, fill, s, scroll) {
   const a = doc.assets[fill];
-  if (a?.type === 'image' || a?.type === 'video') return { type: a.type, name: a.name || fill, transform: { position: [0, 0] }, props: { [a.type]: fill, size: [s.w, s.h], fit: 'cover' } };
+  // a long picture scrolled (plan F14.5): cropped to the screen, its focal point travels from its top to its bottom, eased
+  const travel = scroll && a?.type === 'image' ? { focus: { $k: [{ t: +scroll[0].toFixed(3), v: [0.5, 0], ease: [0.45, 0, 0.55, 1] }, { t: +scroll[1].toFixed(3), v: [0.5, 1] }] } } : {};
+  if (a?.type === 'image' || a?.type === 'video') return { type: a.type, name: a.name || fill, transform: { position: [0, 0] }, props: { [a.type]: fill, size: [s.w, s.h], fit: 'cover', ...travel } };
   const c = doc.compositions[fill], k = Math.max(s.w / c.width, s.h / c.height);
   return { type: 'comp', name: c.name || fill, transform: { position: [0, 0], scale: [+k.toFixed(4), +k.toFixed(4)] }, props: { comp: fill } };
 }
+
+/** when a scroll runs on a layer that lasts from `from` to `to`: after a short look at the top, until a short look at the bottom */
+const scrollSpan = (from, to) => { const pause = Math.min(0.6, (to - from) * 0.15); return [from + pause, Math.max(from + pause + 0.1, to - pause)]; };
 
 /** the group built as a frame (its under part, the screen that clips, the content, its over part) that this layer is or is in, if any */
 function frameGroupOf(comp, id) {
@@ -438,7 +443,7 @@ function frameGroupOf(comp, id) {
  * its own id and where it stands, the group of its under part, its screen, its content and its over part; a
  * frame already built that way keeps its parts. The fill, if any, covers the screen in place of what was there.
  */
-function fillFrame(doc, cid, id, fill, name) {
+function fillFrame(doc, cid, id, fill, name, scroll) {
   const comp = doc.compositions[cid], at = `/compositions/${cid}/layers`;
   const taken = new Set(Object.keys(comp.layers));
   const fresh = (base) => { let k = base, n = 2; while (taken.has(k)) k = `${base}-${n++}`; taken.add(k); return k; };
@@ -447,11 +452,11 @@ function fillFrame(doc, cid, id, fill, name) {
     const g = comp.layers[built], contentId = g.children.find((k) => comp.layers[k]?.type === 'group' && comp.layers[k].clip), content = comp.layers[contentId];
     const device = comp.layers[g.children.find((k) => comp.layers[k]?.type === 'ui.device')];
     if (fill === undefined) return { ops: [], text: `${g.name ?? built} is already a frame; give fill to put a picture, a video or a composition on its screen.` };
-    const s = screenOf(device.props), m = fresh(`${built}-fill`);
+    const s = screenOf(device.props), m = fresh(`${built}-fill`), span = scroll ? scrollSpan(g.in ?? 0, g.out ?? comp.duration) : undefined;
     // what the screen showed goes: the layers in the content, unless something else still points to them
     const old = (content.children ?? []).filter((k) => !Object.entries(comp.layers).some(([o, l]) => o !== contentId && (l.children?.includes(k) || l.clip === k)));
     return {
-      ops: [{ op: 'add', path: `${at}/${m}`, value: fillLayer(doc, fill, s) }, { op: 'replace', path: `${at}/${contentId}/children`, value: [m] }, ...old.map((k) => ({ op: 'remove', path: `${at}/${k}` }))],
+      ops: [{ op: 'add', path: `${at}/${m}`, value: fillLayer(doc, fill, s, span) }, { op: 'replace', path: `${at}/${contentId}/children`, value: [m] }, ...old.map((k) => ({ op: 'remove', path: `${at}/${k}` }))],
       label: `${g.name ?? built} · ${fill}`, select: [built],
       text: `${fill} covers the screen of ${g.name ?? built} (${Math.round(s.w)} x ${Math.round(s.h)} px)${old.length ? `, in place of ${old.join(', ')}` : ''}.`,
     };
@@ -470,7 +475,7 @@ function fillFrame(doc, cid, id, fill, name) {
     [content]: { type: 'group', name: `${label} · content`, clip: clipId, transform: { position: [cx, cy] }, children: [] },
     [over]: part('over'),
   };
-  if (fill !== undefined) { const m = fresh(`${id}-fill`); layers[m] = fillLayer(doc, fill, s); layers[content].children = [m]; }
+  if (fill !== undefined) { const m = fresh(`${id}-fill`); layers[m] = fillLayer(doc, fill, s, scroll ? scrollSpan(frame.in ?? 0, frame.out ?? comp.duration) : undefined); layers[content].children = [m]; }
   return {
     ops: [
       ...Object.entries(layers).map(([k, value]) => ({ op: 'add', path: `${at}/${k}`, value })),
@@ -492,16 +497,17 @@ const deviceScreen = {
       name: { type: 'string', title: 'Name', description: 'the group\'s name; the device\'s by default' },
       frame: { type: 'string', format: 'layer', title: 'Frame', description: 'a device layer already in the composition (or its group): it is turned into the frame and its screen, where it stands' },
       fill: { type: 'string', title: 'Fill', description: 'an image or a video of the project, or one of its compositions: it covers the screen (in place of what was there)' },
+      scroll: { type: 'boolean', title: 'Scroll', description: 'a long picture (a page, a feed) scrolls from its top to its bottom on the screen, over the frame\'s time' },
       at: { type: 'number', minimum: 0, title: 'Starts at (s)' },
       duration: { type: 'number', minimum: 0.1, title: 'Lasts (s)' },
     },
   },
   ai: { when: 'an interface drawn in layers (rows, cards, buttons, prices) inside a phone, a browser or a window; build the layers in the content group it returns and the screen clips them', avoid: 'a screenshot of the interface exists (ui.device with screen shows it as it is)' },
-  async run({ device = 'phone', height, name, at, duration, frame: frameId, fill }, ctx) {
+  async run({ device = 'phone', height, name, at, duration, frame: frameId, fill, scroll }, ctx) {
     const cid = ctx.compId, comp = ctx.doc.compositions[cid];
     if (!comp) throw new Error(`unknown composition: ${cid}`);
     if (fill !== undefined && !(ctx.doc.assets[fill]?.type === 'image' || ctx.doc.assets[fill]?.type === 'video' || (ctx.doc.compositions[fill] && fill !== cid))) throw new Error(`${fill}: no image, video or composition of the project by that name`);
-    if (frameId !== undefined) return fillFrame(ctx.doc, cid, frameId, fill, name);
+    if (frameId !== undefined) return fillFrame(ctx.doc, cid, frameId, fill, name, scroll);
     const label = String(name || FRAME_NAME[device] || 'Device');
     if (!FRAME_RATIO[device]) throw new Error(`unknown device: ${device} (${Object.keys(FRAME_RATIO).join(', ')})`);
     // as tall as asked (86 % of the composition by default), never wider than 92 % of it
@@ -524,7 +530,7 @@ const deviceScreen = {
       [content]: { type: 'group', name: `${label} · content`, clip: clipId, transform: { position: [cx, cy] }, children: [] },
       [over]: frame('over'),
     };
-    if (fill !== undefined) { const m = fresh(`${key}-fill`); layers[m] = fillLayer(ctx.doc, fill, s); layers[content].children = [m]; }
+    if (fill !== undefined) { const m = fresh(`${key}-fill`); layers[m] = fillLayer(ctx.doc, fill, s, scroll ? scrollSpan(at ?? 0, duration !== undefined ? (at ?? 0) + duration : comp.duration) : undefined); layers[content].children = [m]; }
     const ops = [
       ...Object.entries(layers).map(([id, value]) => ({ op: 'add', path: `/compositions/${cid}/layers/${id}`, value })),
       { op: 'add', path: `/compositions/${cid}/order/-`, value: gid },
@@ -536,7 +542,7 @@ const deviceScreen = {
   },
 };
 
-export const meta = { id: 'tramme/walkthrough', name: 'walkthrough', version: '1.3.0', description: 'Frames for screenshots or for an interface built in layers (phones, a tablet, a laptop, a monitor, a watch, browsers and windows) and mockups whose print is filled (a bank card, a poster, a box, a mug, a T-shirt), a clicking cursor, and tools that lay out the walkthrough and the frame', api: 1 };
+export const meta = { id: 'tramme/walkthrough', name: 'walkthrough', version: '1.4.0', description: 'Frames for screenshots or for an interface built in layers (phones, a tablet, a laptop, a monitor, a watch, browsers and windows) and mockups whose print is filled (a bank card, a poster, a box, a mug, a T-shirt), a clicking cursor, and tools that lay out the walkthrough and the frame', api: 1 };
 export const nodes = [device, cursor];
 export const tools = [walkthrough, deviceScreen];
 export { frameGroupOf };
@@ -590,6 +596,7 @@ export const messages = {
     'a pointer with its click ripple': 'un pointeur avec l\'onde de son clic',
     'a device layer already in the composition (or its group): it is turned into the frame and its screen, where it stands': 'un calque d’appareil déjà dans la composition (ou son groupe) : il devient le cadre et son écran, là où il est',
     'Fill': 'Remplissage',
+    'a long picture (a page, a feed) scrolls from its top to its bottom on the screen, over the frame\'s time': 'une longue image (une page, un fil) défile de son haut jusqu\'à son bas sur l\'écran, pendant la durée du cadre',
     'an image or a video of the project, or one of its compositions: it covers the screen (in place of what was there)': 'une image ou une vidéo du projet, ou l’une de ses compositions : elle couvre l’écran (à la place de ce qu’il montrait)',
     'phone by default; also a tablet, a laptop, a monitor, a watch, a light browser, a desktop window, a bank card, a poster, a box, a mug or a T-shirt (their printed area is the screen)': 'téléphone par défaut ; aussi une tablette, un portable, un écran, une montre, un navigateur clair, une fenêtre de bureau, une carte bancaire, une affiche, une boîte, une tasse ou un tee-shirt (leur zone imprimée est l’écran)',
     'phone by default; a phone, a tablet, a watch: a vertical film; the others: a horizontal one': 'téléphone par défaut ; un téléphone, une tablette, une montre : un film vertical ; les autres : un film horizontal',

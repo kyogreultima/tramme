@@ -70,7 +70,9 @@ describe('the animate tool', () => {
 describe('the Library\'s animations', () => {
   const entries = shelfEntries(reg).filter((e) => e.category === 'animations');
   it('offers each entrance, each exit and each loop, found in French', () => {
-    expect(entries.length).toBe(MOTION_ENTRANCES.length * 2 + MOTION_LOOPS.length);
+    // the tab also holds the camera moves (plan F14.1), in their own folder
+    expect(entries.filter((e) => e.action.kind === 'motion').length).toBe(MOTION_ENTRANCES.length * 2 + MOTION_LOOPS.length);
+    expect(entries.filter((e) => e.action.kind !== 'motion').map((e) => e.id).every((id) => id.startsWith('camera:'))).toBe(true);
     expect(searchShelf(entries, 'machine à écrire')[0].action).toMatchObject({ kind: 'motion', motion: 'typewriter' });
     expect(searchShelf(entries, 'rebond').some((e) => e.id === 'motion:in:bounce')).toBe(true);
   });

@@ -193,7 +193,7 @@
       "Frame for an interface built in layers": "Cadre pour une interface construite en calques",
       "a phone, browser or window frame whose screen holds layers you build: the frame under and over an empty content group that the screen clips": "un cadre de téléphone, de navigateur ou de fenêtre dont l'écran porte les calques que vous construisez : le cadre dessous et dessus un groupe de contenu vide que l'écran découpe"
     },
-    "version": "1.3.0",
+    "version": "1.4.0",
     "entries": [
       {
         "name": "ui.device",
