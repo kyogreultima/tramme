@@ -20,7 +20,7 @@ import { INTRO_NAMES, INTROS } from './intros.ts';
 import { END_SCREEN_NAMES, END_SCREENS } from './end-screens.ts';
 import { SHOW_NAMES, SHOW_PACKAGES } from './show-packages.ts';
 import { CAMERA_MOVE_NAMES, CAMERA_MOVES } from './camera-moves.ts';
-import { TRANSITION_KINDS, transitionPlan, type TransitionKind } from './transitions.ts';
+import { TRANSITION_KINDS, TRANSITION_NAMES, transitionChoices, transitionPlan, type TransitionChoice } from './transitions.ts';
 import { motionSoundTimes, TRANSITION_SOUNDS } from './sound-pairs.ts';
 import { KIT_WITH_TOKENS, stringToken } from './recipes.ts';
 import type { SoundEntry } from '@tramme/core';
@@ -45,7 +45,7 @@ export type ShelfAction =
   /** a tool of the vocabulary run with this input; required: what the person must still give (a title's words) */
   | { kind: 'tool'; tool: string; input: Record<string, unknown>; required: string[]; sample?: Record<string, unknown> }
   /** a transition laid on the cut before the selected clip */
-  | { kind: 'transition'; transition: TransitionKind }
+  | { kind: 'transition'; transition: TransitionChoice }
   /** an entrance, an exit or a loop on the selected layers (motion-tool.ts) */
   | { kind: 'motion'; role: MotionRole; motion: MotionKind }
   /** a group preset: its layers added together */
@@ -122,10 +122,6 @@ const SURFACE_NAMES: Record<SurfaceKind, string> = {
   haze: m('shelf.surface.haze'),
   sparks: m('shelf.surface.sparks'),
 };
-const TRANSITION_NAMES: Record<TransitionKind, string> = {
-  crossfade: m('shelf.transition.crossfade'), dip: m('shelf.transition.dip'), push: m('shelf.transition.push'), slide: m('shelf.transition.slide'),
-  zoom: m('shelf.transition.zoom'), whip: m('shelf.transition.whip'), luma: m('shelf.transition.luma'), glitch: m('shelf.transition.glitch'),
-};
 
 /** every entry of the catalogue for this registry (the editor's and the project's plugins'); sounds come apart (soundEntries) */
 export function shelfEntries(reg: Registry): ShelfEntry[] {
@@ -162,6 +158,12 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   // the style kits, through the kit tool
   if (tools.has('kit')) for (const { kit } of reg.listKits()) out.push({ id: `kit:${kit.name}`, category: 'models', title: kit.title ?? kit.name, detail: kit.description, words: words(kit.title ?? kit.name, kit.description, kit.name, m('shelf.kit')), action: { kind: 'tool', tool: 'kit', input: { kit: kit.name }, required: [] } });
   for (const kind of TRANSITION_KINDS) out.push({ id: `transition:${kind}`, category: 'transitions', title: TRANSITION_NAMES[kind], words: words(TRANSITION_NAMES[kind], kind), action: { kind: 'transition', transition: kind } });
+  // the transitions plugins bring (plan G1), beside the built-in ones
+  for (const c of transitionChoices(reg)) {
+    if (typeof c === 'string' || !reg.hasEffect(c.effect)) continue;
+    const fx = reg.effect(c.effect);
+    out.push({ id: `transition:${c.effect}`, category: 'transitions', title: fx.title, detail: fx.description, words: words(fx.title, fx.category, fx.type, fx.description, 'transition'), action: { kind: 'transition', transition: c } });
+  }
   // the title cards (plan F5): each asks its words, its thumbnail shows its sample
   if (tools.has('title-card')) for (const card of CARDS) out.push({ id: `card:${card.id}`, category: 'titles', group: m('shelf.groupCards'), title: CARD_NAMES[card.id], detail: card.kind, words: words(CARD_NAMES[card.id], card.kind, card.id, card.title), action: { kind: 'tool', tool: 'title-card', input: { card: card.id }, required: CARD_FIELDS[card.kind], sample: CARD_SAMPLES[card.kind] } });
   // the introductions (plan F12.1): each asks its title, its thumbnail shows a sample
@@ -271,7 +273,7 @@ export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<s
   if (a.kind === 'transition') {
     const id = selection[0];
     if (!id) return { needs: 'selection' };
-    const plan = transitionPlan(doc, compId, id, a.transition, 0.5);
+    const plan = transitionPlan(doc, compId, id, a.transition, 0.5, undefined, reg);
     return 'error' in plan ? { needs: 'cut' } : { label: tr(e.title), ops: plan.ops };
   }
   const full = { ...a.input, ...input };
@@ -291,7 +293,7 @@ export function pairedSound(e: ShelfEntry, ctx: Pick<ShelfContext, 'doc' | 'comp
   if (a.kind === 'motion') return ctx.selection.length ? motionSoundTimes(ctx.doc, ctx.compId, ctx.selection, a.role, a.motion) : null;
   // the cut is where the chosen clip starts: the transition is centred on it
   // a kit's own cut sound, when the film has one (plan F15.1)
-  if (a.kind === 'transition') { const l = ctx.doc.compositions[ctx.compId]?.layers[ctx.selection[0]]; return l ? { sound: stringToken(ctx.doc, KIT_WITH_TOKENS.cut) ?? TRANSITION_SOUNDS[a.transition], times: [l.in ?? 0] } : null; }
+  if (a.kind === 'transition') { const l = ctx.doc.compositions[ctx.compId]?.layers[ctx.selection[0]]; return l ? { sound: stringToken(ctx.doc, KIT_WITH_TOKENS.cut) ?? TRANSITION_SOUNDS[typeof a.transition === 'string' ? a.transition : 'crossfade'], times: [l.in ?? 0] } : null; }
   return null;
 }
 

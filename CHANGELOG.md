@@ -83,6 +83,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A Media catalogue for the Library: free photos and clips, icons and emoji, searched in English or French and filtered by kind, orientation, colour, length and licence.
 - A Media tab in the Library: browse free photos, clips, icons and emoji, preview clips on hover, find similar ones, and place them with a click, a key, a tap or by dragging onto the picture or the timeline.
 - Plugins can declare an effect as a transition: Tramme crosses the sounds over it, allows its overlap and removes it with its shot, as for the built-in transitions.
+- Transitions from plugins appear in the cut's menu and the Library, and are put on a cut, changed and stretched like the built-in ones; changing a transition keeps its length and sound.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

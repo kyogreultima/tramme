@@ -6,6 +6,7 @@
 
 import { getAt, pointer, type Op } from './ops.ts';
 import { propKind, staticValue } from './props.ts';
+import { isTransition } from './transition-effects.ts';
 import { shiftProp } from './components.ts';
 import type { Composition, Keyframe, KeyframedProp, Layer, Prop, TrammeDoc } from './types.ts';
 
@@ -138,6 +139,8 @@ export function splitLayerOps(doc: TrammeDoc, compId: string, id: string, at: nu
   while (c.layers[`${stem}-${n}`]) n++;
   const nid = `${stem}-${n}`;
   const rest: Layer = { ...structuredClone(l), in: r4(at) };
+  // the transition it comes in by stays with its first part: the rest starts on no cut (plan G1)
+  if (rest.effects?.some(isTransition)) rest.effects = rest.effects.filter((e) => !isTransition(e));
   const s = carriedStart(l, at - tin);
   if (s !== null) rest.props = { ...rest.props, start: r4(s) };
   const parent = parentOf(c, id), list = parent ? c.layers[parent].children! : c.order, i = list.indexOf(id);
@@ -146,5 +149,9 @@ export function splitLayerOps(doc: TrammeDoc, compId: string, id: string, at: nu
     { op: 'add', path: pointer('compositions', compId, 'layers', nid), value: rest },
     { op: 'replace', path: parent ? pointer('compositions', compId, 'layers', parent, 'children') : pointer('compositions', compId, 'order'), value: [...list.slice(0, i + 1), nid, ...list.slice(i + 1)] },
   ];
+  // a shot that came in from this one after the cut now comes from its second part
+  for (const [oid, o] of Object.entries(c.layers)) (o.effects ?? []).forEach((e, k) => {
+    if (oid !== id && isTransition(e) && staticValue(e.props?.from) === id && (o.in ?? 0) >= at) ops.push({ op: 'replace', path: pointer('compositions', compId, 'layers', oid, 'effects', String(k), 'props', 'from'), value: nid });
+  });
   return { ops, id: nid };
 }

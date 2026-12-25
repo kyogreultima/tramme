@@ -26,7 +26,7 @@ import { GraphEditor } from './GraphEditor.tsx';
 import { addLayerMenu, FoldButtons, openLayerMenu } from './LeftPanel.tsx';
 import { peaksOf, wavePath, wavesReady } from '../waveforms.ts';
 import { m, t, tr } from '../i18n/index.ts';
-import { outgoingOf, TRANSITION_KINDS, transitionOf, transitionPlan, type TransitionKind } from '../transitions.ts';
+import { choiceName, choiceOf, outgoingOf, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
 import { laneHeight, TrackHeader } from './timeline/Tracks.tsx';
 import { VolumeBlocks } from './timeline/VolumeBlocks.tsx';
 import { addTrackOps, clipsOn, laneOrder } from './timeline/tracks.ts';
@@ -381,7 +381,9 @@ export function Timeline() {
           disabled: !outgoingOf(d0, compId, id),
           onClick: () => {
             const had = Number(staticValue(transitionOf(l)?.props?.duration)) || 0.5;
-            openMenu(e, TRANSITION_KINDS.map((kind) => ({ label: t(KIND_LABEL[kind]), onClick: () => { const ops = putTransition(compId, id, kind, had); if (ops) commit(t('timeline.transitionName', { name: t(KIND_LABEL[kind]) }), ops); } })));
+            // every transition the vocabulary offers, the plugins' too (plan G1): a change keeps the length, the sound and the settings in common
+            const reg = S.registry.peek(), now = transitionOf(l);
+            openMenu(e, transitionChoices(reg).map((choice) => ({ label: choiceName(choice, reg), icon: now && sameChoice(choiceOf(now), choice) ? 'check' as const : undefined, onClick: () => { const ops = putTransition(compId, id, choice, had); if (ops) commit(t('timeline.transitionName', { name: choiceName(choice, reg) }), ops); } })));
           },
         },
         ...(media && start0 !== null ? [{
@@ -695,14 +697,10 @@ function ClipFilm({ layer, from, seconds, width }: { layer: Layer; from: number;
 /** what a modified drag is called in the history */
 const TOOL_LABEL = { roll: m('timeline.roll'), slip: m('timeline.slip'), slide: m('timeline.slide') };
 
-const KIND_LABEL: Record<TransitionKind, string> = {
-  crossfade: m('timeline.kindCrossfade'), dip: m('timeline.kindDip'), push: m('timeline.kindPush'), slide: m('timeline.kindSlide'),
-  zoom: m('timeline.kindZoom'), whip: m('timeline.kindWhip'), luma: m('timeline.kindLuma'), glitch: m('timeline.kindGlitch'),
-};
 
 /** a transition on the cut into this clip, its length: the operations, or a toast saying why not */
-function putTransition(compId: string, id: string, kind: TransitionKind, duration: number, quiet = false): Op[] | null {
-  const plan = transitionPlan(S.doc.peek(), compId, id, kind, duration, fileLength);
+function putTransition(compId: string, id: string, choice: TransitionChoice, duration: number, quiet = false): Op[] | null {
+  const plan = transitionPlan(S.doc.peek(), compId, id, choice, duration, fileLength, S.registry.peek());
   if ('error' in plan) {
     if (!quiet) toast(plan.error === 'no-handle' ? t('timeline.noHandleLeft', { missing: (plan.missing ?? 0).toFixed(2) }) : t('timeline.noCutHere'), 'error');
     return null;
@@ -714,7 +712,7 @@ function putTransition(compId: string, id: string, kind: TransitionKind, duratio
 function TransitionBand({ compId, id, layer, k }: { compId: string; id: string; layer: Layer; k: number }) {
   const tr0 = transitionOf(layer);
   if (!tr0) return null;
-  const kind = (TRANSITION_KINDS as readonly string[]).includes(String(staticValue(tr0.props?.kind))) ? staticValue(tr0.props?.kind) as TransitionKind : 'crossfade';
+  const choice = choiceOf(tr0), name = choiceName(choice, S.registry.peek());
   const d0 = Number(staticValue(tr0.props?.duration)) || 0.5;
   const drag = (e: PointerEvent) => {
     if (e.button !== 0) return;
@@ -724,19 +722,19 @@ function TransitionBand({ compId, id, layer, k }: { compId: string; id: string; 
     let ops: Op[] | null = null;
     const move = (ev: PointerEvent) => {
       const d = snap(Math.max(1 / fps, d0 + (ev.clientX - x0) / k), fps);
-      ops = Math.abs(d - d0) < 1e-6 ? null : putTransition(compId, id, kind, d, true);
+      ops = Math.abs(d - d0) < 1e-6 ? null : putTransition(compId, id, choice, d, true);
       if (ops) draft(ops); else cancelDraft();
     };
     const up = () => {
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', up);
-      if (ops) commit(t('timeline.transitionName', { name: t(KIND_LABEL[kind]) }), ops); else cancelDraft();
+      if (ops) commit(t('timeline.transitionName', { name }), ops); else cancelDraft();
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
   };
   return (
-    <span class="tr-band" style={{ width: d0 * k }} title={t('timeline.transitionBand', { name: t(KIND_LABEL[kind]), seconds: d0.toFixed(2) })}>
+    <span class="tr-band" style={{ width: d0 * k }} title={t('timeline.transitionBand', { name, seconds: d0.toFixed(2) })}>
       <span class="tr-edge" onPointerDown={drag} />
     </span>
   );

@@ -2,13 +2,62 @@
 // ends where this one starts is found, the two are made to overlap by the
 // transition's length (centred on the cut, from the handles of their files:
 // what the incoming file holds before its start, the outgoing file after its
-// end), the incoming shot goes above the outgoing one and gets fx.transition.
-// A file without enough handle says so instead.
+// end), the incoming shot goes above the outgoing one and gets the transition
+// effect: the built-in fx.transition with its kind, or any effect that is a
+// transition (a plugin's, plan G1). A file without enough handle says so instead.
 
-import { pointer, staticValue, transitionEffectOf, type Composition, type Layer, type Op, type TrammeDoc } from '@tramme/core';
+import { isTransitionType, pointer, staticValue, transitionEffectOf, type Composition, type Effect, type Layer, type Op, type PropSchema, type Registry, type TrammeDoc } from '@tramme/core';
+import { m, tr } from './i18n/index.ts';
 
 export const TRANSITION_KINDS = ['crossfade', 'dip', 'push', 'slide', 'zoom', 'whip', 'luma', 'glitch'] as const;
 export type TransitionKind = (typeof TRANSITION_KINDS)[number];
+
+/** the built-in transition's kinds, as the gallery and the timeline name them */
+export const TRANSITION_NAMES: Record<TransitionKind, string> = {
+  crossfade: m('shelf.transition.crossfade'), dip: m('shelf.transition.dip'), push: m('shelf.transition.push'), slide: m('shelf.transition.slide'),
+  zoom: m('shelf.transition.zoom'), whip: m('shelf.transition.whip'), luma: m('shelf.transition.luma'), glitch: m('shelf.transition.glitch'),
+};
+
+/** a transition to put on a cut (plan G1): a kind of the built-in one, or an effect type that is a transition (a plugin's) */
+export type TransitionChoice = TransitionKind | { effect: string };
+
+/** every transition the vocabulary offers: the built-in kinds, then each other effect that is a transition */
+export function transitionChoices(reg: Pick<Registry, 'listEffects'>): TransitionChoice[] {
+  return [...TRANSITION_KINDS, ...reg.listEffects().filter((e) => e.type !== 'fx.transition' && (e.transition || isTransitionType(e.type))).map((e) => ({ effect: e.type }))];
+}
+
+/** what a transition effect on a layer stands for: its kind for the built-in one, its type for another */
+export function choiceOf(e: Pick<Effect, 'type' | 'props'>): TransitionChoice {
+  if (e.type !== 'fx.transition') return { effect: e.type };
+  const kind = String(staticValue(e.props?.kind));
+  return (TRANSITION_KINDS as readonly string[]).includes(kind) ? kind as TransitionKind : 'crossfade';
+}
+
+/** a choice's name, shown translated (a plugin's title, or its type when the registry does not know it) */
+export function choiceName(c: TransitionChoice, reg: Pick<Registry, 'hasEffect' | 'effect'>): string {
+  if (typeof c === 'string') return tr(TRANSITION_NAMES[c]);
+  return reg.hasEffect(c.effect) ? tr(reg.effect(c.effect).title) : c.effect;
+}
+
+export const sameChoice = (a: TransitionChoice, b: TransitionChoice) => (typeof a === 'string' ? a === b : typeof b !== 'string' && a.effect === b.effect);
+
+/**
+ * The settings a new transition keeps of the one it replaces: all of them for the same type; for another, those
+ * of the same name and type in both (the sound's crossfade, a direction, a colour), never its from or duration
+ * (set anew) or the built-in one's kind
+ */
+function kept(had: Effect | undefined, type: string, reg?: Pick<Registry, 'hasEffect' | 'effect'>): Record<string, unknown> {
+  if (!had) return {};
+  if (had.type === type) return { ...(had.props ?? {}) };
+  const to: PropSchema | undefined = reg?.hasEffect(type) ? reg.effect(type).props : undefined;
+  const from: PropSchema | undefined = reg?.hasEffect(had.type) ? reg.effect(had.type).props : undefined;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(had.props ?? {})) {
+    if (k === 'from' || k === 'duration' || k === 'kind') continue;
+    if (to ? to[k] && (!from?.[k] || from[k].type === to[k].type) : k === 'sound') out[k] = v;
+  }
+  return out;
+}
 
 const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
 
@@ -54,7 +103,7 @@ export interface TransitionPlan { ops: Op[]; from: string; duration: number }
  * video's length when known; unknown, its end is taken as long enough.
  * Returns an error to show when the files have no handle left.
  */
-export function transitionPlan(doc: TrammeDoc, compId: string, id: string, kind: TransitionKind, duration: number, fileLength: (asset: string) => number | undefined = () => undefined): TransitionPlan | { error: 'no-cut' | 'no-handle'; missing?: number } {
+export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choice: TransitionChoice, duration: number, fileLength: (asset: string) => number | undefined = () => undefined, reg?: Pick<Registry, 'hasEffect' | 'effect'>): TransitionPlan | { error: 'no-cut' | 'no-handle'; missing?: number } {
   const c = doc.compositions[compId], l = c.layers[id], from = outgoingOf(doc, compId, id);
   if (!l || !from) return { error: 'no-cut' };
   const o = c.layers[from];
@@ -89,7 +138,8 @@ export function transitionPlan(doc: TrammeDoc, compId: string, id: string, kind:
     next.splice(next.indexOf(from) + 1, 0, id);
     ops.push({ op: 'replace', path: pointer('compositions', compId, ...stack.path), value: next });
   }
-  const effect = { id: had?.id ?? 'transition', type: 'fx.transition', props: { ...(had?.props ?? {}), from, kind, duration: r4(d) } };
+  const type = typeof choice === 'string' ? 'fx.transition' : choice.effect;
+  const effect = { id: had?.id ?? 'transition', type, props: { ...kept(had, type, reg), from, ...(typeof choice === 'string' ? { kind: choice } : {}), duration: r4(d) } };
   const effects = l.effects ?? [];
   ops.push(had
     ? { op: 'replace', path: `${lp}/effects/${effects.indexOf(had)}`, value: effect }
