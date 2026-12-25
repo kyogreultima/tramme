@@ -28,6 +28,10 @@ A clip dropped on another lane changes track. On a magnetic track, a drag lets t
 
 With the mouse: **Shift** on the edge of a clip rolls the cut between two shots; **Alt** and drag a clip slips what it shows in its file; **Ctrl+Alt** and drag slides it between its neighbours (only a neighbour it touches changes; the track keeps its length); **Alt** while dropping media does the other of insert and lay over.
 
+## Transitions that follow the shots
+
+A push, a slide, a whip or a zoom laid on a cut reads how the two shots move there, from their own pictures (each drawn alone around the cut, the pixels' flow between a few frames), and goes their way at their pace; a shot that holds still leaves it as it was, and the band's menu reads it again ("Follow the shots' movement"). For two shots filmed on the same gesture, the clip's menu offers an **invisible cut**: the second shot's start is slipped within its room (up to two seconds either way) to where its movement best goes on from the first's, then a whip that follows that movement joins them. One undo takes it all back.
+
 ## Media
 
 Drag a medium from the media panel onto a lane. A video with a sound arrives as a picture and its own sound, linked, the picture muted. A composition dragged from the panel onto a lane is one clip, as long as it is (a composition never holds itself).

@@ -64,4 +64,44 @@ describe.skipIf(!CHROME)('transitions that follow the shots', () => {
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 240_000);
+
+  it('makes an invisible cut: the second shot slipped to where its movement goes on from the first, then a whip', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 6 });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
+      await p.open();
+      await page.evaluate((src) => {
+        const T = (window as any).__tramme, c = T.S.compId.peek();
+        const tex = (position: unknown) => ({ name: 'Pan', width: 1280, height: 720, fps: 30, duration: 4, background: '#101820', order: ['tex'], layers: { tex: { type: 'image', name: 'Texture', transform: { position }, props: { image: 'tex', size: [2560, 720] } } } });
+        // the first runs right at 600 px a second; the second holds still for 1.2 s, then runs right as fast
+        const first = tex({ $k: [{ t: 0, v: [0, 360], ease: 'linear' }, { t: 4, v: [2400, 360] }] });
+        const second = tex({ $k: [{ t: 0, v: [0, 360], ease: 'linear' }, { t: 1.2, v: [0, 360], ease: 'linear' }, { t: 4, v: [1680, 360] }] });
+        const at = (id: string, inT: number, outT: number, comp: string) => ({ type: 'comp', name: id, in: inT, out: outT, transform: { position: [640, 360] }, props: { comp, start: 0 } });
+        T.commit('setup', [
+          { op: 'add', path: '/assets/tex', value: { type: 'image', name: 'Texture', src } },
+          { op: 'add', path: '/compositions/sa', value: first }, { op: 'add', path: '/compositions/sb', value: second },
+          { op: 'add', path: `/compositions/${c}/layers/one`, value: at('one', 0, 3, 'sa') },
+          { op: 'add', path: `/compositions/${c}/layers/two`, value: at('two', 3, 5, 'sb') },
+          { op: 'add', path: `/compositions/${c}/order/-`, value: 'one' }, { op: 'add', path: `/compositions/${c}/order/-`, value: 'two' },
+        ]);
+      }, speckles());
+      const clip = await page.waitForSelector('.timeline [data-layer="two"]', { timeout: 10_000 });
+      const b = (await clip!.boundingBox())!;
+      await page.mouse.click(b.x + b.width * 0.5, b.y + b.height / 2, { button: 'right' });
+      await page.waitForFunction(() => [...document.querySelectorAll('.menu .menu-item')].some((x) => x.querySelector('.menu-text > span')?.textContent?.trim() === 'Invisible cut with the shot before'), { timeout: 10_000 });
+      await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.menu .menu-item')].find((x) => x.querySelector('.menu-text > span')?.textContent?.trim() === 'Invisible cut with the shot before')!.click());
+      await page.waitForFunction(() => { const T = (window as any).__tramme; return !!T.S.doc.peek().compositions[T.S.compId.peek()].layers.two.effects?.length; }, { timeout: 60_000 });
+      const two = await page.evaluate(() => { const T = (window as any).__tramme; return T.S.doc.peek().compositions[T.S.compId.peek()].layers.two; });
+      // slipped past its still part, so it runs from the cut
+      expect(two.props.start).toBeGreaterThanOrEqual(1.1);
+      expect(two.effects[0].props).toMatchObject({ kind: 'whip' });
+      expect(two.effects[0].props.motion[0]).toBeGreaterThan(400);
+      // one change, undone at once
+      await page.evaluate(() => (window as any).__tramme.undo());
+      const back = await page.evaluate(() => { const T = (window as any).__tramme; return T.S.doc.peek().compositions[T.S.compId.peek()].layers.two; });
+      expect([back.props.start, back.effects?.length ?? 0]).toEqual([0, 0]);
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 240_000);
 });

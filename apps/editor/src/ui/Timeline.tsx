@@ -38,7 +38,7 @@ import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged, takeAtMoment } from 
 import { showLibrary } from './LeftPanel.tsx';
 import { prefs } from '../settings.ts';
 import { followsShots } from '../shot-motion.ts';
-import { defaultTransition, everyCutItems, followShots, makeDefault, removeTransitions, shortFilesChoice } from './timeline/transition-actions.ts';
+import { defaultTransition, everyCutItems, followShots, invisibleCut, makeDefault, removeTransitions, shortFilesChoice } from './timeline/transition-actions.ts';
 
 export const pps = signal(0);              // pixels per second (0: fit)
 const expanded = signal<Set<string>>(new Set());
@@ -402,6 +402,8 @@ export function Timeline() {
             ]);
           },
         },
+        // two shots of one gesture, joined where their movements agree (plan G11.3)
+        { label: t('timeline.invisibleCut'), icon: 'compare', detail: t('timeline.invisibleCutHint'), disabled: !outgoingOf(d0, compId, id), onClick: () => { void invisibleCut(compId, id); } },
         // the same transitions as the clip's entrance or exit, alone (plan G6)
         ...(['in', 'out'] as const).map((edge) => {
           const had = loneTransitionOf(l, edge), reg = S.registry.peek();

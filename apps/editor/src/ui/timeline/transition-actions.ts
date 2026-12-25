@@ -8,7 +8,7 @@ import { fileLength } from '../../preview.ts';
 import { t, tr } from '../../i18n/index.ts';
 import { TRANSITION_PACKS, wantPacks } from '../../packs.ts';
 import { applyOps, pointer, staticValue, type Op } from '@tramme/core';
-import { followsShots, shotsMotion } from '../../shot-motion.ts';
+import { followsShots, matchGesture, shotsMotion } from '../../shot-motion.ts';
 import { choiceName, choiceOf, choiceOfWord, choiceWord, cutsAmong, nearestCut, onEveryCut, transitionFamilies, transitionOf, transitionPlan, varied, withoutTransitionOps, type ShortFiles, type TransitionChoice } from '../../transitions.ts';
 import { openMenu, type MenuItem } from '../controls.tsx';
 
@@ -55,6 +55,27 @@ export async function followShots(compId: string, ids: readonly string[], quiet 
     ops.push({ op: 'add', path: `${at}/motion`, value: r.motion }, { op: 'add', path: `${at}/motionZoom`, value: r.zoom });
   }
   return ops.length ? commit(t('timeline.followShots'), ops) : false;
+}
+
+/** the whip an invisible cut ends with (s) */
+const INVISIBLE_WHIP = 0.4;
+
+/**
+ * The invisible cut into `id` (plan G11.3): the second shot's start slipped so its movement continues the first's,
+ * then a whip that goes their way at their pace; one commit, false (and a word) when the shots do not allow it
+ */
+export async function invisibleCut(compId: string, id: string): Promise<boolean> {
+  const doc = S.doc.peek(), reg = S.registry.peek(), base = new URL(S.docUrl.peek(), location.href).href;
+  const g = await matchGesture(doc, compId, id, reg, base, fileLength);
+  if (!g) { toast(t('timeline.noGesture'), 'info'); return false; }
+  // the film may have moved on while the shots were read
+  if (S.doc.peek() !== doc) return false;
+  const slipped = g.ops.length ? applyOps(doc, g.ops).doc : doc, plan = transitionPlan(slipped, compId, id, 'whip', INVISIBLE_WHIP, fileLength, reg);
+  if ('error' in plan) { toast(t('timeline.noHandleLeft', { missing: (plan.missing ?? 0).toFixed(2) }), 'error'); return false; }
+  const laid = applyOps(slipped, plan.ops).doc, effects = laid.compositions[compId].layers[id].effects ?? [], i = effects.findIndex((e) => e === transitionOf(laid.compositions[compId].layers[id]));
+  const at = pointer('compositions', compId, 'layers', id, 'effects', String(i), 'props');
+  const motion: Op[] = i < 0 ? [] : [{ op: 'add', path: `${at}/motion`, value: g.motion }, { op: 'add', path: `${at}/motionZoom`, value: g.zoom }];
+  return commit(t('timeline.invisibleCut'), [...g.ops, ...plan.ops, ...motion]);
 }
 
 /** a transition on each cut, as `pick` chooses: one commit, and a word for the cuts left as they were */

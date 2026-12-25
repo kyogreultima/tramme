@@ -1982,6 +1982,9 @@
     "viewHint": "The studio: you direct the film in words, Tramme stages it, builds it and reviews it. The atelier: the layers, the timeline and the inspector, for the detail. The same project either way."
   },
   "timeline": {
+    "invisibleCut": "Invisible cut with the shot before",
+    "invisibleCutHint": "its start moved so its movement goes on from the other's, then a whip",
+    "noGesture": "The two shots show no movement to match here",
     "followShots": "Follow the shots' movement",
     "followShotsHint": "its way and its pace, read from the pictures",
     "shotsHold": "The two shots hold still here: the transition stays as it was",

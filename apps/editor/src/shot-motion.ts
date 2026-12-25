@@ -2,7 +2,7 @@
 // a few frames apart around the cut, and the pixels' flow between them (flow.ts). A push, a slide, a whip and a
 // zoom then go the shots' way at their pace (the engine's `motion` and `motionZoom`).
 
-import { isTransition, staticValue, type Layer, type Registry, type TrammeDoc } from '@tramme/core';
+import { applyOps, isTransition, slipOps, staticValue, type Layer, type Op, type Registry, type TrammeDoc } from '@tramme/core';
 import { Renderer } from '@tramme/render';
 import { pixelsOf, shotMotion } from './flow.ts';
 import { cutTime, outgoingOf } from './transitions.ts';
@@ -62,6 +62,42 @@ export async function shotsMotion(doc: TrammeDoc, compId: string, id: string, re
   if (!read.length) return null;
   const mean = (f: (x: (typeof read)[number]) => number) => read.reduce((s, x) => s + f(x), 0) / read.length;
   return { motion: [Math.round(mean((x) => x.vx)), Math.round(mean((x) => x.vy))], zoom: Math.round(mean((x) => x.zoom) * 100) / 100 };
+}
+
+/** the most an invisible cut slips the second shot, either way (s) */
+const SLIP_REACH = 2;
+/** the shifts it tries */
+const SLIP_TRIES = 15;
+
+/**
+ * The invisible cut (plan G11.3): two shots filmed on the same gesture, the second's start slipped within its room
+ * so that its movement just after the cut best continues the first's just before it (their pans and growths the
+ * nearest). The slip's operations, how far (s of the timeline) and the movement both now share; null when the
+ * first shot says nothing of its movement or the second has no room
+ */
+export async function matchGesture(doc: TrammeDoc, compId: string, id: string, reg: Registry, base: string, fileLength?: (asset: string) => number | undefined): Promise<{ ops: Op[]; slip: number; motion: [number, number]; zoom: number } | null> {
+  const c = doc.compositions[compId], from = outgoingOf(doc, compId, id), l = c?.layers[id];
+  if (!c || !from || !l) return null;
+  const cut = cutTime(doc, compId, id), frame = 1 / c.fps;
+  const before = await oneShot(doc, compId, from, Math.max(c.layers[from].in ?? 0, cut - SPANS[SPANS.length - 1] * frame - frame), reg, base);
+  if (!before) return null;
+  // its room: back to the start of its file (or scene), on to its end where it is known
+  const rate = Number(staticValue((l.type === 'comp' ? l.props?.speed : l.props?.rate) as never)) || 1, start = Number(staticValue(l.props?.start as never)) || 0;
+  const scene = l.type === 'comp' ? doc.compositions[String(staticValue(l.props?.comp as never) ?? '')] : undefined;
+  const asset = l.type === 'video' ? String(staticValue(l.props?.video as never) ?? '') : '';
+  const total = scene?.duration ?? (asset ? fileLength?.(asset) : undefined), shown = ((l.out ?? c.duration) - (l.in ?? 0)) * rate;
+  const lo = Math.max(-SLIP_REACH, -start / rate), hi = Math.min(SLIP_REACH, total === undefined ? SLIP_REACH : (total - start - shown) / rate);
+  if (!(hi - lo > frame)) return null;
+  let best: { ops: Op[]; slip: number; m: { vx: number; vy: number; zoom: number }; score: number } | null = null;
+  for (let i = 0; i < SLIP_TRIES; i++) {
+    const d = Math.round((lo + ((hi - lo) * i) / (SLIP_TRIES - 1)) * c.fps) / c.fps, ops = d ? slipOps(doc, compId, id, d, fileLength) : [];
+    const m = await oneShot(ops.length ? applyOps(doc, ops).doc : doc, compId, id, cut, reg, base);
+    if (!m) continue;
+    const score = Math.hypot(m.vx - before.vx, m.vy - before.vy) + Math.abs(m.zoom - before.zoom) * c.width;
+    if (!best || score < best.score - 1e-6 || (Math.abs(score - best.score) < 1e-6 && Math.abs(d) < Math.abs(best.slip))) best = { ops, slip: d, m, score };
+  }
+  if (!best) return null;
+  return { ops: best.ops, slip: best.slip, motion: [Math.round((before.vx + best.m.vx) / 2), Math.round((before.vy + best.m.vy) / 2)], zoom: Math.round(((before.zoom + best.m.zoom) / 2) * 100) / 100 };
 }
 
 /** whether a transition effect is the built-in one, of a kind that moves */
