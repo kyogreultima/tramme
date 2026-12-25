@@ -28,6 +28,9 @@ export function estimateLineWidth(line: string, size: number, weight = 400, trac
  * buttons on the right, the caption and the account at the bottom). Any other is broadcast title safe,
  * 10 % from each edge.
  */
+/** the smallest type a phone reads (px): 3 % of the frame's shorter side; the text-size check and every recipe go by it (plan E4) */
+export const readableSize = (width: number, height: number) => Math.round(Math.min(width, height) * 0.03);
+
 export function safeArea(width: number, height: number): Rect {
   if (height / width > 1.6) {
     const x = width * 0.06, y = height * 0.14, right = width - (140 * width) / 1080;

@@ -118,6 +118,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The weight an H.264 export expects is corrected by the bytes actually written again.
 - SVG export: clipped layers, compositions with a camera and its depth of field, track mattes and sound-reactive expressions now look as they do in Tramme.
 - CLI: tramme cloud-export works on a project folder again.
+- Recipes and dressings: labels, list items, subtitles and other secondary text no longer shrink below the size a phone can read; a text too long ends with an ellipsis instead.
 
 ## [0.39.1] - 2026-12-07
 

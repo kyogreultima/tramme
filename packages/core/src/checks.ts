@@ -15,7 +15,7 @@ import { mediaTime } from './track.ts';
 import type { Host, NodeType, Rect, Registry } from './registry.ts';
 import { compositionOf, s2 } from './check-report.ts';
 import { sequenceCheck } from './montage-checks.ts';
-import { estimateLineWidth, fitText, safeArea } from './text-fit.ts';
+import { estimateLineWidth, fitText, readableSize, safeArea } from './text-fit.ts';
 import { graphemes, textUnits } from './graphemes.ts';
 import { speakerIn, TALKING_CHECKS } from './talking-checks.ts';
 import { PICTURE_CHECKS, pictureOf } from './picture-checks.ts';
@@ -185,7 +185,7 @@ const textSize: CheckType = {
   name: 'text-size', title: 'Text size', description: 'text too small to read on a phone',
   texts: ['"{name}" is about {px} px high: too small to read on a phone (at least {min} px)'],
   run({ comp, samples }) {
-    const min = Math.round(u(comp) * 0.03), seen = new Map<string, { px: number; t: number; p: PlacedLayer }>();
+    const min = readableSize(comp.width, comp.height), seen = new Map<string, { px: number; t: number; p: PlacedLayer }>();
     for (const s of samples) for (const p of s.layers) {
       if (p.textSize === undefined || p.opacity < 0.5 || !p.text?.trim() || p.textSize >= min) continue;
       if (!seen.has(p.id) || seen.get(p.id)!.px > p.textSize) seen.set(p.id, { px: p.textSize, t: s.t, p });

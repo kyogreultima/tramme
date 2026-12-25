@@ -6,7 +6,7 @@
 // vocabulary: the assistant runs it (use_tool), the user too (/ menu).
 
 import type { EaseSpec, Fitted, KitType, Op, ToolContext, ToolType, TrammeDoc, Vec2 } from '@tramme/core';
-import { pointer, safeArea, spokenTimes, readData, splitItems } from '@tramme/core';
+import { pointer, readableSize, safeArea, spokenTimes, readData, splitItems } from '@tramme/core';
 import { fit, measure } from './fit.ts';
 
 export { fit, measure };
@@ -187,7 +187,7 @@ const barChart: ToolType<ChartArgs> = {
     const title = a.title ? fit(doc, a.title, { width: area.w, lines: 2, max: Math.round(u * 0.055), min: Math.round(u * 0.035), weight: 800, font: s.display }) : null;
     const titleSize = title ? Math.round(title.size) : 0, titleH = title ? titleSize * (1 + (title.lines.length - 1) * 1.2) : 0;
     // the labels at one size, each on two lines at most within its slot
-    const labelFits = rows.map((row) => fit(doc, row.label, { width: slot * 0.92, lines: 2, max: Math.round(u * 0.034), min: Math.round(u * 0.018), weight: 500, font: s.font }));
+    const rd = readableSize(c.width, c.height), labelFits = rows.map((row) => fit(doc, row.label, { width: slot * 0.92, lines: 2, max: Math.max(rd, Math.round(u * 0.034)), min: rd, weight: 500, font: s.font }));
     const labelSize = Math.round(Math.min(...labelFits.map((f) => f.size)));
     const labels = rows.map((row) => fit(doc, row.label, { width: slot * 0.92, lines: 2, max: labelSize, min: labelSize, weight: 500, font: s.font }));
     const labelLines = Math.max(...labels.map((f) => f.lines.length)), labelH = labelSize * (1 + (labelLines - 1) * 1.2);
@@ -316,7 +316,7 @@ const quote: ToolType<{ text: string; author?: string; at?: number; duration?: n
     // balanced lines in the safe area, smaller for a long quote (plan C1); each word its own layer, so a little room
     const fitted = fit(doc, a.text, { width: area.w * 0.97, lines: 6, max: a.text.length > 120 ? Math.round(u * 0.062) : Math.round(u * 0.075), min: Math.round(u * 0.035), weight, font: s.display });
     const size = Math.round(fitted.size), lines = fitted.lines.map((l) => l.split(' ').filter(Boolean)), words = lines.flat();
-    const author = a.author ? fit(doc, `— ${a.author}`, { width: area.w, lines: 1, max: Math.round(size * 0.42), min: Math.round(u * 0.022), weight: 600, font: s.font, tracking: 0.04 }) : null;
+    const rd = readableSize(c.width, c.height), author = a.author ? fit(doc, `— ${a.author}`, { width: area.w, lines: 1, max: Math.max(rd, Math.round(size * 0.42)), min: rd, weight: 600, font: s.font, tracking: 0.04 }) : null;
     const lh = size * 1.34;
     // the block from the quote mark's top to the author line's foot, kept in the safe area
     const above = (lines.length * lh) / 2 + size * 0.28 + size * 2.4 * 0.8, below = author ? (lines.length * lh) / 2 + size * 0.6 + author.size : ((lines.length - 1) * lh) / 2 + size;
@@ -366,7 +366,7 @@ const logoReveal: ToolType<{ logo?: string; name?: string; style?: 'iris' | 'wip
     const { add, done } = adder(doc, ctx.compId);
     // the logo and its name on the safe area's middle, the name on two lines at most within it (plan C1)
     const area = safeArea(c.width, c.height), cxa = area.x + area.w / 2;
-    const nameFit = a.name ? fit(doc, a.name, { width: area.w, lines: 2, max: Math.round(u * 0.035), min: Math.round(u * 0.02), weight: 600, font: s.font, tracking: 0.18 }) : null;
+    const nameFit = a.name ? fit(doc, a.name, { width: area.w, lines: 2, max: Math.max(readableSize(c.width, c.height), Math.round(u * 0.035)), min: readableSize(c.width, c.height), weight: 600, font: s.font, tracking: 0.18 }) : null;
     const box = u * 0.34, kind = a.style ?? 'iris';
     const y = nameFit ? Math.min(c.height * 0.44, area.y + area.h - box * 0.72 - nameFit.size * (1 + (nameFit.lines.length - 1) * 1.2)) : c.height * 0.48;
     const hold = { $k: [{ t: r(end - 0.35), v: 1, ease: s.exit }, { t: end, v: 0 }] };
@@ -422,7 +422,7 @@ const listRecipe: ToolType<{ items: string; title?: string; marker?: 'check' | '
       return { size, mw, rows, heights, total: heights.reduce((x, h) => x + h, 0), cut: rows.some((f) => f.cut) };
     };
     let L = layout(Math.round(u * 0.05));
-    for (let k = Math.round(u * 0.05); k >= Math.round(u * 0.028) && (L.cut || L.total + titleH > area.h); k = Math.floor(k * 0.94)) L = layout(k);
+    for (let k = Math.round(u * 0.05); k >= readableSize(c.width, c.height) && (L.cut || L.total + titleH > area.h); k = Math.floor(k * 0.94)) L = layout(k);
     const { size, mw, rows, heights } = L;
     const blockW = mw * 1.9 + Math.max(...rows.map((f) => f.width)), want = c.height * (a.title ? 0.4 : 0.44) - L.total / 2;
     const top = Math.min(Math.max(want, area.y + titleH), area.y + area.h - L.total), cx = area.x + area.w / 2;
@@ -484,7 +484,7 @@ const timeline: ToolType<{ data: string; title?: string; at?: number; duration?:
     const xs = events.map((_, i) => area.x + slot * (i + 0.5));
     const reach = xs.map((x) => Math.min(2 * slot, 2 * (x - area.x), 2 * (area.x + area.w - x)) * 0.94);
     const sized = (k: number) => {
-      const labelSize = Math.round(u * 0.036 * k), textSize = Math.round(u * 0.03 * k);
+      const rd = readableSize(c.width, c.height), labelSize = Math.max(rd, Math.round(u * 0.036 * k)), textSize = Math.max(rd, Math.round(u * 0.03 * k));
       const labels = events.map((ev, i) => fit(doc, ev.label, { width: reach[i], lines: 2, max: labelSize, min: labelSize, weight: 800, font: s.font }));
       const texts = events.map((ev, i) => (ev.text ? fit(doc, ev.text, { width: reach[i], lines: 3, max: textSize, min: textSize, weight: 500, font: s.font }) : null));
       const hOf = (f: Fitted | null, sz: number) => (f ? sz * (1 + (f.lines.length - 1) * 1.2) : 0);

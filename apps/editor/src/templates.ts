@@ -4,7 +4,7 @@
 // out for the composition's format. The assistant uses them so the result is
 // clean and consistent; the user can edit every layer afterwards.
 
-import { pointer, safeArea, type ComponentParam, type Layer, type Op, type TrammeDoc } from '@tramme/core';
+import { pointer, readableSize, safeArea, type ComponentParam, type Layer, type Op, type TrammeDoc } from '@tramme/core';
 import { descent, fit } from './fit.ts';
 import { freshId, slug } from './model.ts';
 import { locale, t } from './i18n/index.ts';
@@ -93,7 +93,7 @@ export const TEMPLATES: Record<string, Template> = {
       // the title on two balanced lines at most, smaller when it must be; the line under it on two as well
       const head = fit(doc, a.text ?? t('templates.title'), { width: area.w, lines: 2, max: Math.round(u * 0.085), min: Math.round(u * 0.045), weight: 800, font, tracking: -0.01 });
       const size = Math.round(head.size), lh = 1.2, rise = size * 0.4;
-      const sub = a.subtitle ? fit(doc, a.subtitle, { width: area.w, lines: 2, max: Math.round(size * 0.42), min: Math.round(u * 0.03), weight: 500, font }) : null;
+      const sub = a.subtitle ? fit(doc, a.subtitle, { width: area.w, lines: 2, max: Math.max(readableSize(c.width, c.height), Math.round(size * 0.42)), min: readableSize(c.width, c.height), weight: 500, font }) : null;
       // the bar just under the descenders of the last line, measured with the title's font (plan C3)
       const barH = Math.round(u * 0.008), barAt = descent(doc, size, 800, font) + Math.max(2, size * 0.08) + barH / 2;
       const below = (head.lines.length - 1) * size * lh, subSize = sub ? Math.round(sub.size) : 0;
@@ -154,7 +154,7 @@ export const TEMPLATES: Record<string, Template> = {
       const room = Math.min(c.width * 0.7, area.w) - u * 0.05 * 1.6;
       const name = fit(doc, a.text ?? t('common.name'), { width: room, lines: 2, max: Math.round(u * 0.05), min: Math.round(u * 0.032), weight: 700, font });
       const size = Math.round(name.size);
-      const role = a.subtitle ? fit(doc, a.subtitle, { width: room, lines: 2, max: Math.round(size * 0.62), min: Math.round(u * 0.024), weight: 500, font }) : null;
+      const role = a.subtitle ? fit(doc, a.subtitle, { width: room, lines: 2, max: Math.max(readableSize(c.width, c.height), Math.round(size * 0.62)), min: readableSize(c.width, c.height), weight: 500, font }) : null;
       const roleSize = role ? Math.round(role.size) : 0, lh = 1.2;
       const nameH = size * (1 + (name.lines.length - 1) * lh), roleH = role ? roleSize * (1 + (role.lines.length - 1) * lh) : 0;
       const pad = size * 0.4, bandH = Math.round(nameH + (role ? roleH + size * 0.2 : 0) + pad * 2);
