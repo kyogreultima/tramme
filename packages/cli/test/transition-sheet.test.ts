@@ -1,7 +1,8 @@
 // The 144 chosen transitions drawn in Chrome (plan G2.3): each at a quarter, a half and three quarters of its
 // length, and exact at both ends: at its start the frame is the outgoing shot's, at its end the incoming one's,
 // to the pixel, with two shots of different sizes and transparent parts (neither drawn twice under the
-// transition). TRAMME_LOOK=dir writes the sheet. Contributors without Chrome skip it.
+// transition), and the settings every transition has (plan G5.1: its curve, mirrored, reversed) keep both ends
+// exact. TRAMME_LOOK=dir writes the sheet. Contributors without Chrome skip it.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,11 +16,11 @@ const W = 320, H = 180, IN = 1, D = 0.5;
 const pack = CHROME ? await import('../../../plugins/transitions.js') : null;
 
 /** a red shot and a blue one, neither filling the frame and both see-through, the blue one overlapping from 1 s */
-function film(type: string | null, keep: 'both' | 'a' | 'b' = 'both') {
+function film(type: string | null, keep: 'both' | 'a' | 'b' = 'both', settings: Record<string, unknown> = {}) {
   const layers: Record<string, unknown> = {
     a: { type: 'shape.rect', in: 0, out: IN + D, transform: { position: [120, 75] }, props: { size: [200, 120], fill: '#E0302099' } },
     b: { type: 'shape.rect', in: IN, out: 3, transform: { position: [215, 100] }, props: { size: [140, 150], fill: '#2050E0B0' },
-      effects: type ? [{ id: 't', type, props: { from: 'a', duration: D } }] : [] },
+      effects: type ? [{ id: 't', type, props: { from: 'a', duration: D, ...settings } }] : [] },
   };
   const order = keep === 'both' ? ['a', 'b'] : [keep];
   return {
@@ -66,4 +67,31 @@ describe.skipIf(!CHROME)('the transitions, drawn', () => {
         .composite(tiles.map((input, i) => ({ input, left: (i % 3) * w, top: Math.floor(i / 3) * h }))).png().toFile(path.join(process.env.TRAMME_LOOK, 'transitions.png'));
     }
   }, 600_000);
+
+  it('runs through its curve, mirrored and reversed, still exact at both ends (plan G5.1)', async () => {
+    await page.call('open', film(null, 'a'), { raster: 'gpu' });
+    const outgoing = await still(IN);
+    await page.call('open', film(null, 'b'), { raster: 'gpu' });
+    const incoming = await still(IN + D);
+    // the built-in one as a push: a crossfade has no pattern to mirror
+    for (const [type, base] of [['glt.DirectionalWipe', {}], ['fx.transition', { kind: 'push' }], ['glt.Cube', {}]] as const) {
+      for (const own of [{ curve: 'easeIn' }, { mirror: 'horizontal' }, { mirror: 'vertical' }, { reversed: true }, { curve: 'easeInOut', reversed: true, mirror: 'horizontal' }]) {
+        const settings = { ...base, ...own };
+        await page.call('open', film(type, 'both', settings), { raster: 'gpu' });
+        const start = await still(IN), end = await still(IN + D);
+        expect([type, JSON.stringify(settings), gap(start, outgoing), gap(end, incoming)]).toEqual([type, JSON.stringify(settings), 0, 0]);
+      }
+      // the curve: halfway in, slow at its start, it is where the even one is an eighth of the way
+      await page.call('open', film(type, 'both', { ...base, curve: 'easeIn' }), { raster: 'gpu' });
+      const eased = await still(IN + D / 2);
+      await page.call('open', film(type, 'both', base), { raster: 'gpu' });
+      const even = await still(IN + D / 8), half = await still(IN + D / 2);
+      expect(gap(eased, even), type).toBeLessThanOrEqual(2);
+      // mirrored and reversed: halfway, another picture than the plain one
+      for (const own of [{ mirror: 'horizontal' }, { reversed: true }]) {
+        await page.call('open', film(type, 'both', { ...base, ...own }), { raster: 'gpu' });
+        expect(gap(await still(IN + D / 2), half), `${type} ${JSON.stringify(own)}`).toBeGreaterThan(24);
+      }
+    }
+  }, 300_000);
 });

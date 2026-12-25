@@ -555,6 +555,8 @@ const ENUM_LABEL: Record<string, string> = {
   // the footage a grade reads, and the views of a selection
   rec709: m('inspector.sourceRec709'), slog3: m('inspector.sourceSlog3'), vlog: m('inspector.sourceVlog'), logc3: m('inspector.sourceLogc3'), applelog: m('inspector.sourceApplelog'), clog3: m('inspector.sourceClog3'), hlg: m('inspector.sourceHlg'),
   result: m('inspector.viewResult'), matte: m('inspector.viewMatte'), isolated: m('inspector.viewIsolated'),
+  // the settings every transition has (plan G5.1)
+  linear: m('motion.ease.linear'), easeIn: m('motion.ease.in'), easeOut: m('motion.ease.out'), easeInOut: m('motion.ease.inOut'), horizontal: m('inspector.horizontal'), vertical: m('inspector.vertical'),
 };
 
 const rawColor = (v: unknown) => (typeof v === 'string' ? v : '#000000');

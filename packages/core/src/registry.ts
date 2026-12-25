@@ -4,7 +4,7 @@
 // and the evaluator fills in their defaults. Effects follow the same shape.
 // Plugins may also bring authoring tools for the assistant (tools.ts).
 
-import { markTransition, transitionTypeProblem } from './transition-effects.ts';
+import { markTransition, TRANSITION_SETTINGS, transitionTypeProblem } from './transition-effects.ts';
 import type { Asset, ColorSpace, Layer, Vec2 } from './types.ts';
 import { BUILTIN_MODIFIERS, type ModifierType } from './modifiers.ts';
 import { motion } from './motion-presets.ts';
@@ -460,7 +460,8 @@ export class Registry {
     for (const e of effects) {
       if (this.effects.has(e.type)) throw new Error(`effect already registered: ${e.type}`);
       if (e.transition) { const bad = transitionTypeProblem(e); if (bad) throw new Error(bad); markTransition(e.type); }
-      this.effects.set(e.type, e);
+      // a transition gets the settings every transition has (plan G5.1)
+      this.effects.set(e.type, e.transition ? { ...e, props: { ...e.props, ...TRANSITION_SETTINGS } } : e);
     }
     return this;
   }
@@ -575,7 +576,8 @@ export class Registry {
     for (const e of mod.effects || []) {
       const props = Registry.known(e.props ?? {}, `plugin ${from}, effect ${e.type}`);
       if (e.transition) { const bad = transitionTypeProblem({ ...e, props }); if (bad) throw new Error(`plugin ${from}: ${bad}`); markTransition(e.type); }
-      this.effects.set(e.type, props === e.props ? e : { ...e, props });
+      // a transition gets the settings every transition has (plan G5.1)
+      this.effects.set(e.type, e.transition ? { ...e, props: { ...props, ...TRANSITION_SETTINGS } } : props === e.props ? e : { ...e, props });
     }
     for (const m of mod.modifiers || []) {
       if (!m || typeof m.apply !== 'function') throw new Error(`plugin ${from}: malformed modifier`);

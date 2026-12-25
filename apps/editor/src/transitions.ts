@@ -127,9 +127,9 @@ export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choic
   // in whole frames, like every time the timeline writes
   const frame = (x: number) => Math.round(x * c.fps) / c.fps;
   const tin = l.in ?? 0, oout = o.out ?? c.duration, d = Math.max(1, Math.round(duration * c.fps)) / c.fps;
-  // a transition already there: its cut is the middle of its window; otherwise the middle of the overlap (a plain cut: the cut)
-  const had = transitionOf(l), hadD = Number(staticValue(had?.props?.duration)) || 0;
-  const cut = had ? tin + hadD / 2 : (tin + Math.max(tin, oout)) / 2;
+  // a transition already there: its cut is where it falls in its window; otherwise the middle of the overlap (a plain cut: the cut)
+  const had = transitionOf(l), hadD = Number(staticValue(had?.props?.duration)) || 0, f = cutFraction(had);
+  const cut = had ? tin + hadD * f : (tin + Math.max(tin, oout)) / 2;
   const rateOf = (x: Layer) => { const v = Number(staticValue(x.props?.rate)); return Number.isFinite(v) && v > 0 ? v : 1; };
   const startOf = (x: Layer) => Number(staticValue(x.props?.start)) || 0;
   // the handles: how much earlier the incoming shot can start (its file before its start), how much later the outgoing can end
@@ -139,7 +139,7 @@ export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choic
   // the window [a, a + d]: centred on the cut, moved to what the handles allow
   const lo = tin - preIn, hi = oout + postOut - d;
   if (lo > hi + 0.5 / c.fps) return { error: 'no-handle', missing: r4(lo - hi) };
-  let a = Math.min(Math.max(cut - d / 2, lo), Math.max(lo, hi));
+  let a = Math.min(Math.max(cut - d * f, lo), Math.max(lo, hi));
   a = r4(Math.min(Math.max(frame(a), Math.ceil(lo * c.fps - 1e-6) / c.fps), Math.max(lo, Math.floor(hi * c.fps + 1e-6) / c.fps)));
   const lp = pointer('compositions', compId, 'layers', id), op = pointer('compositions', compId, 'layers', from);
   const ops: Op[] = [];
@@ -170,10 +170,13 @@ export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choic
 export const choiceWord = (c: TransitionChoice) => (typeof c === 'string' ? c : c.effect);
 export const choiceOfWord = (w: string): TransitionChoice => ((TRANSITION_KINDS as readonly string[]).includes(w) ? w as TransitionKind : { effect: w });
 
-/** where a cut is: the middle of the transition it carries, else the incoming clip's start */
+/** where in its window a transition's cut falls (its cutAt setting, plan G5.1): 0 its start, 0.5 its middle, 1 its end */
+export const cutFraction = (e: Pick<Effect, 'props'> | undefined) => { const v = Number(staticValue(e?.props?.cutAt)); return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5; };
+
+/** where a cut is: where it falls in the transition it carries, else the incoming clip's start */
 export function cutTime(doc: TrammeDoc, compId: string, into: string): number {
   const l = doc.compositions[compId].layers[into], had = transitionOf(l);
-  return (l.in ?? 0) + (had ? (Number(staticValue(had.props?.duration)) || 0) / 2 : 0);
+  return (l.in ?? 0) + (had ? (Number(staticValue(had.props?.duration)) || 0) * cutFraction(had) : 0);
 }
 
 /**

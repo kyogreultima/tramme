@@ -1345,6 +1345,8 @@
     "noProjectNamed": "Rien qui s'appelle « {query} »."
   },
   "inspector": {
+    "horizontal": "Horizontal",
+    "vertical": "Vertical",
     "volume": "Volume",
     "volumeNone": "Rien d'animé à montrer : animez d'abord une propriété du composant.",
     "volumeHint": "Chaque ligne est un élément, du premier à partir au dernier ; en travers, le temps. La pente est la coupe du champ.",
@@ -2649,6 +2651,12 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Cut at": "Coupe à",
+    "Reversed": "À rebours",
+    "how the transition runs: evenly, slow at its start, at its end, at both": "comment la transition avance : régulièrement, lente au début, à la fin, aux deux",
+    "its pattern mirrored, the shots kept the right way round": "son motif en miroir, les plans restant à l'endroit",
+    "played backwards, each shot keeping its place": "jouée à rebours, chaque plan gardant sa place",
+    "where the cut falls in the transition: 0 at its start, 0.5 in its middle, 1 at its end": "où tombe la coupe dans la transition : 0 à son début, 0,5 au milieu, 1 à sa fin",
     "Tech": "Tech",
     "Wellness": "Bien-être",
     "Sport": "Sport",

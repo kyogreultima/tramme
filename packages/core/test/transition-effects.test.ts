@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { sequenceCheck } from '../src/montage-checks.ts';
-import { applyOps, audioClips, gainAt, isTransition, isTransitionType, Registry, rippleDeleteOps, transitionEffectOf, type Composition, type EffectType, type TrammeDoc } from '../src/index.ts';
+import { applyOps, audioClips, gainAt, isTransition, isTransitionType, Registry, rippleDeleteOps, TRANSITION_SETTINGS, transitionEffectOf, transitionProgress, transitionTypeProblem, type Composition, type EffectType, type TrammeDoc } from '../src/index.ts';
 
 const iris: EffectType = {
   type: 'demo.iris', title: 'Iris', category: 'Transitions', stage: 'layer', transition: true,
@@ -53,5 +53,33 @@ describe('a transition of a plugin', () => {
     expect(run(seq()).filter((x) => /overlap/.test(x.message))).toEqual([]);
     const without = seq(); without.layers.b.effects = [];
     expect(run(without).some((x) => /overlap/.test(x.message))).toBe(true);
+  });
+});
+
+describe('the settings every transition has (plan G5.1)', () => {
+  const tr = { type: 'demo.wipe', title: 'Wipe', category: 'Transitions', stage: 'layer' as const, transition: true, props: { from: { type: 'layer' as const, default: null, nullable: true }, duration: { type: 'number' as const, default: 1 } }, gl: { code: 'vec4 effect(vec2 uv) { return texture(uImage, uv); }' } };
+
+  it('are added by the registry to a transition, not to another effect', () => {
+    const reg = new Registry().registerEffect(tr, { type: 'demo.tint', title: 'Tint', category: 'Colour', stage: 'layer', props: {} });
+    expect(Object.keys(reg.effect('demo.wipe').props)).toEqual(['from', 'duration', ...Object.keys(TRANSITION_SETTINGS)]);
+    expect(Object.keys(reg.effect('demo.tint').props)).toEqual([]);
+  });
+
+  it('are the engine\'s: a transition that names one of its own is refused', () => {
+    expect(transitionTypeProblem({ ...tr, props: { ...tr.props, reversed: { type: 'bool', default: false } } })).toMatch(/reversed/);
+  });
+
+  it('run its progress through the curve, backwards when reversed, exact at both ends', () => {
+    for (const curve of ['linear', 'easeIn', 'easeOut', 'easeInOut']) {
+      expect(transitionProgress(0, 2, { curve })).toBe(0);
+      expect(transitionProgress(2, 2, { curve })).toBe(1);
+      expect(transitionProgress(0, 2, { curve, reversed: true })).toBe(1);
+      expect(transitionProgress(2, 2, { curve, reversed: true })).toBe(0);
+    }
+    expect(transitionProgress(1, 2, {})).toBe(0.5);
+    expect(transitionProgress(0.5, 2, { curve: 'easeIn' })).toBeCloseTo(1 / 64, 9);
+    expect(transitionProgress(0.5, 2, { curve: 'easeOut' })).toBeCloseTo(1 - 27 / 64, 9);
+    expect(transitionProgress(-1, 2, {})).toBe(0);
+    expect(transitionProgress(9, 2, {})).toBe(1);
   });
 });

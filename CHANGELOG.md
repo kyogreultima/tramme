@@ -89,6 +89,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The transitions load only when you first open them in the Library or ask for them, and their authors and licences go into the film's credits.
 - The Library plays each transition on your own cut, by family, with one at random in a family; a transition dropped on a clip goes on the nearest cut, a click on its band shows its settings, a double click lets you change it.
 - A default transition, set from the Library, goes on the nearest cut with Shift+T; a track's or a selection's menu puts it on every cut, varies them within a family, or takes them all off.
+- Every transition can run slow at its start or end, be mirrored or played backwards, its first and last frames still exactly the two shots.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

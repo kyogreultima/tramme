@@ -9,7 +9,7 @@ import { STAGGER } from './motion-tool.ts';
 import { Renderer } from '@tramme/render';
 import { canvas as soundCanvas, caption, drawWave, INK } from './sound-pictures.ts';
 import { sampleInput, shelfOps, type ShelfEntry } from './shelf.ts';
-import { outgoingOf } from './transitions.ts';
+import { cutFraction, outgoingOf } from './transitions.ts';
 
 export const THUMB_W = 320, THUMB_H = 180;
 /** a layer alone is drawn in a film of this size, then framed on what it draws */
@@ -105,7 +105,7 @@ export function cutSubject(doc: TrammeDoc, compId: string, selection: readonly s
   const had = (layers[id].effects ?? []).find((e) => isTransition(e)), d = Number(staticValue(had?.props?.duration)) || 0;
   layers[id].effects = (layers[id].effects ?? []).filter((e) => e !== had);
   const tin = c.layers[id].in ?? 0, oout = c.layers[from].out ?? c.duration;
-  const time = Math.round((had ? tin + d / 2 : (tin + Math.max(tin, oout)) / 2) * (fps ?? c.fps)) / (fps ?? c.fps);
+  const time = Math.round((had ? tin + d * cutFraction(had) : (tin + Math.max(tin, oout)) / 2) * (fps ?? c.fps)) / (fps ?? c.fps);
   const text = JSON.stringify(layers), used = Object.fromEntries(Object.entries(doc.assets).filter(([k]) => text.includes(JSON.stringify(k))));
   const film: TrammeDoc = {
     schema: 'tramme/1', meta: { title: 'Thumbnail' }, tokens: doc.tokens ?? {}, assets: used, root: 'main',

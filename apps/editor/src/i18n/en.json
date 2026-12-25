@@ -1345,6 +1345,8 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "horizontal": "Horizontal",
+    "vertical": "Vertical",
     "volume": "Volume",
     "volumeNone": "Nothing animated to show: key a property of the component first.",
     "volumeHint": "Each row is an element, from the first to run to the last; across, the time. The slant is the field's cut.",

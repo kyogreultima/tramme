@@ -10,7 +10,7 @@
 // When the environment isolates errors (the editor's preview), a layer that
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
-import { applyMat, cameraPlace, DEFAULT_PERSPECTIVE, failureOf, isTransitionType, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
+import { applyMat, cameraPlace, DEFAULT_PERSPECTIVE, failureOf, isTransitionType, transitionProgress, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
 import { effectSteps, glChain, maxTextureSize, nodeContext, resizeNode, seedOf, warpQuad, type LayerInfo } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
@@ -852,7 +852,53 @@ function runEffects(off: CanvasRenderingContext2D, fx: LayerFx, L: EvaluatedLaye
       for (const c of held) env.pool.release(c);
     }
   };
+  /**
+   * A transition alone (plan G5.1): its progress run through its curve, backwards when reversed (the two shots
+   * swapped, so each keeps its place), its pattern mirrored (the pictures flipped in, the result flipped back)
+   */
+  const transition = ({ e, type }: LayerFx[number]) => {
+    const held: CanvasRenderingContext2D[] = [];
+    const take = (c: CanvasRenderingContext2D | null) => { if (c) held.push(c); return c; };
+    try {
+      const { width: w, height: h } = off.canvas, mirror = e.props.mirror === 'horizontal' ? 'h' : e.props.mirror === 'vertical' ? 'v' : null;
+      const flip = (c: CanvasRenderingContext2D) => {
+        if (!mirror) return;
+        const copy = take(env.pool.get(w, h))!;
+        copy.drawImage(c.canvas, 0, 0);
+        c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h);
+        c.setTransform(mirror === 'h' ? -1 : 1, 0, 0, mirror === 'v' ? -1 : 1, mirror === 'h' ? w : 0, mirror === 'v' ? h : 0);
+        c.drawImage(copy.canvas, 0, 0); c.restore();
+      };
+      const follow = e.props.follow === 'layer', layers: Record<string, CanvasImageSource | null> = {};
+      for (const [name, d] of Object.entries(type!.props)) {
+        if (d.type !== 'layer' || typeof e.props[name] !== 'string' || e.props[name] === L.id) continue;
+        const c = take(layerPicture(off, e.props[name] as string, env, { ...at, follow }));
+        if (c) flip(c);
+        layers[name] = c?.canvas ?? null;
+      }
+      // reversed: the outgoing shot is what the transition reads as its own picture, the layer's as the outgoing
+      if (e.props.reversed === true) {
+        const own = take(env.pool.get(w, h))!;
+        own.drawImage(off.canvas, 0, 0);
+        flip(own);
+        off.save(); off.setTransform(1, 0, 0, 1, 0, 0); off.clearRect(0, 0, w, h);
+        if (layers.from) off.drawImage(layers.from, 0, 0);
+        off.restore();
+        layers.from = own.canvas;
+      } else flip(off);
+      const lt = (env.t ?? 0) - (L.layer.in ?? 0), d = Number(e.props.duration) || 0;
+      const info = layerInfo(off, L, env, at.place);
+      // the shader reads its progress as uLayerTime over its duration: the time it is given carries the curve
+      glChain(off, effectSteps(type!.gl!, type!.props, e.props, layers), env.t ?? 0, k, { ...info, in: (env.t ?? 0) - transitionProgress(lt, d, e.props) * d }, lutsOf(env, L.id), env.onError ? (_, err) => fail(e.type, err) : undefined);
+      flip(off);
+    } catch (err) {
+      fail(e.type, err);
+    } finally {
+      for (const c of held) env.pool.release(c);
+    }
+  };
   for (const x of fx) {
+    if (usesGl(x.type!, env) && isTransitionType(x.e.type) && x.type!.transition) { flush(); transition(x); continue; }
     if (usesGl(x.type!, env)) { run.push(x); continue; }
     // an effect drawn by the canvas's filter is laid with the picture (filterOf)
     if (x.type!.canvas2d?.filter && !x.type!.canvas2d.apply) continue;
