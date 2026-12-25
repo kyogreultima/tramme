@@ -28,7 +28,8 @@
     "apps/*/src",
     "apps/editor/build.ts",
     "apps/editor/test",
-    "scripts/audit"
+    "scripts/audit",
+    "vitest.chrome.ts"
   ],
   "exclude": [
     "apps/worker",

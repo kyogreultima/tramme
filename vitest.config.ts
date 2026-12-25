@@ -12,5 +12,6 @@ export default defineConfig({
       'cloudflare:workers': fileURLToPath(new URL('./apps/worker/test/stubs/workers.ts', import.meta.url)),
     },
   },
-  test: { include: ['packages/*/test/**/*.test.ts', 'apps/*/test/**/*.test.ts', 'bench/**/*.test.ts'] },
+  // a run that requires Chrome fails at once without one (vitest.chrome.ts)
+  test: { include: ['packages/*/test/**/*.test.ts', 'apps/*/test/**/*.test.ts', 'bench/**/*.test.ts'], globalSetup: ['./vitest.chrome.ts'] },
 });

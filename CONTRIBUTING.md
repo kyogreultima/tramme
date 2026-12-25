@@ -12,7 +12,7 @@ By taking part, you agree to the [code of conduct](CODE_OF_CONDUCT.md). For a se
 
 ## Setup
 
-Node 24 or newer, and pnpm: `corepack enable` gives the version `packageManager` names in package.json. Chrome is needed for command-line renders. Rust is needed for the desktop storage test: without `cargo` on the PATH those tests are skipped, and CI (which has Rust) makes sure they still run somewhere.
+Node 24 or newer, and pnpm: `corepack enable` gives the version `packageManager` names in package.json. Chrome is needed for command-line renders and for the tests that draw: it is found where it is installed (Chrome, Chromium or Edge) or where Puppeteer and Playwright download it, and `CHROME_PATH` points to another; without one those tests are skipped, and `TRAMME_REQUIRE_CHROME=1` (set in CI) makes the run fail instead. Rust is needed for the desktop storage test: without `cargo` on the PATH those tests are skipped, and CI (which has Rust) makes sure they still run somewhere.
 
 ```sh
 pnpm install

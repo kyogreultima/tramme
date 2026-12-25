@@ -1,7 +1,10 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
-import { CHROME, chromeArgs, launch, OFFLINE_ARGS } from '../src/browser.ts';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { angleFor, CHROME, chromeArgs, chromeCandidates, chromeRequired, findChrome, launch, OFFLINE_ARGS } from '../src/browser.ts';
 
 describe('Chromium launch options', () => {
   it('allows Chromium to start as root in the renderer container', () => {
@@ -35,3 +38,40 @@ describe('Chromium launch options', () => {
     }
   }, 60_000);
 });
+
+describe('finding Chrome (plan E6)', () => {
+  it('looks for Chrome, Chromium and Edge, then the browsers of Puppeteer and Playwright', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'chrome-home-'));
+    try {
+      const linux = chromeCandidates({}, 'linux', home);
+      expect(linux).toEqual(expect.arrayContaining(['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/microsoft-edge']));
+      expect(chromeCandidates({}, 'darwin', home)).toEqual(expect.arrayContaining(['/Applications/Chromium.app/Contents/MacOS/Chromium', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge']));
+      expect(chromeCandidates({ LOCALAPPDATA: 'C:/Users/x/AppData/Local' }, 'win32', home)).toEqual(expect.arrayContaining(['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', path.join('C:/Users/x/AppData/Local', 'Chromium/Application/chrome.exe')]));
+      // a Chrome downloaded by Puppeteer, the newest first, and one by Playwright
+      const old = path.join(home, '.cache/puppeteer/chrome/linux-120.0.0/chrome-linux64/chrome'), recent = path.join(home, '.cache/puppeteer/chrome/linux-131.0.0/chrome-linux64/chrome');
+      const pw = path.join(home, '.cache/ms-playwright/chromium-1140/chrome-linux/chrome');
+      for (const f of [old, recent, pw]) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, ''); }
+      const found = chromeCandidates({}, 'linux', home);
+      expect(found.indexOf(recent)).toBeLessThan(found.indexOf(old));
+      expect(found).toContain(pw);
+      expect(findChrome([path.join(home, 'none'), recent, pw])).toBe(recent);
+      // CHROME_PATH first
+      expect(chromeCandidates({ CHROME_PATH: '/x/chrome' }, 'linux', home)[0]).toBe('/x/chrome');
+    } finally { fs.rmSync(home, { recursive: true, force: true }); }
+  });
+
+  it('draws with the graphics of each system, in software on a Linux machine without a graphics device', () => {
+    expect(angleFor('win32')).toBe('d3d11');
+    expect(angleFor('darwin')).toBe('metal');
+    expect(angleFor('linux', true)).toBe('vulkan');
+    expect(angleFor('linux', false)).toBe('swiftshader');
+    expect(chromeArgs()).toContain(`--use-angle=${angleFor()}`);
+  });
+
+  it('fails a run that requires Chrome when none is found, with what to do', () => {
+    expect(chromeRequired(null, { TRAMME_REQUIRE_CHROME: '1' })).toMatch(/no Chrome was found.*install Chrome or set CHROME_PATH/);
+    expect(chromeRequired('/usr/bin/google-chrome', { TRAMME_REQUIRE_CHROME: '1' })).toBeNull();
+    expect(chromeRequired(null, {})).toBeNull();
+  });
+});
+

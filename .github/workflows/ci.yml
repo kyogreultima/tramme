@@ -20,6 +20,8 @@ jobs:
     env:
       # this machine has Rust: the storage test must fail, never skip
       TRAMME_REQUIRE_DESKTOP_TESTS: 1
+      # and Chrome: a test that draws must fail, never skip (vitest.chrome.ts)
+      TRAMME_REQUIRE_CHROME: 1
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
