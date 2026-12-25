@@ -1708,6 +1708,13 @@
     "camera": "Camera (2.5D)"
   },
   "panel": {
+    "toPathsDefaultStyle": "Done. Its font is variable: the shapes come in the font’s default style, which can look a little different from the text.",
+    "toPaths": "Convert to paths",
+    "toPathsLetters": "One shape per letter",
+    "toPathsOne": "One path",
+    "toPathsNoFont": "Choose a font file for this text first: its letters are read from it.",
+    "toPathsUnreadable": "This text’s font file could not be read.",
+    "toPathsEmpty": "This text has no letters to turn into paths.",
     "music": "Music",
     "colourLooks": "Colour looks",
     "keepInLibrary": "Keep in the library",

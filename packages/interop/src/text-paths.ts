@@ -49,7 +49,7 @@ export function contoursOf(commands: opentype.PathCommand[]): PathValue[] {
 }
 
 /** one line as the preview lays it: its text and where its first letter starts, its baseline at y */
-export interface LaidText { text: string; x: number; y: number }
+export interface LaidText { text: string; x: number; y: number; /** where each character starts from x, as the preview measures the line (its kerning and tracking): followed when given */ at?: number[] }
 export interface LetterPaths { text: string; contours: PathValue[] }
 
 /**
@@ -66,8 +66,11 @@ export function textToPaths(data: Uint8Array, lines: readonly LaidText[], o: { s
   const out: LetterPaths[] = [];
   for (const line of lines) {
     const glyphs = font.stringToGlyphs(line.text);
+    // a glyph per character: each where the preview's line puts its character
+    const measured = line.at && line.at.length === glyphs.length ? line.at : null;
     let x = line.x;
     glyphs.forEach((g, k) => {
+      if (measured) x = line.x + measured[k];
       const contours = contoursOf(g.getPath(x, line.y + shift, o.size).commands);
       if (contours.length) out.push({ text: g.unicode !== undefined ? String.fromCodePoint(g.unicode) : '', contours });
       x += (g.advanceWidth ?? 0) * scale + (k + 1 < glyphs.length ? font.getKerningValue(g, glyphs[k + 1]) * scale : 0) + track;

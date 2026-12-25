@@ -1708,6 +1708,13 @@
     "camera": "Caméra (2,5D)"
   },
   "panel": {
+    "toPathsDefaultStyle": "C’est fait. Sa police est variable : les formes viennent dans le style par défaut de la police, qui peut différer un peu du texte.",
+    "toPaths": "Convertir en tracés",
+    "toPathsLetters": "Une forme par lettre",
+    "toPathsOne": "Un seul tracé",
+    "toPathsNoFont": "Choisissez d’abord un fichier de police pour ce texte : ses lettres y sont lues.",
+    "toPathsUnreadable": "Le fichier de police de ce texte n’a pas pu être lu.",
+    "toPathsEmpty": "Ce texte n’a pas de lettres à convertir en tracés.",
     "music": "Musique",
     "colourLooks": "Looks couleur",
     "keepInLibrary": "Garder dans la bibliothèque",

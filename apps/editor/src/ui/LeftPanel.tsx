@@ -34,7 +34,7 @@ import { listCommands } from '../ai/commands.ts';
 import { projectAssetUrl } from '../project-asset-url.ts';
 import { runCommand } from '../ai/conversation.ts';
 import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts';
-import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteLayers, replaceMediaMenu, resetTransform, revealInList, toggleLock, ungroupSelection } from './layer-actions.ts';
+import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteLayers, replaceMediaMenu, resetTransform, revealInList, toggleLock, toPathsMenu, ungroupSelection } from './layer-actions.ts';
 import { mediaPropOf } from '../layer-ops.ts';
 import { openShelfTab, ShelfPanel, type ShelfTab } from './Shelf.tsx';
 import { animateMenu } from './AnimationSection.tsx';
@@ -354,6 +354,7 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     { label: t('panel.group'), icon: 'group', hint: 'Ctrl+G', onClick: groupSelection },
     ...(l.type === 'group' ? [{ label: t('panel.ungroup'), icon: 'group' as const, hint: 'Ctrl+Shift+G', onClick: ungroupSelection }] : []),
     { label: t('panel.precompose'), icon: 'comp', onClick: precompose },
+    ...(l.type === 'text' ? [{ label: t('panel.toPaths'), icon: 'path' as const, onClick: () => toPathsMenu(at, id) }] : []),
     ...(l.type === 'comp' && typeof l.props?.comp === 'string' ? [
       { label: t('panel.openComposition'), icon: 'comp' as const, onClick: () => { S.compId.value = l.props!.comp as string; select([]); } },
       { label: t('panel.decompose'), icon: 'group' as const, onClick: decompose },

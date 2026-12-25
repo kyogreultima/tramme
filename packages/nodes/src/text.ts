@@ -220,6 +220,17 @@ export function textLayout(ctx: CanvasRenderingContext2D, p: TextProps, host?: H
   return layoutTextBox(p, (s, size) => base(s) * (size / p.size), runs ? (from, to, hyphen, size) => runsWidth(ctx, runs, p, host, size, from, to, hyphen) : undefined);
 }
 
+/** a text's lines where the preview draws them (their text, the start of each and its baseline) and the size they are set at (plan I7) */
+export function laidText(p: TextProps, host?: Host): { size: number; lines: { text: string; x: number; y: number; at: number[] }[] } {
+  const ctx = measureCtx();
+  // with no host, the type measured in the browser's own sans serif
+  setType(ctx, p, host ?? ({ asset: () => 'sans-serif' } as unknown as Host));
+  const l = textLayout(ctx, { ...p, text: p.text || ' ' }, host);
+  // where each character starts, as the whole line puts it (its kerning and tracking included)
+  const starts = (text: string) => { const cps = [...text]; return cps.map((_, k) => (k ? ctx.measureText(cps.slice(0, k).join('')).width : 0)); };
+  return { size: l.size, lines: l.lines.map((line) => ({ text: line.text, x: line.x, y: line.y, at: starts(line.text) })) };
+}
+
 /** the type of a run: the layer's, changed by the run's style (its size relative, at the size the lines are set at) */
 const runType = (p: TextProps, st: TextRunStyle, size: number) => ({
   wdth: p.wdth, slnt: p.slnt, opsz: p.opsz, axes: p.axes, features: p.features, fallback: p.fallback,

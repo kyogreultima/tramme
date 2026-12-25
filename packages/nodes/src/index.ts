@@ -40,7 +40,7 @@ export { DEFAULT_SHADER } from './shader.ts';
 export { CODE_PARAMS, DEFAULT_EFFECT_CODE, codeSource, glslParams, type GlslParam } from './codefx.ts';
 export { WIPE_PATTERNS } from './effects.ts';
 export { receiptRows, rowStarts } from './events.ts';
-export { CAP, textLayout } from './text.ts';
+export { CAP, laidText, textLayout } from './text.ts';
 export { localTime } from './comp.ts';
 export { drawingRect } from './sequence.ts';
 

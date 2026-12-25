@@ -6,12 +6,13 @@ import { Evaluator, parentOf, propPath, type Vec2 } from '@tramme/core';
 import { comp, commit, S, select, toast } from '../state.ts';
 import { editAtOps as editAt, layerName, topLayers } from '../model.ts';
 import { t } from '../i18n/index.ts';
-import { assetData } from '../preview.ts';
+import { assetData, preview } from '../preview.ts';
 import { alignMoves, deltaIn, type Align } from '../move-many.ts';
 import { arrangeOps, groupOps, lockOps, mediaPropOf, replaceMediaOps, resetTransformOps, ungroupOps, type Arrange } from '../layer-ops.ts';
 import { clipboard, runEdit } from './timeline/edit-keys.ts';
 import { geometry, worldBox } from './geometry.ts';
 import { openMenu, type MenuItem } from './controls.tsx';
+import { fontBytes, textToPathsOps, type PathsMode } from '../text-to-paths.ts';
 
 const selection = () => { const c = comp.peek(); return S.selection.peek().filter((id) => c.layers[id]); };
 
@@ -75,6 +76,26 @@ export function replaceMediaMenu(at: { clientX: number; clientY: number }, id: s
 export function alignMenu(at: { clientX: number; clientY: number }) {
   const ways: [Align, string, string][] = [['left', t('panel.alignLeft'), 'alignLeft'], ['hcenter', t('panel.alignHCenter'), 'alignCenter'], ['right', t('panel.alignRight'), 'alignRight'], ['top', t('panel.alignTop'), 'alignTop'], ['vcenter', t('panel.alignVCenter'), 'alignMiddle'], ['bottom', t('panel.alignBottom'), 'alignBottom']];
   openMenu(at, ways.map(([how, label]) => ({ label, onClick: () => alignSelection(how) })));
+}
+
+/** a text's letters as shapes (plan I7): one per letter in a group, or one path; a text with no font file says so */
+export function toPathsMenu(at: { clientX: number; clientY: number }, id: string) {
+  const run = async (mode: PathsMode, label: string) => {
+    const doc = S.doc.peek(), compId = S.compId.peek();
+    const t0 = S.time.peek(), fps = doc.compositions[compId].fps;
+    // the text measured as the preview measures it, in its own font
+    const host = preview.renderer?.hostFactory({ t: t0, frame: Math.round(t0 * fps) })(id);
+    const r = await textToPathsOps(doc, compId, id, t0, S.registry.peek(), mode, (asset) => fontBytes(doc, S.docUrl.peek(), asset), host);
+    if ('error' in r) { toast(r.error === 'font' ? t('panel.toPathsNoFont') : r.error === 'unreadable' ? t('panel.toPathsUnreadable') : t('panel.toPathsEmpty')); return; }
+    if (S.doc.peek() !== doc) return;
+    commit(label, r.ops);
+    select([r.select]);
+    if (r.note) toast(t('panel.toPathsDefaultStyle'));
+  };
+  openMenu(at, [
+    { label: t('panel.toPathsLetters'), onClick: () => { void run('letters', t('panel.toPaths')); } },
+    { label: t('panel.toPathsOne'), onClick: () => { void run('one', t('panel.toPaths')); } },
+  ]);
 }
 
 /** the layer shown in the layer list: the groups above it opened, the list's tab chosen, its row scrolled to */

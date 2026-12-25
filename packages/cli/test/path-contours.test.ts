@@ -2,7 +2,7 @@
 
 import fs from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { onePath, textToPaths } from '@tramme/interop';
+import { onePath, textToPaths } from '@tramme/interop/text-paths';
 import { pathBounds } from '@tramme/core';
 import { CHROME } from '../src/browser.ts';
 import type { AuditPage } from '../../../scripts/audit/units.ts';

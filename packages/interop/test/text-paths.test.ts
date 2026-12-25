@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { pathBounds, validate } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
-import { onePath, textToPaths, toLottie, toSvg } from '../src/index.ts';
+import { toLottie, toSvg } from '../src/index.ts';
+import { onePath, textToPaths } from '../src/text-paths.ts';
 
 const inter = new Uint8Array(fs.readFileSync(new URL('../../../examples/launch-film/assets/fonts/Inter.ttf', import.meta.url)));
 const reg = builtinRegistry();
