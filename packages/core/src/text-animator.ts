@@ -46,6 +46,10 @@ export interface TextAnimator {
   amount?: number;
   /** the range swept across the whole text over a time instead of `offset`: from `at` s after the layer starts, for `duration` s */
   time?: { at?: number; duration: number; ease?: 'linear' | 'in' | 'out' | 'inOut' };
+  /** how a piece goes from covered to free once the range leaves it: evenly, easing out, or bouncing like a dropped ball */
+  curve?: 'linear' | 'easeOut' | 'bounce';
+  /** each piece gets its values times its own number from -1 to 1 (by `seed`), each value its own: a scatter */
+  spread?: boolean;
   values: AnimatorValues;
 }
 
@@ -108,11 +112,23 @@ export function coverage(x: number, from: number, to: number, shape: AnimatorSha
   }
 }
 
+/** a ball dropped and settling: 0 to 1 with three bounces */
+export function bounceOut(q: number): number {
+  const n = 7.5625, d = 2.75;
+  if (q < 1 / d) return n * q * q;
+  if (q < 2 / d) return n * (q -= 1.5 / d) * q + 0.75;
+  if (q < 2.5 / d) return n * (q -= 2.25 / d) * q + 0.9375;
+  return n * (q -= 2.625 / d) * q + 0.984375;
+}
+
+const CURVES = { linear: (q: number) => q, easeOut: (q: number) => 1 - Math.pow(1 - q, 3), bounce: bounceOut };
+
 /** how much an animator acts on each of `n` pieces at a time */
 export function animatorAmounts(a: TextAnimator, n: number, t: number, layerIn = 0): number[] {
   const offset = animatorOffset(a, t, layerIn), amount = Math.max(0, Math.min(1, a.amount ?? 1));
-  const from = (a.start ?? 0) + offset, to = (a.end ?? 1) + offset;
-  return orderOf(n, a.order, a.seed ?? 1).map((x) => coverage(x, from, to, a.shape) * amount);
+  const from = (a.start ?? 0) + offset, to = (a.end ?? 1) + offset, curve = CURVES[a.curve ?? 'linear'] ?? CURVES.linear;
+  // the curve shapes how a piece is freed: covered 1 is not started, covered 0 is done
+  return orderOf(n, a.order, a.seed ?? 1).map((x) => (1 - curve(1 - coverage(x, from, to, a.shape))) * amount);
 }
 
 /**
@@ -124,14 +140,16 @@ export function animatorStates(animators: TextAnimator[], count: { letter: numbe
   const states = Array.from({ length: count.letter }, () => ({ ...AT_REST }));
   for (const a of animators) {
     if (!a || !a.values) continue;
-    const unit = a.unit ?? 'letter', amounts = animatorAmounts(a, count[unit], t, layerIn), v = a.values;
+    const unit = a.unit ?? 'letter', amounts = animatorAmounts(a, count[unit], t, layerIn), v = a.values, seed = a.seed ?? 1;
     for (let i = 0; i < count.letter; i++) {
-      const k = amounts[unit === 'letter' ? i : of(i)[unit]] ?? 0;
+      const at = unit === 'letter' ? i : of(i)[unit], k = amounts[at] ?? 0;
       if (!(k > 0)) continue;
       const s = states[i];
-      if (v.position) { s.dx += v.position[0] * k; s.dy += v.position[1] * k; }
+      // a scatter: each piece's own share of each value, from -1 to 1
+      const r = (channel: number) => (a.spread ? hash(at * 7 + channel, seed) * 2 - 1 : 1);
+      if (v.position) { s.dx += v.position[0] * k * r(1); s.dy += v.position[1] * k * r(2); }
       if (typeof v.scale === 'number') s.scale *= 1 + (v.scale - 1) * k;
-      if (typeof v.rotation === 'number') s.rotation += v.rotation * k;
+      if (typeof v.rotation === 'number') s.rotation += v.rotation * k * r(3);
       if (typeof v.opacity === 'number') s.opacity *= 1 + (v.opacity - 1) * k;
       if (typeof v.blur === 'number') s.blur += v.blur * k;
       if (typeof v.tracking === 'number') s.tracking += v.tracking * k;
@@ -153,6 +171,7 @@ export function animatorsIssue(v: unknown): string | null {
     if (a.unit !== undefined && !['letter', 'word', 'line'].includes(a.unit)) return `animator ${i}: unit is letter, word or line`;
     if (a.shape !== undefined && !['square', 'ramp', 'triangle', 'smooth'].includes(a.shape)) return `animator ${i}: shape is square, ramp, triangle or smooth`;
     if (a.order !== undefined && !['normal', 'reverse', 'center', 'edges', 'random'].includes(a.order)) return `animator ${i}: order is normal, reverse, center, edges or random`;
+    if (a.curve !== undefined && !['linear', 'easeOut', 'bounce'].includes(a.curve)) return `animator ${i}: curve is linear, easeOut or bounce`;
     if (a.time !== undefined && !(a.time && typeof a.time.duration === 'number' && a.time.duration > 0)) return `animator ${i}: time needs a duration above 0`;
     for (const k of ['start', 'end', 'amount', 'seed'] as const) if (a[k] !== undefined && typeof a[k] !== 'number') return `animator ${i}: ${k} is not a number`;
     for (const [k, x] of Object.entries(a.values as Record<string, unknown>)) {

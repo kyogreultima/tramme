@@ -33,6 +33,24 @@ export function charState(mode, q, i, t) {
   }
 }
 
+/**
+ * The text animators a mode is made of (plan I5): its letters freed in reading order, each over `duration`,
+ * `stagger` apart, by the same engine as the Text layer's animators. Null for the modes that keep their own
+ * drawing (a mask, a wave that keeps breathing, characters that change).
+ */
+export function modeAnimators(mode, n, stagger, duration, size) {
+  const s = Math.max(stagger, 1e-4), w = duration / (Math.max(1, n) * s);
+  // the range sweeps the letters at one letter per `stagger`: its width is the time one letter takes
+  const sweep = (width) => ({ at: 0, duration: Math.max(1, n) * s * (1 + width), ease: 'linear' });
+  const fade = (k) => ({ start: 0, end: w / k, shape: 'ramp', time: sweep(w / k), values: { opacity: 0 } });
+  switch (mode) {
+    case 'typewriter': return [fade(6)];
+    case 'drop': return [{ start: 0, end: w, shape: 'ramp', curve: 'bounce', time: sweep(w), values: { position: [0, -1.25 * size] } }, fade(4)];
+    case 'scatter': return [{ start: 0, end: w, shape: 'ramp', curve: 'easeOut', spread: true, time: sweep(w), values: { position: [0.9 * size, 0.6 * size], rotation: 50 } }, fade(2.5)];
+    default: return null;
+  }
+}
+
 /** deterministic 0..1 from an integer (characters must scatter the same way on every machine) */
 function hash2(n) {
   let x = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b);
@@ -213,8 +231,13 @@ const node = {
       let gi = 0;
       const pieces = lines.map((l) => (host.textUnits ? host.textUnits(l) : { units: [...l], rtl: false }));
       const count = pieces.reduce((n, q) => n + q.units.length, 0);
+      // the modes made of animators (plan I5), when the host has the engine: each letter's state, by the letters that are not spaces
+      const letterCount = pieces.reduce((n, q) => n + q.units.filter((u) => /\S/u.test(u)).length, 0);
+      const animators = host.animatorStates ? modeAnimators(p.mode, letterCount, p.stagger, p.duration, size) : null;
+      const states = animators ? host.animatorStates(animators, { letter: letterCount, word: letterCount, line: lines.length }, (i) => ({ word: i, line: 0 }), t, 0) : null;
       // every piece landed (the wave keeps breathing): the lines drawn whole, as the Text layer draws them
-      const landed = p.mode !== 'wave' && t >= (count - 1) * p.stagger + p.duration;
+      const landed = p.mode !== 'wave' && t >= (animators ? letterCount * Math.max(p.stagger, 1e-4) + p.duration : (count - 1) * p.stagger + p.duration);
+      let li = 0;
       lines.forEach((line, li) => {
         const w = runOf(line, size);
         const x0 = (p.align === 'left' ? 0 : p.align === 'right' ? widest - w : (widest - w) / 2) - widest / 2;
@@ -230,6 +253,21 @@ const node = {
             // every piece scrambles from the start, settling in reading order on its own beat
             const shown = scrambleAt(unit, gi, t, 0, gi * p.stagger + p.duration, p.seed ?? 1);
             if (shown !== null) ctx.fillText(shown, x + (uw - (ctx.measureText(shown).width - tracking)) / 2, y);
+            gi++;
+            continue;
+          }
+          if (states) {
+            // a space is never moved: it only spaces the letters around it
+            if (!/\S/u.test(unit)) { gi++; continue; }
+            const st = states[li++];
+            if (st.opacity > 0.001) {
+              ctx.save();
+              ctx.globalAlpha *= Math.max(0, Math.min(1, st.opacity));
+              ctx.translate(x + uw / 2 + st.dx, y + st.dy);
+              if (st.rotation) ctx.rotate((st.rotation * Math.PI) / 180);
+              ctx.fillText(unit, -uw / 2, 0);
+              ctx.restore();
+            }
             gi++;
             continue;
           }
@@ -251,7 +289,7 @@ const node = {
   },
 };
 
-export const meta = { id: 'tramme/kinetic', name: 'kinetic', version: '1.1.3', description: 'Text that moves letter by letter: typewriter, wave, scatter, drop, mask, scramble, a split-flap board', api: 1 };
+export const meta = { id: 'tramme/kinetic', name: 'kinetic', version: '1.2.0', description: 'Text that moves letter by letter: typewriter, wave, scatter, drop, mask, scramble, a split-flap board', api: 1 };
 export const nodes = [node];
 export const presets = [
   { name: 'kinetic-scatter', title: 'Kinetic text · scatter', category: 'Text', description: 'a line gathering from a scatter', relative: true, layer: { type: 'text.kinetic', name: 'Kinetic text', props: { text: 'Make it move', mode: 'scatter' } } },

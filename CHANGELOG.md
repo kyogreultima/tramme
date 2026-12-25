@@ -167,6 +167,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The print pack's grain is visible at its default amount (pack 1.0.2).
 - The VHS effect stack now smears colour, wobbles lines and adds tape noise and scanlines.
 - Surface layers name their settings (amount, speed, cell, loop) in the inspector and hide the ones they do not use.
+- Kinetic text's typewriter, drop and scatter now run on the text animator engine, which gains easing curves (ease out, bounce) and per-piece scatter; hosts give packs `animatorStates`.
 
 ### Fixed
 

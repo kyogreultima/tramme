@@ -10,6 +10,7 @@ import { BUILTIN_MODIFIERS, type ModifierType } from './modifiers.ts';
 import { motion } from './motion-presets.ts';
 import type { fitText } from './text-fit.ts';
 import type { graphemes, textUnits } from './graphemes.ts';
+import type { animatorStates } from './text-animator.ts';
 import { TOOL_NAME, type AiNotes, type KitType, type PromptType, type ToolType } from './tools.ts';
 import type { CheckType } from './checks.ts';
 import type { Instance } from './components.ts';
@@ -143,6 +144,8 @@ export interface Host {
   graphemes?: typeof graphemes;
   /** the pieces a line moves by: letters, or words where letters join (Arabic, Devanagari, Thai), and whether it reads right to left (plan C11) */
   textUnits?: typeof textUnits;
+  /** what a text's animators do to each of its pieces (plan I5): a node that moves its own letters (a pack's) moves them as the text layer does */
+  animatorStates?: typeof animatorStates;
   /** in point of the layer (composition time, s) */
   layerIn?: number;
   /** composition time (s), frame index at the composition rate */

@@ -53,3 +53,17 @@ describe('the text animator (plan I5)', () => {
     expect(animatorsIssue([{ time: { duration: 0 }, values: {} }])).toMatch(/duration/);
   });
 });
+
+describe('curves and scatter (plan I5.2)', () => {
+  it('frees a piece along its curve, and scatters each piece its own way', () => {
+    const base = { start: 0, end: 1, shape: 'ramp' as const, offset: 0, values: { position: [10, 0] as [number, number] } };
+    const [lin] = animatorAmounts(base, 1, 0);
+    const [eased] = animatorAmounts({ ...base, curve: 'easeOut' }, 1, 0);
+    expect(lin).toBeCloseTo(0.5);
+    expect(eased).toBeCloseTo(0.125);
+    const of = (i: number) => ({ word: i, line: 0 });
+    const s = animatorStates([{ start: 0, end: 1, shape: 'square', spread: true, seed: 2, values: { position: [100, 100], rotation: 50 } }], { letter: 6, word: 6, line: 1 }, of, 0);
+    expect(new Set(s.map((x) => Math.sign(x.dx))).size).toBe(2);
+    expect(s.every((x) => Math.abs(x.dx) <= 100 && Math.abs(x.rotation) <= 50)).toBe(true);
+  });
+});
