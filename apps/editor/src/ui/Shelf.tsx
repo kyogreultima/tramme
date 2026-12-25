@@ -136,7 +136,7 @@ export function ShelfPanel() {
       )}
       <div class="shelf-grid" role="list" ref={grid} onKeyDown={keys}>
         {!shown.length && <div class="empty">{tab.value === 'mine' && !query.value ? t('shelf.mineEmpty') : t('common.noMatch')}</div>}
-        {(tab.value === 'mine' || tab.value === 'colours' || tab.value === 'backgrounds' || tab.value === 'sounds' || tab.value === 'titles') && !query.value
+        {(tab.value === 'mine' || tab.value === 'colours' || tab.value === 'backgrounds' || tab.value === 'sounds' || tab.value === 'titles' || tab.value === 'animations') && !query.value
           // my presets by folder, the ones in none last; the colour looks by family, in the order they come
           ? byFolder(shown, tab.value === 'mine').map(([folder, list]) => [
             // a tab's entries in no folder (the titles of the cards) come last, under no heading

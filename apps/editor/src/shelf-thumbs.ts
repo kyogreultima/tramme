@@ -22,7 +22,7 @@ const CUT = 1.5, AROUND = [1.25, 1.35, 1.45, 1.55, 1.65, 1.75];
 export interface Thumb { frames: Blob[]; moving: boolean; blank?: boolean }
 
 /** the sample film: dark, 3 s; `subject`: circles and a word, all selected (what an effect or a look acts on); `cut`: two shots cut at 1.5 s, the second selected */
-export function sampleFilm(kind: 'empty' | 'subject' | 'cut', width = THUMB_W, height = THUMB_H): { doc: TrammeDoc; selection: string[] } {
+export function sampleFilm(kind: 'empty' | 'subject' | 'cut' | 'picture', width = THUMB_W, height = THUMB_H): { doc: TrammeDoc; selection: string[] } {
   const doc: TrammeDoc = {
     schema: 'tramme/1', meta: { title: 'Thumbnail' }, tokens: {}, assets: {}, root: 'main',
     compositions: { main: { name: 'Thumbnail', width, height, fps: 30, duration: 3, background: BACKGROUND, layers: {}, order: [] } },
@@ -42,6 +42,14 @@ export function sampleFilm(kind: 'empty' | 'subject' | 'cut', width = THUMB_W, h
       c.order.push(id, `${id}-word`);
     }
     return { doc, selection: ['b'] };
+  }
+  // a shot filling the frame, chosen: what a camera move moves (plan F14.1)
+  if (kind === 'picture') {
+    const view = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 320 180"><rect width="320" height="180" fill="#5B8CFF"/><circle cx="236" cy="54" r="22" fill="#FFC857"/><path d="M0 130 L70 80 L130 120 L200 70 L320 130 L320 180 L0 180 Z" fill="#2EC4B6"/><path d="M0 150 L90 118 L180 150 L260 126 L320 150 L320 180 L0 180 Z" fill="#14213D"/></svg>`)}`;
+    doc.assets = { shot: { type: 'image', name: 'Shot', src: view } } as TrammeDoc['assets'];
+    c.layers.shot = { type: 'image', name: 'Shot', transform: { position: [width / 2, height / 2] }, props: { image: 'shot', size: [width, height], fit: 'cover' } };
+    c.order.push('shot');
+    return { doc, selection: ['shot'] };
   }
   // what a recipe reads in a project, so its thumbnail shows it: two pictures (a logo, two shots) and a few words said
   const svg = (fill: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="${fill}"/><circle cx="80" cy="45" r="26" fill="#F4F5F7"/></svg>`)}`;
@@ -88,7 +96,7 @@ export async function thumbFilm(e: ShelfEntry, reg: Registry, on: LookSubject | 
     return 'needs' in r ? null : { doc: applyOps(on.doc, r.ops).doc, times: [on.time] };
   }
   const cut = e.category === 'transitions';
-  const kind = a.kind === 'stack' || a.kind === 'motion' || a.kind === 'style' ? 'subject' : cut ? 'cut' : 'empty';
+  const kind = a.kind === 'stack' || a.kind === 'motion' || a.kind === 'style' ? 'subject' : cut ? 'cut' : a.kind === 'tool' && a.tool === 'camera-move' ? 'picture' : 'empty';
   // a layer alone is drawn large, then framed on what it draws (drawThumb)
   const { doc, selection } = a.kind === 'layer' || a.kind === 'tree' ? sampleFilm(kind, LAYER_W, LAYER_H) : sampleFilm(kind);
   const r = await shelfOps(e, { doc, compId: doc.root, selection, time: cut ? CUT : kind === 'empty' ? 0.3 : 0, reg }, { ...sampleInput(e), ...(a.kind === 'tool' && a.tool === 'captions' ? { transcript: 'words' } : {}) });

@@ -92,7 +92,7 @@ describe('the library\'s catalogue', () => {
       let r;
       try { r = await shelfOps(e, { doc, compId: doc.root, selection: sel, time: 1, reg }, sampleInput(e)); } catch (err) { bad.push(`${e.id}: ${(err as Error).message}`); continue; }
       // what needs the project's own media (a transcript, a logo, two clips) says so in words; a sound needs the page's audio
-      const MEDIA = ['captions', 'logo-reveal', 'split-screen', 'sfx'];
+      const MEDIA = ['captions', 'logo-reveal', 'split-screen', 'sfx', 'camera-move'];
       if ('needs' in r) { if (!(e.action.kind === 'tool' && MEDIA.includes(e.action.tool) && r.said)) bad.push(`${e.id}: needs ${r.needs}${r.said ? ` (${r.said})` : ''}`); continue; }
       if (!r.ops.length) { bad.push(`${e.id}: nothing done`); continue; }
       const after = applyOps(doc, r.ops).doc;

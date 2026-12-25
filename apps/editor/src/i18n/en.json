@@ -440,6 +440,10 @@
     "groupMusic": "Music beds",
     "groupEffectSounds": "Sound effects",
     "groupCards": "Title cards",
+    "groupCamera": "Camera",
+    "groupEntrances": "Entrances",
+    "groupExits": "Exits",
+    "groupLoops": "Loops",
     "otherLooks": "Other looks",
     "words": "Words to show",
     "add": "Add",
@@ -762,6 +766,16 @@
     "ambience": "Ambience",
     "music": "Music",
     "voice": "Voice"
+  },
+  "cameraMoves": {
+    "slowZoomIn": "Slow zoom in",
+    "slowZoomOut": "Slow zoom out",
+    "impactZoom": "Punch-in zoom",
+    "handheld": "Hand-held",
+    "panLeft": "Pan left",
+    "panRight": "Pan right",
+    "panUp": "Pan up",
+    "panDown": "Pan down"
   },
   "saveHeld": {
     "conflictTitle": "Another version of this project",

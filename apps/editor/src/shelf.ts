@@ -19,6 +19,7 @@ import { CARD_FIELDS, CARD_NAMES, CARD_SAMPLES, CARDS } from './title-cards.ts';
 import { INTRO_NAMES, INTROS } from './intros.ts';
 import { END_SCREEN_NAMES, END_SCREENS } from './end-screens.ts';
 import { SHOW_NAMES, SHOW_PACKAGES } from './show-packages.ts';
+import { CAMERA_MOVE_NAMES, CAMERA_MOVES } from './camera-moves.ts';
 import { TRANSITION_KINDS, transitionPlan, type TransitionKind } from './transitions.ts';
 import { motionSoundTimes, TRANSITION_SOUNDS } from './sound-pairs.ts';
 import type { SoundEntry } from '@tramme/core';
@@ -165,8 +166,10 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   // the animations: each entrance, each as an exit, each loop
   if (tools.has('animate')) for (const roleOf of ['in', 'out', 'loop'] as const) for (const mo of MOTIONS) {
     if ((roleOf === 'loop') !== isLoop(mo.kind)) continue;
-    out.push({ id: `motion:${roleOf}:${mo.kind}`, category: 'animations', title: MOTION_NAMES[mo.kind], suffix: ROLE_NAMES[roleOf], detail: mo.description, words: words(MOTION_NAMES[mo.kind], ROLE_NAMES[roleOf], mo.kind, mo.title, mo.description), action: { kind: 'motion', role: roleOf, motion: mo.kind } });
+    out.push({ id: `motion:${roleOf}:${mo.kind}`, category: 'animations', group: MOTION_GROUPS[roleOf], title: MOTION_NAMES[mo.kind], suffix: ROLE_NAMES[roleOf], detail: mo.description, words: words(MOTION_NAMES[mo.kind], ROLE_NAMES[roleOf], mo.kind, mo.title, mo.description), action: { kind: 'motion', role: roleOf, motion: mo.kind } });
   }
+  // the camera moves on a shot (plan F14.1)
+  if (tools.has('camera-move')) for (const mv of CAMERA_MOVES) out.push({ id: `camera:${mv}`, category: 'animations', group: m('shelf.groupCamera'), title: CAMERA_MOVE_NAMES[mv], words: words(CAMERA_MOVE_NAMES[mv], mv, 'camera', 'shot', 'zoom', 'pan'), action: { kind: 'tool', tool: 'camera-move', input: { move: mv }, required: [] } });
   return withCategory(out);
 }
 
@@ -192,6 +195,9 @@ export const SOUND_KINDS: Record<string, string> = {
   music: m('soundKinds.music'),
   voice: m('soundKinds.voice'),
 };
+
+/** the folders of the Animations tab: entrances, exits, loops (then the camera moves) */
+const MOTION_GROUPS = { in: m('shelf.groupEntrances'), out: m('shelf.groupExits'), loop: m('shelf.groupLoops') };
 
 /** the sounds of the library (recorded, written as code, the user's), placed by the sfx tool */
 export function soundEntries(sounds: SoundEntry[]): ShelfEntry[] {

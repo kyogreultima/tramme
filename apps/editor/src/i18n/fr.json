@@ -440,6 +440,10 @@
     "groupMusic": "Lits de musique",
     "groupEffectSounds": "Effets sonores",
     "groupCards": "Cartes de titre",
+    "groupCamera": "Caméra",
+    "groupEntrances": "Entrées",
+    "groupExits": "Sorties",
+    "groupLoops": "Boucles",
     "otherLooks": "Autres rendus",
     "words": "Les mots à montrer",
     "add": "Ajouter",
@@ -762,6 +766,16 @@
     "ambience": "Ambiance",
     "music": "Musique",
     "voice": "Voix"
+  },
+  "cameraMoves": {
+    "slowZoomIn": "Zoom lent avant",
+    "slowZoomOut": "Zoom lent arrière",
+    "impactZoom": "Zoom d'impact",
+    "handheld": "Caméra à l'épaule",
+    "panLeft": "Panoramique gauche",
+    "panRight": "Panoramique droite",
+    "panUp": "Panoramique haut",
+    "panDown": "Panoramique bas"
   },
   "saveHeld": {
     "conflictTitle": "Une autre version de ce projet",
