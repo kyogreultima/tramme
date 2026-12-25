@@ -20,6 +20,12 @@ export interface WrapOptions {
   lang?: string;
   /** where a word may be hyphenated: its pieces in order (a dictionary's work); soft hyphens typed in the text are always read */
   hyphenate?: (word: string) => string[];
+  /**
+   * The width of the text between two places of it (in code units, the line's end spaces left out), a hyphen
+   * added when it breaks on a soft hyphen: a text in several styles is measured by where its runs fall (plan
+   * I3). Without it, each line is measured by its words.
+   */
+  measureRange?: (from: number, to: number, hyphen: boolean) => number;
 }
 
 export interface WrappedLine {
@@ -29,6 +35,12 @@ export interface WrappedLine {
   width: number;
   /** the last line of its paragraph (a justified text leaves it as it is) */
   end: boolean;
+  /** where it sits in the text (code units): its spaces at a break left out; a line ended by an ellipsis stops where it was cut */
+  from: number;
+  to: number;
+  /** a hyphen shown at its end (a soft hyphen it broke on), or an ellipsis */
+  hyphen?: boolean;
+  ellipsis?: boolean;
 }
 
 export interface Wrapped {
@@ -43,7 +55,7 @@ export const ELLIPSIS = '…';
 
 /** how a piece of text ends: at a space (dropped where the line breaks), at a place with no space (Chinese, a hyphen), at a soft hyphen (a hyphen shown if it breaks there), or the paragraph's end */
 type Gap = 'space' | 'none' | 'soft' | 'end';
-interface Piece { text: string; gap: Gap }
+interface Piece { text: string; gap: Gap; from: number; to: number }
 
 const SPACE = /^[ \t\u1680\u2000-\u2006\u2008-\u200B\u205F\u3000]+$/;
 /** no-break spaces: glue */
@@ -80,15 +92,15 @@ function southEastBreaks(s: string, lang?: string): Set<number> {
 }
 
 /** a paragraph in pieces that never break inside (but for a word too wide), each saying how it ends */
-function pieces(paragraph: string, mode: WrapMode, o: WrapOptions): Piece[] {
+function pieces(paragraph: string, mode: WrapMode, o: WrapOptions, base = 0): Piece[] {
   const g = graphemes(paragraph, o.lang), out: Piece[] = [];
   const thai = southEastBreaks(paragraph, o.lang);
-  let at = 0, cur = '';
-  const push = (gap: Gap) => { out.push({ text: cur, gap }); cur = ''; };
+  let at = 0, cur = '', start = 0;
+  const push = (gap: Gap, end = at) => { out.push({ text: cur, gap, from: base + start, to: base + end }); cur = ''; start = at; };
   for (let i = 0; i < g.length; i++) {
     const ch = g[i], next = g[i + 1];
     at += ch.length;
-    if (ch === SOFT_HYPHEN) { if (cur && next !== undefined) push('soft'); continue; }
+    if (ch === SOFT_HYPHEN) { if (cur && next !== undefined) push('soft', at - ch.length); else if (!cur) start = at; continue; }
     cur += ch;
     if (next === undefined) break;
     const space = SPACE.test(ch) && !NO_BREAK.test(ch);
@@ -100,7 +112,7 @@ function pieces(paragraph: string, mode: WrapMode, o: WrapOptions): Piece[] {
     if (between) push('none');
   }
   if (cur || !out.length) push('end');
-  else out[out.length - 1].gap = 'end';
+  else { out[out.length - 1].gap = 'end'; out[out.length - 1].to = base + at; }
   // a typed hyphenation on top of the pieces: each word cut where the dictionary says, the last bit keeping its ending
   const cut = o.hyphenate ? out.flatMap((p) => hyphenated(p, o.hyphenate!)) : out;
   return glue(cut);
@@ -112,7 +124,8 @@ function hyphenated(p: Piece, hyphenate: (w: string) => string[]): Piece[] {
   if (!m || m[1].length < 5) return [p];
   const bits = hyphenate(m[1]).filter(Boolean);
   if (bits.length < 2 || bits.join('') !== m[1]) return [p];
-  return bits.map((b, i) => (i < bits.length - 1 ? { text: b, gap: 'soft' as Gap } : { text: b + m[2], gap: p.gap }));
+  let at = p.from;
+  return bits.map((b, i) => { const from = at; at += b.length; return i < bits.length - 1 ? { text: b, gap: 'soft' as Gap, from, to: at } : { text: b + m[2], gap: p.gap, from, to: p.to }; });
 }
 
 /** no line starts with « ! » or a closing sign, none ends with an opening one: such a piece is glued to its neighbour */
@@ -123,6 +136,7 @@ function glue(list: Piece[]): Piece[] {
     if (prev && prev.gap !== 'end' && (NOT_FIRST.test(p.text) || NOT_LAST.test(prev.text.trimEnd()))) {
       prev.text += p.text;
       prev.gap = p.gap;
+      prev.to = p.to;
     } else out.push({ ...p });
   }
   return out;
@@ -135,28 +149,43 @@ function shown(run: Piece[]): string {
   return last.gap === 'soft' ? `${body}-` : last.gap === 'space' ? body.replace(/\s+$/u, '') : body;
 }
 
+/** the width of a run of pieces shown as one line */
+type RunMeasure = (run: Piece[]) => number;
+
+/** the measure of runs: by where they sit in the text when the caller measures ranges, else by their words */
+function runMeasure(measure: (s: string) => number, o: WrapOptions): RunMeasure {
+  if (!o.measureRange) return (run) => measure(shown(run));
+  return (run) => {
+    if (!run.length) return 0;
+    const last = run[run.length - 1], trail = last.gap === 'space' ? last.text.length - last.text.replace(/\s+$/u, '').length : 0;
+    return o.measureRange!(run[0].from, last.to - trail, last.gap === 'soft');
+  };
+}
+
 /** a piece wider than the width, in bits that fit (letter by letter) */
-function split(p: Piece, width: number, measure: (s: string) => number): Piece[] {
+function split(p: Piece, width: number, m: RunMeasure): Piece[] {
   const g = graphemes(p.text), out: Piece[] = [];
-  let bit = '';
+  let bit = '', from = p.from, at = p.from;
   for (const ch of g) {
     // never a bit that starts with « ! » or a space: it stays a little wide instead
-    if (bit && measure((bit + ch).trimEnd()) > width && !NOT_FIRST.test(ch) && !SPACE.test(ch)) { out.push({ text: bit, gap: 'none' }); bit = ch; } else bit += ch;
+    const wide = bit && m([{ text: bit + ch, gap: 'space', from, to: at + ch.length }]) > width;
+    if (wide && !NOT_FIRST.test(ch) && !SPACE.test(ch)) { out.push({ text: bit, gap: 'none', from, to: at }); bit = ch; from = at; } else bit += ch;
+    at += ch.length;
   }
-  out.push({ text: bit, gap: p.gap });
+  out.push({ text: bit, gap: p.gap, from, to: p.to });
   return out;
 }
 
 /** a paragraph's pieces in greedy lines, each as wide as it may be */
-function greedy(list: Piece[], width: number, measure: (s: string) => number): { lines: Piece[][]; over: boolean } {
+function greedy(list: Piece[], width: number, m: RunMeasure): { lines: Piece[][]; over: boolean } {
   const lines: Piece[][] = [];
   let line: Piece[] = [], over = false;
   for (const p0 of list) {
-    const parts = measure(shown([p0])) > width + 0.01 ? split(p0, width, measure) : [p0];
+    const parts = m([p0]) > width + 0.01 ? split(p0, width, m) : [p0];
     // a word broken inside, or still too wide: the text did not fit
-    if (parts.length > 1 || measure(shown([parts[0]])) > width + 0.01) over = true;
+    if (parts.length > 1 || m([parts[0]]) > width + 0.01) over = true;
     for (const p of parts) {
-      if (line.length && measure(shown([...line, p])) > width + 0.01) { lines.push(line); line = [p]; } else line.push(p);
+      if (line.length && m([...line, p]) > width + 0.01) { lines.push(line); line = [p]; } else line.push(p);
     }
   }
   lines.push(line);
@@ -166,14 +195,14 @@ function greedy(list: Piece[], width: number, measure: (s: string) => number): {
 const words$ = (line: Piece[]) => line.filter((p) => /\S/u.test(p.text)).length;
 
 /** the paragraph's lines in the mode asked */
-function paragraphLines(list: Piece[], width: number, mode: WrapMode, measure: (s: string) => number): { lines: Piece[][]; over: boolean } {
-  const first = greedy(list, width, measure);
+function paragraphLines(list: Piece[], width: number, mode: WrapMode, m: RunMeasure): { lines: Piece[][]; over: boolean } {
+  const first = greedy(list, width, m);
   if (first.lines.length < 2 || first.over) return first;
   if (mode === 'balance') {
     // the narrowest width that keeps the same number of lines: lines about as long as each other
     let lo = 0, hi = width, best = first;
     for (let i = 0; i < 16; i++) {
-      const mid = (lo + hi) / 2, r = greedy(list, mid, measure);
+      const mid = (lo + hi) / 2, r = greedy(list, mid, m);
       if (!r.over && r.lines.length <= first.lines.length) { best = r; hi = mid; } else lo = mid;
     }
     return best;
@@ -182,7 +211,7 @@ function paragraphLines(list: Piece[], width: number, mode: WrapMode, measure: (
     const n = first.lines.length, last = first.lines[n - 1], prev = first.lines[n - 2];
     // a word alone on the last line: the line before it gives up its last word, if that keeps the count
     if (words$(last) === 1 && words$(prev) >= 3) {
-      const narrower = measure(shown(prev.slice(0, -1))) + 0.02, r = greedy(list, narrower, measure);
+      const narrower = m(prev.slice(0, -1)) + 0.02, r = greedy(list, narrower, m);
       if (!r.over && r.lines.length === n) return r;
     }
   }
@@ -194,21 +223,28 @@ function paragraphLines(list: Piece[], width: number, mode: WrapMode, measure: (
  * text are kept, as paragraphs.
  */
 export function wrapText(text: string, measure: (s: string) => number, o: WrapOptions): Wrapped {
-  const mode = o.mode ?? 'words', width = Math.max(0, o.width);
+  const mode = o.mode ?? 'words', width = Math.max(0, o.width), all = String(text ?? ''), m = runMeasure(measure, o);
   const out: WrappedLine[] = [];
-  let cut = false;
-  for (const para of String(text ?? '').split('\n')) {
-    const { lines, over } = paragraphLines(pieces(para, mode, o), width, mode, measure);
+  let cut = false, base = 0;
+  for (const para of all.split('\n')) {
+    const { lines, over } = paragraphLines(pieces(para, mode, o, base), width, mode, m);
     cut = cut || over;
-    lines.forEach((l, i) => { const s = shown(l); out.push({ text: s, width: measure(s), end: i === lines.length - 1 }); });
+    lines.forEach((l, i) => {
+      const last = l[l.length - 1], trail = last && last.gap === 'space' ? last.text.length - last.text.replace(/\s+$/u, '').length : 0;
+      out.push({ text: shown(l), width: m(l), end: i === lines.length - 1, from: l[0]?.from ?? base, to: last ? last.to - trail : base, ...(last?.gap === 'soft' ? { hyphen: true } : {}) });
+    });
+    base += para.length + 1;
   }
   const most = Math.floor(o.maxLines ?? 0);
   if (most > 0 && out.length > most) {
     const kept = out.slice(0, most), last = kept[most - 1];
-    let g = graphemes(last.text.replace(/[\s-]+$/u, ''));
-    while (g.length && measure(g.join('').trimEnd() + ELLIPSIS) > width) g = g.slice(0, -1);
-    const s = g.join('').trimEnd() + ELLIPSIS;
-    kept[most - 1] = { text: s, width: measure(s), end: true };
+    // shortened letter by letter until the line and its ellipsis fit
+    const range = all.slice(last.from, last.to);
+    let g = graphemes(range.replace(/[\s\u00AD-]+$/u, ''));
+    const widthOf = (n: string) => (o.measureRange ? o.measureRange(last.from, last.from + n.length, false) + measure(ELLIPSIS) : measure(n.replace(/\u00AD/g, '') + ELLIPSIS));
+    while (g.length && widthOf(g.join('').trimEnd()) > width) g = g.slice(0, -1);
+    const kept$ = g.join('').trimEnd(), s = kept$.replace(/\u00AD/g, '') + ELLIPSIS;
+    kept[most - 1] = { text: s, width: widthOf(kept$), end: true, from: last.from, to: last.from + kept$.length, ellipsis: true };
     return { lines: kept, width: Math.max(0, ...kept.map((l) => l.width)), cut: true };
   }
   return { lines: out, width: Math.max(0, ...out.map((l) => l.width)), cut };
@@ -234,8 +270,8 @@ export const linesHeight = (n: number, size: number, lineHeight: number) => (n >
  * looks for the largest size where the lines fit the width, the most lines and the height without
  * being cut; when none fits, the smallest size, its lines cut.
  */
-export function wrapToBox(text: string, measureAt: (s: string, size: number) => number, o: WrapOptions & BoxFit): Wrapped & { size: number } {
-  const at = (size: number) => wrapText(text, (s) => measureAt(s, size), o);
+export function wrapToBox(text: string, measureAt: (s: string, size: number) => number, o: WrapOptions & BoxFit, measureRangeAt?: (from: number, to: number, hyphen: boolean, size: number) => number): Wrapped & { size: number } {
+  const at = (size: number) => wrapText(text, (s) => measureAt(s, size), measureRangeAt ? { ...o, measureRange: (a, b, h) => measureRangeAt(a, b, h, size) } : o);
   const fits = (size: number, w: Wrapped) => !w.cut && (o.height == null || linesHeight(w.lines.length, size, o.lineHeight) <= o.height + 0.01);
   const fit = o.fit ?? 'none';
   if (fit === 'none') return { ...at(o.size), size: o.size };
@@ -289,7 +325,7 @@ export interface TextBoxProps {
   lang?: string;
 }
 
-export interface LaidLine { text: string; x: number; y: number; width: number; end: boolean }
+export interface LaidLine { text: string; x: number; y: number; width: number; end: boolean; from: number; to: number; hyphen?: boolean; ellipsis?: boolean }
 
 export interface TextBox {
   /** the type size the lines are set at (another than the layer's when shrunk or filled) */
@@ -318,22 +354,27 @@ const alignedX = (align: TextBoxProps['align'], w: number) => (align === 'center
  * left by the alignment; the lines are broken to it, sized to fit when asked, and with a height they
  * sit at its top, middle or bottom.
  */
-export function layoutTextBox(p: TextBoxProps, measureAt: (s: string, size: number) => number): TextBox {
+export function layoutTextBox(p: TextBoxProps, measureAt: (s: string, size: number) => number, measureRangeAt?: (from: number, to: number, hyphen: boolean, size: number) => number): TextBox {
   // the words of either form of text (plan I3)
   const pad = Math.max(0, p.padding ?? 0), text = plainText(p.text);
   if (!(typeof p.width === 'number' && p.width > 0)) {
     const size = p.size, top = typeTop(p.baseline, size);
-    const lines = text.split('\n').map((t, i) => { const w = measureAt(t, size); return { text: t, x: alignedX(p.align, w), y: i * p.lineHeight * size, width: w, end: true }; });
+    let at = 0;
+    const lines = text.split('\n').map((t, i) => {
+      const from = at, to = at + t.length, w = measureRangeAt ? measureRangeAt(from, to, false, size) : measureAt(t, size);
+      at = to + 1;
+      return { text: t, x: alignedX(p.align, w), y: i * p.lineHeight * size, width: w, end: true, from, to };
+    });
     const w = Math.max(0, ...lines.map((l) => l.width)), h = linesHeight(lines.length, size, p.lineHeight);
     return { size, lines, box: { x: alignedX(p.align, w) - pad, y: top - pad, w: w + pad * 2, h: h + pad * 2 }, top, column: null, cut: false };
   }
   const width = p.width, height = typeof p.height === 'number' && p.height > 0 ? p.height : null;
-  const r = wrapToBox(text, measureAt, { width, mode: p.wrap, maxLines: p.maxLines, lang: p.lang, size: p.size, fit: p.fit, min: p.minSize, height, lineHeight: p.lineHeight });
+  const r = wrapToBox(text, measureAt, { width, mode: p.wrap, maxLines: p.maxLines, lang: p.lang, size: p.size, fit: p.fit, min: p.minSize, height, lineHeight: p.lineHeight }, measureRangeAt);
   const size = r.size, top = typeTop(p.baseline, size), left = alignedX(p.align, width);
   const used = linesHeight(r.lines.length, size, p.lineHeight), room = height ?? used;
   const dy = height == null ? 0 : p.verticalAlign === 'middle' ? (room - used) / 2 : p.verticalAlign === 'bottom' ? room - used : 0;
   const lines = r.lines.map((l, i) => ({
-    text: l.text, width: l.width, end: l.end,
+    text: l.text, width: l.width, end: l.end, from: l.from, to: l.to, ...(l.hyphen ? { hyphen: true } : {}), ...(l.ellipsis ? { ellipsis: true } : {}),
     x: left + (p.justify ? 0 : p.align === 'center' ? (width - l.width) / 2 : p.align === 'right' ? width - l.width : 0),
     y: dy + i * p.lineHeight * size,
   }));

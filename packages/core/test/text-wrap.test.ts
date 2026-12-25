@@ -110,3 +110,18 @@ it('measures the same line once for a style', () => {
   m('abc'); m('abc'); m('abcd');
   expect(n).toBe(2);
 });
+
+describe('where each line sits in the text (plan I3)', () => {
+  it('gives each line its place, its break spaces left out, and measures by range when asked', () => {
+    const text = 'one two\nthree four';
+    const w = wrapText(text, mono, { width: 6 });
+    expect(w.lines.map((l) => text.slice(l.from, l.to))).toEqual(['one', 'two', 'three', 'four']);
+    // a range measure that counts the letters of the word two as three times as wide
+    expect(lines('one two three', 10)).toEqual(['one two', 'three']);
+    const ranged = wrapText('one two three', mono, { width: 10, measureRange: (a, b) => { let n = 0; for (let i = a; i < b; i++) n += i >= 4 && i < 7 ? 3 : 1; return n; } });
+    expect(ranged.lines.map((l) => l.text)).toEqual(['one', 'two', 'three']);
+    const soft = wrapText('extra\u00ADordinary', mono, { width: 8 });
+    expect(soft.lines[0].hyphen).toBe(true);
+    expect('extra\u00ADordinary'.slice(soft.lines[1].from, soft.lines[1].to)).toBe('ordinary');
+  });
+});

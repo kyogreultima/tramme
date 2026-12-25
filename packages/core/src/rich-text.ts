@@ -99,3 +99,20 @@ export function quickStyle(typed: string, o: { bold?: number; highlight?: Paint 
   }
   return found ? simplifyRuns(runs) : typed;
 }
+
+/** a piece of a text's runs between two places (code units of its plain text), with its run's style */
+export interface RunPiece { text: string; from: number; to: number; style: TextRunStyle }
+
+/** the pieces of runs that fall between `from` and `to`, each cut to them (soft hyphens left in: the caller shows them or not) */
+export function runsBetween(runs: TextRun[], from: number, to: number): RunPiece[] {
+  const out: RunPiece[] = [];
+  let at = 0;
+  for (const r of runs) {
+    const a = at, b = at + r.text.length;
+    at = b;
+    if (b <= from || a >= to) continue;
+    const s = Math.max(a, from), e = Math.min(b, to);
+    if (e > s) out.push({ text: r.text.slice(s - a, e - a), from: s, to: e, style: r.style ?? {} });
+  }
+  return out;
+}
