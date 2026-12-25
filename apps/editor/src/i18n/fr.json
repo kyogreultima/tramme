@@ -433,6 +433,7 @@
     "groupIntros": "Introductions",
     "groupEnds": "Écrans de fin",
     "groupShows": "Habillages d’émission",
+    "seconds": "{n} s",
     "otherLooks": "Autres rendus",
     "words": "Les mots à montrer",
     "add": "Ajouter",
@@ -734,6 +735,27 @@
       "podcast": "Podcast",
       "vlog": "Vlog"
     }
+  },
+  "soundKinds": {
+    "impact": "Impact",
+    "sting": "Jingle",
+    "click": "Clic",
+    "ui": "Interface",
+    "zap": "Zap",
+    "riser": "Montée",
+    "chime": "Carillon",
+    "glitch": "Glitch",
+    "foley": "Bruitage",
+    "alert": "Alerte",
+    "pop": "Pop",
+    "boom": "Boum",
+    "fall": "Descente",
+    "mechanical": "Mécanique",
+    "energy": "Énergie",
+    "whoosh": "Souffle",
+    "ambience": "Ambiance",
+    "music": "Musique",
+    "voice": "Voix"
   },
   "saveHeld": {
     "conflictTitle": "Une autre version de ce projet",

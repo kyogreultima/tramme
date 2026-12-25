@@ -433,6 +433,7 @@
     "groupIntros": "Introductions",
     "groupEnds": "End screens",
     "groupShows": "Show packages",
+    "seconds": "{n} s",
     "otherLooks": "Other looks",
     "words": "Words to show",
     "add": "Add",
@@ -734,6 +735,27 @@
       "podcast": "Podcast",
       "vlog": "Vlog"
     }
+  },
+  "soundKinds": {
+    "impact": "Impact",
+    "sting": "Sting",
+    "click": "Click",
+    "ui": "Interface",
+    "zap": "Zap",
+    "riser": "Riser",
+    "chime": "Chime",
+    "glitch": "Glitch",
+    "foley": "Foley",
+    "alert": "Alert",
+    "pop": "Pop",
+    "boom": "Boom",
+    "fall": "Fall",
+    "mechanical": "Mechanical",
+    "energy": "Energy",
+    "whoosh": "Whoosh",
+    "ambience": "Ambience",
+    "music": "Music",
+    "voice": "Voice"
   },
   "saveHeld": {
     "conflictTitle": "Another version of this project",

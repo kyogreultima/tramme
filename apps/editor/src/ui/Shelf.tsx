@@ -7,11 +7,13 @@
 
 import { computed, signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { m, t, tr } from '../i18n/index.ts';
+import { m, num, t, tr } from '../i18n/index.ts';
+import type { SoundEntry } from '@tramme/core';
 import { exportQueue } from '../export-queue.ts';
 import { shapeOf, SHELF_CATEGORIES, shelfEntries, shelfMarks, shelfShown, soundEntries, toggleFavourite, type ShelfCategory, type ShelfEntry } from '../shelf.ts';
 import { drawThumb, lookSubject, thumbId, soundThumb, ThumbQueue, type LookSubject, type Thumb } from '../shelf-thumbs.ts';
 import { samplesOf, soundLibrary } from '../sound.ts';
+import { hear, stopHearing } from './hear.ts';
 import { comp, commit, S, toast } from '../state.ts';
 import { presetFile, presetHome, removeProjectPresetOps } from '../my-presets.ts';
 import { projectAssetUrl } from '../project-asset-url.ts';
@@ -43,6 +45,8 @@ const thumbs = () => queue ??= new ThumbQueue(APP_VERSION, () => S.playing.peek(
   pictures.value = next;
 });
 const soundById = new Map<string, () => Promise<Thumb>>();
+/** the sounds of the library by their entry's id, heard on a tile (plan F13.1) */
+const soundOf = new Map<string, SoundEntry>();
 
 /** the person's own picture the colour looks are shown on: the chosen video or image layer, at the playhead (plan F9.2) */
 let lastOn: LookSubject | null = null;
@@ -72,7 +76,7 @@ export function ShelfPanel() {
     if (soundsAsked) return;
     soundsAsked = true;
     void soundLibrary().then((list) => {
-      for (const s of list) soundById.set(`sound:${s.id}`, async () => soundThumb(s.title, (await samplesOf(s)).getChannelData(0)));
+      for (const s of list) { soundById.set(`sound:${s.id}`, async () => soundThumb(s.title, (await samplesOf(s)).getChannelData(0))); soundOf.set(`sound:${s.id}`, s); }
       sounds.value = soundEntries(list);
     }).catch(() => {});
   }, []);
@@ -167,23 +171,26 @@ function Tile({ e, favourite, onTake }: { e: ShelfEntry; favourite: boolean; onT
   }, [playing, pic]);
   // a long hover tries it on the chosen layers; leaving, clicking or dragging takes the try back
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stopTry = () => { if (hold.current) clearTimeout(hold.current); hold.current = null; untryShelf(e); };
+  const stopTry = () => { if (hold.current) clearTimeout(hold.current); hold.current = null; untryShelf(e); if (soundOf.has(e.id)) stopHearing(); };
+  const sound = soundOf.get(e.id);
   useEffect(() => stopTry, [e.id]);
   const icon = e.action.kind === 'layer' && e.action.node ? kindIcon(e.action.node.type) : TAB_ICONS[e.category];
   const name = e.suffix ? `${tr(e.title)} · ${tr(e.suffix)}` : tr(e.title);
   return (
     <div class="shelf-tile" role="listitem" ref={ref} onContextMenu={e.category === 'mine' ? (ev) => { ev.preventDefault(); presetMenu(ev, e); } : undefined}>
-      <button class="shelf-pick" title={e.detail ? `${name} · ${tr(e.detail)}` : name} onClick={() => { stopTry(); onTake(); }} draggable
+      <button class="shelf-pick" title={[name, e.detail ? tr(e.detail) : '', e.tags?.join(', ') ?? ''].filter(Boolean).join(' · ')} onClick={() => { stopTry(); onTake(); }} draggable
         onDragStart={(ev) => { stopTry(); shelfDragged.value = e; ev.dataTransfer?.setData(SHELF_MIME, e.id); if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copy'; }}
         onDragEnd={() => { shelfDragged.value = null; }}
-        onPointerEnter={(ev) => { setPlaying(true); if (ev.pointerType === 'mouse') hold.current = setTimeout(() => void tryShelf(e), HOVER_TRY); }}
-        onPointerLeave={() => { setPlaying(false); stopTry(); }} onFocus={() => setPlaying(true)} onBlur={() => setPlaying(false)}>
+        onPointerEnter={(ev) => { setPlaying(true); if (sound) { if (ev.pointerType === 'mouse') hear(sound); } else if (ev.pointerType === 'mouse') hold.current = setTimeout(() => void tryShelf(e), HOVER_TRY); }}
+        onPointerLeave={() => { setPlaying(false); stopTry(); }} onFocus={() => { setPlaying(true); if (sound) hear(sound); }} onBlur={() => { setPlaying(false); if (sound) stopHearing(); }}>
         <span class="shelf-thumb">
           {pic ? <img src={pic.urls[Math.min(frame, pic.urls.length - 1)]} alt="" draggable={false} /> : null}
           {(!pic || pic.blank) && <Icon name={icon} />}
           {pic && pic.urls.length > 1 && <i class="shelf-moving" aria-hidden="true" />}
+          {e.seconds !== undefined && <span class="shelf-seconds">{t('shelf.seconds', { n: num(e.seconds, 1) })}</span>}
         </span>
         <span class="shelf-name">{name}</span>
+        {e.category === 'sounds' && e.detail && <span class="shelf-sub">{tr(e.detail)}</span>}
       </button>
       <button class={`icon-btn xs shelf-star${favourite ? ' on' : ''}`} aria-pressed={favourite} title={favourite ? t('shelf.unfavourite') : t('shelf.favourite')} aria-label={`${favourite ? t('shelf.unfavourite') : t('shelf.favourite')} · ${name}`} onClick={() => toggleFavourite(e.id)}><Icon name="star" /></button>
     </div>

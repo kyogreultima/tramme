@@ -949,6 +949,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **F13 · Presets de son** `fonction` `lu` `M`
   - Les 13 sons fabriqués et les 421 sons fournis : écoute au survol, forme d'onde, étiquettes, durée. Associer un son à une animation ou à une transition (« swoosh » avec « glissé »), activable d'une case. 20 ambiances et 20 lits de musique fabriqués par le code (`sound-presets.ts` montre comment), sans licence à suivre.
+  - Découpage (case découpée avant d'être faite) :
+    - [x] **F13.1** Sons de la galerie : écoute au survol (et au focus clavier), forme d'onde, durée et étiquettes visibles sur la tuile ; l'écoute s'arrête en quittant la tuile. Test : une tuile de son survolée joue le son et l'arrête en sortant ; la durée et le type s'affichent.
+      - **Fait** : Tuiles de son de la galerie : durée en badge (« 1,6 s »), type traduit sous le nom (nouvelles clés soundKinds.*), étiquettes dans l'info-bulle ; écoute au survol et au focus clavier par apps/editor/src/ui/hear.ts (un son à la fois, échantillons gardés), arrêt en quittant. La forme d'onde existait déjà. Test : packages/cli/test/editor/sound-tiles.test.ts (Chrome).
+    - [ ] **F13.2** Associer un son à une animation ou à une transition, activable d'une case dans la galerie (« Sons avec les animations ») : prendre « glissé » pose aussi un « swoosh » à son départ, une transition pose son souffle à la coupe. Test : case cochée, l'entrée pose l'animation et le son au bon instant ; décochée, l'animation seule.
+    - [ ] **F13.3** 20 ambiances et 20 lits de musique écrits en code dans `sound-presets.ts` (sans licence à suivre), rangés à part dans l'onglet Sons. Test : chacun se rend en son non muet de la bonne durée, et ils diffèrent tous entre eux.
 
 - [ ] **F14 · Presets de caméra et de vidéo** `fonction` `idée` `M`
   - Zoom lent, zoom d'impact, tremblement d'épaule, panoramique, suivi d'un visage, arrêt sur image avec titre, ralenti puis accéléré, écran partagé (8 dispositions), image dans l'image (6 places, bordure, ombre), miroir, kaléidoscope, défilement de téléphone.
