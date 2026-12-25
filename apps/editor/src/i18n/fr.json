@@ -2591,6 +2591,11 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Backdrop": "Fond animé",
+    "dark": "sombre",
+    "light": "clair",
+    "lay the kit's background surface under the film, in its colours (no by default)": "poser le fond du kit sous le film, à ses couleurs (non par défaut)",
+    "the kit's light or dark version (its own by default)": "la version claire ou sombre du kit (la sienne par défaut)",
     "Border (px)": "Bordure (px)",
     "Mirror": "Miroir",
     "Shadow": "Ombre",

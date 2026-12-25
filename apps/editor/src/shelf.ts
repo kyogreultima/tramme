@@ -22,6 +22,7 @@ import { SHOW_NAMES, SHOW_PACKAGES } from './show-packages.ts';
 import { CAMERA_MOVE_NAMES, CAMERA_MOVES } from './camera-moves.ts';
 import { TRANSITION_KINDS, transitionPlan, type TransitionKind } from './transitions.ts';
 import { motionSoundTimes, TRANSITION_SOUNDS } from './sound-pairs.ts';
+import { KIT_WITH_TOKENS, stringToken } from './recipes.ts';
 import type { SoundEntry } from '@tramme/core';
 
 export type ShelfCategory = 'layers' | 'titles' | 'animations' | 'transitions' | 'effects' | 'colours' | 'backgrounds' | 'sounds' | 'models' | 'mine';
@@ -283,7 +284,8 @@ export function pairedSound(e: ShelfEntry, ctx: Pick<ShelfContext, 'doc' | 'comp
   const a = e.action;
   if (a.kind === 'motion') return ctx.selection.length ? motionSoundTimes(ctx.doc, ctx.compId, ctx.selection, a.role, a.motion) : null;
   // the cut is where the chosen clip starts: the transition is centred on it
-  if (a.kind === 'transition') { const l = ctx.doc.compositions[ctx.compId]?.layers[ctx.selection[0]]; return l ? { sound: TRANSITION_SOUNDS[a.transition], times: [l.in ?? 0] } : null; }
+  // a kit's own cut sound, when the film has one (plan F15.1)
+  if (a.kind === 'transition') { const l = ctx.doc.compositions[ctx.compId]?.layers[ctx.selection[0]]; return l ? { sound: stringToken(ctx.doc, KIT_WITH_TOKENS.cut) ?? TRANSITION_SOUNDS[a.transition], times: [l.in ?? 0] } : null; }
   return null;
 }
 

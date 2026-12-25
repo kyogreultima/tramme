@@ -141,6 +141,17 @@ export interface KitType {
   tokens: Record<string, Token>;
   /** the kit's typeface: a font file (woff2) the kit tool brings into the project as a font asset, so the film also keeps one voice */
   font?: { family: string; url: string; weight?: string };
+  /** which film the kit's own tokens make: a light one (a pale plate) or a dark one (plan F15); light when it says none */
+  scheme?: 'light' | 'dark';
+  /** the tokens that change for the kit's other version: dark when it is light, light when it is dark (usually the plate, the ink, the accents) */
+  other?: Record<string, Token>;
+  /**
+   * What goes with the kit beyond its tokens (plan F15): the transition the recipes cut with (wipe, circle, bars or
+   * flash), the background surface it can lay under a film (a surface kind), and two sounds of the library by id: the
+   * one a cut takes, and a music bed. The kit tool keeps them as string tokens (kitTransition, kitBackground, kitCut,
+   * kitBed) that the tools read as their defaults.
+   */
+  with?: { transition?: string; background?: string; cut?: string; bed?: string };
 }
 
 export const TOOL_NAME = /^[A-Za-z][\w.-]{0,63}$/;

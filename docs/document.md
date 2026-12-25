@@ -406,11 +406,15 @@ Each sample is `{ t, layers }`; a placed layer has `id`, `layer`, `node`, `props
 
 A plugin may also export `kits`: style kits applied by the `kit` tool, as design tokens. The recipes (`kinetic-title`, `bar-chart`, `stat`, `transition`, `quote`, `logo-reveal`, `list`, `timeline`, `split-screen`, `map-journey`) and the dressings read these token names: `plate`, `ink`, `accent`, `accent2` (colours), `enter`, `exit` (curves), `pace` (seconds of an entrance), `stagger` (seconds between siblings). A kit may also name a `font` (`family`, `url` of a woff2, optional `weight` range): applying it fetches the file once and keeps it in the project as a font asset, so the film holds its voice offline too.
 
+A kit has two versions: its `scheme` says which its own tokens make (`light`, the default, or `dark`), and `other` holds the tokens that change for the other one (usually `plate`, `ink` and the accents); the `kit` tool's `scheme` input picks one. A kit may also say what goes with it in `with`: the `transition` the recipes cut with (`wipe`, `circle`, `bars` or `flash`), the `background` surface it can lay under the film (a kind of the `surface` tool), and two sounds of the library by id, the `cut` a transition takes and a music `bed`. Applying the kit keeps them as string tokens (`kitTransition`, `kitBackground`, `kitCut`, `kitBed`) that the tools read as their defaults.
+
 ```js
 export const kits = [{
   name: 'brand', title: 'Our brand', description: 'navy and coral, brisk',
   tokens: { plate: { type: 'color', value: '#0B1B3F' }, ink: { type: 'color', value: '#FFFFFF' }, accent: { type: 'color', value: '#FF6F59' },
     enter: { type: 'ease', value: [0.16, 1, 0.3, 1] }, pace: { type: 'number', value: 0.5 }, stagger: { type: 'number', value: 0.05 } },
+  scheme: 'dark', other: { plate: { type: 'color', value: '#F5F1EA' }, ink: { type: 'color', value: '#0B1B3F' } },
+  with: { transition: 'wipe', background: 'mesh', cut: 'synth-swoosh', bed: 'synth-bed-corporate' },
 }];
 ```
 

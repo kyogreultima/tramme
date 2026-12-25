@@ -14,6 +14,7 @@ import { adder } from './templates.ts';
 import { clip, isToolAsset, mediaAssetsOf } from './model.ts';
 import { slugOf } from './typefaces/files.ts';
 import { spokenOf } from './moments.ts';
+import { SURFACES, surfaceLayer, type SurfaceKind } from './surfaces.ts';
 
 // ── the look of the document ─────────────────────────────────
 type Bezier = [number, number, number, number];
@@ -274,7 +275,9 @@ const transition: ToolType<TransitionArgs> = {
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), cut = atOf(ctx, a.at), d = a.duration ?? 0.8;
     const t0 = r(Math.max(0, cut - d / 2)), t1 = r(Math.min(c.duration, cut + d / 2)), W = c.width, H = c.height;
     const { add, done } = adder(doc, ctx.compId);
-    const kind = a.style ?? 'wipe';
+    // the kit's transition when the film has one (plan F15.1)
+    const kitStyle = stringToken(doc, KIT_WITH_TOKENS.transition) as typeof a.style;
+    const kind = a.style ?? (kitStyle && ['wipe', 'circle', 'bars', 'flash'].includes(kitStyle) ? kitStyle : 'wipe');
     if (kind === 'wipe') {
       add('transition', { type: 'shape.rect', name: 'Transition · wipe', in: t0, out: t1, transform: { position: { $k: [{ t: t0, v: [r(-W * 0.6), r(H / 2)], ease: s.enter }, { t: cut, v: [r(W / 2), r(H / 2)], ease: s.exit }, { t: t1, v: [r(W * 1.6), r(H / 2)] }] }, rotation: 0 }, props: { size: [r(W * 1.2), r(H * 1.1)], fill: s.accent } });
     } else if (kind === 'circle') {
@@ -714,20 +717,34 @@ const tok = (type: 'color' | 'ease' | 'number', value: unknown, description?: st
 
 // the kits' fonts: Fontsource files at a pinned version (the same file for every film), the variable ones under "<id>:vf"
 export const BUILTIN_KITS: KitType[] = [
-  { name: 'editorial', title: 'Editorial', description: 'paper and ink, a burnt orange accent, unhurried curves', font: { family: 'Newsreader', url: 'https://cdn.jsdelivr.net/fontsource/fonts/newsreader:vf@5.3.0/latin-wght-normal.woff2', weight: '200 800' }, tokens: { plate: tok('color', '#F4EFE6'), ink: tok('color', '#1B1A17'), accent: tok('color', '#C2410C'), accent2: tok('color', '#1E3A8A'), enter: tok('ease', [0.22, 1, 0.36, 1]), exit: tok('ease', [0.64, 0, 0.78, 0]), standard: tok('ease', [0.42, 0, 0.24, 1]), emphasized: tok('ease', [0.2, 0.8, 0.16, 1]), pace: tok('number', 0.7, 'seconds of an entrance'), stagger: tok('number', 0.07, 'seconds between siblings') } },
-  { name: 'hairline', title: 'Hairline', description: 'technical line drawings on paper: thin strokes, one accent, figures that answer the pointer', font: { family: 'IBM Plex Mono', url: 'https://cdn.jsdelivr.net/fontsource/fonts/ibm-plex-mono@5.3.0/latin-400-normal.woff2' }, tokens: { plate: tok('color', '#F7F5F0'), ink: tok('color', '#24241F'), accent: tok('color', '#0F62FE'), accent2: tok('color', '#9A968C'), enter: tok('ease', [0.16, 1, 0.3, 1]), exit: tok('ease', [0.7, 0, 0.84, 0]), standard: tok('ease', [0.4, 0, 0.2, 1]), emphasized: tok('ease', [0.2, 0, 0, 1]), pace: tok('number', 0.5, 'seconds of an entrance'), stagger: tok('number', 0.05, 'seconds between siblings') } },
-  { name: 'punchy', title: 'Punchy', description: 'black and white with a yellow accent, fast entrances that overshoot', font: { family: 'Archivo Black', url: 'https://cdn.jsdelivr.net/fontsource/fonts/archivo-black@5.3.0/latin-400-normal.woff2' }, tokens: { plate: tok('color', '#0E0E10'), ink: tok('color', '#FFFFFF'), accent: tok('color', '#FFD400'), accent2: tok('color', '#FF4D6D'), enter: tok('ease', [0.34, 1.56, 0.64, 1]), exit: tok('ease', [0.7, 0, 0.84, 0]), standard: tok('ease', [0.3, 0, 0.15, 1]), emphasized: tok('ease', [0.34, 1.3, 0.5, 1]), pace: tok('number', 0.4, 'seconds of an entrance'), stagger: tok('number', 0.04, 'seconds between siblings') } },
-  { name: 'calm', title: 'Calm', description: 'soft blue-grey, slow and smooth movements', font: { family: 'Karla', url: 'https://cdn.jsdelivr.net/fontsource/fonts/karla:vf@5.3.0/latin-wght-normal.woff2', weight: '200 800' }, tokens: { plate: tok('color', '#E8EEF2'), ink: tok('color', '#23313B'), accent: tok('color', '#5B8DB8'), accent2: tok('color', '#8FB89A'), enter: tok('ease', [0.45, 0, 0.2, 1]), exit: tok('ease', [0.55, 0, 0.55, 1]), standard: tok('ease', [0.45, 0, 0.25, 1]), emphasized: tok('ease', [0.25, 0.3, 0.2, 1]), pace: tok('number', 1, 'seconds of an entrance'), stagger: tok('number', 0.1, 'seconds between siblings') } },
-  { name: 'neon', title: 'Neon', description: 'a night plate, cyan and pink accents, sharp curves', font: { family: 'Space Grotesk', url: 'https://cdn.jsdelivr.net/fontsource/fonts/space-grotesk:vf@5.3.0/latin-wght-normal.woff2', weight: '300 700' }, tokens: { plate: tok('color', '#07060F'), ink: tok('color', '#F2F0FF'), accent: tok('color', '#22D3EE'), accent2: tok('color', '#F0ABFC'), enter: tok('ease', [0.16, 1, 0.3, 1]), exit: tok('ease', [0.7, 0, 0.84, 0]), standard: tok('ease', [0.3, 0, 0.1, 1]), emphasized: tok('ease', [0.18, 0.9, 0.2, 1]), pace: tok('number', 0.5, 'seconds of an entrance'), stagger: tok('number', 0.05, 'seconds between siblings') } },
+  { name: 'editorial', title: 'Editorial', description: 'paper and ink, a burnt orange accent, unhurried curves', font: { family: 'Newsreader', url: 'https://cdn.jsdelivr.net/fontsource/fonts/newsreader:vf@5.3.0/latin-wght-normal.woff2', weight: '200 800' }, tokens: { plate: tok('color', '#F4EFE6'), ink: tok('color', '#1B1A17'), accent: tok('color', '#C2410C'), accent2: tok('color', '#1E3A8A'), enter: tok('ease', [0.22, 1, 0.36, 1]), exit: tok('ease', [0.64, 0, 0.78, 0]), standard: tok('ease', [0.42, 0, 0.24, 1]), emphasized: tok('ease', [0.2, 0.8, 0.16, 1]), pace: tok('number', 0.7, 'seconds of an entrance'), stagger: tok('number', 0.07, 'seconds between siblings') }, scheme: 'light', other: { plate: tok('color', '#1B1A17'), ink: tok('color', '#F4EFE6'), accent: tok('color', '#F97316'), accent2: tok('color', '#93C5FD') }, with: { transition: 'wipe', background: 'paper', cut: 'synth-swoosh', bed: 'synth-bed-acoustic' } },
+  { name: 'hairline', title: 'Hairline', description: 'technical line drawings on paper: thin strokes, one accent, figures that answer the pointer', font: { family: 'IBM Plex Mono', url: 'https://cdn.jsdelivr.net/fontsource/fonts/ibm-plex-mono@5.3.0/latin-400-normal.woff2' }, tokens: { plate: tok('color', '#F7F5F0'), ink: tok('color', '#24241F'), accent: tok('color', '#0F62FE'), accent2: tok('color', '#9A968C'), enter: tok('ease', [0.16, 1, 0.3, 1]), exit: tok('ease', [0.7, 0, 0.84, 0]), standard: tok('ease', [0.4, 0, 0.2, 1]), emphasized: tok('ease', [0.2, 0, 0, 1]), pace: tok('number', 0.5, 'seconds of an entrance'), stagger: tok('number', 0.05, 'seconds between siblings') }, scheme: 'light', other: { plate: tok('color', '#16181D'), ink: tok('color', '#E8E6E0'), accent: tok('color', '#78A9FF'), accent2: tok('color', '#6F6B63') }, with: { transition: 'wipe', background: 'grid', cut: 'interface-click-001', bed: 'synth-bed-minimal' } },
+  { name: 'punchy', title: 'Punchy', description: 'black and white with a yellow accent, fast entrances that overshoot', font: { family: 'Archivo Black', url: 'https://cdn.jsdelivr.net/fontsource/fonts/archivo-black@5.3.0/latin-400-normal.woff2' }, tokens: { plate: tok('color', '#0E0E10'), ink: tok('color', '#FFFFFF'), accent: tok('color', '#FFD400'), accent2: tok('color', '#FF4D6D'), enter: tok('ease', [0.34, 1.56, 0.64, 1]), exit: tok('ease', [0.7, 0, 0.84, 0]), standard: tok('ease', [0.3, 0, 0.15, 1]), emphasized: tok('ease', [0.34, 1.3, 0.5, 1]), pace: tok('number', 0.4, 'seconds of an entrance'), stagger: tok('number', 0.04, 'seconds between siblings') }, scheme: 'dark', other: { plate: tok('color', '#FFFFFF'), ink: tok('color', '#0E0E10'), accent: tok('color', '#E6B800'), accent2: tok('color', '#E0294F') }, with: { transition: 'bars', background: 'stripes', cut: 'synth-whoosh', bed: 'synth-bed-sport' } },
+  { name: 'calm', title: 'Calm', description: 'soft blue-grey, slow and smooth movements', font: { family: 'Karla', url: 'https://cdn.jsdelivr.net/fontsource/fonts/karla:vf@5.3.0/latin-wght-normal.woff2', weight: '200 800' }, tokens: { plate: tok('color', '#E8EEF2'), ink: tok('color', '#23313B'), accent: tok('color', '#5B8DB8'), accent2: tok('color', '#8FB89A'), enter: tok('ease', [0.45, 0, 0.2, 1]), exit: tok('ease', [0.55, 0, 0.55, 1]), standard: tok('ease', [0.45, 0, 0.25, 1]), emphasized: tok('ease', [0.25, 0.3, 0.2, 1]), pace: tok('number', 1, 'seconds of an entrance'), stagger: tok('number', 0.1, 'seconds between siblings') }, scheme: 'light', other: { plate: tok('color', '#1D2A33'), ink: tok('color', '#E8EEF2'), accent: tok('color', '#8DB8DE'), accent2: tok('color', '#A6CFAF') }, with: { transition: 'circle', background: 'aurora', cut: 'synth-swell', bed: 'synth-bed-ambient' } },
+  { name: 'neon', title: 'Neon', description: 'a night plate, cyan and pink accents, sharp curves', font: { family: 'Space Grotesk', url: 'https://cdn.jsdelivr.net/fontsource/fonts/space-grotesk:vf@5.3.0/latin-wght-normal.woff2', weight: '300 700' }, tokens: { plate: tok('color', '#07060F'), ink: tok('color', '#F2F0FF'), accent: tok('color', '#22D3EE'), accent2: tok('color', '#F0ABFC'), enter: tok('ease', [0.16, 1, 0.3, 1]), exit: tok('ease', [0.7, 0, 0.84, 0]), standard: tok('ease', [0.3, 0, 0.1, 1]), emphasized: tok('ease', [0.18, 0.9, 0.2, 1]), pace: tok('number', 0.5, 'seconds of an entrance'), stagger: tok('number', 0.05, 'seconds between siblings') }, scheme: 'dark', other: { plate: tok('color', '#F4F2FF'), ink: tok('color', '#120F24'), accent: tok('color', '#0891B2'), accent2: tok('color', '#C026D3') }, with: { transition: 'flash', background: 'retro', cut: 'synth-glitch', bed: 'synth-bed-synthwave' } },
 ];
 
-const kit: ToolType<{ kit: string; background?: boolean; font?: boolean }> = {
+/** the string tokens a kit's companions are kept as (plan F15.1), read by the tools as their defaults */
+export const KIT_WITH_TOKENS = { transition: 'kitTransition', background: 'kitBackground', cut: 'kitCut', bed: 'kitBed' } as const;
+
+/** a string token of the document, if it holds one */
+export const stringToken = (doc: TrammeDoc, name: string): string | undefined => (doc.tokens?.[name]?.type === 'string' && typeof doc.tokens[name].value === 'string' ? (doc.tokens[name].value as string) : undefined);
+
+/** a kit's tokens for the version asked: its own, with its other version's on top when that one is asked for */
+export function kitTokens(k: KitType, scheme?: 'light' | 'dark'): Record<string, { type: string; value: unknown; description?: string }> {
+  const own = k.scheme ?? 'light';
+  return { ...k.tokens, ...(scheme && scheme !== own ? k.other ?? {} : {}) };
+}
+
+const kit: ToolType<{ kit: string; scheme?: 'light' | 'dark'; background?: boolean; backdrop?: boolean; font?: boolean }> = {
   name: 'kit', title: 'Style kit', description: 'applies a motion language (colours, curves, pace, font) as the design tokens that recipes and dressings follow',
   input: {
     type: 'object',
     properties: {
       kit: { type: 'string', format: 'kit', title: 'Kit' },
+      scheme: { enum: ['light', 'dark'], title: 'Version', description: 'the kit\'s light or dark version (its own by default)' },
       background: { type: 'boolean', title: 'Background', description: 'the composition takes the kit\'s plate' },
+      backdrop: { type: 'boolean', title: 'Backdrop', description: 'lay the kit\'s background surface under the film, in its colours (no by default)' },
       font: { type: 'boolean', title: 'Font', description: 'bring the kit\'s font file into the project (yes by default)' },
     },
     required: ['kit'],
@@ -736,8 +753,20 @@ const kit: ToolType<{ kit: string; background?: boolean; font?: boolean }> = {
   run(a, ctx) {
     const found = ctx.registry.listKits().find((k) => k.kit.name === a.kit);
     if (!found) throw new Error(`unknown kit: ${a.kit} (${ctx.registry.listKits().map((k) => k.kit.name).join(', ')})`);
-    const ops: Op[] = Object.entries(found.kit.tokens).map(([n, value]) => ({ op: 'add', path: pointer('tokens', n), value }));
-    if (a.background !== false && found.kit.tokens.plate) ops.push({ op: 'add', path: pointer('compositions', ctx.compId, 'background'), value: '@plate' });
+    const tokens = kitTokens(found.kit, a.scheme);
+    const ops: Op[] = Object.entries(tokens).map(([n, value]) => ({ op: 'add', path: pointer('tokens', n), value }));
+    // what goes with the kit, kept as string tokens the tools read; a kit without one takes the earlier kit's away
+    for (const [k, n] of Object.entries(KIT_WITH_TOKENS)) {
+      const v = found.kit.with?.[k as keyof typeof KIT_WITH_TOKENS];
+      if (v) ops.push({ op: 'add', path: pointer('tokens', n), value: { type: 'string', value: v } });
+      else if (ctx.doc.tokens?.[n]) ops.push({ op: 'remove', path: pointer('tokens', n) });
+    }
+    if (a.background !== false && tokens.plate) ops.push({ op: 'add', path: pointer('compositions', ctx.compId, 'background'), value: '@plate' });
+    const backdropKind = found.kit.with?.background;
+    if (a.backdrop && backdropKind && backdropKind in SURFACES) {
+      const c = ctx.doc.compositions[ctx.compId], id = (() => { let k = 'kit-backdrop', n = 2; while (c.layers[k]) k = `kit-backdrop-${n++}`; return k; })();
+      ops.push({ op: 'add', path: pointer('compositions', ctx.compId, 'layers', id), value: surfaceLayer(backdropKind as SurfaceKind, c, ['@plate', '@accent'], { name: `Backdrop · ${found.kit.title ?? found.kit.name}` }) }, { op: 'replace', path: pointer('compositions', ctx.compId, 'order'), value: [id, ...c.order] });
+    }
     const done = (fontNote: string) => ({ ops, label: `Style kit ${found.kit.title ?? found.kit.name}`, text: `Kit ${found.kit.name}: tokens ${Object.keys(found.kit.tokens).join(', ')} set${a.background !== false && found.kit.tokens.plate ? ', background @plate' : ''}${fontNote}. Existing layers keep their colours unless they use these tokens.` });
     // the kit's font: fetched once, kept as a project file, so the film holds its voice offline too
     const f = found.kit.font, has = Object.values(ctx.doc.assets).some((x) => x.type === 'font');
