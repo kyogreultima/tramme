@@ -1,0 +1,82 @@
+{
+ "example anime": {
+  "passes": 16,
+  "canvases": 0,
+  "filtered": 26956800,
+  "layers": 44,
+  "decoded": 0,
+  "bytes": 0
+ },
+ "example launch-film": {
+  "passes": 20,
+  "canvases": 1,
+  "filtered": 0,
+  "layers": 346,
+  "decoded": 0,
+  "bytes": 2883856
+ },
+ "example product-loop": {
+  "passes": 13,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 32,
+  "decoded": 0,
+  "bytes": 0
+ },
+ "example showreel": {
+  "passes": 23,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 226,
+  "decoded": 0,
+  "bytes": 3110400
+ },
+ "load crossfade4k": {
+  "passes": 4,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 4,
+  "decoded": 20,
+  "bytes": 0
+ },
+ "load effects": {
+  "passes": 17,
+  "canvases": 0,
+  "filtered": 165888000,
+  "layers": 80,
+  "decoded": 0,
+  "bytes": 0
+ },
+ "load instances": {
+  "passes": 2,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 1201,
+  "decoded": 0,
+  "bytes": 0
+ },
+ "load layers": {
+  "passes": 2,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 400,
+  "decoded": 0,
+  "bytes": 0
+ },
+ "load simulation": {
+  "passes": 2,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 4,
+  "decoded": 1,
+  "bytes": 0
+ },
+ "load video4k": {
+  "passes": 4,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 2,
+  "decoded": 10,
+  "bytes": 0
+ }
+}

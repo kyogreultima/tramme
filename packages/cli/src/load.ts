@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DOCUMENT } from '@tramme/project';
-import { loadCases } from '../../../bench/load/cases.ts';
+import { loadCases, type LoadCase } from '../../../bench/load/cases.ts';
 import { launch } from './browser.ts';
 import { renderVideo } from './jobs.ts';
 import { loadTable, type LoadResult } from './load-report.ts';
@@ -27,6 +27,17 @@ export interface LoadOptions {
   before?: string;
 }
 
+/** the media a case points to, made by ffmpeg in its folder (once: kept between runs) */
+export function makeCaseMedia(c: LoadCase, dir: string, say = (m: string) => console.log(m)) {
+  for (const [rel, args] of Object.entries(c.media ?? {})) {
+    const target = path.join(dir, rel);
+    if (fs.existsSync(target)) continue;
+    say(`${c.id}: making ${rel}`);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    execFileSync(FFMPEG, ['-y', '-loglevel', 'error', ...args, target], { stdio: 'inherit' });
+  }
+}
+
 export async function runLoad(names: string[], opts: LoadOptions = {}): Promise<LoadResult[]> {
   const all = loadCases();
   const unknown = names.filter((n) => !all.some((c) => c.id === n));
@@ -40,13 +51,7 @@ export async function runLoad(names: string[], opts: LoadOptions = {}): Promise<
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, DOCUMENT);
     fs.writeFileSync(file, JSON.stringify(c.doc, null, 2));
-    for (const [rel, args] of Object.entries(c.media ?? {})) {
-      const target = path.join(dir, rel);
-      if (fs.existsSync(target)) continue;
-      console.log(`${c.id}: making ${rel}`);
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      execFileSync(FFMPEG, ['-y', '-loglevel', 'error', ...args, target], { stdio: 'inherit' });
-    }
+    makeCaseMedia(c, dir);
     const main = c.doc.compositions[c.doc.root];
     const to = opts.frames ? Math.min(main.duration, opts.frames / main.fps) : undefined;
     console.log(`${c.id}: ${c.title}`);

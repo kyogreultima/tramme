@@ -532,7 +532,11 @@ const blurSteps = (sigma: number) => [[1, 0], [0, 1]].map((dir) => ({ code: BLUR
  * reported and the frame goes on; elsewhere (an export) the frame stops with
  * a LayerError that names the layer, the instant and the cause.
  */
+/** layers painted since the count was last read: a measure of a frame's work, never of its time (plan E13) */
+export const layerPaints = { n: 0 };
+
 function drawLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv) {
+  layerPaints.n++;
   try { paintLayer(ctx, L, env); }
   catch (e) {
     const err = e instanceof LayerError ? e : new LayerError(L.id, L.layer.name, '', env.t ?? 0, e instanceof Error ? e : new Error(String(e)));

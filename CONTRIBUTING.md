@@ -40,6 +40,8 @@ The reference pictures (`packages/cli/test/references/`, 320 × 180, lossless We
 
 Old projects (`packages/cli/test/fixtures/old-docs/`) are the projects each published version saved, made again by that version's own code and drawn by its own `tramme still`. `packages/cli/test/old-docs.test.ts` opens them with today's code: they must read in full, pass the checks and give the same pictures. After a release, `pnpm audit:old-docs` adds the new version's projects (it checks out each release tag in a temporary folder). A project saved by a newer version than the one opening it (a later `schema`, or settings this version does not know) opens read-only in the editor and is never written back.
 
+The work of a frame (`packages/cli/test/frame-work.test.ts`) is counted, never timed: on the four examples and the load cases of `bench/load`, the GLSL passes, canvases made, pixels drawn through a canvas filter, layers painted, video frames decoded and bytes set aside per frame, against `packages/cli/test/fixtures/frame-work.json`. A count that grows by more than 10 % fails. When more work is meant, run the test with `TRAMME_WORK_ACCEPT=1` and commit the file with the change.
+
 "nothing to see" is not a fault by itself: it is what a layer that needs a file, or an effect at neutral settings, draws. Look at the sheets yourself whenever a change touches rendering, and keep the one from before to compare.
 
 ## Where things are
