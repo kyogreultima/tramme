@@ -100,6 +100,8 @@ export const EFFECT_NOTES: Record<string, AiNotes> = {
   'fx.heatHaze': { when: 'a desert road, a fire, an engine, a hot summer feel; at the bottom of a plate', avoid: 'everywhere at once: heat rises from something' },
   'fx.bend': { when: 'a title on an arch, a banner that bows, a cartoon flex (animate it)', avoid: 'a big bend on long text' },
   'fx.perspective': { when: 'a screen or a sign turned in the scene, a picture laid on a table, a 3D card flip feel', avoid: 'when the layer itself can be turned in 3D: turning the layer keeps its edges sharp' },
+  'fx.liquify': { when: 'a small reshape by hand: a smile lifted, a product bent, a logo nudged; the person pushes on the picture', avoid: 'many pushes over a face: it soon looks wrong' },
+  'fx.mesh': { when: 'a picture fitted onto a curved surface, a flag or a sheet bent by hand, a playful squash; 2 to 4 columns and rows', avoid: 'a fine grid for a simple bend (use fx.bend)' },
   'fx.shadow': { when: 'lifting text or cards off a busy picture', example: { color: 'rgba(0,0,0,0.45)', blur: 24, offset: [0, 10] } },
   'fx.glow': { when: 'neon type and icons on dark plates', avoid: 'strength over 2 on body text' },
   'fx.color': { when: 'matching footage, desaturating a background so the subject stands out' },

@@ -2275,6 +2275,7 @@
     "hdrUnavailable": "HDR : le canevas de ce navigateur ne peut pas encore le tenir, l'export reste en SDR"
   },
   "viewport": {
+    "push": "Pousser",
     "dropOnFrame": "Relâchez pour remplir l'écran",
     "frameFilled": "{name} remplit l'écran",
     "scopes": "Scopes",
@@ -2743,6 +2744,16 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Liquify": "Liquéfier",
+    "Mesh warp": "Grille de déformation",
+    "Pushes": "Poussées",
+    "Brush size": "Taille du pinceau",
+    "Points": "Points",
+    "how far round each push the picture moves: 1 the layer's box": "jusqu'où l'image bouge autour de chaque poussée : 1, le cadre du calque",
+    "pairs of points in the layer's box: where each push starts, then where it ends": "des paires de points dans le cadre du calque : où commence chaque poussée, puis où elle finit",
+    "the picture pushed by hand like wet paint: Alt+drag on it to push, drag a push's end to change it": "l'image poussée à la main comme de la peinture fraîche : Alt + glisser dessus pour pousser, glisser le bout d'une poussée pour la changer",
+    "a grid over the layer whose points you drag on the picture, the picture following them": "une grille sur le calque dont vous glissez les points sur l'image, l'image les suivant",
+    "where each point of the grid is, in the layer's box, row by row": "où est chaque point de la grille, dans le cadre du calque, rangée par rangée",
     "Along": "Selon",
     "Bend": "Courbure",
     "Field of view": "Champ de vision",

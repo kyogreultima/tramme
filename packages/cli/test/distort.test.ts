@@ -137,4 +137,26 @@ describe.skipIf(!CHROME)('distortions', () => {
     let left = 0, right = W - 1; while (left < W && !lit2(left)) left++; while (right > 0 && !lit2(right)) right--;
     expect(heightAt(left + 3)).toBeGreaterThan(heightAt(right - 3) + 10);
   }, 60_000);
+
+  it('pushes the picture round a liquify push only, and pulls a mesh corner where its point goes', async () => {
+    const dot = { d: rect(160, 90, 12, 12) };
+    const plain = await still(film(null, dot));
+    // a push from the middle 40 px to the right (the box is the frame: 40/320 of it)
+    const l = await still(film({ type: 'fx.liquify', props: { points: [[0.5, 0.5], [0.625, 0.5]], radius: 0.4 } }, dot));
+    expect(lit(l, 190, 80, 215, 100)).toBeGreaterThan(40);
+    expect(lit(l, 150, 80, 170, 100)).toBeLessThan(lit(plain, 150, 80, 170, 100) / 2);
+    // far from the push, as it was
+    const far = { f: rect(20, 20, 10, 10) };
+    const lf = await still(film({ type: 'fx.liquify', props: { points: [[0.5, 0.5], [0.625, 0.5]], radius: 0.4 } }, far));
+    expect(lit(lf, 10, 10, 30, 30)).toBe(lit(await still(film(null, far)), 10, 10, 30, 30));
+    // a 2 × 2 mesh whose middle point is pulled to the right: the dot in the middle follows it
+    const pts = [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.625, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]];
+    const m = await still(film({ type: 'fx.mesh', props: { cols: 2, rows: 2, points: pts } }, dot));
+    expect(lit(m, 190, 80, 215, 100)).toBeGreaterThan(40);
+    // the corners stay where they were
+    const corner = { k: rect(6, 6, 12, 12) };
+    expect(lit(await still(film({ type: 'fx.mesh', props: { cols: 2, rows: 2, points: pts } }, corner)), 0, 0, 20, 20)).toBe(lit(await still(film(null, corner)), 0, 0, 20, 20));
+    // no points given: the grid as it is, the picture unchanged
+    expect(lit(await still(film({ type: 'fx.mesh', props: { cols: 3, rows: 3 } }, dot)), 140, 70, 180, 110)).toBe(lit(plain, 140, 70, 180, 110));
+  }, 60_000);
 });

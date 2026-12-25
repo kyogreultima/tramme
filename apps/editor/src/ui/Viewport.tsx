@@ -20,7 +20,7 @@ import { ensureDeclared, ensureSandboxDoc, moduleItemsOf } from '../plugins/sand
 import { fileProject, sameFileProject } from '../files.ts';
 import { handheld, openMenu, type MenuItem } from './controls.tsx';
 import { Icon } from './icons.tsx';
-import { m, t } from '../i18n/index.ts';
+import { m, t, tr } from '../i18n/index.ts';
 import { picking, pixelAt } from '../dropper.ts';
 import { grading, Scopes } from './Scopes.tsx';
 import { Loader } from './Logo.tsx';
@@ -211,6 +211,12 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
 
   /** where a property lives in the document: a mask's ('masks.<id>.<prop>') by the mask's place in the layer's list */
   const pathOf = (id: string, name: string) => {
+    // an effect's setting (its handles on the picture: plan H8.4)
+    const fx = /^effects\.([^.]+)\.(.+)$/.exec(name);
+    if (fx) {
+      const i = (S.doc.peek().compositions[compId]?.layers[id]?.effects ?? []).findIndex((x) => x.id === fx[1]);
+      return pointer('compositions', compId, 'layers', id, 'effects', i, 'props', fx[2]);
+    }
     const mask = /^masks\.([^.]+)\.(.+)$/.exec(name);
     if (!mask) return propPath(compId, id, name);
     const i = (S.doc.peek().compositions[compId]?.layers[id]?.masks ?? []).findIndex((x) => x.id === mask[1]);
@@ -307,6 +313,51 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
       last = h.kind === 'distance' ? Math.round(Math.hypot(q.x - fx, q.y - fy) * (h.factor ?? 1) * 10) / 10 : [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10];
       draft(opsFor(id, h.prop, last));
     }, () => { if (last !== null) commit(t('viewport.editName', { name: t(g.layer.node.props[h.prop]?.label ?? h.prop) }), opsFor(id, h.prop, last)); else cancelDraft(); });
+  };
+
+  // ── an effect's points on the picture (plan H8.4): in fractions of the layer's box on the canvas ──
+  /** the box the layer covers on the composition, as its effects' GLSL sees it */
+  const boxOf = (g: Geo) => { const pts = outline(g, c), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(1e-3, Math.max(...xs) - Math.min(...xs)), h: Math.max(1e-3, Math.max(...ys) - Math.min(...ys)) }; };
+  const fracOf = (g: Geo, p: Vec2): Vec2 => { const b = boxOf(g); return [Math.round(((p[0] - b.x) / b.w) * 1000) / 1000, Math.round(((p[1] - b.y) / b.h) * 1000) / 1000]; };
+  /** the selected layer's effects that show points, with their handles */
+  const effectHandles = (g: Geo) => (g.layer.effects ?? []).flatMap((e) => {
+    const def = S.registry.peek().hasEffect(e.type) ? S.registry.peek().effect(e.type) : null;
+    if (!def?.handles) return [];
+    try { return def.handles(e.props as never).map((h) => ({ fx: e.id, label: tr(def.title), ...h })); } catch { return []; }
+  });
+  /** a setting with one of its points moved: the whole vec2, or the entry of a points list */
+  const withPoint = (value: unknown, index: number | undefined, q: Vec2) => {
+    if (index === undefined) return q;
+    const list = Array.isArray(value) ? structuredClone(value) as unknown[] : [];
+    while (list.length < index) list.push(null);
+    list[index] = q;
+    return list;
+  };
+  const dragEffectHandle = (e: PointerEvent, g: Geo, h: { fx: string; prop: string; index?: number; label: string }) => {
+    const id = selected[0], name = `effects.${h.fx}.${h.prop}`;
+    if (!canEdit(id, name)) return;
+    e.stopPropagation();
+    const now0 = (g.layer.effects ?? []).find((x) => x.id === h.fx)?.props[h.prop];
+    // a mesh point not yet given: the others filled with where they stand
+    const def = (g.layer.effects ?? []).find((x) => x.id === h.fx);
+    const all = def && S.registry.peek().hasEffect(def.type) ? S.registry.peek().effect(def.type).handles?.(def.props as never) ?? [] : [];
+    const base = h.index !== undefined ? all.filter((x) => x.prop === h.prop && x.index !== undefined).reduce((list, x) => withPoint(list, x.index, x.at), now0) : now0;
+    let last: unknown = null;
+    track((ev2) => {
+      last = withPoint(base, h.index, fracOf(g, toComp(ev2)));
+      draft(opsFor(id, name, last));
+    }, () => { if (last !== null) commit(t('viewport.editName', { name: h.label }), opsFor(id, name, last)); else cancelDraft(); });
+  };
+  /** Alt+drag on a layer whose effect pushes (liquify): a push from where the drag starts to where it ends */
+  const pusher = (g: Geo) => (g.layer.effects ?? []).find((x) => S.registry.peek().hasEffect(x.type) && S.registry.peek().effect(x.type).drags === 'push');
+  const dragPush = (e: PointerEvent, g: Geo) => {
+    const id = selected[0], fx = pusher(g)!, name = `effects.${fx.id}.points`;
+    if (!canEdit(id, name)) return;
+    e.stopPropagation();
+    const from = fracOf(g, toComp(e)), had = Array.isArray(fx.props.points) ? fx.props.points as unknown[] : [];
+    let last: unknown = null;
+    track((ev2) => { last = [...had, from, fracOf(g, toComp(ev2))]; draft(opsFor(id, name, last)); },
+      () => { if (last !== null) commit(t('viewport.push'), opsFor(id, name, last)); else cancelDraft(); });
   };
 
   // ── a path property's vertices and tangents, and the anchor ──
@@ -465,6 +516,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     if (e.button !== 0 || S.draft.peek()) return;
     const p = toComp(e);
     if (intercept?.(p, e, () => pick(p), toComp)) return;
+    if (geo && selected.length === 1 && e.altKey && pusher(geo) && inside(geo, p)) { dragPush(e, geo); return; }
     if (geo && selected.length === 1 && inside(geo, p) && !e.altKey) { dragMove(e, selected[0], geo); return; }
     const id = pick(p);
     if (!id && e.pointerType === 'touch') { dragPan(e, () => { if (!e.shiftKey) select([]); }); return; }
@@ -626,6 +678,11 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
                 <line class="gizmo-anchor" x1={anchor[0]} y1={anchor[1] - 7 / scale} x2={anchor[0]} y2={anchor[1] + 7 / scale} />
                 <circle cx={anchor[0]} cy={anchor[1]} r={Math.max(handleR, 8 / scale)} fill="transparent" stroke="none" />
               </g>
+              {/* an effect's points, over the anchor: a mesh's middle point sits on it (plan H8.4) */}
+              {(() => { const b = boxOf(geo); return effectHandles(geo).map((h, i) => {
+                const x = b.x + h.at[0] * b.w, y = b.y + h.at[1] * b.h;
+                return <circle key={`fx${i}`} class="gizmo-handle effect-handle" cx={x} cy={y} r={handleR * 0.9} style={{ cursor: 'move' }} onPointerDown={(e) => dragEffectHandle(e as unknown as PointerEvent, geo, h)}><title>{h.label}</title></circle>;
+              }); })()}
             </g>;
           })()}
         </svg>

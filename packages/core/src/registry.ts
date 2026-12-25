@@ -66,6 +66,8 @@ export interface PropDef {
    * its effects (a datamosh, plan H7.3)
    */
   reads?: 'under' | 'before';
+  /** a json list of [x, y] points an effect's GLSL reads as \`uniform vec2 u_<name>[glPoints]\` and \`u_<name>_count\` (plan H8.4) */
+  glPoints?: number;
   /** false: static only (no keyframes, expression or link) */
   animatable?: boolean;
   /** null accepted as a value (paint: no fill) */
@@ -298,6 +300,16 @@ export interface Handle {
   factor?: number;
 }
 
+/**
+ * A point of an effect the editor shows on the picture to be dragged (plan H8.4): where it is in fractions of the
+ * layer's box (0, 0 its top left), and which setting it moves (a vec2, or the entry `index` of a points list)
+ */
+export interface EffectHandle {
+  prop: string;
+  at: Vec2;
+  index?: number;
+}
+
 /** a ready-made layer of the add menu (a node with its props, effects and transform), or a stack of effects to push onto the selected layers at once */
 export interface PresetType {
   name: string;
@@ -353,6 +365,10 @@ export interface EffectType<P = any> {
   needs?: string;
   /** 'motion': the editor measures the shot's movement (flow.ts) into its `motion` and `zoom` when the effect is added, and offers to measure it again */
   measures?: 'motion';
+  /** the points the editor shows on the picture to be dragged (plan H8.4) */
+  handles?(props: P): EffectHandle[];
+  /** 'push': Alt+drag on the picture adds a push to its `points` list (from where it starts to where it ends: plan H8.4) */
+  drags?: 'push';
   /**
    * a transition between two shots (plan G1): its `from` setting (type layer) names the outgoing shot, its
    * `duration` (s) runs from the layer's in point. The editor puts it on a cut like the built-in one, the

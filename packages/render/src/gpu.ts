@@ -36,6 +36,7 @@ export function uniformsOf(schema: PropSchema): string {
     if (d.type === 'layer') return `uniform sampler2D ${n}; uniform float ${n}_set;`;
     if (d.type === 'asset' && d.assetType === 'lut') return `uniform highp sampler3D ${n}; uniform float ${n}_size; uniform vec3 ${n}_min; uniform vec3 ${n}_max;`;
     if (d.type === 'path' && isCurve(d.format)) return `uniform sampler2D ${n};`;
+    if (d.type === 'json' && d.glPoints) return `uniform vec2 ${n}[${d.glPoints}]; uniform float ${n}_count;`;
     return '';
   }).filter(Boolean).join('\n');
 }
@@ -219,6 +220,14 @@ export function program(g: { gl: WebGL2RenderingContext; programs: Map<string, W
 export function setUniforms(gl: WebGL2RenderingContext, p: WebGLProgram, schema: PropSchema, props: Record<string, unknown>, firstUnit: number, textureOf: (name: string, value: unknown) => WebGLTexture | null, lutOf: (name: string, value: unknown) => Lut3D | null = () => null) {
   let unit = firstUnit;
   for (const [k, d] of Object.entries(schema)) {
+    // a points list: as many as it holds (at most glPoints), and how many
+    if (d.type === 'json' && d.glPoints) {
+      const n = `u_${k.replace(/\W/g, '_')}`, pts = (Array.isArray(props[k]) ? props[k] as unknown[] : []).filter((q): q is number[] => Array.isArray(q) && q.length >= 2).slice(0, d.glPoints);
+      const loc = gl.getUniformLocation(p, `${n}[0]`) ?? gl.getUniformLocation(p, n);
+      if (loc && pts.length) gl.uniform2fv(loc, pts.flatMap((q) => [Number(q[0]) || 0, Number(q[1]) || 0]));
+      gl.uniform1f(gl.getUniformLocation(p, `${n}_count`), pts.length);
+      continue;
+    }
     const loc = gl.getUniformLocation(p, `u_${k.replace(/\W/g, '_')}`);
     if (!loc) continue;
     const v = props[k];

@@ -2275,6 +2275,7 @@
     "hdrUnavailable": "HDR: this browser's canvas cannot hold it yet, the export stays SDR"
   },
   "viewport": {
+    "push": "Push",
     "dropOnFrame": "Drop to fill the screen",
     "frameFilled": "{name} fills the screen",
     "scopes": "Scopes",

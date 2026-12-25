@@ -117,6 +117,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Wave, ripple, twirl, bulge and pinch distortions.
 - Lens distortion (with correction), fisheye, polar coordinates, kaleidoscope and tile effects.
 - Turbulence, heat haze, bend and perspective distortions.
+- Liquify and mesh warp, edited with handles on the picture: Alt+drag to push, drag grid points.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

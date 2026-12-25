@@ -1897,6 +1897,104 @@ vec4 effect(vec2 uv) {
   },
 };
 
+/**
+ * Liquify (plan H8.4): pushes made by hand, each a pair of points in the layer's box (from, to): the picture around
+ * `to` read from around `from`, less and less away from it. Alt+drag on the picture adds one; their ends are handles.
+ */
+export const liquify: EffectType<{ points: [number, number][]; radius: number }> = {
+  type: 'fx.liquify', title: 'Liquify', category: 'Distort', stage: 'layer',
+  description: 'the picture pushed by hand like wet paint: Alt+drag on it to push, drag a push\'s end to change it',
+  drags: 'push',
+  props: {
+    points: { type: 'json', default: [], label: 'Pushes', animatable: false, hidden: true, glPoints: 16, description: 'pairs of points in the layer\'s box: where each push starts, then where it ends' },
+    radius: { type: 'number', default: 0.3, min: 0.02, max: 2, step: 0.01, label: 'Brush size', description: 'how far round each push the picture moves: 1 the layer\'s box' },
+  },
+  handles: (p) => (Array.isArray(p.points) ? p.points : []).flatMap((q, i) => (i % 2 === 1 && Array.isArray(q) ? [{ prop: 'points', index: i, at: [Number(q[0]), Number(q[1])] as [number, number] }] : [])),
+  canvas2d: { reach: () => Infinity },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec4 effect(vec2 uv) {
+  vec2 p = uv * uRes, s = p;
+  float R = boxRadius(u_radius);
+  for (int i = 0; i + 1 < 16; i += 2) {
+    if (float(i + 1) >= u_points_count) break;
+    vec2 from = boxPoint(u_points[i]), to = boxPoint(u_points[i + 1]);
+    float x = length(p - to) / R;
+    if (x < 1.0) { float w = (1.0 - x * x); s -= (to - from) * w * w; }
+  }
+  return readPx(s);
+}`,
+  },
+};
+
+/**
+ * A mesh warp (plan H8.4): a grid of up to 8 by 8 cells over the layer's box, whose points are dragged on the picture;
+ * each cell's picture stretched onto the cell as its points now stand. `points` holds where each point is (in the
+ * box, row by row from the top left); a point not given stays on the grid. Changing the grid's size lays it anew.
+ */
+export const mesh: EffectType<{ cols: number; rows: number; points: [number, number][] }> = {
+  type: 'fx.mesh', title: 'Mesh warp', category: 'Distort', stage: 'layer',
+  description: 'a grid over the layer whose points you drag on the picture, the picture following them',
+  props: {
+    cols: { type: 'number', default: 3, min: 1, max: 8, step: 1, label: 'Columns', animatable: false },
+    rows: { type: 'number', default: 3, min: 1, max: 8, step: 1, label: 'Rows', animatable: false },
+    points: { type: 'json', default: [], label: 'Points', hidden: true, glPoints: 81, description: 'where each point of the grid is, in the layer\'s box, row by row' },
+  },
+  handles: (p) => {
+    const c = Math.max(1, Math.min(8, Math.round(Number(p.cols) || 3))), r = Math.max(1, Math.min(8, Math.round(Number(p.rows) || 3)));
+    const pts = Array.isArray(p.points) ? p.points : [];
+    const out: { prop: string; index: number; at: [number, number] }[] = [];
+    for (let j = 0; j <= r; j++) for (let i = 0; i <= c; i++) {
+      const k = j * (c + 1) + i, q = pts[k];
+      out.push({ prop: 'points', index: k, at: Array.isArray(q) ? [Number(q[0]), Number(q[1])] : [i / c, j / r] });
+    }
+    return out;
+  },
+  canvas2d: { reach: () => Infinity },
+  gl: {
+    code: `#include <blur>
+${WARP}
+vec2 vertexAt(int i, int j, int c, int r) {
+  int k = j * (c + 1) + i;
+  return float(k) < u_points_count ? u_points[k] : vec2(float(i) / float(c), float(j) / float(r));
+}
+float cross2(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
+// where a point falls in the quad a b c d (u along a to b, v along a to d), or -1 (Quilez's inverse bilinear)
+vec2 inverseBilinear(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {
+  vec2 e = b - a, f = d - a, g = a - b + c - d, h = p - a;
+  float k2 = cross2(g, f), k1 = cross2(e, f) + cross2(h, g), k0 = cross2(h, e);
+  if (abs(k2) < 1e-6) { float v = -k0 / k1; return vec2((h.x - f.x * v) / (abs(e.x + g.x * v) > 1e-6 ? e.x + g.x * v : 1e-6), v); }
+  float w = k1 * k1 - 4.0 * k0 * k2;
+  if (w < 0.0) return vec2(-1.0);
+  w = sqrt(w);
+  float v1 = (-k1 - w) / (2.0 * k2), v2 = (-k1 + w) / (2.0 * k2);
+  float u1 = (h.x - f.x * v1) / (e.x + g.x * v1), u2 = (h.x - f.x * v2) / (e.x + g.x * v2);
+  if (abs(e.x + g.x * v1) < 1e-6) u1 = (h.y - f.y * v1) / (e.y + g.y * v1);
+  if (abs(e.x + g.x * v2) < 1e-6) u2 = (h.y - f.y * v2) / (e.y + g.y * v2);
+  bool ok1 = v1 >= 0.0 && v1 <= 1.0 && u1 >= 0.0 && u1 <= 1.0, ok2 = v2 >= 0.0 && v2 <= 1.0 && u2 >= 0.0 && u2 <= 1.0;
+  return ok1 ? vec2(u1, v1) : ok2 ? vec2(u2, v2) : vec2(-1.0);
+}
+vec4 effect(vec2 uv) {
+  int c = int(clamp(floor(u_cols + 0.5), 1.0, 8.0)), r = int(clamp(floor(u_rows + 0.5), 1.0, 8.0));
+  vec2 top = boxPoint(vec2(0.0)), size = (uBox.zw - uBox.xy) * uRes, p = uv * uRes;
+  vec2 f = vec2((p.x - top.x) / max(size.x, 1e-3), (top.y - p.y) / max(size.y, 1e-3));
+  for (int j = 0; j < 8; j++) {
+    if (j >= r) break;
+    for (int i = 0; i < 8; i++) {
+      if (i >= c) break;
+      vec2 q = inverseBilinear(f, vertexAt(i, j, c, r), vertexAt(i + 1, j, c, r), vertexAt(i + 1, j + 1, c, r), vertexAt(i, j + 1, c, r));
+      if (q.x >= 0.0) {
+        vec2 g = (vec2(float(i), float(j)) + q) / vec2(float(c), float(r));
+        return readPx(vec2(top.x + g.x * size.x, top.y - g.y * size.y));
+      }
+    }
+  }
+  return vec4(0.0);
+}`,
+  },
+};
+
 export const shadow: EffectType<{ color: string; blur: number; offset: [number, number] }> = {
   type: 'fx.shadow', title: 'Drop shadow', category: 'Effects', stage: 'layer',
   props: {
