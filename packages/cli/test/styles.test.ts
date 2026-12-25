@@ -65,4 +65,30 @@ describe.skipIf(!CHROME)('the layer styles', () => {
     expect(at(b, 263, 143)).toBe(0);
     expect(at(b, 210, 105)).toBeGreaterThan(0x60);
   }, 60_000);
+
+  it('runs a long shadow its length, and an extrusion its depth, the way they fall', async () => {
+    const small = { type: 'shape.rect', transform: { position: [100, 60] }, props: { size: [40, 40], fill: '#FFFFFF' } };
+    const sh = await still(film(small, { type: 'fx.longShadow', props: { angle: 0, length: 60, color: '#FF0000', fade: 0 } }));
+    // to the right of the square (x 120): red for 60 px, then black; nothing to its left
+    expect([sh[(60 * W + 125) * 3], sh[(60 * W + 175) * 3], sh[(60 * W + 185) * 3], sh[(60 * W + 75) * 3]]).toEqual([255, 255, 0, 0]);
+    const ex = await still(film(small, { type: 'fx.extrude', props: { angle: 90, depth: 20, color: '#00FF00', color2: '#00FF00' } }));
+    // below it (y 80): green for 20 px
+    expect([ex[(85 * W + 100) * 3 + 1], ex[(98 * W + 100) * 3 + 1], ex[(104 * W + 100) * 3 + 1]]).toEqual([255, 255, 0]);
+  }, 60_000);
+
+  it('mirrors the layer under itself past its gap, fading (reflection), and lays a gradient over its shape', async () => {
+    const white = { type: 'shape.rect', transform: { position: [160, 50] }, props: { size: [100, 40], fill: '#FFFFFF' } };
+    const r = await still(film(white, { type: 'fx.reflection', props: { height: 1, opacity: 0.5, gap: 10 } }));
+    // bottom at y 70: the gap, then about half white fading to nothing 40 px later
+    expect(at(r, 160, 74)).toBe(0);
+    expect(Math.abs(at(r, 160, 82) - 120)).toBeLessThan(20);
+    expect(at(r, 160, 100)).toBeLessThan(at(r, 160, 84));
+    expect(at(r, 160, 125)).toBe(0);
+    const g = await still(film(white, { type: 'fx.gradientOverlay', props: { from: '#FF0000', to: '#0000FF', angle: 90, opacity: 1 } }));
+    // red at its top, blue at its bottom, nothing outside
+    const px = (x: number, y: number) => [g[(y * W + x) * 3], g[(y * W + x) * 3 + 2]];
+    expect(px(160, 32)[0]).toBeGreaterThan(200);
+    expect(px(160, 68)[1]).toBeGreaterThan(200);
+    expect(px(160, 80)).toEqual([0, 0]);
+  }, 60_000);
 });

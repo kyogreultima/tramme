@@ -1346,6 +1346,7 @@
     "noProjectNamed": "Rien qui s'appelle « {query} »."
   },
   "inspector": {
+    "radial": "Radial",
     "outside": "Dehors",
     "inside": "Dedans",
     "pasteEffect": "Coller l'effet",
@@ -2723,6 +2724,24 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Gradient overlay": "Dégradé superposé",
+    "Long shadow": "Ombre longue",
+    "Extrude": "Extrusion",
+    "Reflection": "Reflet",
+    "Side colour": "Couleur des côtés",
+    "Far colour": "Couleur du fond",
+    "To": "À",
+    "Blend": "Fusion",
+    "a gradient laid over the layer's shape, across or from its middle": "un dégradé posé sur la forme du calque, en travers ou depuis son milieu",
+    "which way it runs, 90 from top to bottom": "dans quel sens il va, 90 de haut en bas",
+    "a flat shadow running far from the shape at an angle, the flat design look": "une ombre plate qui part loin de la forme en biais, le style flat design",
+    "where the shadow runs: 0 to the right, 90 down": "où va l'ombre : 0 vers la droite, 90 vers le bas",
+    "how much it fades toward its end": "de combien elle s'estompe vers sa fin",
+    "the shape given thickness, its sides drawn back at an angle: block letters, a 3D logo": "la forme rendue épaisse, ses côtés tirés en biais : lettres en volume, logo en 3D",
+    "where the sides run: 0 to the right, 90 down": "où vont les côtés : 0 vers la droite, 90 vers le bas",
+    "the sides' colour at their far end": "la couleur des côtés à leur bout",
+    "the layer mirrored under itself, fading away, as on a glossy floor": "le calque en miroir sous lui-même, qui s'efface, comme sur un sol brillant",
+    "at its start, by the layer": "à son début, contre le calque",
     "Bevel": "Biseau",
     "Border": "Bord",
     "Border colour": "Couleur du bord",

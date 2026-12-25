@@ -86,6 +86,11 @@ export const blur: EffectType<{ radius: number }> = {
   gl: { passes: [['1.0, 0.0'], ['0.0, 1.0']].map(([d]) => ({ code: `#include <blur>\nvec4 effect(vec2 uv) { return blur1d(uImage, uv, vec2(${d}), u_radius * uScale, uRes); }`, scale: (p: { radius: number }) => (p.radius > 96 ? 0.25 : p.radius > 24 ? 0.5 : 1) as 1 | 0.5 | 0.25 })) },
 };
 
+/** a place given in fractions of the layer's box (0, 0 its top left), in pixels of the picture */
+const BOX_POINT = `vec2 boxPoint(vec2 f) { return vec2(mix(uBox.x, uBox.z, f.x), mix(uBox.w, uBox.y, f.y)) * uRes; }`;
+/** a place in the picture as fractions of the layer's box, its height the unit (x scaled by the box's shape) */
+const BOX_PLACE = `vec2 boxPlace(vec2 uv) { vec2 s = (uBox.zw - uBox.xy) * uRes; return vec2((uv.x - uBox.x) / max(uBox.z - uBox.x, 1e-6) * (s.x / max(s.y, 1e-6)), (uBox.w - uv.y) / max(uBox.w - uBox.y, 1e-6)); }`;
+
 // ── the layer styles (plan H3) ──
 
 /**
@@ -245,12 +250,116 @@ vec4 effect(vec2 uv) {
   },
 };
 
-// ── the blurs (plan H2): each a GLSL pass or two, its sizes in composition pixels ──
+/** a direction the way a shadow falls on screen, in the picture's uv (y up): 0 to the right, 90 down */
+const FALL = `vec2 fall(float deg) { return vec2(cos(radians(deg)), -sin(radians(deg))); }`;
 
-/** a place given in fractions of the layer's box (0, 0 its top left), in pixels of the picture */
-const BOX_POINT = `vec2 boxPoint(vec2 f) { return vec2(mix(uBox.x, uBox.z, f.x), mix(uBox.w, uBox.y, f.y)) * uRes; }`;
-/** a place in the picture as fractions of the layer's box, its height the unit (x scaled by the box's shape) */
-const BOX_PLACE = `vec2 boxPlace(vec2 uv) { vec2 s = (uBox.zw - uBox.xy) * uRes; return vec2((uv.x - uBox.x) / max(uBox.z - uBox.x, 1e-6) * (s.x / max(s.y, 1e-6)), (uBox.w - uv.y) / max(uBox.w - uBox.y, 1e-6)); }`;
+export const gradientOverlay: EffectType<{ kind: 'linear' | 'radial'; from: string; to: string; angle: number; opacity: number; mode: 'normal' | 'multiply' | 'screen' | 'overlay' }> = {
+  type: 'fx.gradientOverlay', title: 'Gradient overlay', category: 'Styles', stage: 'layer',
+  description: 'a gradient laid over the layer\'s shape, across or from its middle',
+  props: {
+    kind: { type: 'enum', default: 'linear', options: ['linear', 'radial'], label: 'Kind', animatable: false },
+    from: { type: 'color', default: '#FFC857', label: 'From' },
+    to: { type: 'color', default: '#FF4F79', label: 'To' },
+    angle: { type: 'number', default: 90, step: 1, unit: 'deg', label: 'Angle', description: 'which way it runs, 90 from top to bottom' },
+    opacity: { type: 'number', default: 0.85, min: 0, max: 1, step: 0.01, label: 'Opacity' },
+    mode: { type: 'enum', default: 'normal', options: ['normal', 'multiply', 'screen', 'overlay'], label: 'Blend', animatable: false },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: {
+    code: `${BOX_PLACE}
+vec4 effect(vec2 uv) {
+  vec4 src = texture(uSource, uv);
+  if (src.a <= 0.0) return src;
+  vec2 s = (uBox.zw - uBox.xy) * uRes, r = boxPlace(uv), mid = vec2(0.5 * s.x / max(s.y, 1e-6), 0.5);
+  float t;
+  if (u_kind < 0.5) {
+    vec2 d = vec2(cos(radians(u_angle)), sin(radians(u_angle))), half_ = vec2(mid.x, 0.5);
+    t = clamp(0.5 + dot(r - mid, d) / max(dot(abs(d), half_) * 2.0, 1e-6), 0.0, 1.0);
+  } else t = clamp(length(r - mid) / max(length(mid), 1e-6), 0.0, 1.0);
+  vec4 g = mix(u_from, u_to, t);
+  vec3 base = src.rgb / src.a, c = g.rgb;
+  int m = int(u_mode + 0.5);
+  vec3 blended = m == 1 ? base * c : m == 2 ? 1.0 - (1.0 - base) * (1.0 - c) : m == 3 ? mix(2.0 * base * c, 1.0 - 2.0 * (1.0 - base) * (1.0 - c), step(0.5, base)) : c;
+  return vec4(mix(base, blended, g.a * u_opacity) * src.a, src.a);
+}`,
+  },
+};
+
+export const longShadow: EffectType<{ angle: number; length: number; color: string; fade: number }> = {
+  type: 'fx.longShadow', title: 'Long shadow', category: 'Styles', stage: 'layer',
+  description: 'a flat shadow running far from the shape at an angle, the flat design look',
+  props: {
+    angle: { type: 'number', default: 45, step: 1, unit: 'deg', label: 'Angle', description: 'where the shadow runs: 0 to the right, 90 down' },
+    length: { type: 'number', default: 140, min: 0, max: 1200, step: 1, unit: 'px', label: 'Length' },
+    color: { type: 'color', default: 'rgba(0,0,0,0.35)', label: 'Colour' },
+    fade: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: 'Fade', description: 'how much it fades toward its end' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.length * k) + 2 },
+  gl: {
+    code: `${FALL}
+vec4 effect(vec2 uv) {
+  vec4 src = texture(uSource, uv);
+  float len = u_length * uScale;
+  vec2 d = fall(u_angle) * len / uRes;
+  // the nearest place of the shape behind this one along the shadow's way
+  float hit = -1.0;
+  for (int i = 1; i <= 128; i++) { float f = float(i) / 128.0; vec2 q = uv - d * f; if (all(greaterThanEqual(q, vec2(0.0))) && all(lessThanEqual(q, vec2(1.0))) && texture(uSource, q).a >= 0.5) { hit = f; break; } }
+  vec4 sh = hit < 0.0 ? vec4(0.0) : vec4(u_color.rgb, 1.0) * u_color.a * (1.0 - u_fade * hit);
+  return src + sh * (1.0 - src.a);
+}`,
+  },
+};
+
+export const extrude: EffectType<{ depth: number; angle: number; color: string; color2: string }> = {
+  type: 'fx.extrude', title: 'Extrude', category: 'Styles', stage: 'layer',
+  description: 'the shape given thickness, its sides drawn back at an angle: block letters, a 3D logo',
+  props: {
+    depth: { type: 'number', default: 28, min: 0, max: 400, step: 1, unit: 'px', label: 'Depth' },
+    angle: { type: 'number', default: 45, step: 1, unit: 'deg', label: 'Angle', description: 'where the sides run: 0 to the right, 90 down' },
+    color: { type: 'color', default: '#2A2F3A', label: 'Side colour' },
+    color2: { type: 'color', default: '#0E1015', label: 'Far colour', description: 'the sides\' colour at their far end' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.depth * k) + 2 },
+  gl: {
+    code: `${FALL}
+vec4 effect(vec2 uv) {
+  vec4 src = texture(uSource, uv);
+  float depth = u_depth * uScale, n = clamp(ceil(depth), 1.0, 400.0);
+  vec2 d = fall(u_angle) / uRes;
+  float hit = -1.0;
+  for (int i = 1; i <= 400; i++) { if (float(i) > n) break; vec2 q = uv - d * depth * float(i) / n; if (all(greaterThanEqual(q, vec2(0.0))) && all(lessThanEqual(q, vec2(1.0))) && texture(uSource, q).a >= 0.5) { hit = float(i) / n; break; } }
+  if (hit < 0.0) return src;
+  vec4 c = mix(u_color, u_color2, hit), side = vec4(c.rgb * c.a, c.a);
+  return src + side * (1.0 - src.a);
+}`,
+  },
+};
+
+export const reflection: EffectType<{ height: number; opacity: number; gap: number }> = {
+  type: 'fx.reflection', title: 'Reflection', category: 'Styles', stage: 'layer',
+  description: 'the layer mirrored under itself, fading away, as on a glossy floor',
+  props: {
+    height: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: 'Height', description: 'of the layer\'s height' },
+    opacity: { type: 'number', default: 0.45, min: 0, max: 1, step: 0.01, label: 'Opacity', description: 'at its start, by the layer' },
+    gap: { type: 'number', default: 4, min: 0, step: 0.5, unit: 'px', label: 'Gap' },
+  },
+  // it falls below the layer's box, by as much as the layer is high
+  canvas2d: { reach: () => Infinity },
+  gl: {
+    code: `vec4 effect(vec2 uv) {
+  vec4 src = texture(uSource, uv);
+  float bottom = uBox.y, h = uBox.w - uBox.y, gap = u_gap * uScale / uRes.y;
+  // below the layer: the row as far above its bottom as this one is below its gap
+  float below = bottom - gap - uv.y;
+  if (below <= 0.0 || below > h * u_height) return src;
+  vec2 q = vec2(uv.x, bottom + below);
+  vec4 m = texture(uSource, q) * u_opacity * (1.0 - below / max(h * u_height, 1e-6));
+  return src + m * (1.0 - src.a);
+}`,
+  },
+};
+
+// ── the blurs (plan H2): each a GLSL pass or two, its sizes in composition pixels ──
 
 export const blurDirectional: EffectType<{ angle: number; length: number }> = {
   type: 'fx.blurDirectional', title: 'Directional blur', category: 'Blur', stage: 'layer',

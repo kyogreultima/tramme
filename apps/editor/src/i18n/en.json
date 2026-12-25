@@ -1346,6 +1346,7 @@
     "noProjectNamed": "Nothing named “{query}”."
   },
   "inspector": {
+    "radial": "Radial",
     "outside": "Outside",
     "inside": "Inside",
     "pasteEffect": "Paste the effect",

@@ -562,6 +562,7 @@ const ENUM_LABEL: Record<string, string> = {
   linear: m('motion.ease.linear'), easeIn: m('motion.ease.in'), easeOut: m('motion.ease.out'), easeInOut: m('motion.ease.inOut'), horizontal: m('inspector.horizontal'), vertical: m('inspector.vertical'),
   // where an outline runs (plan H3)
   outside: m('inspector.outside'), inside: m('inspector.inside'),
+  radial: m('inspector.radial'),
   // the patterns of a luma wipe (plan G10)
   ink: m('inspector.wipeInk'), pour: m('inspector.wipePour'), smoke: m('inspector.wipeSmoke'), brush: m('inspector.wipeBrush'), tear: m('inspector.wipeTear'), fabric: m('inspector.wipeFabric'), shards: m('inspector.wipeShards'), iris: m('inspector.wipeIris'), clock: m('inspector.wipeClock'), diamond: m('inspector.wipeDiamond'), blinds: m('inspector.wipeBlinds'), checker: m('inspector.wipeChecker'), dissolve: m('inspector.wipeDissolve'), clouds: m('inspector.wipeClouds'), ripples: m('inspector.wipeRipples'), spiral: m('inspector.wipeSpiral'), dots: m('inspector.wipeDots'), diagonal: m('inspector.wipeDiagonal'), doors: m('inspector.wipeDoors'), cross: m('inspector.wipeCross'), waves: m('inspector.wipeWaves'), honeycomb: m('inspector.wipeHoneycomb'), cracks: m('inspector.wipeCracks'), bubbles: m('inspector.wipeBubbles'),
   equalPower: m('inspector.equalPower'), sCurve: m('inspector.sCurve'), cut: m('inspector.plainCut'),

@@ -695,6 +695,22 @@ export function inkBox(L: EvaluatedLayer, env: DrawEnv): Box | null {
   } catch { return null; }
 }
 
+/** the box of a layer's shape on the canvas (`at`: its canvas transform), not grown for its ink, its children's included; null when nothing says */
+function shapeBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix): Box | null {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  let b: Box | null = null;
+  try { b = L.node.bounds?.(L.props, env.host(L.id)) ?? L.node.inkBounds?.(L.props, env.host(L.id)) ?? null; } catch { b = null; }
+  if (b) for (const [x, y] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) {
+    const p = at.transformPoint(new DOMPoint(x, y));
+    x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+  }
+  for (const c of L.children) {
+    const cb = shapeBox(c, env, at.multiply(localMatrix(c.transform)));
+    if (cb) { x0 = Math.min(x0, cb.x); y0 = Math.min(y0, cb.y); x1 = Math.max(x1, cb.x + cb.w); y1 = Math.max(y1, cb.y + cb.h); }
+  }
+  return x0 === Infinity ? null : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
 /** a layer's box on the canvas (`at`: its canvas transform), its children's included; null when one of them cannot say (no bounds, effects of its own) */
 function canvasBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix): Box | null {
   let b: Box | null = null;
@@ -965,15 +981,9 @@ function runEffectsFully(off: CanvasRenderingContext2D, fx: LayerFx, L: Evaluate
 function layerInfo(off: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv, place: DOMMatrix): LayerInfo {
   const host = env.host(L.id), { width: w, height: h } = off.canvas;
   let box: [number, number, number, number] = [0, 0, w, h];
-  const b = (() => { try { return inkBox(L, env); } catch { return null; } })();
-  if (b) {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const [x, y] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) {
-      const p = place.transformPoint(new DOMPoint(x, y));
-      x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
-    }
-    if (Number.isFinite(x0 + y0 + x1 + y1) && x1 > x0 && y1 > y0) box = [x0, y0, x1, y1];
-  }
+  // its shape's own box, and for a group its layers' (plan H3: a group's reflection falls under its layers)
+  const b = (() => { try { return shapeBox(L, env, place); } catch { return null; } })();
+  if (b && Number.isFinite(b.x + b.y + b.w + b.h) && b.w > 0 && b.h > 0) box = [b.x, b.y, b.x + b.w, b.y + b.h];
   const start = L.layer.in ?? 0;
   return { in: start, aspect: host.width / host.height, frame: host.frame, duration: Math.max(0, (L.layer.out ?? host.duration) - start), seed: seedOf(L.id), box };
 }
