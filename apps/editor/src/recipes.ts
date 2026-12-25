@@ -769,39 +769,47 @@ const kit: ToolType<{ kit: string; scheme?: 'light' | 'dark'; background?: boole
   run(a, ctx) {
     const found = ctx.registry.listKits().find((k) => k.kit.name === a.kit);
     if (!found) throw new Error(`unknown kit: ${a.kit} (${ctx.registry.listKits().map((k) => k.kit.name).join(', ')})`);
-    const tokens = kitTokens(found.kit, a.scheme);
-    const ops: Op[] = Object.entries(tokens).map(([n, value]) => ({ op: 'add', path: pointer('tokens', n), value }));
-    // what goes with the kit, kept as string tokens the tools read; a kit without one takes the earlier kit's away
-    for (const [k, n] of Object.entries(KIT_WITH_TOKENS)) {
-      const v = found.kit.with?.[k as keyof typeof KIT_WITH_TOKENS];
-      if (v) ops.push({ op: 'add', path: pointer('tokens', n), value: { type: 'string', value: v } });
-      else if (ctx.doc.tokens?.[n]) ops.push({ op: 'remove', path: pointer('tokens', n) });
-    }
-    if (a.background !== false && tokens.plate) ops.push({ op: 'add', path: pointer('compositions', ctx.compId, 'background'), value: '@plate' });
-    const backdropKind = found.kit.with?.background;
-    if (a.backdrop && backdropKind && backdropKind in SURFACES) {
-      const c = ctx.doc.compositions[ctx.compId], id = (() => { let k = 'kit-backdrop', n = 2; while (c.layers[k]) k = `kit-backdrop-${n++}`; return k; })();
-      ops.push({ op: 'add', path: pointer('compositions', ctx.compId, 'layers', id), value: surfaceLayer(backdropKind as SurfaceKind, c, ['@plate', '@accent'], { name: `Backdrop · ${found.kit.title ?? found.kit.name}` }) }, { op: 'replace', path: pointer('compositions', ctx.compId, 'order'), value: [id, ...c.order] });
-    }
-    const done = (fontNote: string) => ({ ops, label: `Style kit ${found.kit.title ?? found.kit.name}`, text: `Kit ${found.kit.name}: tokens ${Object.keys(found.kit.tokens).join(', ')} set${a.background !== false && found.kit.tokens.plate ? ', background @plate' : ''}${fontNote}. Existing layers keep their colours unless they use these tokens.` });
-    // the kit's font: fetched once, kept as a project file, so the film holds its voice offline too
-    const f = found.kit.font, has = Object.values(ctx.doc.assets).some((x) => x.type === 'font');
-    if (!f || a.font === false) return done('');
-    if (has) return done('. The project already has a font: it stays; remove it first to take the kit\'s');
-    return (async () => {
-      const slug = slugOf(f.family);
-      try {
-        const r = await fetch(f.url);
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const src = await ctx.writeFile(`assets/fonts/${slug}.woff2`, await r.blob());
-        ops.push({ op: 'add', path: pointer('assets', `font-${slug}`), value: { type: 'font', src, family: f.family, name: f.family, ...(f.weight ? { weight: f.weight } : {}) } });
-        return done(`, its font ${f.family} brought in as a font asset (recipes and dressings now write in it)`);
-      } catch (e) {
-        // a font the network refuses must not lose the kit: its tokens are applied all the same
-        return done(`, but its font ${f.family} could not be brought in (${(e as Error).message}): the tokens are set, the texts keep the project's font`);
-      }
-    })();
+    return kitApply(found.kit, ctx, a);
   },
 };
+
+export interface KitApplyOptions { scheme?: 'light' | 'dark'; background?: boolean; backdrop?: boolean; font?: boolean }
+
+/** a kit put on a project (the kit tool, a kit made from a picture or a page): its tokens, its companions, its backdrop and its font file */
+export function kitApply(k: KitType, ctx: ToolContext, a: KitApplyOptions): { ops: Op[]; label: string; text: string } | Promise<{ ops: Op[]; label: string; text: string }> {
+  const found = { kit: k };
+  const tokens = kitTokens(found.kit, a.scheme);
+  const ops: Op[] = Object.entries(tokens).map(([n, value]) => ({ op: 'add', path: pointer('tokens', n), value }));
+  // what goes with the kit, kept as string tokens the tools read; a kit without one takes the earlier kit's away
+  for (const [k, n] of Object.entries(KIT_WITH_TOKENS)) {
+    const v = found.kit.with?.[k as keyof typeof KIT_WITH_TOKENS];
+    if (v) ops.push({ op: 'add', path: pointer('tokens', n), value: { type: 'string', value: v } });
+    else if (ctx.doc.tokens?.[n]) ops.push({ op: 'remove', path: pointer('tokens', n) });
+  }
+  if (a.background !== false && tokens.plate) ops.push({ op: 'add', path: pointer('compositions', ctx.compId, 'background'), value: '@plate' });
+  const backdropKind = found.kit.with?.background;
+  if (a.backdrop && backdropKind && backdropKind in SURFACES) {
+    const c = ctx.doc.compositions[ctx.compId], id = (() => { let k = 'kit-backdrop', n = 2; while (c.layers[k]) k = `kit-backdrop-${n++}`; return k; })();
+    ops.push({ op: 'add', path: pointer('compositions', ctx.compId, 'layers', id), value: surfaceLayer(backdropKind as SurfaceKind, c, ['@plate', '@accent'], { name: `Backdrop · ${found.kit.title ?? found.kit.name}` }) }, { op: 'replace', path: pointer('compositions', ctx.compId, 'order'), value: [id, ...c.order] });
+  }
+  const done = (fontNote: string) => ({ ops, label: `Style kit ${found.kit.title ?? found.kit.name}`, text: `Kit ${found.kit.name}: tokens ${Object.keys(found.kit.tokens).join(', ')} set${a.background !== false && found.kit.tokens.plate ? ', background @plate' : ''}${fontNote}. Existing layers keep their colours unless they use these tokens.` });
+  // the kit's font: fetched once, kept as a project file, so the film holds its voice offline too
+  const f = found.kit.font, has = Object.values(ctx.doc.assets).some((x) => x.type === 'font');
+  if (!f || a.font === false) return done('');
+  if (has) return done('. The project already has a font: it stays; remove it first to take the kit\'s');
+  return (async () => {
+    const slug = slugOf(f.family);
+    try {
+      const r = await fetch(f.url);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const src = await ctx.writeFile(`assets/fonts/${slug}.woff2`, await r.blob());
+      ops.push({ op: 'add', path: pointer('assets', `font-${slug}`), value: { type: 'font', src, family: f.family, name: f.family, ...(f.weight ? { weight: f.weight } : {}) } });
+      return done(`, its font ${f.family} brought in as a font asset (recipes and dressings now write in it)`);
+    } catch (e) {
+      // a font the network refuses must not lose the kit: its tokens are applied all the same
+      return done(`, but its font ${f.family} could not be brought in (${(e as Error).message}): the tokens are set, the texts keep the project's font`);
+    }
+  })();
+}
 
 export const RECIPE_TOOLS: ToolType[] = [kineticTitle, barChart, stat, transition, quote, logoReveal, listRecipe, timeline, splitScreen, mapJourney, kit];

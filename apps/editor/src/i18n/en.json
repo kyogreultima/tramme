@@ -786,6 +786,9 @@
     "still": "still",
     "done": "Freeze frame"
   },
+  "kitFrom": {
+    "done": "Kit from {name}"
+  },
   "saveHeld": {
     "conflictTitle": "Another version of this project",
     "conflictLead": "This project was saved from another tab or another device since you opened it. Which version should stay?",

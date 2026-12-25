@@ -786,6 +786,9 @@
     "still": "image figée",
     "done": "Arrêt sur image"
   },
+  "kitFrom": {
+    "done": "Kit tiré de {name}"
+  },
   "saveHeld": {
     "conflictTitle": "Une autre version de ce projet",
     "conflictLead": "Ce projet a été enregistré depuis un autre onglet ou un autre appareil depuis que vous l'avez ouvert. Quelle version garder ?",
