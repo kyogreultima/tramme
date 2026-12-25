@@ -2713,6 +2713,11 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "The transitions come in {n} families ({list}): keep to one or two for the film": "Les transitions sont de {n} familles ({list}) : gardez-en une ou deux pour le film",
+    "transitions on most cuts, more than two families of them, and ones too long for the beat of the music": "des transitions sur la plupart des coupes, de plus de deux familles, ou trop longues pour le temps de la musique",
+    "{layer}: its transition lasts {d} s, longer than {beats} beats of the music ({tempo} BPM)": "{layer} : sa transition dure {d} s, plus de {beats} temps de la musique ({tempo} BPM)",
+    "{layer}: its transition lasts {d} s: over 1.5 s, it slows the film down": "{layer} : sa transition dure {d} s : au-delà de 1,5 s, elle ralentit le film",
+    "{n} of the {cuts} cuts have a transition: a plain cut is the default, keep them for a change of place, time or energy": "{n} des {cuts} coupes ont une transition : la coupe franche est la règle, gardez-les pour un changement de lieu, de temps ou d'énergie",
     "Shot movement": "Mouvement des plans",
     "Shot zoom": "Zoom des plans",
     "along the move (push, slide, whip, zoom): 1 is a camera's, the shutter open half of each frame": "le long du mouvement (poussée, glissement, fouet, zoom) : 1 est celui d'une caméra, l'obturateur ouvert la moitié de chaque image",

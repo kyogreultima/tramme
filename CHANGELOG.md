@@ -100,6 +100,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A luma wipe draws one of 24 patterns by itself (ink, smoke, brushstrokes, tear, shards…), or follows a picture or a video of your own imported from its field.
 - A push, slide, whip or zoom laid on a cut takes the shots' own movement, read from their pictures; the band's menu can read it again.
 - An invisible cut joins two shots filmed on the same gesture: the second slipped to where its movement goes on from the first, then a whip.
+- The quality check tells when transitions sit on most cuts, come in more than two families, or last longer than the music's beat allows.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
