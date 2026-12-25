@@ -654,6 +654,16 @@
     "fix": "Corrections",
     "travel": "Travel"
   },
+  "look": {
+    "section": "Look",
+    "amountSet": "{name} at {amount} %",
+    "compare": "Before / after",
+    "compareHint": "Hold to see the picture without this look",
+    "everywhere": "Same look on all shots",
+    "everywhereDone": "{name} on every shot",
+    "remove": "Remove the look",
+    "removed": "{name} removed"
+  },
   "saveHeld": {
     "conflictTitle": "Another version of this project",
     "conflictLead": "This project was saved from another tab or another device since you opened it. Which version should stay?",

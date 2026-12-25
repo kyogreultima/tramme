@@ -503,6 +503,12 @@
 /* the Animation section: a role, then the settings of its animation, set in a little */
 .motion-role + .motion-role { margin-top: 4px; }
 .motion-role .prop.sub .plabel { padding-left: 10px; color: var(--text-3); }
+/* the Look section (plan F9.3): the amount on its row, then its actions, wrapping on a narrow panel */
+.look-row + .look-row { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
+.look-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 2px 8px 0; }
+.look-actions .look-remove { margin-left: auto; }
+.look-compare { touch-action: none; user-select: none; }
+@media (max-width: 720px) { .look-actions .btn, .look-actions .icon-btn { min-height: 44px; } .look-actions .icon-btn { min-width: 44px; } }
 /* a narrow inspector: the labels' column and the fields' margins give their room to the values, so a pair
    (W and H, X and Y) still shows four digits and more; the axis letters go last (the label drags too) */
 .inspector-wrap { container: inspector / inline-size; }

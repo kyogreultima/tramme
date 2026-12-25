@@ -25,6 +25,7 @@ import { distributionVolume, modifierVolume } from '../field-volume.ts';
 import { ColorField, NumberField, openMenu, Popover, Select, Seg, TextInput, Toggle, type MenuItem } from './controls.tsx';
 import { JsonEditor } from './JsonEditor.tsx';
 import { AnimationRows } from './AnimationSection.tsx';
+import { LookRows, lookRows } from './LookSection.tsx';
 import { Icon, kindColor, kindIcon } from './icons.tsx';
 import { mediaOf, transcribe, TranscribeButton } from './Transcribe.tsx';
 import { transcribing, transcriptIdOf } from '../speech.ts';
@@ -801,6 +802,7 @@ function LayerInspector({ ctx, id }: { ctx: Ctx; id: string }) {
       {(node?.render.canvas2d || node?.container) && layer.type !== 'audio' ? (
         <Section id="animation" title={t('motion.section')}><AnimationRows id={id} /></Section>
       ) : null}
+      {lookRows(id).length > 0 && <Section id="look" title={t('look.section')}><LookRows id={id} /></Section>}
       {layer.type === 'comp' && <InstanceSection ctx={ctx} id={id} />}
       {layer.type === 'webscene' && <SceneParams ctx={ctx} id={id} />}
       {layer.type === 'webscene' && S.project.value && sceneFolder(staticValue(layer.props?.folder)) && (

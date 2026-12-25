@@ -654,6 +654,16 @@
     "fix": "Corrections",
     "travel": "Voyages"
   },
+  "look": {
+    "section": "Rendu",
+    "amountSet": "{name} à {amount} %",
+    "compare": "Avant / après",
+    "compareHint": "Maintenez pour voir l'image sans ce rendu",
+    "everywhere": "Même rendu sur tous les plans",
+    "everywhereDone": "{name} sur tous les plans",
+    "remove": "Retirer le rendu",
+    "removed": "{name} retiré"
+  },
   "saveHeld": {
     "conflictTitle": "Une autre version de ce projet",
     "conflictLead": "Ce projet a été enregistré depuis un autre onglet ou un autre appareil depuis que vous l'avez ouvert. Quelle version garder ?",

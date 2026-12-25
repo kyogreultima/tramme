@@ -1,6 +1,6 @@
 import { pointer, type ToolType } from '@tramme/core';
-import { freshId } from './model.ts';
 import { loadImage } from './perception.ts';
+import { lookStack } from './look-stack.ts';
 import { EDITOR_PRESETS } from './presets.ts';
 import { countsToImage, gradeReadings, type ScopeRegion, VECTOR_SIZE, vectorscope, WAVE_ROWS, waveform } from './scopes.ts';
 
@@ -79,17 +79,7 @@ const look: ToolType<{ look?: string; layer?: string; amount?: number }> = {
     if (layer?.type !== 'video' && layer?.type !== 'image') throw new Error('choose one video or image layer for the look');
     const effects = layer.effects ?? [];
     const taken = Object.fromEntries(effects.map((effect) => [effect.id, true]));
-    const stack = preset.effects.map((effect) => {
-      const props = { ...effect.props };
-      if (effect.type === 'fx.grade') props.strength = amount;
-      if (effect.type === 'fx.film') {
-        for (const key of ['halation', 'bloom', 'grain']) props[key] = Number(props[key] ?? ctx.registry.effect(effect.type).props[key].default) * amount;
-      }
-      if (effect.type === 'fx.vignette') props.amount = Number(props.amount ?? ctx.registry.effect(effect.type).props.amount.default) * amount;
-      const effectId = freshId(taken, `${preset.name}-${effect.type.slice(3)}`);
-      taken[effectId] = true;
-      return { id: effectId, type: effect.type, props };
-    });
+    const stack = lookStack(preset, amount, ctx.registry, taken);
     const path = pointer('compositions', ctx.compId, 'layers', id, 'effects');
     return {
       label: preset.title ?? preset.name,

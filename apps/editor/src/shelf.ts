@@ -14,6 +14,7 @@ import { fitOnAdd, insertOps, newLayer } from './model.ts';
 import { stackOps, styleOps, treeOps } from './presets.ts';
 import { SURFACES, type SurfaceKind } from './surfaces.ts';
 import { animateOps, MOTION_NAMES, ROLE_NAMES } from './motion-tool.ts';
+import { putLookOps } from './look-stack.ts';
 import { CARD_FIELDS, CARD_NAMES, CARD_SAMPLES, CARDS } from './title-cards.ts';
 import { TRANSITION_KINDS, transitionPlan, type TransitionKind } from './transitions.ts';
 import type { SoundEntry } from '@tramme/core';
@@ -187,6 +188,11 @@ export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<s
     const { id, ops } = insertOps(doc, compId, selection, reg, layer, a.base);
     return { label: tr(e.title), ops, select: [id] };
   }
+  // a colour look: put on the chosen layers in full, named after itself so its amount can be changed (plan F9.3)
+  if (a.kind === 'stack' && isColourLook(reg, a.preset)) {
+    const ids = selection.filter((id) => doc.compositions[compId]?.layers[id]);
+    return ids.length ? { label: tr(e.title), ops: putLookOps(doc, compId, ids, a.preset, 1, reg) } : { needs: 'selection' };
+  }
   if (a.kind === 'stack') {
     const out = stackOps(doc, compId, selection, reg, a.preset);
     return out === 'needs-selection' ? { needs: 'selection' } : { label: tr(e.title), ops: out.ops };
@@ -219,6 +225,9 @@ export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<s
   const ops = r && typeof r === 'object' && 'ops' in r ? ((r as { ops?: Op[] }).ops ?? []) : [];
   return ops.length ? { label: tr(e.title), ops } : { needs: 'nothing' };
 }
+
+/** a colour look whose effects all act on a layer (not on the whole frame): one the person can dose */
+const isColourLook = (reg: Registry, p: PresetType) => p.category === 'panel.colourLooks' && !!p.effects?.length && p.effects.every((x) => reg.hasEffect(x.type) && reg.effect(x.type).stage !== 'finish');
 
 /** a preset's entry: its category (the person's own under My presets), its name, what it does; null when this vocabulary cannot show it */
 export function presetEntry(reg: Registry, preset: PresetType, from?: string): ShelfEntry | null {
