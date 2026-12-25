@@ -79,6 +79,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Style kits have a light and a dark version, and bring their transition, background and sounds.
 - 15 more style kits, 20 in all, for tech, wellness, sport, luxury, kids, food, finance, education, fashion, gaming, nonprofits, real estate, travel, music and news.
 - Make a style kit from a logo, a picture or a website: its colours, its typeface, and both versions.
+- Presets are checked before they ship: an unknown type or setting, a value out of range, a missing thumbnail, a finishing effect on a layer or a file without its licence stops the build, and stops a plugin from being published.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -308,7 +308,8 @@
     "publish": "Publier dans la marketplace (son identifiant commence par votre nom public)",
     "published": "Publié : le plugin est dans la marketplace.",
     "inReview": "Publié : il accède au réseau ou à des clés, il sera listé après relecture.",
-    "publishFailed": "Le plugin n'a pas pu être publié : {error}"
+    "publishFailed": "Le plugin n'a pas pu être publié : {error}",
+    "brokenPresets": "certains de ses presets ne sont pas prêts : {problems}"
   },
   "grants": {
     "networkTitle": "Envoyer à {host} ?",

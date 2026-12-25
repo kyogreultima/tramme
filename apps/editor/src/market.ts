@@ -8,7 +8,7 @@ import { signal } from '@preact/signals';
 import type { PluginManifest } from '@tramme/project';
 import { t } from './i18n/index.ts';
 import { installed, setEnabled, urlOf, type Installed } from './installed.ts';
-import { toast } from './state.ts';
+import { S, toast } from './state.ts';
 import { queryWords } from './words.ts';
 
 export interface MarketPlugin {
@@ -62,9 +62,19 @@ export async function publishPlugin(p: Installed): Promise<{ state: 'listed' | '
   // loaded once in a sandbox of its own first: a plugin the engine refuses (a setting of an unknown type…) is not sent
   const { browserHost } = await import('./plugins/index.ts');
   const host = browserHost('');
-  try { await host.ensure([{ id: `publish:${p.file}`, url: urlOf(p) }]); }
+  let broken: string[] = [];
+  try {
+    const id = `publish:${p.file}`;
+    const decl = (await host.ensure([{ id, url: urlOf(p) }])).get(id);
+    // a broken preset is not delivered (plan F16): each problem named, nothing sent
+    if (decl?.presets?.length) {
+      const { pluginPresetProblems } = await import('./preset-check.ts');
+      broken = (await pluginPresetProblems(decl, S.registry.peek())).map((x) => `${x.preset}: ${x.problem}`);
+    }
+  }
   catch (e) { throw new Error(t('market.publishFailed', { error: (e as Error).message })); }
   finally { host.dispose(); }
+  if (broken.length) throw new Error(t('market.publishFailed', { error: t('market.brokenPresets', { problems: broken.slice(0, 5).join('; ') + (broken.length > 5 ? ` (+${broken.length - 5})` : '') }) }));
   const { writePluginPackage } = await import('@tramme/project');
   const r = await fetch('/api/market/publish', { method: 'POST', body: writePluginPackage({ module: p.code, files: p.files }) as BodyInit });
   if (!r.ok) {
