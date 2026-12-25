@@ -55,7 +55,7 @@ describe.skipIf(!CHROME)('the Animation section', () => {
       const labels = await page.$$eval('.motion-role[data-role="in"] .prop.sub .plabel', (els) => els.map((e) => e.textContent));
       expect(labels).toEqual(['Duration', 'Delay', 'Curve', 'Distance']);
       const field = await page.$('.motion-role[data-role="in"] .prop.sub input');
-      await field!.click({ clickCount: 3 });
+      await field!.click({ count: 3 });
       await field!.type('0.8');
       await page.keyboard.press('Enter');
       await sleep(300);
