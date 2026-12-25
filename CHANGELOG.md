@@ -155,6 +155,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - "Correct the captions" panel: retype, cut, join, nudge, find and replace, reading speed and a translation, each change one undo.
 - Project language (meta.lang) and typography as you type: French thin spaces and guillemets, curly quotes, dashes and ellipses, one undo away; the language reaches line breaks, caption capitals and voice-over voices.
 - Text direction (auto, left to right, right to left) with start and end alignments, in the preview, SVG and Lottie; hosts give modules a mirrored canvas that keeps writing readable.
+- Chat, interface and charts packs lay themselves out from the right in right-to-left projects (a direction prop), with readable text and unflipped pictures.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

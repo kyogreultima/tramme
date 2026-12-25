@@ -15,12 +15,25 @@ export const PALETTE = {
 
 // ── what every piece shares ──────────────────────────────────
 
+// ── writing from the right (plan I11) ───────────────────────
+const DIRECTION = { type: 'enum', default: 'auto', options: ['auto', 'ltr', 'rtl'], label: 'Direction', animatable: false, description: 'the side the layout starts from: by the project\'s language (auto), from the left, or from the right; its writing stays readable' };
+
+/** a drawing laid out for a language written from the right too: mirrored around x = cx, its writing readable */
+function directed(draw, cx = () => 0) {
+  return function (ctx, p, host, ...rest) {
+    if (!host?.mirror || host.layoutDirection?.(p.direction, host.lang) !== 'rtl') return draw.call(this, ctx, p, host, ...rest);
+    ctx.save();
+    try { return draw.call(this, host.mirror(ctx, cx(p, host, ...rest)), p, host, ...rest); } finally { ctx.restore(); }
+  };
+}
+
 const COMMON = {
   theme: { type: 'enum', default: 'light', options: ['light', 'dark'], label: 'Theme', animatable: false },
   accent: { type: 'color', default: '#2E6BFF', label: 'Accent' },
   font: { type: 'asset', assetType: 'font', default: null, nullable: true, label: 'Font', animatable: false },
   width: { type: 'number', default: 340, min: 40, unit: 'px', label: 'Width', animatable: false, description: 'the piece\'s width: its type, spacing and radii follow it' },
   scale: { type: 'number', default: 1, min: 0.5, max: 2, step: 0.05, unit: 'x', label: 'Scale', animatable: false, description: 'type and spacing, relative to the width' },
+  direction: DIRECTION,
 };
 
 /** the unit of the 8 pt grid: a 340 px wide piece draws in points */
@@ -101,7 +114,7 @@ function piece(type, title, ai, props, height, draw) {
         const u = unit(p);
         ctx.save();
         ctx.translate(-p.width / 2, 0);
-        draw(ctx, p, host, { u, w: p.width, h: h(p), c: palette(p) });
+        directed(draw, (p) => p.width / 2)(ctx, p, host, { u, w: p.width, h: h(p), c: palette(p) });
         ctx.restore();
       },
     },
@@ -414,7 +427,7 @@ const table = piece('ui.table', 'Table',
     });
   });
 
-export const meta = { id: 'tramme/interface', name: 'interface', version: '1.0.2', description: 'Interface pieces (rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons, tables) in a light or a dark palette, and a tool that fills a device screen with them', api: 1 };
+export const meta = { id: 'tramme/interface', name: 'interface', version: '1.1.0', description: 'Interface pieces (rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons, tables) in a light or a dark palette, and a tool that fills a device screen with them', api: 1 };
 export const nodes = [row, plan, cart, ring, bar, badge, toast, toggle, button, table];
 
 // ── laying a screen ──────────────────────────────────────────
@@ -566,6 +579,7 @@ const screenTool = {
 export const tools = [screenTool];
 export const messages = {
   fr: {
+    'Direction': 'Direction', "the side the layout starts from: by the project's language (auto), from the left, or from the right; its writing stays readable": 'le côté d’où part la mise en page : selon la langue du projet (auto), depuis la gauche ou depuis la droite ; ses textes restent lisibles',
     'Row': 'Ligne', 'Plan card': 'Carte d\'offre', 'Cart': 'Panier', 'Ring': 'Anneau', 'Bar': 'Barre', 'Badge': 'Pastille', 'Toast': 'Notification', 'Toggle': 'Interrupteur', 'Button': 'Bouton', 'Table': 'Tableau',
     'Text': 'Texte', 'Second line': 'Deuxième ligne', 'Done': 'Fait', 'Trailing': 'À droite', 'Check': 'Case', 'Theme': 'Thème', 'Accent': 'Accent', 'Font': 'Police', 'Width': 'Largeur', 'Scale': 'Échelle',
     'Title': 'Titre', 'Price': 'Prix', 'Period': 'Période', 'Features': 'Contenu', 'Highlight': 'Mise en avant',

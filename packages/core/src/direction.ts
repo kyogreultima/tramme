@@ -36,9 +36,10 @@ export function physicalAlign(align: string, dir: 'ltr' | 'rtl'): 'left' | 'cent
 const FLIP_ALIGN: Record<string, CanvasTextAlign> = { left: 'right', right: 'left', start: 'end', end: 'start', center: 'center' };
 
 /**
- * A canvas that draws in a mirror around x = cx: shapes, positions and pictures land on the other side, while each
- * text is written the right way round where its mirrored anchor falls (its alignment swapped, so it keeps its side
- * of that anchor). For a module laid out for the left, drawn for a language written from the right.
+ * A canvas that draws in a mirror around x = cx: shapes and positions land on the other side, while each text is
+ * written the right way round where its mirrored anchor falls (its alignment swapped, so it keeps its side of that
+ * anchor, and read from the right), and each picture keeps its face in its mirrored box. For a module laid out for
+ * the left, drawn for a language written from the right. The caller saves the canvas before and restores it after.
  */
 export function mirrorCanvas(ctx: CanvasRenderingContext2D, cx = 0): CanvasRenderingContext2D {
   ctx.translate(2 * cx, 0);
@@ -49,13 +50,26 @@ export function mirrorCanvas(ctx: CanvasRenderingContext2D, cx = 0): CanvasRende
     ctx.scale(-1, 1);
     const align = ctx.textAlign;
     ctx.textAlign = FLIP_ALIGN[align] ?? align;
+    if ('direction' in ctx) ctx.direction = 'rtl';
     if (max === undefined) ctx[kind](s, 0, 0); else ctx[kind](s, 0, 0, max);
     ctx.restore();
     ctx.textAlign = align;
   };
+  // a picture flipped back inside its own box: drawImage(img, x, y[, w, h]) or (img, sx, sy, sw, sh, x, y, w, h)
+  const image = (img: CanvasImageSource, ...a: number[]) => {
+    const size = img as { width?: number | { baseVal?: { value: number } }; height?: number };
+    const natural = typeof size.width === 'number' ? size.width : 0;
+    const [x, y, w, h] = a.length >= 8 ? a.slice(4) : [a[0], a[1], a[2] ?? natural, a[3] ?? (size.height as number)];
+    ctx.save();
+    ctx.translate(x + w, 0);
+    ctx.scale(-1, 1);
+    if (a.length >= 8) ctx.drawImage(img, a[0], a[1], a[2], a[3], 0, y, w, h); else ctx.drawImage(img, 0, y, w, h);
+    ctx.restore();
+  };
   return new Proxy(ctx, {
     get(target, key) {
       if (key === 'fillText' || key === 'strokeText') return text(key);
+      if (key === 'drawImage') return image;
       const v = (target as unknown as Record<string | symbol, unknown>)[key];
       return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
     },

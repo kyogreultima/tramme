@@ -31,4 +31,11 @@ describe('writing from right to left (plan I11)', () => {
     expect(calls.slice(i - 3, i + 2)).toEqual([['save'], ['translate', 30, 5], ['scale', -1, 1], ['fillText', 'hi', 0, 0, 'right'], ['restore']]);
     expect(ctx.textAlign).toBe('left');
   });
+  it('keeps a picture\'s face in its mirrored box', () => {
+    const calls: unknown[][] = [];
+    const ctx = { translate: (...a: unknown[]) => calls.push(['translate', ...a]), scale: (...a: unknown[]) => calls.push(['scale', ...a]), save: () => calls.push(['save']), restore: () => calls.push(['restore']), drawImage: (...a: unknown[]) => calls.push(['drawImage', ...a.slice(1)]) } as unknown as CanvasRenderingContext2D;
+    const img = { width: 8, height: 4 } as unknown as CanvasImageSource;
+    mirrorCanvas(ctx, 0).drawImage(img, 10, 2);
+    expect(calls.slice(2)).toEqual([['save'], ['translate', 18, 0], ['scale', -1, 1], ['drawImage', 0, 2, 8, 4], ['restore']]);
+  });
 });

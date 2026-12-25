@@ -153,6 +153,18 @@ function scrollAt(items, scrolls, now) {
   return at;
 }
 
+// ── writing from the right (plan I11) ───────────────────────
+const DIRECTION = { type: 'enum', default: 'auto', options: ['auto', 'ltr', 'rtl'], label: 'Direction', animatable: false, description: 'the side the layout starts from: by the project\'s language (auto), from the left, or from the right; its writing stays readable' };
+
+/** a drawing laid out for a language written from the right too: mirrored around x = cx, its writing readable */
+function directed(draw, cx = () => 0) {
+  return function (ctx, p, host, ...rest) {
+    if (!host?.mirror || host.layoutDirection?.(p.direction, host.lang) !== 'rtl') return draw.call(this, ctx, p, host, ...rest);
+    ctx.save();
+    try { return draw.call(this, host.mirror(ctx, cx(p, host, ...rest)), p, host, ...rest); } finally { ctx.restore(); }
+  };
+}
+
 const chatThread = {
   type: 'chat.thread', title: 'Chat thread', category: 'Chat',
   description: 'a conversation from a script: bubbles entering on the kit\'s curves, a typing indicator before each incoming message, the thread scrolling as it grows',
@@ -405,12 +417,13 @@ const chatReading = {
   },
 };
 
-export const meta = { id: 'tramme/chat', name: 'chat', version: '1.0.2', description: 'Conversations for short videos: a script timed by reading, bubbles entering, typing indicators, the thread scrolling; notifications for the cold open', api: 1 };
-export const nodes = [chatThread, chatNotice];
+export const meta = { id: 'tramme/chat', name: 'chat', version: '1.1.0', description: 'Conversations for short videos: a script timed by reading, bubbles entering, typing indicators, the thread scrolling; notifications for the cold open', api: 1 };
+export const nodes = [chatThread, chatNotice].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chat];
 export const checks = [chatReading];
 export const messages = {
   fr: {
+    'Direction': 'Direction', "the side the layout starts from: by the project's language (auto), from the left, or from the right; its writing stays readable": 'le côté d’où part la mise en page : selon la langue du projet (auto), depuis la gauche ou depuis la droite ; ses textes restent lisibles',
     'Chat thread': 'Fil de discussion', 'Notification': 'Notification', 'Play a conversation': 'Jouer une conversation', 'Chat reading': 'Lecture du fil',
     'Script': 'Script', 'Progress': 'Progression', 'Type size': 'Corps', 'Text': 'Texte', 'Screen': 'Écran', 'Screen colour': 'Couleur de l’écran', 'Own bubble': 'Bulle à soi',
     'Their bubble': 'Bulle aux autres', 'Names': 'Noms', 'Font': 'Police', 'In a phone': 'Dans un téléphone', 'Seconds at most': 'Secondes au plus',

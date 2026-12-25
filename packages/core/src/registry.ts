@@ -11,7 +11,7 @@ import { motion } from './motion-presets.ts';
 import type { fitText } from './text-fit.ts';
 import type { graphemes, textUnits } from './graphemes.ts';
 import type { animatorStates } from './text-animator.ts';
-import type { mirrorCanvas } from './direction.ts';
+import type { layoutDirection, mirrorCanvas } from './direction.ts';
 import { TOOL_NAME, type AiNotes, type KitType, type PromptType, type ToolType } from './tools.ts';
 import type { CheckType } from './checks.ts';
 import type { Instance } from './components.ts';
@@ -151,6 +151,8 @@ export interface Host {
   animatorStates?: typeof animatorStates;
   /** a canvas drawn in a mirror whose writing stays readable (plan I11): a module laid out for the left, drawn for the right */
   mirror?: typeof mirrorCanvas;
+  /** a module's direction (plan I11): as its prop asks, or (auto) the project's language's */
+  layoutDirection?: typeof layoutDirection;
   /** in point of the layer (composition time, s) */
   layerIn?: number;
   /** out point of the layer (composition time, s): where an exit ends */

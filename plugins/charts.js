@@ -858,8 +858,20 @@ const priceNode = {
   },
 };
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.2.2', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
-export const nodes = [barNode, lineNode, donutNode, raceNode, scatterNode, functionNode, candlesNode, priceNode];
+// ── writing from the right (plan I11) ───────────────────────
+const DIRECTION = { type: 'enum', default: 'auto', options: ['auto', 'ltr', 'rtl'], label: 'Direction', animatable: false, description: 'the side the layout starts from: by the project\'s language (auto), from the left, or from the right; its writing stays readable' };
+
+/** a drawing laid out for a language written from the right too: mirrored around x = cx, its writing readable */
+function directed(draw, cx = () => 0) {
+  return function (ctx, p, host, ...rest) {
+    if (!host?.mirror || host.layoutDirection?.(p.direction, host.lang) !== 'rtl') return draw.call(this, ctx, p, host, ...rest);
+    ctx.save();
+    try { return draw.call(this, host.mirror(ctx, cx(p, host, ...rest)), p, host, ...rest); } finally { ctx.restore(); }
+  };
+}
+
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.3.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const nodes = [barNode, lineNode, donutNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chartTool];
 export const checks = [chartCheck];
 export const presets = [
@@ -868,6 +880,7 @@ export const presets = [
 ];
 export const messages = {
   fr: {
+    'Direction': 'Direction', "the side the layout starts from: by the project's language (auto), from the left, or from the right; its writing stays readable": 'le côté d’où part la mise en page : selon la langue du projet (auto), depuis la gauche ou depuis la droite ; ses textes restent lisibles',
     'Candlesticks': 'Chandeliers', 'Price line': 'Courbe de cours', 'Candles': 'Chandeliers', 'Up': 'Hausse', 'Down': 'Baisse', 'Last close': 'Dernière clôture', 'Last value': 'Dernière valeur', 'Markers': 'Repères',
     '[{ o, h, l, c, label? }, …] (open, high, low, close), used when there is no data set': '[{ o, h, l, c, label ? }, …] (ouverture, plus haut, plus bas, clôture), utilisées quand il n\'y a pas de jeu de données',
     'a tag at the last close, in its colour, with its value': 'une étiquette à la dernière clôture, de sa couleur, avec sa valeur',
