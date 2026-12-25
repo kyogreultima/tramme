@@ -18,6 +18,7 @@ import { putLookOps } from './look-stack.ts';
 import { CARD_FIELDS, CARD_NAMES, CARD_SAMPLES, CARDS } from './title-cards.ts';
 import { INTRO_NAMES, INTROS } from './intros.ts';
 import { END_SCREEN_NAMES, END_SCREENS } from './end-screens.ts';
+import { SHOW_NAMES, SHOW_PACKAGES } from './show-packages.ts';
 import { TRANSITION_KINDS, transitionPlan, type TransitionKind } from './transitions.ts';
 import type { SoundEntry } from '@tramme/core';
 
@@ -154,6 +155,8 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   if (tools.has('intro')) for (const x of INTROS) out.push({ id: `intro:${x.id}`, category: 'titles', group: m('shelf.groupIntros'), title: INTRO_NAMES[x.id], detail: `${x.duration} s`, words: words(INTRO_NAMES[x.id], x.id, 'intro', 'introduction', 'opening'), action: { kind: 'tool', tool: 'intro', input: { intro: x.id }, required: ['text'], sample: { text: 'Tramme', subtitle: 'A film in three parts', kicker: 'Episode one' } } });
   // the end screens (plan F12.2)
   if (tools.has('end-screen')) for (const x of END_SCREENS) out.push({ id: `end:${x.id}`, category: 'titles', group: m('shelf.groupEnds'), title: END_SCREEN_NAMES[x.id], words: words(END_SCREEN_NAMES[x.id], x.id, 'end screen', 'outro', 'subscribe'), action: { kind: 'tool', tool: 'end-screen', input: { screen: x.id, at: 0, duration: 5 }, required: [], sample: { subtitle: '@tramme', items: 'tramme.app\n@tramme\nnewsletter' } } });
+  // the show packages (plan F12.3)
+  if (tools.has('show-package')) for (const x of SHOW_PACKAGES) out.push({ id: `show:${x.id}`, category: 'titles', group: m('shelf.groupShows'), title: SHOW_NAMES[x.id], words: words(SHOW_NAMES[x.id], x.id, 'show package', 'series', 'branding'), action: { kind: 'tool', tool: 'show-package', input: { show: x.id }, required: ['title'], sample: { title: 'Tramme', subtitle: 'Episode 1', name: 'Alex Morgan', role: 'Host', handle: '@tramme' } } });
   // the animations: each entrance, each as an exit, each loop
   if (tools.has('animate')) for (const roleOf of ['in', 'out', 'loop'] as const) for (const mo of MOTIONS) {
     if ((roleOf === 'loop') !== isLoop(mo.kind)) continue;

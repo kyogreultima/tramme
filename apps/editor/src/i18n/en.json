@@ -432,6 +432,7 @@
     "groupOverlays": "Overlays",
     "groupIntros": "Introductions",
     "groupEnds": "End screens",
+    "groupShows": "Show packages",
     "otherLooks": "Other looks",
     "words": "Words to show",
     "add": "Add",
@@ -720,6 +721,18 @@
       "grid-four": "Four videos",
       "social-handles": "Social accounts",
       "split": "Split"
+    }
+  },
+  "shows": {
+    "listed": "Show packages listed.",
+    "made": "{name} show package laid.",
+    "name": {
+      "newsroom": "Newsroom",
+      "tech-review": "Tech review",
+      "calm-talk": "Calm talk",
+      "editorial": "Editorial",
+      "podcast": "Podcast",
+      "vlog": "Vlog"
     }
   },
   "saveHeld": {

@@ -432,6 +432,7 @@
     "groupOverlays": "Incrustations",
     "groupIntros": "Introductions",
     "groupEnds": "Écrans de fin",
+    "groupShows": "Habillages d’émission",
     "otherLooks": "Autres rendus",
     "words": "Les mots à montrer",
     "add": "Ajouter",
@@ -720,6 +721,18 @@
       "grid-four": "Quatre vidéos",
       "social-handles": "Comptes sociaux",
       "split": "En deux"
+    }
+  },
+  "shows": {
+    "listed": "Habillages d'émission listés.",
+    "made": "Habillage « {name} » posé.",
+    "name": {
+      "newsroom": "Rédaction",
+      "tech-review": "Test tech",
+      "calm-talk": "Discussion calme",
+      "editorial": "Éditorial",
+      "podcast": "Podcast",
+      "vlog": "Vlog"
     }
   },
   "saveHeld": {

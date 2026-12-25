@@ -201,7 +201,8 @@ export const CARD_SAMPLES: Record<CardKind, CardFields> = {
 const COLOURS = (doc: TrammeDoc) => {
   const token = (name: string, fallback: string) => (doc.tokens?.[name]?.type === 'color' ? `@${name}` : fallback);
   const { accent, font } = look(doc);
-  return { accent, font, ink: token('ink', '#FFFFFF'), plate: token('plate', '#0B0F12'), soft: 'rgba(255,255,255,0.78)', onAccent: '#0B0F12', plateInk: token('ink', '#FFFFFF') };
+  // with the brand's tokens, every colour follows them (a light plate's dark ink, the plate's colour on the accent), so one change of them restyles the card
+  return { accent, font, ink: token('ink', '#FFFFFF'), plate: token('plate', '#0B0F12'), soft: token('ink', 'rgba(255,255,255,0.78)'), onAccent: token('plate', '#0B0F12'), plateInk: token('ink', '#FFFFFF') };
 };
 
 const LH = 1.2;
