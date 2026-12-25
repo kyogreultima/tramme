@@ -6,7 +6,7 @@
 // effect: the built-in fx.transition with its kind, or any effect that is a
 // transition (a plugin's, plan G1). A file without enough handle says so instead.
 
-import { isTransitionType, pointer, staticValue, transitionEffectOf, type Composition, type Effect, type Layer, type Op, type PropSchema, type Registry, type TrammeDoc } from '@tramme/core';
+import { applyOps, isTransitionType, pointer, staticValue, transitionEffectOf, trimInOps, type Composition, type Effect, type Layer, type Op, type PropSchema, type Registry, type TrammeDoc } from '@tramme/core';
 import { m, tr } from './i18n/index.ts';
 
 export const TRANSITION_KINDS = ['crossfade', 'dip', 'push', 'slide', 'zoom', 'whip', 'luma', 'glitch'] as const;
@@ -86,6 +86,8 @@ export function outgoingOf(doc: TrammeDoc, compId: string, id: string): string |
     if (o === id) continue;
     const ol = c.layers[o];
     if (!ol || (ol.in ?? 0) >= tin) continue;
+    // in a sequence, a transition comes from the shot before on the same track
+    if (l.track !== undefined && ol.track !== l.track) continue;
     const out = ol.out ?? c.duration;
     if (out < tin - half) continue;
     const g = Math.abs(out - tin);
@@ -160,4 +162,89 @@ export function transitionPlan(doc: TrammeDoc, compId: string, id: string, choic
     ? { op: 'replace', path: `${lp}/effects/${effects.indexOf(had)}`, value: effect }
     : { op: 'add', path: `${lp}/effects`, value: [...effects, effect] });
   return { ops, from, duration: r4(d) };
+}
+
+// ── every cut at once (plan G4) ─────────────────────────────
+
+/** a choice kept as a word (the preferences' default transition): a built-in kind, or an effect's type */
+export const choiceWord = (c: TransitionChoice) => (typeof c === 'string' ? c : c.effect);
+export const choiceOfWord = (w: string): TransitionChoice => ((TRANSITION_KINDS as readonly string[]).includes(w) ? w as TransitionKind : { effect: w });
+
+/** where a cut is: the middle of the transition it carries, else the incoming clip's start */
+export function cutTime(doc: TrammeDoc, compId: string, into: string): number {
+  const l = doc.compositions[compId].layers[into], had = transitionOf(l);
+  return (l.in ?? 0) + (had ? (Number(staticValue(had.props?.duration)) || 0) / 2 : 0);
+}
+
+/**
+ * The cuts among clips, as the clips that come in there, in time order: every cut of the composition when `ids`
+ * is not given; the cuts between the given clips (both shots among them); for one clip, the cuts at its two ends.
+ */
+export function cutsAmong(doc: TrammeDoc, compId: string, ids?: readonly string[]): string[] {
+  const c = doc.compositions[compId];
+  if (!c) return [];
+  const all = Object.keys(c.layers).filter((id) => !c.layers[id].children || ids?.includes(id)).map((id) => [id, outgoingOf(doc, compId, id)] as const).filter(([, from]) => from);
+  const one = ids?.length === 1 ? ids[0] : null;
+  const kept = ids ? all.filter(([id, from]) => (one ? id === one || from === one : ids.includes(id) && ids.includes(from!))) : all;
+  return kept.map(([id]) => id).sort((a, b) => cutTime(doc, compId, a) - cutTime(doc, compId, b));
+}
+
+/** the cut nearest `time`: on the chosen clip's track (or among its siblings) when a clip is chosen, else anywhere */
+export function nearestCut(doc: TrammeDoc, compId: string, time: number, selection: readonly string[] = []): string | null {
+  const c = doc.compositions[compId], chosen = selection.map((x) => c?.layers[x]).find(Boolean);
+  const on = (id: string) => !chosen || (chosen.track !== undefined ? c.layers[id].track === chosen.track : stackOf(c, id).ids.includes(selection.find((x) => c.layers[x])!));
+  const cuts = cutsAmong(doc, compId).filter(on);
+  return cuts.sort((a, b) => Math.abs(cutTime(doc, compId, a) - time) - Math.abs(cutTime(doc, compId, b) - time))[0] ?? null;
+}
+
+/**
+ * A transition on each of the cuts, the choice for each given by `pick` (its place, the one before it), all in
+ * one commit; a cut whose files have no handle left keeps what it had (`skipped`)
+ */
+export function onEveryCut(doc: TrammeDoc, compId: string, cuts: readonly string[], pick: (i: number, before: TransitionChoice | null) => TransitionChoice, duration: number, fileLength: (asset: string) => number | undefined = () => undefined, reg?: Pick<Registry, 'hasEffect' | 'effect'>): { ops: Op[]; done: string[]; skipped: string[] } {
+  const ops: Op[] = [], done: string[] = [], skipped: string[] = [];
+  let d = doc, before: TransitionChoice | null = null;
+  cuts.forEach((id, i) => {
+    const choice = pick(i, before), plan = transitionPlan(d, compId, id, choice, duration, fileLength, reg);
+    if ('error' in plan) { skipped.push(id); return; }
+    ops.push(...plan.ops);
+    d = applyOps(d, plan.ops).doc;
+    done.push(id);
+    before = choice;
+  });
+  return { ops, done, skipped };
+}
+
+/** `n` choices from a family, at random, never the same twice in a row (one only when the family has one) */
+export function varied(family: readonly TransitionChoice[], n: number, random: () => number = Math.random): TransitionChoice[] {
+  const out: TransitionChoice[] = [];
+  for (let i = 0; i < n && family.length; i++) {
+    const pool = family.length > 1 && out.length ? family.filter((c) => !sameChoice(c, out[out.length - 1])) : family;
+    out.push(pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]);
+  }
+  return out;
+}
+
+/** the families of the transitions offered: the engine's kinds, then each plugin category in the order they come */
+export function transitionFamilies(reg: Pick<Registry, 'listEffects' | 'hasEffect' | 'effect'>): { name: string; choices: TransitionChoice[] }[] {
+  const out = new Map<string, TransitionChoice[]>([[m('shelf.groupEssentialTransitions'), [...TRANSITION_KINDS]]]);
+  for (const c of transitionChoices(reg)) {
+    if (typeof c === 'string' || !reg.hasEffect(c.effect)) continue;
+    const name = reg.effect(c.effect).category;
+    out.set(name, [...(out.get(name) ?? []), c]);
+  }
+  return [...out].map(([name, choices]) => ({ name, choices }));
+}
+
+/** the cut into `id` back to a plain cut: its transition taken off, the two shots meeting at its middle */
+export function withoutTransitionOps(doc: TrammeDoc, compId: string, id: string): Op[] {
+  const c = doc.compositions[compId], l = c.layers[id], had = l && transitionOf(l);
+  if (!had) return [];
+  // a window of an odd number of frames was laid half a frame after the cut (transitionPlan rounds up): down to it
+  const from = staticValue(had.props?.from), at = Math.floor(cutTime(doc, compId, id) * c.fps + 1e-6) / c.fps, lp = pointer('compositions', compId, 'layers', id);
+  const ops: Op[] = [{ op: 'replace', path: `${lp}/effects`, value: (l.effects ?? []).filter((e) => e !== had) }];
+  if (at > (l.in ?? 0) + 1e-6) ops.push(...trimInOps(doc, compId, id, at));
+  const o = typeof from === 'string' ? c.layers[from] : undefined;
+  if (o && (o.out ?? c.duration) > at + 1e-6) ops.push({ op: 'add', path: `${pointer('compositions', compId, 'layers', from as string)}/out`, value: r4(at) });
+  return ops;
 }

@@ -22,6 +22,7 @@ A clip dropped on another lane changes track. On a magnetic track, a drag lets t
 | Ctrl+Alt+V | paste the look (transform, effects, masks, blend, speed) onto the selection |
 | L, Ctrl+Shift+L | link, unlink the selected clips |
 | , and . | insert, lay over the media chosen in the media panel at the playhead |
+| Shift+T | the default transition (set in the Library's Transitions tab) on the cut nearest the playhead, on the chosen clip's track |
 | I, O | mark the start, the end of what an export renders |
 | Shift+Z | the whole timeline in view |
 

@@ -36,6 +36,7 @@ import { placeAsset, placeComp } from './timeline/place.ts';
 import { carriesFiles, draggedCount, dropHint, dropOnTrack, takeDrag } from './file-drop.tsx';
 import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged, takeAtMoment } from './shelf-take.ts';
 import { showLibrary } from './LeftPanel.tsx';
+import { everyCutItems, makeDefault, removeTransitions } from './timeline/transition-actions.ts';
 
 export const pps = signal(0);              // pixels per second (0: fit)
 const expanded = signal<Set<string>>(new Set());
@@ -390,9 +391,15 @@ export function Timeline() {
               ...transitionChoices(reg).filter((choice) => !lazy(choice) || (now && sameChoice(choiceOf(now), choice))).map((choice) => ({ label: choiceName(choice, reg), icon: now && sameChoice(choiceOf(now), choice) ? 'check' as const : undefined, onClick: () => { const ops = putTransition(compId, id, choice, had); if (ops) commit(t('timeline.transitionName', { name: choiceName(choice, reg) }), ops); } })),
               'sep' as const,
               { label: t('timeline.moreTransitions'), icon: 'grid4' as const, onClick: () => { select([id]); showLibrary('transitions'); } },
+              // this one as the default, or taken off (plan G4)
+              ...(now ? ['sep' as const,
+                { label: t('timeline.makeDefaultTransition'), icon: 'star' as const, onClick: () => makeDefault(id) },
+                { label: t('timeline.removeTransition'), icon: 'x' as const, onClick: () => removeTransitions([id]) }] : []),
             ]);
           },
         },
+        // every cut between the chosen clips at once (plan G4)
+        ...(S.selection.peek().length > 1 && S.selection.peek().includes(id) ? everyCutItems(S.selection.peek(), e) : []),
         ...(media && start0 !== null ? [{
           label: looping ? t('timeline.stopTheLoop') : t('timeline.loopToTheEnd'),
           icon: 'loop' as const,

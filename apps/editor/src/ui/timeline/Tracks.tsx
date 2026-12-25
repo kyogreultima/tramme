@@ -8,6 +8,7 @@ import { commit, S, select } from '../../state.ts';
 import { m, t } from '../../i18n/index.ts';
 import { Icon, kindColor, kindIcon } from '../icons.tsx';
 import { openMenu, type MenuItem } from '../controls.tsx';
+import { everyCutItems } from './transition-actions.ts';
 import { addTrackOps, clipsOn, removeTrackOps, soloOf, trackChangeOps, type TrackChange } from './tracks.ts';
 
 /** lane heights the menu offers, px */
@@ -35,6 +36,8 @@ export function trackMenu(e: { clientX: number; clientY: number } | DOMRect, com
       { label: t('timeline.renameTrack'), icon: 'edit', onClick: () => document.querySelector<HTMLElement>(`[data-track-name="${track.id}"]`)?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) },
       ...LANE_HEIGHTS.map(([key, h]): MenuItem => ({ label: t(key), check: laneHeight(track) === h, onClick: () => changeTrack(compId, track, { height: h }, t('timeline.laneHeight')) })),
       'sep',
+      // the transitions of every cut of the track at once (plan G4)
+      ...(track.kind === 'video' ? [...everyCutItems(clipsOn(c, track.id), e instanceof DOMRect ? { clientX: e.left, clientY: e.bottom } : e), 'sep' as const] : []),
     );
   }
   items.push(

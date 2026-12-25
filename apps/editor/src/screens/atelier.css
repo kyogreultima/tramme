@@ -810,6 +810,10 @@ svg.i.flip { transform: rotate(180deg); }
 .shelf-mine-bar { display: flex; justify-content: flex-end; padding: 0 10px 6px; flex: none; }
 .shelf-mine-bar .btn { gap: 6px; cursor: pointer; }
 .shelf-folder { grid-column: 1 / -1; padding: 8px 2px 0; color: var(--text-3); font: 600 var(--fs-xs)/1.3 var(--ui); text-transform: uppercase; letter-spacing: 0.04em; }
+.shelf-default { display: flex; align-items: center; gap: 6px; padding: 0 2px 6px; font-size: var(--fs-xs); min-width: 0; }
+.shelf-default b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf-default-len { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
+.shelf-default-len input { width: 60px; }
 .shelf-family { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .shelf-family > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .save-preset { display: flex; flex-direction: column; gap: 12px; }

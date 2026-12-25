@@ -415,6 +415,8 @@
     "cannotEdit": "This project was saved by a newer version of Tramme: update Tramme to edit it."
   },
   "shelf": {
+    "defaultTransition": "Default:",
+    "defaultTransitionLength": "Length of the default transition, in seconds",
     "dropHere": "Release to put it here",
     "dropOnLayer": "Release on a layer to apply it",
     "dropOnClip": "Release to apply it to {name}",
@@ -1106,7 +1108,7 @@
     "montage.lanesTitle": "The lanes",
     "montage.lanesBody": "Each track has its header: its name (double click), the magnet that makes the clips close their gaps by themselves, the eye, the sound, solo, and the lock that keeps a track from being touched. A clip dropped on another lane changes track.",
     "montage.keysTitle": "The keys that cut",
-    "montage.keysBody": "**Ctrl+B** cuts at the playhead. **Q** and **W** trim the start and the end of the selected clips to it. **Shift+Delete** removes and closes the gap (Delete does as much on a magnetic track). **Ctrl+C**, **Ctrl+V** and **Ctrl+Alt+V** copy, paste and paste the look. **L** links clips, **Ctrl+Shift+L** frees them. **,** inserts the media chosen in the panel at the playhead, **.** lays it over.",
+    "montage.keysBody": "**Ctrl+B** cuts at the playhead. **Q** and **W** trim the start and the end of the selected clips to it. **Shift+Delete** removes and closes the gap (Delete does as much on a magnetic track). **Ctrl+C**, **Ctrl+V** and **Ctrl+Alt+V** copy, paste and paste the look. **L** links clips, **Ctrl+Shift+L** frees them. **,** inserts the media chosen in the panel at the playhead, **.** lays it over. **Shift+T** puts the default transition on the nearest cut.",
     "montage.gesturesTitle": "Moving a cut",
     "montage.gesturesBody": "Drag the edge of a clip with **Shift** to roll the cut between two shots. **Alt** and drag a clip slips what it shows in its file; **Ctrl+Alt** slides it between its neighbours. Right click a clip to detach its sound, line it up with another by sound, cut between cameras or match its look.",
     "montage.camerasTitle": "Several cameras",
@@ -1943,6 +1945,18 @@
     "viewHint": "The studio: you direct the film in words, Tramme stages it, builds it and reviews it. The atelier: the layers, the timeline and the inspector, for the detail. The same project either way."
   },
   "timeline": {
+    "makeDefaultTransition": "Make it the default transition",
+    "removeTransition": "Remove the transition",
+    "defaultTransitionSet": "{name} is now the default transition (Shift+T)",
+    "defaultOnEveryCut": "Default transition on every cut",
+    "varyTransitions": "Vary the transitions…",
+    "varyHint": "One family, never the same twice in a row",
+    "removeEveryTransition": "Remove every transition",
+    "noCutBetween": "No cut between these clips",
+    "noTransitionBetween": "No transition on these cuts",
+    "transitionsOnCuts": "Transitions on {n} cuts",
+    "cutsWithoutHandle": "{n} cuts kept as they were: their files have no frames left for it",
+    "noHandleAnywhere": "None of these cuts has frames left for a transition",
     "moreTransitions": "More transitions in the Library…",
     "addTransition": "Transition from the shot before…",
     "changeTransition": "Change the transition…",

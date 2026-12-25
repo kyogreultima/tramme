@@ -10,12 +10,19 @@ import { commandFor, editPlan, type Clipboard, type EditCommand } from './shortc
 import { placeAsset } from './place.ts';
 import { defaultTrackOf } from './tracks.ts';
 import { chosenAsset } from './assets-drag.ts';
+import { defaultAtPlayhead } from './transition-actions.ts';
+import { cutsAmong } from '../../transitions.ts';
 
 /** the clips copied (of this session: it is not the system's clipboard) */
 export const clipboard = signal<Clipboard | null>(null);
 
 /** an editing command run as its key would run it (the layer menu's Copy, Paste…): true when it did something */
 export function runEdit(cmd: EditCommand): boolean {
+  if (cmd === 'defaultTransition') {
+    if (!cutsAmong(S.doc.peek(), S.compId.peek()).length) return false;
+    void defaultAtPlayhead();
+    return true;
+  }
   if (cmd === 'insertSource' || cmd === 'overwriteSource') {
     const c = comp.peek(), id = chosenAsset.peek(), a = id ? S.doc.peek().assets[id] : undefined;
     if (!id || !a || !c.tracks) return false;

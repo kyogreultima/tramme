@@ -1,0 +1,86 @@
+// Transitions on many cuts at once (plan G4): the default transition (a preference, with its length) put on the
+// cut nearest the playhead by Shift+T, or on every cut of a track or of the selection; « vary », a family's
+// transitions at random, never the same twice in a row; every transition of them taken off. One undo each.
+
+import { commit, S, toast } from '../../state.ts';
+import { prefs, setPrefs } from '../../settings.ts';
+import { fileLength } from '../../preview.ts';
+import { t, tr } from '../../i18n/index.ts';
+import { TRANSITION_PACKS, wantPacks } from '../../packs.ts';
+import { applyOps, staticValue, type Op } from '@tramme/core';
+import { choiceName, choiceOf, choiceOfWord, choiceWord, cutsAmong, nearestCut, onEveryCut, transitionFamilies, transitionOf, varied, withoutTransitionOps, type TransitionChoice } from '../../transitions.ts';
+import { openMenu, type MenuItem } from '../controls.tsx';
+
+/** the default transition, its pack read first when it comes from one not yet read */
+export async function defaultTransition(): Promise<{ choice: TransitionChoice; duration: number }> {
+  const choice = choiceOfWord(prefs.peek().defaultTransition), duration = prefs.peek().defaultTransitionSeconds;
+  if (typeof choice !== 'string' && !S.registry.peek().hasEffect(choice.effect) && choice.effect.startsWith('glt.')) {
+    await wantPacks(TRANSITION_PACKS.chosen);
+    if (!S.registry.peek().hasEffect(choice.effect)) await wantPacks(TRANSITION_PACKS.all);
+  }
+  // a plugin's transition gone (uninstalled): the crossfade
+  return { choice: typeof choice !== 'string' && !S.registry.peek().hasEffect(choice.effect) ? 'crossfade' : choice, duration };
+}
+
+/** the default transition on the cut nearest the playhead (Shift+T): false when the composition has no cut */
+export async function defaultAtPlayhead(): Promise<boolean> {
+  const id = nearestCut(S.doc.peek(), S.compId.peek(), S.time.peek(), S.selection.peek());
+  if (!id) { toast(t('timeline.noCutHere'), 'error'); return false; }
+  return putOnCuts([id], await defaultTransition());
+}
+
+/** a transition on each cut, as `pick` chooses: one commit, and a word for the cuts left as they were */
+function putOnCuts(cuts: string[], d: { choice: TransitionChoice; duration: number }, pick?: (i: number, before: TransitionChoice | null) => TransitionChoice): boolean {
+  const reg = S.registry.peek(), r = onEveryCut(S.doc.peek(), S.compId.peek(), cuts, pick ?? (() => d.choice), d.duration, fileLength, reg);
+  if (!r.done.length) { toast(t('timeline.noHandleAnywhere'), 'error'); return false; }
+  commit(cuts.length === 1 ? t('timeline.transitionName', { name: choiceName(d.choice, reg) }) : t('timeline.transitionsOnCuts', { n: r.done.length }), r.ops);
+  if (r.skipped.length) toast(t('timeline.cutsWithoutHandle', { n: r.skipped.length }), 'info');
+  return true;
+}
+
+/** the transition a clip carries, its length too, made the default */
+export function makeDefault(id: string) {
+  const l = S.doc.peek().compositions[S.compId.peek()]?.layers[id], had = l && transitionOf(l);
+  if (!had) return;
+  const choice = choiceOf(had);
+  setPrefs({ defaultTransition: choiceWord(choice), defaultTransitionSeconds: Number(staticValue(had.props?.duration)) || prefs.peek().defaultTransitionSeconds });
+  toast(t('timeline.defaultTransitionSet', { name: choiceName(choice, S.registry.peek()) }), 'info');
+}
+
+/**
+ * The entries for many cuts at once, in a clip's menu (the selection) or a track's (its clips): the default on
+ * each, vary them in a family, take them all off; disabled with a reason when the clips have no cut between them
+ */
+export function everyCutItems(clips: readonly string[], at: { clientX: number; clientY: number }): MenuItem[] {
+  const doc = S.doc.peek(), compId = S.compId.peek(), cuts = cutsAmong(doc, compId, clips);
+  const c = doc.compositions[compId], carried = cuts.filter((id) => transitionOf(c.layers[id]));
+  const none = cuts.length ? undefined : t('timeline.noCutBetween');
+  const name = choiceName(choiceOfWord(prefs.peek().defaultTransition), S.registry.peek());
+  return [
+    { label: t('timeline.defaultOnEveryCut'), icon: 'effects', detail: none ?? name, disabled: !cuts.length, onClick: () => { void defaultTransition().then((d) => putOnCuts(cuts, d)); } },
+    {
+      label: t('timeline.varyTransitions'), icon: 'shuffle', disabled: !cuts.length, detail: none ?? t('timeline.varyHint'),
+      // which family: the engine's own and each pack's read so far
+      onClick: () => {
+        const reg = S.registry.peek(), families = transitionFamilies(reg);
+        const vary = (choices: TransitionChoice[]) => { const picks = varied(choices, cuts.length); putOnCuts(cuts, { choice: picks[0], duration: prefs.peek().defaultTransitionSeconds }, (i) => picks[i]); };
+        const items: MenuItem[] = families.map((f) => ({ label: tr(f.name).split(' · ').pop()!, detail: String(f.choices.length), onClick: () => vary(f.choices) }));
+        openMenu(at, items);
+      },
+    },
+    { label: t('timeline.removeEveryTransition'), icon: 'x', disabled: !carried.length, detail: carried.length ? undefined : t('timeline.noTransitionBetween'), onClick: () => removeTransitions(carried) },
+  ];
+}
+
+/** the transitions on these cuts taken off, each back to a plain cut at its middle */
+export function removeTransitions(cuts: readonly string[]) {
+  let doc = S.doc.peek();
+  const compId = S.compId.peek(), ops: Op[] = [];
+  for (const id of cuts) {
+    const one = withoutTransitionOps(doc, compId, id);
+    if (!one.length) continue;
+    ops.push(...one);
+    doc = applyOps(doc, one).doc;
+  }
+  if (ops.length) commit(cuts.length === 1 ? t('timeline.removeTransition') : t('timeline.removeEveryTransition'), ops);
+}

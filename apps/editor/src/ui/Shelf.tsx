@@ -29,7 +29,7 @@ import { Icon, kindIcon } from './icons.tsx';
 import { SHELF_MIME, shelfAsking, shelfDragged, takeShelf, tryShelf, untryShelf } from './shelf-take.ts';
 import { MediaBar, MediaTiles } from './MediaShelf.tsx';
 import { TRANSITION_PACKS, wantedPacks, wantPacks } from '../packs.ts';
-import { choiceOf, sameChoice, transitionOf } from '../transitions.ts';
+import { choiceName, choiceOf, choiceOfWord, choiceWord, sameChoice, transitionOf } from '../transitions.ts';
 
 export type ShelfTab = ShelfCategory | 'favourites' | 'recent';
 type Tab = ShelfTab;
@@ -147,6 +147,7 @@ export function ShelfPanel() {
       {(tab.value === 'animations' || tab.value === 'transitions') && !query.value && (
         <label class="shelf-pair"><input type="checkbox" checked={prefs.value.pairSounds} onChange={(ev) => setPrefs({ pairSounds: (ev.target as HTMLInputElement).checked })} /><span>{t('shelf.pairSounds')}</span></label>
       )}
+      {tab.value === 'transitions' && !query.value && <DefaultTransition />}
       {tab.value === 'transitions' && !query.value && (loading.value || TRANSITION_PACKS.all.some((f) => !wantedPacks.value.has(f))) && (
         <div class="shelf-mine-bar">
           {loading.value
@@ -180,6 +181,25 @@ export function ShelfPanel() {
       </div>
     </div>
   );
+}
+
+/** the default transition (plan G4): its name and its length, which Shift+T and « every cut » use */
+function DefaultTransition() {
+  const p = prefs.value, name = choiceName(choiceOfWord(p.defaultTransition), S.registry.value);
+  return (
+    <div class="shelf-default">
+      <span class="faint">{t('shelf.defaultTransition')}</span><b title={name}>{name}</b>
+      <label class="shelf-default-len"><input type="number" class="field" min={0.04} max={10} step={0.05} value={p.defaultTransitionSeconds} aria-label={t('shelf.defaultTransitionLength')}
+        onChange={(ev) => { const v = Number((ev.target as HTMLInputElement).value); if (Number.isFinite(v) && v >= 0.04) setPrefs({ defaultTransitionSeconds: Math.min(10, v) }); }} /><span class="faint">s</span></label>
+    </div>
+  );
+}
+
+/** a transition's tile: made the default */
+function transitionMenu(at: MouseEvent, e: ShelfEntry) {
+  if (e.action.kind !== 'transition') return;
+  const choice = e.action.transition;
+  openMenu(at, [{ label: t('timeline.makeDefaultTransition'), icon: 'star', check: choiceWord(choice) === prefs.peek().defaultTransition, onClick: () => { setPrefs({ defaultTransition: choiceWord(choice) }); toast(t('timeline.defaultTransitionSet', { name: choiceName(choice, S.registry.peek()) }), 'info'); } }]);
 }
 
 /** a family of transitions as the tab names it: its category without the « Transitions · » all of them share */
@@ -226,7 +246,7 @@ function Tile({ e, favourite, onTake, onSimilar }: { e: ShelfEntry; favourite: b
   const icon = e.action.kind === 'layer' && e.action.node ? kindIcon(e.action.node.type) : TAB_ICONS[e.category];
   const name = e.suffix ? `${tr(e.title)} · ${tr(e.suffix)}` : tr(e.title);
   return (
-    <div class="shelf-tile" role="listitem" ref={ref} onContextMenu={e.category === 'mine' ? (ev) => { ev.preventDefault(); presetMenu(ev, e); } : undefined}>
+    <div class="shelf-tile" role="listitem" ref={ref} onContextMenu={e.category === 'mine' ? (ev) => { ev.preventDefault(); presetMenu(ev, e); } : e.action.kind === 'transition' ? (ev) => { ev.preventDefault(); transitionMenu(ev, e); } : undefined}>
       <button class="shelf-pick" title={[name, e.detail ? tr(e.detail) : '', e.tags?.join(', ') ?? ''].filter(Boolean).join(' · ')} onClick={() => { stopTry(); onTake(); }} draggable
         onDragStart={(ev) => { stopTry(); shelfDragged.value = e; ev.dataTransfer?.setData(SHELF_MIME, e.id); if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copy'; }}
         onDragEnd={() => { shelfDragged.value = null; }}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyOps, splitLayerOps, validate, type TrammeDoc } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
-import { choiceName, choiceOf, cutNear, outgoingOf, TRANSITION_KINDS, transitionChoices, transitionPlan } from '../src/transitions.ts';
+import { choiceName, choiceOf, choiceOfWord, choiceWord, cutNear, cutsAmong, cutTime, nearestCut, onEveryCut, outgoingOf, TRANSITION_KINDS, transitionChoices, transitionFamilies, transitionPlan, varied, withoutTransitionOps } from '../src/transitions.ts';
 import { duplicateOps } from '../src/model.ts';
 
 /** two shots of one take cut at 4 s: the first plays the file from 0, the second from 10 s */
@@ -154,5 +154,97 @@ describe('the cut a transition is dropped nearest (plan G3)', () => {
     d.compositions.main.order = ['one'];
     delete (d.compositions.main.layers as Record<string, unknown>).two;
     expect(cutNear(d, 'main', 'one', 3)).toBeNull();
+  });
+});
+
+describe('transitions on every cut at once (plan G4)', () => {
+  /** three shots of one take cut at 4 s and 8 s, with handles */
+  const three = (): TrammeDoc => {
+    const d = cut();
+    d.compositions.main.duration = 12;
+    d.compositions.main.layers.three = { type: 'video', in: 8, out: 12, props: { video: 'take', start: 20 } };
+    d.compositions.main.order.push('three');
+    return d;
+  };
+  const reg = builtinRegistry();
+
+  it('finds the cuts of the composition, between chosen clips, or at one clip\'s ends', () => {
+    expect(cutsAmong(three(), 'main')).toEqual(['two', 'three']);
+    expect(cutsAmong(three(), 'main', ['one', 'two'])).toEqual(['two']);
+    expect(cutsAmong(three(), 'main', ['two'])).toEqual(['two', 'three']);
+    expect(cutsAmong(three(), 'main', ['one', 'three'])).toEqual([]);
+  });
+
+  it('puts one on each cut in one commit, and the cut nearest a moment is found', () => {
+    const r = onEveryCut(three(), 'main', cutsAmong(three(), 'main'), () => 'push', 0.5, undefined, reg);
+    expect(r.done).toEqual(['two', 'three']);
+    const doc = applyOps(three(), r.ops).doc;
+    expect(doc.compositions.main.layers.two.effects![0]).toMatchObject({ props: { from: 'one', kind: 'push' } });
+    expect(doc.compositions.main.layers.three.effects![0]).toMatchObject({ props: { from: 'two', kind: 'push' } });
+    expect(validate(doc, reg)).toEqual([]);
+    expect(nearestCut(doc, 'main', 4.6)).toBe('two');
+    expect(nearestCut(doc, 'main', 9)).toBe('three');
+    expect(cutTime(doc, 'main', 'two')).toBeCloseTo(4, 5);
+  });
+
+  it('leaves a cut without handle as it was and says so', () => {
+    const d = three();
+    // the third shot plays its file from its very start: no frame before the cut
+    d.compositions.main.layers.three.props!.start = 0;
+    const len = (a: string) => (a === 'take' ? 24 : undefined);
+    const r = onEveryCut(d, 'main', ['two', 'three'], () => 'crossfade', 1, len, reg);
+    expect(r.done).toEqual(['two', 'three']);
+    // a file that ends where its shot ends and a shot that starts at its file's start: nothing to overlap
+    d.compositions.main.layers.two.props!.start = 0;
+    const tight = onEveryCut(d, 'main', ['two'], () => 'crossfade', 1, (a) => (a === 'take' ? 4 : undefined), reg);
+    expect(tight.skipped).toEqual(['two']);
+    expect(tight.ops).toEqual([]);
+  });
+
+  it('varies within a family, never the same twice in a row', () => {
+    let i = 0;
+    const seq = [0, 0, 0.9, 0.1, 0.5, 0.5];
+    const picks = varied(['push', 'slide', 'zoom'], 6, () => seq[i++ % seq.length]);
+    expect(picks).toHaveLength(6);
+    for (let k = 1; k < picks.length; k++) expect(picks[k]).not.toEqual(picks[k - 1]);
+    expect(varied(['dip'], 3)).toEqual(['dip', 'dip', 'dip']);
+    // a choice kept as a word and back
+    expect(choiceOfWord(choiceWord({ effect: 'glt.Cube' }))).toEqual({ effect: 'glt.Cube' });
+    expect(choiceOfWord('dip')).toBe('dip');
+  });
+
+  it('the families: the engine\'s own, then each plugin category', () => {
+    const fams = transitionFamilies(reg);
+    expect(fams[0].choices).toEqual([...TRANSITION_KINDS]);
+  });
+
+  it('taken off, a transition leaves a plain cut at its middle', () => {
+    const r = onEveryCut(three(), 'main', ['two'], () => 'crossfade', 1, undefined, reg);
+    const doc = applyOps(three(), r.ops).doc;
+    expect(doc.compositions.main.layers.two.in).toBe(3.5);
+    const back = applyOps(doc, withoutTransitionOps(doc, 'main', 'two')).doc;
+    const l = back.compositions.main.layers;
+    expect(l.two.effects).toEqual([]);
+    expect(l.two.in).toBe(4);
+    expect(l.two.props!.start).toBe(10);
+    expect(l.one.out).toBe(4);
+    expect(withoutTransitionOps(back, 'main', 'two')).toEqual([]);
+    // a window of an odd number of frames (0.5 s at 30 fps): the cut comes back where it was
+    const odd = three();
+    odd.compositions.main.fps = 30;
+    const o = applyOps(odd, onEveryCut(odd, 'main', ['two'], () => 'crossfade', 0.5, undefined, reg).ops).doc;
+    const plain = applyOps(o, withoutTransitionOps(o, 'main', 'two')).doc.compositions.main.layers;
+    expect([plain.one.out, plain.two.in]).toEqual([4, 4]);
+  });
+
+  it('in a sequence, comes from the shot before on the same track only', () => {
+    const d = three();
+    d.compositions.main.tracks = [{ id: 'v1', kind: 'video' }, { id: 'v2', kind: 'video' }];
+    for (const id of ['one', 'two', 'three']) d.compositions.main.layers[id].track = 'v1';
+    d.compositions.main.layers.over = { type: 'video', in: 2, out: 4, track: 'v2', props: { video: 'take', start: 30 } };
+    d.compositions.main.order.push('over');
+    expect(outgoingOf(d, 'main', 'two')).toBe('one');
+    d.compositions.main.layers.one.track = 'v2';
+    expect(outgoingOf(d, 'main', 'two')).toBeNull();
   });
 });

@@ -14,6 +14,12 @@ describe('the editing keys', () => {
     expect(commandFor(key('l', { ctrlKey: true, shiftKey: true }))).toBe('unlink');
   });
 
+  it('Shift+T puts the default transition; T alone and Ctrl+T are not it (the text tool, the browser)', () => {
+    expect(commandFor(key('T', { shiftKey: true }))).toBe('defaultTransition');
+    expect(commandFor(key('t'))).toBeNull();
+    expect(commandFor(key('t', { ctrlKey: true }))).toBeNull();
+  });
+
   it('Shift+Delete is a ripple delete, Ctrl+C and Ctrl+V copy and paste, Ctrl+Alt+V pastes the attributes', () => {
     expect(commandFor(key('Delete', { shiftKey: true }))).toBe('rippleDelete');
     expect(commandFor(key('Backspace', { shiftKey: true }))).toBe('rippleDelete');

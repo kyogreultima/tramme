@@ -415,6 +415,8 @@
     "cannotEdit": "Ce projet a été enregistré par une version plus récente de Tramme : mettez Tramme à jour pour le modifier."
   },
   "shelf": {
+    "defaultTransition": "Par défaut :",
+    "defaultTransitionLength": "Durée de la transition par défaut, en secondes",
     "dropHere": "Relâchez pour le poser ici",
     "dropOnLayer": "Relâchez sur un calque pour l'appliquer",
     "dropOnClip": "Relâchez pour l'appliquer à {name}",
@@ -1106,7 +1108,7 @@
     "montage.lanesTitle": "Les pistes",
     "montage.lanesBody": "Chaque piste a son en-tête : son nom (double clic), l'aimant qui fait refermer les trous aux plans, l'œil, le son, le solo, et le cadenas qui empêche de toucher à une piste. Un plan lâché sur une autre piste change de piste.",
     "montage.keysTitle": "Les touches qui coupent",
-    "montage.keysBody": "**Ctrl+B** coupe à la tête de lecture. **Q** et **W** rognent le début et la fin des plans sélectionnés jusqu'à elle. **Maj+Suppr** supprime et referme le trou (Suppr en fait autant sur une piste magnétique). **Ctrl+C**, **Ctrl+V** et **Ctrl+Alt+V** copient, collent et collent l'apparence. **L** lie des plans, **Ctrl+Maj+L** les libère. **,** insère à la tête de lecture le média choisi dans le panneau, **.** le pose par-dessus.",
+    "montage.keysBody": "**Ctrl+B** coupe à la tête de lecture. **Q** et **W** rognent le début et la fin des plans sélectionnés jusqu'à elle. **Maj+Suppr** supprime et referme le trou (Suppr en fait autant sur une piste magnétique). **Ctrl+C**, **Ctrl+V** et **Ctrl+Alt+V** copient, collent et collent l'apparence. **L** lie des plans, **Ctrl+Maj+L** les libère. **,** insère à la tête de lecture le média choisi dans le panneau, **.** le pose par-dessus. **Maj+T** pose la transition par défaut sur la coupe la plus proche.",
     "montage.gesturesTitle": "Déplacer une coupe",
     "montage.gesturesBody": "Tirez le bord d'un plan avec **Maj** pour déplacer la coupe entre deux plans. **Alt** et tirer un plan décale ce qu'il montre dans son fichier ; **Ctrl+Alt** le glisse entre ses voisins. Clic droit sur un plan pour détacher son son, le caler sur un autre par le son, monter entre caméras ou caler son étalonnage.",
     "montage.camerasTitle": "Plusieurs caméras",
@@ -1943,6 +1945,18 @@
     "viewHint": "Le studio : vous dirigez le film avec des mots, Tramme le met en scène, le fabrique et le revoit. L'atelier : les calques, la timeline et l'inspecteur, pour le détail. Le même projet dans les deux cas."
   },
   "timeline": {
+    "makeDefaultTransition": "En faire la transition par défaut",
+    "removeTransition": "Retirer la transition",
+    "defaultTransitionSet": "{name} est maintenant la transition par défaut (Maj+T)",
+    "defaultOnEveryCut": "Transition par défaut sur toutes les coupes",
+    "varyTransitions": "Varier les transitions…",
+    "varyHint": "Une famille, jamais deux fois la même de suite",
+    "removeEveryTransition": "Retirer toutes les transitions",
+    "noCutBetween": "Aucune coupe entre ces plans",
+    "noTransitionBetween": "Aucune transition sur ces coupes",
+    "transitionsOnCuts": "Transitions sur {n} coupes",
+    "cutsWithoutHandle": "{n} coupes laissées telles quelles : leurs fichiers n’ont plus d’images pour cela",
+    "noHandleAnywhere": "Aucune de ces coupes n’a d’images en réserve pour une transition",
     "moreTransitions": "Plus de transitions dans la bibliothèque…",
     "addTransition": "Transition depuis le plan d'avant…",
     "changeTransition": "Changer la transition…",
