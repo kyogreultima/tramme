@@ -157,6 +157,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Text direction (auto, left to right, right to left) with start and end alignments, in the preview, SVG and Lottie; hosts give modules a mirrored canvas that keeps writing readable.
 - Chat, interface and charts packs lay themselves out from the right in right-to-left projects (a direction prop), with readable text and unflipped pictures.
 - Recipes and dressings (titles, name banners, lists, cards) lay themselves out from the right in Arabic or Hebrew projects.
+- A Number layer: values written in the project's language (currency, percent, 1.2M, durations, dates, times of day), counted by progress or running in time (countdowns, clocks), plain or rolled.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -4,6 +4,7 @@
 // entrance, each exit and each loop, needs a chosen layer, and writes what the tool writes.
 
 import { describe, expect, it } from 'vitest';
+import { TEXT_ANIMATIONS } from '@tramme/core';
 import { applyOps, motionOf, MOTION_ENTRANCES, MOTION_LOOPS, validate, type ToolContext, type TrammeDoc } from '@tramme/core';
 import { newProject } from '@tramme/project';
 import { editorRegistry } from '../src/vocabulary.ts';
@@ -72,8 +73,11 @@ describe('the Library\'s animations', () => {
   it('offers each entrance, each exit and each loop, found in French', () => {
     // the tab also holds the camera moves (plan F14.1), in their own folder
     expect(entries.filter((e) => e.action.kind === 'motion').length).toBe(MOTION_ENTRANCES.length * 2 + MOTION_LOOPS.length);
-    expect(entries.filter((e) => e.action.kind !== 'motion').map((e) => e.id).every((id) => id.startsWith('camera:'))).toBe(true);
-    expect(searchShelf(entries, 'machine à écrire')[0].action).toMatchObject({ kind: 'motion', motion: 'typewriter' });
+    // and the text animations (plan I5.3), each once, and the music presets (plan H14.2)
+    expect(entries.filter((e) => e.action.kind === 'textAnimation').length).toBe(TEXT_ANIMATIONS.length);
+    expect(entries.filter((e) => e.action.kind !== 'motion' && e.action.kind !== 'textAnimation').map((e) => e.id).filter((id) => !id.startsWith('camera:') && !id.startsWith('preset:music-'))).toEqual([]);
+    // a typewriter for a layer and one for a text's letters, both at the top
+    expect(searchShelf(entries, 'machine à écrire').slice(0, 2).map((e) => e.action)).toContainEqual(expect.objectContaining({ kind: 'motion', motion: 'typewriter' }));
     expect(searchShelf(entries, 'rebond').some((e) => e.id === 'motion:in:bounce')).toBe(true);
   });
   it('needs a chosen layer, then writes what the tool writes', async () => {

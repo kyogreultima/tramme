@@ -78,3 +78,4 @@ export * from './caption-words.ts';
 export * from './transcript-edit.ts';
 export * from './typography.ts';
 export * from './direction.ts';
+export * from './number-format.ts';
