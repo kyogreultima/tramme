@@ -643,7 +643,9 @@ export const edges: EffectType<{ strength: number; mode: string }> = {
   gl: {
     code: `float lumAt(vec2 q) { vec4 c = texture(uImage, q); return dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); }
 vec4 effect(vec2 uv) {
-  vec2 t = max(uScale, 1.0) / uRes;
+  // two composition pixels apart (a fraction of a pixel in a smaller render, read between pixels): lines
+  // soft enough across to keep their width and weight at any render size
+  vec2 t = 2.0 * uScale / uRes;
   float tl = lumAt(uv + vec2(-t.x, t.y)), tc = lumAt(uv + vec2(0.0, t.y)), tr = lumAt(uv + t);
   float ml = lumAt(uv - vec2(t.x, 0.0)), mr = lumAt(uv + vec2(t.x, 0.0));
   float bl = lumAt(uv - t), bc = lumAt(uv - vec2(0.0, t.y)), br = lumAt(uv + vec2(t.x, -t.y));
