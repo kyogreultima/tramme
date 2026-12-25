@@ -35,6 +35,7 @@ const asset = z.strictObject({
   bin: z.string().min(1).optional(),
   tags: z.array(z.string().min(1)).optional(),
   reference: z.literal(true).optional(),
+  licence: z.string().min(1).optional(),
 });
 
 const transform = z.strictObject({

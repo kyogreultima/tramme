@@ -517,6 +517,14 @@
     }
   },
   "myPresets": {
+    "fileMissing": "The file {name} of this preset could not be found",
+    "licenceKept": "Licence of the preset's files",
+    "exported": "{name} exported as a preset file",
+    "export": "Export as a file",
+    "share": "Share on the marketplace",
+    "remove": "Remove from my presets",
+    "import": "Import a preset file",
+    "onlyLibrary": "Only a preset kept for every project can be shared: save it again for every project",
     "fromLayer": "{name}, kept from a layer",
     "saved": "Preset {name} saved.",
     "savedHere": "{name} is under My presets in the Library of this project",

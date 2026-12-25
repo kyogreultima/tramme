@@ -6,32 +6,14 @@
 
 import { presetFrom, presetKindsOf, pointer, type Op, type PresetKind, type PresetType, type Registry, type ToolType, type TrammeDoc } from '@tramme/core';
 import { t } from './i18n/index.ts';
-import { installFile, installWithFiles } from './installed.ts';
+import { writePluginPackage } from '@tramme/project';
+import { installed, installFile, installWithFiles, type Installed } from './installed.ts';
+import { presetModule, type PresetMeta } from './preset-module.ts';
+
+export { presetModule, readPresetModule, type PresetMeta } from './preset-module.ts';
 
 /** a name for a file, from words: lower case, digits and dashes */
 export const slugOf = (words: string) => words.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'preset';
-
-/** what a preset plugin says of itself */
-export interface PresetMeta { name: string; description?: string; licence?: string; author?: string; version?: string }
-
-const DATA_HEAD = '// presets kept with Save as preset (Tramme): data only, no code.';
-
-/** a preset plugin's module: its card and its presets as JSON, nothing that runs */
-export function presetModule(meta: PresetMeta, presets: PresetType[]): string {
-  const card = { name: meta.name, version: meta.version ?? '1.0.0', api: 1, ...(meta.description ? { description: meta.description } : {}), ...(meta.licence ? { licence: meta.licence } : {}), ...(meta.author ? { author: meta.author } : {}) };
-  return `${DATA_HEAD}\nexport const meta = ${JSON.stringify(card)};\nexport const presets = ${JSON.stringify(presets)};\n`;
-}
-
-/** a preset plugin's module read back as data, never run; null when it is anything but what presetModule writes */
-export function readPresetModule(code: string): { meta: PresetMeta; presets: PresetType[] } | null {
-  const m = /^\/\/ [^\n]*\nexport const meta = (\{[^\n]*\});\nexport const presets = (\[[^\n]*\]);\n?$/.exec(code);
-  if (!m) return null;
-  try {
-    const meta = JSON.parse(m[1]) as PresetMeta, presets = JSON.parse(m[2]) as PresetType[];
-    if (!meta || typeof meta.name !== 'string' || !Array.isArray(presets) || !presets.length || presets.some((p) => !p || typeof p.name !== 'string')) return null;
-    return { meta, presets };
-  } catch { return null; }
-}
 
 /** the folders the person has filed presets in */
 export const foldersOf = (presets: readonly PresetType[]) => [...new Set(presets.filter((p) => p.kept && p.folder).map((p) => p.folder!))].sort((a, b) => a.localeCompare(b));
@@ -103,3 +85,48 @@ const save: ToolType<Input> = {
 };
 
 export const PRESET_TOOLS: ToolType[] = [save as unknown as ToolType];
+
+// ── a preset as a file, shared, taken away (plan F3.3) ────────
+/** where a preset of the Library lives: an installed plugin of the personal library, or a module of this project */
+export function presetHome(from: string | undefined, doc: TrammeDoc): { library: Installed } | { project: string } | null {
+  if (!from) return null;
+  const lib = installed.peek().find((p) => `installed:${p.file}` === from);
+  if (lib) return { library: lib };
+  return doc.assets[from]?.type === 'module' ? { project: from } : null;
+}
+
+/** the ids of the document's media a preset names (a picture, a font), found in its JSON */
+function namedAssets(p: PresetType, doc: TrammeDoc): string[] {
+  const json = JSON.stringify({ ...p, files: undefined });
+  return Object.keys(doc.assets).filter((id) => doc.assets[id].type !== 'module' && json.includes(JSON.stringify(id)));
+}
+
+/**
+ * A preset as a .tramme-preset file: the package of a plugin, its module data only, the files it uses
+ * beside it with their licence. One of the library is its plugin as installed; one of this project is
+ * made with the project's files it names.
+ */
+export async function presetFile(p: PresetType, from: string | undefined, doc: TrammeDoc, read: (src: string) => Promise<Blob | null>): Promise<File> {
+  const home = presetHome(from, doc);
+  if (!home) throw new Error(`${p.title ?? p.name}: not one of my presets`);
+  const name = `${slugOf(p.title ?? p.name)}.tramme-preset`;
+  if ('library' in home) return new File([writePluginPackage({ module: home.library.code, files: home.library.files }) as Uint8Array<ArrayBuffer>], name, { type: 'application/zip' });
+  const files = new Map<string, Uint8Array>(), listed: NonNullable<PresetType['files']> = {};
+  for (const id of namedAssets(p, doc)) {
+    const a = doc.assets[id], blob = await read(a.src);
+    if (!blob) throw new Error(`${a.src} could not be read`);
+    const path = `files/${id}-${(a.src.split('/').pop() ?? id).replace(/[^\w.-]+/g, '-')}`;
+    files.set(path, new Uint8Array(await blob.arrayBuffer()));
+    listed[id] = { path, type: a.type, ...(a.name ? { name: a.name } : {}), ...(a.licence ? { licence: a.licence } : {}) };
+  }
+  const module = presetModule({ name: p.title ?? p.name, licence: p.licence, author: p.author }, [{ ...p, ...(files.size ? { files: listed } : {}) }]);
+  return new File([writePluginPackage({ module, files }) as Uint8Array<ArrayBuffer>], name, { type: 'application/zip' });
+}
+
+/** the operations that take a project's preset out of the document (its module and its place among the plugins) */
+export function removeProjectPresetOps(doc: TrammeDoc, module: string): Op[] {
+  const ops: Op[] = [{ op: 'remove', path: pointer('assets', module) }];
+  const at = (doc.plugins ?? []).indexOf(module);
+  if (at >= 0) ops.unshift(doc.plugins!.length === 1 ? { op: 'remove', path: '/plugins' } : { op: 'remove', path: `/plugins/${at}` });
+  return ops;
+}

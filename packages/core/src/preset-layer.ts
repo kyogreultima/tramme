@@ -143,7 +143,7 @@ export function presetFrom(kind: PresetKind, doc: TrammeDoc, compId: string, id:
   const files = (ids: string[]) => {
     if (!ids.length) return {};
     const out: NonNullable<PresetType['files']> = {};
-    for (const a of ids) { const asset = doc.assets[a]; out[a] = { path: `files/${a}-${(asset.src.split('/').pop() ?? a).replace(/[^\w.-]+/g, '-')}`, type: asset.type, ...(asset.name ? { name: asset.name } : {}) }; }
+    for (const a of ids) { const asset = doc.assets[a]; out[a] = { path: `files/${a}-${(asset.src.split('/').pop() ?? a).replace(/[^\w.-]+/g, '-')}`, type: asset.type, ...(asset.name ? { name: asset.name } : {}), ...(asset.licence ? { licence: asset.licence } : {}) }; }
     return { files: out };
   };
   switch (kind) {

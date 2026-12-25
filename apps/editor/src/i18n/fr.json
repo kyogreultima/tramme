@@ -517,6 +517,14 @@
     }
   },
   "myPresets": {
+    "fileMissing": "Le fichier {name} de ce preset est introuvable",
+    "licenceKept": "Licence des fichiers du preset",
+    "exported": "{name} exporté comme fichier de preset",
+    "export": "Exporter en fichier",
+    "share": "Partager sur la place de marché",
+    "remove": "Retirer de mes presets",
+    "import": "Importer un fichier de preset",
+    "onlyLibrary": "Seul un preset gardé pour tous les projets se partage : enregistrez-le à nouveau pour tous les projets",
     "fromLayer": "{name}, gardé d'un calque",
     "saved": "Preset {name} enregistré.",
     "savedHere": "{name} est dans Mes presets de la Bibliothèque de ce projet",

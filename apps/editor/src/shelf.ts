@@ -31,7 +31,7 @@ export const shapeOf = (c: Pick<Composition, 'width' | 'height'>): Shape => (c.w
 /** what an entry does */
 export type ShelfAction =
   /** a layer added (above the selection, or where it is dropped); node: the type, when the layer is a node's own example */
-  | { kind: 'layer'; make: (doc: TrammeDoc, compId: string, reg: Registry) => Layer; base?: string; node?: NodeType }
+  | { kind: 'layer'; make: (doc: TrammeDoc, compId: string, reg: Registry) => Layer; base?: string; node?: NodeType; preset?: PresetType }
   /** effects pushed onto every selected layer, the finishing ones onto the composition */
   | { kind: 'stack'; preset: PresetType }
   /** a tool of the vocabulary run with this input; required: what the person must still give (a title's words) */
@@ -52,6 +52,8 @@ export interface ShelfEntry {
   title: string;
   /** a second word after the name, shown translated (an animation's role: entrance, exit, loop) */
   suffix?: string;
+  /** who brought it: 'tramme' or a plugin's id (a preset's files come from its plugin) */
+  from?: string;
   detail?: string;
   /** its names and words, in both languages, for search */
   words: string[];
@@ -85,18 +87,9 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
     if ((n as { hidden?: boolean }).hidden) continue;
     out.push({ id: `node:${n.type}`, category: 'layers', title: n.title, detail: n.category, words: words(n.title, n.category, n.type, n.description), action: { kind: 'layer', node: n, make: (doc, compId) => newLayer(doc, compId, n) } });
   }
-  for (const { preset } of reg.listPresets()) {
-    const style = !!(preset.motion?.length || preset.text || preset.color);
-    if (preset.layer ? !reg.hasNode(preset.layer.type) : !preset.effects?.length && !preset.tree && !style) continue;
-    const colour = preset.category === 'panel.colourLooks';
-    // the person's own presets sit together under My presets, each with its folder as its detail
-    const category: ShelfCategory = preset.kept ? 'mine' : preset.layer ? (preset.layer.type.startsWith('text') ? 'titles' : 'layers') : colour || preset.color ? 'colours' : preset.motion?.length ? 'animations' : preset.text ? 'titles' : preset.tree ? 'layers' : 'effects';
-    out.push({
-      id: `preset:${preset.name}`, category, title: preset.title ?? preset.name, detail: preset.folder ?? preset.description, words: words(preset.title ?? preset.name, preset.description, preset.category, preset.name, preset.folder),
-      action: preset.layer
-        ? { kind: 'layer', base: preset.name, make: (doc, compId, r) => presetLayerFor(doc, compId, r, preset) }
-        : preset.tree ? { kind: 'tree', preset } : style ? { kind: 'style', preset } : { kind: 'stack', preset },
-    });
+  for (const { preset, from } of reg.listPresets()) {
+    const e = presetEntry(reg, preset, from);
+    if (e) out.push(e);
   }
   // effects one by one: a stack of one
   for (const fx of reg.listEffects()) {
@@ -201,6 +194,21 @@ export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<s
   catch (err) { return { needs: 'nothing', said: (err as Error).message }; }
   const ops = r && typeof r === 'object' && 'ops' in r ? ((r as { ops?: Op[] }).ops ?? []) : [];
   return ops.length ? { label: tr(e.title), ops } : { needs: 'nothing' };
+}
+
+/** a preset's entry: its category (the person's own under My presets), its name, what it does; null when this vocabulary cannot show it */
+export function presetEntry(reg: Registry, preset: PresetType, from?: string): ShelfEntry | null {
+  const style = !!(preset.motion?.length || preset.text || preset.color);
+  if (preset.layer ? !reg.hasNode(preset.layer.type) : !preset.effects?.length && !preset.tree && !style) return null;
+  const colour = preset.category === 'panel.colourLooks';
+  // the person's own presets sit together under My presets, each with its folder as its detail
+  const category: ShelfCategory = preset.kept ? 'mine' : preset.layer ? (preset.layer.type.startsWith('text') ? 'titles' : 'layers') : colour || preset.color ? 'colours' : preset.motion?.length ? 'animations' : preset.text ? 'titles' : preset.tree ? 'layers' : 'effects';
+  return {
+    id: `preset:${preset.name}`, category, from, title: preset.title ?? preset.name, detail: preset.folder ?? preset.description, words: words(preset.title ?? preset.name, preset.description, preset.category, preset.name, preset.folder),
+    action: preset.layer
+      ? { kind: 'layer', base: preset.name, preset, make: (doc, compId, r) => presetLayerFor(doc, compId, r, preset) }
+      : preset.tree ? { kind: 'tree', preset } : style ? { kind: 'style', preset } : { kind: 'stack', preset },
+  };
 }
 
 // ── search ───────────────────────────────────────────────────

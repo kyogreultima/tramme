@@ -17,6 +17,7 @@ import { personal } from './mode.ts';
 import { ask, forgetPlugin, type GrantKind } from './grants.ts';
 import { prefs, setPrefs } from './settings.ts';
 import { tauri } from './tauri.ts';
+import { readPresetModule } from './preset-module.ts';
 
 export type StorageKind = 'desktop' | 'folder' | 'browser' | 'server';
 
@@ -205,11 +206,16 @@ export async function candidateOf(f: File): Promise<Candidate> {
   if (/\.trammeplugin$/i.test(f.name)) {
     if (f.size > 64 * 1024 * 1024) throw new Error('plugin package too large');
     ({ module: code, files } = readPluginPackage(new Uint8Array(await f.arrayBuffer())));
+  } else if (/\.tramme-preset$/i.test(f.name)) {
+    // a preset file (plan F3.3): the same package, its module data only, read as such before anything else
+    if (f.size > 64 * 1024 * 1024) throw new Error('preset file too large');
+    ({ module: code, files } = readPluginPackage(new Uint8Array(await f.arrayBuffer())));
+    if (!readPresetModule(code)) throw new Error(`${f.name}: not a preset file (a preset holds data only)`);
   } else if (/\.m?js$/i.test(f.name)) {
     if (f.size > 1024 * 1024) throw new Error('plugin module too large');
     code = await f.text();
   }
-  else throw new Error(`${f.name}: a .js module or a .trammeplugin package is expected`);
+  else throw new Error(`${f.name}: a .js module, a .trammeplugin package or a .tramme-preset file is expected`);
   const manifest = manifestOf(code, f.name);
   // the same plugin (its id) installed already: an update, kept under its file name
   const replaces = installed.peek().find((p) => p.manifest.id === manifest.id) ?? null;

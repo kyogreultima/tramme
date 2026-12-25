@@ -109,3 +109,26 @@ describe('saving a preset (F3.2)', () => {
     await expect(savePreset({ layer: 'pair', kind: 'text' }, { doc, compId: doc.root, selection: [], registry: base, writeFile: async (p) => p })).rejects.toThrow(/no text to keep/);
   });
 });
+
+describe('a preset as a file (F3.3)', () => {
+  it('packs a project\'s preset with the files it names and their licence, as data', async () => {
+    const { presetFile, readPresetModule, removeProjectPresetOps } = await import('../src/my-presets.ts');
+    const { readPluginPackage } = await import('@tramme/project');
+    const doc = source();
+    doc.assets.stamp = { type: 'image', src: 'assets/stamp.png', licence: 'CC0-1.0' };
+    doc.assets['preset-seal'] = { type: 'module', src: 'plugins/preset-seal.js', name: 'preset-seal' };
+    doc.plugins = ['preset-seal'];
+    const preset = { name: 'my-seal', title: 'Seal', kept: true, layer: { type: 'image', props: { image: 'stamp' } } };
+    const f = await presetFile(preset, 'preset-seal', doc, async () => new Blob([new Uint8Array([137, 80, 78, 71])]));
+    expect(f.name).toBe('seal.tramme-preset');
+    const pack = readPluginPackage(new Uint8Array(await f.arrayBuffer()));
+    const read = readPresetModule(pack.module)!;
+    expect(read.presets[0].files).toEqual({ stamp: { path: 'files/stamp-stamp.png', type: 'image', licence: 'CC0-1.0' } });
+    expect([...pack.files.get('files/stamp-stamp.png')!]).toEqual([137, 80, 78, 71]);
+    // taken out of the project: its module and its place among the plugins
+    const out = applyOps(doc, removeProjectPresetOps(doc, 'preset-seal')).doc;
+    expect(out.plugins).toBeUndefined();
+    expect(out.assets['preset-seal']).toBeUndefined();
+    await expect(presetFile(preset, 'nobody', doc, async () => null)).rejects.toThrow(/not one of my presets/);
+  });
+});

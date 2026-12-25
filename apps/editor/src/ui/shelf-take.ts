@@ -9,9 +9,11 @@ import type { Vec2 } from '@tramme/core';
 import { listCommands } from '../ai/commands.ts';
 import { runCommand } from '../ai/conversation.ts';
 import { t } from '../i18n/index.ts';
-import { markUsed, shelfOps, type ShelfEntry } from '../shelf.ts';
+import { pointer, type PresetType } from '@tramme/core';
+import { markUsed, presetEntry, shelfOps, type ShelfEntry } from '../shelf.ts';
+import { installed } from '../installed.ts';
 import { cancelDraft, commit, draft, S, select, toast } from '../state.ts';
-import { addNodeLayer } from './LeftPanel.tsx';
+import { addNodeLayer, importFiles } from './LeftPanel.tsx';
 
 /** the drag data type of a Library entry (its id; the entry itself is in `shelfDragged`) */
 export const SHELF_MIME = 'application/x-tramme-shelf';
@@ -31,6 +33,7 @@ export interface TakeAt { at?: Vec2; on?: string }
 
 /** takes an entry: its operations as one change (one undo), or the question of what it still needs */
 export async function takeShelf(e: ShelfEntry, input: Record<string, unknown> = {}, where: TakeAt = {}): Promise<boolean> {
+  try { e = await withFiles(e); } catch (err) { toast((err as Error).message, 'error', 8000); return false; }
   const a = e.action, reg = S.registry.peek();
   if (where.on) select([where.on]);
   if (a.kind === 'layer' && a.node && Object.values(a.node.props).some((d) => d.packFile)) { await addNodeLayer(a.node); markUsed(e.id); return true; }
@@ -82,4 +85,35 @@ export function untryShelf(e: ShelfEntry) {
   if (tried !== e.id) return;
   tried = null;
   cancelDraft();
+}
+
+/** the preset an entry applies, if it is one */
+const presetOf = (e: ShelfEntry): PresetType | undefined => (e.action.kind === 'layer' ? e.action.preset : e.action.kind === 'tree' || e.action.kind === 'style' || e.action.kind === 'stack' ? e.action.preset : undefined);
+
+/**
+ * A preset that uses files this project lacks (a picture, a font: plan F3.3): each brought into the
+ * project from the preset's package, with its licence, and the preset made to name them, so the
+ * layers it adds show them. A preset of this project names the project's own: nothing to bring.
+ */
+export async function withFiles(e: ShelfEntry): Promise<ShelfEntry> {
+  const p = presetOf(e);
+  if (!p?.files) return e;
+  const missing = Object.entries(p.files).filter(([id]) => !S.doc.peek().assets[id]);
+  if (!missing.length) return e;
+  const plugin = installed.peek().find((x) => `installed:${x.file}` === e.from);
+  let json = JSON.stringify(p);
+  const licences: [string, string][] = [];
+  for (const [id, f] of missing) {
+    const bytes = plugin?.files.get(f.path);
+    if (!bytes) throw new Error(t('myPresets.fileMissing', { name: f.name ?? f.path }));
+    const file = f.path.split('/').pop()!, name = file.startsWith(`${id}-`) ? file.slice(id.length + 1) : file;
+    const [made] = await importFiles([new File([bytes as Uint8Array<ArrayBuffer>], name)]);
+    if (!made) throw new Error(t('myPresets.fileMissing', { name }));
+    json = json.split(JSON.stringify(id)).join(JSON.stringify(made));
+    const licence = f.licence ?? p.licence;
+    if (licence && !S.doc.peek().assets[made]?.licence) licences.push([made, licence]);
+  }
+  if (licences.length) commit(t('myPresets.licenceKept'), licences.map(([id, licence]) => ({ op: 'add' as const, path: pointer('assets', id, 'licence'), value: licence })));
+  const brought = JSON.parse(json) as PresetType;
+  return presetEntry(S.registry.peek(), { ...brought, files: undefined }, e.from) ?? e;
 }

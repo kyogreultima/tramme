@@ -12,7 +12,15 @@ import { exportQueue } from '../export-queue.ts';
 import { shapeOf, SHELF_CATEGORIES, shelfEntries, shelfMarks, shelfShown, soundEntries, toggleFavourite, type ShelfCategory, type ShelfEntry } from '../shelf.ts';
 import { drawThumb, soundThumb, ThumbQueue, type Thumb } from '../shelf-thumbs.ts';
 import { samplesOf, soundLibrary } from '../sound.ts';
-import { comp, S } from '../state.ts';
+import { comp, commit, S, toast } from '../state.ts';
+import { presetFile, presetHome, removeProjectPresetOps } from '../my-presets.ts';
+import { projectAssetUrl } from '../project-asset-url.ts';
+import { saveBlob } from '../download.ts';
+import { catalogue, publishPlugin } from '../market.ts';
+import { account } from '../accounts.ts';
+import { uninstall } from '../installed.ts';
+import { importPluginFiles } from '../plugin-install.ts';
+import { openMenu } from './controls.tsx';
 import { APP_VERSION } from '../version.ts';
 import { Icon, kindIcon } from './icons.tsx';
 import { SHELF_MIME, shelfAsking, shelfDragged, takeShelf, tryShelf, untryShelf } from './shelf-take.ts';
@@ -102,6 +110,13 @@ export function ShelfPanel() {
           <div class="shelf-ask-foot"><button type="button" class="btn ghost sm" onClick={() => setAsking(null)}>{t('common.cancel')}</button><button type="submit" class="btn solid sm" disabled={asking.fields.some((f) => !asking.values[f]?.trim())}>{t('shelf.add')}</button></div>
         </form>
       )}
+      {tab.value === 'mine' && (
+        <div class="shelf-mine-bar">
+          <label class="btn ghost sm"><Icon name="upload" />{t('myPresets.import')}
+            <input type="file" accept=".tramme-preset" multiple style={{ display: 'none' }} onChange={(ev) => { const f = (ev.target as HTMLInputElement).files; if (f) void importPluginFiles(f); (ev.target as HTMLInputElement).value = ''; }} />
+          </label>
+        </div>
+      )}
       <div class="shelf-grid" role="list" ref={grid} onKeyDown={keys}>
         {!shown.length && <div class="empty">{tab.value === 'mine' && !query.value ? t('shelf.mineEmpty') : t('common.noMatch')}</div>}
         {tab.value === 'mine' && !query.value
@@ -148,7 +163,7 @@ function Tile({ e, favourite, onTake }: { e: ShelfEntry; favourite: boolean; onT
   const icon = e.action.kind === 'layer' && e.action.node ? kindIcon(e.action.node.type) : TAB_ICONS[e.category];
   const name = e.suffix ? `${tr(e.title)} · ${tr(e.suffix)}` : tr(e.title);
   return (
-    <div class="shelf-tile" role="listitem" ref={ref}>
+    <div class="shelf-tile" role="listitem" ref={ref} onContextMenu={e.category === 'mine' ? (ev) => { ev.preventDefault(); presetMenu(ev, e); } : undefined}>
       <button class="shelf-pick" title={e.detail ? `${name} · ${tr(e.detail)}` : name} onClick={() => { stopTry(); onTake(); }} draggable
         onDragStart={(ev) => { stopTry(); shelfDragged.value = e; ev.dataTransfer?.setData(SHELF_MIME, e.id); if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copy'; }}
         onDragEnd={() => { shelfDragged.value = null; }}
@@ -164,4 +179,21 @@ function Tile({ e, favourite, onTake }: { e: ShelfEntry; favourite: boolean; onT
       <button class={`icon-btn xs shelf-star${favourite ? ' on' : ''}`} aria-pressed={favourite} title={favourite ? t('shelf.unfavourite') : t('shelf.favourite')} aria-label={`${favourite ? t('shelf.unfavourite') : t('shelf.favourite')} · ${name}`} onClick={() => toggleFavourite(e.id)}><Icon name="star" /></button>
     </div>
   );
+}
+
+/** a preset of mine: exported as a file, shared on the marketplace (one kept for every project), or taken away */
+function presetMenu(at: MouseEvent, e: ShelfEntry) {
+  const p = e.action.kind === 'layer' || e.action.kind === 'tree' || e.action.kind === 'style' || e.action.kind === 'stack' ? e.action.preset : undefined;
+  const doc = S.doc.peek(), home = presetHome(e.from, doc);
+  if (!p || !home) return;
+  const name = p.title ?? p.name;
+  const read = async (src: string) => { const r = await fetch(projectAssetUrl(src, S.docUrl.peek())); return r.ok ? r.blob() : null; };
+  const lib = 'library' in home ? home.library : null;
+  const canShare = !!lib && !!catalogue.value && account.value.status === 'in' && !lib.manifest.id.startsWith('local/');
+  openMenu(at, [
+    { label: t('myPresets.export'), icon: 'download', onClick: () => { void presetFile(p, e.from, doc, read).then(async (f) => { if (await saveBlob(f, f.name)) toast(t('myPresets.exported', { name }), 'info'); }).catch((err) => toast((err as Error).message, 'error')); } },
+    { label: t('myPresets.share'), icon: 'upload', disabled: !canShare, hint: lib ? undefined : t('myPresets.onlyLibrary'), onClick: () => { if (lib) void publishPlugin(lib).then((r) => toast(r.state === 'listed' ? t('market.published') : t('market.inReview'), 'info')).catch((err) => toast((err as Error).message, 'error')); } },
+    'sep',
+    { label: t('myPresets.remove'), icon: 'trash', onClick: () => { if (lib) void uninstall(lib).catch((err) => toast((err as Error).message, 'error')); else if ('project' in home) commit(t('myPresets.remove'), removeProjectPresetOps(S.doc.peek(), home.project)); } },
+  ]);
 }

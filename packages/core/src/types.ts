@@ -98,6 +98,8 @@ export interface Asset {
   tags?: string[];
   /** a video, gif or Lottie the user gave as a reference to make their film the same way: read, never shown by a layer */
   reference?: true;
+  /** the licence the file is used under, kept from the preset or the pack it came with */
+  licence?: string;
 }
 
 export interface Transform {

@@ -167,7 +167,7 @@ export function Plugins() {
         <Row label={t('plugins.import')} hint={t('plugins.importHint')}>
           <div style={{ display: 'flex', gap: 6 }}>
             <button class="btn sm" onClick={() => input.current?.click()}><Icon name="upload" />{t('plugins.choose')}</button>
-            <input ref={input} type="file" multiple accept=".js,.mjs,.trammeplugin,.zip" style={{ display: 'none' }} onChange={(e) => { const f = (e.target as HTMLInputElement).files; if (f) void importPluginFiles(f); (e.target as HTMLInputElement).value = ''; }} />
+            <input ref={input} type="file" multiple accept=".js,.mjs,.trammeplugin,.tramme-preset,.zip" style={{ display: 'none' }} onChange={(e) => { const f = (e.target as HTMLInputElement).files; if (f) void importPluginFiles(f); (e.target as HTMLInputElement).value = ''; }} />
           </div>
         </Row>
         <Row label={t('plugins.backup')} hint={t('plugins.backupHint')}>
