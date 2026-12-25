@@ -1,7 +1,7 @@
 // Pure helpers over the document for the editor: tree order, parents,
 // keyframes, time formatting, and the ops of common edits.
 
-import { animatedProps, backdropOf, carriedStart, colourOf, contrastRatio, luminance, readableColor, type NodeType, getAt, keysOf, parentOf, pointer, propPath, rawProp, setKeyframe, setProp, shiftLayerOps, snap, splitLayerOps, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type Registry, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
+import { addLayer, animatedProps, backdropOf, carriedStart, colourOf, contrastRatio, luminance, readableColor, type NodeType, getAt, keysOf, parentOf, pointer, propPath, rawProp, setKeyframe, setProp, shiftLayerOps, snap, splitLayerOps, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type Registry, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
 import { locale, t } from './i18n/index.ts';
 import { chainText } from './effect-chain.ts';
 
@@ -238,6 +238,23 @@ export function mediaAssetsOf(doc: TrammeDoc, compId: string, selection: readonl
 }
 
 /** a fresh id: base, base2, base3... */
+/** the ops that add a layer above the first selected one (in its parent; inside it when it is a container), or at the top of the root: its id too */
+export function insertOps(doc: TrammeDoc, compId: string, selection: readonly string[], reg: Pick<Registry, 'node' | 'hasNode'>, layer: Layer, base?: string): { id: string; ops: Op[] } {
+  const c = doc.compositions[compId];
+  const id = freshId(c.layers, base ?? layer.type.split('.').pop()!);
+  const sel = selection[0];
+  let place: { parent?: string; index?: number } = {};
+  if (sel && c.layers[sel]) {
+    if (c.layers[sel].children && reg.hasNode(c.layers[sel].type) && reg.node(c.layers[sel].type).container) place = { parent: sel };
+    else {
+      const parent = parentOf(c, sel) ?? undefined;
+      const arr = parent ? c.layers[parent].children! : c.order;
+      place = { parent, index: arr.indexOf(sel) + 1 };
+    }
+  }
+  return { id, ops: addLayer(doc, compId, id, layer, place) };
+}
+
 export function freshId(taken: Record<string, unknown>, base: string): string {
   const clean = base.replace(/[^A-Za-z0-9_-]/g, '') || 'layer';
   if (!taken[clean]) return clean;

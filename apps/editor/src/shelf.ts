@@ -1,0 +1,261 @@
+// The shelf: the library's catalogue (plan F1.1), everything that can be added or applied, in one list. Layers,
+// ready-made layers, titles and dressings, effects and their stacks, colour looks, backgrounds,
+// transitions, sounds, models (recipes and kits), and the user's own presets once they exist (F3).
+// Each entry has its names in both languages and its words for search, says what it does (a layer
+// added, effects pushed onto the selection, a tool of the vocabulary run, a transition laid on a cut)
+// and gives the operations it makes: the click, the thumbnail (F1.2) and the try on hover (F1.4) all
+// use them. Search reads both languages and a few synonyms ("rebond" finds "bounce"); favourites and
+// recent uses are kept on this device; the format filter keeps what suits the composition's shape.
+
+import { signal } from '@preact/signals';
+import { presetLayerOf, type Composition, type Layer, type NodeType, type Op, type PresetType, type Registry, type ToolContext, type TrammeDoc, type Vec2 } from '@tramme/core';
+import { inEveryLanguage, m, tr } from './i18n/index.ts';
+import { fitOnAdd, insertOps, newLayer } from './model.ts';
+import { stackOps } from './presets.ts';
+import { SURFACES, type SurfaceKind } from './surfaces.ts';
+import { TRANSITION_KINDS, transitionPlan, type TransitionKind } from './transitions.ts';
+import type { SoundEntry } from '@tramme/core';
+
+export type ShelfCategory = 'layers' | 'titles' | 'animations' | 'transitions' | 'effects' | 'colours' | 'backgrounds' | 'sounds' | 'models' | 'mine';
+/** the order the tabs come in, with their names */
+export const SHELF_CATEGORIES: [ShelfCategory, string][] = [
+  ['layers', m('shelf.layers')], ['titles', m('shelf.titles')], ['animations', m('shelf.animations')], ['transitions', m('shelf.transitions')],
+  ['effects', m('shelf.effects')], ['colours', m('shelf.colours')], ['backgrounds', m('shelf.backgrounds')], ['sounds', m('shelf.sounds')],
+  ['models', m('shelf.models')], ['mine', m('shelf.mine')],
+];
+
+export type Shape = 'wide' | 'tall' | 'square';
+export const shapeOf = (c: Pick<Composition, 'width' | 'height'>): Shape => (c.width > c.height * 1.1 ? 'wide' : c.height > c.width * 1.1 ? 'tall' : 'square');
+
+/** what an entry does */
+export type ShelfAction =
+  /** a layer added (above the selection, or where it is dropped); node: the type, when the layer is a node's own example */
+  | { kind: 'layer'; make: (doc: TrammeDoc, compId: string, reg: Registry) => Layer; base?: string; node?: NodeType }
+  /** effects pushed onto every selected layer, the finishing ones onto the composition */
+  | { kind: 'stack'; preset: PresetType }
+  /** a tool of the vocabulary run with this input; required: what the person must still give (a title's words) */
+  | { kind: 'tool'; tool: string; input: Record<string, unknown>; required: string[] }
+  /** a transition laid on the cut before the selected clip */
+  | { kind: 'transition'; transition: TransitionKind };
+
+export interface ShelfEntry {
+  id: string;
+  category: ShelfCategory;
+  /** the key or English text of its name, shown translated (tr) */
+  title: string;
+  detail?: string;
+  /** its names and words, in both languages, for search */
+  words: string[];
+  action: ShelfAction;
+  /** the shapes it is made for; none: all */
+  shapes?: Shape[];
+}
+
+export interface ShelfContext { doc: TrammeDoc; compId: string; selection: readonly string[]; time: number; reg: Registry; at?: Vec2 }
+
+/** what an entry does on this document: its operations and what to select after, or what it still needs */
+export type ShelfResult = { label: string; ops: Op[]; select?: string[] } | { needs: 'selection' | 'cut' | 'input' | 'nothing'; tool?: string; said?: string };
+
+const words = (...texts: (string | undefined)[]) => [...new Set(texts.filter((x): x is string => !!x).flatMap((x) => inEveryLanguage(x)))];
+
+/** the names of the backgrounds and the transitions (keys written whole, so the catalogs' check finds them) */
+const SURFACE_NAMES: Record<SurfaceKind, string> = {
+  grain: m('shelf.surface.grain'), paper: m('shelf.surface.paper'), halftone: m('shelf.surface.halftone'), gradient: m('shelf.surface.gradient'), glow: m('shelf.surface.glow'),
+  ribbons: m('shelf.surface.ribbons'), grid: m('shelf.surface.grid'), bokeh: m('shelf.surface.bokeh'), caustics: m('shelf.surface.caustics'),
+};
+const TRANSITION_NAMES: Record<TransitionKind, string> = {
+  crossfade: m('shelf.transition.crossfade'), dip: m('shelf.transition.dip'), push: m('shelf.transition.push'), slide: m('shelf.transition.slide'),
+  zoom: m('shelf.transition.zoom'), whip: m('shelf.transition.whip'), luma: m('shelf.transition.luma'), glitch: m('shelf.transition.glitch'),
+};
+
+/** every entry of the catalogue for this registry (the editor's and the project's plugins'); sounds come apart (soundEntries) */
+export function shelfEntries(reg: Registry): ShelfEntry[] {
+  const out: ShelfEntry[] = [];
+  const tools = new Map(reg.listTools().map(({ tool }) => [tool.name, tool]));
+  for (const n of reg.listNodes()) {
+    if ((n as { hidden?: boolean }).hidden) continue;
+    out.push({ id: `node:${n.type}`, category: 'layers', title: n.title, detail: n.category, words: words(n.title, n.category, n.type, n.description), action: { kind: 'layer', node: n, make: (doc, compId) => newLayer(doc, compId, n) } });
+  }
+  for (const { preset } of reg.listPresets()) {
+    if (preset.layer ? !reg.hasNode(preset.layer.type) : !preset.effects?.length) continue;
+    const colour = preset.category === 'panel.colourLooks';
+    const category: ShelfCategory = preset.layer ? (preset.layer.type.startsWith('text') ? 'titles' : 'layers') : colour ? 'colours' : 'effects';
+    out.push({
+      id: `preset:${preset.name}`, category, title: preset.title ?? preset.name, detail: preset.description, words: words(preset.title ?? preset.name, preset.description, preset.category, preset.name),
+      action: preset.layer
+        ? { kind: 'layer', base: preset.name, make: (doc, compId, r) => presetLayerFor(doc, compId, r, preset) }
+        : { kind: 'stack', preset },
+    });
+  }
+  // effects one by one: a stack of one
+  for (const fx of reg.listEffects()) {
+    if (fx.type === 'fx.transition') continue;
+    out.push({ id: `effect:${fx.type}`, category: 'effects', title: fx.title, detail: fx.category, words: words(fx.title, fx.category, fx.type, fx.description), action: { kind: 'stack', preset: { name: fx.type, title: fx.title, effects: [{ type: fx.type, props: structuredClone(fx.added ?? {}) }] } } });
+  }
+  // the dressings and recipes the / menu offers, by kind
+  const TITLES = new Set(['title', 'keyword', 'lower-third', 'end-card', 'kinetic-title', 'quote', 'logo-reveal', 'progress', 'captions']);
+  const MODELS = new Set(['bar-chart', 'stat', 'list', 'timeline', 'split-screen', 'map-journey', 'transition']);
+  for (const [name, tool] of tools) {
+    if (!TITLES.has(name) && !MODELS.has(name)) continue;
+    const required = ((tool.input as { required?: string[] } | undefined)?.required ?? []).filter((k) => k !== 'at');
+    out.push({ id: `tool:${name}`, category: TITLES.has(name) ? 'titles' : 'models', title: tool.title ?? name, detail: tool.description, words: words(tool.title ?? name, tool.description, name), action: { kind: 'tool', tool: name, input: {}, required } });
+  }
+  // backgrounds: the surfaces, through their tool
+  if (tools.has('surface')) for (const kind of Object.keys(SURFACES) as SurfaceKind[]) {
+    out.push({ id: `surface:${kind}`, category: 'backgrounds', title: SURFACE_NAMES[kind], words: words(SURFACE_NAMES[kind], kind, SURFACES[kind].line), action: { kind: 'tool', tool: 'surface', input: { kind }, required: [] } });
+  }
+  // the style kits, through the kit tool
+  if (tools.has('kit')) for (const { kit } of reg.listKits()) out.push({ id: `kit:${kit.name}`, category: 'models', title: kit.title ?? kit.name, detail: kit.description, words: words(kit.title ?? kit.name, kit.description, kit.name, m('shelf.kit')), action: { kind: 'tool', tool: 'kit', input: { kit: kit.name }, required: [] } });
+  for (const kind of TRANSITION_KINDS) out.push({ id: `transition:${kind}`, category: 'transitions', title: TRANSITION_NAMES[kind], words: words(TRANSITION_NAMES[kind], kind), action: { kind: 'transition', transition: kind } });
+  return withCategory(out);
+}
+
+/** the sounds of the library (recorded, written as code, the user's), placed by the sfx tool */
+export function soundEntries(sounds: SoundEntry[]): ShelfEntry[] {
+  return withCategory(sounds.map((s) => ({ id: `sound:${s.id}`, category: 'sounds', title: s.title, detail: s.kind, words: words(s.title, s.kind, ...s.tags), action: { kind: 'tool', tool: 'sfx', input: { sound: s.id }, required: [] } })));
+}
+
+/** each entry found by its tab's name too ("fond", "sons") */
+const withCategory = (list: ShelfEntry[]) => list.map((e) => ({ ...e, words: [...new Set([...e.words, ...inEveryLanguage(SHELF_CATEGORIES.find(([c]) => c === e.category)![1])])] }));
+
+/** a ready-made layer at this composition's size and in its colours (plan C7, C19) */
+export function presetLayerFor(doc: TrammeDoc, compId: string, reg: Registry, p: PresetType): Layer {
+  const c = doc.compositions[compId];
+  const layer = { ...presetLayerOf(p, c, reg), name: tr(p.title ?? p.name) } as Layer;
+  if (reg.hasNode(layer.type)) { const node = reg.node(layer.type); layer.props = fitOnAdd(doc, compId, p.relative ? { ...node, sized: undefined } : node, { ...(layer.props ?? {}) }); }
+  return layer;
+}
+
+/** what a recipe reads, written as its form asks (the examples its own descriptions give): a thumbnail's content */
+const SAMPLES: Record<string, Record<string, unknown>> = {
+  'bar-chart': { data: 'Lun: 12, Mar: 30, Mer: 22, Jeu: 38' },
+  stat: { value: '42 %', label: 'Tramme' },
+  timeline: { data: '2020: Tramme, 2022: Studio, 2024: Atelier' },
+  'map-journey': { stops: '0.18,0.32 0.5,0.62 0.8,0.4' },
+  list: { items: 'Tramme, Studio, Atelier', title: 'Tramme' },
+};
+
+/** an example input for what a tool needs (a thumbnail's title says "Tramme") */
+export function sampleInput(e: ShelfEntry, sample = 'Tramme'): Record<string, unknown> {
+  if (e.action.kind !== 'tool') return {};
+  return { ...Object.fromEntries(e.action.required.map((k) => [k, sample])), ...SAMPLES[e.action.tool], ...e.action.input };
+}
+
+/** what an entry does on this document, with this input for a tool (the person's words, or a sample) */
+export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<string, unknown> = {}): Promise<ShelfResult> {
+  const { doc, compId, selection, reg } = ctx;
+  const a = e.action;
+  if (a.kind === 'layer') {
+    let layer = a.make(doc, compId, reg);
+    if (ctx.at && layer.transform) layer = { ...layer, transform: { ...layer.transform, position: ctx.at } };
+    const { id, ops } = insertOps(doc, compId, selection, reg, layer, a.base);
+    return { label: tr(e.title), ops, select: [id] };
+  }
+  if (a.kind === 'stack') {
+    const out = stackOps(doc, compId, selection, reg, a.preset);
+    return out === 'needs-selection' ? { needs: 'selection' } : { label: tr(e.title), ops: out.ops };
+  }
+  if (a.kind === 'transition') {
+    const id = selection[0];
+    if (!id) return { needs: 'selection' };
+    const plan = transitionPlan(doc, compId, id, a.transition, 0.5);
+    return 'error' in plan ? { needs: 'cut' } : { label: tr(e.title), ops: plan.ops };
+  }
+  const full = { ...a.input, ...input };
+  if (a.required.some((k) => full[k] === undefined || full[k] === '')) return { needs: 'input', tool: a.tool };
+  if (!reg.hasTool(a.tool)) return { needs: 'nothing' };
+  let r: unknown;
+  // a recipe that needs what the project lacks (a picture for a logo, two media for a split screen) says so in its words
+  try { r = await reg.tool(a.tool).tool.run(full, { doc, compId, time: ctx.time, selection: [...selection], registry: reg } as unknown as ToolContext); }
+  catch (err) { return { needs: 'nothing', said: (err as Error).message }; }
+  const ops = r && typeof r === 'object' && 'ops' in r ? ((r as { ops?: Op[] }).ops ?? []) : [];
+  return ops.length ? { label: tr(e.title), ops } : { needs: 'nothing' };
+}
+
+// ── search ───────────────────────────────────────────────────
+/** words that mean the same thing across the two languages and a few habits: a query word finds the others */
+export const SYNONYMS: string[][] = [
+  ['bounce', 'rebond', 'rebondir'], ['elastic', 'élastique', 'spring', 'ressort'], ['fade', 'fondu', 'dissolve'],
+  ['slide', 'glisse', 'glissé', 'push', 'pousse'], ['zoom', 'scale', 'échelle', 'agrandir'], ['spin', 'rotation', 'tourne', 'rotate'],
+  ['blur', 'flou'], ['glow', 'lueur', 'halo', 'néon', 'neon', 'bloom'], ['shadow', 'ombre'], ['outline', 'contour', 'stroke'],
+  ['title', 'titre', 'heading', 'intertitre'], ['text', 'texte', 'words', 'mots', 'type', 'typo'], ['lower third', 'bandeau', 'name', 'nom', 'tiers inférieur'],
+  ['background', 'fond', 'arrière-plan', 'backdrop', 'surface'], ['colour', 'color', 'couleur', 'teinte', 'grade', 'étalonnage', 'look', 'rendu'],
+  ['grain', 'film', 'pellicule', 'noise', 'bruit'], ['vintage', 'rétro', 'retro', 'vhs', 'old', 'ancien'],
+  ['particles', 'particules', 'sparks', 'étincelles', 'confetti', 'confettis'], ['shape', 'forme', 'rectangle', 'cercle', 'circle', 'ellipse'],
+  ['counter', 'compteur', 'countdown', 'compte à rebours', 'number', 'nombre', 'chiffre'], ['chart', 'graphique', 'diagramme', 'graph', 'bar', 'barres'],
+  ['map', 'carte', 'route', 'trajet'], ['sound', 'son', 'audio', 'sfx', 'bruitage', 'effet sonore'], ['whoosh', 'swoosh', 'souffle'], ['hit', 'impact', 'choc', 'coup'],
+  ['transition', 'enchaînement', 'cut', 'coupe', 'raccord'], ['quote', 'citation'], ['list', 'liste', 'bullets', 'puces'], ['logo', 'marque', 'brand'],
+  ['end', 'fin', 'outro', 'generique', 'générique'], ['split', 'écran partagé', 'divisé'], ['kit', 'style', 'charte', 'thème', 'theme'],
+  ['light', 'lumière', 'lights', 'flare', 'reflet'], ['paper', 'papier'], ['gradient', 'dégradé'], ['glitch', 'bug', 'parasite'], ['3d', 'relief', 'volume'],
+];
+export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const GROUPS = SYNONYMS.map((g) => g.map(fold));
+
+/** the words a query word stands for: itself, and the synonyms of a group one of whose words starts with it */
+function meanings(word: string): string[] {
+  const w = fold(word);
+  const out = new Set([w]);
+  for (const g of GROUPS) if (g.some((x) => x.startsWith(w) || (w.length > 3 && w.startsWith(x)))) for (const x of g) out.add(x);
+  return [...out];
+}
+
+/** words a search passes over in either language */
+const SMALL = new Set(['a', 'au', 'aux', 'de', 'des', 'du', 'la', 'le', 'les', 'un', 'une', 'et', 'en', 'the', 'of', 'an', 'and', 'to', 'with', 'avec']);
+/** a query cut into words, a synonym of several words kept whole ("compte a rebours") */
+function queryWords(query: string): string[] {
+  let q = ` ${fold(query).replace(/\s+/g, ' ').trim()} `;
+  const phrases: string[] = [];
+  for (const g of GROUPS) for (const x of g) if (x.includes(' ') && q.includes(` ${x} `)) { phrases.push(x); q = q.replace(` ${x} `, ' '); }
+  return [...phrases, ...q.split(' ').filter((w) => w && !SMALL.has(w))];
+}
+
+/** the entries a query finds, best first: every word of it (or a synonym) begins a word of the entry's names, words or details */
+export function searchShelf(entries: ShelfEntry[], query: string): ShelfEntry[] {
+  const q = queryWords(query);
+  if (!q.length) return entries;
+  const scored: [ShelfEntry, number][] = [];
+  for (const e of entries) {
+    const hay = fold([...e.words, tr(e.title), e.detail ? tr(e.detail) : ''].join(' '));
+    const title = fold([tr(e.title), ...inEveryLanguage(e.title)].join(' '));
+    const tokens = hay.split(/[^a-z0-9]+/).filter(Boolean);
+    let score = 0, all = true;
+    for (const word of q) {
+      const ms = meanings(word);
+      const hit = (s: string) => ms.some((x) => s.split(/[^a-z0-9]+/).some((t) => t.startsWith(x)) || (x.includes(' ') && s.includes(x)));
+      // the word itself as a word of the name first, then the name starting with it or a synonym, then the rest
+      if (title.split(/[^a-z0-9]+/).includes(word)) score += 5; else if (hit(title)) score += 3; else if (tokens.length && hit(hay)) score += 1; else { all = false; break; }
+    }
+    if (all) scored.push([e, score]);
+  }
+  return scored.sort((a, b) => b[1] - a[1]).map(([e]) => e);
+}
+
+/** the entries for a tab, the composition's shape kept when asked */
+export function shelfShown(entries: ShelfEntry[], opts: { category?: ShelfCategory | 'favourites' | 'recent'; query?: string; shape?: Shape; marks?: ShelfMarks }): ShelfEntry[] {
+  const marks = opts.marks ?? shelfMarks.peek();
+  let list = entries;
+  if (opts.shape) list = list.filter((e) => !e.shapes || e.shapes.includes(opts.shape!));
+  if (opts.query?.trim()) return searchShelf(list, opts.query);
+  if (opts.category === 'favourites') return marks.favourites.flatMap((id) => list.filter((e) => e.id === id));
+  if (opts.category === 'recent') return marks.recent.flatMap((id) => list.filter((e) => e.id === id));
+  return opts.category ? list.filter((e) => e.category === opts.category) : list;
+}
+
+// ── favourites and recent uses, on this device ───────────────
+export interface ShelfMarks { favourites: string[]; recent: string[] }
+const KEY = 'tramme.shelf';
+const RECENT = 12;
+const read = (): ShelfMarks => {
+  try { const v = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? '{}'); return { favourites: Array.isArray(v.favourites) ? v.favourites.filter((x: unknown) => typeof x === 'string') : [], recent: Array.isArray(v.recent) ? v.recent.filter((x: unknown) => typeof x === 'string') : [] }; } catch { return { favourites: [], recent: [] }; }
+};
+export const shelfMarks = signal<ShelfMarks>(read());
+const keep = (v: ShelfMarks) => { shelfMarks.value = v; try { globalThis.localStorage?.setItem(KEY, JSON.stringify(v)); } catch { /* private mode: kept for the page */ } };
+
+export function toggleFavourite(id: string) {
+  const v = shelfMarks.peek();
+  keep({ ...v, favourites: v.favourites.includes(id) ? v.favourites.filter((x) => x !== id) : [id, ...v.favourites] });
+}
+export function markUsed(id: string) {
+  const v = shelfMarks.peek();
+  keep({ ...v, recent: [id, ...v.recent.filter((x) => x !== id)].slice(0, RECENT) });
+}

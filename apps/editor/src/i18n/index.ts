@@ -88,5 +88,11 @@ export const num = (n: number, digits = 2) => n.toLocaleString(locale, { maximum
 /** marks a key where it is defined; t() translates it where it is shown */
 export const m = (key: string) => key;
 
+/** a key's or a text's words in every language of the interface, each once (what a search in either language finds) */
+export function inEveryLanguage(key: string): string[] {
+  const all = (Object.keys(keys) as Locale[]).map((l) => keys[l][key] ?? content[l][key] ?? keys.en[key] ?? key);
+  return [...new Set(all)];
+}
+
 /** a text that may be missing from the catalogs (labels of plugins, names): translated if known */
 export const tr = (text: string | undefined) => (text ? t(text) : '');

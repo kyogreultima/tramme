@@ -5,7 +5,7 @@ import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { addLayer, applyOps, presetLayerOf, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
-import { duplicateOps, fitCompOps, fitOnAdd, flatTree, freshId, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
+import { duplicateOps, fitCompOps, fitOnAdd, flatTree, freshId, insertOps, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
 import { ColorField, longPress, menuMatches, openMenu, phoneLayout, Seg, Swatch, useFit, TextInput, resolveColor, type MenuEntry, type MenuItem } from './controls.tsx';
 import { Icon, kindColor, kindIcon } from './icons.tsx';
 import { ASSET_MIME, chosenAsset, COMP_MIME, sourceOpen } from './timeline/assets-drag.ts';
@@ -64,19 +64,9 @@ function applyStack(p: PresetType) {
 
 /** add a layer above the selection (same parent), or at the top of the root; extra: what changes with it, in the same undo step */
 export function insertLayer(layer: Layer, base?: string, extra: Op[] = [], first: Op[] = []) {
-  const doc = S.doc.peek(), compId = S.compId.peek(), c = doc.compositions[compId];
-  const id = freshId(c.layers, base ?? layer.type.split('.').pop()!);
-  const sel = S.selection.peek()[0];
-  let place: { parent?: string; index?: number } = {};
-  if (sel && c.layers[sel]) {
-    if (c.layers[sel].children && S.registry.peek().node(c.layers[sel].type).container) place = { parent: sel };
-    else {
-      const parent = parentOf(c, sel) ?? undefined;
-      const arr = parent ? c.layers[parent].children! : c.order;
-      place = { parent, index: arr.indexOf(sel) + 1 };
-    }
-  }
-  if (commit(t('panel.newLayerName', { name: layer.name ?? id }), [...first, ...addLayer(doc, compId, id, layer, place), ...extra])) select([id]);
+  const doc = S.doc.peek(), compId = S.compId.peek();
+  const { id, ops } = insertOps(doc, compId, S.selection.peek(), S.registry.peek(), layer, base);
+  if (commit(t('panel.newLayerName', { name: layer.name ?? id }), [...first, ...ops, ...extra])) select([id]);
 }
 
 /** a layer of a node added from the menu: its example (newLayer), and the data files a shipped pack's node reads copied into the project first (plan C6) */

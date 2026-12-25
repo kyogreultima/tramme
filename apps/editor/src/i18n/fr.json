@@ -413,6 +413,40 @@
     "lead": "Une version plus récente de Tramme a enregistré ce projet. Vous pouvez le regarder et l'exporter ; mettez Tramme à jour pour le modifier, afin que rien ne s'y perde.",
     "cannotEdit": "Ce projet a été enregistré par une version plus récente de Tramme : mettez Tramme à jour pour le modifier."
   },
+  "shelf": {
+    "layers": "Calques",
+    "titles": "Titres",
+    "animations": "Animations",
+    "transitions": "Transitions",
+    "effects": "Effets",
+    "colours": "Couleurs",
+    "backgrounds": "Fonds",
+    "sounds": "Sons",
+    "models": "Modèles",
+    "mine": "Mes presets",
+    "kit": "kit de style",
+    "surface": {
+      "grain": "Grain de pellicule",
+      "paper": "Papier",
+      "halftone": "Trame d'imprimerie",
+      "gradient": "Dégradé",
+      "glow": "Lueur",
+      "ribbons": "Rubans de lumière",
+      "grid": "Grille",
+      "bokeh": "Bokeh",
+      "caustics": "Reflets d'eau"
+    },
+    "transition": {
+      "crossfade": "Fondu enchaîné",
+      "dip": "Passage par une couleur",
+      "push": "Poussée",
+      "slide": "Glissé",
+      "zoom": "Zoom",
+      "whip": "Filé",
+      "luma": "Volet de lumière",
+      "glitch": "Glitch"
+    }
+  },
   "saveHeld": {
     "conflictTitle": "Une autre version de ce projet",
     "conflictLead": "Ce projet a été enregistré depuis un autre onglet ou un autre appareil depuis que vous l'avez ouvert. Quelle version garder ?",

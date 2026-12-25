@@ -413,6 +413,40 @@
     "lead": "A newer version of Tramme saved this project. You can look at it and export it; update Tramme to edit it, so nothing in it is lost.",
     "cannotEdit": "This project was saved by a newer version of Tramme: update Tramme to edit it."
   },
+  "shelf": {
+    "layers": "Layers",
+    "titles": "Titles",
+    "animations": "Animations",
+    "transitions": "Transitions",
+    "effects": "Effects",
+    "colours": "Colours",
+    "backgrounds": "Backgrounds",
+    "sounds": "Sounds",
+    "models": "Models",
+    "mine": "My presets",
+    "kit": "style kit",
+    "surface": {
+      "grain": "Film grain",
+      "paper": "Paper",
+      "halftone": "Halftone",
+      "gradient": "Gradient",
+      "glow": "Glow",
+      "ribbons": "Light ribbons",
+      "grid": "Grid",
+      "bokeh": "Bokeh",
+      "caustics": "Water light"
+    },
+    "transition": {
+      "crossfade": "Crossfade",
+      "dip": "Dip to colour",
+      "push": "Push",
+      "slide": "Slide",
+      "zoom": "Zoom",
+      "whip": "Whip pan",
+      "luma": "Light wipe",
+      "glitch": "Glitch"
+    }
+  },
   "saveHeld": {
     "conflictTitle": "Another version of this project",
     "conflictLead": "This project was saved from another tab or another device since you opened it. Which version should stay?",

@@ -48,6 +48,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A project saved by a newer version of Tramme opens read-only with a message, so nothing in it is lost; old projects from every published version are checked to look the same.
 - Tests: the work of a frame (passes, canvases, filtered pixels, layers, decoded video frames, memory) is counted on the examples and load cases, and a rise over 10 % fails.
 - Tests: turns of the assistant are played again without a model, from recordings, so a tool can change without paying for a trial.
+- Library: one catalogue of everything that can be added or applied, searchable in English and French with synonyms, with favourites and recent uses.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
