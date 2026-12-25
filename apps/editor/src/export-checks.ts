@@ -5,6 +5,7 @@
 // sound too loud, a silence. Said in one line, "2 points to look at", with each
 // point and its moment; the export is never held back by them.
 
+import { isRuns, plainText } from '@tramme/core';
 import type { QualityIssue, Registry, ToolContext, TrammeDoc } from '@tramme/core';
 import { t } from './i18n/index.ts';
 
@@ -38,7 +39,7 @@ export function emptyLayers(doc: TrammeDoc, registry: Registry, compId: string):
     // the layer's file, when it is what it shows (a picture, a film, a sound; not a font): none chosen, nothing to show
     const file = Object.keys(props).find((k) => (props[k] as Prop).type === 'asset' && MEDIA_PROP.test(k));
     const fileless = file !== undefined && value(file) == null;
-    const wordless = ['text', 'string'].includes((props.text as Prop | undefined)?.type ?? '') && typeof value('text') === 'string' && !String(value('text')).trim();
+    const wordless = ['text', 'string'].includes((props.text as Prop | undefined)?.type ?? '') && (typeof value('text') === 'string' || isRuns(value('text'))) && !plainText(value('text')).trim();
     if (fileless || wordless) out.push({ text: t('export.points.empty', { name: l.name || id }), t: l.in ?? 0, layers: [id] });
   }
   return out;

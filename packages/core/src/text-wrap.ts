@@ -5,6 +5,7 @@
 // Intl.Segmenter), after a hyphen inside a word and at a soft hyphen typed in the text.
 
 import { graphemes } from './graphemes.ts';
+import { plainText } from './rich-text.ts';
 
 export type WrapMode = 'words' | 'letters' | 'balance' | 'pretty';
 
@@ -269,7 +270,8 @@ const caches = new Map<string, Map<string, number>>();
 
 /** what sets a text in a box: the text layer's settings that bear on where its lines go (plan I1) */
 export interface TextBoxProps {
-  text: string;
+  /** a string, or runs in several styles (plan I3): set here by their words */
+  text: unknown;
   size: number;
   lineHeight: number;
   align: 'left' | 'center' | 'right';
@@ -317,7 +319,8 @@ const alignedX = (align: TextBoxProps['align'], w: number) => (align === 'center
  * sit at its top, middle or bottom.
  */
 export function layoutTextBox(p: TextBoxProps, measureAt: (s: string, size: number) => number): TextBox {
-  const pad = Math.max(0, p.padding ?? 0), text = String(p.text ?? '');
+  // the words of either form of text (plan I3)
+  const pad = Math.max(0, p.padding ?? 0), text = plainText(p.text);
   if (!(typeof p.width === 'number' && p.width > 0)) {
     const size = p.size, top = typeTop(p.baseline, size);
     const lines = text.split('\n').map((t, i) => { const w = measureAt(t, size); return { text: t, x: alignedX(p.align, w), y: i * p.lineHeight * size, width: w, end: true }; });

@@ -11,6 +11,7 @@ import { CAMERA_SCHEMA, MASK_SCHEMA, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANS
 import { addressDef, componentOf, PARAM_TYPES, paramDef, paramFits, sceneParamDef, sceneParams } from './components.ts';
 import { DocSchema } from './schema.ts';
 import type { ColorSpace, Composition, TrammeDoc } from './types.ts';
+import { runsIssue } from './rich-text.ts';
 
 export interface Issue { path: string; message: string }
 
@@ -420,7 +421,9 @@ class Checker {
       case 'number': return isNum(v) ? null : 'number expected';
       case 'vec2': return isVec2(v) ? null : '[x, y] expected';
       case 'bool': return typeof v === 'boolean' ? null : 'boolean expected';
-      case 'string': case 'text': return typeof v === 'string' ? null : 'text expected';
+      case 'string': return typeof v === 'string' ? null : 'text expected';
+      // a rich text prop takes runs in several styles too (plan I3)
+      case 'text': return typeof v === 'string' ? null : def.rich ? runsIssue(v) : 'text expected';
       case 'enum': return typeof v === 'string' && def.options?.includes(v) ? null : `one of ${def.options?.join(', ')}`;
       case 'color': return this.colorIssue(v);
       case 'ease': return this.easeIssue(v);

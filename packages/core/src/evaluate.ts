@@ -12,6 +12,7 @@ import { eventsReader, type EventsReader } from './events.ts';
 import { integrate, mediaClockOf, mediaMoments, mediaTime, trackId, trackReader, type MediaClock, type TrackReader } from './track.ts';
 import { trackOff } from './montage.ts';
 import { compileExpr, type ExprScope } from './expr.ts';
+import { runsIssue } from './rich-text.ts';
 import { fieldOf, modifierParams, seedOf, type ModifierContext, type ModifierType, type TimeField } from './modifiers.ts';
 import { asExpr, asKeyframed, asLink, easeFn, modsOf, propKind, resolveDefault, resolveTokens, sampleKeyframes, staticValue, tokenValue } from './props.ts';
 import { CAMERA_SCHEMA, MASK_SCHEMA, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type Host, type NodeType, type PathValue, type PropDef, type Registry } from './registry.ts';
@@ -753,7 +754,8 @@ function checkShape(def: PropDef, v: unknown): string | null {
     case 'number': return typeof v === 'number' && Number.isFinite(v) ? null : 'number expected';
     case 'vec2': return Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number' && Number.isFinite(x)) ? null : '[x, y] expected';
     case 'bool': return typeof v === 'boolean' ? null : 'boolean expected';
-    case 'color': case 'string': case 'text': case 'enum': case 'asset': case 'comp': case 'layer': return typeof v === 'string' ? null : 'text expected';
+    case 'text': return typeof v === 'string' ? null : def.rich ? runsIssue(v) : 'text expected';
+    case 'color': case 'string': case 'enum': case 'asset': case 'comp': case 'layer': return typeof v === 'string' ? null : 'text expected';
     case 'assets': return Array.isArray(v) && v.every((x) => typeof x === 'string') ? null : 'list of asset ids expected';
     default: return null;
   }

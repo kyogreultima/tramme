@@ -17,6 +17,8 @@ import { compositionOf, s2 } from './check-report.ts';
 import { sequenceCheck, transitionsCheck } from './montage-checks.ts';
 import { estimateLineWidth, fitText, readableSize, safeArea } from './text-fit.ts';
 import { graphemes, textUnits } from './graphemes.ts';
+import { plainText } from './rich-text.ts';
+import { layoutTextBox, type TextBoxProps } from './text-wrap.ts';
 import { speakerIn, TALKING_CHECKS } from './talking-checks.ts';
 import { PICTURE_CHECKS, pictureOf } from './picture-checks.ts';
 import type { Composition, Layer, TrammeDoc, Vec2 } from './types.ts';
@@ -100,12 +102,9 @@ function measureHost(doc: TrammeDoc, comp: Composition, t: number, layerId: stri
 
 /** a text's box without a canvas to measure it (command line, tests): estimated glyph widths */
 function estimateText(p: Record<string, unknown>): Rect {
-  const size = Number(p.size) || 64, lines = String(p.text ?? '').split('\n');
-  const weight = Number(p.weight) || 400, tracking = Number(p.tracking) || 0;
-  const w = Math.max(...lines.map((l) => estimateLineWidth(l, size, weight, tracking))), h = size * (1 + (lines.length - 1) * (Number(p.lineHeight) || 1.2));
-  const x = p.align === 'center' ? -w / 2 : p.align === 'right' ? -w : 0;
-  const y = p.baseline === 'top' ? 0 : p.baseline === 'middle' ? -size / 2 : p.baseline === 'bottom' ? -size : -size * 0.8;
-  return { x, y, w, h };
+  // the layer's own layout (a column broken to its width: plan I1), its words read plainly (plan I3), the widths estimated
+  const size = Number(p.size) || 64, weight = Number(p.weight) || 400, tracking = Number(p.tracking) || 0;
+  return layoutTextBox({ ...(p as unknown as TextBoxProps), text: plainText(p.text), size, lineHeight: Number(p.lineHeight) || 1.2, align: (p.align as TextBoxProps['align']) ?? 'left' }, (s, at) => estimateLineWidth(s, at, weight, tracking)).box;
 }
 
 /**
@@ -142,7 +141,7 @@ function place(ev: Evaluator, comp: Composition, t: number, layers: EvaluatedLay
     const inner = L.node.type === 'comp' && typeof L.props.comp === 'string' && depth < 8 ? doc.compositions[L.props.comp] : undefined;
     // its background paints its whole frame: a plate over what is under it
     const plate = inner && inner.background && inner.background !== 'transparent' ? boxOf(m, { x: -inner.width / 2, y: -inner.height / 2, w: inner.width, h: inner.height }) : undefined;
-    out.push({ id: prefix + L.id, layer: L.layer, node: L.node, props: L.props, opacity, box, ...(text ? { text: String(L.props.text ?? ''), textSize } : {}), ...(plate ? { plate } : {}) });
+    out.push({ id: prefix + L.id, layer: L.layer, node: L.node, props: L.props, opacity, box, ...(text ? { text: plainText(L.props.text), textSize } : {}), ...(plate ? { plate } : {}) });
     place(ev, comp, t, L.children, m, opacity, out, perspective, prefix, depth);
     if (inner) {
       const lt = nestedTime(L.props as unknown as NestedTiming, t, L.layer.in ?? 0, inner.duration);

@@ -11,7 +11,7 @@
 // otherwise, the weight reported. What Lottie cannot express otherwise
 // (finishing effects, motion blur) is left out and reported in `warnings`.
 
-import { drawingAt, Evaluator, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry } from '@tramme/core';
+import { drawingAt, Evaluator, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
 import { exportedTextBox, isBoxText } from './text-box.ts';
@@ -358,7 +358,7 @@ class Exporter {
     if (!this.fonts.has(fName)) this.fonts.set(fName, { fName, fFamily: family, fStyle: style, ascent: 75 });
     if (propKind(layer.props?.weight ?? 0) !== 'static') this.warn(`animated weight of "${layer.name ?? id}": Lottie keeps a fixed weight`);
     const color = v('color');
-    let size = v('size') as number, words = String(v('text'));
+    let size = v('size') as number, words = plainText(v('text'));
     // set in a column (plan I1): the preview's lines and size, as typed lines (Lottie's own box breaks elsewhere)
     const props = Object.fromEntries(Object.keys(layer.props ?? {}).map((k) => [k, v(k)]));
     if (isBoxText(props)) {

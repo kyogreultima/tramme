@@ -157,7 +157,7 @@ export const text: NodeType<TextProps> = {
   type: 'text', title: 'Text', category: 'Text',
   flat: true,
   props: {
-    text: { type: 'text', default: 'Text', label: 'Text' },
+    text: { type: 'text', default: 'Text', label: 'Text', rich: true },
     ...TYPE,
     lineHeight: { type: 'number', default: 1.2, label: 'Line height', step: 0.05, unit: 'em', group: 'Typography' },
     baseline: { type: 'enum', default: 'alphabetic', options: ['alphabetic', 'top', 'middle', 'bottom'], label: "Baseline", group: 'Typography' },

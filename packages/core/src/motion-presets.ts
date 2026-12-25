@@ -14,6 +14,7 @@
 import { cubicBezier, noise3 } from './math.ts';
 import type { ModifierContext, ModifierType } from './modifiers.ts';
 import { pointer, type Op } from './ops.ts';
+import { isRuns, plainText } from './rich-text.ts';
 import { modsOf } from './props.ts';
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -391,7 +392,8 @@ export function motionOps(doc: TrammeDoc, compId: string, layerId: string, role:
 function typeSteps(layer: Layer): number {
   const text = layer.props?.text;
   const v = isPlainObject(text) && '$v' in text ? (text as { $v: unknown }).$v : text;
-  return typeof v === 'string' && v.trim() ? Math.max(1, [...v].length) : 12;
+  const words = typeof v === 'string' || isRuns(v) ? plainText(v) : '';
+  return words.trim() ? Math.max(1, [...words].length) : 12;
 }
 
 /** the animation a layer has in each role, read back from what motionOps wrote (the first channel found) */

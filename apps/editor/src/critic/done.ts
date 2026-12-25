@@ -2,7 +2,7 @@
 // brief decides material, hierarchy, coverage, endings, cuts and silence;
 // provisional content and measured readability/audio defects block delivery.
 
-import { isTransition, staticValue, TALKING_CHECKS, type Layer, type QualityIssue, type Registry, type TrammeDoc } from '@tramme/core';
+import { isTransition, plainText, staticValue, TALKING_CHECKS, type Layer, type QualityIssue, type Registry, type TrammeDoc } from '@tramme/core';
 import { filmTime, scenesOf, sceneAt, type Scene } from '../scenes.ts';
 import type { FilmPlan } from '../filmplan.ts';
 
@@ -107,7 +107,7 @@ export function doneIssues(doc: TrammeDoc, compId: string, registry: Registry, p
   for (const [cid, c] of Object.entries(doc.compositions)) {
     for (const [id, l] of Object.entries(c.layers)) {
       const name = l.name ?? id, at = cid === compId ? '' : ` in ${c.name ?? cid}`;
-      const text = WORDS.has(l.type) ? valueOf(l.props?.text) : undefined;
+      const text = WORDS.has(l.type) ? plainText(valueOf(l.props?.text)) : undefined;
       if (typeof text === 'string' && PROVISIONAL.test(text)) out.push({ id: 'provisional', line: `"${name}"${at} holds provisional text ("${text.slice(0, 40)}")` });
       else if ((l.type === 'image' && !valueOf(l.props?.image)) || (l.type === 'video' && !valueOf(l.props?.video))) out.push({ id: 'provisional', line: `"${name}"${at} has no file` });
       else if (/placeholder/i.test(l.name ?? '')) out.push({ id: 'provisional', line: `"${name}"${at} is a placeholder` });

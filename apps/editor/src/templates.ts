@@ -4,7 +4,7 @@
 // out for the composition's format. The assistant uses them so the result is
 // clean and consistent; the user can edit every layer afterwards.
 
-import { pointer, readableSize, safeArea, type ComponentParam, type Layer, type Op, type TrammeDoc } from '@tramme/core';
+import { plainText, pointer, readableSize, safeArea, type ComponentParam, type Layer, type Op, type TrammeDoc } from '@tramme/core';
 import { descent, fit } from './fit.ts';
 import { freshId, slug } from './model.ts';
 import { locale, t } from './i18n/index.ts';
@@ -249,7 +249,8 @@ export function placeTemplate(doc: TrammeDoc, compId: string, name: string, a: T
     const id = texts[i];
     if (!id) return;
     params[p] = { type: 'text', targets: [`${id}.text`] };
-    values[p] = layers[id].props?.text;
+    // a template's words are plain: the styles of its runs stay in its look (plan I3)
+    values[p] = plainText(layers[id].props?.text);
   });
   const duration = Math.max(0.1, ...order.map((id) => layers[id].out ?? 0));
   // the look without the words and the names: two uses that differ by their words share it

@@ -13,6 +13,7 @@ export * from './readable.ts';
 export * from './read-numbers.ts';
 export * from './graphemes.ts';
 export * from './text-wrap.ts';
+export * from './rich-text.ts';
 export * from './bounded.ts';
 export * from './ops.ts';
 export * from './edit.ts';

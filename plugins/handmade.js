@@ -285,7 +285,9 @@ function boxOf(ctx, layerId, t) {
   const defaults = Object.fromEntries(Object.entries(node?.props ?? {}).map(([k, d]) => [k, d.default]));
   try { r = node?.bounds?.({ ...defaults, ...props }, host) ?? null; } catch { r = null; }
   if (!r && layer.type === 'text') {
-    const size = Number(layer.props?.size) || 64, lines = String(layer.props?.text ?? '').split('\n');
+    // a text in several styles (runs) read by its words
+    const raw = layer.props?.text, words = Array.isArray(raw) ? raw.map((r) => r?.text ?? '').join('') : String(raw ?? '');
+    const size = Number(layer.props?.size) || 64, lines = words.split('\n');
     const w = Math.max(...lines.map((l) => l.length)) * size * 0.56, h = size * (1 + (lines.length - 1) * (Number(layer.props?.lineHeight) || 1.2));
     const x = layer.props?.align === 'center' ? -w / 2 : layer.props?.align === 'right' ? -w : 0;
     const y = layer.props?.baseline === 'top' ? 0 : layer.props?.baseline === 'middle' ? -size / 2 : -size * 0.8;
@@ -370,7 +372,7 @@ const annotate = {
 
 // ── the module ───────────────────────────────────────────────
 
-export const meta = { id: 'tramme/handmade', name: 'handmade', version: '1.0.1', description: 'Made by hand: strokes that boil, motion on twos, rough sketches and annotations drawn around what matters', api: 1 };
+export const meta = { id: 'tramme/handmade', name: 'handmade', version: '1.0.2', description: 'Made by hand: strokes that boil, motion on twos, rough sketches and annotations drawn around what matters', api: 1 };
 export const effects = [boil];
 export const modifiers = [twos];
 export const nodes = [sketchShape];

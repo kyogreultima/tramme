@@ -137,6 +137,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - SVG and Lottie exports break a column text at the same places as the preview.
 - A column text's side handles set its width and its corners its type size.
 - Text layers have outlines (behind or over the letters, a second around the first), underline, strikethrough and highlight, in the SVG and Lottie exports too.
+- The text layer's text can be a list of runs in several styles, read everywhere by its plain words.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
