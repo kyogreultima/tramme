@@ -154,7 +154,7 @@ class Exporter {
           } else this.warn(`clip of "${layer.name ?? id}" not exported`);
         }
         out.push(made);
-        if (layer.children?.length) walk(layer.children, made.ind, r);
+        if (layer.children?.length && !(this.reg.hasNode(layer.type) && this.reg.node(layer.type).shapeChildren)) walk(layer.children, made.ind, r);
       }
     };
     walk(comp.order, null, [0, comp.duration]);
@@ -323,7 +323,8 @@ class Exporter {
     const contours = (o: PathValue) => [o, ...(o.contours ?? [])];
     const first = contours(at(range[0]));
     // an end held to another layer (plan J1.3) moves with it, whatever its own props
-    const node = this.reg.node(layer.type), held = Object.entries(node.props).some(([n, d]) => d.attach && layer.props?.[n]);
+    // a boolean group (plan J4) moves with its children, whatever its own props
+    const node = this.reg.node(layer.type), held = !!node.shapeChildren || Object.entries(node.props).some(([n, d]) => d.attach && layer.props?.[n]);
     if (!held && Object.values(layer.props ?? {}).every((v) => propKind(v) === 'static')) return first.map((c) => ({ ty: 'sh', d: 1, ks: { a: 0, k: lottiePath(c) } }));
     const fps = this.doc.compositions[compId].fps, frames: { f: number; c: PathValue[] }[] = [];
     for (let f = Math.floor(range[0] * fps); f <= Math.ceil(range[1] * fps); f++) frames.push({ f, c: contours(at(f / fps)) });

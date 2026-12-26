@@ -63,7 +63,7 @@ function track(w: SvgWriter, compId: string, times: number[]): { tracks: Map<str
         tracks.set(key, tr);
       } else if (tr.content !== content) say(L, 'content');
       tr.samples[k] = { m: layerMatrix(L.transform).map(n).join(','), o: L.transform.opacity };
-      for (const child of L.children) visit(child, cid, at, prefix, tr.kids);
+      if (!L.node.shapeChildren) for (const child of L.children) visit(child, cid, at, prefix, tr.kids);
       if (L.layer.type === 'comp') {
         const p = L.props as { comp?: string; remap?: number | null; start: number; speed: number; loop?: boolean };
         const inner = p.comp ? w.doc.compositions[p.comp] : null;

@@ -11,6 +11,7 @@ import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { canLink, linkLayersOps } from '../link-layers.ts';
 import { canDrawByHand, drawByHandOps } from '../hand-drawn.ts';
+import { applyCombineOps, canCombine, combineOps } from '../shape-ops.ts';
 import { addLayer, applyOps, presetLayerOf, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext , embeddable, fontNames } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
 import { duplicateOps, fitCompOps, fitOnAdd, flatTree, freshId, insertOps, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
@@ -346,6 +347,8 @@ function CompTrail() {
   );
 }
 
+/** the operations between shapes (plan J4), with their names */
+const SHAPE_OP_NAMES = [['union', m('panel.opUnion')], ['subtract', m('panel.opSubtract')], ['intersect', m('panel.opIntersect')], ['exclude', m('panel.opExclude')], ['divide', m('panel.opDivide')]] as const;
 /** the two ways of joining two layers (plan J1.3): the layer made, the menu's words, the new layer's name */
 const LINKS = [['shape.arrow', m('panel.linkArrow'), m('panel.linkArrowName')], ['shape.line', m('panel.linkLine'), m('panel.linkLineName')]] as const;
 
@@ -371,6 +374,15 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     'sep',
     commandItem('group'),
     ...(l.type === 'group' ? [commandItem('ungroup')] : []),
+    // shapes combined, live; a combination applied (plan J4)
+    ...(canCombine(S.doc.peek(), S.compId.peek(), sel, S.registry.peek()) ? [{ label: t('panel.combineShapes'), icon: 'group' as const, onClick: () => openMenu(at, SHAPE_OP_NAMES.map(([op, label]) => ({ label: t(label), onClick: () => {
+      const made = combineOps(S.doc.peek(), S.compId.peek(), sel, op, t(label));
+      if (made && commit(t(label), made.ops)) select([made.id]);
+    } }))) }] : []),
+    ...(l.type === 'shape.boolean' ? [{ label: t('panel.applyShapeOp'), icon: 'path' as const, onClick: () => {
+      const made = applyCombineOps(S.doc.peek(), S.compId.peek(), id, S.registry.peek(), S.time.peek(), (k) => `${layerName(id, l)}${k ? ` ${k + 1}` : ''}`);
+      if (made && commit(t('panel.applyShapeOp'), made.ops)) select(made.ids);
+    } }] : []),
     // a shape drawn by hand, where the hand-made pack is there (plan J3.3)
     ...(canDrawByHand(S.doc.peek(), S.compId.peek(), id, S.registry.peek()) ? [{ label: t('panel.drawByHand'), icon: 'path' as const, onClick: () => { commit(t('panel.drawByHand'), drawByHandOps(S.doc.peek(), S.compId.peek(), id)); } }] : []),
     // two layers joined, the ends following them (plan J1.3)

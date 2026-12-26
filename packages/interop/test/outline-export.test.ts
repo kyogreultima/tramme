@@ -118,3 +118,22 @@ describe('strokes of changing width and kept thickness exported (plan J3.3)', ()
     expect(toSvg(doc('shape.rect', { size: [100, 100], stroke: '#ffffff', strokeFixed: true }), reg, 0).svg).toMatch(/vector-effect="non-scaling-stroke"/);
   });
 });
+
+describe('a boolean group exported (plan J4)', () => {
+  const reg = builtinRegistry();
+  const d = () => {
+    const x = doc('shape.boolean', { op: 'union', fill: '#ff0000' });
+    x.compositions.main.layers.s.children = ['a', 'b'];
+    x.compositions.main.layers.a = { type: 'shape.rect', transform: { position: [0, 0] }, props: { size: [100, 100], fill: '#00ff00' } };
+    x.compositions.main.layers.b = { type: 'shape.ellipse', transform: { position: [60, 0] }, props: { size: [100, 100], fill: '#0000ff' } };
+    return x;
+  };
+  it('writes the combined shape alone, not the shapes it combines', () => {
+    const svg = toSvg(d(), reg, 0).svg;
+    expect(svg).toMatch(/fill="#ff0000"/);
+    expect(svg).not.toMatch(/#00ff00|#0000ff/);
+    const lot = toLottie(d(), reg).lottie as any;
+    expect(lot.layers).toHaveLength(1);
+    expect(lot.layers[0].shapes[0].it[0].ty).toBe('sh');
+  });
+});

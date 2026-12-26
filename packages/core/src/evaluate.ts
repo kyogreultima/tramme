@@ -8,6 +8,7 @@
 import { componentOf, distributionCount, sceneParamDef, sceneParams, instanceProps, isPaletteRule, layoutBatch, paletteColor, paramDef, styleProps, type Instance, type Placement } from './components.ts';
 import { applyMat, invertMat, layerMatrix } from './math.ts';
 import { linkEnds, pointBox, type LinkBox } from './link-ends.ts';
+import { combineShapes, movedPath, shapeOutline, type ShapeOp } from './shape-ops.ts';
 import { pathLength } from './path.ts';
 import { pathPointAt } from './text-path.ts';
 import { audioReader, type AudioReader } from './analysis.ts';
@@ -384,6 +385,12 @@ export class Evaluator {
       if (layer.distribute) props.$instances = this.distribute(ctx, id, String(props.comp), values, key);
       else props.$instance = this.instance(String(props.comp), values, layer.overrides, key);
     }
+    const children = node.container ? this.stack(ctx, layer.children || []) : [];
+    // the shapes its children make, combined (plan J4): each child's outline where the child is
+    if (node.shapeChildren) {
+      const paths = children.map((c) => { const o = shapeOutline(this.registry, c.layer.type, c.props); return o ? movedPath(o, c.transform) : null; }).filter((x): x is PathValue => !!x);
+      props.$path = combineShapes(paths, (props.op as ShapeOp) ?? 'union').path;
+    }
     return {
       id, layer, node,
       props,
@@ -392,7 +399,7 @@ export class Evaluator {
         id: e.id, type: e.type, props: this.evalSchema(ctx, `${id}.effects.${e.id}`, this.effectSchema(e.type)),
       })).filter((e) => !this.idle(e, layer, ctx)),
       masks: (layer.masks || []).filter((mk) => mk.enabled !== false).map((mk) => ({ id: mk.id, props: this.evalSchema(ctx, `${id}.masks.${mk.id}`, MASK_SCHEMA) })),
-      children: node.container ? this.stack(ctx, layer.children || []) : [],
+      children,
       // a clip layer is used even when hidden; it follows its own in/out
       clip: layer.clip && clipLayer && layerActive(clipLayer, ctx.comp, ctx.t) ? this.layer(ctx, layer.clip) : null,
     };

@@ -1407,8 +1407,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : épaisseur variable le long du contour (`widthProfile` régulière, fine au début, à la fin, aux deux bouts ou au milieu, `widthMin` ; le contour dessiné comme une forme remplie, `taperedStroke` du cœur, gardée dans le tracé et les pointillés ; SVG, Lottie à la première image), contour qui garde son épaisseur quand le calque change d'échelle (`strokeFixed` ; SVG `vector-effect`), « Tracer à la main » dans le menu d'une forme quand le paquet fait main est là (son effet `fx.boil`) ; tests `packages/core/test/stroke-along.test.ts`, `packages/interop/test/outline-export.test.ts`, `apps/editor/test/hand-drawn.test.ts`, `packages/cli/test/editor/stroke-style.test.ts`.
   - **Fait** : les trois sous-cases faites (J3.1, J3.2, J3.3).
 
-- [ ] **J4 · Opérations entre formes** `fonction` `lu` `M`
+- [x] **J4 · Opérations entre formes** `fonction` `lu` `M`
   - Union, soustraction, intersection, exclusion, découpe : soit en direct (un groupe « booléen » dont les enfants restent modifiables et animables), soit appliquées. `polygon-clipping` (MIT) sur les tracés aplatis, ou `paper` (MIT) pour garder les courbes.
+  - **Fait** : groupe booléen `shape.boolean` (union, soustraction, intersection, exclusion, découpe) dont les enfants restent modifiables et animables, non dessinés, leur forme combinée par `combineShapes` du cœur (`polygon-clipping`, MIT, ajouté avec ses notices) ; drapeau `shapeChildren` respecté par le rendu, le SVG et le Lottie ; menu « Combiner les formes » pour deux formes ou plus, « En faire un seul tracé » (un tracé par morceau pour une découpe) ; tests `packages/core/test/shape-ops.test.ts`, `apps/editor/test/shape-ops.test.ts`, `packages/interop/test/outline-export.test.ts`, `packages/cli/test/editor/shape-ops.test.ts`.
 
 - [ ] **J5 · Répéteur** `fonction` `lu` `L`
   - **Constat** : la distribution de composants existe (`time.shift`, disposition, champ de décalage) mais demande un composant et n'a pas d'entrée évidente dans l'interface.

@@ -1806,6 +1806,13 @@
     "camera": "Camera (2.5D)"
   },
   "panel": {
+    "combineShapes": "Combine the shapes",
+    "applyShapeOp": "Make it one path",
+    "opUnion": "Union",
+    "opSubtract": "Subtract",
+    "opIntersect": "Intersect",
+    "opExclude": "Exclude",
+    "opDivide": "Divide",
     "drawByHand": "Draw by hand",
     "linkArrow": "Join with an arrow",
     "linkLine": "Join with a line",

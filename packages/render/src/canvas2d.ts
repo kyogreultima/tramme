@@ -189,6 +189,8 @@ function nodeFailed(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
 /** the node and its children, in the layer's local space (transform already applied) */
 function drawContent(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv) {
   drawNode(ctx, L, env);
+  // a boolean group's children are its geometry, drawn by it combined (plan J4)
+  if (L.node.shapeChildren) return;
   if (!L.children.some((c) => c.node.composes === 'adjust')) { for (const child of L.children) drawLayer(ctx, child, env); return; }
   // an adjustment inside the group treats the group's layers under it, nothing else: the group is drawn apart, then laid down
   const { width: w, height: h } = ctx.canvas, apart = env.pool.get(w, h);

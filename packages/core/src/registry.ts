@@ -239,6 +239,8 @@ export interface NodeType<P = any> {
   props: PropSchema;
   /** accepts children (rendered in the node's local space) */
   container?: boolean;
+  /** its children are the shapes it combines (plan J4): not drawn themselves, their outlines handed to it as `$path` */
+  shapeChildren?: boolean;
   /** props set when the layer is added from a menu: an example that shows what it does (a written formula, the paper on its way), where the defaults draw nothing (plan C6) */
   added?: Partial<P>;
   /** length settings (numbers, or sizes as [w, h]) scaled when the layer is added, so it looks the same in any frame: their defaults are right for a frame whose shorter side is `at` pixels (plan C7) */

@@ -1806,6 +1806,13 @@
     "camera": "Caméra (2,5D)"
   },
   "panel": {
+    "combineShapes": "Combiner les formes",
+    "applyShapeOp": "En faire un seul tracé",
+    "opUnion": "Union",
+    "opSubtract": "Soustraction",
+    "opIntersect": "Intersection",
+    "opExclude": "Exclusion",
+    "opDivide": "Découpe",
     "drawByHand": "Tracer à la main",
     "linkArrow": "Relier par une flèche",
     "linkLine": "Relier par un trait",
@@ -3066,6 +3073,9 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Shape operation": "Opération de formes",
+    "Operation": "Opération",
+    "shapes combined: their union, the first less the others, what they share, what only one covers, or the pieces they cut each other into; the shapes inside stay editable": "des formes combinées : leur union, la première moins les autres, ce qu'elles ont en commun, ce qu'une seule couvre, ou les morceaux qu'elles découpent ; les formes à l'intérieur restent modifiables",
     "Stroke width along": "Épaisseur le long du contour",
     "Thinnest": "Le plus fin",
     "Keep the stroke's thickness": "Garder l'épaisseur du contour",

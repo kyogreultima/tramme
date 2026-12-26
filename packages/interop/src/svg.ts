@@ -510,7 +510,7 @@ export class SvgWriter {
     }
     const style = L.layer.blend && BLEND[L.layer.blend] ? ` style="mix-blend-mode:${BLEND[L.layer.blend]}"` : '';
     const op = L.transform.opacity < 1 ? ` opacity="${n(L.transform.opacity)}"` : '';
-    const inner = `<g transform="${matrix(L.transform)}">${this.content(L, compId, t)}${L.children.map((c) => this.layer(c, compId, t)).join('')}</g>`;
+    const inner = `<g transform="${matrix(L.transform)}">${this.content(L, compId, t)}${L.node.shapeChildren ? '' : L.children.map((c) => this.layer(c, compId, t)).join('')}</g>`;
     const name = esc(L.layer.name ?? L.id);
     // a matte's own copy carries no id: the layer may be drawn as itself elsewhere
     const mask = asMatte ? '' : this.matte(L, compId, t);
