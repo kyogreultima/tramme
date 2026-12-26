@@ -216,6 +216,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A nested composition's time can be frozen, slowed down or sped up from the playhead, with its time curve drawn under the clip.
 - A point's two axes can move on their own in the format (`$xy`), each with its own keys and curves; splitting and joining keep the motion.
 - Separate X and Y: a position (or any point) can be split into two axes with their own keys and curves, and joined again, from its row in the timeline or the inspector.
+- A clip's Speed menu: freeze here, reverse, 25 % to 400 % or a typed speed or length (the clip's length follows), keep the pitch, and ramps over the next second.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

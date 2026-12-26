@@ -6530,5 +6530,21 @@
     "join": "Rejoindre X et Y",
     "x": "X",
     "y": "Y"
+  },
+  "speed": {
+    "menu": "Vitesse",
+    "now": "Vitesse {n} %",
+    "ramping": "Vitesse en rampe",
+    "set": "Vitesse {n} %",
+    "freeze": "Figer ici",
+    "freezeHint": "Couper, tenir l'image 2 s, jouer la suite après",
+    "reverse": "Inverser",
+    "custom": "Autre vitesse…",
+    "customTitle": "Vitesse ou durée voulue",
+    "customHint": "150 %, 2x ou 3,5 s",
+    "unread": "Tapez un pourcentage, un facteur comme 2x, ou une durée comme 3,5 s",
+    "keepPitch": "Garder la hauteur du son",
+    "rampUp": "Accélérer sur la seconde suivante",
+    "rampDown": "Ralentir sur la seconde suivante"
   }
 }

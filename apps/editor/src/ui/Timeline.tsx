@@ -35,6 +35,8 @@ import { addLayerMenu, FoldButtons, openLayerMenu, ShyButton } from './LeftPanel
 import { withoutShy } from '../tidy.ts';
 import { innerAt, ParentTime } from './InPlace.tsx';
 import { timeCurveSamples } from '../nesting.ts';
+import { freezeOps, hasSpeed, rampOps, readSpeed, reverseOps, speedOf, speedOps } from '../clip-speed.ts';
+import { openTextBox } from './LayerNote.tsx';
 import { followScroll, frameSpan, selectionSpan, viewWindow, zoomKeeping } from '../timeline-view.ts';
 import { peaksOf, wavePath, wavesReady } from '../waveforms.ts';
 import { m, t, tr } from '../i18n/index.ts';
@@ -477,6 +479,8 @@ export function Timeline() {
         { section: t('timeline.atPlayhead', { time: timecode(at, fps) }) },
         { label: t('timeline.split'), icon: 'split', disabled: !inside || !!l.children, onClick: () => splitAt(id, at) },
         commandItem('loopSelection'),
+        // frozen, reversed, at another speed, ramping (plan L14)
+        ...(hasSpeed(l.type) ? [{ label: t('speed.menu'), icon: 'clock' as const, onClick: () => speedMenu(e, id) }] : []),
         { label: t('markers.addOnClip'), icon: 'marker', disabled: at < tin || at > tout, onClick: () => commit(t('markers.addOnClip'), addClipMarkerOps(S.doc.peek().compositions[compId], compId, id, at, t('timeline.markerN', { n: (l.markers?.length ?? 0) + 1 }))) },
         { label: t('timeline.trimStartToPlayhead'), icon: 'cutHead', disabled: !inside, onClick: () => commit(t('timeline.trimStartToPlayhead'), trimInOps(S.doc.peek(), compId, id, at)) },
         { label: t('timeline.trimEndToPlayhead'), icon: 'cutTail', disabled: !inside, onClick: () => commit(t('timeline.trimEndToPlayhead'), [{ op: 'add', path: `${lp}/out`, value: at }]) },
@@ -1306,4 +1310,24 @@ function axesMenu(e: MouseEvent, compId: string, id: string, name: string) {
   openMenu(e, [split
     ? { label: t('axes.join'), icon: 'link', disabled: !joinOps(d, path, fps).length, onClick: () => commit(t('axes.join'), joinOps(S.doc.peek(), path, fps)) }
     : { label: t('axes.separate'), icon: 'distributeH', disabled: !separateOps(d, path, fps).length, onClick: () => commit(t('axes.separate'), separateOps(S.doc.peek(), path, fps)) }]);
+}
+
+/** a clip's speed: frozen at the playhead, reversed, at another speed (its length following), or ramping (plan L14) */
+function speedMenu(at: { clientX: number; clientY: number }, id: string) {
+  const compId = S.compId.peek(), d = S.doc.peek(), c = d.compositions[compId], l = c.layers[id], now = snap(S.time.peek(), c.fps);
+  const rate = speedOf(d, compId, id), keep = l.props?.keepPitch === true, span = (l.out ?? c.duration) - (l.in ?? 0);
+  const set = (speed: number, pitch = keep) => { const ops = speedOps(S.doc.peek(), compId, id, speed, pitch); if (ops.length) commit(t('speed.set', { n: Math.round(speed * 100) }), ops); };
+  const inside = now > (l.in ?? 0) && now < (l.out ?? c.duration);
+  openMenu(at, [
+    { section: rate === null ? t('speed.ramping') : t('speed.now', { n: Math.round(Math.abs(rate) * 100) }) },
+    { label: t('speed.freeze'), icon: 'pause', disabled: l.type !== 'video' || !inside || rate === null, detail: t('speed.freezeHint'), onClick: () => { const r = freezeOps(S.doc.peek(), compId, id, now, 2); if (r) commit(t('speed.freeze'), r.ops); } },
+    { label: t('speed.reverse'), icon: 'loop', disabled: rate === null || rate === 0, onClick: () => commit(t('speed.reverse'), reverseOps(S.doc.peek(), compId, id)) },
+    'sep',
+    ...[0.25, 0.5, 1, 2, 4].map((n) => ({ label: `${n * 100} %`, check: rate !== null && Math.abs(Math.abs(rate) - n) < 1e-6, disabled: rate === null || rate === 0, onClick: () => set(n) })),
+    { label: t('speed.custom'), disabled: rate === null || rate === 0, onClick: () => openTextBox(at, { title: t('speed.customTitle'), value: `${Math.round(Math.abs(rate ?? 1) * 100)} %`, placeholder: t('speed.customHint'), done: (text) => { const n = readSpeed(text, span, rate ?? 1); if (n) set(n); else toast(t('speed.unread'), 'info', 3000); } }) },
+    { label: t('speed.keepPitch'), check: keep, onClick: () => { const ops = speedOps(S.doc.peek(), compId, id, Math.abs(rate ?? 1), !keep); if (ops.length) commit(t('speed.keepPitch'), ops); } },
+    'sep',
+    { label: t('speed.rampUp'), disabled: !inside || rate === null || rate === 0, onClick: () => commit(t('speed.rampUp'), rampOps(S.doc.peek(), compId, id, now, now + 1, Math.abs(rate ?? 1) * 2)) },
+    { label: t('speed.rampDown'), disabled: !inside || rate === null || rate === 0, onClick: () => commit(t('speed.rampDown'), rampOps(S.doc.peek(), compId, id, now, now + 1, Math.abs(rate ?? 1) / 2)) },
+  ]);
 }

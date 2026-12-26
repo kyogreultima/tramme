@@ -4147,5 +4147,21 @@
     "join": "Join X and Y",
     "x": "X",
     "y": "Y"
+  },
+  "speed": {
+    "menu": "Speed",
+    "now": "Speed {n} %",
+    "ramping": "Speed ramping",
+    "set": "Speed {n} %",
+    "freeze": "Freeze here",
+    "freezeHint": "Cut, hold the picture for 2 s, play the rest after",
+    "reverse": "Reverse",
+    "custom": "Other speed…",
+    "customTitle": "Speed or length wanted",
+    "customHint": "150 %, 2x or 3.5 s",
+    "unread": "Type a percentage, a factor such as 2x, or a length such as 3.5 s",
+    "keepPitch": "Keep the pitch",
+    "rampUp": "Speed up over the next second",
+    "rampDown": "Slow down over the next second"
   }
 }

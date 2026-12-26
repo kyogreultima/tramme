@@ -1658,8 +1658,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : Séparer et rejoindre X et Y d'un clic : menu de la ligne d'une propriété dans la timeline (`axesMenu`) et menu de la propriété dans l'inspecteur (`separateOps`, `joinOps`) ; les deux axes en deux lignes (« Position X », « Position Y ») avec leurs clés, que l'éditeur de courbes et les opérations sur les clés lisent par leur nom ; une valeur changée à la tête de lecture écrite axe par axe (`editAtOps`), la clé de l'inspecteur posée sur les deux axes. Tests `axes.test.ts` (unitaire et navigateur).
   - **Fait** : Axes séparés dans le format et le moteur, séparer et rejoindre sans changer le mouvement (L13.1) ; dans l'éditeur, depuis la timeline et l'inspecteur, deux lignes et des valeurs écrites axe par axe (L13.2).
 
-- [ ] **L14 · Figer, inverser, accélérer** `fonction` `lu` `S`
+- [x] **L14 · Figer, inverser, accélérer** `fonction` `lu` `S`
   - Sur un clip : « Figer ici » (coupe, arrêt sur image de 2 s, suite décalée), « Inverser », « Vitesse… » (pourcentage ou durée voulue, son gardé à sa hauteur ou non), rampe entre deux points. Le format sait déjà : `rate` à 0 fige, sous 0 recule, une courbe fait une rampe ; ce sont les gestes qui manquent. Le son, lui, est borné entre 0 et 4 (`packages/core/src/audio.ts:205`) : un plan à l'envers n'a donc pas son propre son (N5).
+  - **Fait** : Menu « Vitesse » d'un clip vidéo ou son (`clip-speed.ts`) : « Figer ici » (coupe, image tenue 2 s à vitesse 0, la suite décalée), « Inverser » (vitesse opposée, même partie du fichier depuis sa fin), 25 % à 400 % ou une vitesse tapée (pourcentage, facteur ou durée voulue, la longueur du clip suit), hauteur du son gardée ou non, rampe sur la seconde suivante (courbe de vitesse). Le son d'un plan inversé reste en N5. Tests `clip-speed.test.ts` (unitaire et navigateur).
 
 - [ ] **L15 · Historique visible** `fonction` `lu` `S`
   - Un panneau : la liste des gestes de la séance (leur nom existe déjà, il s'affiche dans la bulle d'annulation), aller à n'importe lequel, comparer avec maintenant, garder comme version. Les gestes de l'assistant groupés par message.
