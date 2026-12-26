@@ -8,7 +8,7 @@
 // fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
 // motion blur are not part of a vector frame.
 
-import { cornersAsked, rectCornersOutline, roundCorners, type CornerProps, layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { dashRuns, isDashed, runsDash, cornersAsked, rectCornersOutline, roundCorners, type CornerProps, layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
 import { exportedTextBox, fontOf, isBoxText, runAdvanceOf, runTypeOf } from './text-box.ts';
@@ -159,11 +159,18 @@ export class SvgWriter {
     return `<g>${rects}${boxesOfRuns}${marker}${under}${marks}${cap}<text ${attrs}${first} xml:space="preserve">${body}</text>${ruled}</g>`;
   }
 
-  strokeAttrs(p: Record<string, any>) {
+  strokeAttrs(p: Record<string, any>, total?: () => number) {
     if (!p.stroke || !(p.strokeWidth > 0)) return '';
     // a trimmed stroke draws its window: the length is normalized (pathLength 1) and the dash set to the runs
     let trim = '';
-    if (isTrimmed(p)) {
+    if (isDashed(p)) {
+      // dashes (plan J3.1): SVG's own, or, trimmed, the dashes inside the trim spelled out over the normalized length
+      const runs = isTrimmed(p) ? trimRuns(p as TrimProps) : null, L = runs ? total?.() : undefined;
+      if (runs && !runs.length) return '';
+      const spelled = runs && L ? dashRuns(L, p.dash, p.dashGap ?? p.dash, p.dashOffset ?? 0, runs) : null;
+      const off = p.dashOffset ?? 0;
+      trim = spelled ? ` pathLength="1" stroke-dasharray="${runsDash(spelled).map(n).join(' ')}"` : ` stroke-dasharray="${n(p.dash)} ${n(Math.max(0, p.dashGap ?? p.dash))}"${off ? ` stroke-dashoffset="${n(-off)}"` : ''}`;
+    } else if (isTrimmed(p)) {
       const runs = trimRuns(p as TrimProps);
       if (!runs) trim = '';
       else if (!runs.length) return ''; // nothing of the stroke shows
@@ -180,22 +187,48 @@ export class SvgWriter {
 
   /** the node's own drawing in its local space */
   content(L: EvaluatedLayer, compId: string, t: number): string {
+    // a stroke inside or outside a closed shape (plan J3.1): twice as wide, half of it cut away by the shape
+    const q = L.props as Record<string, any>;
+    if (q.stroke && q.strokeWidth > 0 && (q.strokeAlign === 'inside' || q.strokeAlign === 'outside') && this.closedShape(L)) {
+      const as = (props: Record<string, unknown>) => this.content({ ...L, props: { ...q, ...props, strokeAlign: 'center' } }, compId, t);
+      const fill = as({ stroke: null }), stroke = as({ fill: null, strokeWidth: q.strokeWidth * 2 }), id = this.id('sa');
+      if (q.strokeAlign === 'inside') {
+        this.defs.push(`<clipPath id="${id}">${as({ stroke: null, fill: '#000000' })}</clipPath>`);
+        return `${fill}<g clip-path="url(#${id})">${stroke}</g>`;
+      }
+      const big = 1e5;
+      this.defs.push(`<mask id="${id}" maskUnits="userSpaceOnUse" x="${-big}" y="${-big}" width="${big * 2}" height="${big * 2}"><rect x="${-big}" y="${-big}" width="${big * 2}" height="${big * 2}" fill="#ffffff"/>${as({ stroke: null, fill: '#000000', trimStart: 0, trimEnd: 1, trimOffset: 0 })}</mask>`);
+      return `${fill}<g mask="url(#${id})">${stroke}</g>`;
+    }
+    return this.drawing(L, compId, t);
+  }
+
+  /** whether a layer is a closed shape, which has an inside and an outside */
+  closedShape(L: EvaluatedLayer): boolean {
+    const p = L.props as Record<string, any>;
+    if (L.layer.type === 'shape.rect' || L.layer.type === 'shape.ellipse') return true;
+    if (L.layer.type === 'shape.path') return !!p.path?.closed;
+    return !!L.node.outline && !!L.node.outline(p).closed;
+  }
+
+  /** the node's own drawing, as it is */
+  drawing(L: EvaluatedLayer, compId: string, t: number): string {
     let p = L.props as Record<string, any>;
     switch (L.layer.type) {
       case 'shape.rect': {
         // corners each its own, or not round (plan J2): written as their path
-        if (cornersAsked(p)) return `<path d="${pathData(rectCornersOutline(p as CornerProps))}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
+        if (cornersAsked(p)) { const o = rectCornersOutline(p as CornerProps); return `<path d="${pathData(o)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p, () => pathLength(o))}/>`; }
         const [w, h] = p.size, r = Math.min(p.radius, Math.abs(w) / 2, Math.abs(h) / 2);
         // trimmed, the outline starts where the preview's and Lottie's do: a path, since <rect> starts elsewhere
-        if (isTrimmed(p)) return `<path d="${rectOutline(Math.abs(w), Math.abs(h), Math.max(0, r))}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
+        if (isTrimmed(p)) return `<path d="${rectOutline(Math.abs(w), Math.abs(h), Math.max(0, r))}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p, () => pathLength(rectCornersOutline({ size: p.size, radius: p.radius })))}/>`;
         return `<rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}"${r > 0 ? ` rx="${n(r)}"` : ''} ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
       }
       case 'shape.ellipse': {
         const rx = Math.abs(p.size[0]) / 2, ry = Math.abs(p.size[1]) / 2;
-        if (isTrimmed(p)) return `<path d="M0,${n(-ry)}A${n(rx)},${n(ry)} 0 0 1 0,${n(ry)}A${n(rx)},${n(ry)} 0 0 1 0,${n(-ry)}Z" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
+        if (isTrimmed(p)) return `<path d="M0,${n(-ry)}A${n(rx)},${n(ry)} 0 0 1 0,${n(ry)}A${n(rx)},${n(ry)} 0 0 1 0,${n(-ry)}Z" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p, () => Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry))))}/>`;
         return `<ellipse cx="0" cy="0" rx="${n(rx)}" ry="${n(ry)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
       }
-      case 'shape.path': return `<path d="${pathData(p.corner > 0 ? roundCorners(p.path, p.corner) : p.path)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
+      case 'shape.path': { const drawn = p.corner > 0 ? roundCorners(p.path, p.corner) : p.path; return `<path d="${pathData(drawn)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p, () => pathLength(drawn))}/>`; }
       // a counter rolls its digits through a window: its canvas drawing, recorded, shows the frame as it is
       case 'text.counter': case 'text.number': return this.drawnByCode(L, compId, t);
       case 'text': {
@@ -284,7 +317,7 @@ export class SvgWriter {
       case 'group': case 'audio': return '';
       default:
         // a shape given as a path (plan J1): written as one, as shape.path is
-        if (L.node.outline) return `<path d="${pathData(L.node.outline(p))}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
+        if (L.node.outline) { const o = L.node.outline(p); return `<path d="${pathData(o)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p, () => pathLength(o))}/>`; }
         // a plugin node may say how it looks in SVG
         if (L.node.export?.svg) return L.node.export.svg(L.props, this.svgHost(compId));
         return this.drawnByCode(L, compId, t);
@@ -434,7 +467,7 @@ export class SvgWriter {
     if (L.clip) {
       const id = this.id('c');
       // the clip's own transform on the clipPath: a clipPath holds shapes, a group inside it would clip everything away
-      this.defs.push(`<clipPath id="${id}" transform="${matrix(L.clip.transform)}">${this.content(L.clip, compId, t)}</clipPath>`);
+      this.defs.push(`<clipPath id="${id}" transform="${matrix(L.clip.transform)}">${this.drawing(L.clip, compId, t)}</clipPath>`);
       clip = ` clip-path="url(#${id})"`;
     }
     const style = L.layer.blend && BLEND[L.layer.blend] ? ` style="mix-blend-mode:${BLEND[L.layer.blend]}"` : '';

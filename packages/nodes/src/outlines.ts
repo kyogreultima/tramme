@@ -4,8 +4,8 @@
 
 import type { NodeType, Paint, PathValue, PropSchema, Vec2 } from '@tramme/core';
 import { isTrimmed, pathBounds, pathLength } from '@tramme/core';
-import type { TrimProps } from '@tramme/core';
-import { fillStroke, toPath2D } from './paint.ts';
+import type { StrokeStyleProps, TrimProps } from '@tramme/core';
+import { fillStroke, reachWidth, STROKE_STYLE, toPath2D } from './paint.ts';
 
 // ── geometry ─────────────────────────────────────────────────
 export const rad = (deg: number) => ((deg - 90) * Math.PI) / 180;
@@ -163,6 +163,7 @@ export const PAINT: PropSchema = {
   strokeWidth: { type: 'number', default: 2, label: 'Thickness', group: 'Appearance', min: 0, unit: 'px' },
   lineCap: { type: 'enum', default: 'butt', options: ['butt', 'round', 'square'], label: 'Caps', group: 'Appearance' },
   lineJoin: { type: 'enum', default: 'miter', options: ['miter', 'round', 'bevel'], label: 'Joins', group: 'Appearance' },
+  ...STROKE_STYLE,
 };
 /** a line drawn, not filled: its stroke white and thick enough to be seen, round at its ends */
 export const LINE_PAINT: PropSchema = {
@@ -178,7 +179,7 @@ const TRIM: PropSchema = {
   trimEnd: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: 'Trim end', group: 'Trim', description: 'the stroke drawn up to this fraction; under the start, the two swap (as in Lottie)' },
   trimOffset: { type: 'number', default: 0, min: 0, max: 1, step: 0.01, label: 'Trim offset', group: 'Trim', description: 'shifts the window along the outline; keyframed, a run chases itself around the shape' },
 };
-export interface Painted extends TrimProps { fill: Paint; stroke: Paint; strokeWidth: number; lineCap: CanvasLineCap; lineJoin: CanvasLineJoin }
+export interface Painted extends TrimProps, StrokeStyleProps { fill: Paint; stroke: Paint; strokeWidth: number; lineCap: CanvasLineCap; lineJoin: CanvasLineJoin }
 
 /** a node drawn from its outline: its drawing, bounds, trim and exports all from the one path */
 export function outlineNode<P extends Painted>(def: { type: string; title: string; description: string; props: PropSchema; paint?: PropSchema; outline: (p: P) => PathValue; handles?: NodeType<P>['handles']; ai?: NodeType<P>['ai'] }): NodeType<P> {
@@ -189,7 +190,7 @@ export function outlineNode<P extends Painted>(def: { type: string; title: strin
     props: { ...def.props, ...(def.paint ?? PAINT), ...TRIM },
     outline: def.outline,
     path: (p) => toPath2D(def.outline(p)),
-    bounds: (p) => pathBounds(def.outline(p), p.stroke ? { width: p.strokeWidth, join: p.lineJoin, cap: p.lineCap } : undefined),
+    bounds: (p) => pathBounds(def.outline(p), p.stroke ? { width: reachWidth(p), join: p.lineJoin, cap: p.lineCap } : undefined),
     inkBounds: (p) => node.bounds!(p, undefined as never),
     handles: def.handles,
     render: {

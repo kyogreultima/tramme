@@ -1398,6 +1398,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 - [ ] **J3 · Traits** `fonction` `lu` `L`
   - **Constat** : couleur, épaisseur, bouts et jonctions (ces deux derniers seulement sur `shape.path`).
   - Pointillés (motif, décalage animable : « fourmis »), pointes de flèche au début et à la fin, position du trait (dehors, dedans, centré), épaisseur variable le long du tracé (effilé, profil au choix), plusieurs traits, dégradé **le long** du trait, trait dessiné à la main (`handmade` sait faire : le proposer comme style), trait qui garde son épaisseur quand le calque grandit.
+  - Découpée en 3 sous-cases :
+    - [x] **J3.1** Pointillés (`dash`, `dashGap`, `dashOffset` animable : « fourmis ») et position du trait (`strokeAlign` : centré, dedans, dehors) sur toutes les formes, avec le tracé qui se dessine, dans l'aperçu, le SVG et le Lottie.
+      - **Fait** : pointillés (`dash`, `dashGap`, `dashOffset` animable) et position du trait (`strokeAlign` centré, dedans, dehors) sur toutes les formes (schéma commun `STROKE_STYLE`), pointillés gardés dans le tracé qui se dessine (`dashRuns`, `runsDash` du cœur), cadre d'encre selon la position ; SVG (`stroke-dasharray`, découpe dedans, masque dehors), Lottie (pointillés natifs, avertit pour dedans et dehors) ; tests `packages/core/test/corners.test.ts`, `packages/interop/test/outline-export.test.ts`, `packages/cli/test/editor/stroke-style.test.ts`.
+    - [ ] **J3.2** Pointes de flèche au début et à la fin d'un `shape.path` (les pointes de `shape.arrow`), plusieurs traits sur une forme, dégradé le long du trait.
+    - [ ] **J3.3** Épaisseur variable le long du tracé (effilé, profils au choix), trait dessiné à la main proposé comme style (`handmade`), trait qui garde son épaisseur quand le calque grandit.
 
 - [ ] **J4 · Opérations entre formes** `fonction` `lu` `M`
   - Union, soustraction, intersection, exclusion, découpe : soit en direct (un groupe « booléen » dont les enfants restent modifiables et animables), soit appliquées. `polygon-clipping` (MIT) sur les tracés aplatis, ou `paper` (MIT) pour garder les courbes.

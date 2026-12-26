@@ -3064,6 +3064,12 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Dashes": "Pointillés",
+    "Gap between dashes": "Espace entre les traits",
+    "Dash offset": "Décalage des pointillés",
+    "each dash this long; 0 draws the stroke whole": "chaque trait de cette longueur ; 0 dessine le contour plein",
+    "moves the dashes along; keyframed, they march round the shape": "déplace les pointillés ; animé, ils défilent autour de la forme",
+    "on the outline, inside it or outside it (an open line draws it on the outline)": "sur le tracé, à l'intérieur ou à l'extérieur (une ligne ouverte le dessine sur le tracé)",
     "Radius in": "Rayon en",
     "Round corners": "Arrondir les angles",
     "this corner's radius; empty, it takes the corner radius": "le rayon de ce coin ; vide, il prend l'arrondi général",

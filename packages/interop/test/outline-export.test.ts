@@ -50,3 +50,29 @@ describe('corners exported (plan J2)', () => {
     expect(it0.find((x: any) => x.ty === 'rd').r.k).toBe(20);
   });
 });
+
+describe('dashes and stroke position exported (plan J3.1)', () => {
+  const reg = builtinRegistry();
+  it('dashes in the SVG, spelled out when trimmed', () => {
+    const svg = toSvg(doc('shape.ellipse', { fill: null, stroke: '#ffffff', strokeWidth: 4, dash: 12, dashGap: 6, dashOffset: 3 }), reg, 0).svg;
+    expect(svg).toMatch(/stroke-dasharray="12 6" stroke-dashoffset="-3"/);
+    const trimmed = toSvg(doc('shape.path', { path: { v: [[0, 0], [100, 0]], closed: false }, fill: null, stroke: '#ffffff', dash: 10, dashGap: 10, trimEnd: 0.5 }), reg, 0).svg;
+    expect(trimmed).toMatch(/pathLength="1" stroke-dasharray="0.1 0.1 0.1 0.1 0.1 1.5"/);
+  });
+  it('cuts an inside stroke with a clip and an outside one with a mask', () => {
+    const inside = toSvg(doc('shape.rect', { size: [200, 100], stroke: '#ff0000', strokeWidth: 10, strokeAlign: 'inside' }), reg, 0).svg;
+    expect(inside).toMatch(/<clipPath id="[^"]+"><rect/);
+    expect(inside).toMatch(/stroke-width="20"/);
+    const outside = toSvg(doc('shape.star', { stroke: '#ff0000', strokeWidth: 10, strokeAlign: 'outside' }), reg, 0).svg;
+    expect(outside).toMatch(/<mask id="[^"]+"[^>]*><rect[^>]*fill="#ffffff"\/><path/);
+    // an open line has no inside: drawn on its outline
+    expect(toSvg(doc('shape.line', { strokeAlign: 'inside' }), reg, 0).svg).not.toMatch(/clipPath/);
+  });
+  it('dashes in Lottie, and says a stroke inside is drawn on the outline', () => {
+    const r = toLottie(doc('shape.rect', { size: [200, 100], stroke: '#ffffff', dash: 8, dashOffset: { $k: [{ t: 0, v: 0 }, { t: 1, v: 40 }] }, strokeAlign: 'inside' }), reg);
+    const st = (r.lottie as any).layers[0].shapes[0].it.find((x: any) => x.ty === 'st');
+    expect(st.d.map((x: any) => x.n)).toEqual(['d', 'g', 'o']);
+    expect(st.d[2].v.a).toBe(1);
+    expect(r.warnings.join(' ')).toMatch(/inside or outside/);
+  });
+});

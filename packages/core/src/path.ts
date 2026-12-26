@@ -268,3 +268,46 @@ export function subdividePath(path: PathValue, n: number): PathValue {
   }
   return out;
 }
+
+/** a stroke's dashes and where it is drawn (plan J3.1); a dash of 0 draws it whole */
+export interface StrokeStyleProps { dash?: number; dashGap?: number; dashOffset?: number; strokeAlign?: 'center' | 'inside' | 'outside' }
+
+/** whether a stroke is dashed */
+export const isDashed = (p: StrokeStyleProps): boolean => (p.dash ?? 0) > 0;
+
+/**
+ * The runs a dashed stroke draws, as fractions of a path `total` px long: dashes `dash` px long, `gap` apart,
+ * the pattern moved forward by `offset` px (keyframed, it marches), kept to the trim's runs when there are some.
+ * Null when there are too many dashes to list (the caller then dashes as usual and leaves the trim out).
+ */
+export function dashRuns(total: number, dash: number, gap: number, offset: number, trim: [number, number][] | null): [number, number][] | null {
+  if (!(total > 0) || !(dash > 0)) return trim ?? [[0, 1]];
+  const period = (dash + Math.max(0, gap)) / total, on = dash / total;
+  if (1 / period > 4000) return null;
+  const windows = trim ?? [[0, 1]], out: [number, number][] = [];
+  // the first dash that reaches 0: the pattern moved forward by the offset
+  let at = ((((offset / total) % period) + period) % period) - period;
+  for (; at < 1; at += period) {
+    for (const [a, b] of windows) {
+      const x = Math.max(a, at), y = Math.min(b, at + on);
+      if (y > x) out.push([x, y]);
+    }
+  }
+  return out.sort((p, q) => p[0] - q[0]);
+}
+
+/** runs along a path (fractions from 0 to 1) as a dash pattern that starts drawing at 0: on, off, on, off… */
+export function runsDash(runs: [number, number][]): number[] {
+  if (!runs.length) return [0, 2];
+  const out: number[] = [];
+  let at = 0;
+  for (const [a, b] of runs) {
+    if (!out.length) { if (a > 0) out.push(0, a); }
+    else out.push(a - at);
+    out.push(b - a);
+    at = b;
+  }
+  // past the end, a gap long enough never to start again
+  out.push(2 - at);
+  return out.map((x) => Math.round(x * 1e6) / 1e6);
+}

@@ -353,7 +353,16 @@ class Exporter {
     const isPath = layer.type === 'shape.path' || !!this.reg.node(layer.type).outline;
     const lineCap = isPath ? { butt: 1, round: 2, square: 3 }[String(this.ev.value(`${id}.lineCap`, range[0], compId))] ?? 1 : 1;
     const lineJoin = isPath ? { miter: 1, round: 2, bevel: 3 }[String(this.ev.value(`${id}.lineJoin`, range[0], compId))] ?? 1 : 1;
-    const strokeExtra = stroke ? { w: width, lc: lineCap, lj: lineJoin, ml: 4 } : {};
+    // dashes (plan J3.1): Lottie's own, the offset keyframed as it is; a stroke inside or outside drawn centred
+    const schema = this.reg.node(layer.type).props;
+    const dashed = stroke && !!schema.dash && Number(this.ev.value(`${id}.dash`, range[0], compId) ?? 0) > 0;
+    const dashes = dashed ? { d: [
+      { n: 'd', nm: 'dash', v: this.prop(compId, `${id}.dash`, layer.props?.dash, { type: 'number', default: 0 }, (v) => r3(v as number), range) },
+      { n: 'g', nm: 'gap', v: this.prop(compId, `${id}.dashGap`, layer.props?.dashGap ?? layer.props?.dash, { type: 'number', default: 10 }, (v) => r3(Math.max(0, v as number)), range) },
+      { n: 'o', nm: 'offset', v: this.prop(compId, `${id}.dashOffset`, layer.props?.dashOffset, { type: 'number', default: 0 }, (v) => r3(v as number), range) },
+    ] } : {};
+    if (stroke && schema.strokeAlign && ['inside', 'outside'].includes(String(this.ev.value(`${id}.strokeAlign`, range[0], compId) ?? 'center'))) this.warn(`"${layer.name ?? id}": its stroke drawn on the outline in Lottie, which has no inside or outside stroke`);
+    const strokeExtra = stroke ? { w: width, lc: lineCap, lj: lineJoin, ml: 4, ...dashes } : {};
     if (typeof value === 'string') {
       const c = this.prop(compId, `${id}.${name}`, raw, { type: 'paint', default: null }, (v) => rgba01(v as string), range);
       return { ty: stroke ? 'st' : 'fl', c, o: { a: 0, k: r3(rgba01(value)[3] * 100) }, r: 1, ...strokeExtra };

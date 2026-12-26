@@ -1,8 +1,8 @@
 // Fills and strokes for Canvas2D: a colour string or a gradient in the
 // layer's local space (pixels), and Lottie-style paths.
 
-import type { Paint, PathValue } from '@tramme/core';
-import { mixColor, parseColor, pathD, trimRuns, type ColorSpace } from '@tramme/core';
+import type { Paint, PathValue, PropSchema, StrokeStyleProps } from '@tramme/core';
+import { dashRuns, isDashed, mixColor, parseColor, pathD, runsDash, trimRuns, type ColorSpace } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
 
 /** how many stops at most between two of a gradient's, mixed in its colour space: the canvas then only joins near colours in sRGB (plan B23) */
@@ -48,16 +48,50 @@ export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w
 /** a fill or a stroke, not both: one coat of paint (NodeType.flat) */
 export const oneCoat = (p: { fill: Paint; stroke: Paint; strokeWidth: number }): boolean => !p.fill || !p.stroke || !(p.strokeWidth > 0);
 
-export function fillStroke(ctx: CanvasRenderingContext2D, path: Path2D, p: { fill: Paint; stroke: Paint; strokeWidth: number }, trim?: TrimProps & { total: number }) {
+/** a stroke's dashes and where it is drawn, for every shape (plan J3.1) */
+export const STROKE_STYLE: PropSchema = {
+  dash: { type: 'number', default: 0, min: 0, label: 'Dashes', group: 'Appearance', unit: 'px', description: 'each dash this long; 0 draws the stroke whole' },
+  dashGap: { type: 'number', default: 10, min: 0, label: 'Gap between dashes', group: 'Appearance', unit: 'px' },
+  dashOffset: { type: 'number', default: 0, label: 'Dash offset', group: 'Appearance', unit: 'px', description: 'moves the dashes along; keyframed, they march round the shape' },
+  strokeAlign: { type: 'enum', default: 'center', options: ['center', 'inside', 'outside'], label: 'Stroke position', group: 'Appearance', description: 'on the outline, inside it or outside it (an open line draws it on the outline)' },
+};
+
+/** how wide a stroke reaches out of its outline, counted as a centred stroke's width: twice as far outside, not at all inside */
+export const reachWidth = (p: { strokeWidth: number } & StrokeStyleProps): number =>
+  p.strokeAlign === 'outside' ? p.strokeWidth * 2 : p.strokeAlign === 'inside' ? 0 : p.strokeWidth;
+
+export function fillStroke(ctx: CanvasRenderingContext2D, path: Path2D, p: { fill: Paint; stroke: Paint; strokeWidth: number } & StrokeStyleProps, trim?: TrimProps & { total: number }, total?: () => number) {
   const fill = canvasPaint(ctx, p.fill);
   if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
   const stroke = canvasPaint(ctx, p.stroke);
   if (stroke && p.strokeWidth > 0) {
     ctx.strokeStyle = stroke;
-    ctx.lineWidth = p.strokeWidth;
-    if (trim && strokeTrimmed(ctx, path, trim)) return; // stroked inside, the dash set and reset there
-    ctx.stroke(path);
+    // inside or outside (plan J3.1): twice as wide, half of it cut away by the shape
+    const align = p.strokeAlign ?? 'center';
+    ctx.lineWidth = align === 'center' ? p.strokeWidth : p.strokeWidth * 2;
+    if (align !== 'center') {
+      ctx.save();
+      if (align === 'inside') ctx.clip(path);
+      else { const out = new Path2D(); out.rect(-1e6, -1e6, 2e6, 2e6); out.addPath(path); ctx.clip(out, 'evenodd'); }
+    }
+    if (isDashed(p)) strokeDashed(ctx, path, p, trim, total);
+    else if (!(trim && strokeTrimmed(ctx, path, trim))) ctx.stroke(path); // trimmed: stroked inside, the dash set and reset there
+    if (align !== 'center') ctx.restore();
   }
+}
+
+/** a dashed stroke (plan J3.1): the canvas's own dashes, or, trimmed, the dashes inside the trim spelled out */
+function strokeDashed(ctx: CanvasRenderingContext2D, path: Path2D, p: StrokeStyleProps, trim?: TrimProps & { total: number }, total?: () => number) {
+  const prevDash = ctx.getLineDash(), prevOffset = ctx.lineDashOffset;
+  const runs = trim ? trimRuns(trim) : null;
+  const L = trim?.total ?? (runs ? total?.() : undefined);
+  const spelled = runs && L ? dashRuns(L, p.dash!, p.dashGap ?? p.dash!, p.dashOffset ?? 0, runs) : null;
+  if (runs && !runs.length) return;
+  if (spelled && L) { ctx.setLineDash(runsDash(spelled).map((x) => x * L)); ctx.lineDashOffset = 0; }
+  else { ctx.setLineDash([p.dash!, Math.max(0, p.dashGap ?? p.dash!)]); ctx.lineDashOffset = -(p.dashOffset ?? 0); }
+  ctx.stroke(path);
+  ctx.setLineDash(prevDash);
+  ctx.lineDashOffset = prevOffset;
 }
 
 // ── trim: the stroke that draws itself ───────────────────────

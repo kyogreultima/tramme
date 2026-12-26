@@ -4,14 +4,14 @@
 // stroke by a window of the path — a stroke that draws itself, chases itself
 // around the shape; the fill stays whole.
 
-import type { NodeType, Paint, PathValue, PropSchema, Vec2 } from '@tramme/core';
+import type { NodeType, Paint, PathValue, PropSchema, StrokeStyleProps, Vec2 } from '@tramme/core';
 import { CORNER_STYLES, cornersAsked, isTrimmed, pathBounds, pathLength, rectCornersOutline, roundCorners, type CornerProps } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
-import { fillStroke, oneCoat, toPath2D } from './paint.ts';
+import { fillStroke, oneCoat, reachWidth, STROKE_STYLE, toPath2D } from './paint.ts';
 
 /** a centred box grown by the stroke's half width (times `corner` for mitred corners) */
 function inked(p: PaintProps & { size: Vec2 }, corner = 1) {
-  const [w, h] = [Math.abs(p.size[0]), Math.abs(p.size[1])], m = p.stroke && p.strokeWidth > 0 ? (p.strokeWidth / 2) * corner : 0;
+  const [w, h] = [Math.abs(p.size[0]), Math.abs(p.size[1])], m = p.stroke && p.strokeWidth > 0 ? (reachWidth(p) / 2) * corner : 0;
   return { x: -w / 2 - m, y: -h / 2 - m, w: w + 2 * m, h: h + 2 * m };
 }
 
@@ -19,8 +19,9 @@ const PAINT: PropSchema = {
   fill: { type: 'paint', default: '#FFFFFF', label: 'Fill', group: 'Appearance', nullable: true },
   stroke: { type: 'paint', default: null, label: 'Stroke', group: 'Appearance', nullable: true },
   strokeWidth: { type: 'number', default: 2, label: 'Thickness', group: 'Appearance', min: 0, unit: 'px' },
+  ...STROKE_STYLE,
 };
-interface PaintProps { fill: Paint; stroke: Paint; strokeWidth: number }
+interface PaintProps extends StrokeStyleProps { fill: Paint; stroke: Paint; strokeWidth: number }
 
 const TRIM: PropSchema = {
   trimStart: { type: 'number', default: 0, min: 0, max: 1, step: 0.01, label: 'Trim start', group: 'Trim', description: "the stroke drawn from this fraction of the outline's length; draw it on by animating this from 0, or the end from 0" },
@@ -131,7 +132,7 @@ export const path: NodeType<PathProps> = {
   },
   path: (p) => toPath2D(drawnPath(p)),
   // its curves' extrema, its stroke's half width, caps and mitred tips: everything it draws
-  bounds: (p) => pathBounds(drawnPath(p), p.stroke ? { width: p.strokeWidth, join: p.lineJoin, cap: p.lineCap } : undefined),
+  bounds: (p) => pathBounds(drawnPath(p), p.stroke ? { width: reachWidth(p), join: p.lineJoin, cap: p.lineCap } : undefined),
   // the box already holds its stroke, caps and mitred tips
   inkBounds: (p) => path.bounds!(p, undefined as never),
   render: {

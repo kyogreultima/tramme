@@ -148,7 +148,7 @@ export function toAnimatedSvg(doc: TrammeDoc, registry: Registry, opts: SvgOptio
     let clip = '';
     if (L.clip) {
       const id = w.id('c');
-      w.defs.push(`<clipPath id="${id}" transform="matrix(${layerMatrix(L.clip.transform).map(n).join(' ')})">${w.content(L.clip, tr.compId, tr.firstT)}</clipPath>`);
+      w.defs.push(`<clipPath id="${id}" transform="matrix(${layerMatrix(L.clip.transform).map(n).join(' ')})">${w.drawing(L.clip, tr.compId, tr.firstT)}</clipPath>`);
       clip = ` clip-path="url(#${id})"`;
     }
     const style = L.layer.blend && BLEND[L.layer.blend] ? ` style="mix-blend-mode:${BLEND[L.layer.blend]}"` : '';

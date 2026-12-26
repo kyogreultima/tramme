@@ -48,3 +48,24 @@ describe('corners (plan J2)', () => {
     expect(roundCorners(curved, 20).v).toHaveLength(3);
   });
 });
+
+import { dashRuns, runsDash } from '../src/index.ts';
+
+describe('dashes (plan J3.1)', () => {
+  it('lists the dashes along a path, moved by their offset', () => {
+    const pct = (runs: [number, number][] | null) => runs!.map(([a, b]) => [Math.round(a * 1000) / 10, Math.round(b * 1000) / 10]);
+    expect(pct(dashRuns(100, 10, 10, 0, null))).toEqual([[0, 10], [20, 30], [40, 50], [60, 70], [80, 90]]);
+    // moved forward 5 px: the first dash starts 5 px in, the one before it now ends at 0
+    expect(pct(dashRuns(100, 10, 10, 5, null)).slice(0, 2)).toEqual([[5, 15], [25, 35]]);
+    expect(pct(dashRuns(100, 10, 10, 15, null))[0]).toEqual([0, 5]);
+  });
+  it('keeps the dashes inside the trim', () => {
+    const runs = dashRuns(100, 10, 10, 0, [[0.25, 0.65]])!;
+    expect(runs.map(([a, b]) => [Math.round(a * 100), Math.round(b * 100)])).toEqual([[25, 30], [40, 50], [60, 65]]);
+  });
+  it('turns runs into a pattern that starts drawing at 0', () => {
+    expect(runsDash([[0, 0.1], [0.3, 0.5]])).toEqual([0.1, 0.2, 0.2, 1.5]);
+    expect(runsDash([[0.2, 0.4]])).toEqual([0, 0.2, 0.2, 1.6]);
+    expect(runsDash([])).toEqual([0, 2]);
+  });
+});
