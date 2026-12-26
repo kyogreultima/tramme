@@ -2441,7 +2441,13 @@
     "exportOut": "Fin",
     "detachAudio": "Détacher le son",
     "zoomSelection": "Zoomer sur la sélection",
-    "overview": "Toute la timeline : tirez la fenêtre pour vous déplacer"
+    "overview": "Toute la timeline : tirez la fenêtre pour vous déplacer",
+    "loopSelection": "Lire la sélection en boucle",
+    "loopWhole": "Lire tout le film en boucle",
+    "loopingPart": "Une partie lue en boucle : cliquez pour boucler tout le film",
+    "loopNothing": "Choisissez d'abord un clip ou posez des bornes d'export",
+    "goIn": "Aller au début des bornes",
+    "goOut": "Aller à la fin des bornes"
   },
   "topbar": {
     "tenBit": "10 bits",

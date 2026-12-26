@@ -17,8 +17,10 @@ export function clockTime(c: Clock, now: number): number {
  * `t`" (the loop case, `advance` replays from there), `end` says "stop at
  * `duration`" (playback over).
  */
-export function step(c: Clock, now: number, duration: number, loop: boolean): { t: number; wrap: boolean; end: boolean } {
+export function step(c: Clock, now: number, duration: number, loop: boolean, range?: readonly [number, number] | null): { t: number; wrap: boolean; end: boolean } {
   const t = clockTime(c, now);
+  // a loop over a part of the film (plan L10.2): past its end, again from its start
+  if (loop && range && range[1] - range[0] > 1e-3 && t >= range[1]) return { t: range[0] + ((t - range[0]) % (range[1] - range[0])), wrap: true, end: false };
   if (t < duration) return { t, wrap: false, end: false };
   if (loop) return { t: t % duration, wrap: true, end: false };
   return { t: duration, wrap: false, end: true };

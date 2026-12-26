@@ -15,4 +15,10 @@ describe('playclock', () => {
     expect(scrubWindow(1, 0, 30)).toBeNull();
     expect(scrubWindow(1, 0, 70)).toEqual({ from: 1, dur: 0.08 });
   });
+  it('loops a part of the film from its start (plan L10.2)', () => {
+    expect(step({ at: 0, t0: 3.5, audio: false }, 1, 10, true, [2, 4])).toEqual({ t: 2.5, wrap: true, end: false });
+    expect(step({ at: 0, t0: 2, audio: false }, 1, 10, true, [2, 4])).toEqual({ t: 3, wrap: false, end: false });
+    // without the loop on, the part changes nothing
+    expect(step({ at: 0, t0: 3.5, audio: false }, 1, 10, false, [2, 4])).toEqual({ t: 4.5, wrap: false, end: false });
+  });
 });

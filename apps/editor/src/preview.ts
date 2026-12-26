@@ -641,7 +641,7 @@ class Preview {
 
   private advance() {
     const c = comp.peek();
-    const s = step(this.clock, this.now(), c.duration, S.loop.peek());
+    const s = step(this.clock, this.now(), c.duration, S.loop.peek(), S.loopRange.peek());
     if (s.wrap) { S.time.value = s.t; this.play(s.t); return; }
     if (s.end) { setTime(c.duration); S.playing.value = false; return; }
     S.time.value = s.t;

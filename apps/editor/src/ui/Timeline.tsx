@@ -14,7 +14,7 @@ import { lockOps } from '../layer-ops.ts';
 import { refuseLocked } from './layer-actions.ts';
 import { enterWatch } from './WatchMode.tsx';
 import { LOOP_MODES, LOOP_WHERES, loopGhosts, loopOf, setLoopOps, type Loop, type LoopMode, type LoopWhere } from '../loops.ts';
-import { toggleRecord } from './command-actions.ts';
+import { commandItem, runCommand, toggleRecord } from './command-actions.ts';
 import { alignKeysOps, copyKeys, groupKeys, keyClipboard, mirrorKeysOps, pasteKeysOps, reverseKeysOps, spreadKeysOps, stretchKeysOps, uselessKeysOps } from '../key-ops.ts';
 import { addMarkerOps, animatedProps, contentEnd, crossfadeOps, flatTree, freshId, keysOf, layerName, parentOf, parseTime, propPath, rawProp, rulerLabel, shiftLayerOps, snap, splitLayerOps, subtree, timecode, topLayers, trimInOps, type TreeItem } from '../model.ts';
 import { bandOf, longPress, noBrowserMenu, openMenu, Popover, Seg, useFit, useSize } from './controls.tsx';
@@ -110,7 +110,9 @@ export function Transport() {
         <button class="icon-btn play" title={t('timeline.playSpace')} onClick={() => { S.playing.value = !playing; }}><Icon name={playing ? 'pause' : 'play'} /></button>
         <button class="icon-btn" title={t('timeline.nextFrame')} onClick={() => frameStep(1)}><Icon name="next" /></button>
         <button class="icon-btn" data-step="end" title={t('timeline.endEnd')} onClick={() => setTime(c.duration)}><Icon name="end" /></button>
-        <button class={`icon-btn${S.loop.value ? ' on' : ''}`} title={t('timeline.loop')} onClick={() => { S.loop.value = !S.loop.value; }}><Icon name="loop" /></button>
+        <button class={`icon-btn${S.loop.value ? ' on' : ''}${S.loopRange.value ? ' range' : ''}`} data-loop-range={S.loopRange.value ? 'on' : undefined} title={S.loopRange.value ? t('timeline.loopingPart') : t('timeline.loop')}
+          onClick={() => { if (S.loopRange.peek()) S.loopRange.value = null; else S.loop.value = !S.loop.value; }}
+          onContextMenu={(e) => { e.preventDefault(); openMenu(e, [{ label: S.loopRange.peek() ? t('timeline.loopWhole') : t('timeline.loopSelection'), icon: 'loop', onClick: () => runCommand('loopSelection') }]); }}><Icon name="loop" /></button>
         <button class={`icon-btn record-keys${S.recording.value ? ' on' : ''}`} data-record aria-pressed={S.recording.value} title={t('record.hint')} onClick={() => toggleRecord()}><Icon name="keyframe" /></button>
         <button class="icon-btn" data-watch title={t('watch.open')} aria-label={t('watch.open')} onClick={() => { void enterWatch(); }}><Icon name="expand" /></button>
         <button class={`icon-btn rec${recording.value ? ' on' : ''}`} data-tour="record" title={t('timeline.recordHint')} aria-label={t('timeline.recordVoiceover')} onClick={() => { void toggleVoiceover(); }}><Icon name="mic" /></button>
@@ -466,6 +468,7 @@ export function Timeline() {
       before: [
         { section: t('timeline.atPlayhead', { time: timecode(at, fps) }) },
         { label: t('timeline.split'), icon: 'split', disabled: !inside || !!l.children, onClick: () => splitAt(id, at) },
+        commandItem('loopSelection'),
         { label: t('markers.addOnClip'), icon: 'marker', disabled: at < tin || at > tout, onClick: () => commit(t('markers.addOnClip'), addClipMarkerOps(S.doc.peek().compositions[compId], compId, id, at, t('timeline.markerN', { n: (l.markers?.length ?? 0) + 1 }))) },
         { label: t('timeline.trimStartToPlayhead'), icon: 'cutHead', disabled: !inside, onClick: () => commit(t('timeline.trimStartToPlayhead'), trimInOps(S.doc.peek(), compId, id, at)) },
         { label: t('timeline.trimEndToPlayhead'), icon: 'cutTail', disabled: !inside, onClick: () => commit(t('timeline.trimEndToPlayhead'), [{ op: 'add', path: `${lp}/out`, value: at }]) },
@@ -672,6 +675,7 @@ export function Timeline() {
                 : k * 0.4 > 30 && <span>{m.kind === 'in' ? t('timeline.exportIn') : m.kind === 'out' ? t('timeline.exportOut') : m.label ?? m.id}{m.note ? ' ·' : ''}</span>}
             </div>
           ))}
+          {S.loopRange.value && <div class="tl-loop-range" style={{ left: X(S.loopRange.value[0]), width: Math.max(1, (S.loopRange.value[1] - S.loopRange.value[0]) * k) }} title={t('timeline.loopingPart')} />}
           <Playhead x={X} />
         </div>
         {/* the whole composition at a glance while zoomed in: the clips, the markers, the view window to drag (plan L10) */}

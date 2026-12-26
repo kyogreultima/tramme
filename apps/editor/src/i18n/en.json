@@ -2441,7 +2441,13 @@
     "exportOut": "Out",
     "detachAudio": "Detach the sound",
     "zoomSelection": "Zoom to the selection",
-    "overview": "The whole timeline: drag the window to move"
+    "overview": "The whole timeline: drag the window to move",
+    "loopSelection": "Loop the selection",
+    "loopWhole": "Loop the whole film",
+    "loopingPart": "Playing a part in a loop: click to loop the whole film",
+    "loopNothing": "Choose a clip or set an export range first",
+    "goIn": "Go to the start of the range",
+    "goOut": "Go to the end of the range"
   },
   "topbar": {
     "tenBit": "10 bits",

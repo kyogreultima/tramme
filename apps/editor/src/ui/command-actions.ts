@@ -17,6 +17,8 @@ import { deleteSelection, duplicateSelection, precompose } from './LeftPanel.tsx
 import { enterWatch } from './WatchMode.tsx';
 import { snapSelectionToBeats } from './beat-actions.ts';
 import { zoomToSelection } from './Timeline.tsx';
+import { selectionSpan } from '../timeline-view.ts';
+import { exportRangeOf } from '../exportspan.ts';
 import { cascadeTargets, cascading } from './CascadeDialog.tsx';
 import type { MenuEntry } from './controls.tsx';
 import type { DrawTool } from '../draw-tools.ts';
@@ -78,6 +80,9 @@ export const ACTIONS: Record<string, Action> = {
   unlink: { when: some, run: () => { runEdit('unlink'); } },
   marker: { run: () => addMarkerHere() },
   zoomSelection: { when: some, run: () => zoomToSelection() },
+  loopSelection: { run: () => toggleLoopSelection() },
+  goIn: { run: () => goToBound('in') },
+  goOut: { run: () => goToBound('out') },
   record: { run: () => toggleRecord() },
   prevKey: { run: () => jumpKey(-1) },
   nextKey: { run: () => jumpKey(1) },
@@ -91,6 +96,22 @@ function copyPosition() {
   copiedPosition.value = [at[0], at[1]];
   void navigator.clipboard?.writeText(positionText(copiedPosition.value)).catch(() => {});
   toast(t('commands.positionCopied', { at: positionText(copiedPosition.value) }), 'info', 1500);
+}
+
+/** the chosen clips (or the export range) played in a loop, or the whole film again (plan L10.2) */
+export function toggleLoopSelection() {
+  if (S.loopRange.peek()) { S.loopRange.value = null; return; }
+  const c = comp.peek(), span = selectionSpan(c, chosen()) ?? exportRangeOf(c);
+  if (!span) { toast(t('timeline.loopNothing'), 'info', 3000); return; }
+  S.loopRange.value = span; S.loop.value = true;
+  S.playing.value = false; setTime(span[0]); S.playing.value = true;
+}
+
+/** the playhead on the start or the end of the export range, else of the chosen clips, else of the film (Shift+I, Shift+O) */
+export function goToBound(which: 'in' | 'out') {
+  const c = comp.peek(), span = exportRangeOf(c) ?? selectionSpan(c, chosen()) ?? [0, c.duration];
+  S.playing.value = false;
+  setTime(which === 'in' ? span[0] : span[1]);
 }
 
 /** the playhead on the previous or next key of the chosen layers, or of every layer (J, K) */

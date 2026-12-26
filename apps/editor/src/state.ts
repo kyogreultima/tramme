@@ -39,6 +39,8 @@ export const S = {
   time: signal(0),
   playing: signal(false),
   loop: signal(true),
+  /** the part of the film played in a loop (plan L10.2), or the whole film */
+  loopRange: signal<[number, number] | null>(null),
   /** preview render size as a fraction of the composition, from the viewport's display size */
   previewScale: signal(0.5),
   selection: signal<string[]>([]),

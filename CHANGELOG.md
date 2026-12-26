@@ -208,6 +208,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The layer list filters to animated, text, hidden or troubled layers; several layers can be renamed in series (Title {n}) or sorted by start time.
 - Tracks can be put in folders that fold in the timeline.
 - Long timelines: an overview strip with a draggable view window, Shift+S to frame the selection, a zoom slider that keeps the playhead in place, and the view following playback by page or continuously.
+- The selection (or the export range) can play in a loop, and Shift+I / Shift+O go to the start and end of the range.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

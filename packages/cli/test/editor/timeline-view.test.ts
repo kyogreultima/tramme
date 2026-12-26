@@ -57,4 +57,43 @@ describe.skipIf(!CHROME)('long timelines', () => {
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 180_000);
+
+  it('loops the selection and goes to the range edges (plan L10.2)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 20 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
+      await p.open();
+      await page.addStyleTag({ content: '.toast { display: none !important; }' });
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, c = T.S.compId.peek();
+        T.commit('setup', [
+          { op: 'add', path: `/compositions/${c}/layers/a`, value: { type: 'shape.rect', name: 'A', in: 5, out: 6, props: { size: [100, 100], fill: '#2EC4B6' } } },
+          { op: 'add', path: `/compositions/${c}/order/-`, value: 'a' },
+        ]);
+        T.select(['a']);
+      });
+      await sleep(300);
+      const time = () => page.evaluate(() => (window as any).__tramme.S.time.peek());
+      // Shift+O and Shift+I: no export range, so the chosen clip's edges
+      await page.keyboard.down('Shift'); await page.keyboard.press('O'); await page.keyboard.up('Shift');
+      expect(await time()).toBeCloseTo(6, 3);
+      await page.keyboard.down('Shift'); await page.keyboard.press('I'); await page.keyboard.up('Shift');
+      expect(await time()).toBeCloseTo(5, 3);
+      // the selection played in a loop: it never leaves the clip's second
+      await page.click('.transport [data-loop-range], .transport .icon-btn[title="Loop"]', { button: 'right' });
+      await page.waitForSelector('.menu-item');
+      await page.evaluate(() => ([...document.querySelectorAll<HTMLElement>('.menu-item')].find((b) => b.textContent?.trim() === 'Loop the selection')!).click());
+      await page.waitForSelector('.tl-loop-range');
+      const seen: number[] = [];
+      for (let i = 0; i < 12; i++) { await sleep(200); seen.push(await time()); }
+      await page.evaluate(() => { (window as any).__tramme.S.playing.value = false; });
+      expect(Math.min(...seen)).toBeGreaterThanOrEqual(5 - 1e-3);
+      expect(Math.max(...seen)).toBeLessThan(6 + 0.1);
+      // the loop button now loops the whole film again
+      await page.click('.transport [data-loop-range]');
+      expect(await page.$('.tl-loop-range')).toBeNull();
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 180_000);
 });

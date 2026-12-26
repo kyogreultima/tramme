@@ -10,7 +10,7 @@ import { MenuHost } from './controls.tsx';
 import { deleteSelection, duplicateSelection } from './LeftPanel.tsx';
 import { deleteKeys, pps, zoomToSelection } from './Timeline.tsx';
 import { lastKeyCopy, rippleOnMagnetic, runEditKey } from './timeline/edit-keys.ts';
-import { addMarkerHere, jumpKey, toggleRecord } from './command-actions.ts';
+import { addMarkerHere, goToBound, jumpKey, toggleRecord } from './command-actions.ts';
 import { readLayout } from '../keyboard.ts';
 import { watching } from '../watch.ts';
 import { enterWatch, leaveWatch } from './WatchMode.tsx';
@@ -84,6 +84,8 @@ export function useShortcuts() {
         commit(which === 'in' ? t('timeline.exportStartHere') : t('timeline.exportEndHere'), setRangeOps(c, S.compId.peek(), which, S.time.peek()));
         return;
       }
+      // Shift+I and Shift+O: to the start and the end of the export range, or of the chosen clips (plan L10.2)
+      if (!mod && e.shiftKey && !e.altKey && (e.code === 'KeyI' || e.code === 'KeyO' || e.key.toLowerCase() === 'i' || e.key.toLowerCase() === 'o')) { e.preventDefault(); goToBound(e.code === 'KeyI' || e.key.toLowerCase() === 'i' ? 'in' : 'out'); return; }
       // Shift+Z: the whole timeline in view
       if (!mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); pps.value = 0; return; }
       // the chosen clips framed in the timeline (plan L10)
