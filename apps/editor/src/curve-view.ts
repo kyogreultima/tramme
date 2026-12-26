@@ -64,21 +64,58 @@ export function boxedKeys(keys: readonly KeyAt[], o: { dt?: number; dv?: number;
 export const SMOOTH: Bezier = [0.33, 0, 0.67, 1];
 
 /**
- * The keys a curve can do without: each inner key whose value the straight line (or the curve between its neighbours,
- * sampled) gives back within `tolerance`, removed one at a time so the curve stays within it everywhere.
+ * Smooth curves for keys in a row (a Catmull-Rom's speeds): each key's speed the mean of the segments around it, flat at
+ * the first and last key and where the motion turns back, each segment's Bézier made to leave and arrive at those
+ * speeds. `values`: a number's values, or a point's distances along its path (each segment then going forward).
  */
-export function simplifyKeys<T>(keys: Keyframe<T>[], valueAt: (keys: Keyframe<T>[], t: number) => number, tolerance: number): Keyframe<T>[] {
+export function smoothEases(times: readonly number[], values: readonly number[]): Bezier[] {
+  const n = times.length, d = (i: number) => values[i + 1] - values[i], dur = (i: number) => times[i + 1] - times[i];
+  const speedAt = (k: number) => {
+    if (k === 0 || k === n - 1) return 0;
+    const a = d(k - 1) / dur(k - 1), b = d(k) / dur(k);
+    return a * b <= 0 ? 0 : (a + b) / 2;
+  };
+  const r = (q: number) => Math.round(q * 1000) / 1000;
+  return Array.from({ length: Math.max(0, n - 1) }, (_, i) => {
+    if (Math.abs(d(i)) < 1e-9) return SMOOTH;
+    const k = dur(i) / d(i);
+    return [1 / 3, speedAt(i) * k / 3, 2 / 3, 1 - (speedAt(i + 1) * k) / 3].map(r) as Bezier;
+  });
+}
+
+/**
+ * The keys a curve can do without: each inner key the curve without it gives back within `tolerance` (`gap` measures
+ * how far the trial keys are from the original at a time), removed one at a time so the curve stays within it everywhere.
+ */
+export function simplifyKeys<T>(keys: Keyframe<T>[], gap: (trial: Keyframe<T>[], t: number) => number, tolerance: number): Keyframe<T>[] {
   let out = [...keys];
-  const original = (t: number) => valueAt(keys, t);
   let changed = true;
   while (changed && out.length > 2) {
     changed = false;
     for (let i = 1; i < out.length - 1; i++) {
       const trial = out.filter((_, j) => j !== i), a = out[i - 1].t, b = out[i + 1].t;
       let ok = true;
-      for (let s = 0; s <= 16 && ok; s++) { const t = a + ((b - a) * s) / 16; if (Math.abs(valueAt(trial, t) - original(t)) > tolerance) ok = false; }
+      for (let s = 0; s <= 16 && ok; s++) if (gap(trial, a + ((b - a) * s) / 16) > tolerance) ok = false;
       if (ok) { out = trial; changed = true; break; }
     }
   }
   return out;
+}
+
+/** a curve copied from one property, laid on another: its times from `at`, its values carried from its own range to the target's (kept as they are where either has none) */
+export function carriedCurve<T>(keys: Keyframe<T>[], at: number, from: [number[], number[]], to: [number[], number[]] | null): Keyframe<T>[] {
+  const t0 = keys[0]?.t ?? 0;
+  const map = (v: unknown): unknown => {
+    if (!to) return v;
+    const one = (x: number, i: number) => { const a = from[0][i], b = from[1][i], c = to[0][i], e = to[1][i]; return b - a > 1e-9 && e - c > 1e-9 ? +(c + ((x - a) / (b - a)) * (e - c)).toFixed(4) : x; };
+    return Array.isArray(v) ? v.map((x, i) => one(Number(x), i)) : one(Number(v), 0);
+  };
+  return keys.map((k) => ({ ...k, t: +(at + k.t - t0).toFixed(5), v: map(k.v) as T }));
+}
+
+/** the least and greatest of some keys' values, per component */
+export function valueRange(values: readonly unknown[]): [number[], number[]] {
+  const rows = values.map((v) => (Array.isArray(v) ? v.map(Number) : [Number(v)]));
+  const dims = rows[0]?.length ?? 1;
+  return [Array.from({ length: dims }, (_, i) => Math.min(...rows.map((r) => r[i]))), Array.from({ length: dims }, (_, i) => Math.max(...rows.map((r) => r[i])))];
 }

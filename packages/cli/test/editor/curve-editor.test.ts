@@ -148,4 +148,53 @@ describe.skipIf(!CHROME)('the curve editor', () => {
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 180_000);
+
+  it('smooths, simplifies and carries a curve to another property', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 4 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
+      await p.open();
+      await setup(page);
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, c = T.S.compId.peek();
+        T.commit('fade', [{ op: 'add', path: `/compositions/${c}/layers/a/transform/opacity`, value: { $k: [{ t: 0, v: 0 }, { t: 3, v: 1 }] } }]);
+        T.S.keys.value = ['a|transform.position|0', 'a|transform.position|1', 'a|transform.position|2'];
+      });
+      await sleep(200);
+      const tool = (id: string) => page.click(`.graph-tools [data-tool="${id}"]`);
+      // smoothed: the middle key leaves as fast as it arrives, the ends flat
+      await tool('smooth');
+      await sleep(150);
+      let k = await keysOfA(page);
+      expect(k[0].ease[1]).toBe(0);
+      expect(k[1].ease[1]).toBeGreaterThan(0);
+      // simplified: the middle key of a straight line at an even pace goes, as smoothing kept its pace
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, c = T.S.compId.peek();
+        T.commit('straight', [{ op: 'replace', path: `/compositions/${c}/layers/a/transform/position/$k`, value: [{ t: 0, v: [200, 360] }, { t: 1, v: [600, 360] }, { t: 2, v: [1000, 360] }] }]);
+        T.S.keys.value = ['a|transform.position|1'];
+      });
+      await tool('simplify');
+      await sleep(150);
+      k = await keysOfA(page);
+      expect(k.map((x: { t: number }) => x.t)).toEqual([0, 2]);
+      // the opacity's curve carried to the rotation? another kind of value refused; to itself shifted: from the playhead
+      await page.evaluate(() => { const T = (window as any).__tramme; T.S.keys.value = ['a|transform.opacity|0']; T.setTime(0.5); });
+      await sleep(100);
+      await tool('copyCurve');
+      await page.evaluate(() => { (window as any).__tramme.S.keys.value = ['a|transform.position|0']; });
+      await sleep(100);
+      await tool('pasteCurve');
+      await sleep(150);
+      expect((await keysOfA(page)).map((x: { t: number }) => x.t)).toEqual([0, 2]);
+      await page.evaluate(() => { (window as any).__tramme.S.keys.value = ['a|transform.opacity|1']; });
+      await sleep(100);
+      await tool('pasteCurve');
+      await sleep(150);
+      const op = await page.evaluate(() => { const T = (window as any).__tramme; return T.S.doc.peek().compositions[T.S.compId.peek()].layers.a.transform.opacity.$k; });
+      expect(op).toEqual([{ t: 0.5, v: 0 }, { t: 3.5, v: 1 }]);
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 180_000);
 });

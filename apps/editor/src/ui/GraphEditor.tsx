@@ -19,7 +19,7 @@ import { fileProject, sameFileProject } from '../files.ts';
 import { sandboxedDoc } from '../installed.ts';
 import { prefs } from '../settings.ts';
 import { animatedProps, keysOf, layerName, propPath, rulerLabel, snap, timecode } from '../model.ts';
-import { boxedKeys, frameTimes, handlesOf, keysBox, snapTime, speedSeries, withHandle } from '../curve-view.ts';
+import { boxedKeys, carriedCurve, frameTimes, handlesOf, keysBox, simplifyKeys, smoothEases, snapTime, speedSeries, valueRange, withHandle } from '../curve-view.ts';
 import { bandOf, noBrowserMenu, NumberField } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { propLabel } from './Timeline.tsx';
@@ -30,6 +30,8 @@ const hidden = signal<Set<string>>(new Set());
 /** what the editor draws: the values, or their speed (plan L2.1); and the span framed on chosen keys, if any */
 const graphMode = signal<'value' | 'speed'>('value');
 const framed = signal<[number, number] | null>(null);
+/** a property's keys copied to be laid on another (plan L2.4) */
+const copiedCurve = signal<{ type: PropType; keys: Keyframe[] } | null>(null);
 const COLORS = ['#ff7a7a', '#7ad67a', '#7aa8ff', '#f2b54d', '#e07a8e', '#4fd1c5'];
 
 interface Channel { id: string; layer: string; prop: string; comp: number; type: PropType; keys: Keyframe[]; label: string; color: string; modified: boolean }
@@ -326,6 +328,63 @@ export function GraphEditor() {
   };
   const [readout, setReadout] = useState<{ x: number; y: number; length: number; angle: number } | null>(null);
 
+  // ── smoothing, simplifying, a curve carried to another property (plan L2.4) ──
+  /** the properties of the chosen keys, each once, with the indices chosen */
+  const chosenProps = () => {
+    const out = new Map<string, { layer: string; prop: string; idx: Set<number>; type: PropType }>();
+    for (const kid of S.keys.peek()) {
+      const [layer, prop, idx] = kid.split('|'), ch = channels.find((x) => x.layer === layer && x.prop === prop);
+      if (!ch) continue;
+      const e = out.get(`${layer}|${prop}`) ?? { layer, prop, idx: new Set<number>(), type: ch.type };
+      e.idx.add(Number(idx)); out.set(`${layer}|${prop}`, e);
+    }
+    return [...out.values()];
+  };
+  const keysAt = (layer: string, prop: string) => keysOf(getAt(S.doc.peek(), propPath(compId, layer, prop))) ?? [];
+  /** a value as numbers, tokens resolved */
+  const nums = (type: PropType, v: unknown) => { const r = resolveTokens(type, v, doc.tokens); return Array.isArray(r) ? r.map(Number) : [Number(r)]; };
+  const smoothChosen = () => {
+    const ops: Op[] = [];
+    for (const cp of chosenProps()) {
+      const keys = keysAt(cp.layer, cp.prop), vals = keys.map((k) => nums(cp.type, k.v));
+      // a point goes forward along its path: its distances; a number keeps its sign
+      const along = cp.type === 'vec2' ? vals.reduce<number[]>((acc, v, i) => [...acc, i ? acc[i - 1] + Math.hypot(...v.map((x, q) => x - vals[i - 1][q])) : 0], []) : vals.map((v) => v[0]);
+      const eases = smoothEases(keys.map((k) => k.t), along);
+      const next = keys.map((k, i) => (i < keys.length - 1 && (cp.idx.has(i) || cp.idx.has(i + 1)) ? { ...k, ease: eases[i] } : k));
+      ops.push({ op: 'replace', path: `${propPath(compId, cp.layer, cp.prop)}/$k`, value: next });
+    }
+    if (ops.length) commit(t('curves.smoothed'), ops);
+  };
+  const simplifyChosen = () => {
+    const props = chosenProps().length ? chosenProps() : [...new Map(shown.map((ch) => [`${ch.layer}|${ch.prop}`, { layer: ch.layer, prop: ch.prop, idx: new Set<number>(), type: ch.type }])).values()];
+    const ops: Op[] = [];
+    let gone = 0;
+    for (const cp of props) {
+      const keys = keysAt(cp.layer, cp.prop);
+      const [lo, hi] = valueRange(keys.map((k) => nums(cp.type, k.v)));
+      const tol = Math.max(...lo.map((a, i) => (hi[i] - a) * 0.005), 1e-3);
+      const at = (ks: Keyframe[], tt: number) => nums(cp.type, sampleKeyframes(cp.type, ks, tt, doc.tokens));
+      const kept = simplifyKeys(keys, (trial, tt) => { const a = at(trial, tt), b = at(keys, tt); return Math.max(...a.map((x, i) => Math.abs(x - b[i]))); }, tol);
+      if (kept.length < keys.length) { gone += keys.length - kept.length; ops.push({ op: 'replace', path: `${propPath(compId, cp.layer, cp.prop)}/$k`, value: kept }); }
+    }
+    if (ops.length) { commit(t('curves.simplified'), ops); S.keys.value = []; }
+    toast(gone ? t('curves.keysRemoved', { n: gone }) : t('curves.nothingToRemove'), 'info', 1500);
+  };
+  const copyCurve = () => {
+    const [cp] = chosenProps();
+    if (!cp) return;
+    copiedCurve.value = { type: cp.type, keys: structuredClone(keysAt(cp.layer, cp.prop)) };
+    toast(t('curves.curveCopied'), 'info', 1500);
+  };
+  const pasteCurve = () => {
+    const src = copiedCurve.peek(), [cp] = chosenProps();
+    if (!src || !cp) return;
+    if (cp.type !== src.type) { toast(t('curves.otherKindOfValue'), 'error'); return; }
+    const target = keysAt(cp.layer, cp.prop), from = valueRange(src.keys.map((k) => nums(src.type, k.v))), to = target.length ? valueRange(target.map((k) => nums(cp.type, k.v))) : null;
+    const value = carriedCurve(src.keys.map((k) => ({ ...k, v: resolveTokens(src.type, k.v, doc.tokens) })), S.time.peek(), from, to).map((k) => ({ ...k, v: src.type === 'number' ? (k.v as number[])[0] ?? k.v : k.v }));
+    commit(t('curves.curvePasted'), [{ op: 'replace', path: `${propPath(compId, cp.layer, cp.prop)}/$k`, value }]);
+  };
+
   // ── the box around chosen keys (plan L2.3) ─────────────────
   /** the chosen keys as the view draws them: one point per shown channel of each key */
   const boxPoints = speed ? [] : shown.flatMap((ch) => ch.keys.map((k, i) => ({ ch, i, kid: `${ch.layer}|${ch.prop}|${i}`, t: k.t, v: norm(ch, num(resolveTokens(ch.type, k.v, doc.tokens), ch.comp)) }))).filter((pt) => S.keys.value.includes(pt.kid));
@@ -495,6 +554,12 @@ export function GraphEditor() {
             <div class="graph-modes" role="group" aria-label={t('curves.view')}>
               <button class={speed ? '' : 'on'} aria-pressed={!speed} onClick={() => { graphMode.value = 'value'; }}>{t('curves.valueView')}</button>
               <button class={speed ? 'on' : ''} aria-pressed={speed} data-mode="speed" onClick={() => { graphMode.value = 'speed'; }}>{t('curves.speedView')}</button>
+            </div>
+            <div class="graph-tools" role="group" aria-label={t('curves.keyTools')}>
+              <button data-tool="smooth" disabled={!sel1} onClick={smoothChosen}>{t('curves.smoothKeys')}</button>
+              <button data-tool="simplify" disabled={!shown.length} onClick={simplifyChosen}>{t('curves.simplify')}</button>
+              <button data-tool="copyCurve" disabled={!sel1} onClick={copyCurve}>{t('curves.copyCurve')}</button>
+              <button data-tool="pasteCurve" disabled={!sel1 || !copiedCurve.value} onClick={pasteCurve}>{t('curves.pasteCurve')}</button>
             </div>
             <button class="graph-frame" disabled={!framed.value && !sel1} onClick={() => { if (framed.value) framed.value = null; else frameChosen(); }}>{framed.value ? t('curves.showAll') : t('curves.frameChosen')}</button>
             {channels.map((ch) => (

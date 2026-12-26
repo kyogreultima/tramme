@@ -1,7 +1,8 @@
 // What the curve editor shows and how keys snap (plan L2).
 
 import { describe, expect, it } from 'vitest';
-import { boxedKeys, frameTimes, handlesOf, keysBox, snapTime, speedSeries, withHandle } from '../src/curve-view.ts';
+import { boxedKeys, carriedCurve, frameTimes, handlesOf, keysBox, simplifyKeys, smoothEases, snapTime, speedSeries, valueRange, withHandle, SMOOTH } from '../src/curve-view.ts';
+import { sampleKeyframes, type Keyframe } from '@tramme/core';
 
 describe('the speed view and the snapping (plan L2.1)', () => {
   it('measures a number\'s speed, and a point\'s along its path', () => {
@@ -52,5 +53,30 @@ describe('the box around chosen keys (plan L2.3)', () => {
     expect(boxedKeys(keys, { amplify: 0.5, vAt: 5 }).map((k) => k.v)).toEqual([2.5, 7.5, 5]);
     // never before the start
     expect(boxedKeys(keys, { dt: -5 })[0].t).toBe(0);
+  });
+});
+
+describe('smoothing, simplifying, a curve carried (plan L2.4)', () => {
+  it('smooths keys in a row: flat at the ends and where the motion turns, the same speed on both sides of a key', () => {
+    const e = smoothEases([0, 1, 2], [0, 10, 20]);
+    expect(e[0][1]).toBe(0);
+    expect(e[1][3]).toBe(1);
+    // at the middle key the speed is 10 a second: the first segment arrives with it, the second leaves with it
+    const arrive = (1 - e[0][3]) / (1 - e[0][2]) * 10, leave = e[1][1] / e[1][0] * 10;
+    expect(arrive).toBeCloseTo(leave, 3);
+    expect(smoothEases([0, 1, 2], [0, 10, 0])[0][3]).toBe(1);
+    expect(smoothEases([0, 1], [5, 5])).toEqual([SMOOTH]);
+  });
+  it('removes the keys a curve can do without, keeps the ones that shape it', () => {
+    const keys: Keyframe<number>[] = [{ t: 0, v: 0 }, { t: 1, v: 10 }, { t: 2, v: 20 }, { t: 3, v: 0 }];
+    const at = (ks: Keyframe<number>[], t: number) => sampleKeyframes('number', ks, t, {}) as number;
+    const kept = simplifyKeys(keys, (trial, t) => Math.abs(at(trial, t) - at(keys, t)), 0.01);
+    expect(kept.map((k) => k.t)).toEqual([0, 2, 3]);
+  });
+  it('carries a curve to another property: from the playhead, into the other range', () => {
+    const src: Keyframe<number>[] = [{ t: 1, v: 0 }, { t: 2, v: 100 }];
+    expect(carriedCurve(src, 3, [[0], [100]], [[1], [2]])).toEqual([{ t: 3, v: 1 }, { t: 4, v: 2 }]);
+    expect(carriedCurve(src, 0, [[0], [100]], null).map((k) => k.v)).toEqual([0, 100]);
+    expect(valueRange([[0, 5], [10, 1]])).toEqual([[0, 1], [10, 5]]);
   });
 });
