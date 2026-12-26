@@ -4,7 +4,7 @@
 // A transition is put on a cut from a clip's menu; its band over the start of
 // the incoming clip drags its length.
 
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { chapterList, chaptersOf, cutsOf, isLocked, layerActive, pointer, rippleTrimOps, rollOps, slideOps, slipOps, staticValue, toSequenceOps, type ColorSpace, type Composition, type Keyframe, type Layer, type Marker, type Op, type SequenceTrack, type TextAnimator } from '@tramme/core';
 import { animatorBands, animatorsOp, movedAnimators, type AnimatorBand } from '../animator-bands.ts';
@@ -33,6 +33,7 @@ import { FILM_H, FILM_W, filmThumb, filmVersion } from '../filmstrip.ts';
 import { GraphEditor } from './GraphEditor.tsx';
 import { addLayerMenu, FoldButtons, openLayerMenu, ShyButton } from './LeftPanel.tsx';
 import { withoutShy } from '../tidy.ts';
+import { followScroll, frameSpan, selectionSpan, viewWindow, zoomKeeping } from '../timeline-view.ts';
 import { peaksOf, wavePath, wavesReady } from '../waveforms.ts';
 import { m, t, tr } from '../i18n/index.ts';
 import { choiceFits, choiceName, choiceOf, choiceOfWord, cutFraction, cutNear, loneTransitionOf, lonePlan, outgoingOf, withoutLoneOps, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
@@ -55,6 +56,8 @@ import { followsShots } from '../shot-motion.ts';
 import { defaultTransition, everyCutItems, followShots, invisibleCut, makeDefault, removeTransitions, shortFilesChoice } from './timeline/transition-actions.ts';
 
 export const pps = signal(0);              // pixels per second (0: fit)
+/** what the commands and the zoom slider ask of the timeline shown (plan L10): a zoom keeping the playhead where it is, a span framed */
+export const timelineControl: { zoom: (next: number) => void; frame: (a: number, b: number) => void } = { zoom: (next) => { pps.value = next; }, frame: () => {} };
 const expanded = signal<Set<string>>(new Set());
 
 const TRACK_PAD = 12;
@@ -129,7 +132,7 @@ export function Transport() {
       <BeatGridButton />
       <div class="tl-zoom" title={t('timeline.timelineZoomCtrlWheel')}>
         <Icon name="minus" size={12} />
-        <input type="range" min={0} max={100} value={zoomToSlider(c)} onInput={(e) => { pps.value = sliderToZoom(c, Number((e.target as HTMLInputElement).value)); }} />
+        <input type="range" min={0} max={100} value={zoomToSlider(c)} onInput={(e) => { timelineControl.zoom(sliderToZoom(c, Number((e.target as HTMLInputElement).value))); }} />
         <Icon name="plus" size={12} />
       </div>
       <span class="render-ms faint mono" style={{ fontSize: 10.5, minWidth: 54, textAlign: 'right' }} title={t('timeline.lastRenderTime')}>{preview.lastMs ? `${preview.lastMs.toFixed(0)} ms` : ''}</span>
@@ -182,6 +185,39 @@ export function Timeline() {
   }, []);
   fitPps = Math.max(1, (width - TRACK_PAD * 2) / c.duration);
   const k = pps.value || fitPps;
+  // the view's numbers for the zoom, the framing and the following below, read when they act (plan L10)
+  const view = useRef({ k, scroll, width }), pendingScroll = useRef<number | null>(null);
+  view.current = { k, scroll, width };
+  // a scroll asked with a new zoom lands once the tracks have their new width
+  useLayoutEffect(() => {
+    if (pendingScroll.current === null || !tracks.current) return;
+    tracks.current.scrollLeft = pendingScroll.current;
+    pendingScroll.current = null;
+  });
+  useLayoutEffect(() => {
+    timelineControl.zoom = (next) => {
+      const v = view.current, at = S.time.peek(), x = TRACK_PAD + at * v.k - v.scroll;
+      const screenX = x >= 0 && x <= v.width ? x : v.width / 2;
+      pendingScroll.current = zoomKeeping(at, screenX, next || fitPps, TRACK_PAD);
+      if (pps.peek() === next && tracks.current) { tracks.current.scrollLeft = pendingScroll.current; pendingScroll.current = null; }
+      pps.value = next;
+    };
+    timelineControl.frame = (a, b) => {
+      const v = view.current, f = frameSpan(a, b, v.width, TRACK_PAD, comp.peek().fps * 40);
+      const next = f.pps <= fitPps * 1.001 ? 0 : f.pps;
+      pendingScroll.current = f.scroll;
+      if (pps.peek() === next && tracks.current) { tracks.current.scrollLeft = f.scroll; pendingScroll.current = null; }
+      pps.value = next;
+    };
+    return () => { timelineControl.zoom = (next) => { pps.value = next; }; timelineControl.frame = () => {}; };
+  }, []);
+  // while playing, the view follows the playhead: a page at a time or continuously (plan L10)
+  useEffect(() => effect(() => {
+    const now = S.time.value, mode = prefs.value.timelineFollow;
+    if (!S.playing.value || !tracks.current) return;
+    const v = view.current, to = followScroll(mode, TRACK_PAD + now * v.k, tracks.current.scrollLeft, v.width);
+    if (to !== null) tracks.current.scrollLeft = to;
+  }), []);
   const X = (time: number) => TRACK_PAD + time * k;
   const T = (x: number) => (x - TRACK_PAD) / k;
   const total = X(c.duration) + TRACK_PAD;
@@ -638,6 +674,8 @@ export function Timeline() {
           ))}
           <Playhead x={X} />
         </div>
+        {/* the whole composition at a glance while zoomed in: the clips, the markers, the view window to drag (plan L10) */}
+        {total > width + 1 && <Minimap c={c} order={order} scroll={scroll} width={width} total={total} onScroll={(x) => { if (tracks.current) tracks.current.scrollLeft = x; }} />}
       </div>
       <div class="tl-names" ref={names} style={{ position: 'relative' }}>
         {rows.map((r) => r.kind === 'folder' ? (
@@ -1199,4 +1237,35 @@ function FolderHeader({ row }: { row: FolderRowT }) {
       <span class="faint folder-count">{t('tidy.nTracks', { n: row.tracks.length })}</span>
     </div>
   );
+}
+
+/** the overview strip: every clip as a line over the whole composition, the markers, the playhead and the view window (plan L10) */
+function Minimap({ c, order, scroll, width, total, onScroll }: { c: Composition; order: string[]; scroll: number; width: number; total: number; onScroll: (x: number) => void }) {
+  const [left, w] = viewWindow(scroll, width, total), share = (t: number) => `${(Math.max(0, Math.min(1, t / c.duration)) * 100).toFixed(3)}%`;
+  const go = (e: PointerEvent) => {
+    e.stopPropagation(); e.preventDefault();
+    const bar = (e.currentTarget as HTMLElement).getBoundingClientRect(), x0 = e.clientX;
+    const inside = (x0 - bar.left) / bar.width >= left && (x0 - bar.left) / bar.width <= left + w;
+    // a click outside the window centres it there; a drag moves it
+    const start = inside ? scroll : Math.max(0, ((x0 - bar.left) / bar.width - w / 2) * total);
+    if (!inside) onScroll(start);
+    const move = (ev: PointerEvent) => onScroll(Math.max(0, start + ((ev.clientX - x0) / bar.width) * total));
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  };
+  const ids = order.slice(0, 400);
+  return (
+    <div class="tl-minimap" aria-label={t('timeline.overview')} title={t('timeline.overview')} onPointerDown={go}>
+      {ids.map((id, i) => { const l = c.layers[id]; if (!l) return null; const a = l.in ?? 0, b = l.out ?? c.duration; return <i key={id} class="mm-clip" style={{ left: share(a), width: share(b - a), top: `${1 + (i % 3)}px`, background: l.color ?? kindColor(l.type) }} />; })}
+      {(c.markers ?? []).map((m) => <i key={m.id} class="mm-marker" style={{ left: share(m.t), ...(m.color ? { background: m.color } : {}) }} />)}
+      <i class="mm-head" style={{ left: share(S.time.value) }} />
+      <i class="mm-window" style={{ left: `${left * 100}%`, width: `${w * 100}%` }} />
+    </div>
+  );
+}
+
+/** the chosen clips framed in the timeline (Shift+S) */
+export function zoomToSelection() {
+  const c = comp.peek(), span = selectionSpan(c, S.selection.peek());
+  if (span) timelineControl.frame(span[0], span[1]);
 }

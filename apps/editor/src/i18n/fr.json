@@ -2233,7 +2233,11 @@
     "autoApplyTurn": "À la fin",
     "autoApplyAll": "Au fil de l'eau",
     "view": "Vue",
-    "viewHint": "Le studio : vous dirigez le film avec des mots, Tramme le met en scène, le fabrique et le revoit. L'atelier : les calques, la timeline et l'inspecteur, pour le détail. Le même projet dans les deux cas."
+    "viewHint": "Le studio : vous dirigez le film avec des mots, Tramme le met en scène, le fabrique et le revoit. L'atelier : les calques, la timeline et l'inspecteur, pour le détail. Le même projet dans les deux cas.",
+    "timelineFollow": "Timeline pendant la lecture",
+    "timelineFollowHint": "Comment la timeline suit la tête de lecture : page par page, ou en continu",
+    "followPage": "Par page",
+    "followSmooth": "En continu"
   },
   "timeline": {
     "textAnimationBand": "{name} : {seconds} s. Glissez pour la déplacer, glissez son bord pour changer sa durée",
@@ -2435,7 +2439,9 @@
     "clearExportRange": "Exporter de nouveau tout le film",
     "exportIn": "Début",
     "exportOut": "Fin",
-    "detachAudio": "Détacher le son"
+    "detachAudio": "Détacher le son",
+    "zoomSelection": "Zoomer sur la sélection",
+    "overview": "Toute la timeline : tirez la fenêtre pour vous déplacer"
   },
   "topbar": {
     "tenBit": "10 bits",

@@ -1625,6 +1625,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **L10 · Se déplacer dans une longue timeline** `amélioration` `lu` `M`
   - Vue d'ensemble en haut (minicarte), zoom sur la sélection (`Maj+S`), zoom qui garde la tête de lecture ou le pointeur, défilement qui suit la lecture (page ou continu), lecture à vitesse variable `J K L` au choix (conflit avec `L` = lier : profil de raccourcis, L18), lecture en boucle de la sélection, `Maj+I` et `Maj+O` : aller aux bornes.
+  - Découpée en trois sous-cases :
+    - [x] **L10.1** Minicarte en haut de la règle quand la timeline est zoomée (clips, repères, fenêtre visible qu'on tire, clic pour y aller) ; zoom sur la sélection (`Maj+S`, commande) ; le curseur de zoom garde la tête de lecture à sa place ; défilement qui suit la lecture, par page ou en continu, au choix dans les réglages. Tests unitaires et navigateur.
+      - **Fait** : Minicarte en haut de la règle quand la timeline est zoomée (clips, repères, tête de lecture, fenêtre visible qu'on tire, clic pour y aller) ; `Maj+S` et commande `zoomSelection` : la sélection cadrée ; le curseur de zoom garde la tête de lecture à sa place (le défilement posé après le nouveau rendu) ; la timeline suit la lecture par page ou en continu (réglage `timelineFollow`). `timeline-view.ts` : `followScroll`, `zoomKeeping`, `selectionSpan`, `frameSpan`, `viewWindow`. Tests `timeline-view.test.ts` (unitaire et navigateur).
+    - [ ] **L10.2** Lecture en boucle de la sélection (la durée des clips choisis, ou les bornes d'export) et `Maj+I` / `Maj+O` qui vont aux bornes d'export (ou aux bords de la sélection). Tests unitaires et navigateur.
+    - [ ] **L10.3** Lecture à vitesse variable `J K L` au choix dans les réglages (par défaut, `J` et `K` gardent clé précédente et suivante, `L` lier) : `L` accélère (1×, 2×, 4×), `J` recule, `K` arrête ; l'horloge de lecture prend une vitesse (le son suit en avant, se tait en arrière). Tests unitaires et navigateur.
 
 - [ ] **L11 · Pelure d'oignon et traces** `amélioration` `lu` `S`
   - La pelure d'oignon n'existe que pour les dessins animés (`Viewport.tsx:519`). L'ouvrir à tout calque animé : n images avant et après, écart, opacité.

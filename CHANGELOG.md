@@ -207,6 +207,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Layers and tracks take a colour label shown as a band in the lists and the timeline; layers take a note and can be marked discreet, and one button hides the discreet layers.
 - The layer list filters to animated, text, hidden or troubled layers; several layers can be renamed in series (Title {n}) or sorted by start time.
 - Tracks can be put in folders that fold in the timeline.
+- Long timelines: an overview strip with a draggable view window, Shift+S to frame the selection, a zoom slider that keeps the playhead in place, and the view following playback by page or continuously.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

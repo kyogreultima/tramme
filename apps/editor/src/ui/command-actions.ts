@@ -16,6 +16,7 @@ import { arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection
 import { deleteSelection, duplicateSelection, precompose } from './LeftPanel.tsx';
 import { enterWatch } from './WatchMode.tsx';
 import { snapSelectionToBeats } from './beat-actions.ts';
+import { zoomToSelection } from './Timeline.tsx';
 import { cascadeTargets, cascading } from './CascadeDialog.tsx';
 import type { MenuEntry } from './controls.tsx';
 import type { DrawTool } from '../draw-tools.ts';
@@ -76,6 +77,7 @@ export const ACTIONS: Record<string, Action> = {
   link: { when: () => chosen().length > 1, run: () => { runEdit('link'); } },
   unlink: { when: some, run: () => { runEdit('unlink'); } },
   marker: { run: () => addMarkerHere() },
+  zoomSelection: { when: some, run: () => zoomToSelection() },
   record: { run: () => toggleRecord() },
   prevKey: { run: () => jumpKey(-1) },
   nextKey: { run: () => jumpKey(1) },

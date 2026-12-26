@@ -2233,7 +2233,11 @@
     "autoApplyTurn": "When done",
     "autoApplyAll": "As they come",
     "view": "View",
-    "viewHint": "The studio: you direct the film in words, Tramme stages it, builds it and reviews it. The atelier: the layers, the timeline and the inspector, for the detail. The same project either way."
+    "viewHint": "The studio: you direct the film in words, Tramme stages it, builds it and reviews it. The atelier: the layers, the timeline and the inspector, for the detail. The same project either way.",
+    "timelineFollow": "Timeline while playing",
+    "timelineFollowHint": "How the timeline follows the playhead: a page at a time, or continuously",
+    "followPage": "By page",
+    "followSmooth": "Continuous"
   },
   "timeline": {
     "textAnimationBand": "{name}: {seconds} s. Drag to move, drag its edge to change its length",
@@ -2435,7 +2439,9 @@
     "clearExportRange": "Export the whole film again",
     "exportIn": "In",
     "exportOut": "Out",
-    "detachAudio": "Detach the sound"
+    "detachAudio": "Detach the sound",
+    "zoomSelection": "Zoom to the selection",
+    "overview": "The whole timeline: drag the window to move"
   },
   "topbar": {
     "tenBit": "10 bits",

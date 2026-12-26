@@ -455,3 +455,11 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .tl-name.folder { display: flex; align-items: center; gap: 6px; padding-left: 4px; font-size: 11px; font-weight: 600; background: var(--bg-3, rgba(255, 255, 255, .03)); }
 .tl-name.folder .folder-count { margin-left: auto; padding-right: 8px; font-weight: 400; }
 .tl-row.folder { background: var(--bg-3, rgba(255, 255, 255, .03)); }
+
+/* the overview strip above the ruler (plan L10) */
+.tl-minimap { position: absolute; left: 0; right: 0; top: 0; height: 7px; z-index: 3; cursor: pointer; background: rgba(127, 127, 127, .08); }
+.tl-minimap i { position: absolute; display: block; pointer-events: none; }
+.tl-minimap .mm-clip { height: 2px; min-width: 1px; opacity: .7; border-radius: 1px; }
+.tl-minimap .mm-marker { top: 0; width: 1px; height: 7px; background: var(--link); }
+.tl-minimap .mm-head { top: 0; width: 1px; height: 7px; background: var(--accent, #FF4F79); }
+.tl-minimap .mm-window { top: 0; height: 7px; border: 1px solid var(--text-2); border-radius: 2px; background: rgba(255, 255, 255, .06); box-sizing: border-box; }
