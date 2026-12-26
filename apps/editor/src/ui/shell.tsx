@@ -4,7 +4,7 @@
 
 import { useEffect } from 'preact/hooks';
 import { parentOf, pointer } from '@tramme/core';
-import { S, undo, redo, frameStep, setTime, commit, comp, saveNow, toast, select, selectAll } from '../state.ts';
+import { S, undo, redo, frameStep, setTime, commit, comp, saveNow, toast, select, selectAll, draft, cancelDraft } from '../state.ts';
 import { freshId, snap } from '../model.ts';
 import { MenuHost } from './controls.tsx';
 import { deleteSelection, duplicateSelection } from './LeftPanel.tsx';
@@ -26,9 +26,12 @@ import { cancelVoiceover } from '../voiceover-run.ts';
 import { setRangeOps } from '../exportspan.ts';
 import { t } from '../i18n/index.ts';
 import { LaterDocNotice, SaveHeldDialog } from './SaveHeld.tsx';
-import { ALIGN_WAYS, alignSelection, arrange, cutLayers, groupSelection, toggleLock, ungroupSelection } from './layer-actions.ts';
+import { ALIGN_WAYS, alignSelection, nudgeOps, arrange, cutLayers, groupSelection, toggleLock, ungroupSelection } from './layer-actions.ts';
 
 /** the shortcuts of a project open, the same in the studio and the atelier */
+/** the move the arrows with Alt have made so far, while a key is held (plan K7) */
+const nudge = { dx: 0, dy: 0 };
+
 export function useShortcuts() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -64,6 +67,15 @@ export function useShortcuts() {
       // Shift+Z: the whole timeline in view
       if (!mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); pps.value = 0; return; }
       if (e.code === 'Space') { e.preventDefault(); S.playing.value = !S.playing.value; return; }
+      // Alt and the arrows move the chosen layers by 1 px, with Shift by 10 (plan K7); a key held is one change
+      if (e.altKey && !mod && e.key.startsWith('Arrow') && S.selection.peek().length) {
+        e.preventDefault();
+        const k = e.shiftKey ? 10 : 1, d = { ArrowLeft: [-k, 0], ArrowRight: [k, 0], ArrowUp: [0, -k], ArrowDown: [0, k] }[e.key] as [number, number] | undefined;
+        if (!d) return;
+        nudge.dx += d[0]; nudge.dy += d[1];
+        draft(nudgeOps(nudge.dx, nudge.dy));
+        return;
+      }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
         const n = (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? comp.peek().fps : 1);
@@ -91,8 +103,17 @@ export function useShortcuts() {
       if (e.key === 'Escape' && S.entered.peek()) { const g = S.entered.peek()!; S.entered.value = parentOf(comp.peek(), g) ?? null; select([g]); return; }
       if (e.key === 'Escape') { select([]); S.keys.value = []; S.assistantFull.value = false; }
     };
+    // the arrow let go (or the window left): the layers' move written, one change
+    const up = (e: KeyboardEvent | FocusEvent) => {
+      if ((e instanceof KeyboardEvent && !e.key.startsWith('Arrow')) || (!nudge.dx && !nudge.dy)) return;
+      const ops = nudgeOps(nudge.dx, nudge.dy);
+      nudge.dx = 0; nudge.dy = 0;
+      if (ops.length) commit(t('panel.nudge'), ops); else cancelDraft();
+    };
     addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
+    addEventListener('keyup', up);
+    addEventListener('blur', up);
+    return () => { removeEventListener('keydown', key); removeEventListener('keyup', up); removeEventListener('blur', up); };
   }, []);
 }
 

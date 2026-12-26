@@ -1792,6 +1792,7 @@
     "selectSimilarType": "Choose the layers of the same kind",
     "selectSimilarColor": "Choose the layers of the same colour",
     "selectSimilarFont": "Choose the layers in the same font",
+    "nudge": "Nudge",
     "alignLeft": "Left edges",
     "alignHCenter": "Centres, across",
     "alignRight": "Right edges",

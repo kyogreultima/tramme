@@ -68,6 +68,12 @@ function movesOps(sel: ReturnType<typeof placedSelection>, moves: Vec2[]) {
   });
 }
 
+/** the chosen layers moved by (dx, dy) of the picture (plan K7), as operations: each in its parent's space, keyed at the playhead when animated */
+export function nudgeOps(dx: number, dy: number) {
+  const sel = placedSelection();
+  return sel.items.length ? movesOps(sel, sel.items.map(() => [dx, dy] as Vec2)) : [];
+}
+
 /** the box the selection lines up on (plan K4): the box around it (the frame for one layer), the frame, the safe zone or the key layer */
 const targetOf = (sel: ReturnType<typeof placedSelection>, to: AlignTo) => alignTarget(sel.items.map((x) => x.box), to, sel.c, safeArea(sel.c.width, sel.c.height));
 
