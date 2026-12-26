@@ -8,9 +8,9 @@ import type { TrimProps } from '@tramme/core';
 import { fillStroke, toPath2D } from './paint.ts';
 
 // ── geometry ─────────────────────────────────────────────────
-const rad = (deg: number) => ((deg - 90) * Math.PI) / 180;
-const r3 = (x: number) => Math.round(x * 1000) / 1000;
-const pt = (p: Vec2): Vec2 => [r3(p[0]), r3(p[1])];
+export const rad = (deg: number) => ((deg - 90) * Math.PI) / 180;
+const r3 = (x: number) => Math.round(x * 1000) / 1000 + 0; // never -0
+export const pt = (p: Vec2): Vec2 => [r3(p[0]), r3(p[1])];
 const K = 0.5523;
 
 /** a path through these points, straight between them */
@@ -18,13 +18,14 @@ export function straight(points: Vec2[], closed: boolean): PathValue {
   return { v: points.map(pt), closed };
 }
 
-/** a polygon with its corners rounded by `radius` px (at most half of each side) */
-export function roundedPolygon(points: Vec2[], radius: number, closed = true): PathValue {
-  if (!(radius > 0) || points.length < 3) return straight(points, closed);
+/** a polygon with its corners rounded by `radius` px (at most half of each side), or by one radius per corner */
+export function roundedPolygon(points: Vec2[], radius: number | number[], closed = true): PathValue {
+  const rOf = (k: number) => (Array.isArray(radius) ? radius[k] ?? 0 : radius);
+  if (!points.some((_, k) => rOf(k) > 0) || points.length < 3) return straight(points, closed);
   const n = points.length, v: Vec2[] = [], i: Vec2[] = [], o: Vec2[] = [];
   for (let k = 0; k < n; k++) {
-    const p = points[k];
-    if (!closed && (k === 0 || k === n - 1)) { v.push(pt(p)); i.push([0, 0]); o.push([0, 0]); continue; }
+    const p = points[k], radius = rOf(k);
+    if ((!closed && (k === 0 || k === n - 1)) || !(radius > 0)) { v.push(pt(p)); i.push([0, 0]); o.push([0, 0]); continue; }
     const a = points[(k - 1 + n) % n], b = points[(k + 1) % n];
     const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
     const d = Math.min(radius, la / 2, lb / 2);
@@ -92,7 +93,7 @@ export function ringOutline([w, h]: Vec2, thickness: number, a0: number, a1: num
   return { ...joined(outer, drop(capEnd), inner, drop(capStart)), closed: true };
 }
 /** a closed run whose last point repeats its first: the repeat left out, its incoming tangent kept on the first */
-function trimLast(p: { v: Vec2[]; i: Vec2[]; o: Vec2[] }) {
+export function trimLast(p: { v: Vec2[]; i: Vec2[]; o: Vec2[] }) {
   const n = p.v.length - 1;
   return { v: p.v.slice(0, n), i: [p.i[n], ...p.i.slice(1, n)], o: p.o.slice(0, n) };
 }
@@ -156,7 +157,7 @@ export function arrowOutline(a: Vec2, b: Vec2, kind: ArrowKind, bend: number, st
 }
 
 // ── the nodes ────────────────────────────────────────────────
-const PAINT: PropSchema = {
+export const PAINT: PropSchema = {
   fill: { type: 'paint', default: '#FFFFFF', label: 'Fill', group: 'Appearance', nullable: true },
   stroke: { type: 'paint', default: null, label: 'Stroke', group: 'Appearance', nullable: true },
   strokeWidth: { type: 'number', default: 2, label: 'Thickness', group: 'Appearance', min: 0, unit: 'px' },
@@ -164,7 +165,7 @@ const PAINT: PropSchema = {
   lineJoin: { type: 'enum', default: 'miter', options: ['miter', 'round', 'bevel'], label: 'Joins', group: 'Appearance' },
 };
 /** a line drawn, not filled: its stroke white and thick enough to be seen, round at its ends */
-const LINE_PAINT: PropSchema = {
+export const LINE_PAINT: PropSchema = {
   ...PAINT,
   fill: { ...PAINT.fill, default: null },
   stroke: { ...PAINT.stroke, default: '#FFFFFF' },
@@ -177,7 +178,7 @@ const TRIM: PropSchema = {
   trimEnd: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: 'Trim end', group: 'Trim', description: 'the stroke drawn up to this fraction; under the start, the two swap (as in Lottie)' },
   trimOffset: { type: 'number', default: 0, min: 0, max: 1, step: 0.01, label: 'Trim offset', group: 'Trim', description: 'shifts the window along the outline; keyframed, a run chases itself around the shape' },
 };
-interface Painted extends TrimProps { fill: Paint; stroke: Paint; strokeWidth: number; lineCap: CanvasLineCap; lineJoin: CanvasLineJoin }
+export interface Painted extends TrimProps { fill: Paint; stroke: Paint; strokeWidth: number; lineCap: CanvasLineCap; lineJoin: CanvasLineJoin }
 
 /** a node drawn from its outline: its drawing, bounds, trim and exports all from the one path */
 export function outlineNode<P extends Painted>(def: { type: string; title: string; description: string; props: PropSchema; paint?: PropSchema; outline: (p: P) => PathValue; handles?: NodeType<P>['handles']; ai?: NodeType<P>['ai'] }): NodeType<P> {
@@ -202,7 +203,7 @@ export function outlineNode<P extends Painted>(def: { type: string; title: strin
   return node;
 }
 
-const SIZE: PropSchema = { size: { type: 'vec2', default: [200, 200], label: 'Size', unit: 'px' } };
+export const SIZE: PropSchema = { size: { type: 'vec2', default: [200, 200], label: 'Size', unit: 'px' } };
 const ANGLES: PropSchema = {
   startAngle: { type: 'number', default: 0, label: 'Start angle', unit: 'deg', description: 'clockwise from the top' },
   endAngle: { type: 'number', default: 270, label: 'End angle', unit: 'deg', description: 'clockwise from the top' },
@@ -280,3 +281,16 @@ export const pie = outlineNode<Sized & { startAngle: number; endAngle: number; i
 });
 
 export const GEOMETRIC_SHAPES = [polygon, star, line, arrow, ring, arc, pie];
+
+/** a smooth path through these points (Catmull-Rom: each tangent along its two neighbours, a third of the way) */
+export function smoothThrough(points: Vec2[], closed: boolean, tension = 1): PathValue {
+  const n = points.length, v: Vec2[] = [], i: Vec2[] = [], o: Vec2[] = [];
+  for (let k = 0; k < n; k++) {
+    const a = points[closed ? (k - 1 + n) % n : Math.max(0, k - 1)], b = points[closed ? (k + 1) % n : Math.min(n - 1, k + 1)];
+    const t: Vec2 = [((b[0] - a[0]) / 6) * tension, ((b[1] - a[1]) / 6) * tension];
+    v.push(pt(points[k]));
+    i.push(!closed && k === 0 ? [0, 0] : pt([-t[0], -t[1]]));
+    o.push(!closed && k === n - 1 ? [0, 0] : pt(t));
+  }
+  return { v, i, o, closed };
+}

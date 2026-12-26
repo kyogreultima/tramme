@@ -641,7 +641,9 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
       const p = toComp(ev2), q = inv.transformPoint(new DOMPoint(p[0], p[1]));
       const [fx, fy] = h.from ?? [0, 0];
       const d = h.axis === 'x' ? Math.max(0, (q.x - fx) * Math.sign((h.at[0] - fx) || 1)) : h.axis === 'y' ? Math.max(0, (q.y - fy) * Math.sign((h.at[1] - fy) || 1)) : Math.hypot(q.x - fx, q.y - fy);
-      last = h.kind === 'distance' ? Math.max(h.min ?? -Infinity, Math.round(d * (h.factor ?? 1) * 10) / 10) : [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10];
+      // a fraction (a small factor) keeps two decimals, a length one
+      const k = (h.factor ?? 1) < 0.2 ? 100 : 10;
+      last = h.kind === 'distance' ? Math.max(h.min ?? -Infinity, Math.round(d * (h.factor ?? 1) * k) / k) : [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10];
       draft(opsFor(id, h.prop, last));
     }, () => { if (last !== null) commit(t('viewport.editName', { name: t(g.layer.node.props[h.prop]?.label ?? h.prop) }), opsFor(id, h.prop, last)); else cancelDraft(); });
   };

@@ -64,4 +64,38 @@ describe.skipIf(!CHROME)('the basic shapes', () => {
       expect((await page.$$('[data-handle-prop="start"], [data-handle-prop="end"]')).length).toBe(2);
     } finally { await p.close(); }
   }, 120_000);
+
+  it('finds a gear in French and lengthens a bubble\'s tail by its handle (plan J1.2)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 4 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'fr' })); });
+      await p.open();
+      await page.addStyleTag({ content: '.toast { display: none !important; }' });
+      await page.keyboard.down('Control'); await page.keyboard.press('k'); await page.keyboard.up('Control');
+      await page.waitForSelector('.command-search input');
+      await page.type('.command-search input', 'engrenage');
+      await sleep(200);
+      expect(await page.$eval('.command-row', (x) => (x as HTMLElement).dataset.found)).toBe('node:shape.gear');
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, c = T.S.compId.peek();
+        T.commit('setup', [
+          { op: 'add', path: `/compositions/${c}/layers/b`, value: { type: 'shape.bubble', name: 'Bulle', transform: { position: [640, 300] }, props: { size: [320, 180], side: 'bottom', tailLength: 50 } } },
+          { op: 'add', path: `/compositions/${c}/order/-`, value: 'b' },
+        ]);
+        T.select(['b']);
+      });
+      await sleep(400);
+      const handle = await page.waitForSelector('[data-handle-prop="tailLength"]');
+      const box = (await handle!.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 40, { steps: 5 });
+      await page.mouse.up();
+      await sleep(300);
+      const tail = await page.evaluate(() => { const T = (window as any).__tramme; return T.S.doc.peek().compositions[T.S.compId.peek()].layers.b.props.tailLength; });
+      expect(tail).toBeGreaterThan(60);
+    } finally { await p.close(); }
+  }, 120_000);
 });
