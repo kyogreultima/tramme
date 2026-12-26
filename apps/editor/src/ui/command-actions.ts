@@ -13,6 +13,7 @@ import { viewControl } from '../view-zoom.ts';
 import { runEdit } from './timeline/edit-keys.ts';
 import { arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, resetTransform, toggleHide, toggleIsolate, toggleLock, unlockAll, ungroupSelection } from './layer-actions.ts';
 import { deleteSelection, duplicateSelection, precompose } from './LeftPanel.tsx';
+import { enterWatch } from './WatchMode.tsx';
 import type { MenuEntry } from './controls.tsx';
 import type { DrawTool } from '../draw-tools.ts';
 
@@ -62,6 +63,7 @@ export const ACTIONS: Record<string, Action> = {
   'tool.select': tool('select'), 'tool.text': tool('text'), 'tool.rect': tool('rect'), 'tool.ellipse': tool('ellipse'), 'tool.line': tool('line'), 'tool.arrow': tool('arrow'),
   'tool.pen': tool('pen'), 'tool.pencil': tool('pencil'), 'tool.hand': tool('hand'), 'tool.camera': tool('camera'), 'tool.dropper': tool('dropper'),
   play: { run: () => { S.playing.value = !S.playing.peek(); } },
+  watch: { run: () => { void enterWatch(); } },
   split: { run: () => { runEdit('split'); } },
   trimIn: { run: () => { runEdit('trimIn'); } },
   trimOut: { run: () => { runEdit('trimOut'); } },

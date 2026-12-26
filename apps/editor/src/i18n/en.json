@@ -3926,5 +3926,12 @@
     "shift": "Shift",
     "space": "Space",
     "delete": "Delete"
+  },
+  "watch": {
+    "open": "Watch full screen (Shift+F)",
+    "leave": "Back to the editor (Escape)",
+    "interface": "Interface drawn over the film",
+    "noInterface": "No interface",
+    "otherScreen": "Show on the other screen"
   }
 }

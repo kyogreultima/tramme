@@ -6307,5 +6307,12 @@
     "shift": "Maj",
     "space": "Espace",
     "delete": "Suppr"
+  },
+  "watch": {
+    "open": "Voir en plein écran (Maj+F)",
+    "leave": "Revenir à l'éditeur (Échap)",
+    "interface": "Interface dessinée sur le film",
+    "noInterface": "Sans interface",
+    "otherScreen": "Montrer sur l'autre écran"
   }
 }

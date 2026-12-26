@@ -12,6 +12,7 @@ import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { clickSelect, comp, commit, draft, cancelDraft, S, select, selectAll, setTime, frameStep, toast, toggleFold, uiTime, viewDoc } from '../state.ts';
 import { lockOps } from '../layer-ops.ts';
 import { refuseLocked } from './layer-actions.ts';
+import { enterWatch } from './WatchMode.tsx';
 import { addMarkerOps, animatedProps, contentEnd, crossfadeOps, flatTree, freshId, keysOf, layerName, parentOf, parseTime, propPath, rawProp, rulerLabel, shiftLayerOps, snap, splitLayerOps, subtree, timecode, topLayers, trimInOps, type TreeItem } from '../model.ts';
 import { bandOf, longPress, noBrowserMenu, openMenu, Popover, Seg, useFit, useSize } from './controls.tsx';
 import { VoiceoverPanel } from './VoiceoverPanel.tsx';
@@ -98,6 +99,7 @@ export function Transport() {
         <button class="icon-btn" title={t('timeline.nextFrame')} onClick={() => frameStep(1)}><Icon name="next" /></button>
         <button class="icon-btn" data-step="end" title={t('timeline.endEnd')} onClick={() => setTime(c.duration)}><Icon name="end" /></button>
         <button class={`icon-btn${S.loop.value ? ' on' : ''}`} title={t('timeline.loop')} onClick={() => { S.loop.value = !S.loop.value; }}><Icon name="loop" /></button>
+        <button class="icon-btn" data-watch title={t('watch.open')} aria-label={t('watch.open')} onClick={() => { void enterWatch(); }}><Icon name="expand" /></button>
         <button class={`icon-btn rec${recording.value ? ' on' : ''}`} data-tour="record" title={t('timeline.recordHint')} aria-label={t('timeline.recordVoiceover')} onClick={() => { void toggleVoiceover(); }}><Icon name="mic" /></button>
         <button class={`icon-btn${voiceover ? ' on' : ''}`} title={t('voiceover.open')} aria-label={t('voiceover.open')} onClick={(e) => setVoiceover(voiceover ? null : (e.currentTarget as HTMLElement))}><Icon name="chat" /></button>
         <PrompterButton />

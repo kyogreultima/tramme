@@ -74,6 +74,7 @@ export const COMMANDS: CommandDef[] = [
   { id: 'pastePosition', label: m('commands.pastePosition'), group: 'layer', icon: 'paste' },
   // time
   { id: 'play', label: m('commands.play'), keys: 'Space', group: 'timeline', icon: 'play' },
+  { id: 'watch', label: m('watch.open'), keys: 'Shift+F', group: 'view', icon: 'expand' },
   { id: 'split', label: m('timeline.split'), keys: 'Ctrl+B', group: 'timeline', icon: 'cut' },
   { id: 'trimIn', label: m('commands.trimIn'), keys: 'Q', group: 'timeline' },
   { id: 'trimOut', label: m('commands.trimOut'), keys: 'W', group: 'timeline' },

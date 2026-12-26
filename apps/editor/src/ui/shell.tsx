@@ -12,6 +12,8 @@ import { deleteKeys, pps } from './Timeline.tsx';
 import { lastKeyCopy, rippleOnMagnetic, runEditKey } from './timeline/edit-keys.ts';
 import { addMarkerHere } from './command-actions.ts';
 import { readLayout } from '../keyboard.ts';
+import { watching } from '../watch.ts';
+import { enterWatch, leaveWatch } from './WatchMode.tsx';
 import { installClipboardEvents } from './clipboard-events.ts';
 import { markerJump } from './timeline/shortcuts.ts';
 import { uploads } from '../files.ts';
@@ -51,6 +53,9 @@ export function useShortcuts() {
       // the command search (plan K18.2), from a field too, as the browser's own Ctrl+K would take the focus away
       if (mod && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) { e.preventDefault(); S.commandSearch.value = !S.commandSearch.peek(); return; }
       if (typing) return;
+      // the film full screen (plan K21): Shift+F opens it, Escape comes back to the picture it was opened at
+      if (watching.peek() && e.key === 'Escape') { e.preventDefault(); leaveWatch(); return; }
+      if (!mod && e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'f' || e.code === 'KeyF')) { e.preventDefault(); if (watching.peek()) leaveWatch(); else void enterWatch(); return; }
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
       if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
       if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelection(); return; }

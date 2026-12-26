@@ -1550,10 +1550,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - **Fini quand** : un test rejoue chaque raccourci avec les évènements d'un clavier QWERTY, AZERTY, QWERTZ et BÉPO.
   - **Fait** : `keyboard.ts` (`digitOf`, `keyLabel`, `readLayout`) : les chiffres se lisent par leur place (`Digit1`…, `Numpad1`…), sans `Maj` le repère, avec `Maj` la vue ; `,` et `.` marchent avec ou sans `Maj`, et `F9` / `F10` en seconde touche ; les menus, la recherche et la barre d'outils montrent les touches comme le clavier les tape (⌘ ⌥ ⇧ sur Mac, `getLayoutMap`, Maj, Espace, Suppr). Test `keyboard-layouts.test.ts` (QWERTY, AZERTY, QWERTZ, BÉPO). Le réglage des touches reste pour L18.
 
-- [ ] **K21 · Voir le film en plein écran** `fonction` `lu` `S`
+- [x] **K21 · Voir le film en plein écran** `fonction` `lu` `S`
   - **Constat** : aucun code de l'éditeur ne demande le plein écran du navigateur : le film se regarde toujours au milieu des panneaux.
   - **À faire** : `Maj+F` et un bouton près de la lecture : fond noir, commandes qui s'effacent, boucle au choix, interface de TikTok, Reels ou Shorts simulée par-dessus au choix, second écran quand le navigateur le permet, `Échap` revient à la même image. Sur téléphone, suit l'orientation.
   - **Fini quand** : essai par un vrai navigateur, un film horizontal et un vertical, lecture à la cadence du film.
+  - **Fait** : `watch.ts` (`interfaceShapes` d'après les zones des destinations, `otherScreens`, `goFullScreen`, `turnTo`) et `ui/WatchMode.tsx` : `Maj+F` (aussi dans la table de commandes) et un bouton de la barre de lecture ; fond noir, image ajustée, commandes qui s'effacent pendant la lecture, boucle, interface TikTok, Reels ou Shorts simulée (formes neutres), second écran quand le navigateur le permet, `Échap` revient à l'image d'ouverture ; sur téléphone, l'orientation suit le film. Tests `watch.test.ts` (unitaire et navigateur, film horizontal et vertical, cadence mesurée).
 
 ## L. Timeline et animation
 

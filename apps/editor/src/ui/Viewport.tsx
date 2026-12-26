@@ -43,6 +43,8 @@ import { WebSceneFrames } from './WebSceneFrames.tsx';
 import { apply, boxOfLayers, corners, geometry, outline, poly, worldBox, type Geo } from './geometry.ts';
 import { colourOps, frameRect, measureGaps } from '../measure.ts';
 import { Loupe, PointerCoords, pointerAt } from './MeasureOverlay.tsx';
+import { watchHost, WatchControls, WatchInterface } from './WatchMode.tsx';
+import { watching } from '../watch.ts';
 import { openLayerMenu } from './LeftPanel.tsx';
 import { carriesFiles, draggedCount, dropHint, dropOnFrame, dropOnPicture, takeDrag } from './file-drop.tsx';
 import { ASSET_MIME, COMP_MIME } from './timeline/assets-drag.ts';
@@ -108,9 +110,14 @@ export interface ViewportProps {
 
 /** the room the atelier keeps around the picture: its toolbar above */
 const INSET: [number, number, number, number] = [60, 28, 32, 28];
+const NO_INSET: [number, number, number, number] = [0, 0, 0, 0];
 
-export function Viewport({ bare = false, inset = INSET, overlay, intercept }: ViewportProps = {}) {
+export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, overlay: overlayProp, intercept: interceptProp }: ViewportProps = {}) {
+  // the film watched full screen (plan K21): the picture alone, fitted, nothing to edit on it
+  const watched = !!watching.value;
+  const bare = bareProp || watched, inset = watched ? NO_INSET : insetProp, overlay = watched ? null : overlayProp, intercept = watched ? undefined : interceptProp;
   const host = useRef<HTMLDivElement>(null);
+  useEffect(() => { watchHost.el = host.current; return () => { if (watchHost.el === host.current) watchHost.el = null; }; }, []);
   const stageRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [box, setBox] = useState({ w: 800, h: 600 });
@@ -197,7 +204,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
 
   const [inTop, inRight, inBottom, inLeft] = inset;
   const fit = Math.min((box.w - inLeft - inRight) / c.width, (box.h - inTop - inBottom) / c.height);
-  const scale = zoom.value === 'fit' ? Math.max(0.02, fit) : zoom.value;
+  const scale = zoom.value === 'fit' || watched ? Math.max(0.02, fit) : zoom.value;
   const sw = c.width * scale, sh = c.height * scale;
   // the preview renders at the displayed size (device pixels), in a few steps to avoid resizing all the time
   useEffect(() => {
@@ -207,7 +214,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   }, [scale]);
   /** where a picture of this size sits before the view is moved */
   const origin = (w: number, h: number): Vec2 => [inLeft + (box.w - inLeft - inRight - w) / 2, inTop + (box.h - inTop - inBottom - h) / 2];
-  const left = origin(sw, sh)[0] + pan.value[0], top = origin(sw, sh)[1] + pan.value[1];
+  const left = origin(sw, sh)[0] + (watched ? 0 : pan.value[0]), top = origin(sw, sh)[1] + (watched ? 0 : pan.value[1]);
 
   /** pointer to composition pixels */
   const toComp = (e: { clientX: number; clientY: number }): Vec2 => {
@@ -1066,7 +1073,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   const grid = S.grid.value, safe = S.safe.value, onion = S.onion.value;
 
   return (
-    <div class={`viewport${bare ? ' bare' : ''}`} data-tour="viewport" ref={host} onWheel={onWheel}
+    <div class={`viewport${bare ? ' bare' : ''}${watched ? ' watching' : ''}`} data-tour="viewport" ref={host} onWheel={onWheel}
       onDragOver={(e) => {
         // a Library entry: put where it is dropped, or on the layer under it (shown as the hover)
         const shelf = shelfDragged.peek();
@@ -1145,6 +1152,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
         return <DepthPanel items={items} cam={camNow()} compId={compId} comp={[c.width, c.height]} now={now} />;
       })()}
       {!bare && <PointerCoords />}
+      {watched && <WatchControls />}
       {(picking.value || (!bare && S.tool.value === 'dropper')) && <Loupe canvas={() => preview.canvas} render={() => preview.renderer?.render(uiTime.peek())} />}
       {!bare && <div class="draw-bar" role="toolbar" aria-label={t('viewport.tools')}>
         {DRAW_TOOLS.map((x) => <button key={x.id} type="button" class={`icon-btn${S.tool.value === x.id ? ' on' : ''}`} data-tool={x.id} aria-pressed={S.tool.value === x.id} title={`${toolLabel(x.id)} (${shownKey(`${x.shift ? 'Shift+' : ''}${x.key.toUpperCase()}`)})`} onClick={() => { setPen(null); S.tool.value = x.id; }}><Icon name={({ select: 'cursor', text: 'text', rect: 'rect', ellipse: 'ellipse', line: 'line', arrow: 'arrow', pen: 'bezier', pencil: 'pencil', hand: 'hand', camera: 'film', dropper: 'dropper' } as const)[x.id]} /></button>)}
@@ -1158,6 +1166,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
           return g && <TextInPicture key={writing.id} w={writing} geo={g} scale={scale} path={propPath(compId, writing.id, 'text')} onDone={() => setWriting(null)} />;
         })()}
         {cropping && cropping.compId === compId && <CropInPicture key={cropping.id} crop={cropping} geo={cropping.g} scale={scale} onDone={() => setCropping(null)} />}
+        {watched && <WatchInterface />}
         <svg class="overlay" ref={svgRef} viewBox={`0 0 ${c.width} ${c.height}`} preserveAspectRatio="none">
           {grid && <g>
             {[1, 2].map((i) => <line key={`v${i}`} class="grid-line" x1={(c.width * i) / 3} y1={0} x2={(c.width * i) / 3} y2={c.height} />)}
