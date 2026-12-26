@@ -8,6 +8,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
+import { addGuideOps, clearGuidesOps, gridColumns, gridLines, lockGuidesOps, moveGuideOps, rulerMarks, type GuideAxis } from '../guides.ts';
 import { SNAP_PX, snapAngle, snapCorner, snapMove, snapPoint, snapTargets, type SnapGap, type SnapLine, type SnapTargets } from '../snap-picture.ts';
 import { commonBox, cornerScale, deltaIn, movedPositions, scaledAbout, transformManyOps, turnedAbout, type Affine, type Placed } from '../move-many.ts';
 import { comp, commit, draft, cancelDraft, S, select, viewDoc, previewDoc, toast, uiTime } from '../state.ts';
@@ -19,7 +20,7 @@ import { sandboxedDoc } from '../installed.ts';
 import { pluginHost } from '../plugins/index.ts';
 import { ensureDeclared, ensureSandboxDoc, moduleItemsOf } from '../plugins/sandbox-draw.ts';
 import { fileProject, sameFileProject } from '../files.ts';
-import { handheld, openMenu, type MenuItem } from './controls.tsx';
+import { handheld, NumberField, openMenu, Popover, type MenuItem } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { m, t, tr } from '../i18n/index.ts';
 import { picking, pixelAt } from '../dropper.ts';
@@ -103,6 +104,11 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   const [spaceDown, setSpace] = useState(false);
   /** the lines and gaps a gesture snaps to, while it does (plan K2) */
   const [snapped, setSnapped] = useState<{ lines: SnapLine[]; gaps: SnapGap[] } | null>(null);
+  /** a guide being pulled from a ruler, where it is now (plan K3) */
+  const [pulling, setPulling] = useState<{ axis: GuideAxis; at: number } | null>(null);
+  /** the guide whose exact place is being typed, and the element its field opens from */
+  const [placing, setPlacing] = useState<{ axis: GuideAxis; index: number; anchor: HTMLElement } | null>(null);
+  const lastGuidePress = useRef<{ key: string; at: number } | null>(null);
   const c = comp.value, doc = viewDoc.value, now = uiTime.value, playing = S.playing.value, compId = S.compId.value;
   const projectId = S.project.value?.id, docUrl = S.docUrl.value;
   const reg = S.registry.value;
@@ -241,12 +247,53 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     // what moves, what it holds, and the groups that hold it (they move with it)
     const away = new Set(moving.flatMap((id) => { const up: string[] = []; for (let q = parentOf(c, id); q; q = parentOf(c, q)) up.push(q); return [...subtree(c, id), ...up]; }));
     const boxes = Object.keys(c.layers).filter((id) => !away.has(id) && c.layers[id].visible !== false && layerAt(id)).map((id) => geometry(layerAt, c, id, now)).filter((g): g is Geo => !!g).map((g) => commonBox([outline(g, c)])).filter((b) => b.w > 0.5 || b.h > 0.5);
-    return snapTargets(c, boxes, {}, S.safe.peek() ? safeZones(c).map((z) => z.rect) : []);
+    return snapTargets(c, boxes, gridLines({ ...c, layoutGrid: S.grid.peek() ? c.layoutGrid : undefined }), S.safe.peek() ? safeZones(c).map((z) => z.rect) : []);
   };
   /** snapping is on: the magnet, and Ctrl (or ⌘) not held */
   const snapOn = (ev: PointerEvent) => S.magnet.peek() && !ev.ctrlKey && !ev.metaKey;
   const tol = () => SNAP_PX / scale;
   const endSnap = () => setSnapped(null);
+
+  // ── guides (plan K3) ──
+  /** a guide pulled from a ruler: the top ruler gives a horizontal one (y), the left ruler a vertical one (x); kept when let go on the picture */
+  const pullGuide = (e: PointerEvent, axis: GuideAxis) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const at = (ev: PointerEvent) => { const p = toComp(ev); return axis === 'x' ? p[0] : p[1]; };
+    let last: number | null = null;
+    track((ev2) => { last = at(ev2); setPulling({ axis, at: last }); }, () => {
+      setPulling(null);
+      if (last === null || last < 0 || last > (axis === 'x' ? c.width : c.height)) return;
+      const ops = addGuideOps(S.doc.peek(), compId, axis, last);
+      if (ops.length) commit(t('viewport.guideAdd'), ops);
+    });
+  };
+  /** a guide dragged: moved, or taken off when let go outside the picture; locked guides stay */
+  const dragGuide = (e: PointerEvent, axis: GuideAxis, index: number) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    // a second press on it within 400 ms (a double click): its exact place typed
+    const key = `${axis}${index}`, before = lastGuidePress.current;
+    lastGuidePress.current = { key, at: e.timeStamp };
+    if (before && before.key === key && e.timeStamp - before.at < 400) { lastGuidePress.current = null; setPlacing({ axis, index, anchor: e.currentTarget as unknown as HTMLElement }); return; }
+    if (c.guides?.locked) { toast(t('viewport.guidesLocked')); return; }
+    let last: number | null | undefined;
+    const opsOf = (v: number | null) => moveGuideOps(S.doc.peek(), compId, axis, index, v);
+    track((ev2) => {
+      const p = toComp(ev2), v = axis === 'x' ? p[0] : p[1];
+      last = v < 0 || v > (axis === 'x' ? c.width : c.height) ? null : v;
+      draft(opsOf(last));
+    }, () => { if (last === undefined) { cancelDraft(); return; } commit(last === null ? t('viewport.guideRemove') : t('viewport.guideMove'), opsOf(last)); });
+  };
+  /** the rulers' menu: guides locked or not, all taken off */
+  const guidesMenu = (e: MouseEvent) => {
+    e.preventDefault();
+    const g = c.guides;
+    openMenu(e, [
+      { label: g?.locked ? t('viewport.guidesUnlock') : t('viewport.guidesLock'), icon: g?.locked ? 'unlock' : 'lock', onClick: () => commit(g?.locked ? t('viewport.guidesUnlock') : t('viewport.guidesLock'), lockGuidesOps(S.doc.peek(), compId, !g?.locked)) },
+      { label: t('viewport.guidesClear'), icon: 'trash', disabled: !(g?.x?.length || g?.y?.length), onClick: () => commit(t('viewport.guidesClear'), clearGuidesOps(S.doc.peek(), compId)) },
+    ]);
+  };
 
   // ── drags ──────────────────────────────────────────────────
   const dragMove = (e: PointerEvent, id: string, g: Geo) => {
@@ -704,11 +751,25 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
         <span class="sep" />
         <button class={`icon-btn sm round${safe ? ' on' : ''}`} title={t('viewport.safeZones')} onClick={() => { S.safe.value = !safe; }}><Icon name="safe" /></button>
         <button class={`icon-btn sm round${grid ? ' on' : ''}`} title={t('viewport.grid')} onClick={() => { S.grid.value = !grid; }}><Icon name="grid" /></button>
+        <button class={`icon-btn sm round rulers${S.rulers.value ? ' on' : ''}`} title={t('viewport.rulers')} aria-pressed={S.rulers.value} onClick={() => { S.rulers.value = !S.rulers.peek(); }}><Icon name="ruler" /></button>
         <button class={`icon-btn sm round magnet${S.magnet.value ? ' on' : ''}`} title={t('viewport.magnet')} aria-pressed={S.magnet.value} onClick={() => { S.magnet.value = !S.magnet.peek(); }}><Icon name="magnet" /></button>
         <button class={`icon-btn sm round${onion ? ' on' : ''}`} title={t('viewport.onionSkin')} onClick={() => { S.onion.value = !onion; }}><Icon name="onion" /></button>
         <span class="sep" />
         <QualityButton />
       </div>}
+      {!bare && S.rulers.value && <>
+        <div class="ruler ruler-x" title={t('viewport.rulerHint')} onPointerDown={(e) => pullGuide(e as unknown as PointerEvent, 'y')} onContextMenu={guidesMenu}>
+          {rulerMarks(c.width, scale).map((m) => <span key={m.at} class={`mark${m.label !== undefined ? ' major' : ''}`} style={{ left: left + m.at * scale }}>{m.label}</span>)}
+        </div>
+        <div class="ruler ruler-y" title={t('viewport.rulerHint')} onPointerDown={(e) => pullGuide(e as unknown as PointerEvent, 'x')} onContextMenu={guidesMenu}>
+          {rulerMarks(c.height, scale).map((m) => <span key={m.at} class={`mark${m.label !== undefined ? ' major' : ''}`} style={{ top: top + m.at * scale }}>{m.label}</span>)}
+        </div>
+      </>}
+      {placing && <Popover anchor={placing.anchor} onClose={() => setPlacing(null)} class="guide-place">
+        <div class="prop"><span /><span class="plabel static">{placing.axis === 'x' ? 'X' : 'Y'}</span><div class="pvalue">
+          <NumberField value={c.guides?.[placing.axis]?.[placing.index] ?? 0} unit="px" step={1} onCommit={(v) => { commit(t('viewport.guideMove'), moveGuideOps(S.doc.peek(), compId, placing.axis, placing.index, v)); setPlacing(null); }} />
+        </div><span /></div>
+      </Popover>}
       <div class={`stage${picking.value ? ' picking' : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={(e) => { const id = pick(toComp(e)); if (id) openLayerMenu(e, id); }} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         <WebSceneFrames doc={doc} compId={compId} now={now} scale={scale} projectId={projectId} layerAt={layerAt} />
         <svg class="overlay" ref={svgRef} viewBox={`0 0 ${c.width} ${c.height}`} preserveAspectRatio="none">
@@ -718,6 +779,18 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
             <line class="grid-line" x1={c.width / 2 - 20 / scale} y1={c.height / 2} x2={c.width / 2 + 20 / scale} y2={c.height / 2} />
             <line class="grid-line" x1={c.width / 2} y1={c.height / 2 - 20 / scale} x2={c.width / 2} y2={c.height / 2 + 20 / scale} />
           </g>}
+          {grid && c.layoutGrid && <g class="layout-grid">
+            {gridColumns(c).map(([x0, x1], i) => <rect key={`c${i}`} class="grid-column" x={x0} y={c.layoutGrid?.margin ?? 0} width={x1 - x0} height={c.height - 2 * (c.layoutGrid?.margin ?? 0)} />)}
+            {(c.layoutGrid.step ?? 0) >= 4 && c.width / c.layoutGrid.step! <= 200 && <path class="grid-step" d={[...Array.from({ length: Math.floor(c.width / c.layoutGrid.step!) }, (_, i) => `M${(i + 1) * c.layoutGrid!.step!} 0V${c.height}`), ...Array.from({ length: Math.floor(c.height / c.layoutGrid.step!) }, (_, i) => `M0 ${(i + 1) * c.layoutGrid!.step!}H${c.width}`)].join('')} />}
+          </g>}
+          {!bare && (['x', 'y'] as const).flatMap((axis) => (c.guides?.[axis] ?? []).map((v, i) => {
+            const d = axis === 'x' ? { x1: v, y1: 0, x2: v, y2: c.height } : { x1: 0, y1: v, x2: c.width, y2: v };
+            return <g key={`${axis}${i}`} class={`guide${c.guides?.locked ? ' locked' : ''}`}>
+              <line class="guide-line" {...d} />
+              <line class="guide-hit" {...d} style={{ cursor: c.guides?.locked ? 'default' : axis === 'x' ? 'ew-resize' : 'ns-resize', strokeWidth: 9 / scale }} onPointerDown={(e) => dragGuide(e as unknown as PointerEvent, axis, i)}><title>{t('viewport.guideHint', { at: v })}</title></line>
+            </g>;
+          }))}
+          {pulling && <line class="guide-line pulling" {...(pulling.axis === 'x' ? { x1: pulling.at, y1: 0, x2: pulling.at, y2: c.height } : { x1: 0, y1: pulling.at, x2: c.width, y2: pulling.at })} />}
           {safe && safeZones(c).map((z) => <g key={z.label}>
             <rect class="safe-line" x={z.rect.x} y={z.rect.y} width={z.rect.w} height={z.rect.h} />
             <text class="safe-label" x={z.rect.x + 6 / scale} y={z.rect.y - 6 / scale} style={{ fontSize: 10 / scale }}>{z.label}</text>

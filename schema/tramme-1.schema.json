@@ -162,6 +162,10 @@
           "reference": {
             "type": "boolean",
             "const": true
+          },
+          "licence": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
@@ -760,6 +764,11 @@
                     "additionalProperties": false
                   }
                 },
+                "effectsMix": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
                 "masks": {
                   "type": "array",
                   "items": {
@@ -1150,6 +1159,50 @@
               ],
               "additionalProperties": false
             }
+          },
+          "guides": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "y": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "locked": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
+          "layoutGrid": {
+            "type": "object",
+            "properties": {
+              "columns": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 48
+              },
+              "gutter": {
+                "type": "number",
+                "minimum": 0
+              },
+              "margin": {
+                "type": "number",
+                "minimum": 0
+              },
+              "step": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
           }
         },
         "required": [

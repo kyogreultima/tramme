@@ -34,6 +34,7 @@ import { AnimationRows } from './AnimationSection.tsx';
 import { LookRows, lookRows } from './LookSection.tsx';
 import { VariablesRows } from './VariablesSection.tsx';
 import { CaptionStyleRows } from './CaptionStyleSection.tsx';
+import { layoutGridOps } from '../guides.ts';
 import { Icon, kindColor, kindIcon } from './icons.tsx';
 import { mediaOf, transcribe, TranscribeButton } from './Transcribe.tsx';
 import { transcribing, transcriptIdOf } from '../speech.ts';
@@ -1194,6 +1195,14 @@ function CompInspector({ ctx }: { ctx: Ctx }) {
         <div class="prop"><span /><span class="plabel static" title={t('common.frameRate')}>{t('common.frameRate')}</span><div class="pvalue"><Select value={String(c.fps)} options={['24', '25', '30', '50', '60'].map((f) => [f, t('common.nFps', { n: f })])} onChange={(v) => setComp('fps', Number(v), t('common.frameRate'))} /></div><span /></div>
         <div class="prop"><span /><span class="plabel static" title={t('common.duration')}>{t('common.duration')}</span><div class="pvalue"><NumberField value={c.duration} step={1 / c.fps} min={1 / c.fps} unit="s" onCommit={(v) => setComp('duration', +v.toFixed(4), t('common.duration'))} /></div><span /></div>
         <PropRow ctx={ctx} label={t('inspector.background')} def={{ type: 'color', default: null, nullable: true }} path={`${cp}/background`} address="$comp.background" />
+      </Section>
+      <Section id="layout-grid" title={t('inspector.layoutGrid')}>
+        {([['columns', t('inspector.gridColumns'), 1, undefined], ['gutter', t('inspector.gridGutter'), 1, 'px'], ['margin', t('inspector.gridMargin'), 1, 'px'], ['step', t('inspector.gridStep'), 1, 'px']] as const).map(([k, label, step, unit]) => (
+          <div key={k} class="prop" data-grid={k}><span /><span class="plabel static" title={label}>{label}</span><div class="pvalue">
+            <NumberField value={c.layoutGrid?.[k] ?? 0} step={step} min={0} unit={unit} onCommit={(v) => { const ops = layoutGridOps(S.doc.peek(), ctx.compId, { ...(c.layoutGrid ?? {}), [k]: v }); if (ops.length) commit(t('inspector.layoutGridSet'), ops); }} />
+          </div><span /></div>
+        ))}
+        <div class="prop"><span /><span class="faint">{t('inspector.layoutGridHint')}</span><span /></div>
       </Section>
       <ParamsSection ctx={ctx} />
       <Section id="blur" title={t('common.motionBlur')}>

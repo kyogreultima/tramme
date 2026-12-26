@@ -170,6 +170,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Caption styles: 20 looks for the film's captions, previewed on a real sentence, laid on one captions layer or all of them.
 - Several layers chosen in the picture share one box: its corners scale them all, its handle turns them round their centre or each round its own anchor.
 - Layers snap in the picture: to the frame, the other layers, safe zones, equal gaps, the same size and 15° turns, with the lines shown; Ctrl or the magnet button sets them free.
+- Rulers, guides pulled from them and kept in the composition, and a layout grid of columns, gutters, margins and steps; layers snap to both.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

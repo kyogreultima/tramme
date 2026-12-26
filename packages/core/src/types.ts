@@ -333,6 +333,10 @@ export interface Composition {
   order: string[];
   /** what it exposes as a component: its comp layers give these values */
   params?: Record<string, ComponentParam>;
+  /** the editor's guides (plan K3): vertical lines at x, horizontal ones at y (px), locked or not; never drawn by a render */
+  guides?: { x?: number[]; y?: number[]; locked?: boolean };
+  /** the editor's layout grid (plan K3): columns and their gutters inside a margin, and a square step (px); never drawn by a render */
+  layoutGrid?: { columns?: number; gutter?: number; margin?: number; step?: number };
 }
 
 export interface TrammeDoc {
