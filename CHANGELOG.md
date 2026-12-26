@@ -220,6 +220,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - History panel: every gesture of the session by name, the assistant's grouped by message; go back to any, compare it with now, keep it as a version
 - Expression editor: coloured code, completion of names and layer properties, errors explained, 25 ready-made expressions, Convert to keys, and a wire drawn to link two properties
 - Blade on the timeline (C): a click cuts the clip there, Shift cuts every track; choose a clip with everything after it to move them as one block
+- Three-point editing from the source monitor (any three of the source and timeline in and out points), and Replace the chosen clip keeping its length and effects
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

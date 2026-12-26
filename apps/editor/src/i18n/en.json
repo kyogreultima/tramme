@@ -3442,7 +3442,10 @@
     "subclipName": "Name of the sub-clip, then Enter",
     "openInSource": "Open in the source monitor",
     "subclipSaved": "Sub-clip {name} saved",
-    "needRange": "Set an in point and an out point first"
+    "needRange": "Set an in point and an out point first",
+    "editAt": "{length} at {time}",
+    "replaceClip": "Replace the chosen clip",
+    "replaceHint": "The chosen clip plays this media from the in point, its length and its effects kept"
   },
   "publish": {
     "title": "Prepare for a destination",

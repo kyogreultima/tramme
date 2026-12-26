@@ -2976,7 +2976,10 @@
     "subclipName": "Nom du sous-plan, puis Entrée",
     "openInSource": "Ouvrir dans le moniteur source",
     "subclipSaved": "Sous-plan {name} gardé",
-    "needRange": "Posez d'abord un point d'entrée et un point de sortie"
+    "needRange": "Posez d'abord un point d'entrée et un point de sortie",
+    "editAt": "{length} à {time}",
+    "replaceClip": "Remplacer le clip choisi",
+    "replaceHint": "Le clip choisi joue ce média depuis le point d'entrée, sa durée et ses effets gardés"
   },
   "publish": {
     "title": "Préparer pour une destination",
