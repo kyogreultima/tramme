@@ -2,10 +2,11 @@
 // is matched to a command, a command is planned as the operations of one
 // commit (one undo). Pure: the keyboard handler runs the plan (edit-keys.ts).
 
-import { applyOps, isLocked, linkOps, pasteAttributesOps, pasteOps, pointer, rippleDeleteOps, rippleTrimOps, splitAtOps, trimInOps, unlinkOps, type Layer, type Op, type TrammeDoc } from '@tramme/core';
+import { applyOps, isLocked, linkOps, pasteAttributesOps, pasteOps, pointer, rippleDeleteOps, rippleTrimOps, splitAtOps, trimInOps, unlinkOps, type Layer, type Op, type Registry, type TrammeDoc } from '@tramme/core';
 import { t } from '../../i18n/index.ts';
+import { fragmentOf, pasteFragmentOps, type Fragment } from '../../layer-clipboard.ts';
 
-export type EditCommand = 'insertSource' | 'overwriteSource' | 'defaultTransition' | 'split' | 'trimIn' | 'trimOut' | 'rippleDelete' | 'copy' | 'paste' | 'pasteAttributes' | 'link' | 'unlink';
+export type EditCommand = 'insertSource' | 'overwriteSource' | 'defaultTransition' | 'split' | 'trimIn' | 'trimOut' | 'rippleDelete' | 'copy' | 'paste' | 'pasteInPlace' | 'pasteAttributes' | 'link' | 'unlink';
 
 /** a key and the modifiers it needs, no others (mod is Ctrl, or Cmd on a Mac) */
 interface Chord { key: string; mod?: boolean; shift?: boolean; alt?: boolean }
@@ -22,6 +23,7 @@ export const KEYMAP: Record<EditCommand, Chord> = {
   rippleDelete: { key: 'delete', shift: true },
   copy: { key: 'c', mod: true },
   paste: { key: 'v', mod: true },
+  pasteInPlace: { key: 'v', mod: true, shift: true },
   pasteAttributes: { key: 'v', mod: true, alt: true },
   link: { key: 'l' },
   unlink: { key: 'l', mod: true, shift: true },
@@ -41,7 +43,8 @@ export function commandFor(e: { key: string; ctrlKey: boolean; metaKey: boolean;
 }
 
 /** clips copied: where they came from and what they were */
-export interface Clipboard { compId: string; ids: string[]; layers: Layer[] }
+/** what a copy holds: the clips for the timeline's paste, and the layers with what they hold (plan K13) */
+export interface Clipboard { compId: string; ids: string[]; layers: Layer[]; fragment?: Fragment }
 
 export interface EditEnv {
   doc: TrammeDoc;
@@ -52,6 +55,11 @@ export interface EditEnv {
   clipboard: Clipboard | null;
   /** a video's length when the preview has it open */
   fileLength?: (asset: string) => number | undefined;
+  /** the vocabulary, for a paste of layers that name others (plan K13) */
+  reg?: Pick<Registry, 'hasNode' | 'node' | 'hasEffect' | 'effect'>;
+  /** a paste about this point of the picture (Paste here), and the box the copied layers made there */
+  at?: [number, number];
+  box?: Fragment['box'];
 }
 
 export interface EditPlan {
@@ -91,12 +99,21 @@ export function editPlan(cmd: EditCommand, env: EditEnv): EditPlan | null {
   }
   if (cmd === 'rippleDelete') return clips.length === env.selection.length ? plan(t('timeline.rippleDelete'), rippleDeleteOps(doc, compId, clips)) : null;
   if (cmd === 'copy') {
-    const ids = env.selection.filter((id) => c.layers[id] && !c.layers[id].children);
-    return ids.length ? { label: t('timeline.copyClips'), ops: [], copied: { compId, ids, layers: ids.map((id) => structuredClone(c.layers[id])) } } : null;
+    // the clips for the timeline, and the layers chosen with what they hold, groups included (plan K13)
+    const ids = env.selection.filter((id) => c.layers[id] && !c.layers[id].children), fragment = fragmentOf(doc, compId, env.selection, env.box) ?? undefined;
+    if (!ids.length && !fragment) return null;
+    return { label: t('timeline.copyClips'), ops: [], copied: { compId, ids, layers: ids.map((id) => structuredClone(c.layers[id])), ...(fragment ? { fragment } : {}) } };
   }
-  if (cmd === 'paste') {
+  if (cmd === 'paste' || cmd === 'pasteInPlace') {
     const clip = env.clipboard;
     if (!clip) return null;
+    // layers (a group among them, or a composition without tracks): copies at the same place, at the playhead (Paste in place: at their own times too)
+    const f = clip.fragment;
+    if (f && env.reg && (!c.tracks || cmd === 'pasteInPlace' || f.tops.some((id) => f.layers[id].children))) {
+      const r = pasteFragmentOps(doc, compId, f, env.reg, { ...(cmd === 'paste' ? { time } : {}), ...(env.at ? { at: env.at } : {}) });
+      return plan(cmd === 'pasteInPlace' ? t('timeline.pasteInPlace') : t('timeline.pasteClips'), r.ops, { select: r.copies });
+    }
+    if (!clip.layers.length) return null;
     const track = c.tracks?.find((x) => x.id === clip.layers[0]?.track && !x.locked) ?? c.tracks?.find((x) => x.kind === 'video' && !x.locked);
     if (c.tracks && !track) return null;
     return plan(t('timeline.pasteClips'), pasteOps(doc, compId, clip.layers, track?.id ?? null, time, track?.magnetic ? 'insert' : 'overwrite'));

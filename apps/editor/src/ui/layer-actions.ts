@@ -18,6 +18,10 @@ const selection = () => { const c = comp.peek(); return S.selection.peek().filte
 
 export const copyLayers = () => runEdit('copy');
 export const pasteLayers = () => runEdit('paste');
+/** the layers copied at their own place and times (plan K13) */
+export const pasteInPlace = () => runEdit('pasteInPlace');
+/** the layers copied, centred on a point of the picture (plan K13) */
+export const pasteHere = (at: [number, number]) => runEdit('paste', { at });
 export const pasteAttributes = () => runEdit('pasteAttributes');
 /** the selection copied, then removed (one step to undo the removal) */
 export function cutLayers(remove: () => void) { if (runEdit('copy')) remove(); }

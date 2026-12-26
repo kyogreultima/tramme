@@ -68,3 +68,11 @@ export function worldBox(layerAt: (id: string) => EvaluatedLayer | null, c: Comp
   const pts = outline(g, c), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
 }
+
+/** the box several layers cover on the picture together (plan K13), or undefined when none draws */
+export function boxOfLayers(layerAt: (id: string) => EvaluatedLayer | null, c: Composition, ids: string[], t: number): Rect | undefined {
+  const boxes = ids.map((id) => worldBox(layerAt, c, id, t)).filter((b): b is Rect => !!b);
+  if (!boxes.length) return undefined;
+  const x = Math.min(...boxes.map((b) => b.x)), y = Math.min(...boxes.map((b) => b.y));
+  return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
+}

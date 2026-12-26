@@ -36,7 +36,7 @@ import { runCommand } from '../ai/conversation.ts';
 import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts';
 import { similarLayers } from '../select-picture.ts';
 import { followPathOps, positionKeys } from '../motion-path.ts';
-import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteLayers, replaceMediaMenu, resetTransform, refuseLocked, revealInList, toggleHide, toggleIsolate, toggleLock, toPathsMenu, unlockAll, ungroupSelection } from './layer-actions.ts';
+import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, replaceMediaMenu, resetTransform, refuseLocked, revealInList, toggleHide, toggleIsolate, toggleLock, toPathsMenu, unlockAll, ungroupSelection } from './layer-actions.ts';
 import { lockOps, mediaPropOf } from '../layer-ops.ts';
 import { openShelfTab, ShelfPanel, type ShelfTab } from './Shelf.tsx';
 import { animateMenu } from './AnimationSection.tsx';
@@ -350,8 +350,9 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(opts.before?.length ? [...opts.before, 'sep' as const] : []),
     ...(opts.rename ? [{ label: t('common.rename'), icon: 'text' as const, onClick: opts.rename }] : []),
     { label: t('panel.cut'), icon: 'cut', hint: 'Ctrl+X', disabled: !!l.children, onClick: () => cutLayers(deleteSelection) },
-    { label: t('common.copy'), icon: 'copy', hint: 'Ctrl+C', disabled: !!l.children, onClick: copyLayers },
+    { label: t('common.copy'), icon: 'copy', hint: 'Ctrl+C', onClick: copyLayers },
     { label: t('panel.paste'), icon: 'paste', hint: 'Ctrl+V', disabled: !canPaste(), onClick: pasteLayers },
+    { label: t('timeline.pasteInPlace'), icon: 'paste', hint: 'Ctrl+Shift+V', disabled: !canPaste(), onClick: pasteInPlace },
     { label: t('panel.pasteAttributes'), icon: 'paste', hint: 'Ctrl+Alt+V', disabled: !canPaste(), onClick: pasteAttributes },
     { label: t('common.duplicate'), icon: 'copy', hint: 'Ctrl+D', onClick: duplicateSelection },
     'sep',

@@ -482,6 +482,44 @@ export function newLayer(doc: TrammeDoc, compId: string, node: NodeType, extra: 
 }
 
 /**
+ * Layers copied with what they hold, under fresh ids among `into`'s layers (plan C12, K13): each copy's children,
+ * clip, layer settings (a matte, a transition's `from`), distribution points and links follow the copies when what
+ * they name is copied too; a link shared with a layer left behind is dropped. `from` holds the layers copied (a
+ * composition, or a fragment of one); the tops are renamed by `copyName` when given.
+ */
+export function copiedTrees(from: Pick<Composition, 'layers'>, tops: string[], into: Pick<Composition, 'layers'>, reg: Pick<Registry, 'hasNode' | 'node' | 'hasEffect' | 'effect'>, copyName?: (name: string) => string): { mapping: Map<string, string>; layers: [string, Layer][] } {
+  const tree = (id: string): string[] => [id, ...(from.layers[id]?.children ?? []).filter((k) => from.layers[k]).flatMap(tree)];
+  const taken: Record<string, unknown> = { ...into.layers };
+  const mapping = new Map<string, string>();
+  for (const top of tops) for (const lid of tree(top)) { const nid = freshId(taken, lid); taken[nid] = 1; mapping.set(lid, nid); }
+  const links = new Map<string, string>(), takenLinks = new Set([...Object.values(into.layers), ...Object.values(from.layers)].map((l) => l.link).filter(Boolean));
+  const linkOf = (link: string) => {
+    if (!links.has(link)) { let n = 2; while (takenLinks.has(`${link}-${n}`)) n++; takenLinks.add(`${link}-${n}`); links.set(link, `${link}-${n}`); }
+    return links.get(link)!;
+  };
+  // a link is copied only when every layer that shares it is copied too
+  const copiedLink = (link: string) => Object.entries(from.layers).every(([id, l]) => l.link !== link || mapping.has(id));
+  const remap = (v: unknown) => (typeof v === 'string' && mapping.has(v) ? mapping.get(v) : v);
+  const layerProps = (schema: Record<string, { type: string }> | undefined, props: Record<string, unknown> | undefined) => {
+    if (!schema || !props) return;
+    for (const [k, d] of Object.entries(schema)) if (d.type === 'layer' && k in props) props[k] = remap(props[k]);
+  };
+  const layers: [string, Layer][] = [];
+  for (const [lid, nid] of mapping) {
+    const l = structuredClone(from.layers[lid]);
+    if (l.children) l.children = l.children.filter((ch) => mapping.has(ch)).map((ch) => mapping.get(ch)!);
+    if (l.clip) l.clip = remap(l.clip) as string;
+    if (l.link) { if (copiedLink(l.link)) l.link = linkOf(l.link); else delete l.link; }
+    if (l.distribute?.layout?.type === 'points') l.distribute.layout.layer = remap(l.distribute.layout.layer) as string;
+    if (reg.hasNode(l.type)) layerProps(reg.node(l.type).props, l.props as Record<string, unknown>);
+    for (const fx of l.effects ?? []) if (reg.hasEffect(fx.type)) layerProps(reg.effect(fx.type).props, fx.props as Record<string, unknown>);
+    if (copyName && tops.includes(lid)) l.name = copyName(layerName(lid, from.layers[lid]));
+    layers.push([nid, l]);
+  }
+  return { mapping, layers };
+}
+
+/**
  * Every selected layer copied at once (plan C12): each top layer of the selection with what it holds,
  * its copy just above it in the same stack, the stacking order kept; the links between the layers
  * copied follow the copies (a clip, a matte or another layer setting, a transition's `from`, a
@@ -491,33 +529,8 @@ export function newLayer(doc: TrammeDoc, compId: string, node: NodeType, extra: 
 export function duplicateOps(doc: TrammeDoc, compId: string, ids: string[], reg: Pick<Registry, 'hasNode' | 'node' | 'hasEffect' | 'effect'>, copyName: (name: string) => string): { ops: Op[]; copies: string[] } {
   const c = doc.compositions[compId];
   const tops = topLayers(c, ids);
-  const taken: Record<string, unknown> = { ...c.layers };
-  const mapping = new Map<string, string>();
-  for (const top of tops) for (const lid of subtree(c, top)) { const nid = freshId(taken, lid); taken[nid] = 1; mapping.set(lid, nid); }
-  const links = new Map<string, string>(), takenLinks = new Set(Object.values(c.layers).map((l) => l.link).filter(Boolean));
-  const linkOf = (link: string) => {
-    if (!links.has(link)) { let n = 2; while (takenLinks.has(`${link}-${n}`)) n++; takenLinks.add(`${link}-${n}`); links.set(link, `${link}-${n}`); }
-    return links.get(link)!;
-  };
-  // a link is copied only when every layer that shares it is copied too
-  const copiedLink = (link: string) => Object.entries(c.layers).every(([id, l]) => l.link !== link || mapping.has(id));
-  const remap = (v: unknown) => (typeof v === 'string' && mapping.has(v) ? mapping.get(v) : v);
-  const layerProps = (schema: Record<string, { type: string }> | undefined, props: Record<string, unknown> | undefined) => {
-    if (!schema || !props) return;
-    for (const [k, d] of Object.entries(schema)) if (d.type === 'layer' && k in props) props[k] = remap(props[k]);
-  };
-  const ops: Op[] = [];
-  for (const [lid, nid] of mapping) {
-    const l = structuredClone(c.layers[lid]);
-    if (l.children) l.children = l.children.map((ch) => mapping.get(ch)!);
-    if (l.clip) l.clip = remap(l.clip) as string;
-    if (l.link) { if (copiedLink(l.link)) l.link = linkOf(l.link); else delete l.link; }
-    if (l.distribute?.layout?.type === 'points') l.distribute.layout.layer = remap(l.distribute.layout.layer) as string;
-    if (reg.hasNode(l.type)) layerProps(reg.node(l.type).props, l.props as Record<string, unknown>);
-    for (const fx of l.effects ?? []) if (reg.hasEffect(fx.type)) layerProps(reg.effect(fx.type).props, fx.props as Record<string, unknown>);
-    if (tops.includes(lid)) l.name = copyName(layerName(lid, c.layers[lid]));
-    ops.push({ op: 'add', path: pointer('compositions', compId, 'layers', nid), value: l });
-  }
+  const { mapping, layers } = copiedTrees(c, tops, c, reg, copyName);
+  const ops: Op[] = layers.map(([nid, l]) => ({ op: 'add' as const, path: pointer('compositions', compId, 'layers', nid), value: l }));
   // each copy just above its layer: the stacks as they become, so the indices stay right
   const stacks = new Map<string, string[]>();
   const stackOf = (parent: string | undefined) => { const key = parent ?? ''; if (!stacks.has(key)) stacks.set(key, [...(parent ? c.layers[parent].children! : c.order)]); return stacks.get(key)!; };

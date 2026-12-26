@@ -1502,6 +1502,13 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 - [ ] **K13 · Couper, copier, grouper** `fonction` `mesuré` `M`
   - **Constat** : `Ctrl+C/V` écarte les groupes (`editPlan`, `ui/timeline/shortcuts.ts`), pas de `Ctrl+X`, pas de `Ctrl+G`, rien entre deux projets.
   - **À faire** : `Ctrl+X`, `Ctrl+G` et `Ctrl+Maj+G`, copie des groupes avec leurs enfants, « Coller ici » et « Coller à la même place », copie entre onglets et entre projets (presse-papiers du système : les fichiers, polices, tokens et packs utilisés suivent, comme l'archive `.tramme`), coller une image, un SVG, un texte, un lien venant d'ailleurs.
+  - Découpée en trois sous-cases :
+    - [x] **K13.1** Copier un groupe avec ses enfants (ids neufs, enfants, masques, liens et `clip` suivis) ; `Ctrl+V` colle à la même place dans l'image, à la tête de lecture ; `Ctrl+Maj+V` « Coller à la même place » garde aussi les temps ; « Coller ici » dans le menu de l'image pose au pointeur ; `Ctrl+X`, `Ctrl+G`, `Ctrl+Maj+G` vérifiés. Tests unitaires et navigateur.
+      - **Fait** : copier garde les calques choisis avec ce qu'ils contiennent, groupes compris (apps/editor/src/layer-clipboard.ts : fragmentOf, pasteFragmentOps ; la copie des arbres est partagée avec Dupliquer, copiedTrees dans apps/editor/src/model.ts) : ids neufs, enfants, masques, réglages de calque, liens et `clip` suivis ; Ctrl+V colle à la même place à la tête de lecture, Ctrl+Maj+V « Coller à la même place » garde aussi les temps, « Coller ici » dans le menu de l'image (sur le fond ou sur un calque) pose le milieu au pointeur ; un calque collé revient dans son groupe ; Ctrl+X, Ctrl+G et Ctrl+Maj+G vérifiés. Le collage des pistes du montage reste celui d'avant pour des plans seuls. Tests : apps/editor/test/layer-clipboard.test.ts et packages/cli/test/editor/copy-paste.test.ts.
+
+    - [ ] **K13.2** Le presse-papiers du système : la copie part aussi en texte (un fragment JSON reconnaissable), un autre onglet ou un autre projet la colle ; les fichiers, polices, tokens, styles et modules utilisés suivent (fichiers relus depuis le projet d'origine et importés). Tests unitaires et navigateur (deux projets).
+
+    - [ ] **K13.3** Coller ce qui vient d'ailleurs : une image (fichier ou image copiée), un SVG en texte, un texte (calque de texte), un lien (calque de texte portant le lien). Tests unitaires et navigateur.
 
 - [ ] **K14 · Régler plusieurs calques à la fois** `fonction` `mesuré` `M`
   - L'inspecteur de plusieurs calques montre les propriétés communes, « mixte » quand elles diffèrent, écrit partout en une fois ; opérations relatives (`+10`, `*1.2`, `-=5`).

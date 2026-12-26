@@ -8,7 +8,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
-import { ALIGN_WAYS, alignSelection, alignToLabel, distributeSelection, sameSizeSelection } from './layer-actions.ts';
+import { ALIGN_WAYS, alignSelection, alignToLabel, canPaste, distributeSelection, pasteHere, pasteInPlace, sameSizeSelection } from './layer-actions.ts';
 import { TextInPicture, type Writing } from './TextInPicture.tsx';
 import { CropInPicture, type Cropping } from './CropInPicture.tsx';
 import { croppable, type CropProps } from '../crop.ts';
@@ -356,7 +356,16 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   /** the right click: the layer menu, or first the list of layers under the pointer when there are several */
   const onContextMenu = (e: MouseEvent) => {
     const p = toComp(e), id = pickAtLevel(p);
-    if (!id) return;
+    // on the background: paste here, when something is copied (plan K13)
+    if (!id) {
+      if (!canPaste()) return;
+      e.preventDefault();
+      openMenu({ clientX: e.clientX, clientY: e.clientY }, [
+        { label: t('viewport.pasteHere'), icon: 'paste', onClick: () => pasteHere([p[0], p[1]]) },
+        { label: t('timeline.pasteInPlace'), icon: 'paste', hint: 'Ctrl+Shift+V', onClick: pasteInPlace },
+      ]);
+      return;
+    }
     const under = allAt(p);
     if (under.length < 2) { openLayerMenu(e, id); return; }
     e.preventDefault();
@@ -365,6 +374,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
       { section: t('viewport.layersHere') },
       ...under.map((x) => ({ label: layerName(x, c.layers[x]), icon: selected.includes(x) ? 'check' as const : undefined, onClick: () => select([x]) })),
       'sep',
+      ...(canPaste() ? [{ label: t('viewport.pasteHere'), icon: 'paste' as const, onClick: () => pasteHere([p[0], p[1]]) }] : []),
       { label: t('viewport.layerMenu', { name: layerName(id, c.layers[id]) }), onClick: () => openLayerMenu(at, id) },
     ]);
   };
