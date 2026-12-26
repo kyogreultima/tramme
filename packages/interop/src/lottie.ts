@@ -11,7 +11,7 @@
 // otherwise, the weight reported. What Lottie cannot express otherwise
 // (finishing effects, motion blur) is left out and reported in `warnings`.
 
-import { drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, staticValue, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
+import { isShapedEase, drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, staticValue, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
 import { exportedTextBox, isBoxText } from './text-box.ts';
@@ -65,7 +65,8 @@ class Exporter {
     const comp = this.doc.compositions[compId];
     const fps = comp.fps;
     const kind = raw === undefined ? 'static' : propKind(raw);
-    const plain = kind === 'keyframes' && !(raw as any).$expr && !modsOf(raw) && ['number', 'vec2', 'color'].includes(def.type);
+    // a spring, steps or a curve by its points (plan L1) is no Bézier: the track is baked, sampled frame by frame
+    const plain = kind === 'keyframes' && !(raw as any).$expr && !modsOf(raw) && ['number', 'vec2', 'color'].includes(def.type) && !this.shaped((raw as { $k: Keyframe[] }).$k);
     if (kind === 'static' && !modsOf(raw)) return { a: 0, k: map(this.ev.value(address, range[0], compId)) };
     if (plain) {
       const keys = (raw as { $k: Keyframe[] }).$k;
@@ -87,6 +88,11 @@ class Exporter {
       };
     }
     return this.bake(compId, address, map, range, spatial);
+  }
+
+  /** whether a segment's curve, or a token it names, is a spring, steps or points (plan L1), which Lottie has no key for */
+  shaped(keys: Keyframe[]): boolean {
+    return keys.slice(0, -1).some((k) => isShapedEase(typeof k.ease === 'string' && k.ease.startsWith('@') ? this.doc.tokens[k.ease.slice(1)]?.value : k.ease));
   }
 
   bezier(e: Keyframe['ease']): [number, number, number, number] | 'hold' {
@@ -297,6 +303,12 @@ class Exporter {
     const kf = (raw as { $k?: Keyframe[] }).$k;
     if (propKind(raw) === 'keyframes' && kf && !(raw as any).$expr && !modsOf(raw)) {
       const fps = this.doc.compositions[compId].fps;
+      // a spring, steps or points between two shapes (plan L1): a key on every frame of the segment, straight between them
+      if (this.shaped(kf)) {
+        const frames: number[] = [];
+        for (let f = Math.ceil(kf[0].t * fps); f <= Math.floor(kf[kf.length - 1].t * fps); f++) frames.push(f);
+        return { a: 1, k: frames.map((f) => ({ t: f, s: [toL(this.ev.value(`${id}.path`, f / fps, compId))], o: { x: [0], y: [0] }, i: { x: [1], y: [1] } })) };
+      }
       return {
         a: 1, k: kf.map((key, i) => {
           const out: Json = { t: r3(key.t * fps), s: [toL(key.v)] };
