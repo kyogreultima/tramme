@@ -7,6 +7,7 @@ import { ALL_FORMATS, AudioBufferSink, CanvasSink, Input, UrlSource } from 'medi
 import { analyseAudio, busyGrid, clearMargins, dominant, freeSides, keyOf, largestFree, pointer, type Op, type ToolContext, type ToolType } from '@tramme/core';
 import { t } from './i18n/index.ts';
 import { freshId } from './model.ts';
+import { sceneMarkersOps } from './blade.ts';
 import { progressCallback, type DownloadProgress } from './model-cache.ts';
 import { madeBy, type ModelEntry } from './models.ts';
 import { chosenModel } from './settings.ts';
@@ -172,18 +173,8 @@ export function cutsOf(diffs: { t: number; d: number }[], sensitivity = 0.5, ste
   return cuts;
 }
 
-const shots: ToolType<{ asset?: string; sensitivity?: number }> = {
-  name: 'shots', title: 'Find the shots', description: 'finds the cuts between shots in a video',
-  input: {
-    type: 'object',
-    properties: {
-      asset: { type: 'string', format: 'asset', assetType: 'video', title: 'Video' },
-      sensitivity: { type: 'number', minimum: 0.1, maximum: 1, title: 'Sensitivity', description: 'higher finds softer cuts (0.5 by default)' },
-    },
-  },
-  ai: { when: 'before dressing a montage or footage edited elsewhere: titles and transitions land on the cuts it lists' },
-  async run({ asset: wanted, sensitivity = 0.5 }, ctx) {
-    const asset = mediaOf(ctx, wanted, ['video']), a = ctx.doc.assets[asset];
+/** the cuts and the shots of a video file (s of the file), looking every SHOT_STEP s */
+async function detectShots(ctx: ToolContext, asset: string, sensitivity: number): Promise<{ version: 1; kind: 'shots'; source: string; duration: number; cuts: number[]; shots: { from: number; to: number }[] }> {
     const input = new Input({ source: new UrlSource(ctx.assetUrl(asset)), formats: ALL_FORMATS });
     const diffs: { t: number; d: number }[] = [], step = SHOT_STEP;
     let duration = 0;
@@ -210,12 +201,60 @@ const shots: ToolType<{ asset?: string; sensitivity?: number }> = {
     }
     const cuts = cutsOf(diffs, sensitivity, step);
     const bounds = [0, ...cuts, +duration.toFixed(2)];
-    const data = { version: 1, kind: 'shots', source: asset, duration: +duration.toFixed(3), cuts, shots: bounds.slice(1).map((to, k) => ({ from: bounds[k], to })) };
+    return { version: 1, kind: 'shots', source: asset, duration: +duration.toFixed(3), cuts, shots: bounds.slice(1).map((to, k) => ({ from: bounds[k], to })) };
+}
+
+const shots: ToolType<{ asset?: string; sensitivity?: number }> = {
+  name: 'shots', title: 'Find the shots', description: 'finds the cuts between shots in a video',
+  input: {
+    type: 'object',
+    properties: {
+      asset: { type: 'string', format: 'asset', assetType: 'video', title: 'Video' },
+      sensitivity: { type: 'number', minimum: 0.1, maximum: 1, title: 'Sensitivity', description: 'higher finds softer cuts (0.5 by default)' },
+    },
+  },
+  ai: { when: 'before dressing a montage or footage edited elsewhere: titles and transitions land on the cuts it lists' },
+  async run({ asset: wanted, sensitivity = 0.5 }, ctx) {
+    const asset = mediaOf(ctx, wanted, ['video']), a = ctx.doc.assets[asset];
+    const data = await detectShots(ctx, asset, sensitivity), cuts = data.cuts;
     const { id, ops, reload } = await save(ctx, asset, 'shots', data, `Shots · ${a.name ?? asset}`);
     return {
       ops, reload, label: `Shots of ${a.name ?? asset}`,
       text: `${cuts.length} cut(s) in "${asset}" (times in the file), saved as asset "${id}": ${cuts.length ? list(cuts) : 'a single shot'}. Shots: ${data.shots.slice(0, 40).map((s) => `${s.from.toFixed(2)}-${s.to.toFixed(2)}`).join(', ')}.`,
       notice: t('perception.shotsDone', { cuts: cuts.length }),
+    };
+  },
+};
+
+/** a video clip's scenes found and named (plan L17.3): a marker of the clip where each shot begins, from its file's shots (found once, kept) */
+const scenes: ToolType<{ layer?: string; sensitivity?: number }> = {
+  name: 'scenes', title: 'Name the scenes', description: 'finds the shots of a video clip and puts a named marker of the clip at the start of each one (Scene 1, Scene 2…)',
+  input: {
+    type: 'object',
+    properties: {
+      layer: { type: 'string', format: 'layer', layerType: 'video', title: 'Video clip', description: 'the clip whose scenes are named (the selected video by default)' },
+      sensitivity: { type: 'number', minimum: 0.1, maximum: 1, title: 'Sensitivity', description: 'higher finds softer cuts (0.5 by default)' },
+    },
+  },
+  ai: { when: 'to see and name the scenes of a long clip filmed or edited elsewhere before cutting it up' },
+  async run({ layer: wanted, sensitivity = 0.5 }, ctx) {
+    const c = ctx.doc.compositions[ctx.compId];
+    const id = wanted ?? ctx.selection.find((x) => c.layers[x]?.type === 'video') ?? Object.keys(c.layers).find((x) => c.layers[x].type === 'video');
+    const l = id ? c.layers[id] : undefined;
+    if (!id || l?.type !== 'video' || typeof l.props?.video !== 'string') throw new Error('a video clip is expected');
+    const asset = l.props.video as string, kept = ctx.doc.assets[`shots-${asset}`];
+    let data: { shots: { from: number; to: number }[] } | null = null, ops: Op[] = [], reload: string[] = [];
+    if (kept?.type === 'json') { try { data = JSON.parse((await ctx.readText(kept.src)) ?? 'null'); } catch { data = null; } }
+    if (!data?.shots) {
+      const found = await detectShots(ctx, asset, sensitivity);
+      const saved = await save(ctx, asset, 'shots', found, `Shots · ${ctx.doc.assets[asset]?.name ?? asset}`);
+      data = found; ops = saved.ops; reload = saved.reload;
+    }
+    const markers = sceneMarkersOps(ctx.doc, ctx.compId, id, data.shots, (n) => t('timeline.sceneN', { n }));
+    return {
+      ops: [...ops, ...markers], reload, label: t('timeline.nameScenes'),
+      text: `${data.shots.length} shot(s) in the file of "${id}"; ${markers.length ? 'markers added on the clip at each scene inside the part it plays' : 'no new scene inside the part it plays'}.`,
+      notice: t('timeline.scenesNamed', { n: data.shots.length }),
     };
   },
 };
@@ -508,7 +547,7 @@ const still: ToolType<{ at?: number; place?: boolean }> = {
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-export const PERCEPTION_TOOLS: ToolType[] = [beats, shots, subjects, palette, space, still];
+export const PERCEPTION_TOOLS: ToolType[] = [beats, shots, scenes, subjects, palette, space, still];
 
 /**
  * A short run of a pipeline model on a blank input (a small grey picture, a

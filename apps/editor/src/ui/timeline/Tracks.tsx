@@ -2,6 +2,7 @@
 // (double click to rename), and what it switches: lock, picture, sound, solo,
 // magnetism; the menu adds and removes tracks and sets the lane's height.
 
+import { closeGapsOps } from '../../blade.ts';
 import { useState } from 'preact/hooks';
 import { addAdjustmentOps, type Composition, type SequenceTrack } from '@tramme/core';
 import { commit, S, select } from '../../state.ts';
@@ -52,6 +53,8 @@ export function trackMenu(e: { clientX: number; clientY: number } | DOMRect, com
       ...LABEL_COLOURS.map((col, i): MenuItem => ({ label: t(LABEL_COLOUR_NAMES[i]), check: track.color === col, onClick: () => changeTrack(compId, track, { color: col }, t('tidy.colour')) })),
       ...(track.color ? [{ label: t('tidy.noColour'), onClick: () => changeTrack(compId, track, { color: '' }, t('tidy.colour')) }] : []),
       'sep',
+      // its gaps closed, the clips linked to it following (plan L17.3)
+      { label: t('timeline.closeTrackGaps'), icon: 'collapse', disabled: !closeGapsOps(S.doc.peek(), compId, track.id).length, onClick: () => commit(t('timeline.closeTrackGaps'), closeGapsOps(S.doc.peek(), compId, track.id)) },
       // the transitions of every cut of the track at once (plan G4)
       ...(track.kind === 'video' ? [...everyCutItems(clipsOn(c, track.id), e instanceof DOMRect ? { clientX: e.left, clientY: e.bottom } : e), 'sep' as const] : []),
     );

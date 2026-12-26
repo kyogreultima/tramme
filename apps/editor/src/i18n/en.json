@@ -2454,7 +2454,13 @@
     "blade": "Blade (cut where clicked)",
     "bladeAll": "Cut every track",
     "selectFollowing": "Choose it and everything after",
-    "selectFollowingTrack": "Choose it and everything after on its track"
+    "selectFollowingTrack": "Choose it and everything after on its track",
+    "closeAllGaps": "Close all gaps",
+    "closeTrackGaps": "Close the gaps of this track",
+    "nameScenes": "Name the scenes",
+    "nameScenesSaid": "Name the scenes of {name}",
+    "sceneN": "Scene {n}",
+    "scenesNamed": "{n} shots found: each scene is marked on the clip"
   },
   "topbar": {
     "tenBit": "10 bits",

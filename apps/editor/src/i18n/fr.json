@@ -2454,7 +2454,13 @@
     "blade": "Lame (couper là où l'on clique)",
     "bladeAll": "Couper toutes les pistes",
     "selectFollowing": "Le choisir avec tout ce qui suit",
-    "selectFollowingTrack": "Le choisir avec tout ce qui suit sur sa piste"
+    "selectFollowingTrack": "Le choisir avec tout ce qui suit sur sa piste",
+    "closeAllGaps": "Fermer tous les trous",
+    "closeTrackGaps": "Fermer les trous de cette piste",
+    "nameScenes": "Nommer les scènes",
+    "nameScenesSaid": "Nommer les scènes de {name}",
+    "sceneN": "Scène {n}",
+    "scenesNamed": "{n} plans trouvés : chaque scène est repérée sur le clip"
   },
   "topbar": {
     "tenBit": "10 bits",
@@ -3042,6 +3048,10 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Name the scenes": "Nommer les scènes",
+    "finds the shots of a video clip and puts a named marker of the clip at the start of each one (Scene 1, Scene 2…)": "trouve les plans d'un clip vidéo et pose un repère nommé du clip au début de chacun (Scène 1, Scène 2…)",
+    "Video clip": "Clip vidéo",
+    "the clip whose scenes are named (the selected video by default)": "le clip dont les scènes sont nommées (la vidéo choisie par défaut)",
     "repeats the keyframe animation beyond the last one, or before the first": "répète l'animation des clés au-delà de la dernière, ou avant la première",
     "cycle: again from the start; pingpong: there and back; offset: each turn adds to the last; continue: goes on at the speed it ends with": "cycle : reprend au début ; aller-retour : aller puis retour ; en s'ajoutant : chaque tour s'ajoute au précédent ; en continuant : poursuit à la vitesse de la fin",
     "after the keys, before them, or both": "après les clés, avant elles, ou les deux",

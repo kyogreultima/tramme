@@ -15,6 +15,8 @@ import { refuseLocked } from './layer-actions.ts';
 import { enterWatch } from './WatchMode.tsx';
 import { LOOP_MODES, LOOP_WHERES, loopGhosts, loopOf, setLoopOps, type Loop, type LoopMode, type LoopWhere } from '../loops.ts';
 import { commandItem, runCommand, toggleRecord } from './command-actions.ts';
+import { listCommands } from '../ai/commands.ts';
+import { runCommand as runToolCommand } from '../ai/conversation.ts';
 import { alignKeysOps, copyKeys, groupKeys, keyClipboard, mirrorKeysOps, pasteKeysOps, reverseKeysOps, spreadKeysOps, stretchKeysOps, uselessKeysOps } from '../key-ops.ts';
 import { addMarkerOps, animatedProps, contentEnd, crossfadeOps, flatTree, freshId, joinOps, keysOf, layerName, parentOf, parseTime, pointName, propPath, separateOps, rawProp, rulerLabel, shiftLayerOps, snap, splitLayerOps, subtree, timecode, topLayers, trimInOps, type TreeItem } from '../model.ts';
 import { bandOf, longPress, noBrowserMenu, openMenu, Popover, Seg, useFit, useSize } from './controls.tsx';
@@ -51,7 +53,7 @@ import { carriesFiles, draggedCount, dropHint, dropOnTrack, takeDrag } from './f
 import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged, takeAtMoment } from './shelf-take.ts';
 import { showLibrary } from './LeftPanel.tsx';
 import { prefs, setPrefs } from '../settings.ts';
-import { bladeOps, followingIds } from '../blade.ts';
+import { bladeOps, closeGapsOps, followingIds } from '../blade.ts';
 import { BEAT_EVERY, musicBed, nearestBeat, type BeatEvery } from '../beat-grid.ts';
 import { beatCache, beatsOf, snapSelectionToBeats } from './beat-actions.ts';
 import { addClipMarkerOps, markerRows, removeMarkerOps, setMarkerOps } from '../markers.ts';
@@ -502,6 +504,8 @@ export function Timeline() {
         { section: t('timeline.atPlayhead', { time: timecode(at, fps) }) },
         { label: t('timeline.split'), icon: 'split', disabled: !inside || !!l.children, onClick: () => splitAt(id, at) },
         commandItem('loopSelection'),
+        // the scenes of a video clip found and named on it (plan L17.3)
+        ...(l.type === 'video' ? [{ label: t('timeline.nameScenes'), icon: 'marker' as const, onClick: () => { const cmd = listCommands(S.registry.peek()).find((x) => x.name === 'scenes'); if (cmd) void runToolCommand(cmd, { layer: id }, t('timeline.nameScenesSaid', { name: layerName(id, l) })); } }] : []),
         // frozen, reversed, at another speed, ramping (plan L14)
         ...(hasSpeed(l.type) ? [{ label: t('speed.menu'), icon: 'clock' as const, onClick: () => speedMenu(e, id) }] : []),
         { label: t('markers.addOnClip'), icon: 'marker', disabled: at < tin || at > tout, onClick: () => commit(t('markers.addOnClip'), addClipMarkerOps(S.doc.peek().compositions[compId], compId, id, at, t('timeline.markerN', { n: (l.markers?.length ?? 0) + 1 }))) },
@@ -620,6 +624,8 @@ export function Timeline() {
       { label: t('timeline.exportEndHere'), icon: 'end', hint: 'O', onClick: () => commit(t('timeline.exportEndHere'), setRangeOps(c, compId, 'out', at)) },
       ...(c.markers?.some((x) => x.kind === 'in' || x.kind === 'out') ? [{ label: t('timeline.clearExportRange'), icon: 'x' as const, onClick: () => commit(t('timeline.clearExportRange'), clearRangeOps(c, compId)) }] : []),
       { label: t('timeline.addMarkerHere'), icon: 'marker', onClick: () => commit(t('timeline.addMarkerHere'), addMarkerOps(c, compId, at, (n) => t('timeline.markerN', { n }))) },
+      // the times where nothing plays taken out, on every track at once (plan L17.3)
+      { label: t('timeline.closeAllGaps'), icon: 'collapse', disabled: !closeGapsOps(S.doc.peek(), compId).length, onClick: () => commit(t('timeline.closeAllGaps'), closeGapsOps(S.doc.peek(), compId)) },
       { label: t('timeline.endHere'), icon: 'end', disabled: at <= 0 || at === c.duration, onClick: () => setDuration(t('timeline.endHere'), at) },
       { label: t('topbar.trimToContent'), icon: 'collapse', disabled: !(end > 0 && end < c.duration - 0.5 / fps), onClick: () => setDuration(t('topbar.trimToContent'), end) },
       // the duration kept at the end of the content after each change (plan L12)

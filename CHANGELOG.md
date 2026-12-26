@@ -221,6 +221,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Expression editor: coloured code, completion of names and layer properties, errors explained, 25 ready-made expressions, Convert to keys, and a wire drawn to link two properties
 - Blade on the timeline (C): a click cuts the clip there, Shift cuts every track; choose a clip with everything after it to move them as one block
 - Three-point editing from the source monitor (any three of the source and timeline in and out points), and Replace the chosen clip keeping its length and effects
+- Close all gaps (or a track's), and Name the scenes of a video clip as markers on it
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
