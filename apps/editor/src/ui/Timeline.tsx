@@ -6,7 +6,7 @@
 
 import { effect, signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { chapterList, chaptersOf, cutsOf, isLocked, layerActive, pointer, rippleTrimOps, rollOps, slideOps, slipOps, staticValue, toSequenceOps, type ColorSpace, type Composition, type Keyframe, type Layer, type Marker, type Op, type SequenceTrack, type TextAnimator } from '@tramme/core';
+import { chapterList, chaptersOf, cutsOf, getAt, isLocked, propKind, type Prop, layerActive, pointer, rippleTrimOps, rollOps, slideOps, slipOps, staticValue, toSequenceOps, type ColorSpace, type Composition, type Keyframe, type Layer, type Marker, type Op, type SequenceTrack, type TextAnimator } from '@tramme/core';
 import { animatorBands, animatorsOp, movedAnimators, type AnimatorBand } from '../animator-bands.ts';
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { clickSelect, comp, commit, draft, cancelDraft, S, select, selectAll, setTime, frameStep, toast, toggleFold, uiTime, viewDoc } from '../state.ts';
@@ -16,7 +16,7 @@ import { enterWatch } from './WatchMode.tsx';
 import { LOOP_MODES, LOOP_WHERES, loopGhosts, loopOf, setLoopOps, type Loop, type LoopMode, type LoopWhere } from '../loops.ts';
 import { commandItem, runCommand, toggleRecord } from './command-actions.ts';
 import { alignKeysOps, copyKeys, groupKeys, keyClipboard, mirrorKeysOps, pasteKeysOps, reverseKeysOps, spreadKeysOps, stretchKeysOps, uselessKeysOps } from '../key-ops.ts';
-import { addMarkerOps, animatedProps, contentEnd, crossfadeOps, flatTree, freshId, keysOf, layerName, parentOf, parseTime, propPath, rawProp, rulerLabel, shiftLayerOps, snap, splitLayerOps, subtree, timecode, topLayers, trimInOps, type TreeItem } from '../model.ts';
+import { addMarkerOps, animatedProps, contentEnd, crossfadeOps, flatTree, freshId, joinOps, keysOf, layerName, parentOf, parseTime, pointName, propPath, separateOps, rawProp, rulerLabel, shiftLayerOps, snap, splitLayerOps, subtree, timecode, topLayers, trimInOps, type TreeItem } from '../model.ts';
 import { bandOf, longPress, noBrowserMenu, openMenu, Popover, Seg, useFit, useSize } from './controls.tsx';
 import { VoiceoverPanel } from './VoiceoverPanel.tsx';
 import { Icon, kindColor, kindIcon } from './icons.tsx';
@@ -164,7 +164,11 @@ const FOLDER_H = 22;
 const foldedFolders = signal<Set<string>>(new Set());
 
 const PROP_LABEL: Record<string, string> = { 'transform.position': m('timeline.position'), 'transform.scale': m('timeline.scale'), 'transform.rotation': m('timeline.rotation'), 'transform.opacity': m('timeline.opacity'), 'transform.anchor': m('timeline.anchor') };
+const AXIS_LABEL = { x: m('axes.x'), y: m('axes.y') };
 export function propLabel(type: string, name: string): string {
+  // one axis of a point that moves on its own (plan L13)
+  const axis = /:(x|y)$/.exec(name);
+  if (axis) return `${propLabel(type, name.slice(0, -2))} ${t(AXIS_LABEL[axis[1] as 'x' | 'y'])}`;
   if (PROP_LABEL[name]) return t(PROP_LABEL[name]);
   const reg = S.registry.peek();
   return tr(reg.hasNode(type) ? reg.node(type).props[name]?.label : undefined) || name;
@@ -706,7 +710,8 @@ export function Timeline() {
             <LockButton id={r.item.id} locked={!!r.item.layer.locked} />
           </div>
         ) : (
-          <div key={`${r.item.id}.${r.name}`} class="tl-name sub" style={{ paddingLeft: 30 + r.item.depth * 12 }}>
+          <div key={`${r.item.id}.${r.name}`} class="tl-name sub" data-prop-row={`${r.item.id}|${r.name}`} style={{ paddingLeft: 30 + r.item.depth * 12 }}
+            onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); axesMenu(e, compId, r.item.id, r.name); }}>
             <span class="dot-key" />
             <span class="name">{propLabel(r.item.layer.type, r.name)}</span>
             {/* its keys in a loop (plan L6) */}
@@ -1288,4 +1293,17 @@ function TimeCurve({ compId, id, from, to }: { compId: string; id: string; from:
   const pts = timeCurveSamples((x) => at(x) ?? 0, from, to, duration);
   if (!pts.length) return null;
   return <svg class="time-curve" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={pts.map(([x, y]) => `${x * 100},${100 - y * 100}`).join(' ')} /></svg>;
+}
+
+/** a property's row: a point's two axes on their own curves, or one curve again (plan L13) */
+function axesMenu(e: MouseEvent, compId: string, id: string, name: string) {
+  const d = S.doc.peek(), point = pointName(name), path = propPath(compId, id, point);
+  const raw = getAt(d, path) as Prop | undefined, fps = d.compositions[compId].fps;
+  const type = d.compositions[compId]?.layers[id]?.type ?? '', reg = S.registry.peek();
+  const vec = point.startsWith('transform.') ? ['transform.position', 'transform.scale', 'transform.anchor'].includes(point) : reg.hasNode(type) && reg.node(type).props[point]?.type === 'vec2';
+  if (!vec || raw === undefined) return;
+  const split = propKind(raw) === 'split';
+  openMenu(e, [split
+    ? { label: t('axes.join'), icon: 'link', disabled: !joinOps(d, path, fps).length, onClick: () => commit(t('axes.join'), joinOps(S.doc.peek(), path, fps)) }
+    : { label: t('axes.separate'), icon: 'distributeH', disabled: !separateOps(d, path, fps).length, onClick: () => commit(t('axes.separate'), separateOps(S.doc.peek(), path, fps)) }]);
 }

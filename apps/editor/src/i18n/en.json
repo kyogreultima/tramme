@@ -4141,5 +4141,11 @@
     "double": "Double speed",
     "noCurve": "No time curve",
     "timeOutside": "Put the playhead inside the clip first"
+  },
+  "axes": {
+    "separate": "Separate X and Y",
+    "join": "Join X and Y",
+    "x": "X",
+    "y": "Y"
   }
 }

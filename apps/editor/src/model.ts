@@ -1,7 +1,7 @@
 // Pure helpers over the document for the editor: tree order, parents,
 // keyframes, time formatting, and the ops of common edits.
 
-import { addLayer, animatedProps, backdropOf, carriedStart, colourOf, contrastRatio, luminance, readableColor, type NodeType, getAt, keysOf, parentOf, propKind, pointer, propPath, rawProp, setKeyframe, setProp, shiftLayerOps, snap, splitLayerOps, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type Registry, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
+import { addLayer, animatedProps, backdropOf, carriedStart, colourOf, contrastRatio, luminance, readableColor, type NodeType, getAt, keysOf, parentOf, propKind, pointer, propPath, rawProp, setKeyframe, setProp, joinProp, shiftLayerOps, snap, splitLayerOps, splitProp, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type Registry, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
 import { locale, t } from './i18n/index.ts';
 import { chainText } from './effect-chain.ts';
 
@@ -334,11 +334,30 @@ export const autoKey = { on: false };
 /** edit at time t: a key when animated (or while recording), the static value otherwise (expressions and links are replaced) */
 export function editAtOps(doc: TrammeDoc, path: string, v: unknown, t: number, fps: number): Op[] {
   const cur = getAt(doc, path) as Prop | undefined;
+  // a point whose axes move on their own (plan L13): each axis written as its own property
+  if (cur !== undefined && propKind(cur) === 'split' && Array.isArray(v)) return [0, 1].flatMap((i): Op[] => {
+    const ap = `${path}/$xy/${i}`, axis = getAt(doc, ap) as Prop | undefined;
+    // a fixed axis is an item of the pair: replaced in place, never added beside it
+    if (!keysOf(axis) && !autoKey.on && (axis === undefined || propKind(axis) === 'static') && !isWrapped(axis)) return axis === v[i] ? [] : [{ op: 'replace', path: ap, value: v[i] }];
+    return editAtOps(doc, ap, v[i], t, fps);
+  });
   if (keysOf(cur)) return keyAtOps(doc, path, snap(t, fps), v, fps);
   if (autoKey.on && path.includes('/layers/') && (cur === undefined || propKind(cur) === 'static')) return keyAtOps(doc, path, snap(t, fps), v, fps);
   if (isWrapped(cur)) return [{ op: 'replace', path: `${path}/$v`, value: v }];
   return setAtOps(doc, path, v);
 }
+
+/** a point's axes split apart, or joined again, the motion unchanged (plan L13); nothing when it cannot be */
+export function separateOps(doc: TrammeDoc, path: string, fps: number): Op[] {
+  const cur = getAt(doc, path) as Prop | undefined, next = cur === undefined ? null : splitProp(cur, fps, doc.tokens);
+  return next && next !== cur ? [{ op: 'replace', path, value: next }] : [];
+}
+export function joinOps(doc: TrammeDoc, path: string, fps: number): Op[] {
+  const cur = getAt(doc, path) as Prop | undefined, next = cur === undefined ? null : joinProp(cur, fps, doc.tokens);
+  return next !== null && next !== cur ? [{ op: 'replace', path, value: next }] : [];
+}
+/** the property a row of the timeline stands for: an axis row (`position:x`) belongs to its point */
+export const pointName = (name: string) => name.replace(/:(x|y)$/, '');
 
 /** a static value, keeping the modifier stack */
 export function fixedOps(doc: TrammeDoc, path: string, v: unknown): Op[] {

@@ -15,7 +15,7 @@ import { fileProject, sameFileProject } from '../files.ts';
 import { prefs } from '../settings.ts';
 import { lockOps, layerLocked } from '../layer-ops.ts';
 import { layerName } from '../model.ts';
-import { addModifierOps, editAtOps, fixedOps, folderOf, imagesIn, keyAtOps, keyIndexAt, keysOf, removeKeyOps, removeModifierOps, setAtOps, snap, freshId, cutEndOps, fmtSeconds } from '../model.ts';
+import { addModifierOps, editAtOps, fixedOps, joinOps, separateOps, folderOf, imagesIn, keyAtOps, keyIndexAt, keysOf, removeKeyOps, removeModifierOps, setAtOps, snap, freshId, cutEndOps, fmtSeconds } from '../model.ts';
 import { addressDef, componentOf, detachPlan, modsOf, modifierParams, paramDef, reactSignal, sceneParamDef, sceneParams, type ReactShape } from '@tramme/core';
 import { SceneSchema } from '@tramme/project';
 import { readProjectText } from '../plugins/read-project-text.ts';
@@ -109,6 +109,14 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
 
   const toggleKey = () => {
     if (pendingValue) return;
+    // axes moving on their own (plan L13): a key on each axis here, or both taken away
+    if (kind === 'split') {
+      const at = [0, 1].map((i) => { const ap = `${path}/$xy/${i}`, ak = keysOf(getAt(ctx.doc, ap) as Prop | undefined); return { ap, ak, i: keyIndexAt(ak, ctx.t, ctx.fps) }; });
+      const both = at.every((x) => x.i >= 0);
+      commit(both ? t('inspector.deleteTheKeyframeOf', { name: label }) : t('inspector.keyframeOfName', { name: label }), at.flatMap(({ ap, ak, i }, n) =>
+        both ? removeKeyOps(ctx.doc, ap, i) : ak ? (i >= 0 ? [] : keyAtOps(ctx.doc, ap, tKey, (value as number[])[n], ctx.fps)) : setAtOps(ctx.doc, ap, { $k: [{ t: tKey, v: (value as number[])[n] }] })));
+      return;
+    }
     if (!keys) commit(t('inspector.animateName', { name: label }), setAtOps(ctx.doc, path, { $k: [{ t: tKey, v: value }] }));
     else if (here >= 0) commit(t('inspector.deleteTheKeyframeOf', { name: label }), removeKeyOps(ctx.doc, path, here));
     else commit(t('inspector.keyframeOfName', { name: label }), keyAtOps(ctx.doc, path, tKey, value, ctx.fps));
@@ -141,6 +149,12 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
       }
       items.push('sep');
     }
+    // a point: its two axes on their own curves, or one curve again (plan L13)
+    if (def.type === 'vec2' && animatable) {
+      if (kind === 'split') items.push({ label: t('axes.join'), icon: 'link', disabled: !joinOps(ctx.doc, path, ctx.fps).length, onClick: () => commit(t('axes.join'), joinOps(ctx.doc, path, ctx.fps)) });
+      else items.push({ label: t('axes.separate'), icon: 'distributeH', disabled: kind !== 'static' && kind !== 'keyframes', onClick: () => commit(t('axes.separate'), separateOps(ctx.doc, path, ctx.fps)) });
+      items.push('sep');
+    }
     items.push({ label: t('inspector.defaultValue'), icon: 'undo', disabled: raw === undefined, onClick: () => setRaw(undefined, t('inspector.nameDefault', { name: label })) });
     // any property of a composition can become one of its parameters: the composition is then a component
     if (!address.startsWith('$') && !address.includes('.params.')) {
@@ -153,8 +167,9 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
   };
 
   const hasExpr = kind === 'expression' || (kind === 'keyframes' && (raw as { $expr?: string }).$expr !== undefined);
-  const cls = hasExpr ? ' expr' : kind === 'keyframes' ? ' keyed' : kind === 'link' ? ' linked' : '';
-  const editable = kind === 'static' || kind === 'keyframes';
+  const splitKeyed = kind === 'split' && (raw as { $xy: Prop[] }).$xy.some((a) => keysOf(a));
+  const cls = hasExpr ? ' expr' : kind === 'keyframes' || splitKeyed ? ' keyed' : kind === 'link' ? ' linked' : '';
+  const editable = kind === 'static' || kind === 'keyframes' || kind === 'split';
   const scrubLabel = def.type === 'number' && editable;
   // the viewport's « Choose » button leads here: the row brought into view, its control focused (plan C6)
   const rowRef = useRef<HTMLDivElement>(null), wanted = S.focusProp.value === address;

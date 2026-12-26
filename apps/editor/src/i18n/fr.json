@@ -6524,5 +6524,11 @@
     "double": "Deux fois plus vite",
     "noCurve": "Sans courbe de temps",
     "timeOutside": "Placez d'abord la tête de lecture dans le clip"
+  },
+  "axes": {
+    "separate": "Séparer X et Y",
+    "join": "Rejoindre X et Y",
+    "x": "X",
+    "y": "Y"
   }
 }
