@@ -4,7 +4,7 @@
 
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue } from '@tramme/core';
+import { applyOps, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue } from '@tramme/core';
 import { comp, commit, draft, cancelDraft, S, viewDoc, select, toast, uiTime } from '../state.ts';
 import { assetData, previewReady } from '../preview.ts';
 import { readyRenderer } from '../render-message.ts';
@@ -30,7 +30,8 @@ import { FontField } from './FontField.tsx';
 import { effectAdvice } from '../effect-advice.ts';
 import { GLSL_EXAMPLES } from '../glsl.ts';
 import { distributionVolume, modifierVolume } from '../field-volume.ts';
-import { ColorField, NumberField, openMenu, Popover, Select, Seg, TextInput, Toggle, type MenuItem } from './controls.tsx';
+import { ColorField, fmtNum, NumberField, openMenu, Popover, scrub, Select, Seg, TextInput, Toggle, type MenuItem } from './controls.tsx';
+import { applyEdit, common, parseEdit, sharedSchema } from '../multi-edit.ts';
 import { JsonEditor } from './JsonEditor.tsx';
 import { AnimationRows } from './AnimationSection.tsx';
 import { LookRows, lookRows } from './LookSection.tsx';
@@ -1225,6 +1226,95 @@ function CompInspector({ ctx }: { ctx: Ctx }) {
   );
 }
 
+// ── several layers at once (plan K14) ───────────────────────────
+
+/** a number shared by several layers: their one value, or « mixed »; typed, a value for all or a change to each (+10, -=5, *1.2) */
+function MultiNumber({ values, step, unit, axis, label, onChange }: { values: number[]; step: number; unit?: string; axis?: string; label: string; onChange: (f: (cur: number) => number, live: boolean) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const one = common(values.map((v) => +v.toFixed(6)));
+  const startScrub = (e: PointerEvent) => {
+    if (e.button !== 0 || document.activeElement === e.currentTarget) return;
+    e.preventDefault();
+    scrub(e, 0, step, (d) => onChange((cur) => cur + d, true), (d) => { if (d === null) cancelDraft(); else onChange((cur) => cur + d, false); });
+  };
+  // Enter then the blur it causes: one change, not two (a relative one would be made twice)
+  const handled = useRef(false);
+  const commitText = () => {
+    if (text === null || handled.current) return;
+    handled.current = true;
+    const edit = parseEdit(text);
+    setText(null);
+    if (edit) onChange((cur) => applyEdit(edit, cur), false);
+  };
+  return (
+    <div class={`field num${one.mixed ? ' mixed' : ''}`}>
+      {axis && <span class="axis" onPointerDown={startScrub}>{axis}</span>}
+      <input aria-label={axis ? `${label} ${axis}` : label} value={text ?? (one.mixed ? '' : fmtNum(one.value, step))} placeholder={one.mixed ? t('inspector.mixed') : undefined}
+        onInput={(e) => { handled.current = false; setText((e.target as HTMLInputElement).value); }} onBlur={commitText}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { commitText(); (e.target as HTMLInputElement).blur(); }
+          else if (e.key === 'Escape') { handled.current = true; setText(null); (e.target as HTMLInputElement).blur(); }
+          else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const k = (e.shiftKey ? 10 : e.altKey ? 0.1 : 1) * step * (e.key === 'ArrowUp' ? 1 : -1); setText(null); onChange((cur) => cur + k, false); }
+        }} />
+      {unit && <span class="unit">{unit}</span>}
+    </div>
+  );
+}
+
+/** the settings several layers share: each shows their one value, or « mixed »; a change writes every one of them, in one change */
+function MultiInspector({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
+  const c = ctx.doc.compositions[ctx.compId], reg = S.registry.value;
+  const valueOf = (id: string, name: string, def: PropDef) => { const r = evalSafe(ctx.ev, `${id}.${name}`, ctx.t, ctx.compId); return r.v === undefined ? def.default : r.v; };
+  /** each layer's value changed by f, as one change (a key where it moves) */
+  const write = (name: string, def: PropDef, label: string, f: (cur: unknown, id: string) => unknown, live: boolean) => {
+    let doc = S.doc.peek();
+    const ops: Op[] = [];
+    for (const id of ids) {
+      const o = editAtOps(doc, propPath(ctx.compId, id, name), f(valueOf(id, name, def), id), ctx.t, ctx.fps);
+      ops.push(...o);
+      doc = applyOps(doc, o).doc;
+    }
+    if (live) draft(ops); else commit(t('inspector.setOnN', { name: label, n: ids.length }), ops);
+  };
+  const row = (name: string, def: PropDef) => {
+    const label = tr(def.label) || name, values = ids.map((id) => valueOf(id, name, def)), unit = def.unit ? UNIT[def.unit] : undefined, one = common(values);
+    const step = def.step ?? (def.unit === 'px' ? 1 : 0.01);
+    let field: preact.ComponentChildren;
+    if (def.type === 'number') field = <MultiNumber values={values.map(Number)} step={step} unit={unit} label={label} onChange={(f, live) => write(name, def, label, (cur) => clampTo(def, f(Number(cur))), live)} />;
+    else if (def.type === 'vec2') field = [0, 1].map((k) => <MultiNumber key={k} axis={k ? 'Y' : 'X'} values={values.map((v) => Number((v as number[])?.[k] ?? 0))} step={step} label={label}
+      onChange={(f, live) => write(name, def, label, (cur) => { const v = [...((cur as number[]) ?? [0, 0])]; v[k] = f(Number(v[k] ?? 0)); return v; }, live)} />);
+    else if (def.type === 'bool') field = <div style={{ display: 'flex' }} class={one.mixed ? 'mixed' : ''}><Toggle on={!one.mixed && !!one.value} onChange={(on) => write(name, def, label, () => on, false)} /></div>;
+    else if (def.type === 'enum') field = <Select value={one.mixed ? '' : String(one.value)} options={[...(one.mixed ? [['', t('inspector.mixed')] as [string, string]] : []), ...def.options!.map((o) => [o, t(ENUM_LABEL[o] ?? o)] as [string, string])]} onChange={(v) => { if (v) write(name, def, label, () => v, false); }} />;
+    // a colour, or a paint that is one plain colour in every layer (a gradient is set on one layer at a time)
+    else if (def.type === 'color' || (def.type === 'paint' && values.every((v) => typeof v === 'string' || v === null))) field = one.mixed
+      ? <button type="button" class="btn sm mixed-colour" title={t('inspector.mixed')} onClick={() => write(name, def, label, () => rawColor(values[0]), false)}>{t('inspector.mixed')}</button>
+      : one.value === null ? <NullPaint onSet={() => write(name, def, label, () => '#FFFFFF', false)} />
+      : <ColorField value={rawColor(one.value)} tokens={ctx.tokens} onDraft={(v) => write(name, def, label, () => v, true)} onCommit={(v) => write(name, def, label, () => v, false)} />;
+    else if (def.type === 'paint') field = <span class="prop-note">{t('inspector.mixed')}</span>;
+    else field = <TextInput value={one.mixed ? '' : String(one.value ?? '')} placeholder={one.mixed ? t('inspector.mixed') : undefined} label={label} onCommit={(v) => write(name, def, label, () => v, false)} />;
+    return (
+      <div class="prop" key={name} data-multi={name}>
+        <span />
+        <span class="plabel static" title={tr(def.description) || label}>{label}</span>
+        <div class="pvalue">{field}</div>
+        <span />
+      </div>
+    );
+  };
+  const transform = Object.entries(TRANSFORM_SCHEMA).filter(([, d]) => d.type === 'number' || d.type === 'vec2' || d.type === 'bool');
+  const shared = Object.entries(sharedSchema(reg, ids.map((id) => c.layers[id].type)));
+  return (
+    <>
+      <div class="multi-head"><Icon name="layers" /><span>{t('inspector.nLayersSelected', { n: ids.length })}</span><button class="btn sm" onClick={() => select([ids[0]])}>{t('inspector.inspectTheFirst')}</button></div>
+      <Section id="multi-transform" title={t('inspector.transform')}>{transform.map(([n, d]) => row(`transform.${n}`, d))}</Section>
+      {shared.length > 0 && <Section id="multi-shared" title={t('inspector.sharedSettings')}>{shared.map(([n, d]) => row(n, d))}</Section>}
+      <p class="hint multi-hint">{t('inspector.relativeHint')}</p>
+    </>
+  );
+}
+
+const clampTo = (def: PropDef, v: number) => Math.min(def.max ?? Infinity, Math.max(def.min ?? -Infinity, v));
+
 export function Inspector() {
   const doc = viewDoc.value, c = comp.value, now = uiTime.value, reg = S.registry.value;
   const compId = S.compId.value;
@@ -1232,13 +1322,7 @@ export function Inspector() {
   const ev = useMemo(() => new Evaluator(doc, reg, { data: assetData, allowExpressions: !isolated }), [doc, reg, isolated]);
   const ctx: Ctx = { doc, compId, t: now, fps: c.fps, ev, tokens: doc.tokens, isolated };
   const sel = S.selection.value.filter((id) => c.layers[id]);
-  if (sel.length > 1) {
-    return (
-      <div class="inspector">
-        <div class="empty"><Icon name="layers" />{t('inspector.nLayersSelected', { n: sel.length })}<button class="btn sm" onClick={() => select([sel[0]])}>{t('inspector.inspectTheFirst')}</button></div>
-      </div>
-    );
-  }
+  if (sel.length > 1) return <div class="inspector"><MultiInspector ctx={ctx} ids={sel} /></div>;
   // a locked layer (by itself or its group) shows its settings without letting them change, and says why (plan K9)
   const lockedBy = sel.length ? layerLocked(c, sel[0]) : null;
   if (lockedBy) return (

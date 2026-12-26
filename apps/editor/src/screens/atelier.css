@@ -1047,3 +1047,9 @@ svg.i.flip { transform: rotate(180deg); }
 .viewport svg.overlay .pen-point { fill: #fff; stroke: var(--accent, #FF4F79); }
 .viewport svg.overlay .pen-point.first { fill: var(--accent, #FF4F79); }
 @media (max-width: 480px) { .viewport .draw-bar { top: auto; bottom: 8px; transform: none; flex-direction: row; left: 50%; translate: -50% 0; } }
+
+/* several layers at once (plan K14) */
+.inspector .multi-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-weight: 600; }
+.inspector .multi-head .btn { margin-left: auto; font-weight: normal; }
+.inspector .field.num.mixed input::placeholder, .inspector .mixed-colour { font-style: italic; opacity: .8; }
+.inspector .multi-hint { padding: 0 12px 12px; }

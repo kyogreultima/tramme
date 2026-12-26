@@ -250,16 +250,13 @@ export function Popover({ anchor, onClose, children, class: cls = '', align = 'l
 }
 
 // ── numbers ──────────────────────────────────────────────────
-const fmtNum = (v: number, step: number) => {
+export const fmtNum = (v: number, step: number) => {
   const d = step >= 1 ? 1 : step >= 0.1 ? 2 : 3;
   return String(+v.toFixed(d));
 };
 /** '12', '1,5', '100+20', '50*2': simple arithmetic only */
-export function parseNumber(s: string): number | null {
-  const t = s.replace(/,/g, '.').replace(/\s+/g, '');
-  if (!/^[-+*/().\d]+$/.test(t)) return null;
-  try { const v = Function(`"use strict";return (${t});`)(); return Number.isFinite(v) ? v : null; } catch { return null; }
-}
+export { parseNumber } from '../number-text.ts';
+import { parseNumber } from '../number-text.ts';
 
 /** start a horizontal scrub: calls onMove with the accumulated value, onEnd once */
 export function scrub(e: PointerEvent, start: number, step: number, onMove: (v: number) => void, onEnd: (v: number | null) => void, clamp?: (v: number) => number) {

@@ -184,6 +184,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Copy and paste groups with what they hold, Paste in place (Ctrl+Shift+V) and Paste here from the picture's menu.
 - Layers copied go on the system clipboard: paste them in another tab or project, with the files, fonts, tokens and styles they use.
 - Paste a picture, an SVG, words or a link copied from elsewhere: each becomes a layer in the middle of the picture.
+- The inspector sets several layers at once: shared settings, Mixed where they differ, and +10, -=5, *1.2 or /2 to change each layer's own value.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
