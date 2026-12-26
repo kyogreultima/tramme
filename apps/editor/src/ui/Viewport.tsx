@@ -34,13 +34,15 @@ import { ensureDeclared, ensureSandboxDoc, moduleItemsOf } from '../plugins/sand
 import { fileProject, sameFileProject } from '../files.ts';
 import { handheld, NumberField, openMenu, Popover, type MenuItem } from './controls.tsx';
 import { Icon } from './icons.tsx';
-import { m, t, tr } from '../i18n/index.ts';
+import { m, num, t, tr } from '../i18n/index.ts';
 import { picking, pixelAt } from '../dropper.ts';
 import { grading, Scopes } from './Scopes.tsx';
 import { Loader } from './Logo.tsx';
 import { plainRenderMessage, readyRenderer } from '../render-message.ts';
 import { WebSceneFrames } from './WebSceneFrames.tsx';
-import { apply, corners, geometry, outline, poly, worldBox, type Geo } from './geometry.ts';
+import { apply, boxOfLayers, corners, geometry, outline, poly, worldBox, type Geo } from './geometry.ts';
+import { colourOps, frameRect, measureGaps } from '../measure.ts';
+import { Loupe, PointerCoords, pointerAt } from './MeasureOverlay.tsx';
 import { openLayerMenu } from './LeftPanel.tsx';
 import { carriesFiles, draggedCount, dropHint, dropOnFrame, dropOnPicture, takeDrag } from './file-drop.tsx';
 import { ASSET_MIME, COMP_MIME } from './timeline/assets-drag.ts';
@@ -114,6 +116,8 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   const [box, setBox] = useState({ w: 800, h: 600 });
   const [hover, setHover] = useState<string | null>(null);
   const [spaceDown, setSpace] = useState(false);
+  // Alt held: the gaps from the chosen layers to the one under the pointer, or to the frame (plan K19)
+  const [altDown, setAlt] = useState(false);
   /** the lines and gaps a gesture snaps to, while it does (plan K2) */
   const [snapped, setSnapped] = useState<{ lines: SnapLine[]; gaps: SnapGap[] } | null>(null);
   /** a guide being pulled from a ruler, where it is now (plan K3) */
@@ -184,10 +188,11 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     return () => ro.disconnect();
   }, []);
   useEffect(() => {
-    const down = (e: KeyboardEvent) => { if (e.code === 'Space' && (e.target as HTMLElement).tagName !== 'INPUT' && (e.target as HTMLElement).tagName !== 'TEXTAREA') setSpace(true); };
-    const up = (e: KeyboardEvent) => { if (e.code === 'Space') setSpace(false); };
-    addEventListener('keydown', down); addEventListener('keyup', up);
-    return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); };
+    const down = (e: KeyboardEvent) => { if (e.code === 'Space' && (e.target as HTMLElement).tagName !== 'INPUT' && (e.target as HTMLElement).tagName !== 'TEXTAREA') setSpace(true); if (e.key === 'Alt') setAlt(true); };
+    const up = (e: KeyboardEvent) => { if (e.code === 'Space') setSpace(false); if (e.key === 'Alt') setAlt(false); };
+    const away = () => setAlt(false);
+    addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', away);
+    return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', away); };
   }, []);
 
   const [inTop, inRight, inBottom, inLeft] = inset;
@@ -834,7 +839,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     if (commit(label, ops)) select([id]);
     return id;
   };
-  const toolLabel = (tl: DrawTool) => ({ select: t('viewport.tool_select'), text: t('viewport.tool_text'), rect: t('viewport.tool_rect'), ellipse: t('viewport.tool_ellipse'), line: t('viewport.tool_line'), arrow: t('viewport.tool_arrow'), pen: t('viewport.tool_pen'), pencil: t('viewport.tool_pencil'), hand: t('viewport.tool_hand'), camera: t('viewport.tool_camera') })[tl];
+  const toolLabel = (tl: DrawTool) => ({ select: t('viewport.tool_select'), text: t('viewport.tool_text'), rect: t('viewport.tool_rect'), ellipse: t('viewport.tool_ellipse'), line: t('viewport.tool_line'), arrow: t('viewport.tool_arrow'), pen: t('viewport.tool_pen'), pencil: t('viewport.tool_pencil'), hand: t('viewport.tool_hand'), camera: t('viewport.tool_camera'), dropper: t('viewport.tool_dropper') })[tl];
   // ── the composition's camera (plan K17) ──
   /** the camera as the composition has it at this instant */
   const camNow = (): Cam => {
@@ -862,9 +867,21 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   };
 
   /** a drag or a click with a tool other than the selection */
+  /** the pipette (plan K19): the colour under the pointer copied; with Shift, given to the chosen layers' colour too */
+  const pickHere = (e: PointerEvent) => {
+    try { preview.renderer?.render(uiTime.peek()); } catch { /* the last picture, then */ }
+    const hex = pixelAt(preview.canvas, e.clientX, e.clientY);
+    preview.invalidate();
+    if (!hex) return;
+    void navigator.clipboard?.writeText(hex).catch(() => {});
+    const ops = e.shiftKey ? colourOps(S.doc.peek(), compId, selected, hex, S.time.peek(), reg) : [];
+    if (ops.length) commit(t('viewport.colourPicked', { hex }), ops);
+    toast(t('viewport.colourCopied', { hex }), 'info', 1500);
+  };
   const drawWith = (tl: DrawTool, e: PointerEvent) => {
     const a = toComp(e);
     if (tl === 'hand') { dragPan(e); return; }
+    if (tl === 'dropper') { pickHere(e); return; }
     if (tl === 'camera') { dragCamera(e, a); return; }
     if (tl === 'pen') { penDown(e, a); return; }
     if (tl === 'pencil') {
@@ -966,6 +983,8 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   };
 
   const onMove = (e: PointerEvent) => {
+    pointerAt.value = { comp: toComp(e), client: [e.clientX, e.clientY] };
+    if (e.altKey !== altDown) setAlt(e.altKey);
     if (pen && !e.buttons) { setPen({ ...pen, at: toComp(e) }); return; }
     if (e.buttons || bare) return;
     const id = pick(toComp(e));
@@ -1036,6 +1055,12 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   };
 
   const hoverGeo = hover ? geometry(layerAt, c, hover, now) : null;
+  // Alt held over the picture with layers chosen: their gaps to the layer under the pointer, or to the frame (plan K19)
+  const measured = (() => {
+    if (bare || !altDown || !selected.length || !pointerAt.value) return null;
+    const a = boxOfLayers(layerAt, c, selected, now), b = hover ? worldBox(layerAt, c, hover, now) : frameRect(c);
+    return a && b ? measureGaps(a, b) : null;
+  })();
   const pending = S.proposal.value?.status === 'pending' && previewDoc.value;
   const handleR = (coarse ? 11 : 5) / scale;
   const grid = S.grid.value, safe = S.safe.value, onion = S.onion.value;
@@ -1119,10 +1144,12 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
         }).filter((x): x is NonNullable<typeof x> => !!x);
         return <DepthPanel items={items} cam={camNow()} compId={compId} comp={[c.width, c.height]} now={now} />;
       })()}
+      {!bare && <PointerCoords />}
+      {(picking.value || (!bare && S.tool.value === 'dropper')) && <Loupe canvas={() => preview.canvas} render={() => preview.renderer?.render(uiTime.peek())} />}
       {!bare && <div class="draw-bar" role="toolbar" aria-label={t('viewport.tools')}>
-        {DRAW_TOOLS.map((x) => <button key={x.id} type="button" class={`icon-btn${S.tool.value === x.id ? ' on' : ''}`} data-tool={x.id} aria-pressed={S.tool.value === x.id} title={`${toolLabel(x.id)} (${x.shift ? 'Shift+' : ''}${x.key.toUpperCase()})`} onClick={() => { setPen(null); S.tool.value = x.id; }}><Icon name={({ select: 'cursor', text: 'text', rect: 'rect', ellipse: 'ellipse', line: 'line', arrow: 'arrow', pen: 'bezier', pencil: 'pencil', hand: 'hand', camera: 'film' } as const)[x.id]} /></button>)}
+        {DRAW_TOOLS.map((x) => <button key={x.id} type="button" class={`icon-btn${S.tool.value === x.id ? ' on' : ''}`} data-tool={x.id} aria-pressed={S.tool.value === x.id} title={`${toolLabel(x.id)} (${x.shift ? 'Shift+' : ''}${x.key.toUpperCase()})`} onClick={() => { setPen(null); S.tool.value = x.id; }}><Icon name={({ select: 'cursor', text: 'text', rect: 'rect', ellipse: 'ellipse', line: 'line', arrow: 'arrow', pen: 'bezier', pencil: 'pencil', hand: 'hand', camera: 'film', dropper: 'dropper' } as const)[x.id]} /></button>)}
       </div>}
-      <div class={`stage${picking.value ? ' picking' : ''}${scale * (window.devicePixelRatio || 1) >= 2 ? ' pixels' : ''}${!bare && S.tool.value !== 'select' ? ` drawing tool-${S.tool.value}` : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={onContextMenu} onDblClick={onDblClick} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+      <div class={`stage${picking.value ? ' picking' : ''}${scale * (window.devicePixelRatio || 1) >= 2 ? ' pixels' : ''}${!bare && S.tool.value !== 'select' ? ` drawing tool-${S.tool.value}` : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={onContextMenu} onDblClick={onDblClick} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => { setHover(null); pointerAt.value = null; }}>
         <WebSceneFrames doc={doc} compId={compId} now={now} scale={scale} projectId={projectId} layerAt={layerAt} />
         {writing && writing.compId === compId && (() => {
           // its last place kept while the preview is made anew (a zoom, a quality change): the field is never taken away mid-word
@@ -1186,6 +1213,9 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
               : <g key={`g${i}`}><line class="snap-gap" x1={g.at} y1={g.from} x2={g.at} y2={g.to} /><text class="snap-label" x={g.at + 4 / scale} y={(g.from + g.to) / 2} style={{ fontSize: 10 / scale }}>{Math.round(g.length)}</text></g>)}
           </g>}
           {hoverGeo && <polygon class="gizmo-hover" points={poly(outline(hoverGeo, c))} />}
+          {measured && <g class="measure">
+            {measured.map((g, i) => <g key={`m${i}`}><line class="measure-gap" x1={g.from[0]} y1={g.from[1]} x2={g.to[0]} y2={g.to[1]} /><text class="measure-label" x={(g.from[0] + g.to[0]) / 2 + (g.axis === 'y' ? 4 / scale : 0)} y={(g.from[1] + g.to[1]) / 2 - (g.axis === 'x' ? 4 / scale : 0)} style={{ fontSize: 11 / scale }}>{num(g.length, 1)}</text></g>)}
+          </g>}
           {!bare && selected.length > 1 && selected.map((id) => { const g = geometry(layerAt, c, id, now); return g && <polygon key={id} class="gizmo-box" points={poly(outline(g, c))} />; })}
           {!bare && selected.length > 1 && (() => {
             // the common box (plan K1): its corners scale all of them, the handle above it turns them

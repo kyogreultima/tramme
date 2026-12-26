@@ -339,3 +339,12 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .command-kind { font-size: 11px; }
 .command-none { padding: 12px 8px; }
 @media (max-width: 480px) { .command-kind { display: none; } }
+
+/* measuring in the picture (plan K19) */
+.overlay .measure-gap { stroke: #FF4F79; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.overlay .measure-label { fill: #FF4F79; font-family: var(--mono); paint-order: stroke; stroke: rgba(0, 0, 0, .6); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.pointer-coords { position: absolute; left: 8px; bottom: 8px; z-index: 6; padding: 2px 6px; border-radius: 5px; background: var(--surface-1, #1d2433); color: var(--text-2); font: 500 11px var(--mono); pointer-events: none; }
+.loupe { position: fixed; z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
+.loupe canvas { width: 120px; height: 120px; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 4px 14px rgba(0, 0, 0, .4); image-rendering: pixelated; }
+.loupe-hex { padding: 1px 5px; border-radius: 4px; background: rgba(0, 0, 0, .7); color: #fff; font: 500 11px var(--mono); }
+@media (max-width: 480px) { .pointer-coords { bottom: 56px; } }

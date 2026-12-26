@@ -3,6 +3,9 @@
 
 import { comp, commit, redo, S, saveNow, select, selectAll, toast, undo } from '../state.ts';
 import { addMarkerOps, snap } from '../model.ts';
+import { Evaluator } from '@tramme/core';
+import { assetData } from '../preview.ts';
+import { copiedPosition, pastePositionOps, positionText } from '../measure.ts';
 import { settingsOpen } from '../settings.ts';
 import { t } from '../i18n/index.ts';
 import { commandById } from '../commands.ts';
@@ -39,6 +42,8 @@ export const ACTIONS: Record<string, Action> = {
   flipH: { when: some, run: () => flipSelection('x') },
   flipV: { when: some, run: () => flipSelection('y') },
   resetTransform: { when: some, run: resetTransform },
+  copyPosition: { when: () => chosen().length === 1, run: copyPosition },
+  pastePosition: { when: () => some() && !!copiedPosition.value, run: () => { const p = copiedPosition.value!; commit(t('commands.pastePosition'), pastePositionOps(S.doc.peek(), S.compId.peek(), chosen(), p, S.time.peek())); } },
   front: { when: some, run: () => arrange('front') },
   forward: { when: some, run: () => arrange('forward') },
   backward: { when: some, run: () => arrange('backward') },
@@ -55,7 +60,7 @@ export const ACTIONS: Record<string, Action> = {
   zoomOut: { run: () => viewControl.step?.(-1) },
   rulers: flag(S.rulers), grid: flag(S.grid), safe: flag(S.safe), magnet: flag(S.magnet), depthView: flag(S.depthView),
   'tool.select': tool('select'), 'tool.text': tool('text'), 'tool.rect': tool('rect'), 'tool.ellipse': tool('ellipse'), 'tool.line': tool('line'), 'tool.arrow': tool('arrow'),
-  'tool.pen': tool('pen'), 'tool.pencil': tool('pencil'), 'tool.hand': tool('hand'), 'tool.camera': tool('camera'),
+  'tool.pen': tool('pen'), 'tool.pencil': tool('pencil'), 'tool.hand': tool('hand'), 'tool.camera': tool('camera'), 'tool.dropper': tool('dropper'),
   play: { run: () => { S.playing.value = !S.playing.peek(); } },
   split: { run: () => { runEdit('split'); } },
   trimIn: { run: () => { runEdit('trimIn'); } },
@@ -64,6 +69,15 @@ export const ACTIONS: Record<string, Action> = {
   unlink: { when: some, run: () => { runEdit('unlink'); } },
   marker: { run: () => addMarkerHere() },
 };
+
+/** the chosen layer's position at the playhead, kept to paste on others and put on the clipboard as text (plan K19) */
+function copyPosition() {
+  const [id] = chosen(), at = new Evaluator(S.doc.peek(), S.registry.peek(), { data: assetData }).layerAt(id, S.time.peek(), S.compId.peek())?.transform.position;
+  if (!at) return;
+  copiedPosition.value = [at[0], at[1]];
+  void navigator.clipboard?.writeText(positionText(copiedPosition.value)).catch(() => {});
+  toast(t('commands.positionCopied', { at: positionText(copiedPosition.value) }), 'info', 1500);
+}
 
 /** a marker at the playhead (M) */
 export function addMarkerHere() { const c = comp.peek(); commit(t('timeline.addMarkerHere'), addMarkerOps(c, S.compId.peek(), snap(S.time.peek(), c.fps), (n) => t('timeline.markerN', { n }))); }

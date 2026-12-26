@@ -2526,6 +2526,9 @@
     "pasteHere": "Coller ici",
     "pasteText": "Coller un texte",
     "rotateHint": "Glissez pour tourner le calque",
+    "tool_dropper": "Pipette (Maj : donner la couleur aux calques choisis)",
+    "colourCopied": "Couleur {hex} copiée",
+    "colourPicked": "Couleur {hex}",
     "tool_camera": "Caméra",
     "moveLayers": "Déplacer {n} calques",
     "dropHere": "Relâchez pour le poser sur l'image, ici",
@@ -6295,6 +6298,9 @@
     "kindPreset": "Preset",
     "kindLayer": "Calque",
     "kindSetting": "Réglage",
+    "copyPosition": "Copier la position",
+    "pastePosition": "Coller la position",
+    "positionCopied": "Position {at} copiée",
     "trimOut": "Couper la fin à la tête de lecture"
   }
 }

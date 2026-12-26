@@ -190,6 +190,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Camera and depth: views of the layers from above and from the side, depth and focus dragged there, a camera tool to move, zoom and focus the camera in the picture, and the camera moves at hand.
 - One table of the editor's commands (name, key, group): the layer menus read it everywhere, and the assistant reads the commands and their keys from it.
 - Ctrl+K searches the commands (with their keys), the effects, the presets, the layers and the chosen layer's settings, in English or French, the last choices first.
+- Measure and inspect in the picture: Alt shows the gaps to the hovered layer or the frame, the pointer's coordinates show in a corner, a pipette tool (D) with a loupe copies a colour (Shift gives it to the chosen layers), and a layer's position can be copied and pasted.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

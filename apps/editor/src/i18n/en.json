@@ -2526,6 +2526,9 @@
     "pasteHere": "Paste here",
     "pasteText": "Paste a text",
     "rotateHint": "Drag to turn the layer",
+    "tool_dropper": "Pipette (Shift: give the colour to the chosen layers)",
+    "colourCopied": "Colour {hex} copied",
+    "colourPicked": "Colour {hex}",
     "tool_camera": "Camera",
     "moveLayers": "Move {n} layers",
     "dropHere": "Release to put it on the picture here",
@@ -3914,6 +3917,9 @@
     "kindPreset": "Preset",
     "kindLayer": "Layer",
     "kindSetting": "Setting",
+    "copyPosition": "Copy the position",
+    "pastePosition": "Paste the position",
+    "positionCopied": "Position {at} copied",
     "trimOut": "Trim the end to the playhead"
   }
 }

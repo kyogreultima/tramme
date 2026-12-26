@@ -37,6 +37,7 @@ import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts'
 import { similarLayers } from '../select-picture.ts';
 import { followPathOps, positionKeys } from '../motion-path.ts';
 import { commandItem } from './command-actions.ts';
+import { copiedPosition } from '../measure.ts';
 import { alignMenu, arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, replaceMediaMenu, resetTransform, refuseLocked, revealInList, toggleHide, toggleIsolate, toggleLock, toPathsMenu, unlockAll, ungroupSelection } from './layer-actions.ts';
 import { lockOps, mediaPropOf } from '../layer-ops.ts';
 import { openShelfTab, ShelfPanel, type ShelfTab } from './Shelf.tsx';
@@ -351,7 +352,8 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(opts.before?.length ? [...opts.before, 'sep' as const] : []),
     ...(opts.rename ? [{ label: t('common.rename'), icon: 'text' as const, onClick: opts.rename }] : []),
     // the commands of the table (plan K18): the same name, key and condition in every menu and in the search
-    ...['cut', 'copy', 'paste', 'pasteInPlace', 'pasteAttributes', 'duplicate'].map((x) => commandItem(x)),
+    ...['cut', 'copy', 'paste', 'pasteInPlace', 'pasteAttributes', 'duplicate', 'copyPosition'].map((x) => commandItem(x)),
+    ...(copiedPosition.value ? [commandItem('pastePosition')] : []),
     'sep',
     commandItem('group'),
     ...(l.type === 'group' ? [commandItem('ungroup')] : []),

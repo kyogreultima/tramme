@@ -1539,8 +1539,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
     - [x] **K18.2** `Ctrl+K` : une fenêtre de recherche sur les commandes de la table, les effets, les presets, les calques et les réglages du calque choisi, cherchés dans les deux langues, chaque commande avec sa touche, les dernières utilisées en tête. Test navigateur.
       - **Fait** : `ui/CommandSearch.tsx` (Ctrl+K) sur `command-search.ts` (`rankFound`, recherche du rayon réutilisée, mots dans les deux langues) : commandes faisables avec leur touche, calques, réglages du calque choisi (`focusProp`), effets et presets (`takeShelf`) ; les six derniers choix en tête (`recentSearch`). Tests `command-search.test.ts` (unitaire et navigateur).
 
-- [ ] **K19 · Mesurer et inspecter** `fonction` `idée` `S`
+- [x] **K19 · Mesurer et inspecter** `fonction` `idée` `S`
   - `Alt` maintenu : distances entre la sélection et le calque survolé ; pipette ; loupe ; coordonnées du pointeur ; coller une position copiée.
+  - **Fait** : `measure.ts` (`measureGaps`, `frameRect`, `pastePositionOps`, `colourOps`) et `ui/MeasureOverlay.tsx` (coordonnées du pointeur, loupe) : `Alt` maintenu montre les écarts entre la sélection et le calque survolé ou le cadre ; outil pipette (`D`) avec loupe, la couleur copiée, `Maj` la donne aux calques choisis (la loupe sert aussi à la pipette des champs couleur) ; « Copier la position » et « Coller la position » dans le menu du calque et la table de commandes. Tests `measure.test.ts` (unitaire et navigateur).
 
 - [ ] **K20 · Les raccourcis ne marchent pas tous sur un clavier français** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/ui/timeline/shortcuts.ts` (`commandFor` l. 33, `markerJump` l. 29), `apps/editor/src/ui/shell.tsx`.

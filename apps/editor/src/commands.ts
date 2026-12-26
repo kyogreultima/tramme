@@ -69,6 +69,9 @@ export const COMMANDS: CommandDef[] = [
   { id: 'tool.pencil', label: m('viewport.tool_pencil'), keys: 'N', group: 'tool', icon: 'pencil' },
   { id: 'tool.hand', label: m('viewport.tool_hand'), keys: 'H', group: 'tool', icon: 'hand' },
   { id: 'tool.camera', label: m('viewport.tool_camera'), keys: 'C', group: 'tool', icon: 'film' },
+  { id: 'tool.dropper', label: m('viewport.tool_dropper'), keys: 'D', group: 'tool', icon: 'dropper' },
+  { id: 'copyPosition', label: m('commands.copyPosition'), group: 'layer', icon: 'copy' },
+  { id: 'pastePosition', label: m('commands.pastePosition'), group: 'layer', icon: 'paste' },
   // time
   { id: 'play', label: m('commands.play'), keys: 'Space', group: 'timeline', icon: 'play' },
   { id: 'split', label: m('timeline.split'), keys: 'Ctrl+B', group: 'timeline', icon: 'cut' },
