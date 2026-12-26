@@ -15,7 +15,7 @@ import { DOCUMENT } from '@tramme/project';
 import { fromLaterVersion, upgradeDoc, type TrammeDoc } from '@tramme/core';
 import { api } from './api.ts';
 import { preview } from './preview.ts';
-import { comp, commit, hooks, load, S, select, setTime, undo } from './state.ts';
+import { comp, commit, hooks, load, S, screenDoc, select, setTime, undo } from './state.ts';
 import { measureRhythm } from './critic/rhythm.ts';
 import { transcribeAsset } from './speech.ts';
 import { aiRoute, callTool, chat, chatId, loadChats, runTool, watchCompanion } from './ai/index.ts';
@@ -114,7 +114,7 @@ async function openProject(id: string) {
   // send, running, chat and stop drive a turn of the assistant as the message box does; rhythm measures the composition on screen as the critic does
   const rhythm = () => measureRhythm(comp.peek().duration, (t) => preview.thumbnail(t, 480));
   // transcribe starts a media's transcription as its Transcribe button does (the proofs, scripts/proofs.ts); callTool runs one of the assistant's own tools as a model calls it
-  (window as any).__tramme = { S, preview, select, setTime, undo, commit, runTool, callTool, transcribe: transcribeAsset, exportQueue, send, running, chat, chatId, stop, aiRoute, rhythm };
+  (window as any).__tramme = { S, screenDoc, preview, select, setTime, undo, commit, runTool, callTool, transcribe: transcribeAsset, exportQueue, send, running, chat, chatId, stop, aiRoute, rhythm };
 }
 
 const query = new URLSearchParams(location.search);

@@ -13,6 +13,8 @@ import { pluginHost } from '../plugins/index.ts';
 import { ensureDeclared, ensureSandboxDoc, moduleItemsOf } from '../plugins/sandbox-draw.ts';
 import { fileProject, sameFileProject } from '../files.ts';
 import { prefs } from '../settings.ts';
+import { lockOps, layerLocked } from '../layer-ops.ts';
+import { layerName } from '../model.ts';
 import { addModifierOps, editAtOps, fixedOps, folderOf, imagesIn, keyAtOps, keyIndexAt, keysOf, removeKeyOps, removeModifierOps, setAtOps, snap, freshId, cutEndOps, fmtSeconds } from '../model.ts';
 import { addressDef, componentOf, detachPlan, modsOf, modifierParams, paramDef, reactSignal, sceneParamDef, sceneParams, type ReactShape } from '@tramme/core';
 import { SceneSchema } from '@tramme/project';
@@ -1237,6 +1239,14 @@ export function Inspector() {
       </div>
     );
   }
+  // a locked layer (by itself or its group) shows its settings without letting them change, and says why (plan K9)
+  const lockedBy = sel.length ? layerLocked(c, sel[0]) : null;
+  if (lockedBy) return (
+    <div class="inspector">
+      <div class="locked-note" role="status"><Icon name="lock" />{t('inspector.lockedName', { name: layerName(lockedBy, c.layers[lockedBy]) })}<button class="btn sm" onClick={() => commit(t('panel.unlock'), lockOps(doc, compId, [lockedBy]))}>{t('panel.unlock')}</button></div>
+      <fieldset class="locked-fields" disabled inert><LayerInspector ctx={ctx} id={sel[0]} /></fieldset>
+    </div>
+  );
   return <div class="inspector">{sel.length ? <LayerInspector ctx={ctx} id={sel[0]} /> : <CompInspector ctx={ctx} />}</div>;
 }
 

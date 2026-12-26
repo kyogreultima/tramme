@@ -8,7 +8,7 @@ import { editAtOps as editAt, layerName, topLayers } from '../model.ts';
 import { t } from '../i18n/index.ts';
 import { assetData, preview } from '../preview.ts';
 import { alignTarget, alignToMoves, deltaIn, distributeMoves, sameSizeScales, type Align, type AlignTo } from '../move-many.ts';
-import { arrangeOps, groupOps, lockOps, mediaPropOf, replaceMediaOps, resetTransformOps, ungroupOps, type Arrange } from '../layer-ops.ts';
+import { arrangeOps, groupOps, hideOps, lockOps, lockReason, unlockAllOps, mediaPropOf, replaceMediaOps, resetTransformOps, ungroupOps, type Arrange } from '../layer-ops.ts';
 import { clipboard, runEdit } from './timeline/edit-keys.ts';
 import { geometry, worldBox } from './geometry.ts';
 import { openMenu, type MenuItem } from './controls.tsx';
@@ -37,6 +37,25 @@ export function ungroupSelection() {
 }
 
 export function toggleLock() { const ops = lockOps(S.doc.peek(), S.compId.peek(), selection()); if (ops.length) commit(t('panel.lock'), ops); }
+
+/** the chosen layers hidden, or shown again (plan K9) */
+export function toggleHide() { const ops = hideOps(S.doc.peek(), S.compId.peek(), selection()); if (ops.length) commit(t('panel.visibility'), ops); }
+
+/** the chosen layers drawn alone in the preview, or all of them again (plan K9); the document is not changed */
+export function toggleIsolate() {
+  const sel = selection(), cur = S.isolate.peek();
+  S.isolate.value = cur?.length || !sel.length ? null : sel;
+}
+
+export function unlockAll() { const ops = unlockAllOps(S.doc.peek(), S.compId.peek()); if (ops.length) commit(t('panel.unlockAll'), ops); }
+
+/** refuses to change locked layers, with the reason (plan K9): true when it refused */
+export function refuseLocked(ids: string[]): boolean {
+  const c = comp.peek(), why = lockReason(c, ids);
+  if (!why) return false;
+  toast(why.kind === 'track' ? t('timeline.trackLocked') : t('panel.layerLockedName', { name: layerName(why.id, c.layers[why.id]) }), 'error');
+  return true;
+}
 
 export function arrange(how: Arrange) {
   const ops = arrangeOps(S.doc.peek(), S.compId.peek(), selection(), how);

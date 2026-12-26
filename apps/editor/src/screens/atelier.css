@@ -1009,3 +1009,12 @@ svg.i.flip { transform: rotate(180deg); }
 .motion-path .path-dot { fill: var(--accent); pointer-events: none; }
 .motion-path .path-tangent { stroke: var(--accent); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
 .motion-path .path-key.bent { fill: var(--accent); }
+
+/* a locked layer's settings, seen and not changed (plan K9) */
+.inspector .locked-note { display: flex; align-items: center; gap: 8px; margin: 8px; padding: 8px 10px; border-radius: 6px; background: var(--surface-2, rgba(127,127,127,.12)); font-size: 12px; }
+.inspector .locked-note .btn { margin-left: auto; }
+.inspector .locked-fields { border: 0; margin: 0; padding: 0; min-width: 0; opacity: .6; pointer-events: none; }
+.tree-row .row-lock.on, .tl-lock.on { color: var(--accent, #FF4F79); }
+.tl-name .tl-lock { margin-left: 4px; background: none; border: 0; padding: 0 2px; color: inherit; opacity: 0; cursor: pointer; display: grid; }
+.tl-name:hover .tl-lock, .tl-name .tl-lock.on, .tl-name .tl-lock:focus-visible { opacity: 1; }
+.stage .isolated-hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 4; }

@@ -26,7 +26,7 @@ import { cancelVoiceover } from '../voiceover-run.ts';
 import { setRangeOps } from '../exportspan.ts';
 import { t } from '../i18n/index.ts';
 import { LaterDocNotice, SaveHeldDialog } from './SaveHeld.tsx';
-import { ALIGN_WAYS, alignSelection, nudgeOps, arrange, cutLayers, groupSelection, toggleLock, ungroupSelection } from './layer-actions.ts';
+import { ALIGN_WAYS, alignSelection, nudgeOps, arrange, cutLayers, groupSelection, toggleHide, toggleIsolate, toggleLock, ungroupSelection } from './layer-actions.ts';
 
 /** the shortcuts of a project open, the same in the studio and the atelier */
 /** the move the arrows with Alt have made so far, while a key is held (plan K7) */
@@ -54,7 +54,9 @@ export function useShortcuts() {
       }
       if (mod && !e.altKey && e.key.toLowerCase() === 'x' && S.selection.peek().length) { e.preventDefault(); cutLayers(deleteSelection); return; }
       if (mod && !e.altKey && e.key.toLowerCase() === 'g') { e.preventDefault(); if (e.shiftKey) ungroupSelection(); else groupSelection(); return; }
-      if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l') { e.preventDefault(); toggleLock(); return; }
+      // locked and hidden by the key's place too, so a layout that moves the letters keeps them (plan K9)
+      if (mod && e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) { e.preventDefault(); toggleLock(); return; }
+      if (mod && e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'h' || e.code === 'KeyH')) { e.preventDefault(); toggleHide(); return; }
       if (mod && !e.altKey && (e.code === 'BracketRight' || e.code === 'BracketLeft')) { e.preventDefault(); arrange(e.code === 'BracketRight' ? (e.shiftKey ? 'front' : 'forward') : (e.shiftKey ? 'back' : 'backward')); return; }
       if (runEditKey(e)) return;
       // I and O: the start and the end of what an export renders (two marks on the ruler)
@@ -66,6 +68,7 @@ export function useShortcuts() {
       }
       // Shift+Z: the whole timeline in view
       if (!mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); pps.value = 0; return; }
+      if (!mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); toggleIsolate(); return; }
       if (e.code === 'Space') { e.preventDefault(); S.playing.value = !S.playing.value; return; }
       // Alt and the arrows move the chosen layers by 1 px, with Shift by 10 (plan K7); a key held is one change
       if (e.altKey && !mod && e.key.startsWith('Arrow') && S.selection.peek().length) {

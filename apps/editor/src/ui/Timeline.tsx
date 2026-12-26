@@ -10,6 +10,8 @@ import { chapterList, chaptersOf, cutsOf, isLocked, layerActive, pointer, ripple
 import { animatorBands, animatorsOp, movedAnimators, type AnimatorBand } from '../animator-bands.ts';
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { clickSelect, comp, commit, draft, cancelDraft, S, select, selectAll, setTime, frameStep, toast, toggleFold, uiTime, viewDoc } from '../state.ts';
+import { lockOps } from '../layer-ops.ts';
+import { refuseLocked } from './layer-actions.ts';
 import { animatedProps, contentEnd, crossfadeOps, flatTree, freshId, keysOf, layerName, parentOf, parseTime, propPath, rawProp, rulerLabel, shiftLayerOps, snap, splitLayerOps, subtree, timecode, topLayers, trimInOps, type TreeItem } from '../model.ts';
 import { bandOf, longPress, noBrowserMenu, openMenu, Popover, Seg, useFit, useSize } from './controls.tsx';
 import { VoiceoverPanel } from './VoiceoverPanel.tsx';
@@ -247,7 +249,7 @@ export function Timeline() {
     // a layer inside a selected group goes with it, and the clips linked to what is dragged; one locked among them keeps all of them
     const dragged = mode === 'move' && sel.includes(id) ? topLayers(c0, sel) : [id];
     const moving = mode === 'move' ? withLinks(c0, dragged) : dragged;
-    if ([id, ...moving].some((x) => isLocked(c0, x))) { toast(t('timeline.trackLocked'), 'error'); return; }
+    if (refuseLocked([id, ...moving])) return;
     const targets = snapTargets(c0, new Set(moving.flatMap((x) => subtree(c0, x))));
     const tin = l.in ?? 0, tout = l.out ?? c0.duration;
     const edges = mode === 'move' ? moving.flatMap((x) => [c0.layers[x].in ?? 0, c0.layers[x].out ?? c0.duration]) : [mode === 'in' ? tin : tout];
@@ -561,6 +563,7 @@ export function Timeline() {
             <span style={{ color: kindColor(r.item.layer.type), display: 'grid' }}><Icon name={kindIcon(r.item.layer.type)} size={12} /></span>
             <span class="name">{layerName(r.item.id, r.item.layer)}</span>
             {r.item.layer.type === 'audio' && <SoloButton id={r.item.id} />}
+            <LockButton id={r.item.id} locked={!!r.item.layer.locked} />
           </div>
         ) : (
           <div key={`${r.item.id}.${r.name}`} class="tl-name sub" style={{ paddingLeft: 30 + r.item.depth * 12 }}>
@@ -933,6 +936,14 @@ function ClipFades({ compId, id, layer, seconds, k }: { compId: string; id: stri
     <span class={`fade-h l${fi > 0.001 ? ' set' : ''}`} style={{ width: Math.min(100, (Math.min(fi, max) / seconds) * 100) + '%' }} title={t('common.fadeIn')} onPointerDown={drag('in')} />
     <span class={`fade-h r${fo > 0.001 ? ' set' : ''}`} style={{ width: Math.min(100, (Math.min(fo, max) / seconds) * 100) + '%' }} title={t('common.fadeOut')} onPointerDown={drag('out')} />
   </>;
+}
+
+/** locks a layer, or unlocks it (plan K9): shown always on a locked one, on hover otherwise */
+function LockButton({ id, locked }: { id: string; locked: boolean }) {
+  return (
+    <button class={`tl-lock${locked ? ' on' : ''}`} title={locked ? t('panel.unlock') : t('panel.lock')} aria-pressed={locked} onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); commit(t('panel.lock'), lockOps(S.doc.peek(), S.compId.peek(), [id])); }}><Icon name={locked ? 'lock' : 'unlock'} size={12} /></button>
+  );
 }
 
 /** plays a sound layer alone in the preview, or with the others again */

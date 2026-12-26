@@ -36,8 +36,8 @@ import { runCommand } from '../ai/conversation.ts';
 import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts';
 import { similarLayers } from '../select-picture.ts';
 import { followPathOps, positionKeys } from '../motion-path.ts';
-import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteLayers, replaceMediaMenu, resetTransform, revealInList, toggleLock, toPathsMenu, ungroupSelection } from './layer-actions.ts';
-import { mediaPropOf } from '../layer-ops.ts';
+import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteLayers, replaceMediaMenu, resetTransform, refuseLocked, revealInList, toggleHide, toggleIsolate, toggleLock, toPathsMenu, unlockAll, ungroupSelection } from './layer-actions.ts';
+import { lockOps, mediaPropOf } from '../layer-ops.ts';
 import { openShelfTab, ShelfPanel, type ShelfTab } from './Shelf.tsx';
 import { animateMenu } from './AnimationSection.tsx';
 import { savingPreset } from './SavePreset.tsx';
@@ -189,7 +189,7 @@ export function deleteSelection() {
   // a layer inside another selected one goes with its parent
   const roots = topLayers(c, sel);
   // a clip of a locked track (or linked to one) is not removed, by any key
-  if (roots.some((id) => isLocked(c, id))) { toast(t('timeline.trackLocked'), 'error'); return; }
+  if (refuseLocked(roots)) return;
   const ops: Op[] = [];
   let cur = doc;
   for (const id of roots) {
@@ -365,8 +365,10 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
       { label: t('panel.decompose'), icon: 'group' as const, onClick: decompose },
     ] : []),
     'sep',
-    { label: l.visible === false ? t('common.show') : t('common.hide'), icon: l.visible === false ? 'eye' : 'eyeOff', onClick: () => commit(t('panel.visibility'), l.visible === false ? [{ op: 'remove', path: `${lp}/visible` }] : [{ op: 'add', path: `${lp}/visible`, value: false }]) },
-    { label: locked ? t('panel.unlock') : t('panel.lock'), icon: 'lock', hint: 'Ctrl+Shift+L', onClick: toggleLock },
+    { label: l.visible === false ? t('common.show') : t('common.hide'), icon: l.visible === false ? 'eye' : 'eyeOff', hint: 'Ctrl+Shift+H', onClick: toggleHide },
+    { label: locked ? t('panel.unlock') : t('panel.lock'), icon: 'lock', hint: 'Ctrl+Shift+K', onClick: toggleLock },
+    { label: S.isolate.peek()?.length ? t('panel.isolateOff') : t('panel.isolate'), icon: 'eye', hint: 'S', onClick: toggleIsolate },
+    ...(Object.values(c.layers).some((x) => x.locked) ? [{ label: t('panel.unlockAll'), icon: 'unlock' as const, onClick: unlockAll }] : []),
     { label: t('panel.bringToFront'), hint: 'Ctrl+Shift+]', onClick: () => arrange('front') },
     { label: t('panel.bringForward'), hint: 'Ctrl+]', onClick: () => arrange('forward') },
     { label: t('panel.sendBackward'), hint: 'Ctrl+[', onClick: () => arrange('backward') },
@@ -488,7 +490,11 @@ function LayerTree() {
                 : layerName(id, layer)}
             </span>
             <span class="badge" title={layer.clip ? t('panel.clippedByName', { name: layer.clip }) : undefined}>{layer.clip && <Icon name="safe" size={12} />}</span>
-            <span class={`row-actions${hidden ? ' always' : ''}`}>
+            <span class={`row-actions${hidden || layer.locked ? ' always' : ''}`}>
+              <button class={`icon-btn xs row-lock${layer.locked ? ' on' : ''}`} title={layer.locked ? t('panel.unlock') : t('panel.lock')} aria-pressed={!!layer.locked} onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); commit(t('panel.lock'), lockOps(S.doc.peek(), S.compId.peek(), [id])); }}>
+                <Icon name={layer.locked ? 'lock' : 'unlock'} />
+              </button>
               <button class={`icon-btn xs${hidden ? ' on' : ''}`} title={hidden ? t('common.show') : t('common.hide')} onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => { e.stopPropagation(); commit(hidden ? t('common.show') : t('common.hide'), hidden ? [{ op: 'remove', path: `${lp(id)}/visible` }] : [{ op: 'add', path: `${lp(id)}/visible`, value: false }]); }}>
                 <Icon name={hidden ? 'eyeOff' : 'eye'} />

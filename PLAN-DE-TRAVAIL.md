@@ -1480,9 +1480,10 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : modificateur `path` (packages/core/src/modifiers.ts, alongPath ; le point le long d'un tracé, par longueur, dans packages/core/src/evaluate.ts pathPoint) : la position suit le tracé d'un autre calque de son début à sa fin, au rythme de `progress` (clés de 0 à 1) ou régulièrement de l'entrée à la sortie du calque ; `transform.orient` le fait tourner avec lui ; « Suivre un tracé » dans le menu du calque propose les tracés voisins (followPathOps dans apps/editor/src/motion-path.ts) ; docs/document.md. Tests : packages/core/test/spatial-keys.test.ts, apps/editor/test/motion-path.test.ts, packages/cli/test/along-path-pixels.test.ts.
   - **Fait** : fait en trois sous-cases K8.1 à K8.3.
 
-- [ ] **K9 · Verrouiller, isoler, masquer** `fonction` `mesuré` `S`
+- [x] **K9 · Verrouiller, isoler, masquer** `fonction` `mesuré` `S`
   - **Constat** : `locked` existe dans le format des calques (`schema.ts:113`) et l'image le respecte (`Viewport.tsx:222`), mais **aucun bouton** ne le pose : seules les pistes se verrouillent.
   - Cadenas dans la liste des calques et la timeline, `Ctrl+Maj+K` ; isoler (`S`) : seul le calque choisi se dessine dans l'aperçu ; masquer (`Ctrl+Maj+H`) ; « Tout déverrouiller ». Un calque verrouillé refuse aussi l'inspecteur, la suppression et la timeline, avec une raison.
+  - **Fait** : cadenas dans la liste des calques (apps/editor/src/ui/LeftPanel.tsx) et dans la timeline (apps/editor/src/ui/Timeline.tsx), Ctrl+Maj+K (Ctrl+Maj+L reste aux liens du montage), Ctrl+Maj+H pour masquer, S pour dessiner les calques choisis seuls dans l'aperçu sans toucher le document (isolatedDoc dans apps/editor/src/layer-ops.ts, S.isolate, une note sur l'image), « Tout déverrouiller » dans le menu du calque ; un calque verrouillé, par lui-même ou par son groupe, refuse la suppression et la timeline avec sa raison (refuseLocked) et montre ses réglages sans les laisser changer, avec un bouton Déverrouiller. Tests : apps/editor/test/lock-isolate.test.ts et packages/cli/test/editor/lock-isolate.test.ts.
 
 - [ ] **K10 · Recadrer dans l'image** `fonction` `lu` `M`
   - `image` a `crop` et `focus`, `video` a `focus` et `fit` : poignées de recadrage au double-clic, image entière visible en transparence, rapport libre ou fixe, `Entrée` valide.

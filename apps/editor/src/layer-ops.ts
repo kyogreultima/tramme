@@ -2,7 +2,7 @@
 // group and ungroup, lock, the stacking order, reset the transform, replace the media (copy and
 // paste are the timeline's own, timeline/shortcuts.ts). Each is one set of operations, one undo.
 
-import { addLayer, moveLayer, parentOf, pointer, removeLayer, applyOps, type Composition, type Layer, type Op, type TrammeDoc } from '@tramme/core';
+import { addLayer, isLocked, moveLayer, parentOf, pointer, removeLayer, applyOps, subtree, type Composition, type Layer, type Op, type TrammeDoc } from '@tramme/core';
 import { freshId, topLayers } from './model.ts';
 
 /** the stack a layer sits in: its parent's children, or the composition's order at the root */
@@ -45,6 +45,48 @@ export function lockOps(doc: TrammeDoc, compId: string, ids: string[]): Op[] {
   const c = doc.compositions[compId], list = ids.filter((id) => c.layers[id]);
   const all = list.every((id) => c.layers[id].locked);
   return list.map((id) => (all ? { op: 'remove' as const, path: pointer('compositions', compId, 'layers', id, 'locked') } : { op: 'add' as const, path: pointer('compositions', compId, 'layers', id, 'locked'), value: true }));
+}
+
+/** the layer locked itself, or inside a locked group (plan K9) */
+export function layerLocked(c: Composition, id: string): string | null {
+  for (let at: string | null = id; at; at = parentOf(c, at)) if (c.layers[at]?.locked) return at;
+  return null;
+}
+
+/** why these layers can't be changed: the first locked one, by itself or in a locked group, or on a locked track */
+export function lockReason(c: Composition, ids: string[]): { kind: 'layer'; id: string } | { kind: 'track' } | null {
+  for (const id of ids) { const at = layerLocked(c, id); if (at) return { kind: 'layer', id: at }; }
+  return ids.some((id) => isLocked(c, id)) ? { kind: 'track' } : null;
+}
+
+/** every layer of the composition unlocked */
+export function unlockAllOps(doc: TrammeDoc, compId: string): Op[] {
+  const c = doc.compositions[compId];
+  return Object.keys(c.layers).filter((id) => c.layers[id].locked).map((id) => ({ op: 'remove' as const, path: pointer('compositions', compId, 'layers', id, 'locked') }));
+}
+
+/** the chosen layers hidden, or shown again when all of them are hidden */
+export function hideOps(doc: TrammeDoc, compId: string, ids: string[]): Op[] {
+  const c = doc.compositions[compId], list = ids.filter((id) => c.layers[id]);
+  const all = list.every((id) => c.layers[id].visible === false);
+  return list.map((id) => (all ? { op: 'remove' as const, path: pointer('compositions', compId, 'layers', id, 'visible') } : { op: 'add' as const, path: pointer('compositions', compId, 'layers', id, 'visible'), value: false }));
+}
+
+/**
+ * The document the preview draws with only these layers (plan K9): the others of the composition hidden, their groups
+ * and what is inside them kept. The document itself is never changed.
+ */
+export function isolatedDoc(doc: TrammeDoc, compId: string, ids: string[]): TrammeDoc {
+  const c = doc.compositions[compId];
+  if (!c || !ids.some((id) => c.layers[id])) return doc;
+  const keep = new Set<string>();
+  for (const id of ids.filter((x) => c.layers[x])) {
+    subtree(c, id).forEach((x) => keep.add(x));
+    for (let at = parentOf(c, id); at; at = parentOf(c, at)) keep.add(at);
+  }
+  const layers: Composition['layers'] = {};
+  for (const [id, l] of Object.entries(c.layers)) layers[id] = keep.has(id) ? l : { ...l, visible: false };
+  return { ...doc, compositions: { ...doc.compositions, [compId]: { ...c, layers } } };
 }
 
 export type Arrange = 'forward' | 'backward' | 'front' | 'back';

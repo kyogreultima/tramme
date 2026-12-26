@@ -6,6 +6,7 @@ import { batch, computed, effect, signal } from '@preact/signals';
 import { applyOps, History, stringifyDoc, validate, type Composition, type TrammeDoc, type Op, type Registry } from '@tramme/core';
 import { DOCUMENT, type Manifest } from '@tramme/project';
 import { editorRegistry } from './vocabulary.ts';
+import { isolatedDoc } from './layer-ops.ts';
 import { api, ApiError } from './api.ts';
 import { t } from './i18n/index.ts';
 
@@ -56,6 +57,8 @@ export const S = {
   alignTo: signal<'selection' | 'frame' | 'safe' | 'key'>('selection'),
   /** the group the person has entered in the picture (plan K5): clicks choose inside it; none at the top */
   entered: signal<string | null>(null),
+  /** the layers the preview draws alone (plan K9), the others hidden on screen only; none: all of them */
+  isolate: signal<string[] | null>(null),
   /** rulers along the picture, from which guides are pulled (plan K3) */
   rulers: signal(false),
   /** the onion skin of the selected drawn-animation layer, at rest (display only: never in the document) */
@@ -97,7 +100,8 @@ export const viewDoc = computed<TrammeDoc>(() => S.draft.value ?? (S.showProposa
 export const transparentView = signal(false);
 /** the document the preview draws: the one on screen, its background left out while the export asks for transparency */
 export const screenDoc = computed<TrammeDoc>(() => {
-  const doc = viewDoc.value, id = doc.compositions[S.compId.value] ? S.compId.value : doc.root;
+  const id0 = viewDoc.value.compositions[S.compId.value] ? S.compId.value : viewDoc.value.root, alone = S.isolate.value;
+  const doc = alone?.length ? isolatedDoc(viewDoc.value, id0, alone) : viewDoc.value, id = id0;
   if (!transparentView.value || !doc.compositions[id]?.background) return doc;
   return { ...doc, compositions: { ...doc.compositions, [id]: { ...doc.compositions[id], background: null } } };
 });
