@@ -17,7 +17,7 @@ function film(): { doc: TrammeDoc; transcripts: Record<string, Transcript> } {
     card: { type: 'comp', name: 'Card', in: 6, props: { comp: 'card' }, params: { who: 'Kofi Mensah' } },
   } as never;
   c.order = ['title', 'caps', 'chart', 'card'];
-  doc.compositions.card = { name: 'card', width: 400, height: 200, fps: 30, duration: 2, order: ['n'], layers: { n: { type: 'text', props: { text: 'Kofi' } } }, params: { who: { type: 'string', targets: ['n.props.text'], default: 'Kofi' } } } as never;
+  doc.compositions.card = { name: 'card', width: 400, height: 200, fps: 30, duration: 2, order: ['n'], layers: { n: { type: 'text', props: { text: 'Kofi' } } }, params: { who: { type: 'string', targets: ['n.text'], default: 'Kofi' } } } as never;
   const transcripts = { talk: { version: 1, duration: 3, words: [{ w: 'Hello', s: 0, e: 0.5 }, { w: 'Kofi,', s: 0.5, e: 1 }, { w: 'welcome.', s: 1, e: 1.6 }] } as Transcript };
   return { doc, transcripts };
 }

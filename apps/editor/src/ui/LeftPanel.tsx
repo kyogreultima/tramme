@@ -40,8 +40,9 @@ import { openShelfTab, ShelfPanel, type ShelfTab } from './Shelf.tsx';
 import { animateMenu } from './AnimationSection.tsx';
 import { savingPreset } from './SavePreset.tsx';
 import { correctingCaptions } from './CaptionsEditor.tsx';
+import { TextsPanel } from './TextsPanel.tsx';
 
-const tab = signal<'layers' | 'assets' | 'tokens' | 'library'>('layers');
+const tab = signal<'layers' | 'assets' | 'tokens' | 'library' | 'texts'>('layers');
 
 /** the Library shown, on one of its tabs (the panel's tab, or the phone's Effects tab where the panel is not) */
 export function showLibrary(at?: ShelfTab) {
@@ -941,12 +942,14 @@ export function LeftPanel() {
             { value: 'assets', label: t('panel.assets'), icon: 'folder', tour: 'left-tab-assets' },
             { value: 'tokens', label: t('panel.tokens'), icon: 'palette', tour: 'left-tab-tokens' },
             { value: 'library', label: t('shelf.title'), icon: 'grid4', tour: 'left-tab-library' },
+            { value: 'texts', label: t('texts.title'), icon: 'text', tour: 'left-tab-texts' },
           ]}
-          onChange={(v) => { tab.value = v as 'layers' | 'assets' | 'tokens' | 'library'; }} />
+          onChange={(v) => { tab.value = v as 'layers' | 'assets' | 'tokens' | 'library' | 'texts'; }} />
         <span class="grow" />
         {current === 'layers' && <button class="icon-btn sm" title={t('panel.addALayer')} onClick={(e) => addLayerMenu(e)}><Icon name="plus" /></button>}
       </div>
       {current === 'layers' && <div class="panel-body" onClick={(e) => { if (e.target === e.currentTarget) select([]); }}><CompTrail /><LayerTree /></div>}
+      {current === 'texts' && <div class="panel-body"><TextsPanel /></div>}
       {current === 'assets' && <Assets />}
       {current === 'tokens' && <Tokens />}
       {current === 'library' && <ShelfPanel />}

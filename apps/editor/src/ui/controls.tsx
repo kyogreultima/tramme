@@ -343,7 +343,7 @@ export function NumberField({ value, step = 1, min, max, unit, axis, onDraft, on
   );
 }
 
-export function TextInput({ value, onCommit, placeholder, mono, area, code }: { value: string; onCommit: (v: string) => void; placeholder?: string; mono?: boolean; area?: boolean; code?: boolean }) {
+export function TextInput({ value, onCommit, placeholder, mono, area, code, label }: { value: string; onCommit: (v: string) => void; placeholder?: string; mono?: boolean; area?: boolean; code?: boolean; /** its name for a screen reader, where no label element names it */ label?: string }) {
   const [text, setText] = useState<string | null>(null);
   // Enter then the blur it causes: one commit, not two (each would be its own undo)
   const handled = useRef<string | null>(null);
@@ -351,7 +351,7 @@ export function TextInput({ value, onCommit, placeholder, mono, area, code }: { 
   if (area || code) {
     return (
       <div class={`field area${code ? ' code' : ''}`}>
-        <textarea value={text ?? value} placeholder={placeholder} spellcheck={false} rows={code ? Math.min(12, Math.max(3, (text ?? value).split('\n').length + 1)) : 2}
+        <textarea value={text ?? value} placeholder={placeholder} aria-label={label} spellcheck={false} rows={code ? Math.min(12, Math.max(3, (text ?? value).split('\n').length + 1)) : 2}
           onInput={(e) => { handled.current = null; setText((e.target as HTMLTextAreaElement).value); }} onBlur={done}
           onKeyDown={(e) => {
             if ((e.key === 'Enter' && (e.ctrlKey || e.metaKey)) || (e.key === 'Enter' && !code && !e.shiftKey)) { e.preventDefault(); done(); (e.target as HTMLElement).blur(); }
@@ -363,7 +363,7 @@ export function TextInput({ value, onCommit, placeholder, mono, area, code }: { 
   }
   return (
     <div class="field">
-      <input value={text ?? value} placeholder={placeholder} spellcheck={false} class={mono ? 'mono' : ''}
+      <input value={text ?? value} placeholder={placeholder} aria-label={label} spellcheck={false} class={mono ? 'mono' : ''}
         onInput={(e) => { handled.current = null; setText((e.target as HTMLInputElement).value); }} onBlur={done}
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setText(null); (e.target as HTMLInputElement).blur(); } }} />
     </div>

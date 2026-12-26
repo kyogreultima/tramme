@@ -164,6 +164,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Text in 2 or 3 balanced columns, and tab stops that align cells such as prices.
 - Drop caps two to four lines tall in the text layer, in the preview and SVG.
 - Every text of the film collected (layers, layer data, components, transcripts), with search and replace in one undo and CSV export and import.
+- A Texts panel lists every text of the film with its moment, edits it in place, finds and replaces in one undo, flags texts too brief or off-frame, and exports and imports CSV.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -259,6 +260,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The plugin sandbox bundle leaves out the engine modules it does not use, so it stays under the size its data: URL allows.
 - A variable font was registered at weight 400 only, so other weights were faked bold.
 - A text field no longer commits twice when Enter is pressed (Enter, then leaving the field), which made two undo steps.
+- The springtime colour look no longer shares its French name with the spring motion.
 
 ## [0.39.1] - 2026-12-07
 

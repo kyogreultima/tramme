@@ -545,14 +545,14 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: {
         ? <Seg value={String(value)} options={def.options!.map((o) => [o, t(ENUM_LABEL[o] ?? o)])} onChange={onCommit} />
         : <Select value={String(value)} options={def.options!.map((o) => [o, t(ENUM_LABEL[o] ?? o)])} onChange={onCommit} />);
     case 'string':
-      return <TextInput value={String(value ?? '')} onCommit={onCommit} />;
+      return <TextInput value={String(value ?? '')} onCommit={onCommit} label={tr(def.label)} />;
     case 'text':
       return def.format === 'code'
         // GLSL: in colour, its compile error at its line, examples for an effect or a shader layer (plan H15.2)
         ? <CodeEditor value={String(value ?? '')} onCommit={onCommit} error={address ? S.layerErrors.value.get(address.split('.')[0]) : null} examples={GLSL_EXAMPLES[address?.includes('.effects.') ? 'effect' : 'shader']} kind={address?.includes('.effects.') ? 'effect' : 'shader'} />
         // the text layer's text, in several styles (plan I3)
         : def.rich ? <RichTextField value={value} onCommit={typed(ctx, onCommit)} />
-        : <TextInput area value={String(value ?? '')} onCommit={typed(ctx, onCommit)} />;
+        : <TextInput area value={String(value ?? '')} onCommit={typed(ctx, onCommit)} label={tr(def.label)} />;
     case 'comp': {
       const opts = Object.entries(ctx.doc.compositions).filter(([id]) => id !== ctx.compId).map(([id, c]) => [id, c.name] as [string, string]);
       return <Select value={String(value ?? '')} options={[['', t('inspector.none')], ...opts]} onChange={(v) => onCommit(v || null)} />;
@@ -1167,11 +1167,11 @@ function CompInspector({ ctx }: { ctx: Ctx }) {
         </div>
       </div>
       <Section id="language" title={t('inspector.languageSection')}>
-        <div class="prop"><span /><span class="plabel static">{t('inspector.projectLanguage')}</span><div class="pvalue">
+        <div class="prop"><span /><span class="plabel static" title={t('inspector.projectLanguage')}>{t('inspector.projectLanguage')}</span><div class="pvalue">
           <Select value={docLanguage(ctx.doc) ?? ''} options={PROJECT_LANGUAGES.map(([v, l]) => [v, v ? l : t('inspector.noLanguage')])} onChange={(v) => commit(t('inspector.projectLanguage'), [{ op: ctx.doc.meta.lang === undefined ? 'add' : 'replace', path: '/meta/lang', value: v }])} />
         </div><span /></div>
         <div class="prop"><span /><span class="plabel static" title={t('inspector.typographyHint')}>{t('inspector.typography')}</span><div class="pvalue" style={{ display: 'flex' }}>
-          <Toggle on={docTypography(ctx.doc)} onChange={(on) => commit(t('inspector.typography'), [{ op: ctx.doc.meta.typography === undefined ? 'add' : 'replace', path: '/meta/typography', value: on }])} />
+          <Toggle title={t('inspector.typography')} on={docTypography(ctx.doc)} onChange={(on) => commit(t('inspector.typography'), [{ op: ctx.doc.meta.typography === undefined ? 'add' : 'replace', path: '/meta/typography', value: on }])} />
         </div><span /></div>
       </Section>
       <Section id="variables" title={t('variables.title')}>

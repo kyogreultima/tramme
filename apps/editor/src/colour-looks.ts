@@ -31,7 +31,7 @@ const ROWS: Record<keyof typeof LOOK_FAMILIES, Row[]> = {
     ['look-daylight-negative', 'Daylight negative', 'an everyday colour negative: natural, slightly pastel, cool in the shadows', [grade({ contrast: -0.05, highlights: -0.15, saturation: -0.05, vibrance: 0.08, shadowsColor: w(215, 0.08), highlightsColor: w(45, 0.05) }), film(0.1, 0.05, 0.2)]],
   ],
   time: [
-    ['look-spring', 'Spring', 'fresh and light: soft greens, clean whites, a touch of pink in the lights', [grade({ exposure: 0.1, contrast: -0.05, vibrance: 0.2, tint: -0.04, midtonesColor: w(120, 0.06), highlightsColor: w(345, 0.06) })]],
+    ['look-spring', 'Springtime', 'fresh and light: soft greens, clean whites, a touch of pink in the lights', [grade({ exposure: 0.1, contrast: -0.05, vibrance: 0.2, tint: -0.04, midtonesColor: w(120, 0.06), highlightsColor: w(345, 0.06) })]],
     ['look-summer', 'Summer', 'a bright summer day: warm, saturated, bright with blue skies kept', [grade({ temperature: 0.2, exposure: 0.1, contrast: 0.12, vibrance: 0.3, saturation: 0.08, highlights: -0.15 })]],
     ['look-autumn', 'Autumn', 'leaves turning: oranges and reds pushed, greens pulled toward gold', [grade({ temperature: 0.25, saturation: 0.05, vibrance: 0.15, midtonesColor: w(30, 0.15), shadowsColor: w(15, 0.08), contrast: 0.1 })]],
     ['look-winter', 'Winter', 'a cold clear day: blue whites, quiet colours, crisp contrast', [grade({ temperature: -0.3, saturation: -0.25, contrast: 0.1, highlights: -0.1, highlightsColor: w(220, 0.08), clarity: 0.1 })]],

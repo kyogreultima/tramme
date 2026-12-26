@@ -18,9 +18,9 @@ export function VariablesRows({ doc, commit }: { doc: TrammeDoc; commit: (label:
       )}
       {rows.map((r, i) => (
         <div class="variable-row" key={r.name}>
-          <TextInput mono value={r.name} onCommit={(v) => change(i, { name: v })} />
-          <TextInput value={r.value} placeholder={r.sample} onCommit={(v) => change(i, { value: v })} />
-          <TextInput value={r.sample} onCommit={(v) => change(i, { sample: v })} />
+          <TextInput mono label={t('variables.name')} value={r.name} onCommit={(v) => change(i, { name: v })} />
+          <TextInput label={t('variables.value')} value={r.value} placeholder={r.sample} onCommit={(v) => change(i, { value: v })} />
+          <TextInput label={t('variables.sample')} value={r.sample} onCommit={(v) => change(i, { sample: v })} />
           <button class="icon-btn xs" title={t('variables.remove')} onClick={() => write(rows.filter((_, j) => j !== i), t('variables.remove'))}><Icon name="x" /></button>
         </div>
       ))}

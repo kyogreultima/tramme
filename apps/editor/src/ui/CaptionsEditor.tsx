@@ -19,7 +19,7 @@ import { Icon } from './icons.tsx';
 export const correctingCaptions = signal<string | null>(null);
 
 /** a JSON asset of the project read */
-async function readJson(src: string): Promise<unknown> {
+export async function readJson(src: string): Promise<unknown> {
   // a transcript kept in the document itself (data:), or a file of the project
   try { const r = await fetch(src.startsWith('data:') ? src : projectAssetUrl(src, S.docUrl.peek())); return r.ok ? r.json() : null; } catch { return null; }
 }

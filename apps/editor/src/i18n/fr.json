@@ -4789,7 +4789,7 @@
     "Daylight negative": "Négatif lumière du jour",
     "an everyday colour negative: natural, slightly pastel, cool in the shadows": "un négatif couleur de tous les jours : naturel, un peu pastel, froid dans les ombres",
     "look-daylight-negative": "négatif lumière du jour",
-    "Spring": "Printemps",
+    "Springtime": "Printemps",
     "fresh and light: soft greens, clean whites, a touch of pink in the lights": "frais et léger : verts tendres, blancs nets, une touche de rose dans les lumières",
     "look-spring": "printemps",
     "Summer": "Été",
@@ -4819,7 +4819,6 @@
     "Tense": "Tendu",
     "on edge: a sickly green-yellow, hard contrast, crushed blacks": "sous tension : un vert-jaune maladif, contraste dur, noirs écrasés",
     "look-tense": "tendu",
-    "Calm": "Calme",
     "quiet and even: soft contrast, gentle cool tones, nothing loud": "tranquille et égal : contraste doux, tons froids et légers, rien de criard",
     "look-calm": "calme",
     "Nostalgic": "Nostalgique",
@@ -6010,5 +6009,24 @@
     "add": "Ajouter une variable",
     "change": "Changer une variable",
     "hint": "Un texte lit une variable par son nom entre doubles accolades, comme {field}."
+  },
+  "texts": {
+    "title": "Textes",
+    "find": "Chercher dans tous les textes",
+    "replaceWith": "Remplacer par",
+    "matchCase": "Respecter la casse",
+    "wholeWord": "Mots entiers",
+    "replaceAll": "Tout remplacer",
+    "found": "{n} texte(s) trouvé(s)",
+    "count": "{n} texte(s) dans le film",
+    "goTo": "Aller au calque et à l’instant de ce texte",
+    "noneFound": "Rien à remplacer",
+    "replaced": "{n} remplacement(s) dans les textes du film",
+    "edited": "Modifier un texte",
+    "exportCsv": "Exporter en CSV",
+    "importCsv": "Importer un CSV",
+    "fromCsv": "Textes d’un CSV ({n})",
+    "fromCsvDone": "{n} texte(s) repris du CSV",
+    "fromCsvStale": "{n} texte(s) repris du CSV ; {stale} laissé(s) tel(s) quel(s), changé(s) dans le film depuis l’export"
   }
 }

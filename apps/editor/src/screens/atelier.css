@@ -951,3 +951,21 @@ svg.i.flip { transform: rotate(180deg); }
 .variable-row.head { font-size: 11px; color: var(--text-2); }
 .variables-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
 .variables-foot .hint { font-size: 11px; color: var(--text-2); }
+
+/* the Texts panel (plan I15): find and replace, then every text of the film with its moment */
+.texts-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; min-height: 0; }
+.texts-find { display: flex; gap: 4px; align-items: center; }
+.texts-input { flex: 1; min-width: 0; }
+.texts-find .icon-btn.on { background: var(--accent-weak, rgba(46, 107, 255, 0.18)); }
+.texts-count { font-size: 11px; }
+.texts-list { display: flex; flex-direction: column; gap: 6px; overflow: auto; min-height: 0; }
+.text-row { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: var(--r-sm); background: var(--surface-2, rgba(255, 255, 255, 0.03)); }
+.text-row.flagged { box-shadow: inset 2px 0 0 #E8A33A; }
+.text-where { display: flex; gap: 8px; align-items: center; background: none; border: 0; padding: 0; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.text-thumb { width: 48px; height: 27px; flex: none; border-radius: 3px; object-fit: cover; background: rgba(0, 0, 0, 0.3); display: inline-flex; align-items: center; justify-content: center; }
+.text-meta { display: flex; flex-direction: column; min-width: 0; }
+.text-time { font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.text-layer { font-size: 11px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.text-edit { width: 100%; resize: vertical; font: inherit; font-size: 13px; }
+.text-flag { display: flex; gap: 4px; align-items: center; font-size: 11px; color: #E8A33A; }
+.texts-foot { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 4px; }

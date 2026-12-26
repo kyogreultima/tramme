@@ -147,6 +147,23 @@ export function replaceTexts(doc: TrammeDoc, list: FilmText[], find: string, by:
   return { ops, transcripts, count };
 }
 
+/**
+ * One text set to new words where it lives: a value of the document (runs keep the first run's style, as the words
+ * may no longer fall in the same runs), or a word of a transcription. The transcriptions map carries the words of
+ * those already changed in the same change.
+ */
+export function setTextOps(doc: TrammeDoc, x: FilmText, next: string, transcriptOf: (asset: string) => Transcript | null | undefined = () => null, transcripts = new Map<string, Transcript>()): { ops: Op[]; transcripts: Map<string, Transcript> } {
+  if (x.path) {
+    const v = at(doc, x.path);
+    return { ops: [{ op: 'replace', path: x.path, value: isRuns(v) ? [{ ...v[0], text: next }] : mapText(v, () => next) }], transcripts };
+  }
+  if (x.transcript && x.word !== undefined) {
+    const tr = transcripts.get(x.transcript) ?? transcriptOf(x.transcript);
+    if (tr) transcripts.set(x.transcript, { ...tr, words: tr.words.map((w, i) => (i === x.word ? { ...w, w: next } : w)) });
+  }
+  return { ops: [], transcripts };
+}
+
 /** a CSV field written: quoted when it must be */
 const field = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
@@ -170,18 +187,9 @@ export function textsFromCsv(doc: TrammeDoc, list: FilmText[], csv: string, tran
     const x = byKey.get(r[ki]), next = r[ni];
     if (!x || next === undefined || next === '' || next === x.text) continue;
     if (ti >= 0 && r[ti] !== x.text) { stale++; continue; }
-    if (x.path) {
-      const v = at(doc, x.path);
-      // runs keep their styles where the words are the same length of runs: else the new text as one run's
-      ops.push({ op: 'replace', path: x.path, value: isRuns(v) ? [{ ...v[0], text: next }] : mapText(v, () => next) });
-      applied++;
-    } else if (x.transcript && x.word !== undefined) {
-      const tr = transcripts.get(x.transcript) ?? transcriptOf(x.transcript);
-      if (!tr) continue;
-      const words = tr.words.map((w, i) => (i === x.word ? { ...w, w: next } : w));
-      transcripts.set(x.transcript, { ...tr, words });
-      applied++;
-    }
+    const one = setTextOps(doc, x, next, transcriptOf, transcripts);
+    ops.push(...one.ops);
+    applied++;
   }
   return { ops, transcripts, applied, stale };
 }

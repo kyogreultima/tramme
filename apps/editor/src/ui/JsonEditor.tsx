@@ -288,7 +288,7 @@ function RawJson({ value, onCommit, open }: { value: unknown; onCommit: Commit; 
   const done = () => { if (text !== null && !err) { const v = JSON.parse(text); if (JSON.stringify(v) !== JSON.stringify(value ?? null)) onCommit(v); setText(null); } };
   const body = (
     <>
-      <textarea class="json-raw-text" spellcheck={false} value={text ?? pretty} rows={Math.min(14, Math.max(3, (text ?? pretty).split('\n').length))}
+      <textarea class="json-raw-text" aria-label="JSON" spellcheck={false} value={text ?? pretty} rows={Math.min(14, Math.max(3, (text ?? pretty).split('\n').length))}
         onInput={(e) => setText((e.currentTarget as HTMLTextAreaElement).value)} onBlur={done}
         onKeyDown={(e) => { if (e.key === 'Escape') setText(null); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) done(); }} />
       {err && <div class="prop-note err" role="alert">{t('inspector.jsonErrorAt', { line: err.line, column: err.column })}</div>}

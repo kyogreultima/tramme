@@ -3639,5 +3639,24 @@
     "add": "Add a variable",
     "change": "Change a variable",
     "hint": "A text reads a variable by its name in double braces, as {field}."
+  },
+  "texts": {
+    "title": "Texts",
+    "find": "Find in every text",
+    "replaceWith": "Replace with",
+    "matchCase": "Match case",
+    "wholeWord": "Whole words",
+    "replaceAll": "Replace all",
+    "found": "{n} text(s) found",
+    "count": "{n} text(s) in the film",
+    "goTo": "Go to this text's layer and moment",
+    "noneFound": "Nothing found to replace",
+    "replaced": "Replaced {n} time(s) in the film's texts",
+    "edited": "Edit a text",
+    "exportCsv": "Export CSV",
+    "importCsv": "Import CSV",
+    "fromCsv": "Texts from a CSV ({n})",
+    "fromCsvDone": "{n} text(s) taken from the CSV",
+    "fromCsvStale": "{n} text(s) taken from the CSV; {stale} left as they are, changed in the film since it was exported"
   }
 }
