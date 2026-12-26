@@ -139,7 +139,7 @@ export async function thumbFilm(e: ShelfEntry, reg: Registry, on: LookSubject | 
   }
   const cut = e.category === 'transitions';
   const morph = a.kind === 'transition' && typeof a.transition !== 'string' && a.transition.effect === 'fx.morph';
-  const kind = a.kind === 'stack' || a.kind === 'motion' || a.kind === 'style' || a.kind === 'textAnimation' ? 'subject' : morph ? 'scenes' : cut ? 'cut' : a.kind === 'tool' && a.tool === 'camera-move' ? 'picture' : 'empty';
+  const kind = a.kind === 'stack' || a.kind === 'motion' || a.kind === 'style' || a.kind === 'textAnimation' ? 'subject' : morph ? 'scenes' : cut ? 'cut' : a.kind === 'tool' && a.tool === 'camera-move' ? 'picture' : a.kind === 'tool' && a.tool === 'text-style' ? 'subject' : 'empty';
   // a layer alone is drawn large, then framed on what it draws (drawThumb)
   const { doc, selection } = a.kind === 'layer' || a.kind === 'tree' ? sampleFilm(kind, LAYER_W, LAYER_H) : sampleFilm(kind);
   const r = await shelfOps(e, { doc, compId: doc.root, selection, time: cut ? CUT : kind === 'empty' ? 0.3 : 0, reg }, { ...sampleInput(e), ...(a.kind === 'tool' && a.tool === 'captions' ? { transcript: 'words' } : {}) });

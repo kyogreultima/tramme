@@ -7,6 +7,8 @@
 // use them. Search reads both languages and a few synonyms ("rebond" finds "bounce"); favourites and
 // recent uses are kept on this device; the format filter keeps what suits the composition's shape.
 
+import { TEXT_STYLES } from './text-styles.ts';
+import { TEXT_STYLE_NAMES } from './text-style-names.ts';
 import { signal } from '@preact/signals';
 import { isLoop, isTransitionType, MOTIONS, presetLayerOf, propPath, staticValue, TEXT_ANIMATIONS, withTextAnimation, type TextAnimator, type Composition, type MotionKind, type MotionRole, type Layer, type NodeType, type Op, type PresetType, type Registry, type ToolContext, type TrammeDoc, type Vec2 } from '@tramme/core';
 import { inEveryLanguage, m, t, tr } from './i18n/index.ts';
@@ -169,6 +171,8 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
     out.push({ id: `transition:${c.effect}`, category: 'transitions', group: fx.category, title: fx.title, detail: fx.description, words: words(fx.title, fx.category, fx.type, fx.description, 'transition'), action: { kind: 'transition', transition: c } });
   }
   // the title cards (plan F5): each asks its words, its thumbnail shows its sample
+  // text styles (plan F4): laid on the chosen texts
+  if (tools.has('text-style')) for (const s of TEXT_STYLES) out.push({ id: `text-style:${s.id}`, category: 'titles', group: m('shelf.groupTextStyles'), title: TEXT_STYLE_NAMES[s.id]?.title ?? s.title, detail: TEXT_STYLE_NAMES[s.id]?.detail ?? s.description, words: words(TEXT_STYLE_NAMES[s.id]?.title, TEXT_STYLE_NAMES[s.id]?.detail, s.title, s.id, s.font, 'style', 'text', 'texte'), action: { kind: 'tool', tool: 'text-style', input: { style: s.id }, required: [] } });
   if (tools.has('title-card')) for (const card of CARDS) out.push({ id: `card:${card.id}`, category: 'titles', group: m('shelf.groupCards'), title: CARD_NAMES[card.id], detail: card.kind, words: words(CARD_NAMES[card.id], card.kind, card.id, card.title), action: { kind: 'tool', tool: 'title-card', input: { card: card.id }, required: CARD_FIELDS[card.kind], sample: CARD_SAMPLES[card.kind] } });
   // the introductions (plan F12.1): each asks its title, its thumbnail shows a sample
   if (tools.has('intro')) for (const x of INTROS) out.push({ id: `intro:${x.id}`, category: 'titles', group: m('shelf.groupIntros'), title: INTRO_NAMES[x.id], detail: `${x.duration} s`, words: words(INTRO_NAMES[x.id], x.id, 'intro', 'introduction', 'opening'), action: { kind: 'tool', tool: 'intro', input: { intro: x.id }, required: ['text'], sample: { text: 'Tramme', subtitle: 'A film in three parts', kicker: 'Episode one' } } });
