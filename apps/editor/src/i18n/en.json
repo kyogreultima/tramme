@@ -1801,6 +1801,10 @@
     "camera": "Camera (2.5D)"
   },
   "panel": {
+    "linkArrow": "Join with an arrow",
+    "linkLine": "Join with a line",
+    "linkArrowName": "Arrow",
+    "linkLineName": "Line",
     "toPathsDefaultStyle": "Done. Its font is variable: the shapes come in the font’s default style, which can look a little different from the text.",
     "toPaths": "Convert to paths",
     "toPathsLetters": "One shape per letter",

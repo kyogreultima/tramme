@@ -1801,6 +1801,10 @@
     "camera": "Caméra (2,5D)"
   },
   "panel": {
+    "linkArrow": "Relier par une flèche",
+    "linkLine": "Relier par un trait",
+    "linkArrowName": "Flèche",
+    "linkLineName": "Trait",
     "toPathsDefaultStyle": "C’est fait. Sa police est variable : les formes viennent dans le style par défaut de la police, qui peut différer un peu du texte.",
     "toPaths": "Convertir en tracés",
     "toPathsLetters": "Une forme par lettre",
@@ -3056,6 +3060,12 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Start layer": "Calque de début",
+    "End layer": "Calque de fin",
+    "Ends": "Bouts",
+    "the start follows this layer, leaving it by the side facing the end": "le début suit ce calque et le quitte par le côté tourné vers la fin",
+    "the end follows this layer, reaching it by the side facing the start": "la fin suit ce calque et l'atteint par le côté tourné vers le début",
+    "the space left between a held end and its layer": "l'espace laissé entre un bout accroché et son calque",
     "Speech bubble": "Bulle",
     "Heart": "Cœur",
     "Drop": "Goutte",

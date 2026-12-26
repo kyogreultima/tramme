@@ -2,6 +2,7 @@ export * from './types.ts';
 export * from './math.ts';
 export * from './color.ts';
 export * from './registry.ts';
+export * from './link-ends.ts';
 export * from './transition-effects.ts';
 export * from './morph.ts';
 export * from './props.ts';

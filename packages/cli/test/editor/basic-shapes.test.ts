@@ -98,4 +98,48 @@ describe.skipIf(!CHROME)('the basic shapes', () => {
       expect(tail).toBeGreaterThan(60);
     } finally { await p.close(); }
   }, 120_000);
+
+  it('joins two layers with an arrow that follows them (plan J1.3)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 4 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'fr' })); });
+      await p.open();
+      await page.addStyleTag({ content: '.toast { display: none !important; }' });
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, c = T.S.compId.peek();
+        T.commit('setup', [
+          { op: 'add', path: `/compositions/${c}/layers/a`, value: { type: 'shape.rect', name: 'A', transform: { position: [300, 360] }, props: { size: [160, 100] } } },
+          { op: 'add', path: `/compositions/${c}/layers/b`, value: { type: 'shape.rect', name: 'B', transform: { position: [980, 360] }, props: { size: [160, 100] } } },
+          { op: 'add', path: `/compositions/${c}/order/-`, value: 'a' },
+          { op: 'add', path: `/compositions/${c}/order/-`, value: 'b' },
+        ]);
+        T.select(['a', 'b']);
+      });
+      await sleep(400);
+      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')][0]?.click(); });
+      await page.waitForSelector('.tree-row[data-layer="a"]', { timeout: 5000 });
+      await page.click('.tree-row[data-layer="a"]', { button: 'right' });
+      await page.waitForSelector('.menu .menu-item');
+      let clicked = false;
+      for (const it of await page.$$('.menu .menu-item')) if ((await it.evaluate((e) => e.textContent ?? '')).includes('Relier par une flèche')) { await it.click(); clicked = true; break; }
+      expect(clicked).toBe(true);
+      await sleep(400);
+      const ends = () => page.evaluate(() => {
+        const T = (window as any).__tramme, c = T.S.compId.peek(), L = T.S.doc.peek().compositions[c].layers;
+        const id = Object.keys(L).find((k) => L[k].type === 'shape.arrow')!;
+        return { id, chosen: T.S.selection.peek(), props: L[id].props };
+      });
+      const made = await ends();
+      expect(made.props).toEqual({ startLayer: 'a', endLayer: 'b' });
+      expect(made.chosen).toEqual([made.id]);
+      // its two handles drawn where the evaluated ends are: at the facing sides of A and B, the gap kept
+      const handles = await page.$$eval('[data-handle-prop="start"], [data-handle-prop="end"]', (xs) => xs.map((x) => { const r = x.getBoundingClientRect(); return r.x + r.width / 2; }));
+      expect(handles).toHaveLength(2);
+      const box = await page.$eval('.viewport canvas', (cv) => cv.getBoundingClientRect().width);
+      const scale = box / 1280;
+      expect(Math.abs(handles[1] - handles[0]) / scale).toBeGreaterThan(980 - 80 - 300 - 80 - 40);
+      expect(Math.abs(handles[1] - handles[0]) / scale).toBeLessThan(980 - 80 - 300 - 80);
+    } finally { await p.close(); }
+  }, 120_000);
 });

@@ -226,6 +226,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Big timelines stay light: only the rows, clips and keys near the view are drawn, dense keys are thinned
 - Basic shapes drawn from a path: polygon, star, line, arrow (straight, curved or elbow, with heads), ring, arc and pie slice, each with handles, a stroke that draws itself, native SVG and Lottie export, and found in the layer menu and in the command search in both languages.
 - Drawn shapes: speech bubble with a placeable tail, heart, drop, cross, check mark, brackets (square, round or curly, single or paired), wave (smooth, zigzag or square, with a phase to animate), spiral, gear and seeded blob, with handles on the picture.
+- A line or an arrow can hold its ends to two layers and follow them, leaving each by the side facing the other; two chosen layers are joined from the layer menu.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

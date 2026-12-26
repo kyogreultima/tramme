@@ -203,6 +203,12 @@ export function outlineNode<P extends Painted>(def: { type: string; title: strin
   return node;
 }
 
+export /** a line's or an arrow's ends held to two layers (plan J1.3): they follow those layers' boxes, on the sides facing each other */
+const HELD: PropSchema = {
+  startLayer: { type: 'layer', default: null, nullable: true, animatable: false, label: 'Start layer', group: 'Ends', attach: 'start', attachGap: 'gap', description: 'the start follows this layer, leaving it by the side facing the end' },
+  endLayer: { type: 'layer', default: null, nullable: true, animatable: false, label: 'End layer', group: 'Ends', attach: 'end', description: 'the end follows this layer, reaching it by the side facing the start' },
+  gap: { type: 'number', default: 12, min: 0, label: 'Gap', group: 'Ends', unit: 'px', description: 'the space left between a held end and its layer' },
+};
 export const SIZE: PropSchema = { size: { type: 'vec2', default: [200, 200], label: 'Size', unit: 'px' } };
 const ANGLES: PropSchema = {
   startAngle: { type: 'number', default: 0, label: 'Start angle', unit: 'deg', description: 'clockwise from the top' },
@@ -232,7 +238,7 @@ export const star = outlineNode<Sized & { points: number; inner: number; roundne
 
 export const line = outlineNode<Painted & { start: Vec2; end: Vec2 }>({
   type: 'shape.line', title: 'Line', description: 'a straight line between two points: rule, underline, connector',
-  props: { start: { type: 'vec2', default: [-150, 0], label: 'Start', unit: 'px' }, end: { type: 'vec2', default: [150, 0], label: 'End', unit: 'px' } },
+  props: { start: { type: 'vec2', default: [-150, 0], label: 'Start', unit: 'px' }, end: { type: 'vec2', default: [150, 0], label: 'End', unit: 'px' }, ...HELD },
   paint: LINE_PAINT,
   outline: (p) => straight([p.start, p.end], false),
   handles: (p) => [{ prop: 'start', kind: 'point', at: p.start }, { prop: 'end', kind: 'point', at: p.end }],
@@ -248,6 +254,7 @@ export const arrow = outlineNode<Painted & { start: Vec2; end: Vec2; kind: Arrow
     startHead: { type: 'enum', default: 'none', options: ['none', 'open', 'triangle', 'circle', 'bar'], label: 'Start head' },
     endHead: { type: 'enum', default: 'open', options: ['none', 'open', 'triangle', 'circle', 'bar'], label: 'End head' },
     headSize: { type: 'number', default: 24, min: 0, label: 'Head size', unit: 'px' },
+    ...HELD,
   },
   paint: LINE_PAINT,
   outline: (p) => arrowOutline(p.start, p.end, p.kind, p.bend, p.startHead, p.endHead, p.headSize),

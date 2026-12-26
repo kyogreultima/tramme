@@ -9,6 +9,7 @@ import { innerAt, openInPlace } from './InPlace.tsx';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { canLink, linkLayersOps } from '../link-layers.ts';
 import { addLayer, applyOps, presetLayerOf, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext , embeddable, fontNames } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
 import { duplicateOps, fitCompOps, fitOnAdd, flatTree, freshId, insertOps, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
@@ -344,6 +345,9 @@ function CompTrail() {
   );
 }
 
+/** the two ways of joining two layers (plan J1.3): the layer made, the menu's words, the new layer's name */
+const LINKS = [['shape.arrow', m('panel.linkArrow'), m('panel.linkArrowName')], ['shape.line', m('panel.linkLine'), m('panel.linkLineName')]] as const;
+
 /**
  * The menu of a layer, the same on the picture, in the layer list and on its clip in the timeline
  * (plan C23): `before` first (what only that place offers), rename when the place can rename in
@@ -366,6 +370,11 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     'sep',
     commandItem('group'),
     ...(l.type === 'group' ? [commandItem('ungroup')] : []),
+    // two layers joined, the ends following them (plan J1.3)
+    ...(canLink(S.doc.peek(), S.compId.peek(), sel) ? LINKS.map(([type, label, name]) => ({ label: t(label), icon: 'path' as const, onClick: () => {
+      const { ops, id: made } = linkLayersOps(S.doc.peek(), S.compId.peek(), sel, type, t(name));
+      if (commit(t(label), ops)) select([made]);
+    } })) : []),
     commandItem('precompose'),
     ...(l.type === 'text' ? [{ label: t('panel.toPaths'), icon: 'path' as const, onClick: () => toPathsMenu(at, id) }] : []),
     ...(l.type === 'captions' ? [{ label: t('captionsEditor.open'), icon: 'text' as const, onClick: () => { correctingCaptions.value = id; } }] : []),

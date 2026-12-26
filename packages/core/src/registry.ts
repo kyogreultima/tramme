@@ -76,6 +76,13 @@ export interface PropDef {
   animatable?: boolean;
   /** null accepted as a value (paint: no fill) */
   nullable?: boolean;
+  /**
+   * a 'layer' prop that holds this layer's end to another (plan J1.3): while it names a layer of the same group, the
+   * vec2 prop named here is set where a line from the other end meets that layer's box, on the side facing it
+   * (linkEnds, the rule of the diagrams' links); `attachGap` names the number prop that keeps that many px clear
+   */
+  attach?: string;
+  attachGap?: string;
   /** a text prop that also takes a list of runs in several styles (the text layer's text: plan I3) */
   rich?: boolean;
   /** text props: edited as code (monospace); path props: a tone curve (points in 0..1, a curve editor, a 1D texture in GL effects); vec2 props: a colour wheel (its angle the hue, its length the amount, up to 1) */

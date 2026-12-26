@@ -305,7 +305,9 @@ class Exporter {
     const at = (t: number) => outline(this.ev.layerAt(id, t, compId).props);
     const contours = (o: PathValue) => [o, ...(o.contours ?? [])];
     const first = contours(at(range[0]));
-    if (Object.values(layer.props ?? {}).every((v) => propKind(v) === 'static')) return first.map((c) => ({ ty: 'sh', d: 1, ks: { a: 0, k: lottiePath(c) } }));
+    // an end held to another layer (plan J1.3) moves with it, whatever its own props
+    const node = this.reg.node(layer.type), held = Object.entries(node.props).some(([n, d]) => d.attach && layer.props?.[n]);
+    if (!held && Object.values(layer.props ?? {}).every((v) => propKind(v) === 'static')) return first.map((c) => ({ ty: 'sh', d: 1, ks: { a: 0, k: lottiePath(c) } }));
     const fps = this.doc.compositions[compId].fps, frames: { f: number; c: PathValue[] }[] = [];
     for (let f = Math.floor(range[0] * fps); f <= Math.ceil(range[1] * fps); f++) frames.push({ f, c: contours(at(f / fps)) });
     // a contour that comes and goes (a head switched on) is left empty where it is not

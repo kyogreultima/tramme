@@ -27,7 +27,7 @@ export const NODE_NOTES: Record<string, AiNotes> = {
   'shape.polygon': { when: 'triangles, hexagons, badges, a frame for an icon; spin it slowly or pop it in with scale', avoid: 'a polygon of many sides where an ellipse would do' },
   'shape.star': { when: 'a sparkle, a rating, a badge on a price, a burst behind a word; a small one twinkles with scale and rotation', avoid: 'many stars at once: they read as clutter' },
   'shape.line': { when: 'rules, underlines, a connector between two things; draw it on with trimEnd from 0 to 1 over 0.4 s, eased out', example: { start: [-150, 0], end: [150, 0], strokeWidth: 6 } },
-  'shape.arrow': { when: 'pointing at something, a direction, a step to the next; curved arrows feel hand made; draw it on with the trim, the head follows the line', example: { kind: 'curved', bend: 60, endHead: 'open' } },
+  'shape.arrow': { when: 'pointing at something, a direction, a step to the next; curved arrows feel hand made; draw it on with the trim, the head follows the line; to join two layers set startLayer and endLayer: its ends follow them', example: { kind: 'curved', bend: 60, endHead: 'open' } },
   'shape.ring': { when: 'a donut, a progress ring, a gauge: animate endAngle from startAngle; roundEnds for a soft progress', example: { thickness: 30, startAngle: 0, endAngle: 270, roundEnds: true } },
   'shape.arc': { when: 'an open progress line around a circle, a swoosh; it is a stroke: animate endAngle or the trim' },
   'shape.pie': { when: 'a slice of a pie chart, a timer that empties: animate endAngle; inner for a donut slice' },

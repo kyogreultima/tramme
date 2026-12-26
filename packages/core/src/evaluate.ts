@@ -7,18 +7,20 @@
 
 import { componentOf, distributionCount, sceneParamDef, sceneParams, instanceProps, isPaletteRule, layoutBatch, paletteColor, paramDef, styleProps, type Instance, type Placement } from './components.ts';
 import { applyMat, invertMat, layerMatrix } from './math.ts';
+import { linkEnds, pointBox, type LinkBox } from './link-ends.ts';
 import { pathLength } from './path.ts';
 import { pathPointAt } from './text-path.ts';
 import { audioReader, type AudioReader } from './analysis.ts';
 import { eventsReader, type EventsReader } from './events.ts';
 import { integrate, mediaClockOf, mediaMoments, mediaTime, trackId, trackReader, type MediaClock, type TrackReader } from './track.ts';
 import { trackOff } from './montage.ts';
+import { parentOf } from './timing.ts';
 import { compileExpr, type ExprScope } from './expr.ts';
 import { isRuns, runsIssue } from './rich-text.ts';
 import { fillFields, projectVariables, type FieldScope } from './text-fields.ts';
 import { fieldOf, modifierParams, seedOf, type ModifierContext, type ModifierType, type TimeField } from './modifiers.ts';
 import { asExpr, asKeyframed, asLink, asSplit, easeFn, modsOf, propKind, resolveDefault, resolveTokens, sampleKeyframes, staticValue, tokenValue } from './props.ts';
-import { CAMERA_SCHEMA, MASK_SCHEMA, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type Host, type NodeType, type PathValue, type PropDef, type Registry } from './registry.ts';
+import { CAMERA_SCHEMA, MASK_SCHEMA, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type Host, type NodeType, type PathValue, type PropDef, type PropSchema, type Registry } from './registry.ts';
 import type { Composition, TrammeDoc, KeyframedProp, Layer, Marker, ModifierSpec, Prop, Vec2 } from './types.ts';
 
 export interface EvaluatedTransform {
@@ -359,6 +361,8 @@ export class Evaluator {
       const elapsed = this.integralOf(ctx, id, name);
       if (elapsed !== null) props[def.integral] = elapsed;
     }
+    // its ends held to other layers (plan J1.3)
+    if (Object.values(node.props).some((d) => d.attach)) this.attachEnds(ctx, id, node.props, props);
     // its texts' fields filled where they are shown (plan I13)
     for (const [name, def] of Object.entries(node.props)) {
       const v = props[name];
@@ -440,6 +444,36 @@ export class Evaluator {
     if (isPaletteRule(rule)) return resolveTokens(def.type, paletteColor(this.doc, rule, index) ?? base, this.doc.tokens);
     if (propKind(rule) === 'expression') return this.runExpr(ctx, address, asExpr(rule).$expr, base, def, { index, count, row });
     return resolveTokens(def.type, staticValue(rule), this.doc.tokens);
+  }
+
+  /** the ends of a layer held to other layers (plan J1.3): each set where a link from the other end meets that layer's box */
+  private attaching = new Set<string>();
+  private attachEnds(ctx: FrameCtx, id: string, schema: PropSchema, props: Record<string, unknown>) {
+    const ends = Object.entries(schema).filter(([, d]) => d.type === 'layer' && d.attach);
+    const into = invertMat(layerMatrix(this.evalSchema(ctx, `${id}.transform`, TRANSFORM_SCHEMA) as unknown as EvaluatedTransform));
+    if (!into || this.attaching.has(id)) return;
+    this.attaching.add(id);
+    try {
+      // each end's box in this layer's space: the held layer's (its size round its origin), or the end's own point
+      const boxes = ends.map(([name, def]): LinkBox => {
+        const own = props[def.attach!] as Vec2;
+        const other = typeof props[name] === 'string' ? props[name] as string : null;
+        const src = other && other !== id ? ctx.comp.layers[other] : undefined;
+        if (!src || !this.registry.hasNode(src.type) || parentOf(ctx.comp, other!) !== parentOf(ctx.comp, id) || this.attaching.has(other!)) return pointBox(own);
+        this.depend(`${id}.${def.attach}`, `${other}.transform`);
+        const from = layerMatrix(this.evalSchema(ctx, `${other}.transform`, TRANSFORM_SCHEMA) as unknown as EvaluatedTransform);
+        const sized = this.registry.node(src.type).props.size?.type === 'vec2';
+        const [w, h] = sized ? (this.read(ctx, `${other}.size`) as Vec2).map(Math.abs) : [0, 0];
+        const corners = ([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]] as Vec2[]).map((c) => applyMat(into, applyMat(from, c)));
+        const xs = corners.map((c) => c[0]), ys = corners.map((c) => c[1]);
+        return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+      });
+      if (boxes.length !== 2 || ends.every(([name]) => !props[name])) return;
+      const gapProp = ends.find(([, d]) => d.attachGap)?.[1].attachGap;
+      const [a, b] = linkEnds(boxes[0], boxes[1], gapProp ? Number(props[gapProp]) || 0 : 0);
+      if (props[ends[0][0]]) props[ends[0][1].attach!] = a;
+      if (props[ends[1][0]]) props[ends[1][1].attach!] = b;
+    } finally { this.attaching.delete(id); }
   }
 
   /** a point a share of the way along a layer's path (its first path property), by length, in its parent's space (plan K8.3) */
