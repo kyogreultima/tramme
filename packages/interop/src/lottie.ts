@@ -351,7 +351,10 @@ class Exporter {
     const props = Object.fromEntries(Object.keys(layer.props ?? {}).map((k) => [k, v(k)]));
     if (isBoxText(props)) {
       const l = exportedTextBox({ ...(props as any), text: words, size, lineHeight: v('lineHeight'), align, weight, tracking: v('tracking') }, family, this.opts.code);
-      size = l.size; words = l.lines.map((x) => x.text).join('\n');
+      // a list's marks written before each item's first line (plan I14); its indent is the preview's alone
+      const mark = new Map((l.markers ?? []).map((m) => [m.line, m.text]));
+      size = l.size; words = l.lines.map((x, i) => (mark.has(i) ? `${mark.get(i)}\u2002${x.text}` : x.text)).join('\n');
+      if (l.markers?.length) this.warn(`"${layer.name ?? id}": Lottie writes its list's marks in its lines, without their indent`);
       const what = [props.box && 'background', props.justify && 'justification', (l.lines[0]?.y ?? 0) !== 0 && 'vertical alignment', props.stroke2 && 'second stroke', props.underline && 'underline', props.strike && 'strikethrough', props.highlight && 'highlight', isRuns(props.text) && 'styles of its runs (drawn in the layer\'s)'].filter(Boolean);
       if (what.length) this.warn(`"${layer.name ?? id}": Lottie keeps its lines but not its ${what.join(', ')}`);
     }

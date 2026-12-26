@@ -137,7 +137,7 @@ export class SvgWriter {
     const y0 = baseline !== 'alphabetic' && measure ? alphabeticShift(measure(font, l.lines[0]?.text || ' ') as Partial<TextMetrics>, baseline, size) : 0;
     const base = !y0 && TEXT_BASELINE[baseline] && !measure ? ` dominant-baseline="${TEXT_BASELINE[baseline]}"` : '';
     // with no column, the SVG aligns each line itself, as a text without a column always went (the measure may be an estimate)
-    const own = l.column == null, anchor = p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start', ox = p.align === 'center' ? track / 2 : p.align === 'right' ? track : 0;
+    const own = l.column == null && !l.markers, anchor = p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start', ox = p.align === 'center' ? track / 2 : p.align === 'right' ? track : 0;
     const attrs = `font-family="${esc(`"${family}"${p.fallback && this.doc.assets[p.fallback] ? `, "${this.doc.assets[p.fallback].family || p.fallback}"` : ''}`)}, sans-serif" font-size="${n(size)}" font-weight="${Math.round(p.weight)}"${p.italic ? ' font-style="italic"' : ''}${track ? ` letter-spacing="${n(track)}"` : ''}${own && !isRuns(p.text) && anchor !== 'start' ? ` text-anchor="${anchor}"` : ''}${base}${settingsAttr(p)} ${color}`;
     const spans = lines.flatMap((line) => (own ? [{ text: line.text, x: ox, y: line.y }] : p.justify && !line.end ? words(line).map((w) => ({ text: w.text, x: w.x, y: line.y })) : [{ text: line.text, x: line.x, y: line.y }]));
     // runs in several styles (plan I3): each word in a tspan of its run's type, colour and outline, raised by its shift
@@ -154,7 +154,9 @@ export class SvgWriter {
     const boxesOfRuns = chunks.filter((c) => c.style.box).map((c) => { const t = runTypeOf(p, c.style, size), w = runAdvanceOf(p, c.style, size, family, familyOf, this.opts.code)(c.text) - t.tracking * t.size; return `<rect x="${n(c.x - t.size * 0.08)}" y="${n(c.y - (c.style.shift ?? 0) * size + l.top + (size - t.size) * 0.8)}" width="${n(w + t.size * 0.16)}" height="${n(t.size)}" ${this.paint(c.style.box as Paint, 'fill')}/>`; }).join('');
     const body = runs ? styled(true) : spans.map((s) => `<tspan x="${n(s.x)}" y="${n(y0 + s.y)}">${esc(s.text)}</tspan>`).join('');
     const under = second ? `<text ${attrs.replace(color, fillOf2)}${second} xml:space="preserve">${runs ? styled(false) : body}</text>` : '';
-    return `<g>${rects}${boxesOfRuns}${marker}${under}<text ${attrs}${first} xml:space="preserve">${body}</text>${ruled}</g>`;
+    // a list's marks, right-aligned in the margin (plan I14)
+    const marks = l.markers?.length ? `<text ${attrs.replace(/ text-anchor="[a-z]+"/, '')} text-anchor="end">${l.markers.map((m) => `<tspan x="${n(m.x)}" y="${n(y0 + m.y)}">${esc(m.text)}</tspan>`).join('')}</text>` : '';
+    return `<g>${rects}${boxesOfRuns}${marker}${under}${marks}<text ${attrs}${first} xml:space="preserve">${body}</text>${ruled}</g>`;
   }
 
   strokeAttrs(p: Record<string, any>) {

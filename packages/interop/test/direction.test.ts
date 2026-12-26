@@ -30,3 +30,14 @@ describe('the number layer exported (plan I12)', () => {
     expect(r.svg).toMatch(/<image|<path|<g/);
   });
 });
+
+describe('a list exported (plan I14)', () => {
+  it('writes its marks in the margin of the SVG, and in the lines of the Lottie', () => {
+    const d = doc({ text: 'One\nTwo', list: 'numbered', align: 'left' });
+    const svg = toSvg(d, reg, 0).svg;
+    expect(svg).toMatch(/text-anchor="end"><tspan[^>]*>1\.<\/tspan><tspan[^>]*>2\.<\/tspan>/);
+    const r = toLottie(d, reg);
+    expect((r.lottie as any).layers[0].t.d.k[0].s.t).toBe('1.\u2002One\r2.\u2002Two');
+    expect(r.warnings.join(' ')).toMatch(/list's marks/);
+  });
+});

@@ -7,7 +7,9 @@ import type { CodeDrawing } from './code-drawing.ts';
 /** true when the text is set in a column, on a background, outlined or lined: its lines and boxes come from layoutTextBox */
 export const isBoxText = (p: Record<string, unknown>) => (typeof p.width === 'number' && p.width > 0) || !!p.box || Number(p.padding ?? 0) > 0
   // outlines and lines on the letters (plan I2) are placed from the same layout
-  || !!p.stroke || !!p.stroke2 || !!p.underline || !!p.strike || !!p.highlight || isRuns(p.text);
+  || !!p.stroke || !!p.stroke2 || !!p.underline || !!p.strike || !!p.highlight || isRuns(p.text)
+  // a list's items, indented, their marks in the margin (plan I14)
+  || (!!p.list && p.list !== 'none');
 
 /** the canvas's font for a text's settings, as the text layer sets it */
 export const fontOf = (p: { italic?: boolean; weight: number; size: number }, family: string) => `${p.italic ? 'italic ' : ''}${Math.round(p.weight)} ${Number(p.size).toFixed(2)}px "${family}", sans-serif`;

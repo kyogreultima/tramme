@@ -1482,6 +1482,8 @@
     "numDate": "Date",
     "numMechanical": "Mechanical",
     "numFlap": "Split flaps",
+    "listBullet": "Bullets",
+    "listNumbered": "Numbered",
     "dirAuto": "Auto",
     "ltr": "Left to right",
     "rtl": "Right to left",

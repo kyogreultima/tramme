@@ -1482,6 +1482,8 @@
     "numDate": "Date",
     "numMechanical": "Mécanique",
     "numFlap": "Volets",
+    "listBullet": "À puces",
+    "listNumbered": "Numérotée",
     "dirAuto": "Auto",
     "ltr": "De gauche à droite",
     "rtl": "De droite à gauche",
@@ -2883,6 +2885,9 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Bullet": "Puce",
+    "Indent": "Retrait",
+    "each paragraph an item: with a bullet, or numbered, indented, its mark in the margin": "chaque paragraphe un élément : à puce ou numéroté, en retrait, sa marque dans la marge",
     "\"{name}\" reads {field}, which nothing gives: it shows as written": "« {name} » lit {field}, que rien ne donne : il s’affiche tel quel",
     "\"{name}\" shows the sample of {field}: give it its value before publishing": "« {name} » montre l’essai de {field} : donnez-lui sa valeur avant de publier",
     "Text fields": "Champs de texte",

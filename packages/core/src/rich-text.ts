@@ -142,7 +142,7 @@ export interface RunChunk { text: string; x: number; y: number; style: TextRunSt
  * spaces, a hyphen or an ellipsis on a line's last piece; `shown` (letters per line) cuts it for a typewriter. The
  * shift is left to the caller (it is in em of the type size).
  */
-export function runChunks(l: { size: number; column: number | null; lines: { text: string; x: number; y: number; width: number; end: boolean; from: number; to: number; hyphen?: boolean; ellipsis?: boolean }[] }, runs: TextRun[], justify: boolean, advance: (st: TextRunStyle, text: string) => number, shown?: number[]): RunChunk[] {
+export function runChunks(l: { size: number; column: number | null; lines: { text: string; x: number; y: number; width: number; end: boolean; from: number; to: number; hyphen?: boolean; ellipsis?: boolean; indent?: number }[] }, runs: TextRun[], justify: boolean, advance: (st: TextRunStyle, text: string) => number, shown?: number[]): RunChunk[] {
   const out: RunChunk[] = [], spread = justify && l.column != null;
   l.lines.forEach((line, i) => {
     let left = shown ? shown[i] : Infinity;
@@ -150,7 +150,7 @@ export function runChunks(l: { size: number; column: number | null; lines: { tex
     const pieces = runsBetween(runs, line.from, line.to);
     const tail = line.hyphen ? '-' : line.ellipsis ? '…' : '';
     if (tail && pieces.length) pieces[pieces.length - 1] = { ...pieces[pieces.length - 1], text: pieces[pieces.length - 1].text + tail };
-    const gaps = (line.text.match(/\s+/gu) ?? []).length, extra = spread && !line.end && gaps > 0 ? (l.column! - line.width) / gaps : 0;
+    const gaps = (line.text.match(/\s+/gu) ?? []).length, extra = spread && !line.end && gaps > 0 ? (l.column! - (line.indent ?? 0) - line.width) / gaps : 0;
     let x = line.x;
     for (const r of pieces) {
       for (const part of r.text.replace(SOFT_HYPHENS, '').split(/(\s+)/u)) {

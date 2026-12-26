@@ -100,6 +100,7 @@ interface TextProps extends TypeProps {
   width: number | null; height: number | null; wrap: 'words' | 'letters' | 'balance' | 'pretty'; verticalAlign: 'top' | 'middle' | 'bottom';
   justify: boolean; fit: 'none' | 'shrink' | 'grow'; minSize: number; maxLines: number; padding: number;
   box: Paint | null; boxRadius: number; boxMode: 'block' | 'line' | 'word';
+  list: 'none' | 'bullet' | 'numbered'; bullet: string; listIndent: number;
   wdth: number | null; slnt: number | null; opsz: number | null; axes: Record<string, number> | null; features: string; fallback: string | null; animators: TextAnimator[] | null;
   stroke: Paint | null; strokeWidth: number; strokePosition: 'behind' | 'front'; strokeJoin: CanvasLineJoin; stroke2: Paint | null; stroke2Width: number;
   underline: boolean; underlineWidth: number; underlineOffset: number; underlineColor: Paint | null; strike: boolean; highlight: Paint | null;
@@ -211,7 +212,30 @@ export const TEXT_BOX: PropSchema = {
   box: { type: 'paint', default: null, nullable: true, label: 'Background', group: 'Box' },
   boxRadius: { type: 'number', default: 0, min: 0, unit: 'px', label: 'Background radius', group: 'Box' },
   boxMode: { type: 'enum', default: 'block', options: ['block', 'line', 'word'], label: 'Background shape', group: 'Box', description: 'one box around the text, one per line, or one per word' },
+  // a list (plan I14): each paragraph an item, its mark in the margin
+  list: { type: 'enum', default: 'none', options: ['none', 'bullet', 'numbered'], label: 'List', group: 'List', description: 'each paragraph an item: with a bullet, or numbered, indented, its mark in the margin' },
+  bullet: { type: 'string', default: '•', label: 'Bullet', group: 'List', animatable: false },
+  listIndent: { type: 'number', default: 1.4, min: 0, step: 0.1, unit: 'em', label: 'Indent', group: 'List' },
 };
+
+/** a list's marks drawn in the margin (plan I14), each with its item's first line once that line shows */
+function drawMarkers(ctx: CanvasRenderingContext2D, l: TextBox, shown: number[], state?: (line: number) => PieceState | undefined) {
+  if (!l.markers?.length) return;
+  const align = ctx.textAlign;
+  ctx.textAlign = 'right';
+  for (const m of l.markers) {
+    if (!(shown[m.line] > 0)) continue;
+    const st = state?.(m.line);
+    if (!st) { ctx.fillText(m.text, m.x, m.y); continue; }
+    ctx.save();
+    ctx.globalAlpha *= Math.max(0, Math.min(1, st.opacity));
+    ctx.translate(m.x + st.dx, m.y + st.dy);
+    if (st.scale !== 1) ctx.scale(st.scale, st.scale);
+    ctx.fillText(m.text, 0, 0);
+    ctx.restore();
+  }
+  ctx.textAlign = align;
+}
 
 /** a text's lines set as its settings say, measured with the type set on ctx (plan I1) */
 export function textLayout(ctx: CanvasRenderingContext2D, p: TextProps, host?: Host): TextBox {
@@ -295,7 +319,11 @@ function drawAnimated(ctx: CanvasRenderingContext2D, p: TextProps, host: Host, l
     }
   });
   const letters = pieces.filter((x) => !x.space);
-  const states = animatorStates(p.animators as TextAnimator[], { letter: letters.length, word: word + 1, line: l.lines.length }, (i) => letters[i], host.t, host.layerIn ?? 0, host.layerOut ?? Infinity);
+  // a list's items (its paragraphs, plan I14), counted in order: what an animator by item moves together
+  const itemOf = new Map<number, number>();
+  for (const line of l.lines) { const k = line.paragraph ?? -1; if (!itemOf.has(k)) itemOf.set(k, itemOf.size); }
+  const item = (line: number) => itemOf.get(l.lines[line]?.paragraph ?? -1) ?? 0;
+  const states = animatorStates(p.animators as TextAnimator[], { letter: letters.length, word: word + 1, line: l.lines.length, item: itemOf.size }, (i) => ({ ...letters[i], item: item(letters[i].line) }), host.t, host.layerIn ?? 0, host.layerOut ?? Infinity);
   const stateOf = new Map<Piece, PieceState>(letters.map((x, i) => [x, states[i]]));
   // extra space an animator puts after a piece pushes what follows on its line
   const shift = new Map<Piece, number>(), pushed = new Array<number>(l.lines.length).fill(0);
@@ -348,6 +376,9 @@ function drawAnimated(ctx: CanvasRenderingContext2D, p: TextProps, host: Host, l
   if (behind) pass('stroke', strokeOf, (st) => widthOf(st) * 2);
   pass('fill', (st) => st.color ?? p.color, () => 1);
   if (!behind) pass('stroke', strokeOf, widthOf);
+  // a list's marks, each with the state of its item's first letter
+  setType(ctx, runType(p, {}, l.size), host);
+  drawMarkers(ctx, l, shown, (line) => { const x = letters.find((y) => y.line === line); return x ? stateOf.get(x) : undefined; });
 }
 
 /**
@@ -482,6 +513,7 @@ export const text: NodeType<TextProps> = {
         if (p.stroke && !behind) outline(p.stroke, w1);
       }
       setType(ctx, q, host);
+      if (!(Array.isArray(p.animators) && p.animators.length && !animatorsIssue(p.animators))) drawMarkers(ctx, l, shown);
       if (lines) { bands(lines.underline, p.underlineColor ?? p.color); bands(lines.strike, p.underlineColor ?? p.color); }
     },
   },

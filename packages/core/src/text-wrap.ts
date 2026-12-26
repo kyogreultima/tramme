@@ -26,6 +26,8 @@ export interface WrapOptions {
    * I3). Without it, each line is measured by its words.
    */
   measureRange?: (from: number, to: number, hyphen: boolean) => number;
+  /** how far a line of a paragraph starts in from the left, in the measurer's units: its width shrinks by as much (a list's items, a drop cap, plan I14) */
+  indent?: (paragraph: number, line: number) => number;
 }
 
 export interface WrappedLine {
@@ -41,6 +43,10 @@ export interface WrappedLine {
   /** a hyphen shown at its end (a soft hyphen it broke on), or an ellipsis */
   hyphen?: boolean;
   ellipsis?: boolean;
+  /** its paragraph, counted from 0 */
+  paragraph?: number;
+  /** how far it starts in from the left (plan I14) */
+  indent?: number;
 }
 
 export interface Wrapped {
@@ -176,16 +182,17 @@ function split(p: Piece, width: number, m: RunMeasure): Piece[] {
   return out;
 }
 
-/** a paragraph's pieces in greedy lines, each as wide as it may be */
-function greedy(list: Piece[], width: number, m: RunMeasure): { lines: Piece[][]; over: boolean } {
+/** a paragraph's pieces in greedy lines, each as wide as it may be (its own width, when lines are indented) */
+function greedy(list: Piece[], width0: number, m: RunMeasure, widthAt?: (line: number) => number): { lines: Piece[][]; over: boolean } {
   const lines: Piece[][] = [];
   let line: Piece[] = [], over = false;
+  const width = () => (widthAt ? widthAt(lines.length) : width0);
   for (const p0 of list) {
-    const parts = m([p0]) > width + 0.01 ? split(p0, width, m) : [p0];
+    const parts = m([p0]) > width() + 0.01 ? split(p0, width(), m) : [p0];
     // a word broken inside, or still too wide: the text did not fit
-    if (parts.length > 1 || m([parts[0]]) > width + 0.01) over = true;
+    if (parts.length > 1 || m([parts[0]]) > width() + 0.01) over = true;
     for (const p of parts) {
-      if (line.length && m([...line, p]) > width + 0.01) { lines.push(line); line = [p]; } else line.push(p);
+      if (line.length && m([...line, p]) > width() + 0.01) { lines.push(line); line = [p]; } else line.push(p);
     }
   }
   lines.push(line);
@@ -226,15 +233,18 @@ export function wrapText(text: string, measure: (s: string) => number, o: WrapOp
   const mode = o.mode ?? 'words', width = Math.max(0, o.width), all = String(text ?? ''), m = runMeasure(measure, o);
   const out: WrappedLine[] = [];
   let cut = false, base = 0;
-  for (const para of all.split('\n')) {
-    const { lines, over } = paragraphLines(pieces(para, mode, o, base), width, mode, m);
+  all.split('\n').forEach((para, k) => {
+    // indented lines (a list's items, a drop cap): each as wide as its indent leaves it, broken greedily
+    const indent = o.indent ? (i: number) => Math.max(0, o.indent!(k, i)) : null;
+    const indented = indent && [0, 1, 2, 3, 4].some((i) => indent(i) > 0);
+    const { lines, over } = indented ? greedy(pieces(para, mode, o, base), width, m, (i) => Math.max(1, width - indent(i))) : paragraphLines(pieces(para, mode, o, base), width, mode, m);
     cut = cut || over;
     lines.forEach((l, i) => {
       const last = l[l.length - 1], trail = last && last.gap === 'space' ? last.text.length - last.text.replace(/\s+$/u, '').length : 0;
-      out.push({ text: shown(l), width: m(l), end: i === lines.length - 1, from: l[0]?.from ?? base, to: last ? last.to - trail : base, ...(last?.gap === 'soft' ? { hyphen: true } : {}) });
+      out.push({ text: shown(l), width: m(l), end: i === lines.length - 1, from: l[0]?.from ?? base, to: last ? last.to - trail : base, ...(last?.gap === 'soft' ? { hyphen: true } : {}), paragraph: k, ...(indented && indent(i) > 0 ? { indent: indent(i) } : {}) });
     });
     base += para.length + 1;
-  }
+  });
   const most = Math.floor(o.maxLines ?? 0);
   if (most > 0 && out.length > most) {
     const kept = out.slice(0, most), last = kept[most - 1];
@@ -244,7 +254,7 @@ export function wrapText(text: string, measure: (s: string) => number, o: WrapOp
     const widthOf = (n: string) => (o.measureRange ? o.measureRange(last.from, last.from + n.length, false) + measure(ELLIPSIS) : measure(n.replace(/\u00AD/g, '') + ELLIPSIS));
     while (g.length && widthOf(g.join('').trimEnd()) > width) g = g.slice(0, -1);
     const kept$ = g.join('').trimEnd(), s = kept$.replace(/\u00AD/g, '') + ELLIPSIS;
-    kept[most - 1] = { text: s, width: widthOf(kept$), end: true, from: last.from, to: last.from + kept$.length, ellipsis: true };
+    kept[most - 1] = { text: s, width: widthOf(kept$), end: true, from: last.from, to: last.from + kept$.length, ellipsis: true, paragraph: last.paragraph, ...(last.indent ? { indent: last.indent } : {}) };
     return { lines: kept, width: Math.max(0, ...kept.map((l) => l.width)), cut: true };
   }
   return { lines: out, width: Math.max(0, ...out.map((l) => l.width)), cut };
@@ -260,6 +270,8 @@ export interface BoxFit {
   /** the box's height (nothing: as tall as the lines) and the line height in em */
   height?: number | null;
   lineHeight: number;
+  /** a line's indent in em of the size it is set at (plan I14) */
+  indentEm?: (paragraph: number, line: number) => number;
 }
 
 /** the height of `n` lines of type at a size: the first line's size, then a line height for each next one */
@@ -271,7 +283,10 @@ export const linesHeight = (n: number, size: number, lineHeight: number) => (n >
  * being cut; when none fits, the smallest size, its lines cut.
  */
 export function wrapToBox(text: string, measureAt: (s: string, size: number) => number, o: WrapOptions & BoxFit, measureRangeAt?: (from: number, to: number, hyphen: boolean, size: number) => number): Wrapped & { size: number } {
-  const at = (size: number) => wrapText(text, (s) => measureAt(s, size), measureRangeAt ? { ...o, measureRange: (a, b, h) => measureRangeAt(a, b, h, size) } : o);
+  const at = (size: number) => {
+    const em = o.indentEm, indent = em ? (p: number, l: number) => em(p, l) * size : o.indent;
+    return wrapText(text, (s) => measureAt(s, size), { ...o, indent, ...(measureRangeAt ? { measureRange: (a: number, b: number, h: boolean) => measureRangeAt(a, b, h, size) } : {}) });
+  };
   const fits = (size: number, w: Wrapped) => !w.cut && (o.height == null || linesHeight(w.lines.length, size, o.lineHeight) <= o.height + 0.01);
   const fit = o.fit ?? 'none';
   if (fit === 'none') return { ...at(o.size), size: o.size };
@@ -323,9 +338,17 @@ export interface TextBoxProps {
   maxLines?: number;
   padding?: number;
   lang?: string;
+  /** each paragraph an item of a list (plan I14): with a bullet, or numbered, indented, its mark in the margin */
+  list?: 'none' | 'bullet' | 'numbered';
+  bullet?: string;
+  /** the items' indent, in em */
+  listIndent?: number;
 }
 
-export interface LaidLine { text: string; x: number; y: number; width: number; end: boolean; from: number; to: number; hyphen?: boolean; ellipsis?: boolean }
+export interface LaidLine { text: string; x: number; y: number; width: number; end: boolean; from: number; to: number; hyphen?: boolean; ellipsis?: boolean; paragraph?: number; /** how far it starts in from the column's left (plan I14) */ indent?: number }
+
+/** a list item's mark: its text, right-aligned at x in the margin, on the baseline of its first line */
+export interface ListMarker { text: string; x: number; y: number; line: number; item: number }
 
 export interface TextBox {
   /** the type size the lines are set at (another than the layer's when shrunk or filled) */
@@ -338,6 +361,26 @@ export interface TextBox {
   /** the column's width when set (lines justified to it); null when the text has none */
   column: number | null;
   cut: boolean;
+  /** a list's marks (plan I14) */
+  markers?: ListMarker[];
+}
+
+/** the paragraphs of a text that are items of a list: those with words (a blank line between items is none) */
+const itemsOf = (text: string) => text.split('\n').map((p) => /\S/u.test(p));
+
+/** the marks of a list's items, by the lines laid out: a bullet or a number before each item's first line */
+function listMarkers(p: TextBoxProps, lines: LaidLine[], size: number): ListMarker[] | undefined {
+  if (!p.list || p.list === 'none') return undefined;
+  const out: ListMarker[] = [], seen = new Set<number>(), gap = size * 0.4;
+  let n = 0;
+  lines.forEach((line, i) => {
+    const k = line.paragraph ?? 0;
+    if (seen.has(k) || !/\S/u.test(line.text)) return;
+    seen.add(k);
+    n++;
+    out.push({ text: p.list === 'numbered' ? `${n}.` : (p.bullet || '•'), x: line.x - gap, y: line.y, line: i, item: n - 1 });
+  });
+  return out;
 }
 
 /** how far above the baseline the type starts, for a baseline setting (as the text layer measures it) */
@@ -357,28 +400,33 @@ const alignedX = (align: TextBoxProps['align'], w: number) => (align === 'center
 export function layoutTextBox(p: TextBoxProps, measureAt: (s: string, size: number) => number, measureRangeAt?: (from: number, to: number, hyphen: boolean, size: number) => number): TextBox {
   // the words of either form of text (plan I3)
   const pad = Math.max(0, p.padding ?? 0), text = plainText(p.text);
+  // a list's items indented (plan I14), their marks in the margin
+  const items = p.list && p.list !== 'none' ? itemsOf(text) : null, indentEm = items ? (k: number) => (items[k] ? Math.max(0, p.listIndent ?? 1.4) : 0) : null;
   if (!(typeof p.width === 'number' && p.width > 0)) {
     const size = p.size, top = typeTop(p.baseline, size);
     let at = 0;
     const lines = text.split('\n').map((t, i) => {
-      const from = at, to = at + t.length, w = measureRangeAt ? measureRangeAt(from, to, false, size) : measureAt(t, size);
+      const from = at, to = at + t.length, w = measureRangeAt ? measureRangeAt(from, to, false, size) : measureAt(t, size), ind = indentEm ? indentEm(i) * size : 0;
       at = to + 1;
-      return { text: t, x: alignedX(p.align, w), y: i * p.lineHeight * size, width: w, end: true, from, to };
+      return { text: t, x: alignedX(p.align, w + ind) + ind, y: i * p.lineHeight * size, width: w, end: true, from, to, ...(items ? { paragraph: i } : {}) };
     });
-    const w = Math.max(0, ...lines.map((l) => l.width)), h = linesHeight(lines.length, size, p.lineHeight);
-    return { size, lines, box: { x: alignedX(p.align, w) - pad, y: top - pad, w: w + pad * 2, h: h + pad * 2 }, top, column: null, cut: false };
+    const w = Math.max(0, ...lines.map((l, i) => l.width + (indentEm ? indentEm(i) * size : 0))), h = linesHeight(lines.length, size, p.lineHeight);
+    return { size, lines, box: { x: alignedX(p.align, w) - pad, y: top - pad, w: w + pad * 2, h: h + pad * 2 }, top, column: null, cut: false, ...(items ? { markers: listMarkers(p, lines, size) } : {}) };
   }
   const width = p.width, height = typeof p.height === 'number' && p.height > 0 ? p.height : null;
-  const r = wrapToBox(text, measureAt, { width, mode: p.wrap, maxLines: p.maxLines, lang: p.lang, size: p.size, fit: p.fit, min: p.minSize, height, lineHeight: p.lineHeight }, measureRangeAt);
+  const r = wrapToBox(text, measureAt, { width, mode: p.wrap, maxLines: p.maxLines, lang: p.lang, size: p.size, fit: p.fit, min: p.minSize, height, lineHeight: p.lineHeight, ...(indentEm ? { indentEm } : {}) }, measureRangeAt);
   const size = r.size, top = typeTop(p.baseline, size), left = alignedX(p.align, width);
   const used = linesHeight(r.lines.length, size, p.lineHeight), room = height ?? used;
   const dy = height == null ? 0 : p.verticalAlign === 'middle' ? (room - used) / 2 : p.verticalAlign === 'bottom' ? room - used : 0;
-  const lines = r.lines.map((l, i) => ({
-    text: l.text, width: l.width, end: l.end, from: l.from, to: l.to, ...(l.hyphen ? { hyphen: true } : {}), ...(l.ellipsis ? { ellipsis: true } : {}),
-    x: left + (p.justify ? 0 : p.align === 'center' ? (width - l.width) / 2 : p.align === 'right' ? width - l.width : 0),
-    y: dy + i * p.lineHeight * size,
-  }));
-  return { size, lines, box: { x: left - pad, y: top - pad, w: width + pad * 2, h: room + pad * 2 }, top, column: width, cut: r.cut };
+  const lines = r.lines.map((l, i) => {
+    const ind = l.indent ?? 0, room = width - ind;
+    return {
+      text: l.text, width: l.width, end: l.end, from: l.from, to: l.to, ...(l.hyphen ? { hyphen: true } : {}), ...(l.ellipsis ? { ellipsis: true } : {}), ...(items ? { paragraph: l.paragraph } : {}), ...(ind ? { indent: ind } : {}),
+      x: left + ind + (p.justify ? 0 : p.align === 'center' ? (room - l.width) / 2 : p.align === 'right' ? room - l.width : 0),
+      y: dy + i * p.lineHeight * size,
+    };
+  });
+  return { size, lines, box: { x: left - pad, y: top - pad, w: width + pad * 2, h: room + pad * 2 }, top, column: width, cut: r.cut, ...(items ? { markers: listMarkers(p, lines, size) } : {}) };
 }
 
 /**
@@ -388,7 +436,7 @@ export function layoutTextBox(p: TextBoxProps, measureAt: (s: string, size: numb
  */
 export function lineWords(l: TextBox, line: LaidLine, justify: boolean, advance: (s: string) => number, width: (s: string) => number): { text: string; x: number; w: number }[] {
   const parts = line.text.split(/(\s+)/u), gaps = parts.filter((x, i) => i % 2 === 1 && x).length;
-  const extra = justify && l.column != null && !line.end && gaps > 0 ? (l.column - line.width) / gaps : 0;
+  const extra = justify && l.column != null && !line.end && gaps > 0 ? (l.column - (line.indent ?? 0) - line.width) / gaps : 0;
   const out: { text: string; x: number; w: number }[] = [];
   let prefix = '', gap = 0;
   parts.forEach((part, i) => {
@@ -412,7 +460,7 @@ export function textBackgrounds(l: TextBox, mode: 'block' | 'line' | 'word', pad
 }
 
 /** how far a laid line runs: its own width, or the column's when it is a justified line but a paragraph's last */
-export const lineSpan = (l: TextBox, line: LaidLine, justify: boolean) => ({ x: line.x, w: justify && l.column != null && !line.end ? l.column : line.width });
+export const lineSpan = (l: TextBox, line: LaidLine, justify: boolean) => ({ x: line.x, w: justify && l.column != null && !line.end ? l.column - (line.indent ?? 0) : line.width });
 
 export interface Decorations {
   /** under the baseline: its distance below it and its thickness, in em */

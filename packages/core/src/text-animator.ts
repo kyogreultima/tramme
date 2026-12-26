@@ -7,7 +7,7 @@ import { sampleKeyframes } from './props.ts';
 import { cubicBezier } from './math.ts';
 import type { Keyframe } from './types.ts';
 
-export type AnimatorUnit = 'letter' | 'word' | 'line';
+export type AnimatorUnit = 'letter' | 'word' | 'line' | 'item';
 export type AnimatorShape = 'square' | 'ramp' | 'triangle' | 'smooth';
 export type AnimatorOrder = 'normal' | 'reverse' | 'center' | 'edges' | 'random';
 
@@ -150,13 +150,14 @@ export function animatorAmounts(a: TextAnimator, n: number, t: number, layerIn =
  * letter-level piece to its word and line, so an animator by word moves the whole word. Pieces no animator
  * reaches stay AT_REST.
  */
-export function animatorStates(animators: TextAnimator[], count: { letter: number; word: number; line: number }, of: (i: number) => { word: number; line: number }, t: number, layerIn = 0, layerOut = Infinity): PieceState[] {
+export function animatorStates(animators: TextAnimator[], count: { letter: number; word: number; line: number; item?: number }, of: (i: number) => { word: number; line: number; item?: number }, t: number, layerIn = 0, layerOut = Infinity): PieceState[] {
   const states = Array.from({ length: count.letter }, () => ({ ...AT_REST }));
   for (const a of animators) {
     if (!a || !a.values) continue;
-    const unit = a.unit ?? 'letter', amounts = animatorAmounts(a, count[unit], t, layerIn, layerOut), v = a.values, seed = a.seed ?? 1;
+    // an item (a list's paragraph, plan I14) is a line where nothing counts items
+    const unit = a.unit === 'item' && count.item === undefined ? 'line' : a.unit ?? 'letter', amounts = animatorAmounts(a, count[unit] ?? 0, t, layerIn, layerOut), v = a.values, seed = a.seed ?? 1;
     for (let i = 0; i < count.letter; i++) {
-      const at = unit === 'letter' ? i : of(i)[unit], k = amounts[at] ?? 0;
+      const at = unit === 'letter' ? i : of(i)[unit] ?? of(i).line, k = amounts[at] ?? 0;
       if (!(k > 0)) continue;
       const s = states[i];
       // a scatter: each piece's own share of each value, from -1 to 1
@@ -182,7 +183,7 @@ export function animatorsIssue(v: unknown): string | null {
     const a = v[i];
     if (!a || typeof a !== 'object') return `animator ${i}: an object expected`;
     if (!a.values || typeof a.values !== 'object') return `animator ${i}: its values are missing`;
-    if (a.unit !== undefined && !['letter', 'word', 'line'].includes(a.unit)) return `animator ${i}: unit is letter, word or line`;
+    if (a.unit !== undefined && !['letter', 'word', 'line', 'item'].includes(a.unit)) return `animator ${i}: unit is letter, word, line or item`;
     if (a.shape !== undefined && !['square', 'ramp', 'triangle', 'smooth'].includes(a.shape)) return `animator ${i}: shape is square, ramp, triangle or smooth`;
     if (a.order !== undefined && !['normal', 'reverse', 'center', 'edges', 'random'].includes(a.order)) return `animator ${i}: order is normal, reverse, center, edges or random`;
     if (a.curve !== undefined && !['linear', 'easeOut', 'bounce'].includes(a.curve)) return `animator ${i}: curve is linear, easeOut or bounce`;

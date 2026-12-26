@@ -160,6 +160,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A Number layer: values written in the project's language (currency, percent, 1.2M, durations, dates, times of day), counted by progress or running in time (countdowns, clocks), plain or rolled.
 - The Number layer gets mechanical odometer wheels and split-flap styles.
 - Text fields: {{name}} reads a project variable (with a sample value), a component parameter, a data row or cell, the time, frame, chapter or title; unresolved fields are flagged by a check.
+- Lists in the text layer: bulleted or numbered paragraphs with hanging indents and margin marks, animated item by item; exported to SVG and Lottie.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

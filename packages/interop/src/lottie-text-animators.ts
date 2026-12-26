@@ -42,7 +42,7 @@ export function lottieTextAnimators(animators: readonly TextAnimator[], o: Anima
       s: {
         // an eased curve: Lottie's selector ease (low 41 %, high -41 %), within 9 % of the preview's
         t: 0, ...(x.curve && x.curve !== 'linear' ? { xe: { a: 0, k: -41 }, ne: { a: 0, k: 41 } } : { xe: { a: 0, k: 0 }, ne: { a: 0, k: 0 } }), a: { a: 0, k: r3(Math.max(0, Math.min(1, x.amount ?? 1)) * 100) },
-        b: BASED[x.unit ?? 'letter'], rn: x.order === 'random' ? 1 : 0, sh: SHAPES[x.shape ?? 'ramp'] ?? 2, r: 1,
+        b: BASED[x.unit === 'item' ? 'line' : x.unit ?? 'letter'], rn: x.order === 'random' ? 1 : 0, sh: SHAPES[x.shape ?? 'ramp'] ?? 2, r: 1,
         s: { a: 0, k: r3((x.start ?? 0) * 100) }, e: { a: 0, k: r3((x.end ?? 1) * 100) }, o: straightKeys(vals, f0),
       },
       a: props,
