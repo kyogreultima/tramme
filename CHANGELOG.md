@@ -180,6 +180,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A layer can follow another layer's path from start to end, at the pace of a progress you keyframe, from its menu's Follow a path.
 - Lock layers from a padlock in the layer list and the timeline or with Ctrl+Shift+K, hide them with Ctrl+Shift+H, draw the chosen ones alone with S, and unlock all from the layer menu; a locked layer says why it refuses a change.
 - Double-click an image or a video to crop it in the picture: handles on the frame, the picture slid under it, a free or fixed ratio, Enter to keep it.
+- Drawing tools by the picture in the Atelier: select, text, rectangle, ellipse, line and arrow, pen, pencil and hand, each with its key.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -7,6 +7,7 @@ import { applyOps, History, stringifyDoc, validate, type Composition, type Tramm
 import { DOCUMENT, type Manifest } from '@tramme/project';
 import { editorRegistry } from './vocabulary.ts';
 import { isolatedDoc } from './layer-ops.ts';
+import type { DrawTool } from './draw-tools.ts';
 import { api, ApiError } from './api.ts';
 import { t } from './i18n/index.ts';
 
@@ -57,6 +58,8 @@ export const S = {
   alignTo: signal<'selection' | 'frame' | 'safe' | 'key'>('selection'),
   /** the group the person has entered in the picture (plan K5): clicks choose inside it; none at the top */
   entered: signal<string | null>(null),
+  /** the tool the picture draws with (plan K12): the selection by default */
+  tool: signal<DrawTool>('select'),
   /** the layers the preview draws alone (plan K9), the others hidden on screen only; none: all of them */
   isolate: signal<string[] | null>(null),
   /** rulers along the picture, from which guides are pulled (plan K3) */

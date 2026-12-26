@@ -20,7 +20,8 @@ import { SNAP_PX, snapAngle, snapCorner, snapMove, snapPoint, snapTargets, type 
 import { commonBox, cornerScale, deltaIn, movedPositions, scaledAbout, transformManyOps, turnedAbout, type Affine, type Placed } from '../move-many.ts';
 import { comp, commit, draft, cancelDraft, S, select, viewDoc, previewDoc, toast, uiTime } from '../state.ts';
 import { decide } from '../ai/conversation.ts';
-import { editAtOps, flatTree, layerName, parentOf, propPath, rawProp, topLayers } from '../model.ts';
+import { editAtOps, flatTree, insertOps, layerColors, layerName, newLayer, parentOf, propPath, rawProp, topLayers } from '../model.ts';
+import { CLICK_PX, DRAW_TOOLS, dragBox, drawnLayer, lineShape, pencilPath, penPath, toolForKey, type Drawn, type DrawTool, type PenPoint } from '../draw-tools.ts';
 import { assetData, preview, previewInfo, previewReady } from '../preview.ts';
 import { prefs, setPrefs, settingsOpen, type Preferences } from '../settings.ts';
 import { sandboxedDoc } from '../installed.ts';
@@ -123,6 +124,9 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   const writingGeo = useRef<{ id: string; g: Geo } | null>(null);
   /** the image or video being cropped (plan K10), with its place when the crop began: the crop is drawn in that space */
   const [cropping, setCropping] = useState<(Cropping & { g: Geo }) | null>(null);
+  /** the stroke the pencil is drawing, and the points the pen has laid with where the pointer is (plan K12) */
+  const [stroke, setStroke] = useState<Vec2[] | null>(null);
+  const [pen, setPen] = useState<{ points: PenPoint[]; at: Vec2 | null } | null>(null);
   const c = comp.value, doc = viewDoc.value, now = uiTime.value, playing = S.playing.value, compId = S.compId.value;
   const projectId = S.project.value?.id, docUrl = S.docUrl.value;
   const reg = S.registry.value;
@@ -307,6 +311,8 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   };
   /** a double click on a group's layer: into the group, its child under the pointer chosen */
   const onDblClick = (e: MouseEvent) => {
+    if (pen) { finishPen(false); return; }
+    if (S.tool.peek() !== 'select') return;
     const leaf = pick(toComp(e));
     if (!leaf) return;
     const r = enterGroup(c, leaf, S.entered.peek());
@@ -797,6 +803,95 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     if (touches.current.size < 2) pinch.current = null;
   };
 
+  // ── drawing in the picture (plan K12) ─────────────────────────
+  /** the ops that add what a tool drew, as the editor makes a new layer of that kind, and its id */
+  const drawnOps = (d: Drawn) => {
+    const doc0 = S.doc.peek(), reg0 = S.registry.peek();
+    const layer = drawnLayer(newLayer(doc0, compId, reg0.node(d.node)) as never, d, layerColors(doc0, compId).ink);
+    return insertOps(doc0, compId, [], reg0, layer as never);
+  };
+  /** what a drawing made kept in one change, chosen, and the selection back */
+  const keepDrawn = (d: Drawn, label: string) => {
+    cancelDraft();
+    const { id, ops } = drawnOps(d);
+    S.tool.value = 'select';
+    if (commit(label, ops)) select([id]);
+    return id;
+  };
+  const toolLabel = (tl: DrawTool) => ({ select: t('viewport.tool_select'), text: t('viewport.tool_text'), rect: t('viewport.tool_rect'), ellipse: t('viewport.tool_ellipse'), line: t('viewport.tool_line'), arrow: t('viewport.tool_arrow'), pen: t('viewport.tool_pen'), pencil: t('viewport.tool_pencil'), hand: t('viewport.tool_hand') })[tl];
+  /** a drag or a click with a tool other than the selection */
+  const drawWith = (tl: DrawTool, e: PointerEvent) => {
+    const a = toComp(e);
+    if (tl === 'hand') { dragPan(e); return; }
+    if (tl === 'pen') { penDown(e, a); return; }
+    if (tl === 'pencil') {
+      const pts: Vec2[] = [a];
+      setStroke(pts);
+      track((ev2) => { pts.push(toComp(ev2)); setStroke([...pts]); }, () => {
+        setStroke(null);
+        const shape = pencilPath(pts, { eps: 1.5 / Math.max(scale, 0.05) });
+        if (shape && Math.hypot(...([0, 1].map((k) => Math.max(...pts.map((q) => q[k])) - Math.min(...pts.map((q) => q[k]))) as [number, number])) * scale >= CLICK_PX) keepDrawn({ node: 'shape.path', ...shape, filled: !!shape.path.closed }, toolLabel('pencil'));
+        else S.tool.value = 'select';
+      });
+      return;
+    }
+    // a drag draws at its size, a click lays the kind's own size there
+    const shapeOf = (b: Vec2, ev: PointerEvent): Drawn => tl === 'line' || tl === 'arrow'
+      ? { node: 'shape.path', ...lineShape(a, b, { arrow: tl === 'arrow', snap: ev.shiftKey }), filled: false }
+      : tl === 'text' ? { node: 'text', position: a }
+      : { node: tl === 'rect' ? 'shape.rect' : 'shape.ellipse', ...dragBox(a, b, { even: ev.shiftKey, fromMiddle: ev.altKey }) };
+    let moved = false, last = e;
+    track((ev2) => {
+      const b = toComp(ev2);
+      last = ev2;
+      if (!moved && Math.hypot(b[0] - a[0], b[1] - a[1]) * scale < CLICK_PX) return;
+      moved = true;
+      if (tl !== 'text') draft(drawnOps(shapeOf(b, ev2)).ops);
+    }, () => {
+      // a text: written in at once (plan K6), once the picture knows where it is
+      if (tl === 'text') { const id = keepDrawn({ node: 'text', position: a }, toolLabel('text')); setTimeout(() => setWriting({ id, compId }), 60); return; }
+      if (moved) { keepDrawn(shapeOf(toComp(last), last), toolLabel(tl)); return; }
+      // a click: the kind's own size, or a line of 200 px, from there
+      const node = reg.node(tl === 'rect' ? 'shape.rect' : tl === 'ellipse' ? 'shape.ellipse' : 'shape.path');
+      const size = ((newLayer(S.doc.peek(), compId, node).props ?? {}) as { size?: Vec2 }).size ?? [200, 200];
+      keepDrawn(tl === 'line' || tl === 'arrow' ? { node: 'shape.path', ...lineShape([a[0] - 100, a[1]], [a[0] + 100, a[1]], { arrow: tl === 'arrow' }), filled: false } : { node: node.type as 'shape.rect', position: a, size }, toolLabel(tl));
+    });
+  };
+  /** the pen: each press lays a point (dragged, its handle), a press on the first point closes the shape */
+  const penDown = (e: PointerEvent, a: Vec2) => {
+    const cur = pen?.points ?? [];
+    if (cur.length >= 3 && Math.hypot(a[0] - cur[0].p[0], a[1] - cur[0].p[1]) * scale < 8) { finishPen(true); return; }
+    const pt: PenPoint = { p: a };
+    const next = [...cur, pt];
+    setPen({ points: next, at: a });
+    track((ev2) => {
+      const b = toComp(ev2);
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) * scale < CLICK_PX) return;
+      pt.out = b;
+      setPen({ points: [...next], at: b });
+    }, () => {});
+  };
+  const finishPen = (closed: boolean) => {
+    const pts = pen?.points ?? [];
+    setPen(null);
+    if (pts.length < 2) { S.tool.value = 'select'; return; }
+    keepDrawn({ node: 'shape.path', ...penPath(pts, closed), filled: closed }, toolLabel('pen'));
+  };
+  // a tool's key; Enter ends the pen's shape, Escape drops it and goes back to the selection
+  useEffect(() => {
+    if (bare) return;
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || writing || cropping) return;
+      if (pen && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); finishPen(false); return; }
+      if (e.key === 'Escape' && (pen || S.tool.peek() !== 'select')) { e.preventDefault(); e.stopPropagation(); setPen(null); setStroke(null); S.tool.value = 'select'; return; }
+      const next = toolForKey(e, S.tool.peek());
+      if (next) { e.preventDefault(); e.stopPropagation(); if (next !== 'pen') setPen(null); S.tool.value = next; }
+    };
+    addEventListener('keydown', key, true);
+    return () => removeEventListener('keydown', key, true);
+  });
+
   const onPointerDown = (e: PointerEvent) => {
     // a colour field waiting: this click picks the pixel under it
     const waiting = picking.peek();
@@ -810,6 +905,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
       return;
     }
     if (e.button === 1 || (e.button === 0 && spaceDown)) { e.preventDefault(); if (spaceDown) spacePan.used = true; dragPan(e); return; }
+    if (!bare && e.button === 0 && S.tool.peek() !== 'select') { e.preventDefault(); drawWith(S.tool.peek(), e); return; }
     if (e.button !== 0 || S.draft.peek()) return;
     const p = toComp(e);
     if (intercept?.(p, e, () => pick(p), toComp)) return;
@@ -827,6 +923,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   };
 
   const onMove = (e: PointerEvent) => {
+    if (pen && !e.buttons) { setPen({ ...pen, at: toComp(e) }); return; }
     if (e.buttons || bare) return;
     const id = pick(toComp(e));
     setHover(id && !selected.includes(id) ? id : null);
@@ -968,7 +1065,10 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
           <NumberField value={c.guides?.[placing.axis]?.[placing.index] ?? 0} unit="px" step={1} onCommit={(v) => { commit(t('viewport.guideMove'), moveGuideOps(S.doc.peek(), compId, placing.axis, placing.index, v)); setPlacing(null); }} />
         </div><span /></div>
       </Popover>}
-      <div class={`stage${picking.value ? ' picking' : ''}${scale * (window.devicePixelRatio || 1) >= 2 ? ' pixels' : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={onContextMenu} onDblClick={onDblClick} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+      {!bare && <div class="draw-bar" role="toolbar" aria-label={t('viewport.tools')}>
+        {DRAW_TOOLS.map((x) => <button key={x.id} type="button" class={`icon-btn${S.tool.value === x.id ? ' on' : ''}`} data-tool={x.id} aria-pressed={S.tool.value === x.id} title={`${toolLabel(x.id)} (${x.shift ? 'Shift+' : ''}${x.key.toUpperCase()})`} onClick={() => { setPen(null); S.tool.value = x.id; }}><Icon name={({ select: 'cursor', text: 'text', rect: 'rect', ellipse: 'ellipse', line: 'line', arrow: 'arrow', pen: 'bezier', pencil: 'pencil', hand: 'hand' } as const)[x.id]} /></button>)}
+      </div>}
+      <div class={`stage${picking.value ? ' picking' : ''}${scale * (window.devicePixelRatio || 1) >= 2 ? ' pixels' : ''}${!bare && S.tool.value !== 'select' ? ` drawing tool-${S.tool.value}` : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={onContextMenu} onDblClick={onDblClick} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         <WebSceneFrames doc={doc} compId={compId} now={now} scale={scale} projectId={projectId} layerAt={layerAt} />
         {writing && writing.compId === compId && (() => {
           // its last place kept while the preview is made anew (a zoom, a quality change): the field is never taken away mid-word
@@ -1013,6 +1113,16 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
               </g>;
             })}
           </g>}
+          {stroke && stroke.length > 1 && <polyline class="draw-stroke" points={stroke.map((q) => q.join(',')).join(' ')} style={{ strokeWidth: 2 / scale }} />}
+          {pen && pen.points.length > 0 && (() => {
+            const d = pen.points.map((q, i) => { if (!i) return `M${q.p[0]},${q.p[1]}`; const pr = pen.points[i - 1], o = pr.out ?? pr.p, back: Vec2 = q.out ? [2 * q.p[0] - q.out[0], 2 * q.p[1] - q.out[1]] : q.p; return `C${o[0]},${o[1]} ${back[0]},${back[1]} ${q.p[0]},${q.p[1]}`; }).join(' ');
+            const lastP = pen.points[pen.points.length - 1];
+            return <g class="pen-draft">
+              <path class="draw-stroke" d={d} style={{ strokeWidth: 2 / scale }} />
+              {pen.at && <line class="pen-band" x1={lastP.p[0]} y1={lastP.p[1]} x2={pen.at[0]} y2={pen.at[1]} style={{ strokeWidth: 1 / scale }} />}
+              {pen.points.map((q, i) => <rect key={i} class={`pen-point${i === 0 ? ' first' : ''}`} x={q.p[0] - 4 / scale} y={q.p[1] - 4 / scale} width={8 / scale} height={8 / scale} style={{ strokeWidth: 1 / scale }} />)}
+            </g>;
+          })()}
           {marquee && (() => { const r = rectBetween(marquee.a, marquee.b); return <rect class={`marquee${marquee.b[0] >= marquee.a[0] ? ' whole' : ''}`} x={r.x} y={r.y} width={r.w} height={r.h} />; })()}
           {!bare && S.entered.value && c.layers[S.entered.value] && (() => { const g = geometry(layerAt, c, S.entered.value!, now); return g && <polygon class="entered-group" points={poly(outline(g, c))} />; })()}
           {snapped && <g class="snap-guides">
