@@ -396,3 +396,8 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .graph-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 0 6px 4px; }
 .graph-tools button { padding: 2px 6px; border: 0; border-radius: 5px; background: var(--field); color: var(--text-2); font: inherit; font-size: 11px; cursor: pointer; }
 .graph-tools button:disabled { opacity: .5; cursor: default; }
+
+/* the cascade (plan L3) */
+.cascade-form { display: flex; flex-direction: column; gap: 10px; min-width: min(380px, calc(100vw - 48px)); }
+.cascade-form .field-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cascade-form .check-row { display: flex; align-items: center; gap: 8px; }

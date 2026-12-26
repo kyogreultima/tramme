@@ -14,6 +14,7 @@ import { runEdit } from './timeline/edit-keys.ts';
 import { arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, resetTransform, toggleHide, toggleIsolate, toggleLock, unlockAll, ungroupSelection } from './layer-actions.ts';
 import { deleteSelection, duplicateSelection, precompose } from './LeftPanel.tsx';
 import { enterWatch } from './WatchMode.tsx';
+import { cascadeTargets, cascading } from './CascadeDialog.tsx';
 import type { MenuEntry } from './controls.tsx';
 import type { DrawTool } from '../draw-tools.ts';
 
@@ -43,6 +44,7 @@ export const ACTIONS: Record<string, Action> = {
   flipH: { when: some, run: () => flipSelection('x') },
   flipV: { when: some, run: () => flipSelection('y') },
   resetTransform: { when: some, run: resetTransform },
+  cascade: { when: () => !!cascadeTargets(), run: () => { cascading.value = true; } },
   copyPosition: { when: () => chosen().length === 1, run: copyPosition },
   pastePosition: { when: () => some() && !!copiedPosition.value, run: () => { const p = copiedPosition.value!; commit(t('commands.pastePosition'), pastePositionOps(S.doc.peek(), S.compId.peek(), chosen(), p, S.time.peek())); } },
   front: { when: some, run: () => arrange('front') },

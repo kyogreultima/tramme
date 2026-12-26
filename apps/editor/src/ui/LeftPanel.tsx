@@ -37,6 +37,7 @@ import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts'
 import { similarLayers } from '../select-picture.ts';
 import { followPathOps, positionKeys } from '../motion-path.ts';
 import { commandItem } from './command-actions.ts';
+import { cascadeTargets } from './CascadeDialog.tsx';
 import { copiedPosition } from '../measure.ts';
 import { alignMenu, arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, replaceMediaMenu, resetTransform, refuseLocked, revealInList, toggleHide, toggleIsolate, toggleLock, toPathsMenu, unlockAll, ungroupSelection } from './layer-actions.ts';
 import { lockOps, mediaPropOf } from '../layer-ops.ts';
@@ -376,6 +377,8 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
       commandItem('resetTransform'),
     ] : []),
     ...(l.type !== 'audio' ? [{ label: t('motion.animate'), icon: 'play' as const, onClick: () => animateMenu(at, id) }] : []),
+    // the chosen layers, a group's children or a text's letters started one after another (plan L3)
+    ...(cascadeTargets() ? [commandItem('cascade')] : []),
     'sep',
     ...(mediaPropOf(l) ? [{ label: t('panel.replaceMediaMenu'), icon: 'image' as const, onClick: () => replaceMediaMenu(at, id) }] : []),
     { label: t('panel.saveAsPreset'), icon: 'star', onClick: () => { savingPreset.value = id; } },

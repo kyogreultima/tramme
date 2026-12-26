@@ -198,6 +198,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Curve handles show their length and angle while dragged, and can be typed for the chosen segment.
 - A box around the chosen keys in the curve editor moves them, stretches them in time and amplifies their values.
 - The curve editor smooths chosen keys, removes keys the curve does without, and copies a curve from one property to another.
+- Cascade… starts the chosen layers (a group's children, or a text's letters) one after another, in list, left-to-right, top-to-bottom, centre-out or shuffled order, written as times or kept live.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

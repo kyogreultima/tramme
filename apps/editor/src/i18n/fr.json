@@ -6360,5 +6360,29 @@
     "interface": "Interface dessinée sur le film",
     "noInterface": "Sans interface",
     "otherScreen": "Montrer sur l'autre écran"
+  },
+  "cascade": {
+    "menu": "Décaler en cascade…",
+    "title": "Décaler en cascade",
+    "chooseLayers": "Choisissez deux calques ou plus, un groupe, ou un texte qui porte une animation de texte.",
+    "letters": "Les {n} lettres du texte, l'une après l'autre.",
+    "gap": "Écart",
+    "frames": "images",
+    "order": "Ordre",
+    "list": "Celui de la liste",
+    "leftToRight": "De gauche à droite",
+    "topToBottom": "De haut en bas",
+    "fromCenter": "Depuis le centre",
+    "random": "Au hasard",
+    "seed": "Tirage",
+    "curve": "Écarts",
+    "even": "Égaux",
+    "speedUp": "De plus en plus courts (accélère)",
+    "slowDown": "De plus en plus longs (ralentit)",
+    "live": "Garder vivant (un modificateur qui suit les calques)",
+    "liveHint": "Les calques gardent leurs temps ; un champ temporel retarde chacun, selon son rang parmi ses frères ou sa place.",
+    "timesHint": "Les clés et le début de chaque calque bougent : les temps restent modifiables à la main.",
+    "apply": "Décaler",
+    "nothing": "Rien à décaler : aucun calque animé"
   }
 }

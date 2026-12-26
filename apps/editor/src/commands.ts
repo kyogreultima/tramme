@@ -35,6 +35,7 @@ export const COMMANDS: CommandDef[] = [
   { id: 'unlockAll', label: m('panel.unlockAll'), group: 'layer', icon: 'unlock' },
   { id: 'flipH', label: m('panel.flipH'), group: 'layer', icon: 'distributeH' },
   { id: 'flipV', label: m('panel.flipV'), group: 'layer', icon: 'distributeV' },
+  { id: 'cascade', label: m('cascade.menu'), group: 'layer', icon: 'distributeH' },
   { id: 'resetTransform', label: m('panel.resetTransform'), group: 'layer', icon: 'loop' },
   // their place in the stack
   { id: 'front', label: m('panel.bringToFront'), keys: 'Ctrl+Shift+]', group: 'arrange' },

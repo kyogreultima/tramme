@@ -3979,5 +3979,29 @@
     "interface": "Interface drawn over the film",
     "noInterface": "No interface",
     "otherScreen": "Show on the other screen"
+  },
+  "cascade": {
+    "menu": "Cascade…",
+    "title": "Cascade",
+    "chooseLayers": "Choose two layers or more, a group, or a text with a text animation.",
+    "letters": "The text's {n} letters, one after another.",
+    "gap": "Gap",
+    "frames": "frames",
+    "order": "Order",
+    "list": "As listed",
+    "leftToRight": "Left to right",
+    "topToBottom": "Top to bottom",
+    "fromCenter": "From the centre",
+    "random": "Shuffled",
+    "seed": "Shuffle",
+    "curve": "Gaps",
+    "even": "Even",
+    "speedUp": "Shrinking (speeds up)",
+    "slowDown": "Growing (slows down)",
+    "live": "Keep it live (a modifier that follows the layers)",
+    "liveHint": "The layers keep their times; a time field delays each one, by its rank among its siblings or its place.",
+    "timesHint": "Each layer's keys and start move: the times can be changed by hand afterwards.",
+    "apply": "Cascade",
+    "nothing": "Nothing to move: no animated layer"
   }
 }
