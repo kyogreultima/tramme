@@ -12,7 +12,7 @@ import { t } from '../i18n/index.ts';
 import { commandById } from '../commands.ts';
 import { viewControl } from '../view-zoom.ts';
 import { runEdit } from './timeline/edit-keys.ts';
-import { arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, resetTransform, toggleHide, toggleIsolate, toggleLock, unlockAll, ungroupSelection } from './layer-actions.ts';
+import { arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, renameSeries, resetTransform, sortByStart, toggleHide, toggleIsolate, toggleLock, unlockAll, ungroupSelection } from './layer-actions.ts';
 import { deleteSelection, duplicateSelection, precompose } from './LeftPanel.tsx';
 import { enterWatch } from './WatchMode.tsx';
 import { snapSelectionToBeats } from './beat-actions.ts';
@@ -47,6 +47,8 @@ export const ACTIONS: Record<string, Action> = {
   flipV: { when: some, run: () => flipSelection('y') },
   resetTransform: { when: some, run: resetTransform },
   cascade: { when: () => !!cascadeTargets(), run: () => { cascading.value = true; } },
+  renameSeries: { when: () => chosen().length > 1, run: () => renameSeries() },
+  sortByStart: { when: () => chosen().length > 1, run: sortByStart },
   copyPosition: { when: () => chosen().length === 1, run: copyPosition },
   pastePosition: { when: () => some() && !!copiedPosition.value, run: () => { const p = copiedPosition.value!; commit(t('commands.pastePosition'), pastePositionOps(S.doc.peek(), S.compId.peek(), chosen(), p, S.time.peek())); } },
   front: { when: some, run: () => arrange('front') },

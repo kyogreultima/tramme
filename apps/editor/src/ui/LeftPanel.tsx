@@ -1,6 +1,7 @@
 // Left column: the layer tree, the assets and the design tokens.
 
-import { hasShy, layersFieldOps, withoutShy } from '../tidy.ts';
+import { hasShy, LAYER_FILTERS, layersFieldOps, passes, withoutShy, type LayerFilter } from '../tidy.ts';
+import { qualityChecksOf } from '../isolated-checks.ts';
 import { LABEL_COLOURS, LABEL_COLOUR_NAMES } from '../label-colours.ts';
 import { openLayerNote } from './LayerNote.tsx';
 import { signal } from '@preact/signals';
@@ -18,7 +19,7 @@ import { MediaBar, naming, useSpoken } from './MediaBar.tsx';
 import { relinkFiles } from '../relink-run.ts';
 import { clipFromRange } from '../subclips.ts';
 import { binsOf, filterAssets, removeTagOps, setBinOps, type AssetFilter } from '../bins.ts';
-import { preview } from '../preview.ts';
+import { assetData, preview } from '../preview.ts';
 import { mediaDuration } from '../perception.ts';
 import { acceptOf, AUDIO_ELSEWHERE, extensionOf, formatOf, manifestOf, VIDEO_ELSEWHERE } from '@tramme/project';
 import { copiesIn } from '../installed.ts';
@@ -44,7 +45,7 @@ import { cascadeTargets } from './CascadeDialog.tsx';
 import { copyAnimationOps, keyClipboard } from '../key-ops.ts';
 import { animatedProps } from '../model.ts';
 import { copiedPosition } from '../measure.ts';
-import { alignMenu, arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, replaceMediaMenu, resetTransform, refuseLocked, revealInList, toggleHide, toggleIsolate, toggleLock, toPathsMenu, unlockAll, ungroupSelection } from './layer-actions.ts';
+import { alignMenu, arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, replaceMediaMenu, resetTransform, refuseLocked, renameSeries, revealInList, toggleHide, toggleIsolate, toggleLock, toPathsMenu, unlockAll, ungroupSelection } from './layer-actions.ts';
 import { lockOps, mediaPropOf } from '../layer-ops.ts';
 import { openShelfTab, ShelfPanel, type ShelfTab } from './Shelf.tsx';
 import { animateMenu } from './AnimationSection.tsx';
@@ -387,6 +388,8 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(keyClipboard.animation && keyClipboard.animation.compId === S.compId.peek() && keyClipboard.animation.layer !== id && c.layers[keyClipboard.animation.layer] ? [{ label: t('keys.pasteAnimation'), icon: 'paste' as const, onClick: () => { const from = keyClipboard.animation!.layer; commit(t('keys.pasteAnimation'), S.selection.peek().filter((x) => x !== from).flatMap((x) => copyAnimationOps(S.doc.peek(), S.compId.peek(), from, x, S.time.peek()))); } }] : []),
     // the chosen layers, a group's children or a text's letters started one after another (plan L3)
     ...(cascadeTargets() ? [commandItem('cascade')] : []),
+    // several layers named in series, or put in the order they start (plan L9)
+    ...(sel.length > 1 ? [{ ...commandItem('renameSeries'), onClick: () => renameSeries(at) }, commandItem('sortByStart')] : []),
     'sep',
     ...(mediaPropOf(l) ? [{ label: t('panel.replaceMediaMenu'), icon: 'image' as const, onClick: () => replaceMediaMenu(at, id) }] : []),
     { label: t('panel.saveAsPreset'), icon: 'star', onClick: () => { savingPreset.value = id; } },
@@ -416,10 +419,18 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
 // ── layer tree ───────────────────────────────────────────────
 /** the words the layer tree is narrowed to: every layer whose name holds them, folded groups opened */
 const filter = signal('');
+/** the kind of layers the tree is narrowed to (plan L9): animated, texts, hidden, with a problem */
+const kindFilter = signal<LayerFilter | null>(null);
+/** the layers the checks found a problem on, read a moment after each change while that filter is on */
+const problems = signal<Set<string>>(new Set());
 
 function LayerTree() {
-  const c = comp.value, now = uiTime.value, sel = S.selection.value, q = filter.value.trim().toLowerCase();
-  const items = withoutShy(q ? flatTree(c).filter(({ id, layer }) => `${layerName(id, layer)} ${id}`.toLowerCase().includes(q)) : flatTree(c, S.collapsed.value), S.hideShy.value);
+  const c = comp.value, now = uiTime.value, sel = S.selection.value, q = filter.value.trim().toLowerCase(), kind = kindFilter.value;
+  const narrowed = q || kind;
+  const items = withoutShy(narrowed
+    ? flatTree(c).filter(({ id, layer }) => (!q || `${layerName(id, layer)} ${id}`.toLowerCase().includes(q)) && (!kind || passes(id, layer, kind, problems.value)))
+    : flatTree(c, S.collapsed.value), S.hideShy.value && kind !== 'hidden');
+  useProblems(kind === 'problem');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ id: string; where: 'before' | 'after' | 'inside' } | null>(null);
   const compId = S.compId.value;
@@ -478,6 +489,7 @@ function LayerTree() {
         <Icon name="search" size={12} />
         <input value={filter.value} placeholder={t('panel.filterLayers')} spellcheck={false}
           onInput={(e) => { filter.value = (e.target as HTMLInputElement).value; }} onKeyDown={(e) => { if (e.key === 'Escape') { filter.value = ''; (e.target as HTMLInputElement).blur(); } }} />
+        <FilterButton />
         <ShyButton />
         {filter.value ? <button class="icon-btn xs" title={t('panel.clearFilter')} onClick={() => { filter.value = ''; }}><Icon name="x" /></button> : <FoldButtons />}
       </div>
@@ -1006,4 +1018,36 @@ export function ShyButton() {
   if (!hasShy(comp.value)) return null;
   const on = S.hideShy.value;
   return <button class={`icon-btn xs shy-btn${on ? ' on' : ''}`} aria-pressed={on} title={on ? t('tidy.showShy') : t('tidy.hideShy')} aria-label={on ? t('tidy.showShy') : t('tidy.hideShy')} onClick={() => { S.hideShy.value = !on; }}><Icon name={on ? 'eyeOff' : 'eye'} /></button>;
+}
+
+/** the kinds of layers the tree can be narrowed to, one at a time (plan L9) */
+function FilterButton() {
+  const on = kindFilter.value;
+  const name: Record<LayerFilter, string> = { animated: t('tidy.filterAnimated'), text: t('tidy.filterText'), hidden: t('tidy.filterHidden'), problem: t('tidy.filterProblem') };
+  return (
+    <button class={`icon-btn xs layer-filter${on ? ' on' : ''}`} data-filter={on ?? ''} aria-pressed={!!on} title={on ? `${t('tidy.filter')} · ${name[on]}` : t('tidy.filter')} aria-label={t('tidy.filter')}
+      onClick={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2 }, [
+        { section: t('tidy.filter') },
+        { label: t('tidy.filterAll'), check: !on, onClick: () => { kindFilter.value = null; } },
+        ...LAYER_FILTERS.map((f) => ({ label: name[f], check: on === f, onClick: () => { kindFilter.value = f; } })),
+      ]); }}>
+      <Icon name="search" />{on && <span class="filter-dot" />}
+    </button>
+  );
+}
+
+/** while the "with a problem" filter is on: the checks run a moment after each change, the layers they name kept */
+function useProblems(on: boolean) {
+  const doc = S.doc.value, compId = S.compId.value;
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      const ctx = { doc, registry: S.registry.peek(), compId, time: 0, selection: [] } as unknown as ToolContext;
+      void qualityChecksOf(ctx, compId, assetData).then((issues) => {
+        if (live) problems.value = new Set(issues.filter((i) => i.severity === 'warning').flatMap((i) => i.layers ?? []));
+      }).catch(() => { if (live) problems.value = new Set(); });
+    }, 400);
+    return () => { live = false; clearTimeout(timer); };
+  }, [on, doc, compId]);
 }

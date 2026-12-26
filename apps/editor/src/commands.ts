@@ -36,6 +36,8 @@ export const COMMANDS: CommandDef[] = [
   { id: 'flipH', label: m('panel.flipH'), group: 'layer', icon: 'distributeH' },
   { id: 'flipV', label: m('panel.flipV'), group: 'layer', icon: 'distributeV' },
   { id: 'cascade', label: m('cascade.menu'), group: 'layer', icon: 'distributeH' },
+  { id: 'renameSeries', label: m('tidy.renameSeries'), group: 'layer', icon: 'text' },
+  { id: 'sortByStart', label: m('tidy.sortByStart'), group: 'layer', icon: 'layers' },
   { id: 'resetTransform', label: m('panel.resetTransform'), group: 'layer', icon: 'loop' },
   // their place in the stack
   { id: 'front', label: m('panel.bringToFront'), keys: 'Ctrl+Shift+]', group: 'arrange' },

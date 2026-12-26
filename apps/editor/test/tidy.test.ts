@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { applyOps, validate, type TrammeDoc } from '@tramme/core';
 import { editorRegistry } from '../src/vocabulary.ts';
 import { flatTree } from '../src/model.ts';
-import { hasShy, layersFieldOps, withoutShy } from '../src/tidy.ts';
+import { hasShy, layersFieldOps, passes, renameSeriesOps, seriesNames, sortByStartOps, withoutShy } from '../src/tidy.ts';
 import { trackChangeOps } from '../src/ui/timeline/tracks.ts';
 
 const doc = (): TrammeDoc => ({
@@ -31,5 +31,35 @@ describe('tidy (plan L9.1)', () => {
     const d = applyOps(doc(), layersFieldOps(C(doc()), 'm', ['g'], 'shy', true)).doc;
     expect(withoutShy(flatTree(C(d)), true).map((i) => i.id)).toEqual(['b', 'a']);
     expect(withoutShy(flatTree(C(d)), false).map((i) => i.id)).toEqual(['b', 'a', 'g', 'inner']);
+  });
+});
+
+describe('filters, names in series, order by start (plan L9.2)', () => {
+  it('narrows the list to animated, text, hidden or troubled layers', () => {
+    const layers = {
+      moving: { type: 'shape.rect', transform: { opacity: { $k: [{ t: 0, v: 0 }, { t: 1, v: 1 }] } } },
+      title: { type: 'text', props: { text: 'Hi' } },
+      off: { type: 'shape.rect', visible: false }, quiet: { type: 'shape.rect', shy: true }, plain: { type: 'shape.rect' },
+    } as const;
+    const pick = (f: Parameters<typeof passes>[2], problems = new Set<string>()) => Object.entries(layers).filter(([id, l]) => passes(id, l as never, f, problems)).map(([id]) => id);
+    expect(pick('animated')).toEqual(['moving']);
+    expect(pick('text')).toEqual(['title']);
+    expect(pick('hidden')).toEqual(['off', 'quiet']);
+    expect(pick('problem', new Set(['plain']))).toEqual(['plain']);
+  });
+  it('names a series from a template', () => {
+    expect(seriesNames('Title {n}', 3)).toEqual(['Title 1', 'Title 2', 'Title 3']);
+    expect(seriesNames('Shot {nn}', 2, 9)).toEqual(['Shot 09', 'Shot 10']);
+    expect(seriesNames('Card', 2)).toEqual(['Card 1', 'Card 2']);
+    const d = applyOps(doc(), renameSeriesOps(C(doc()), 'm', ['b', 'a'], 'Item {n}')).doc;
+    expect([C(d).layers.b.name, C(d).layers.a.name]).toEqual(['Item 1', 'Item 2']);
+  });
+  it('puts the chosen layers in the order they start, the earliest at the top', () => {
+    const d0 = applyOps(doc(), [{ op: 'add', path: '/compositions/m/layers/a/in', value: 3 }, { op: 'add', path: '/compositions/m/layers/b/in', value: 1 }, { op: 'add', path: '/compositions/m/layers/g/in', value: 2 }]).doc;
+    const d = applyOps(d0, sortByStartOps(C(d0), 'm', ['g', 'a', 'b'])).doc;
+    // the order is drawn bottom to top: the top of the list (the end of the array) starts first
+    expect(C(d).order).toEqual(['a', 'g', 'b']);
+    expect(withoutShy(flatTree(C(d)), false).map((i) => i.id).filter((id) => id !== 'inner')).toEqual(['b', 'g', 'a']);
+    expect(sortByStartOps(C(d), 'm', ['a'])).toEqual([]);
   });
 });

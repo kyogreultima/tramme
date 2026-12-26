@@ -448,3 +448,6 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .layer-note-head { font-size: 11px; color: var(--text-2); }
 .layer-note textarea { resize: vertical; min-height: 72px; }
 .shy-btn.on { color: var(--accent, #FF4F79); }
+.layer-filter { position: relative; }
+.layer-filter.on { color: var(--accent, #FF4F79); }
+.layer-filter .filter-dot { position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent, #FF4F79); }

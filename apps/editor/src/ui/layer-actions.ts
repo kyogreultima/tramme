@@ -5,7 +5,9 @@
 import { applyOps, Evaluator, parentOf, propPath, safeArea, type Op, type Vec2 } from '@tramme/core';
 import { flipped } from '../deform.ts';
 import { comp, commit, S, select, toast } from '../state.ts';
-import { editAtOps as editAt, layerName, topLayers } from '../model.ts';
+import { editAtOps as editAt, flatTree, layerName, topLayers } from '../model.ts';
+import { renameSeriesOps, sortByStartOps } from '../tidy.ts';
+import { openTextBox } from './LayerNote.tsx';
 import { t } from '../i18n/index.ts';
 import { assetData, preview } from '../preview.ts';
 import { alignTarget, alignToMoves, deltaIn, distributeMoves, sameSizeScales, type Align, type AlignTo } from '../move-many.ts';
@@ -45,6 +47,20 @@ export function toggleLock() { const ops = lockOps(S.doc.peek(), S.compId.peek()
 
 /** the chosen layers hidden, or shown again (plan K9) */
 export function toggleHide() { const ops = hideOps(S.doc.peek(), S.compId.peek(), selection()); if (ops.length) commit(t('panel.visibility'), ops); }
+
+/** the chosen layers renamed in series (plan L9): a name with {n}, asked in a small box; the list's order, top first */
+export function renameSeries(at: { clientX: number; clientY: number } = { clientX: innerWidth / 2 - 140, clientY: innerHeight / 3 }) {
+  const c = comp.peek(), sel = selection();
+  if (sel.length < 2) return;
+  const order = flatTree(c).map((i) => i.id).filter((id) => sel.includes(id)), first = c.layers[order[0]];
+  openTextBox(at, {
+    title: t('tidy.renameSeries'), value: `${(first.name ?? order[0]).replace(/\s*\d+$/, '')} {n}`, placeholder: t('tidy.seriesPlaceholder'),
+    done: (template) => { if (!template.trim()) return; const ops = renameSeriesOps(comp.peek(), S.compId.peek(), order, template); if (ops.length) commit(t('tidy.renameSeries'), ops); },
+  });
+}
+
+/** the chosen layers put in the order they start, the earliest at the top of the list (plan L9) */
+export function sortByStart() { const ops = sortByStartOps(comp.peek(), S.compId.peek(), selection()); if (ops.length) commit(t('tidy.sortByStart'), ops); }
 
 /** the chosen layers drawn alone in the preview, or all of them again (plan K9); the document is not changed */
 export function toggleIsolate() {

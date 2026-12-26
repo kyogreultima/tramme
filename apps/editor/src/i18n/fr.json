@@ -6468,6 +6468,15 @@
     "notShy": "Plus discret",
     "shyHint": "Caché des listes par le bouton des calques discrets",
     "hideShy": "Cacher les calques discrets",
-    "showShy": "Montrer les calques discrets"
+    "showShy": "Montrer les calques discrets",
+    "filter": "N'afficher que",
+    "filterAll": "Tous les calques",
+    "filterAnimated": "Animés",
+    "filterText": "Textes",
+    "filterHidden": "Cachés",
+    "filterProblem": "Avec un problème",
+    "renameSeries": "Renommer en série",
+    "seriesPlaceholder": "Titre {n}",
+    "sortByStart": "Trier par temps d'entrée"
   }
 }

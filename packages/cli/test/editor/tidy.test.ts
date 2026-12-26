@@ -61,4 +61,47 @@ describe.skipIf(!CHROME)('tidy layers', () => {
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 180_000);
+
+  it('filters the list, renames in series and sorts by start (plan L9.2)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 8 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
+      await p.open();
+      await page.addStyleTag({ content: '.toast { display: none !important; }' });
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, c = T.S.compId.peek(), L = `/compositions/${c}/layers`;
+        T.commit('setup', [
+          { op: 'add', path: `${L}/a`, value: { type: 'shape.rect', name: 'A', in: 3, transform: { opacity: { $k: [{ t: 3, v: 0 }, { t: 4, v: 1 }] } }, props: { size: [100, 100], fill: '#2EC4B6' } } },
+          { op: 'add', path: `${L}/b`, value: { type: 'text', name: 'B', in: 1, props: { text: 'Hello' } } },
+          { op: 'add', path: `${L}/c`, value: { type: 'shape.rect', name: 'C', in: 2, props: { size: [100, 100], fill: '#F59E0B' } } },
+          { op: 'add', path: `/compositions/${c}/order/-`, value: 'a' }, { op: 'add', path: `/compositions/${c}/order/-`, value: 'b' }, { op: 'add', path: `/compositions/${c}/order/-`, value: 'c' },
+        ]);
+      });
+      await sleep(300);
+      const rows = () => page.$$eval('.tree-row', (xs) => xs.map((x) => (x as HTMLElement).dataset.layer));
+      const menuPick = async (label: string) => { await page.waitForSelector('.menu-item'); await page.evaluate((l) => ([...document.querySelectorAll<HTMLElement>('.menu-item')].find((b) => b.textContent?.trim().startsWith(l))!).click(), label); await sleep(250); };
+      await page.click('.layer-filter'); await menuPick('Animated');
+      expect(await rows()).toEqual(['a']);
+      await page.click('.layer-filter'); await menuPick('Texts');
+      expect(await rows()).toEqual(['b']);
+      await page.click('.layer-filter'); await menuPick('All layers');
+      expect(await rows()).toEqual(['c', 'b', 'a']);
+      // all three chosen: named in series, in the list's order
+      await page.evaluate(() => (window as any).__tramme.select(['a', 'b', 'c']));
+      await page.click('.tree-row[data-layer="c"]', { button: 'right' });
+      await menuPick('Rename in series');
+      await page.waitForSelector('.layer-note input');
+      await page.evaluate(() => { const i = document.querySelector<HTMLInputElement>('.layer-note input')!; i.select(); });
+      await page.keyboard.type('Shot {n}'); await page.keyboard.press('Enter');
+      await sleep(250);
+      const names = await page.evaluate(() => { const T = (window as any).__tramme, l = T.S.doc.peek().compositions[T.S.compId.peek()].layers; return [l.c.name, l.b.name, l.a.name]; });
+      expect(names).toEqual(['Shot 1', 'Shot 2', 'Shot 3']);
+      // sorted by start: B (1 s) on top, then C, then A
+      await page.click('.tree-row[data-layer="c"]', { button: 'right' });
+      await menuPick('Sort by start time');
+      expect(await rows()).toEqual(['b', 'c', 'a']);
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 180_000);
 });
