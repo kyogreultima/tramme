@@ -2885,6 +2885,10 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Column gap": "Gouttière",
+    "Tab stops": "Taquets de tabulation",
+    "a tab in the text moves to the next stop, one every so many em from the line's start": "une tabulation dans le texte va au taquet suivant, un tous les tant de em depuis le début de la ligne",
+    "with a width: 2 or 3 columns side by side, balanced; with a height, each filled to it in turn": "avec une largeur : 2 ou 3 colonnes côte à côte, équilibrées ; avec une hauteur, chacune remplie jusqu’à elle à son tour",
     "Bullet": "Puce",
     "Indent": "Retrait",
     "each paragraph an item: with a bullet, or numbered, indented, its mark in the margin": "chaque paragraphe un élément : à puce ou numéroté, en retrait, sa marque dans la marge",

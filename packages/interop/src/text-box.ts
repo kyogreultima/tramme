@@ -1,7 +1,7 @@
 // A text set in a column, for the exports (plan I1): the same lines as the preview, from core's layoutTextBox,
 // measured as the canvas measures them where the page gives a measure, estimated otherwise.
 
-import { cachedMeasure, estimateLineWidth, isRuns, layoutTextBox, runsWidthBetween, type TextBox, type TextBoxProps, type TextRunStyle } from '@tramme/core';
+import { plainText, cachedMeasure, estimateLineWidth, isRuns, layoutTextBox, runsWidthBetween, type TextBox, type TextBoxProps, type TextRunStyle } from '@tramme/core';
 import type { CodeDrawing } from './code-drawing.ts';
 
 /** true when the text is set in a column, on a background, outlined or lined: its lines and boxes come from layoutTextBox */
@@ -9,7 +9,9 @@ export const isBoxText = (p: Record<string, unknown>) => (typeof p.width === 'nu
   // outlines and lines on the letters (plan I2) are placed from the same layout
   || !!p.stroke || !!p.stroke2 || !!p.underline || !!p.strike || !!p.highlight || isRuns(p.text)
   // a list's items, indented, their marks in the margin (plan I14)
-  || (!!p.list && p.list !== 'none');
+  || (!!p.list && p.list !== 'none')
+  // columns and tab stops (plan I14)
+  || Number(p.columns ?? 1) > 1 || plainText(p.text).includes('\t');
 
 /** the canvas's font for a text's settings, as the text layer sets it */
 export const fontOf = (p: { italic?: boolean; weight: number; size: number }, family: string) => `${p.italic ? 'italic ' : ''}${Math.round(p.weight)} ${Number(p.size).toFixed(2)}px "${family}", sans-serif`;

@@ -46,4 +46,16 @@ describe.skipIf(!CHROME)('lists in the text layer, in Chrome', () => {
     expect(lit(early[0])).toBeGreaterThan(lit(early[2]));
     expect(lit(late[2])).toBeGreaterThan(50);
   }, 60_000);
+  it('sets six lines on two columns of three, and prices on their tab stops', async () => {
+    const cols = doc({ text: 'ONE\nTWO\nSIX\nAAA\nBBB\nCCC', list: 'none', width: 440, columns: 2, columnGap: 1 });
+    const [r0, r1, r2] = await still(cols, 0);
+    // three rows, each with letters in both columns (from 100, and from 100 + 200 + 40)
+    for (const xs of [r0, r1, r2]) { expect(xs.some((x) => x < 300)).toBe(true); expect(xs.some((x) => x >= 340)).toBe(true); }
+    const prices = doc({ text: 'Tea\t2,50\nHot chocolate\t3,80', list: 'none', width: null, tabSize: 8 });
+    const [p0, p1] = await still(prices, 0);
+    // both prices start at the same stop: 100 + 8 em of 40 px
+    const after = (xs: number[]) => Math.min(...xs.filter((x) => x >= 400));
+    expect(Math.abs(after(p0) - after(p1))).toBeLessThan(3);
+    expect(after(p0)).toBeGreaterThanOrEqual(419);
+  }, 60_000);
 });

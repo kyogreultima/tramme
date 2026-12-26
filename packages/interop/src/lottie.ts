@@ -353,7 +353,10 @@ class Exporter {
       const l = exportedTextBox({ ...(props as any), text: words, size, lineHeight: v('lineHeight'), align, weight, tracking: v('tracking') }, family, this.opts.code);
       // a list's marks written before each item's first line (plan I14); its indent is the preview's alone
       const mark = new Map((l.markers ?? []).map((m) => [m.line, m.text]));
-      size = l.size; words = l.lines.map((x, i) => (mark.has(i) ? `${mark.get(i)}\u2002${x.text}` : x.text)).join('\n');
+      // a line's tab cells written on it with an em space between them; columns one after the other (plan I14)
+      size = l.size; words = l.lines.map((x, i) => (mark.has(i) ? `${mark.get(i)}\u2002${x.text}` : x.text)).reduce((out, t, i) => (i === 0 ? t : out + (l.lines[i].y === l.lines[i - 1].y && l.lines[i].x > l.lines[i - 1].x ? '\u2003' : '\n') + t), '');
+      if (Number(props.columns ?? 1) > 1) this.warn(`"${layer.name ?? id}": Lottie sets its columns one under the other`);
+      if (words.includes('\u2003') && plainText(props.text).includes('\t')) this.warn(`"${layer.name ?? id}": Lottie writes its tab stops as spaces`);
       if (l.markers?.length) this.warn(`"${layer.name ?? id}": Lottie writes its list's marks in its lines, without their indent`);
       const what = [props.box && 'background', props.justify && 'justification', (l.lines[0]?.y ?? 0) !== 0 && 'vertical alignment', props.stroke2 && 'second stroke', props.underline && 'underline', props.strike && 'strikethrough', props.highlight && 'highlight', isRuns(props.text) && 'styles of its runs (drawn in the layer\'s)'].filter(Boolean);
       if (what.length) this.warn(`"${layer.name ?? id}": Lottie keeps its lines but not its ${what.join(', ')}`);

@@ -343,6 +343,11 @@ export interface TextBoxProps {
   bullet?: string;
   /** the items' indent, in em */
   listIndent?: number;
+  /** 2 or 3 columns side by side in the width, `columnGap` em apart, balanced (plan I14); with a height, each filled to it in turn */
+  columns?: number;
+  columnGap?: number;
+  /** tab stops every `tabSize` em from a line's start (plan I14) */
+  tabSize?: number;
 }
 
 export interface LaidLine { text: string; x: number; y: number; width: number; end: boolean; from: number; to: number; hyphen?: boolean; ellipsis?: boolean; paragraph?: number; /** how far it starts in from the column's left (plan I14) */ indent?: number }
@@ -367,6 +372,31 @@ export interface TextBox {
 
 /** the paragraphs of a text that are items of a list: those with words (a blank line between items is none) */
 const itemsOf = (text: string) => text.split('\n').map((p) => /\S/u.test(p));
+
+/**
+ * A line with tabs as cells, one at each tab stop after the one before it (every `stop` from the line's start): what
+ * a line of prices aligns on. A line with none stays as it is. The cells share the line's baseline and keep their
+ * place in the text, so its styles and the typewriter follow them.
+ */
+function tabCells(lines: LaidLine[], text: string, stop: number, width: (from: number, to: number) => number): LaidLine[] {
+  if (!(stop > 0) || !text.includes('\t')) return lines;
+  return lines.flatMap((line) => {
+    if (!line.text.includes('\t')) return [line];
+    const out: LaidLine[] = [], parts = line.text.split('\t');
+    let from = line.from, x = 0;
+    parts.forEach((part, i) => {
+      const to = from + part.length, w = part ? width(from, to) : 0;
+      if (part) {
+        const cell: LaidLine = { ...line, text: part, x: line.x + x, width: w, from, to, end: i === parts.length - 1 ? line.end : true };
+        if (i < parts.length - 1) { delete cell.hyphen; delete cell.ellipsis; }
+        out.push(cell);
+      }
+      x = (Math.floor((x + w) / stop + 1e-6) + 1) * stop;
+      from = to + 1;
+    });
+    return out.length ? out : [line];
+  });
+}
 
 /** the marks of a list's items, by the lines laid out: a bullet or a number before each item's first line */
 function listMarkers(p: TextBoxProps, lines: LaidLine[], size: number): ListMarker[] | undefined {
@@ -410,23 +440,42 @@ export function layoutTextBox(p: TextBoxProps, measureAt: (s: string, size: numb
       at = to + 1;
       return { text: t, x: alignedX(p.align, w + ind) + ind, y: i * p.lineHeight * size, width: w, end: true, from, to, ...(items ? { paragraph: i } : {}) };
     });
+    const stop = (p.tabSize ?? 4) * size, rangeAt = (a: number, b: number) => (measureRangeAt ? measureRangeAt(a, b, false, size) : measureAt(text.slice(a, b), size));
+    // a line with tabs: as wide as its last cell reaches, aligned as a whole
+    if (text.includes('\t')) lines.forEach((l, i) => {
+      if (!l.text.includes('\t')) return;
+      const cells = tabCells([{ ...l, x: 0 }], text, stop, rangeAt), w = Math.max(0, ...cells.map((c) => c.x + c.width)), ind = indentEm ? indentEm(i) * size : 0;
+      lines[i] = { ...l, width: w, x: alignedX(p.align, w + ind) + ind };
+    });
     const w = Math.max(0, ...lines.map((l, i) => l.width + (indentEm ? indentEm(i) * size : 0))), h = linesHeight(lines.length, size, p.lineHeight);
-    return { size, lines, box: { x: alignedX(p.align, w) - pad, y: top - pad, w: w + pad * 2, h: h + pad * 2 }, top, column: null, cut: false, ...(items ? { markers: listMarkers(p, lines, size) } : {}) };
+    const laid = tabCells(lines, text, stop, rangeAt);
+    return { size, lines: laid, box: { x: alignedX(p.align, w) - pad, y: top - pad, w: w + pad * 2, h: h + pad * 2 }, top, column: null, cut: false, ...(items ? { markers: listMarkers(p, laid, size) } : {}) };
   }
-  const width = p.width, height = typeof p.height === 'number' && p.height > 0 ? p.height : null;
+  const full = p.width, height = typeof p.height === 'number' && p.height > 0 ? p.height : null;
+  // columns side by side (plan I14): the text broken to one column's width
+  const cols = Math.max(1, Math.min(3, Math.round(p.columns ?? 1))), gapEm = Math.max(0, p.columnGap ?? 1.5);
+  const width = cols > 1 ? Math.max(1, (full - gapEm * p.size * (cols - 1)) / cols) : full;
   const r = wrapToBox(text, measureAt, { width, mode: p.wrap, maxLines: p.maxLines, lang: p.lang, size: p.size, fit: p.fit, min: p.minSize, height, lineHeight: p.lineHeight, ...(indentEm ? { indentEm } : {}) }, measureRangeAt);
-  const size = r.size, top = typeTop(p.baseline, size), left = alignedX(p.align, width);
-  const used = linesHeight(r.lines.length, size, p.lineHeight), room = height ?? used;
+  const size = r.size, top = typeTop(p.baseline, size), left = alignedX(p.align, full), step = p.lineHeight * size, gap = gapEm * size;
+  // how many lines each column holds: as many as its height takes, else as even as the columns can be
+  const perCol = cols === 1 ? Math.max(1, r.lines.length) : height != null ? Math.max(1, Math.floor((height - size) / step + 1e-6) + 1) : Math.max(1, Math.ceil(r.lines.length / cols));
+  const rowsUsed = Math.min(r.lines.length, perCol);
+  const used = linesHeight(rowsUsed, size, p.lineHeight), room = height ?? used;
   const dy = height == null ? 0 : p.verticalAlign === 'middle' ? (room - used) / 2 : p.verticalAlign === 'bottom' ? room - used : 0;
-  const lines = r.lines.map((l, i) => {
+  const lines0 = r.lines.map((l, i) => {
     const ind = l.indent ?? 0, room = width - ind;
+    // the last column takes what is left over
+    const col = Math.min(cols - 1, Math.floor(i / perCol)), row = i - col * perCol, cx = left + col * (width + gap);
     return {
       text: l.text, width: l.width, end: l.end, from: l.from, to: l.to, ...(l.hyphen ? { hyphen: true } : {}), ...(l.ellipsis ? { ellipsis: true } : {}), ...(items ? { paragraph: l.paragraph } : {}), ...(ind ? { indent: ind } : {}),
-      x: left + ind + (p.justify ? 0 : p.align === 'center' ? (room - l.width) / 2 : p.align === 'right' ? room - l.width : 0),
-      y: dy + i * p.lineHeight * size,
+      x: cx + ind + (p.justify ? 0 : p.align === 'center' ? (room - l.width) / 2 : p.align === 'right' ? room - l.width : 0),
+      y: dy + row * step,
     };
   });
-  return { size, lines, box: { x: left - pad, y: top - pad, w: width + pad * 2, h: room + pad * 2 }, top, column: width, cut: r.cut, ...(items ? { markers: listMarkers(p, lines, size) } : {}) };
+  const lines = tabCells(lines0, text, (p.tabSize ?? 4) * size, (a, b) => (measureRangeAt ? measureRangeAt(a, b, false, size) : measureAt(text.slice(a, b), size)));
+  // the last column may run past a height it was given more than it holds
+  const tall = Math.max(used, ...lines.map((l) => l.y - dy + size));
+  return { size, lines, box: { x: left - pad, y: top - pad, w: full + pad * 2, h: (height ?? tall) + pad * 2 }, top, column: width, cut: r.cut, ...(items ? { markers: listMarkers(p, lines, size) } : {}) };
 }
 
 /**

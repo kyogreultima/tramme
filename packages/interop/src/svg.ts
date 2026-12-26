@@ -137,7 +137,7 @@ export class SvgWriter {
     const y0 = baseline !== 'alphabetic' && measure ? alphabeticShift(measure(font, l.lines[0]?.text || ' ') as Partial<TextMetrics>, baseline, size) : 0;
     const base = !y0 && TEXT_BASELINE[baseline] && !measure ? ` dominant-baseline="${TEXT_BASELINE[baseline]}"` : '';
     // with no column, the SVG aligns each line itself, as a text without a column always went (the measure may be an estimate)
-    const own = l.column == null && !l.markers, anchor = p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start', ox = p.align === 'center' ? track / 2 : p.align === 'right' ? track : 0;
+    const own = l.column == null && !l.markers && !plainText(p.text).includes('\t'), anchor = p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start', ox = p.align === 'center' ? track / 2 : p.align === 'right' ? track : 0;
     const attrs = `font-family="${esc(`"${family}"${p.fallback && this.doc.assets[p.fallback] ? `, "${this.doc.assets[p.fallback].family || p.fallback}"` : ''}`)}, sans-serif" font-size="${n(size)}" font-weight="${Math.round(p.weight)}"${p.italic ? ' font-style="italic"' : ''}${track ? ` letter-spacing="${n(track)}"` : ''}${own && !isRuns(p.text) && anchor !== 'start' ? ` text-anchor="${anchor}"` : ''}${base}${settingsAttr(p)} ${color}`;
     const spans = lines.flatMap((line) => (own ? [{ text: line.text, x: ox, y: line.y }] : p.justify && !line.end ? words(line).map((w) => ({ text: w.text, x: w.x, y: line.y })) : [{ text: line.text, x: line.x, y: line.y }]));
     // runs in several styles (plan I3): each word in a tspan of its run's type, colour and outline, raised by its shift

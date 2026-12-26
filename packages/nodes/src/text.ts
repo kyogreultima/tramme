@@ -100,7 +100,7 @@ interface TextProps extends TypeProps {
   width: number | null; height: number | null; wrap: 'words' | 'letters' | 'balance' | 'pretty'; verticalAlign: 'top' | 'middle' | 'bottom';
   justify: boolean; fit: 'none' | 'shrink' | 'grow'; minSize: number; maxLines: number; padding: number;
   box: Paint | null; boxRadius: number; boxMode: 'block' | 'line' | 'word';
-  list: 'none' | 'bullet' | 'numbered'; bullet: string; listIndent: number;
+  list: 'none' | 'bullet' | 'numbered'; bullet: string; listIndent: number; columns: number; columnGap: number; tabSize: number;
   wdth: number | null; slnt: number | null; opsz: number | null; axes: Record<string, number> | null; features: string; fallback: string | null; animators: TextAnimator[] | null;
   stroke: Paint | null; strokeWidth: number; strokePosition: 'behind' | 'front'; strokeJoin: CanvasLineJoin; stroke2: Paint | null; stroke2Width: number;
   underline: boolean; underlineWidth: number; underlineOffset: number; underlineColor: Paint | null; strike: boolean; highlight: Paint | null;
@@ -216,6 +216,10 @@ export const TEXT_BOX: PropSchema = {
   list: { type: 'enum', default: 'none', options: ['none', 'bullet', 'numbered'], label: 'List', group: 'List', description: 'each paragraph an item: with a bullet, or numbered, indented, its mark in the margin' },
   bullet: { type: 'string', default: '•', label: 'Bullet', group: 'List', animatable: false },
   listIndent: { type: 'number', default: 1.4, min: 0, step: 0.1, unit: 'em', label: 'Indent', group: 'List' },
+  // columns and tab stops (plan I14)
+  columns: { type: 'number', default: 1, min: 1, max: 3, step: 1, label: 'Columns', group: 'Box', animatable: false, description: 'with a width: 2 or 3 columns side by side, balanced; with a height, each filled to it in turn' },
+  columnGap: { type: 'number', default: 1.5, min: 0, step: 0.1, unit: 'em', label: 'Column gap', group: 'Box' },
+  tabSize: { type: 'number', default: 4, min: 0.5, step: 0.5, unit: 'em', label: 'Tab stops', group: 'Box', description: 'a tab in the text moves to the next stop, one every so many em from the line\'s start' },
 };
 
 /** a list's marks drawn in the margin (plan I14), each with its item's first line once that line shows */

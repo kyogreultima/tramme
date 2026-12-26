@@ -41,3 +41,12 @@ describe('a list exported (plan I14)', () => {
     expect(r.warnings.join(' ')).toMatch(/list's marks/);
   });
 });
+
+describe('columns and tab stops exported (plan I14)', () => {
+  it('places each cell and each column where the preview does', () => {
+    const svg = toSvg(doc({ text: 'Tea\t2,50', tabSize: 8 }), reg, 0).svg;
+    expect(svg).toMatch(/<tspan x="0"[^>]*>Tea<\/tspan><tspan x="320"[^>]*>2,50<\/tspan>/);
+    const r = toLottie(doc({ text: 'a\nb\nc\nd', width: 400, columns: 2 }), reg);
+    expect(r.warnings.join(' ')).toMatch(/columns one under the other/);
+  });
+});

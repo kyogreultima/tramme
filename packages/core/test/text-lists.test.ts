@@ -30,3 +30,27 @@ describe('lists in a text (plan I14)', () => {
     expect(st[0].opacity).not.toBe(st[3].opacity);
   });
 });
+
+describe('columns and tab stops (plan I14)', () => {
+  it('sets six lines on two columns of three', () => {
+    const l = layoutTextBox({ ...base, text: 'one\ntwo\nthree\nfour\nfive\nsix', width: 430, columns: 2, columnGap: 1.5 }, measure);
+    // each column (430 - 30) / 2 = 200 wide, the second 30 px after the first
+    expect(l.column).toBe(200);
+    expect(l.lines.map((x) => [x.text, x.x, x.y])).toEqual([['one', 0, 0], ['two', 0, 24], ['three', 0, 48], ['four', 230, 0], ['five', 230, 24], ['six', 230, 48]]);
+    expect(l.box.h).toBeCloseTo(68, 9);
+    // given a height, each column filled to it in turn
+    const tall = layoutTextBox({ ...base, text: 'a\nb\nc\nd\ne', width: 430, height: 70, columns: 2 }, measure);
+    expect(tall.lines.map((x) => x.x > 100)).toEqual([false, false, false, true, true]);
+  });
+  it('aligns a column of prices on its tab stops', () => {
+    const l = layoutTextBox({ ...base, text: 'Tea\t2,50 €\nHot chocolate\t3,80 €', tabSize: 8 }, measure);
+    const prices = l.lines.filter((x) => /€/.test(x.text));
+    // "Tea" (30 px) to the first stop (160), "Hot chocolate" (130 px) too
+    expect(prices.map((x) => x.x)).toEqual([160, 160]);
+    expect(prices.map((x) => [x.from, x.to])).toEqual([[4, 10], [25, 31]]);
+    expect(l.lines.filter((x) => !/€/.test(x.text)).map((x) => x.y)).toEqual([0, 24]);
+    // a cell past a stop goes to the next one
+    const far = layoutTextBox({ ...base, text: 'A rather long name here\tX', tabSize: 8 }, measure);
+    expect(far.lines.map((x) => x.x)).toEqual([0, 320]);
+  });
+});
