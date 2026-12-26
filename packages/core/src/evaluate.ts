@@ -7,6 +7,8 @@
 
 import { componentOf, distributionCount, sceneParamDef, sceneParams, instanceProps, isPaletteRule, layoutBatch, paletteColor, paramDef, styleProps, type Instance, type Placement } from './components.ts';
 import { applyMat, invertMat, layerMatrix } from './math.ts';
+import { pathLength } from './path.ts';
+import { pathPointAt } from './text-path.ts';
 import { audioReader, type AudioReader } from './analysis.ts';
 import { eventsReader, type EventsReader } from './events.ts';
 import { integrate, mediaClockOf, mediaMoments, mediaTime, trackId, trackReader, type MediaClock, type TrackReader } from './track.ts';
@@ -437,6 +439,19 @@ export class Evaluator {
     return resolveTokens(def.type, staticValue(rule), this.doc.tokens);
   }
 
+  /** a point a share of the way along a layer's path (its first path property), by length, in its parent's space (plan K8.3) */
+  private pathPoint(ctx: FrameCtx, from: string, source: string, share: number): Vec2 | null {
+    const src = ctx.comp.layers[source];
+    if (!src || !this.registry.hasNode(src.type) || source === from.split('.')[0]) return null;
+    const name = Object.entries(this.registry.node(src.type).props).find(([, d]) => d.type === 'path')?.[0];
+    if (!name) return null;
+    this.depend(from, `${source}.${name}`);
+    const pv = this.read(ctx, `${source}.${name}`) as PathValue | null;
+    if (!pv?.v?.length) return null;
+    const total = pathLength(pv), at = pathPointAt(pv, Math.max(0, Math.min(1, share)) * total).p;
+    return applyMat(layerMatrix(this.evalSchema(ctx, `${source}.transform`, TRANSFORM_SCHEMA) as unknown as EvaluatedTransform), at);
+  }
+
   /** the vertices of a layer's path (its first path property), in the space of layer `into` (both in the same parent) */
   private pointsOf(ctx: FrameCtx, into: string, source: string): Vec2[] {
     const src = ctx.comp.layers[source];
@@ -629,6 +644,7 @@ export class Evaluator {
         keys: kp ? kp.$k : null,
         keyValues: kp ? this.keyValues(kp, def) : null,
         base: (t2: number) => this.valueAt(ctx, address, prop, def, t2, k),
+        pathAt: (id: string, share: number, t2?: number) => this.pathPoint(t2 === undefined || t2 === ctx.t ? ctx : { ...ctx, t: t2, frame: Math.round(t2 * ctx.comp.fps), memo: new Map(), stack: [...ctx.stack] }, address, id, share),
       };
       v = m.apply(v, this.modParams(m, spec, ctx.t), mc);
     }

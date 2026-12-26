@@ -3,7 +3,7 @@
 // click, a key added by a click on the path. Pure: the gestures in the viewport call these.
 
 import { getAt, propKind, type Keyframe, type Op, type TrammeDoc, type Vec2 } from '@tramme/core';
-import { editAtOps, propPath } from './model.ts';
+import { addModifierOps, editAtOps, propPath } from './model.ts';
 
 /** a layer's position keys, when its position is keyed (not linked or driven by an expression) */
 export function positionKeys(doc: TrammeDoc, compId: string, id: string): Keyframe<Vec2>[] | null {
@@ -63,4 +63,13 @@ export function nearestDot(dots: { t: number; p: Vec2 }[], at: Vec2): { t: numbe
   let best: { t: number; p: Vec2; d: number } | null = null;
   for (const x of dots) { const d = Math.hypot(x.p[0] - at[0], x.p[1] - at[1]); if (!best || d < best.d) best = { ...x, d }; }
   return best;
+}
+
+/** the layer set to follow another layer's path (plan K8.3): the modifier on its position, in place of one there was */
+export function followPathOps(doc: TrammeDoc, compId: string, id: string, path: string): Op[] {
+  const at = propPath(compId, id, 'transform.position'), cur = getAt(doc, at) as { $mod?: { type: string }[] } | undefined;
+  const i = Array.isArray(cur?.$mod) ? cur!.$mod.findIndex((m) => m.type === 'path') : -1;
+  if (i >= 0) return [{ op: 'replace', path: `${at}/$mod/${i}/along`, value: path }];
+  const l = doc.compositions[compId].layers[id];
+  return addModifierOps(doc, at, { type: 'path', along: path }, l.transform?.position ?? [0, 0]);
 }

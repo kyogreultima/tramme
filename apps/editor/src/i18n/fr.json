@@ -1795,6 +1795,7 @@
     "nudge": "D\u00e9caler",
     "orientOn": "Orienter le long de sa course",
     "orientOff": "Ne plus orienter le long de sa course",
+    "followPath": "Suivre un tracé",
     "alignLeft": "Bords gauches",
     "alignHCenter": "Centres, horizontalement",
     "alignRight": "Bords droits",
@@ -2936,6 +2937,10 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Along a path": "Le long d’un tracé",
+    "the position follows the path of another layer (a shape path), from its start to its end": "la position suit le tracé d’un autre calque (un tracé de forme), de son début à sa fin",
+    "a layer with a path (a shape path) in the same group": "un calque avec un tracé (un tracé de forme) dans le même groupe",
+    "how far along, 0 to 1: keyframe it for the rhythm; -1: evenly over the layer's time": "jusqu’où, de 0 à 1 : posez des clés pour le rythme ; -1 : régulièrement sur la durée du calque",
     "Orient along its path": "Orienter le long de sa course",
     "the layer turns with the way it moves: its rotation is added to the direction of its position": "le calque tourne avec le sens de son mouvement : sa rotation s’ajoute à la direction de sa position",
     "Drop cap": "Lettrine",

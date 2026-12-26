@@ -177,6 +177,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Alt and the arrows nudge the chosen layers by 1 px, with Shift by 10; a held key is one undo.
 - Position keys can bend through space with tangents, followed at an even speed, and a layer can turn with its path; both export to Lottie.
 - The chosen layer's path shows in the picture: drag its keys, bend it through a key, pull its tangents, click it to add a key, orient the layer along it.
+- A layer can follow another layer's path from start to end, at the pace of a progress you keyframe, from its menu's Follow a path.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

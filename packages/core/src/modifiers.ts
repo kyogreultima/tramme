@@ -41,6 +41,12 @@ export interface ModifierContext {
   size?: Vec2;
   /** the in and out points of the layer owning this property (composition time): an entrance and an exit are timed from them */
   span?: [number, number];
+  /**
+   * The point a share (0 to 1) of the way along another layer's path, by length, in the space of the layer owning
+   * this property (the two in the same parent): the path's layer moved, turned and scaled as it is at that time.
+   * Null when the layer has no path.
+   */
+  pathAt?(id: string, share: number, t?: number): Vec2 | null;
 }
 
 export interface ModifierType {
@@ -418,10 +424,29 @@ const MODIFIER_NOTES: Record<string, AiNotes> = {
   react: { when: 'making things move with the music once it has an analysis (the beats tool): scale +0.06 on beat for a pulse, opacity on hit for flashes, position on low for a bounce', example: { type: 'react', source: 'music', signal: 'beat', amount: 0.06, decay: 0.18 } },
   timeField: { when: 'one animation played at different moments across elements: a wave (angle), a ripple from a point or a layer (distance), a liquid time (noise with drift), a random desynchronisation (noise, scale 0); amount 0.3 to 1.2 s across the field; put it on every animated property of the element, the same settings', avoid: 'amounts longer than the animation itself, which leave elements still while others finish (the reading breaks); loop only for animations made to repeat', example: { type: 'timeField', mode: 'distance', amount: 0.8 } },
   deform: { when: 'a vector path should wave, roughen, twist or bend', example: { type: 'deform', mode: 'wave', amount: 20, freq: 2 } },
+  path: { when: 'a layer that travels along a drawn route (a map journey, a ball along a track, a plane on a curve): a shape path as the route, progress keyframed 0 to 1 for the rhythm, transform orient to turn with it', example: { type: 'path', along: 'route', progress: 0.5 } },
   near: { when: 'figures that answer a pointer: keyframe a small layer as the pointer, then let the shapes around it rise, sink or lean (freq 2 to 3, damping 0.45 to 0.6); the layer and its pointer must be siblings', avoid: 'amounts that break the drawing (a scale past 2, an offset past a cell): the rest pose is the picture, the pointer is a bonus', example: { type: 'near', source: 'pointer', radius: 240, amount: 1.4, axis: 'y', freq: 2.4, damping: 0.55 } },
 };
 
-export const BUILTIN_MODIFIERS = [wiggle, loop, spring, stagger, noise, smooth, react, near, timeField, deform];
+/**
+ * Along a path (plan K8.3): the position follows another layer's path, from its start (0) to its end (1), at the pace
+ * of `progress` (keyframe it to set the rhythm), or evenly over the layer's time when progress is left at -1.
+ */
+export const alongPath: ModifierType = {
+  type: 'path', title: 'Along a path', description: 'the position follows the path of another layer (a shape path), from its start to its end',
+  params: {
+    along: { type: 'layer', default: null, nullable: true, label: 'Path', description: 'a layer with a path (a shape path) in the same group' },
+    progress: { type: 'number', default: -1, min: -1, max: 1, step: 0.01, label: 'Progress', description: 'how far along, 0 to 1: keyframe it for the rhythm; -1: evenly over the layer\'s time' },
+  },
+  apply(v, p, c) {
+    if (!p.along || !c.pathAt) return v;
+    const [a, b] = c.span ?? [0, 1];
+    const share = p.progress >= 0 ? Math.min(1, p.progress) : b > a ? Math.min(1, Math.max(0, (c.t - a) / (b - a))) : 0;
+    return c.pathAt(String(p.along), share) ?? v;
+  },
+};
+
+export const BUILTIN_MODIFIERS = [wiggle, loop, spring, stagger, noise, smooth, react, near, timeField, deform, alongPath];
 for (const mod of BUILTIN_MODIFIERS) mod.ai = MODIFIER_NOTES[mod.type];
 
 /** default params filled in */

@@ -57,3 +57,15 @@ describe('a path in the picture', () => {
     expect(new Evaluator(after, reg).layerAt('a', 0.25, 'main')!.transform.position).toEqual(ev.layerAt('a', 0.25, 'main')!.transform.position);
   });
 });
+
+describe('following a path (plan K8.3)', () => {
+  it('puts the modifier on the position, or points the one there at the new path', async () => {
+    const { followPathOps } = await import('../src/motion-path.ts');
+    const { applyOps } = await import('@tramme/core');
+    const doc = { schema: 'tramme/1', meta: { title: 'f' }, root: 'm', tokens: {}, assets: {}, compositions: { m: { name: 'M', width: 100, height: 100, fps: 10, duration: 1, order: ['r', 's', 'a'], layers: { r: { type: 'shape.path', props: {} }, s: { type: 'shape.path', props: {} }, a: { type: 'shape.rect', transform: { position: [5, 5] }, props: {} } } } } } as any;
+    const once = applyOps(doc, followPathOps(doc, 'm', 'a', 'r')).doc;
+    expect(once.compositions.m.layers.a.transform.position.$mod).toEqual([{ type: 'path', along: 'r' }]);
+    const twice = applyOps(once, followPathOps(once, 'm', 'a', 's')).doc;
+    expect(twice.compositions.m.layers.a.transform.position.$mod).toEqual([{ type: 'path', along: 's' }]);
+  });
+});

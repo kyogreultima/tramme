@@ -1795,6 +1795,7 @@
     "nudge": "Nudge",
     "orientOn": "Orient along its path",
     "orientOff": "Stop orienting along its path",
+    "followPath": "Follow a path",
     "alignLeft": "Left edges",
     "alignHCenter": "Centres, across",
     "alignRight": "Right edges",

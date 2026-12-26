@@ -43,3 +43,22 @@ describe('a layer oriented along its path', () => {
     expect(validate(doc, reg)).toEqual([]);
   });
 });
+
+describe('along a path (plan K8.3)', () => {
+  const doc: TrammeDoc = { schema: 'tramme/1', meta: { title: 'p' }, root: 'm', tokens: {}, assets: {}, compositions: { m: { name: 'M', width: 400, height: 400, fps: 10, duration: 2, order: ['route', 'car', 'paced'], layers: {
+    route: { type: 'shape.path', transform: { position: [100, 50] }, props: { path: { v: [[0, 0], [200, 0], [200, 200]], closed: false } } },
+    car: { type: 'shape.rect', transform: { orient: true, position: { $v: [0, 0], $mod: [{ type: 'path', along: 'route' }] } }, props: {} },
+    paced: { type: 'shape.rect', transform: { position: { $v: [0, 0], $mod: [{ type: 'path', along: 'route', progress: { $k: [{ t: 0, v: 0 }, { t: 1, v: 0.25 }] } }] } }, props: {} },
+  } } } } as unknown as TrammeDoc;
+  it('follows the route evenly over the layer\'s time, its turn going with it; or at the pace of its progress', () => {
+    const ev = new Evaluator(doc, reg);
+    expect(validate(doc, reg)).toEqual([]);
+    expect(ev.layerAt('car', 0, 'm')!.transform.position).toEqual([100, 50]);
+    // half of 400 px: the corner
+    expect(ev.layerAt('car', 1, 'm')!.transform.position.map((x) => Math.round(x))).toEqual([300, 50]);
+    expect(ev.layerAt('car', 1.5, 'm')!.transform.position.map((x) => Math.round(x))).toEqual([300, 150]);
+    expect(ev.layerAt('car', 0.5, 'm')!.transform.rotation).toBeCloseTo(0, 3);
+    expect(ev.layerAt('car', 1.5, 'm')!.transform.rotation).toBeCloseTo(90, 3);
+    expect(ev.layerAt('paced', 1, 'm')!.transform.position.map((x) => Math.round(x))).toEqual([200, 50]);
+  });
+});
