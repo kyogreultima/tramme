@@ -4235,5 +4235,32 @@
     "centre": "Stay in the centre",
     "steps": "In steps of 10",
     "inFrame": "Stay in the frame"
+  },
+  "shortcuts": {
+    "title": "Shortcuts",
+    "hint": "Change a command's key by pressing the new one. Backspace takes the key away, Escape gives up.",
+    "search": "Search a command or a key",
+    "profileTramme": "Tramme",
+    "profilePremiere": "Close to Premiere Pro",
+    "profileAfterEffects": "Close to After Effects",
+    "profileCapcut": "Close to CapCut",
+    "export": "Save as a file",
+    "import": "Open a file",
+    "resetAll": "Put all back",
+    "reset": "Put back",
+    "importFailed": "This file holds no shortcuts of Tramme.",
+    "imported": "Shortcuts read",
+    "conflictsN": "{n} keys are given to two commands: only the first one runs.",
+    "alsoUsedBy": "Also the key of {names}",
+    "overTimeline": "over the timeline",
+    "changeName": "Change the key of {name}",
+    "pressKey": "Press the key…",
+    "none": "No key",
+    "groupLayer": "Layers",
+    "groupArrange": "Arrange",
+    "groupEdit": "Edit",
+    "groupView": "View",
+    "groupTool": "Tools",
+    "groupTimeline": "Timeline"
   }
 }

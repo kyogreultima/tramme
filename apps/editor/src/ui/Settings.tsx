@@ -33,6 +33,7 @@ import { fromVault } from '../vault/link.ts';
 import { Providers as ProviderList, type ProviderActions } from './Providers.tsx';
 import { ViewSwitch } from './views.tsx';
 import { Confirm, norm, Row, Search, Section } from './SettingsRows.tsx';
+import { ShortcutsSettings } from './ShortcutsSettings.tsx';
 import { LocalModels } from './ModelsSettings.tsx';
 import { APP_VERSION, checkForUpdate, downloadOf, update } from '../version.ts';
 import { go } from '../nav.ts';
@@ -585,6 +586,7 @@ const GROUPS: { title: () => string; panes: Pane[] }[] = [
       { id: 'videos', icon: 'film', title: () => t('settings.videos'), body: Videos },
       { id: 'models', icon: 'download', title: () => t('localModels.title'), body: LocalModels },
       { id: 'plugins', icon: 'code', title: () => t('plugins.title'), body: Plugins },
+      { id: 'shortcuts', icon: 'keyboard', title: () => t('shortcuts.title'), body: ShortcutsSettings },
       { id: 'tours', icon: 'help', title: () => t('common.guidedTours'), body: Tours },
       // the computer's app only: the projects live in a folder of this computer (a phone keeps them in the app)
       ...(platform === 'desktop' ? [{ id: 'storage' as SettingsSection, icon: 'folder', title: () => t('settings.storage'), body: Storage }] : []),

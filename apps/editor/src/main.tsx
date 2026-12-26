@@ -4,6 +4,7 @@
 // storage is this browser's, served by the service worker (mode.ts): it is
 // started first.
 
+import { installShortcutRemap } from './ui/command-actions.ts';
 import { exportQueue } from './export-queue.ts';
 import { startMeasuring, trackPage } from './analytics.ts';
 import { render } from 'preact';
@@ -95,6 +96,8 @@ async function openProject(id: string) {
   const raw = upgradeDoc(JSON.parse(doc.text));
   load(raw as TrammeDoc, info.manifest, api.fileUrl(id, DOCUMENT), doc.etag, fromLaterVersion(raw));
   document.title = `${info.manifest.name} · Tramme`;
+  // the keys the user moved come before every other key handler of the page (plan L18)
+  installShortcutRemap();
   render(<App />, root);
   lift();
   loadChats(info.files).catch((e) => console.warn('[tramme] conversations :', (e as Error).message)).finally(startProject);

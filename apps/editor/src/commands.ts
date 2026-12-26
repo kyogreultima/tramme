@@ -100,6 +100,6 @@ export const COMMANDS: CommandDef[] = [
 export const commandById = (id: string) => COMMANDS.find((c) => c.id === id);
 
 /** the commands as a plain list for the help and the assistant: name (in the language given) and key */
-export function commandList(name: (key: string) => string): { id: string; name: string; keys?: string; group: CommandGroup }[] {
-  return COMMANDS.map((c) => ({ id: c.id, name: name(c.label), ...(c.keys ? { keys: c.keys } : {}), group: c.group }));
+export function commandList(name: (key: string) => string, keys: Record<string, string | undefined> = {}): { id: string; name: string; keys?: string; group: CommandGroup }[] {
+  return COMMANDS.map((c) => { const k = c.id in keys ? keys[c.id] : c.keys; return { id: c.id, name: name(c.label), ...(k ? { keys: k } : {}), group: c.group }; });
 }

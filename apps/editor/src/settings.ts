@@ -3,6 +3,7 @@
 // quality, a modest one lets the preview adapt; exports always render at full
 // quality), and how the sound tools work by default.
 
+import { SHORTCUT_PROFILES, type ShortcutProfile, type ShortcutSettings } from './shortcut-profiles.ts';
 import { ONION_DEFAULT, type OnionSettings } from './onion.ts';
 import { effect, signal } from '@preact/signals';
 import { MODEL_TASKS, resolveModel, type ModelEntry, type ModelTask } from './models.ts';
@@ -122,13 +123,15 @@ export interface Preferences {
   jklPlayback: boolean;
   /** the onion skin of animated layers: frames shown before and after, frames between them, the nearest one's opacity (plan L11) */
   onion: OnionSettings;
+  /** the keys of the commands: a profile close to another editor's and the user's own changes (plan L18) */
+  shortcuts: ShortcutSettings;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   language: 'auto', theme: DEFAULT_THEME, view: 'studio', motion: 'auto', still: 'display', blur: 'document', exactFrames: true, scrubAudio: true, sandboxPreview: false,
   effectsDb: -8, musicDb: -14, duckDb: -12, varySounds: true, pairSounds: false, defaultTransition: 'crossfade', defaultTransitionSeconds: 0.5, bannedSounds: [], confirmPaid: true, paidPerTurn: 10, voiceProvider: 'auto', voiceShortlist: {}, voice: '', voiceModel: '', previewVolume: 1, previewMuted: false, proxies: true, prepare: true, lightEffects: true, quickMarks: false, fontFavourites: [], curveFavourites: [], fontRecent: [], models: {}, pluginsOff: [], grants: [], areaConfirm: 'always', assistantTranscribes: false, assistantFetchesReal: false, acceptReadings: false, checkUpdates: true, lastUpdateCheck: 0, updateNotified: '', recentCommands: [], recentSearch: [], quickLauncher: false,
   pictureProvider: 'auto', pictureQuality: 'auto', pictureSize: 'large', styleFrames: 2,
-  videoProvider: 'auto', videoSeconds: 8, dictation: 'auto', dictationPicked: false, watermark: true, watermarkTold: false, recordTold: false, beatGrid: 0, timelineFollow: 'page', jklPlayback: false, onion: ONION_DEFAULT,
+  videoProvider: 'auto', videoSeconds: 8, dictation: 'auto', dictationPicked: false, watermark: true, watermarkTold: false, recordTold: false, beatGrid: 0, timelineFollow: 'page', jklPlayback: false, onion: ONION_DEFAULT, shortcuts: { profile: 'tramme', keys: {} },
 };
 
 // ── themes and views ─────────────────────────────────────────
@@ -239,6 +242,11 @@ export function checked(saved: Partial<Preferences>): Preferences {
     p.videoSeconds = ([4, 6, 8] as number[]).includes(seconds)
       ? seconds as Preferences['videoSeconds']
       : DEFAULT_PREFERENCES.videoSeconds;
+    const sc = p.shortcuts as Partial<ShortcutSettings> | undefined;
+    p.shortcuts = {
+      profile: SHORTCUT_PROFILES.includes(sc?.profile as ShortcutProfile) ? sc!.profile as ShortcutProfile : 'tramme',
+      keys: sc?.keys && typeof sc.keys === 'object' ? Object.fromEntries(Object.entries(sc.keys).filter(([k, v]) => typeof k === 'string' && typeof v === 'string' && v.length <= 40)) : {},
+    };
     p.dictationPicked = p.dictationPicked === true;
     if (!['auto', 'local', 'companion', 'server'].includes(p.dictation) || (p.dictation === 'local' && !p.dictationPicked)) p.dictation = DEFAULT_PREFERENCES.dictation;
     return p;
@@ -303,7 +311,7 @@ effect(() => {
 /** the settings dialog, opened from the top bar, the home screen or Ctrl+, */
 export const settingsOpen = signal(false);
 
-export type SettingsSection = 'plugins' | 'appearance' | 'preview' | 'sound' | 'pictures' | 'videos' | 'models' | 'tours' | 'storage' | 'model' | 'providers' | 'behavior' | 'connection' | 'about';
+export type SettingsSection = 'plugins' | 'shortcuts' | 'appearance' | 'preview' | 'sound' | 'pictures' | 'videos' | 'models' | 'tours' | 'storage' | 'model' | 'providers' | 'behavior' | 'connection' | 'about';
 /** the section shown: the last one opened, or the one asked for */
 export const settingsSection = signal<SettingsSection>('appearance');
 export function openSettings(section?: SettingsSection) {

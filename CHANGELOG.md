@@ -222,6 +222,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Blade on the timeline (C): a click cuts the clip there, Shift cuts every track; choose a clip with everything after it to move them as one block
 - Three-point editing from the source monitor (any three of the source and timeline in and out points), and Replace the chosen clip keeping its length and effects
 - Close all gaps (or a track's), and Name the scenes of a video clip as markers on it
+- Shortcuts page in the settings: change any command's key, conflicts shown, profiles close to Premiere Pro, After Effects and CapCut, save and open as a file
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

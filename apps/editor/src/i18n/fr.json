@@ -6622,5 +6622,32 @@
     "centre": "Rester au centre",
     "steps": "Par pas de 10",
     "inFrame": "Rester dans le cadre"
+  },
+  "shortcuts": {
+    "title": "Raccourcis",
+    "hint": "Changez la touche d'une commande en appuyant sur la nouvelle. Retour arrière retire la touche, Échap abandonne.",
+    "search": "Chercher une commande ou une touche",
+    "profileTramme": "Tramme",
+    "profilePremiere": "Proche de Premiere Pro",
+    "profileAfterEffects": "Proche d'After Effects",
+    "profileCapcut": "Proche de CapCut",
+    "export": "Enregistrer dans un fichier",
+    "import": "Ouvrir un fichier",
+    "resetAll": "Tout remettre",
+    "reset": "Remettre",
+    "importFailed": "Ce fichier ne contient pas de raccourcis de Tramme.",
+    "imported": "Raccourcis lus",
+    "conflictsN": "{n} touches sont données à deux commandes : seule la première s'exécute.",
+    "alsoUsedBy": "C'est aussi la touche de {names}",
+    "overTimeline": "au-dessus de la timeline",
+    "changeName": "Changer la touche de {name}",
+    "pressKey": "Appuyez sur la touche…",
+    "none": "Aucune touche",
+    "groupLayer": "Calques",
+    "groupArrange": "Disposition",
+    "groupEdit": "Édition",
+    "groupView": "Vue",
+    "groupTool": "Outils",
+    "groupTimeline": "Timeline"
   }
 }

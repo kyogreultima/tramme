@@ -35,6 +35,7 @@ import { CELL, checksText, sheetOf } from '../review.ts';
 import { BUILDER, buildOps, changedSince, outputIssue, readRecord, recordPathOf, touchedComp } from '../build.ts';
 import type { BuildData, BuildOutput } from '../build-kit.ts';
 import { prefs } from '../settings.ts';
+import { effectiveKeys } from '../shortcut-keys.ts';
 import { TRANSITION_PACKS, wantPacks } from '../packs.ts';
 
 const text =(s: string, isError = false): ToolResult => ({ content: [{ type: 'text', text: s }], isError });
@@ -359,7 +360,7 @@ ${r.content[0].type === 'text' ? r.content[0].text : ''}`);
         case 'read_guide': {
           const guides = guidesOf(reference), guide = guides.find((g) => g.name === String(input.name ?? '').trim().toLowerCase());
           // the editor's keys come from its table of commands, in the user's language (plan K18)
-          if (guide?.name === EDITOR_KEYS.name) return text(commandList(t).map((c) => `${c.name}${c.keys ? ` — ${c.keys}` : ''}`).join('\n'));
+          if (guide?.name === EDITOR_KEYS.name) return text(commandList(t, effectiveKeys(prefs.peek().shortcuts)).map((c) => `${c.name}${c.keys ? ` — ${c.keys}` : ''}`).join('\n'));
           return guide ? text(guide.text) : text(`no guide named "${input.name}": ${guides.map((g) => g.name).join(', ')}`, true);
         }
         case 'write_file': return await this.write(String(input.path ?? ''), String(input.content ?? ''), typeof input.find === 'string' ? input.find : undefined);

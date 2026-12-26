@@ -10,6 +10,8 @@ import { copiedPosition, pastePositionOps, positionText } from '../measure.ts';
 import { prefs, setPrefs, settingsOpen } from '../settings.ts';
 import { t } from '../i18n/index.ts';
 import { commandById } from '../commands.ts';
+import { effectiveKeys, keyCapture, remapped } from '../shortcut-keys.ts';
+import { computed } from '@preact/signals';
 import { viewControl } from '../view-zoom.ts';
 import { runEdit } from './timeline/edit-keys.ts';
 import { arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, renameSeries, resetTransform, sortByStart, toggleHide, toggleIsolate, toggleLock, unlockAll, ungroupSelection } from './layer-actions.ts';
@@ -156,7 +158,30 @@ export function runCommand(id: string): boolean {
 export function commandItem(id: string, o: { label?: string; icon?: string } = {}): MenuEntry {
   const def = commandById(id);
   if (!def) throw new Error(`unknown command "${id}"`);
-  return { label: o.label ?? t(def.label), icon: (o.icon ?? def.icon) as MenuEntry['icon'], hint: def.keys, disabled: !canRun(id), onClick: () => runCommand(id) };
+  return { label: o.label ?? t(def.label), icon: (o.icon ?? def.icon) as MenuEntry['icon'], hint: keyOf(id), disabled: !canRun(id), onClick: () => runCommand(id) };
+}
+
+// ── the keys set by the user (plan L18) ──────────────────────
+const keysNow = computed(() => effectiveKeys(prefs.value.shortcuts));
+/** a command's key now: the table's, the profile's or the user's */
+export const keyOf = (id: string): string | undefined => keysNow.value[id];
+
+/**
+ * The keys the user moved, before every other handler of the page: a key pressed that is a moved command's runs it, the
+ * key it left (now no one's) does nothing. With the table's keys, nothing is done here.
+ */
+export function installShortcutRemap() {
+  const key = (e: KeyboardEvent) => {
+    const el = e.target as HTMLElement | null;
+    if (keyCapture.on) return;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+    const r = remapped(e, prefs.peek().shortcuts, S.overTimeline.peek());
+    if (!r) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (r !== 'hold' && !e.repeat) runCommand(r.run);
+  };
+  addEventListener('keydown', key, true);
+  return () => removeEventListener('keydown', key, true);
 }
 
 export { select };

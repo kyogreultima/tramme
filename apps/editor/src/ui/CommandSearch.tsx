@@ -10,7 +10,7 @@ import { COMMANDS } from '../commands.ts';
 import { rankFound, type Found, type FoundKind } from '../command-search.ts';
 import { shelfEntries, words } from '../shelf.ts';
 import { layerName } from '../model.ts';
-import { canRun, runCommand } from './command-actions.ts';
+import { canRun, keyOf, runCommand } from './command-actions.ts';
 import { takeShelf } from './shelf-take.ts';
 import { Modal, shownKey } from './controls.tsx';
 
@@ -21,7 +21,7 @@ const kindName = (k: FoundKind) => ({
 /** what the search offers now: the commands that can be done, the composition's layers, the chosen layer's settings, the effects and presets */
 function entries(): Found[] {
   const out: Found[] = [];
-  for (const c of COMMANDS) if (canRun(c.id)) out.push({ id: `command:${c.id}`, kind: 'command', title: c.label, keys: c.keys, words: words(c.label, c.id), run: () => runCommand(c.id) });
+  for (const c of COMMANDS) if (canRun(c.id)) out.push({ id: `command:${c.id}`, kind: 'command', title: c.label, keys: keyOf(c.id), words: words(c.label, c.id), run: () => runCommand(c.id) });
   const c = comp.peek(), reg = S.registry.peek();
   for (const id of c.order ?? Object.keys(c.layers)) {
     const l = c.layers[id];

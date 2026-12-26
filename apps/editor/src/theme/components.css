@@ -513,3 +513,18 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .wire-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 1000; overflow: visible; }
 .wire-layer path { fill: none; stroke: var(--accent, #FF4F79); stroke-width: 2; stroke-dasharray: 6 4; }
 .wire-layer circle { fill: var(--accent, #FF4F79); }
+
+/* the keys of the commands in the settings (plan L18) */
+.shortcuts-tools, .shortcuts-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.shortcuts-tools .set-search { flex: 1 1 180px; min-height: 32px; }
+.shortcuts-profile { flex: 0 1 220px; min-width: 160px; }
+.shortcuts-group { margin-top: 10px; }
+.shortcut-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line-soft); }
+.shortcut-row .name { overflow: hidden; text-overflow: ellipsis; }
+.shortcut-row .prop-note { grid-column: 1 / -1; }
+.shortcut-row .key-btn { min-width: 96px; min-height: 32px; justify-content: center; }
+.shortcut-row .key-btn.on { outline: 2px solid var(--accent); }
+.shortcut-row .icon-btn.sm { width: 32px; height: 32px; }
+.shortcut-row kbd { font: 500 var(--fs-sm) var(--mono); }
+.shortcut-row.clash .key-btn { color: var(--danger); }
+@media (pointer: coarse) { .shortcut-row .key-btn, .shortcut-row .icon-btn.sm, .shortcuts-actions .btn, .shortcuts-tools .set-search { min-height: 44px; } .shortcut-row .icon-btn.sm { width: 44px; height: 44px; } }
