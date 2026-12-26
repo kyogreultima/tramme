@@ -113,13 +113,15 @@ export interface Preferences {
   watermarkTold: boolean;
   /** told once what the record button does (plan L5) */
   recordTold: boolean;
+  /** the timeline's beat grid: off (0), or one beat in 1, 2 or 4 that keys and cuts snap on (plan L7) */
+  beatGrid: 0 | 1 | 2 | 4;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   language: 'auto', theme: DEFAULT_THEME, view: 'studio', motion: 'auto', still: 'display', blur: 'document', exactFrames: true, scrubAudio: true, sandboxPreview: false,
   effectsDb: -8, musicDb: -14, duckDb: -12, varySounds: true, pairSounds: false, defaultTransition: 'crossfade', defaultTransitionSeconds: 0.5, bannedSounds: [], confirmPaid: true, paidPerTurn: 10, voiceProvider: 'auto', voiceShortlist: {}, voice: '', voiceModel: '', previewVolume: 1, previewMuted: false, proxies: true, prepare: true, lightEffects: true, quickMarks: false, fontFavourites: [], curveFavourites: [], fontRecent: [], models: {}, pluginsOff: [], grants: [], areaConfirm: 'always', assistantTranscribes: false, assistantFetchesReal: false, acceptReadings: false, checkUpdates: true, lastUpdateCheck: 0, updateNotified: '', recentCommands: [], recentSearch: [], quickLauncher: false,
   pictureProvider: 'auto', pictureQuality: 'auto', pictureSize: 'large', styleFrames: 2,
-  videoProvider: 'auto', videoSeconds: 8, dictation: 'auto', dictationPicked: false, watermark: true, watermarkTold: false, recordTold: false,
+  videoProvider: 'auto', videoSeconds: 8, dictation: 'auto', dictationPicked: false, watermark: true, watermarkTold: false, recordTold: false, beatGrid: 0,
 };
 
 // ── themes and views ─────────────────────────────────────────

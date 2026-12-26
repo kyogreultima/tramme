@@ -85,6 +85,7 @@ export const COMMANDS: CommandDef[] = [
   { id: 'record', label: m('record.button'), keys: 'A', group: 'timeline', icon: 'keyframe' },
   { id: 'prevKey', label: m('keys.previous'), keys: 'J', group: 'timeline' },
   { id: 'nextKey', label: m('keys.next'), keys: 'K', group: 'timeline' },
+  { id: 'onBeats', label: m('beats.onBeats'), group: 'timeline', icon: 'audio' },
 ];
 
 export const commandById = (id: string) => COMMANDS.find((c) => c.id === id);

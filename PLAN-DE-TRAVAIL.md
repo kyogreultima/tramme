@@ -1605,8 +1605,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - Le modificateur `loop` existe : le rendre visible (bouton dans la ligne de la propriété), avec cycle, aller-retour, continuer, décalé (la valeur s'ajoute à chaque tour), **avant** et après les clés, et le dessin des tours dans la timeline.
   - **Fait** : Le modificateur `loop` gagne `continue` (garde la vitesse de fin) et `where` (`after`, `before`, `both`) ; un bouton de boucle sur la ligne de chaque propriété animée de la timeline ouvre son menu (cycle, aller-retour, en s'ajoutant, en continuant ; après, avant, les deux ; sans boucle) ; les tours sont dessinés en clés pâles (`loops.ts` : `loopOf`, `setLoopOps`, `loopGhosts`). Doc du format à jour. Tests `loops.test.ts` (unitaire et navigateur).
 
-- [ ] **L7 · Caler sur la musique** `fonction` `lu` `M`
+- [x] **L7 · Caler sur la musique** `fonction` `lu` `M`
   - `beats` analyse la musique et pose des repères ; ajouter : accrochage des clés et des coupes aux temps, « Caler la sélection sur les temps » (chaque clip change au temps le plus proche), choix 1 temps sur 1, 2, 4, forme d'onde et temps affichés derrière toutes les pistes au survol.
+  - **Fait** : Grille des temps dans la timeline (`beat-grid.ts`, `ui/beat-actions.ts`) : les temps des analyses de musique, dans le temps de la composition là où un calque joue le fichier, un temps sur 1, 2 ou 4 (compté depuis la première mesure) ; bouton dans la barre de transport (préférence `beatGrid`) ; les coupes et les clés s'accrochent aux temps (Maj : libre) ; « Caler la sélection sur les temps » (menu et commande `onBeats`) ; la forme d'onde et les temps derrière toutes les pistes au survol. Tests `beat-grid.test.ts` (unitaire et navigateur).
 
 - [ ] **L8 · Repères** `amélioration` `lu` `S`
   - `Marker` a déjà `label`, `kind` et `duration`. Interface : couleur, durée à la souris, renommer au double-clic, liste des repères (recherche, aller à, exporter en texte et CSV), repères **de clip** (suivent le clip), note rattachée, repères importés d'un CSV.

@@ -4035,5 +4035,13 @@
     "before": "Before the keys",
     "both": "Before and after",
     "none": "No loop"
+  },
+  "beats": {
+    "title": "Beat grid",
+    "none": "Analyse the music first to see its beats",
+    "off": "Off",
+    "every1": "Every beat",
+    "everyN": "One beat in {n}",
+    "onBeats": "Put the selection on the beats"
   }
 }

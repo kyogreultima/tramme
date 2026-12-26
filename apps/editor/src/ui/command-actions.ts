@@ -15,6 +15,7 @@ import { runEdit } from './timeline/edit-keys.ts';
 import { arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, resetTransform, toggleHide, toggleIsolate, toggleLock, unlockAll, ungroupSelection } from './layer-actions.ts';
 import { deleteSelection, duplicateSelection, precompose } from './LeftPanel.tsx';
 import { enterWatch } from './WatchMode.tsx';
+import { snapSelectionToBeats } from './beat-actions.ts';
 import { cascadeTargets, cascading } from './CascadeDialog.tsx';
 import type { MenuEntry } from './controls.tsx';
 import type { DrawTool } from '../draw-tools.ts';
@@ -76,6 +77,7 @@ export const ACTIONS: Record<string, Action> = {
   record: { run: () => toggleRecord() },
   prevKey: { run: () => jumpKey(-1) },
   nextKey: { run: () => jumpKey(1) },
+  onBeats: { when: some, run: () => snapSelectionToBeats() },
 };
 
 /** the chosen layer's position at the playhead, kept to paste on others and put on the clipboard as text (plan K19) */

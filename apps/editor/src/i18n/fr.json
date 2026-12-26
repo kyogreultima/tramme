@@ -6418,5 +6418,13 @@
     "before": "Avant les clés",
     "both": "Avant et après",
     "none": "Sans boucle"
+  },
+  "beats": {
+    "title": "Grille des temps",
+    "none": "Analysez d'abord la musique pour voir ses temps",
+    "off": "Désactivée",
+    "every1": "Chaque temps",
+    "everyN": "Un temps sur {n}",
+    "onBeats": "Caler la sélection sur les temps"
   }
 }

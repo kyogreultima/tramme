@@ -5,7 +5,7 @@
 // the incoming clip drags its length.
 
 import { signal } from '@preact/signals';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { chapterList, chaptersOf, cutsOf, isLocked, layerActive, pointer, rippleTrimOps, rollOps, slideOps, slipOps, staticValue, toSequenceOps, type ColorSpace, type Composition, type Keyframe, type Layer, type Op, type SequenceTrack, type TextAnimator } from '@tramme/core';
 import { animatorBands, animatorsOp, movedAnimators, type AnimatorBand } from '../animator-bands.ts';
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
@@ -44,7 +44,9 @@ import { placeAsset, placeComp } from './timeline/place.ts';
 import { carriesFiles, draggedCount, dropHint, dropOnTrack, takeDrag } from './file-drop.tsx';
 import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged, takeAtMoment } from './shelf-take.ts';
 import { showLibrary } from './LeftPanel.tsx';
-import { prefs } from '../settings.ts';
+import { prefs, setPrefs } from '../settings.ts';
+import { BEAT_EVERY, musicBed, nearestBeat, type BeatEvery } from '../beat-grid.ts';
+import { beatCache, beatsOf, snapSelectionToBeats } from './beat-actions.ts';
 import { followsShots } from '../shot-motion.ts';
 import { defaultTransition, everyCutItems, followShots, invisibleCut, makeDefault, removeTransitions, shortFilesChoice } from './timeline/transition-actions.ts';
 
@@ -56,8 +58,8 @@ const TRACK_PAD = 12;
 const SNAP_PX = 8;
 
 /** where moved edges snap: the start and end, the playhead, the markers, the edges of the clips not moving */
-function snapTargets(c: Composition, moving: Set<string>): number[] {
-  const ts = [0, c.duration, S.time.peek(), ...(c.markers ?? []).map((m) => m.t)];
+function snapTargets(c: Composition, moving: Set<string>, beats: readonly number[] = []): number[] {
+  const ts = [0, c.duration, S.time.peek(), ...(c.markers ?? []).map((m) => m.t), ...beats];
   for (const [id, l] of Object.entries(c.layers)) if (!moving.has(id)) ts.push(l.in ?? 0, l.out ?? c.duration);
   return ts;
 }
@@ -120,6 +122,7 @@ export function Transport() {
           ...(c.tracks?.some((x) => x.kind === 'audio') || tab === 'mixer' ? [{ value: 'mixer', label: t('timeline.mixer'), icon: 'sliders', tour: 'bottom-tab-mixer' }] : []),
         ]}
         onChange={(v) => { S.bottomTab.value = v as 'timeline' | 'graph' | 'mixer'; }} />
+      <BeatGridButton />
       <div class="tl-zoom" title={t('timeline.timelineZoomCtrlWheel')}>
         <Icon name="minus" size={12} />
         <input type="range" min={0} max={100} value={zoomToSlider(c)} onInput={(e) => { pps.value = sliderToZoom(c, Number((e.target as HTMLInputElement).value)); }} />
@@ -191,6 +194,8 @@ export function Timeline() {
   const fps = c.fps;
   const order = rows.flatMap((r) => (r.kind === 'layer' ? [r.item.id] : r.kind === 'track' ? r.ids : []));
   const [snapAt, setSnapAt] = useState<number | null>(null);
+  // the music's beats; keys and cuts snap on them while the beat grid is on (plan L7)
+  const beats = useBeats(compId, prefs.value.beatGrid || 1), snapBeats = prefs.value.beatGrid ? beats : [];
   /** the lane an asset of the media panel is being dragged over */
   const [dropLane, setDropLane] = useState<string | null>(null);
   const [drawVolume, setDrawVolume] = useState<string | null>(null);
@@ -256,7 +261,7 @@ export function Timeline() {
     const dragged = mode === 'move' && sel.includes(id) ? topLayers(c0, sel) : [id];
     const moving = mode === 'move' ? withLinks(c0, dragged) : dragged;
     if (refuseLocked([id, ...moving])) return;
-    const targets = snapTargets(c0, new Set(moving.flatMap((x) => subtree(c0, x))));
+    const targets = snapTargets(c0, new Set(moving.flatMap((x) => subtree(c0, x))), snapBeats);
     const tin = l.in ?? 0, tout = l.out ?? c0.duration;
     const edges = mode === 'move' ? moving.flatMap((x) => [c0.layers[x].in ?? 0, c0.layers[x].out ?? c0.duration]) : [mode === 'in' ? tin : tout];
     const earliest = Math.min(...moving.map((x) => c0.layers[x].in ?? 0));
@@ -331,12 +336,17 @@ export function Timeline() {
         if (ops.length) draft(ops); else cancelDraft();
         return;
       }
-      ops = dt ? moveKeysOps(d0, compId, chosen, dt) : [];
+      // with the beat grid on, the key held lands on a beat near it (plan L7; Shift held: free)
+      const onBeat = !ev.shiftKey && snapBeats.length ? nearestBeat(t0 + (ev.clientX - x0) / k, snapBeats, SNAP_PX / k) : null;
+      const by = onBeat === null ? dt : +(onBeat - t0).toFixed(4);
+      setSnapAt(onBeat);
+      ops = by ? moveKeysOps(d0, compId, chosen, by) : [];
       if (ops.length) draft(ops); else cancelDraft();
     };
     const up = () => {
       stopPress();
       removeEventListener('pointermove', move); removeEventListener('pointerup', up);
+      setSnapAt(null);
       if (menued) return;
       if (ops.length) {
         commit(chosen.length > 1 ? t('timeline.moveNKeyframes', { n: chosen.length }) : t('timeline.moveKeyframe'), ops);
@@ -633,6 +643,8 @@ export function Timeline() {
             const cut = shelf.action.kind === 'transition' ? cutNear(S.doc.peek(), compId, clip.dataset.layer!, timeAt(e.clientX)) : null;
             void dropShelf(shelf, [0, 0], cut ?? clip.dataset.layer!);
           }}>
+          {/* the music and its beats behind every track, shown when the pointer is over them (plan L7) */}
+          <BeatBed compId={compId} beats={beats} X={X} grid={!!snapBeats.length} />
           {rows.map((r) => {
             if (r.kind === 'track') {
               const { track } = r;
@@ -1076,3 +1088,49 @@ function LoopButton({ compId, id, name }: { compId: string; id: string; name: st
   };
   return <button class={`tbtn tl-loop${lp ? ' on' : ''}`} data-loop={`${id}|${name}`} aria-pressed={!!lp} title={lp ? `${t('loop.title')} · ${MODE[lp.mode]} · ${WHERE[lp.where]}` : t('loop.add')} onClick={menu}><Icon name="loop" size={12} /></button>;
 }
+
+function useBeats(compId: string, every: Exclude<BeatEvery, 0>): number[] {
+  void S.doc.value;
+  const [, bump] = useState(0), beats = beatsOf(compId, every);
+  const waiting = !beats.length && Object.keys(S.doc.peek().assets).some((a) => a.startsWith('analysis-'));
+  useEffect(() => {
+    if (!waiting) return;
+    let live = true;
+    void preview.settled(20_000).then(() => { if (!live) return; beatCache.clear(); bump((n) => n + 1); });
+    return () => { live = false; };
+  }, [waiting, S.doc.value]);
+  return beats;
+}
+
+/** the music's waveform and its beats behind the tracks: faint lines while the grid is on, the whole bed under the pointer */
+function BeatBed({ compId, beats, X, grid }: { compId: string; beats: number[]; X: (t: number) => number; grid: boolean }) {
+  if (!beats.length) return null;
+  const bed = musicBed(S.doc.value, compId, assetData), c = S.doc.value.compositions[compId];
+  const from = bed?.layer.in ?? 0, to = bed?.layer.out ?? c.duration, rate = Number(staticValue(bed?.layer.props?.rate) ?? 1) || 1;
+  return (
+    <div class={`tl-beatbed${grid ? ' grid' : ''}`} aria-hidden="true">
+      {bed && <div class="bed-wave" style={{ left: X(from), width: Math.max(0, X(to) - X(from)) }}><Wave asset={bed.asset} offset={Number(staticValue(bed.layer.props?.start) ?? 0)} seconds={to - from} rate={rate} width={Math.max(8, Math.round(X(to) - X(from)))} /></div>}
+      {beats.slice(0, 4000).map((b) => <span key={b} class="beat" style={{ left: X(b) }} />)}
+    </div>
+  );
+}
+
+/** the beat grid: off, or one beat in 1, 2 or 4 that keys and cuts snap on; and the chosen clips put on the beats (plan L7) */
+function BeatGridButton() {
+  const every = prefs.value.beatGrid, compId = S.compId.value, beats = useBeats(compId, every || 1);
+  const choose = (n: BeatEvery) => setPrefs({ beatGrid: n });
+  const open = (e: MouseEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const sel = S.selection.peek().filter((id) => S.doc.peek().compositions[compId]?.layers[id]);
+    openMenu({ clientX: r.left, clientY: r.top - 4 }, [
+      { section: t('beats.title') },
+      ...(beats.length ? [] : [{ label: t('beats.none'), disabled: true, onClick: () => {} }]),
+      { label: t('beats.off'), check: every === 0, onClick: () => choose(0) },
+      ...BEAT_EVERY.map((n) => ({ label: n === 1 ? t('beats.every1') : t('beats.everyN', { n }), check: every === n, onClick: () => choose(n) })),
+      'sep' as const,
+      { label: t('beats.onBeats'), icon: 'audio' as const, disabled: !beats.length || !sel.length, onClick: () => snapSelectionToBeats() },
+    ]);
+  };
+  return <button class={`icon-btn beat-grid${every ? ' on' : ''}`} data-beat-grid={every} aria-pressed={!!every} title={t('beats.title')} aria-label={t('beats.title')} onClick={open}><Icon name="audio" /></button>;
+}
+
