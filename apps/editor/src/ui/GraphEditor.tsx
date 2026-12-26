@@ -7,8 +7,10 @@
 
 import { signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Evaluator, getAt, modsOf, resolveTokens, sampleKeyframes, type Bezier, type EaseSpec, type Keyframe, type Op, type PropType } from '@tramme/core';
-import { comp, commit, draft, cancelDraft, S, setTime, viewDoc, uiTime } from '../state.ts';
+import { Evaluator, getAt, isShapedEase, modsOf, resolveTokens, sampleKeyframes, type Bezier, type EaseSpec, type Keyframe, type Op, type PropType } from '@tramme/core';
+import { comp, commit, draft, cancelDraft, S, setTime, toast, viewDoc, uiTime } from '../state.ts';
+import { freshCurveName, keepCurveOps } from '../curve-library.ts';
+import { CurveLibrary, favouriteCurves } from './CurveLibrary.tsx';
 import { assetData, previewReady } from '../preview.ts';
 import { pluginHost } from '../plugins/index.ts';
 import { plainRenderMessage, readyRenderer } from '../render-message.ts';
@@ -61,8 +63,9 @@ function SpeedPresets({ empty }: { empty: boolean }) {
 function bezierOf(spec: EaseSpec | undefined, tokens: Record<string, { type: string; value: unknown }>): Bezier | 'hold' {
   if (spec === undefined || spec === 'linear') return [1 / 3, 1 / 3, 2 / 3, 2 / 3];
   if (spec === 'hold') return 'hold';
-  if (typeof spec === 'string') { const v = tokens[spec.slice(1)]?.value; return Array.isArray(v) ? (v as Bezier) : [1 / 3, 1 / 3, 2 / 3, 2 / 3]; }
-  return Array.isArray(spec) ? spec : [1 / 3, 1 / 3, 2 / 3, 2 / 3];
+  if (typeof spec === 'string') { const v = tokens[spec.slice(1)]?.value; return Array.isArray(v) ? (v as Bezier) : isShapedEase(v) ? 'hold' : [1 / 3, 1 / 3, 2 / 3, 2 / 3]; }
+  // a spring, steps or points (plan L1) has no handles: drawn as it goes, changed from the library
+  return Array.isArray(spec) ? spec : 'hold';
 }
 
 const num = (v: unknown, i: number) => (Array.isArray(v) ? Number(v[i]) : Number(v));
@@ -290,6 +293,23 @@ export function GraphEditor() {
     addEventListener('pointermove', move); addEventListener('pointerup', up);
   };
 
+  const [library, setLibrary] = useState<HTMLElement | null>(null);
+  /** the curve of the first chosen key that starts a segment */
+  const chosenEase = (): EaseSpec | undefined => {
+    for (const kid of S.keys.peek()) {
+      const [layer, prop, idx] = kid.split('|'), keys = keysOf(getAt(S.doc.peek(), propPath(compId, layer, prop)));
+      if (keys && Number(idx) < keys.length - 1) return keys[Number(idx)].ease ?? 'linear';
+    }
+    return undefined;
+  };
+  /** the chosen keys' curve kept in the project as a token, the keys then naming it */
+  const keepCurve = (spec: EaseSpec) => {
+    if (typeof spec === 'string' && spec.startsWith('@')) { toast(t('curves.alreadyKept', { name: spec.slice(1) }), 'info'); return; }
+    const d = S.doc.peek(), name = freshCurveName(d, t('curves.keptName'));
+    commit(t('curves.keepInProject'), keepCurveOps(d, name, spec));
+    applyEase(`@${name}`);
+    toast(t('curves.kept', { name }), 'info', 1500);
+  };
   const applyEase = (spec: EaseSpec) => {
     const ops: Op[] = [];
     for (const kid of S.keys.peek()) {
@@ -365,9 +385,12 @@ export function GraphEditor() {
             {normalized && <div class="faint" style={{ fontSize: 10, padding: '4px 8px 2px' }}>{t('curves.normalizedValues')}</div>}
           </div>
           <div class="graph-presets">
-            {[...PRESETS, ...Object.entries(doc.tokens).filter(([, tk]) => tk.type === 'ease').map(([n]) => [n, `@${n}`] as [string, EaseSpec])].map(([label, spec]) => (
+            {[...PRESETS, ...favouriteCurves().map((f) => [`${t(f.family)} ${t(f.label)}`, f.spec] as [string, EaseSpec]), ...Object.entries(doc.tokens).filter(([, tk]) => tk.type === 'ease').map(([n]) => [n, `@${n}`] as [string, EaseSpec])].map(([label, spec]) => (
               <button key={label} class="btn sm ghost" disabled={!sel1} title={sel1 ? t('curves.applyNameToThe', { name: label }) : t('curves.selectAKeyframe')} onClick={() => applyEase(spec)}>{label}</button>
             ))}
+            {/* the library of curves (plan L1.3): every named curve, springs and steps, CSS in and out, a curve kept in the project */}
+            <button class="btn sm ghost graph-library" title={t('curves.library')} onClick={(e) => setLibrary(library ? null : (e.currentTarget as HTMLElement))}><Icon name="curve" size={12} /> {t('curves.library')}</button>
+            {library && <CurveLibrary anchor={library} onClose={() => setLibrary(null)} chosen={chosenEase()} apply={(spec) => { if (sel1) applyEase(spec); else toast(t('curves.selectAKeyframe'), 'info'); }} keep={keepCurve} />}
           </div>
           <SpeedPresets empty={false} />
         </>

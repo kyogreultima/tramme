@@ -361,3 +361,19 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .watch-time { font: 500 12px var(--mono); white-space: nowrap; }
 .watch-pick { max-width: 140px; }
 @media (max-width: 480px) { .watch-time { display: none; } }
+
+/* the library of curves (plan L1.3) */
+.curve-library { width: min(460px, calc(100vw - 24px)); max-height: min(520px, 70vh); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+.curve-family-name { font-size: 11px; color: var(--text-2); margin-bottom: 4px; }
+.curve-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.curve-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.curve-pick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px; border: 0; border-radius: 6px; background: var(--field); color: inherit; font: inherit; font-size: 11px; cursor: pointer; }
+.curve-item.over .curve-pick { background: var(--line-strong, #333); }
+.curve-thumb path { fill: none; stroke: var(--accent, #FF4F79); stroke-width: 1.5; }
+.curve-play { position: relative; width: 48px; height: 8px; border-radius: 4px; background: var(--field); }
+.curve-play span { position: absolute; top: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--accent, #FF4F79); }
+.curve-star { position: absolute; top: -4px; right: -6px; opacity: .45; }
+.curve-star.on, .curve-item.over .curve-star { opacity: 1; }
+.curve-star.on { color: #f2b54d; }
+.curve-css { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-top: 1px solid var(--line, #333); padding-top: 8px; }
+.curve-css .input { flex: 1; min-width: 140px; }
