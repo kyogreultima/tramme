@@ -43,7 +43,7 @@ describe.skipIf(!CHROME)('the command search', () => {
       await open();
       await page.type('.command-search input', 'verrouiller');
       await sleep(150);
-      expect((await rows()).find((r) => r.id === 'command:lock')?.text).toContain('Ctrl+Shift+K');
+      expect((await rows()).find((r) => r.id === 'command:lock')?.text).toContain('Ctrl+Maj+K'); // the keys as a French keyboard names them (plan K20)
       await page.keyboard.press('Escape');
       await sleep(150);
 
