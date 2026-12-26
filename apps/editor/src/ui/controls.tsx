@@ -296,9 +296,13 @@ export interface NumberProps {
   onCommit: (v: number) => void;
   onCancel?: () => void;
   disabled?: boolean;
+  /** the setting's unit as the schema names it (px, deg, s…), read after a number typed (plan K15) */
+  unitName?: string;
+  /** the value a double click on the axis puts back */
+  fallback?: number;
 }
 
-export function NumberField({ value, step = 1, min, max, unit, axis, onDraft, onCommit, onCancel, disabled }: NumberProps) {
+export function NumberField({ value, step = 1, min, max, unit, axis, onDraft, onCommit, onCancel, disabled, unitName, fallback }: NumberProps) {
   const [text, setText] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const clamp = (v: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
@@ -312,16 +316,24 @@ export function NumberField({ value, step = 1, min, max, unit, axis, onDraft, on
   };
   const commitText = () => {
     if (text === null) return;
-    const v = parseNumber(text);
+    const v = parseNumber(text, { current: value, unit: unitName });
     setText(null);
     if (v !== null && v !== value) onCommit(clamp(v));
   };
+  // the wheel over the field being typed in steps its value (Shift ×10, Alt ×0.1)
+  const wheel = (e: WheelEvent) => {
+    if (disabled || document.activeElement !== input.current || !e.deltaY) return;
+    e.preventDefault();
+    const k = (e.shiftKey ? 10 : e.altKey ? 0.1 : 1) * step * (e.deltaY < 0 ? 1 : -1);
+    setText(null); onCommit(clamp(+(value + k).toFixed(6)));
+  };
   return (
     <div class="field num">
-      {axis && <span class="axis" onPointerDown={startScrub}>{axis}</span>}
+      {axis && <span class="axis" onPointerDown={startScrub} onDblClick={() => { if (fallback !== undefined && !disabled) onCommit(fallback); }}>{axis}</span>}
       <input
         ref={input} disabled={disabled}
         value={text ?? fmtNum(value, step)}
+        onWheel={wheel}
         onPointerDown={startScrub}
         onInput={(e) => setText((e.target as HTMLInputElement).value)}
         onBlur={commitText}

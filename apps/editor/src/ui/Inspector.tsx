@@ -45,6 +45,8 @@ import { m, t, tr } from '../i18n/index.ts';
 import { projectAssetUrl } from '../project-asset-url.ts';
 import { addedProps, copiedEffect, measureMotion } from '../effect-add.ts';
 
+/** a setting's step: its own, else a whole unit for pixels and degrees, else a hundredth (plan K15) */
+const stepOf = (def: PropDef) => def.step ?? (def.unit === 'px' || def.unit === 'deg' ? 1 : 0.01);
 const UNIT: Record<string, string> = { px: 'px', deg: '°', '%': '%', em: 'em', s: 's', x: '×', dB: 'dB' };
 
 interface Ctx {
@@ -171,7 +173,10 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
           <svg viewBox="0 0 10 10"><path d="M5 .8 9.2 5 5 9.2.8 5z" fill={keys ? 'none' : 'none'} stroke="currentColor" stroke-width="1.3" /></svg>
         </button>
       ) : <span />}
-      <span class={`plabel${scrubLabel ? '' : ' static'}`} title={tr(def.description) || label}>{label}</span>
+      <span class={`plabel${scrubLabel ? '' : ' static'}`} title={tr(def.description) || label}
+        // its name dragged changes a number (Shift ×10, Alt ×0.1); a double click puts its default back (plan K15)
+        onPointerDown={scrubLabel ? (e) => { if (e.button !== 0 || pendingValue) return; e.preventDefault(); scrub(e, Number(value), stepOf(def), live, (v) => { if (v === null) cancelDraft(); else set(v); }, (v) => Math.min(def.max ?? Infinity, Math.max(def.min ?? -Infinity, v))); } : undefined}
+        onDblClick={editable && (typeof def.default === 'number' || Array.isArray(def.default)) ? () => set(structuredClone(def.default)) : undefined}>{label}</span>
       <div class="pvalue">
         {editable
           ? <Field def={def} value={value} ctx={ctx} label={label} address={address} onDraft={live} onCommit={set} onPick={def.type === 'color' ? async () => {
@@ -533,14 +538,14 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: {
   const unit = def.unit ? UNIT[def.unit] : undefined;
   switch (def.type) {
     case 'number':
-      return <NumberField value={Number(value)} step={def.step ?? (def.unit === 'px' ? 1 : 0.01)} min={def.min} max={def.max} unit={unit} onDraft={onDraft} onCommit={onCommit} onCancel={cancelDraft} />;
+      return <NumberField value={Number(value)} step={stepOf(def)} min={def.min} max={def.max} unit={unit} unitName={def.unit} onDraft={onDraft} onCommit={onCommit} onCancel={cancelDraft} />;
     case 'vec2': {
       if (def.format === 'wheel') return <WheelField value={(value as [number, number]) ?? [0, 0]} onDraft={onDraft} onCommit={onCommit} />;
-      const [x, y] = (value as number[]) ?? [0, 0];
-      const step = def.step ?? (def.unit === 'px' ? 1 : 0.01);
+      const [x, y] = (value as number[]) ?? [0, 0], d = Array.isArray(def.default) ? def.default as number[] : null;
+      const step = stepOf(def);
       return <>
-        <NumberField axis="X" value={x} step={step} onDraft={(v) => onDraft([v, y])} onCommit={(v) => onCommit([v, y])} onCancel={cancelDraft} />
-        <NumberField axis="Y" value={y} step={step} onDraft={(v) => onDraft([x, v])} onCommit={(v) => onCommit([x, v])} onCancel={cancelDraft} />
+        <NumberField axis="X" value={x} step={step} unitName={def.unit} fallback={d ? d[0] : undefined} onDraft={(v) => onDraft([v, y])} onCommit={(v) => onCommit([v, y])} onCancel={cancelDraft} />
+        <NumberField axis="Y" value={y} step={step} unitName={def.unit} fallback={d ? d[1] : undefined} onDraft={(v) => onDraft([x, v])} onCommit={(v) => onCommit([x, v])} onCancel={cancelDraft} />
       </>;
     }
     case 'bool':
@@ -1278,7 +1283,7 @@ function MultiInspector({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
   };
   const row = (name: string, def: PropDef) => {
     const label = tr(def.label) || name, values = ids.map((id) => valueOf(id, name, def)), unit = def.unit ? UNIT[def.unit] : undefined, one = common(values);
-    const step = def.step ?? (def.unit === 'px' ? 1 : 0.01);
+    const step = stepOf(def);
     let field: preact.ComponentChildren;
     if (def.type === 'number') field = <MultiNumber values={values.map(Number)} step={step} unit={unit} label={label} onChange={(f, live) => write(name, def, label, (cur) => clampTo(def, f(Number(cur))), live)} />;
     else if (def.type === 'vec2') field = [0, 1].map((k) => <MultiNumber key={k} axis={k ? 'Y' : 'X'} values={values.map((v) => Number((v as number[])?.[k] ?? 0))} step={step} label={label}
