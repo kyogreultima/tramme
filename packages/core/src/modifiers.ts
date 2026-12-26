@@ -146,19 +146,27 @@ export const deform: ModifierType = {
 };
 
 export const loop: ModifierType = {
-  type: 'loop', title: 'Loop', description: "repeats the keyframe animation beyond the last one",
+  type: 'loop', title: 'Loop', description: "repeats the keyframe animation beyond the last one, or before the first",
   params: {
-    mode: { type: 'enum', default: 'cycle', options: ['cycle', 'pingpong', 'offset'], label: 'Mode' },
+    mode: { type: 'enum', default: 'cycle', options: ['cycle', 'pingpong', 'offset', 'continue'], label: 'Mode', description: 'cycle: again from the start; pingpong: there and back; offset: each turn adds to the last; continue: goes on at the speed it ends with' },
     start: { type: 'number', default: -1, step: 0.01, unit: 's', label: 'Start', description: '-1: first keyframe' },
     end: { type: 'number', default: -1, step: 0.01, unit: 's', label: 'End', description: '-1: last keyframe' },
+    where: { type: 'enum', default: 'after', options: ['after', 'before', 'both'], label: 'Where', description: 'after the keys, before them, or both' },
   },
   apply(v, p, c) {
     const a = p.start >= 0 ? p.start : c.keys?.[0]?.t ?? 0;
     const b = p.end >= 0 ? p.end : c.keys?.at(-1)?.t ?? 0;
-    const d = b - a;
-    if (d <= 1e-6 || c.t <= b) return v;
+    const d = b - a, where = p.where ?? 'after';
+    const after = c.t > b && where !== 'before', before = c.t < a && where !== 'after';
+    if (d <= 1e-6 || (!after && !before)) return v;
+    if (p.mode === 'continue') {
+      // the speed at the edge it leaves from, kept
+      const h = Math.min(d / 4, 1 / 60), edge = after ? b : a;
+      const speed = scale(sub(c.base(after ? b : a + h), c.base(after ? b - h : a)), 1 / h);
+      return add(c.base(edge), scale(speed, c.t - edge));
+    }
     const n = Math.floor((c.t - a) / d), f = (c.t - a) - n * d;
-    if (p.mode === 'pingpong') return c.base(n % 2 ? b - f : a + f);
+    if (p.mode === 'pingpong') return c.base(((n % 2) + 2) % 2 ? b - f : a + f);
     if (p.mode === 'offset') return add(c.base(a + f), scale(sub(c.base(b), c.base(a)), n));
     return c.base(a + f);
   },

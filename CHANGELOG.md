@@ -201,6 +201,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Cascade… starts the chosen layers (a group's children, or a text's letters) one after another, in list, left-to-right, top-to-bottom, centre-out or shuffled order, written as times or kept live.
 - Key operations: Alt-drag stretches the chosen keys; reverse, mirror, spread, align on the playhead and remove useless keys; copy keys and paste them later or onto another property; copy a layer's animation onto another; J and K jump between keys.
 - A record button (A) sets a key at the playhead for every change while it is on, with a red border round the picture.
+- Loops are a button on each animated property's row: cycle, there and back, adding up or going on, after the keys, before them or both, with the turns drawn in the timeline.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

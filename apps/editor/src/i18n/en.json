@@ -4022,5 +4022,18 @@
     "button": "Record keys",
     "hint": "Record keys (A): every change sets a key at the playhead",
     "firstTime": "Recording: each change you make now sets a key at the playhead. Press A again to stop; off, a property without keys changes everywhere."
+  },
+  "loop": {
+    "title": "Loop",
+    "add": "Loop the keys",
+    "cycle": "Cycle",
+    "pingpong": "There and back",
+    "offset": "Adding up",
+    "continue": "Going on",
+    "where": "Where",
+    "after": "After the keys",
+    "before": "Before the keys",
+    "both": "Before and after",
+    "none": "No loop"
   }
 }

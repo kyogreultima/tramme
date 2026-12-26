@@ -405,3 +405,9 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 /* recording keys (plan L5): a red border round the picture, the button lit */
 .viewport.recording .stage { outline: 2px solid #E5402A; outline-offset: 2px; }
 .transport .record-keys.on { color: #fff; background: #E5402A; }
+
+/* keys in a loop (plan L6) */
+.tl-name.sub .tl-loop { margin-left: auto; opacity: .45; }
+.tl-name.sub .tl-loop.on, .tl-name.sub:hover .tl-loop { opacity: 1; }
+.tl-name.sub .tl-loop.on { color: var(--accent, #FF4F79); }
+.kf.ghost { opacity: .35; pointer-events: none; }

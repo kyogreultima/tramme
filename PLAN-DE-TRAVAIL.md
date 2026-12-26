@@ -1601,8 +1601,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - Un bouton « Enregistrer » (`A`) : tant qu'il est allumé, tout changement pose une clé au temps courant ; bordure rouge visible ; éteint, la valeur change partout. Expliquer en une phrase la première fois.
   - **Fait** : Bouton « Enregistrer les clés » dans la barre de lecture et touche `A` (aussi dans la table de commandes) : allumé, `editAtOps` pose une clé au temps courant même sur une propriété d'un calque sans clé (`autoKey` dans `model.ts` ; pas sur une expression, un lien ni un réglage de composition) ; bordure rouge autour de l'image ; une phrase d'explication la première fois (`recordTold`). Éteint, une propriété sans clé change partout ; une propriété déjà animée reçoit une clé au temps, comme avant. Tests `record-keys.test.ts` (unitaire et navigateur).
 
-- [ ] **L6 · Boucles de clés** `amélioration` `lu` `S`
+- [x] **L6 · Boucles de clés** `amélioration` `lu` `S`
   - Le modificateur `loop` existe : le rendre visible (bouton dans la ligne de la propriété), avec cycle, aller-retour, continuer, décalé (la valeur s'ajoute à chaque tour), **avant** et après les clés, et le dessin des tours dans la timeline.
+  - **Fait** : Le modificateur `loop` gagne `continue` (garde la vitesse de fin) et `where` (`after`, `before`, `both`) ; un bouton de boucle sur la ligne de chaque propriété animée de la timeline ouvre son menu (cycle, aller-retour, en s'ajoutant, en continuant ; après, avant, les deux ; sans boucle) ; les tours sont dessinés en clés pâles (`loops.ts` : `loopOf`, `setLoopOps`, `loopGhosts`). Doc du format à jour. Tests `loops.test.ts` (unitaire et navigateur).
 
 - [ ] **L7 · Caler sur la musique** `fonction` `lu` `M`
   - `beats` analyse la musique et pose des repères ; ajouter : accrochage des clés et des coupes aux temps, « Caler la sélection sur les temps » (chaque clip change au temps le plus proche), choix 1 temps sur 1, 2, 4, forme d'onde et temps affichés derrière toutes les pistes au survol.

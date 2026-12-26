@@ -141,7 +141,7 @@ An animated property (keyframes, expression or link) can get a stack of modifier
 | Type | Parameters | Effect |
 |---|---|---|
 | `wiggle` | `freq` (Hz), `amp`, `seed`, `octaves` | adds smooth noise, different per component |
-| `loop` | `mode`: `cycle`, `pingpong`, `offset`; `start`, `end` | repeats the keyframe animation beyond the last keyframe |
+| `loop` | `mode`: `cycle`, `pingpong`, `offset` (each turn adds to the last), `continue` (goes on at the speed it ends with); `start`, `end`; `where`: `after` (default), `before`, `both` | repeats the keyframe animation beyond the last keyframe, before the first, or both |
 | `spring` | `freq` (Hz), `damping` (0 to 1) | each keyframe change becomes a spring's response (bounces when `damping` < 1) |
 | `stagger` | `delay` (s), `from`: `first` or `last` | offsets the animation by the layer's rank among its siblings (the `rank` case of `timeField`) |
 | `noise` | `amp`, `scale`, `seed` | fractal noise fixed in time (value texture) |

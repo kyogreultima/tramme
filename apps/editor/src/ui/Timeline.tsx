@@ -13,6 +13,7 @@ import { clickSelect, comp, commit, draft, cancelDraft, S, select, selectAll, se
 import { lockOps } from '../layer-ops.ts';
 import { refuseLocked } from './layer-actions.ts';
 import { enterWatch } from './WatchMode.tsx';
+import { LOOP_MODES, LOOP_WHERES, loopGhosts, loopOf, setLoopOps, type Loop, type LoopMode, type LoopWhere } from '../loops.ts';
 import { toggleRecord } from './command-actions.ts';
 import { alignKeysOps, copyKeys, groupKeys, keyClipboard, mirrorKeysOps, pasteKeysOps, reverseKeysOps, spreadKeysOps, stretchKeysOps, uselessKeysOps } from '../key-ops.ts';
 import { addMarkerOps, animatedProps, contentEnd, crossfadeOps, flatTree, freshId, keysOf, layerName, parentOf, parseTime, propPath, rawProp, rulerLabel, shiftLayerOps, snap, splitLayerOps, subtree, timecode, topLayers, trimInOps, type TreeItem } from '../model.ts';
@@ -597,6 +598,8 @@ export function Timeline() {
           <div key={`${r.item.id}.${r.name}`} class="tl-name sub" style={{ paddingLeft: 30 + r.item.depth * 12 }}>
             <span class="dot-key" />
             <span class="name">{propLabel(r.item.layer.type, r.name)}</span>
+            {/* its keys in a loop (plan L6) */}
+            <LoopButton compId={compId} id={r.item.id} name={r.name} />
           </div>
         ))}
         <div class="resizer v" style={{ position: 'absolute', top: 0, bottom: 0, right: -1 }} {...namesHandle('x', 1)} />
@@ -678,6 +681,7 @@ export function Timeline() {
             return (
               <div key={`${item.id}.${name}`} class="tl-row sub">
                 {keys.slice(1).map((kf, i) => keys[i].ease !== 'hold' && <span key={`s${i}`} class="kf-span" style={{ left: X(keys[i].t), width: (kf.t - keys[i].t) * k }} />)}
+                {(() => { const lp = loopOf(doc, propPath(compId, item.id, name)); return lp ? loopGhosts(keys, lp, c.duration).map((gt) => <span key={`g${gt}`} class="kf ghost" style={{ left: X(gt) }} />) : null; })()}
                 {keys.map((kf, i) => {
                   const kid = keyId(item.id, name, i);
                   return <span key={i} data-key={kid} class={`kf${kf.ease === 'hold' ? ' hold' : ''}${keySel.includes(kid) ? ' selected' : ''}`} style={{ left: X(kf.t) }}
@@ -1051,4 +1055,24 @@ export function deleteKeys(): boolean {
 
 export function Bottom() {
   return S.bottomTab.value === 'graph' ? <GraphEditor /> : S.bottomTab.value === 'mixer' ? <Mixer /> : <Timeline />;
+}
+
+/** a property's loop, from its row: on when it loops; a menu of how and where (plan L6) */
+function LoopButton({ compId, id, name }: { compId: string; id: string; name: string }) {
+  const doc = S.doc.value, path = propPath(compId, id, name), lp = loopOf(doc, path);
+  const MODE = { cycle: t('loop.cycle'), pingpong: t('loop.pingpong'), offset: t('loop.offset'), continue: t('loop.continue') };
+  const WHERE = { after: t('loop.after'), before: t('loop.before'), both: t('loop.both') };
+  const set = (next: Loop | null) => commit(next ? t('loop.title') : t('loop.none'), setLoopOps(S.doc.peek(), path, next));
+  const menu = (e: MouseEvent) => {
+    e.stopPropagation();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), cur = lp ?? { mode: 'cycle' as LoopMode, where: 'after' as LoopWhere };
+    openMenu({ clientX: r.left, clientY: r.bottom + 2 }, [
+      { section: t('loop.title') },
+      ...LOOP_MODES.map((m) => ({ label: MODE[m], icon: lp?.mode === m ? 'check' as const : undefined, onClick: () => set({ mode: m, where: cur.where }) })),
+      { section: t('loop.where') },
+      ...LOOP_WHERES.map((w) => ({ label: WHERE[w], icon: lp?.where === w ? 'check' as const : undefined, onClick: () => set({ mode: cur.mode, where: w }) })),
+      ...(lp ? ['sep' as const, { label: t('loop.none'), icon: 'x' as const, onClick: () => set(null) }] : []),
+    ]);
+  };
+  return <button class={`tbtn tl-loop${lp ? ' on' : ''}`} data-loop={`${id}|${name}`} aria-pressed={!!lp} title={lp ? `${t('loop.title')} · ${MODE[lp.mode]} · ${WHERE[lp.where]}` : t('loop.add')} onClick={menu}><Icon name="loop" size={12} /></button>;
 }
