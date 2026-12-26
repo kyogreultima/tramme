@@ -5,7 +5,7 @@
 // around the shape; the fill stays whole.
 
 import type { NodeType, Paint, PathValue, PropSchema, StrokeStyleProps, Vec2 } from '@tramme/core';
-import { CORNER_STYLES, cornersAsked, isTrimmed, pathBounds, pathLength, rectCornersOutline, roundCorners, type CornerProps } from '@tramme/core';
+import { ARROW_HEADS, CORNER_STYLES, cornersAsked, drawnPathOf, ellipseOutline, isTrimmed, pathBounds, pathLength, rectCornersOutline, type ArrowHead, type CornerProps } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
 import { fillStroke, oneCoat, reachWidth, STROKE_STYLE, toPath2D } from './paint.ts';
 
@@ -77,7 +77,7 @@ export const rect: NodeType<RectProps> = {
     const r = Math.min(p.radiusUnit === '%' ? (p.radius / 100) * most : p.radius, most);
     return [{ prop: 'radius', kind: 'distance', at: [w / 2 - r, -h / 2], from: [w / 2, -h / 2], ...(p.radiusUnit === '%' ? { factor: 100 / Math.max(1, most) } : {}) }];
   },
-  render: { canvas2d(ctx, p, host) { fillStroke(ctx, rect.path!(p, host)!, p, trimStrokeOf(p, () => rectLength(p))); } },
+  render: { canvas2d(ctx, p, host) { fillStroke(ctx, rect.path!(p, host)!, p, trimStrokeOf(p, () => rectLength(p)), () => rectLength(p), () => rectCornersOutline(p)); } },
 };
 
 /** the outline's length of a rounded rectangle, exactly */
@@ -107,7 +107,7 @@ export const ellipse: NodeType<EllipseProps> = {
   },
   bounds: ({ size: [w, h] }) => ({ x: -w / 2, y: -h / 2, w, h }),
   inkBounds: (p) => inked(p),
-  render: { canvas2d(ctx, p, host) { fillStroke(ctx, ellipse.path!(p, host)!, p, trimStrokeOf(p, () => ellipseLength(p))); } },
+  render: { canvas2d(ctx, p, host) { fillStroke(ctx, ellipse.path!(p, host)!, p, trimStrokeOf(p, () => ellipseLength(p)), () => ellipseLength(p), () => ellipseOutline(p.size)); } },
 };
 
 /** the outline's length of an ellipse, by Ramanujan's approximation */
@@ -118,7 +118,7 @@ function ellipseLength({ size: [w, h] }: EllipseProps): number {
   return Math.PI * (a + b) * (1 + (3 * q * q) / (10 + Math.sqrt(4 - 3 * q * q)));
 }
 
-interface PathProps extends PaintProps, TrimProps { path: PathValue; lineCap: CanvasLineCap; lineJoin: CanvasLineJoin; corner: number }
+interface PathProps extends PaintProps, TrimProps { path: PathValue; lineCap: CanvasLineCap; lineJoin: CanvasLineJoin; corner: number; startHead: ArrowHead; endHead: ArrowHead; headSize: number }
 export const path: NodeType<PathProps> = {
   type: 'shape.path', title: 'Path', category: 'Shapes',
   flat: oneCoat,
@@ -128,6 +128,10 @@ export const path: NodeType<PathProps> = {
     lineCap: { type: 'enum', default: 'butt', options: ['butt', 'round', 'square'], label: 'Caps', group: 'Appearance' },
     lineJoin: { type: 'enum', default: 'miter', options: ['miter', 'round', 'bevel'], label: 'Joins', group: 'Appearance' },
     corner: { type: 'number', default: 0, min: 0, label: 'Round corners', unit: 'px', description: 'its sharp points rounded by this radius' },
+    // heads at its ends, the arrow's (plan J3.2): an open path only
+    startHead: { type: 'enum', default: 'none', options: ARROW_HEADS, label: 'Start head', group: 'Ends' },
+    endHead: { type: 'enum', default: 'none', options: ARROW_HEADS, label: 'End head', group: 'Ends' },
+    headSize: { type: 'number', default: 24, min: 0, label: 'Head size', group: 'Ends', unit: 'px' },
     ...TRIM,
   },
   path: (p) => toPath2D(drawnPath(p)),
@@ -139,13 +143,13 @@ export const path: NodeType<PathProps> = {
     canvas2d(ctx, p) {
       ctx.lineCap = p.lineCap; ctx.lineJoin = p.lineJoin;
       const drawn = drawnPath(p);
-      fillStroke(ctx, toPath2D(drawn), p, trimStrokeOf(p, () => pathLength(drawn)));
+      fillStroke(ctx, toPath2D(drawn), p, trimStrokeOf(p, () => pathLength(drawn)), () => pathLength(drawn), () => drawn);
     },
   },
 };
 
 /** a path as it is drawn: its sharp points rounded by its corner radius (plan J2) */
-const drawnPath = (p: PathProps): PathValue => (p.corner > 0 ? roundCorners(p.path, p.corner) : p.path);
+const drawnPath = (p: PathProps): PathValue => drawnPathOf(p);
 
 /** the trim handed to fillStroke when the shape is trimmed (its length measured only then), undefined when the whole stroke shows */
 function trimStrokeOf(p: TrimProps, total: () => number): (TrimProps & { total: number }) | undefined {

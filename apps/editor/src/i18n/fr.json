@@ -3064,6 +3064,11 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Second stroke thickness": "Épaisseur du second contour",
+    "Gradient along the stroke": "Dégradé le long du contour",
+    "a stroke round the first, behind the shape": "un contour autour du premier, derrière la forme",
+    "how far it reaches beyond the first stroke, on each side": "de combien il dépasse le premier contour, de chaque côté",
+    "a gradient stroke runs from its first colour at the start of the outline to its last at the end": "un contour en dégradé va de sa première couleur au début du tracé à sa dernière à la fin",
     "Dashes": "Pointillés",
     "Gap between dashes": "Espace entre les traits",
     "Dash offset": "Décalage des pointillés",

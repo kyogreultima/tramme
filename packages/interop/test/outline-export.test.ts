@@ -76,3 +76,30 @@ describe('dashes and stroke position exported (plan J3.1)', () => {
     expect(r.warnings.join(' ')).toMatch(/inside or outside/);
   });
 });
+
+describe('heads, second strokes and gradients along the stroke exported (plan J3.2)', () => {
+  const reg = builtinRegistry();
+  const path = { path: { v: [[-100, 0], [100, 0]], closed: false }, fill: null, stroke: '#ffffff', strokeWidth: 4 };
+  it('draws a path\'s heads in the SVG and in Lottie', () => {
+    expect(toSvg(doc('shape.path', { ...path, endHead: 'triangle' }), reg, 0).svg).toMatch(/<path d="M-100 0L100 0M100 0L76 14.4L76 -14.4L100 0Z"/);
+    const it0 = (toLottie(doc('shape.path', { ...path, endHead: 'triangle' }), reg).lottie as any).layers[0].shapes[0].it;
+    expect(it0.filter((x: any) => x.ty === 'sh')).toHaveLength(2);
+  });
+  it('puts a second stroke behind the shape', () => {
+    const svg = toSvg(doc('shape.rect', { size: [100, 100], stroke: '#ff0000', strokeWidth: 4, stroke2: '#00ff00', stroke2Width: 6 }), reg, 0).svg;
+    const second = svg.indexOf('stroke="#00ff00"'), first = svg.indexOf('stroke="#ff0000"');
+    expect(second).toBeGreaterThan(0);
+    expect(second).toBeLessThan(first);
+    expect(svg).toMatch(/stroke="#00ff00" stroke-width="16"/);
+    const it0 = (toLottie(doc('shape.rect', { size: [100, 100], stroke: '#ff0000', strokeWidth: 4, stroke2: '#00ff00', stroke2Width: 6 }), reg).lottie as any).layers[0].shapes[0].it;
+    const strokes = it0.filter((x: any) => x.ty === 'st');
+    expect(strokes).toHaveLength(2);
+    expect(strokes[1].w.k).toBe(16);
+  });
+  it('writes a gradient along the stroke as pieces in the SVG, and says Lottie draws it across', () => {
+    const grad = { ...path, stroke: { type: 'linear', from: [0, 0], to: [1, 0], stops: [[0, '#000000'], [1, '#ffffff']] }, strokeAlong: true };
+    const svg = toSvg(doc('shape.path', grad), reg, 0).svg;
+    expect((svg.match(/<path d="M[^"]*L[^"]*" stroke="/g) ?? []).length).toBeGreaterThan(20);
+    expect(toLottie(doc('shape.path', grad), reg).warnings.join(' ')).toMatch(/along the stroke/);
+  });
+});

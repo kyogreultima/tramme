@@ -8,7 +8,7 @@
 // fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
 // motion blur are not part of a vector frame.
 
-import { dashRuns, isDashed, runsDash, cornersAsked, rectCornersOutline, roundCorners, type CornerProps, layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { alongPieces, drawnPathOf, ellipseOutline, dashRuns, isDashed, runsDash, cornersAsked, rectCornersOutline, type CornerProps, layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
 import { exportedTextBox, fontOf, isBoxText, runAdvanceOf, runTypeOf } from './text-box.ts';
@@ -189,6 +189,21 @@ export class SvgWriter {
   content(L: EvaluatedLayer, compId: string, t: number): string {
     // a stroke inside or outside a closed shape (plan J3.1): twice as wide, half of it cut away by the shape
     const q = L.props as Record<string, any>;
+    // a second stroke round the first, behind the shape (plan J3.2)
+    if (q.stroke2 && q.stroke2Width > 0 && this.isShape(L)) {
+      const width = (q.stroke && q.strokeWidth > 0 ? q.strokeWidth : 0) + 2 * q.stroke2Width;
+      const behind = this.content({ ...L, props: { ...q, fill: null, stroke: q.stroke2, strokeWidth: width, stroke2: null, dash: 0, strokeAlign: 'center', strokeAlong: false } }, compId, t);
+      return behind + this.content({ ...L, props: { ...q, stroke2: null } }, compId, t);
+    }
+    // a gradient along the stroke (plan J3.2): pieces of the outline, each of its colour, inside the trim and the dashes
+    const pv = q.strokeAlong && q.stroke && typeof q.stroke === 'object' && q.strokeWidth > 0 && this.isShape(L) ? this.shapePath(L) : null;
+    if (pv) {
+      const L0 = pathLength(pv), runs = isTrimmed(q) ? trimRuns(q as TrimProps) : null;
+      const kept = isDashed(q) ? dashRuns(L0, q.dash, q.dashGap ?? q.dash, q.dashOffset ?? 0, runs) : runs;
+      const cap = q.lineCap && q.lineCap !== 'butt' ? q.lineCap : 'round';
+      const pieces = alongPieces(pv, q.stroke.stops, kept, q.stroke.space).map((x) => `<path d="M${n(x.a[0])} ${n(x.a[1])}L${n(x.b[0])} ${n(x.b[1])}" stroke="${x.color}"/>`).join('');
+      return this.drawing({ ...L, props: { ...q, stroke: null } }, compId, t) + `<g fill="none" stroke-width="${n(q.strokeWidth)}" stroke-linecap="${cap}">${pieces}</g>`;
+    }
     if (q.stroke && q.strokeWidth > 0 && (q.strokeAlign === 'inside' || q.strokeAlign === 'outside') && this.closedShape(L)) {
       const as = (props: Record<string, unknown>) => this.content({ ...L, props: { ...q, ...props, strokeAlign: 'center' } }, compId, t);
       const fill = as({ stroke: null }), stroke = as({ fill: null, strokeWidth: q.strokeWidth * 2 }), id = this.id('sa');
@@ -201,6 +216,20 @@ export class SvgWriter {
       return `${fill}<g mask="url(#${id})">${stroke}</g>`;
     }
     return this.drawing(L, compId, t);
+  }
+
+  /** whether a layer is one of the shapes, which share their strokes' settings */
+  isShape(L: EvaluatedLayer): boolean {
+    return ['shape.rect', 'shape.ellipse', 'shape.path'].includes(L.layer.type) || !!L.node.outline;
+  }
+
+  /** a shape's outline as a path value, when the layer is one */
+  shapePath(L: EvaluatedLayer): PathValue | null {
+    const p = L.props as Record<string, any>;
+    if (L.layer.type === 'shape.rect') return rectCornersOutline(p as CornerProps);
+    if (L.layer.type === 'shape.ellipse') return ellipseOutline(p.size);
+    if (L.layer.type === 'shape.path') return drawnPathOf(p as never);
+    return L.node.outline ? L.node.outline(p) : null;
   }
 
   /** whether a layer is a closed shape, which has an inside and an outside */
@@ -228,7 +257,7 @@ export class SvgWriter {
         if (isTrimmed(p)) return `<path d="M0,${n(-ry)}A${n(rx)},${n(ry)} 0 0 1 0,${n(ry)}A${n(rx)},${n(ry)} 0 0 1 0,${n(-ry)}Z" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p, () => Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry))))}/>`;
         return `<ellipse cx="0" cy="0" rx="${n(rx)}" ry="${n(ry)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
       }
-      case 'shape.path': { const drawn = p.corner > 0 ? roundCorners(p.path, p.corner) : p.path; return `<path d="${pathData(drawn)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p, () => pathLength(drawn))}/>`; }
+      case 'shape.path': { const drawn = drawnPathOf(p as never); return `<path d="${pathData(drawn)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p, () => pathLength(drawn))}/>`; }
       // a counter rolls its digits through a window: its canvas drawing, recorded, shows the frame as it is
       case 'text.counter': case 'text.number': return this.drawnByCode(L, compId, t);
       case 'text': {

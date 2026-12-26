@@ -11,7 +11,7 @@
 // otherwise, the weight reported. What Lottie cannot express otherwise
 // (finishing effects, motion blur) is left out and reported in `warnings`.
 
-import { cornersAsked, rectCornersOutline, isShapedEase, drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, staticValue, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
+import { cornersAsked, rectCornersOutline, withHeads, isShapedEase, drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, staticValue, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
 import { exportedTextBox, isBoxText } from './text-box.ts';
@@ -194,10 +194,19 @@ class Exporter {
         // a path's other contours (plan I7): more paths in the same group, filled with it as one shape
         const more: Json[] = drawn ? drawn.slice(1) : layer.type === 'shape.path' ? ((this.ev.value(`${id}.path`, range[0], compId) as PathValue).contours ?? []).map((c) => ({ ty: 'sh', d: 1, ks: { a: 0, k: lottiePath(c) } })) : [];
         if (more.length && propKind(P('path')) !== 'static') this.warn(`"${name}": its other contours stay as they are at its first frame in Lottie`);
+        // a path's heads (plan J3.2): more paths, as they are at its first frame
+        if (layer.type === 'shape.path' && (P('startHead') !== undefined || P('endHead') !== undefined)) {
+          const at0 = this.ev.layerAt(id, range[0], compId).props as any, line = at0.path as PathValue;
+          const heads = (withHeads({ ...line, contours: [] }, at0.startHead, at0.endHead, at0.headSize).contours ?? []);
+          more.push(...heads.map((c) => ({ ty: 'sh', d: 1, ks: { a: 0, k: lottiePath(c) } })));
+          if (heads.length && propKind(P('path')) !== 'static') this.warn(`"${name}": its heads stay where they are at its first frame in Lottie`);
+        }
         // a path's sharp points rounded (plan J2): Lottie's own round corners
         if (layer.type === 'shape.path' && P('corner') !== undefined) more.push({ ty: 'rd', nm: 'Round corners', r: this.prop(compId, `${id}.corner`, P('corner'), def('corner'), (v) => r3(v as number), range) });
         const fill = this.paint(compId, id, 'fill', range, false);
         const stroke = this.paint(compId, id, 'stroke', range, true);
+        // a second stroke round the first (plan J3.2): one more stroke, last so it is drawn behind
+        const second = this.secondStroke(compId, id, layer, range);
         const trItem = (): Json => ({ ty: 'tr', p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 } });
         // the trim, only on layers that carry one (old documents export unchanged); the fill keeps its own group, whole
         const trim = P('trimStart') !== undefined || P('trimEnd') !== undefined || P('trimOffset') !== undefined;
@@ -208,8 +217,8 @@ class Exporter {
         // before the trim existed. Trimmed: the trim would cut the fill too, so the fill keeps a group of its
         // own, under the stroke's
         const shapes: Json[] = tm
-          ? [{ ty: 'gr', nm: name, it: [geo, ...more, ...(stroke ? [stroke] : []), tm, trItem()] }, ...(fill ? [{ ty: 'gr', nm: name, it: [geo, ...more, fill, trItem()] }] : [])]
-          : [{ ty: 'gr', nm: name, it: [geo, ...more, ...(stroke ? [stroke] : []), ...(fill ? [fill] : []), trItem()] }];
+          ? [{ ty: 'gr', nm: name, it: [geo, ...more, ...(stroke ? [stroke] : []), tm, trItem()] }, ...(fill ? [{ ty: 'gr', nm: name, it: [geo, ...more, fill, trItem()] }] : []), ...(second ? [{ ty: 'gr', nm: name, it: [geo, ...more, second, { ...tm }, trItem()] }] : [])]
+          : [{ ty: 'gr', nm: name, it: [geo, ...more, ...(stroke ? [stroke] : []), ...(fill ? [fill] : []), ...(second ? [second] : []), trItem()] }];
         return { ...this.base(compId, id, layer, range, ind, 4), ks: this.transform(compId, id, layer, range), shapes };
       }
       case 'text': return this.text(compId, id, layer, range, ind);
@@ -341,6 +350,18 @@ class Exporter {
     }
     this.warn(`path of "${id}" driven by an expression: frozen at its first frame`);
     return { a: 0, k: toL(this.ev.value(`${id}.path`, range[0], compId)) };
+  }
+
+  /** a shape's second stroke round its first (plan J3.2), at its first frame; a gradient along the stroke said to be across */
+  secondStroke(compId: string, id: string, layer: Layer, range: [number, number]): Json | null {
+    const schema = this.reg.node(layer.type).props;
+    if (!schema.stroke2) return null;
+    const p = this.ev.layerAt(id, range[0], compId).props as any;
+    if (p.strokeAlong && p.stroke && typeof p.stroke === 'object') this.warn(`"${layer.name ?? id}": its gradient along the stroke drawn across it in Lottie`);
+    if (!p.stroke2 || typeof p.stroke2 !== 'string' || !(p.stroke2Width > 0)) return null;
+    if (['stroke2', 'stroke2Width', 'strokeWidth'].some((k) => propKind(layer.props?.[k] ?? 0) !== 'static')) this.warn(`"${layer.name ?? id}": its second stroke stays as it is at its first frame in Lottie`);
+    const c = rgba01(p.stroke2), w = (p.stroke && p.strokeWidth > 0 ? p.strokeWidth : 0) + 2 * p.stroke2Width;
+    return { ty: 'st', nm: 'Second stroke', c: { a: 0, k: c }, o: { a: 0, k: r3(c[3] * 100) }, w: { a: 0, k: r3(w) }, lc: 2, lj: 2, ml: 4 };
   }
 
   /** fill or stroke item of a shape: colour or gradient */

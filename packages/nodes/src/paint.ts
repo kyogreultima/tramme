@@ -2,7 +2,7 @@
 // layer's local space (pixels), and Lottie-style paths.
 
 import type { Paint, PathValue, PropSchema, StrokeStyleProps } from '@tramme/core';
-import { dashRuns, isDashed, mixColor, parseColor, pathD, runsDash, trimRuns, type ColorSpace } from '@tramme/core';
+import { alongPieces, dashRuns, isDashed, mixColor, parseColor, pathD, pathLength, runsDash, trimRuns, type ColorSpace } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
 
 /** how many stops at most between two of a gradient's, mixed in its colour space: the canvas then only joins near colours in sRGB (plan B23) */
@@ -54,15 +54,41 @@ export const STROKE_STYLE: PropSchema = {
   dashGap: { type: 'number', default: 10, min: 0, label: 'Gap between dashes', group: 'Appearance', unit: 'px' },
   dashOffset: { type: 'number', default: 0, label: 'Dash offset', group: 'Appearance', unit: 'px', description: 'moves the dashes along; keyframed, they march round the shape' },
   strokeAlign: { type: 'enum', default: 'center', options: ['center', 'inside', 'outside'], label: 'Stroke position', group: 'Appearance', description: 'on the outline, inside it or outside it (an open line draws it on the outline)' },
+  // a second stroke round the first, and a gradient along the stroke (plan J3.2)
+  stroke2: { type: 'paint', default: null, nullable: true, label: 'Second stroke', group: 'Appearance', description: 'a stroke round the first, behind the shape' },
+  stroke2Width: { type: 'number', default: 6, min: 0, label: 'Second stroke thickness', group: 'Appearance', unit: 'px', description: 'how far it reaches beyond the first stroke, on each side' },
+  strokeAlong: { type: 'bool', default: false, label: 'Gradient along the stroke', group: 'Appearance', description: 'a gradient stroke runs from its first colour at the start of the outline to its last at the end' },
 };
 
 /** how wide a stroke reaches out of its outline, counted as a centred stroke's width: twice as far outside, not at all inside */
-export const reachWidth = (p: { strokeWidth: number } & StrokeStyleProps): number =>
-  p.strokeAlign === 'outside' ? p.strokeWidth * 2 : p.strokeAlign === 'inside' ? 0 : p.strokeWidth;
+export const reachWidth = (p: { stroke?: Paint; strokeWidth: number } & StrokeStyleProps): number => {
+  const own = p.strokeAlign === 'outside' ? p.strokeWidth * 2 : p.strokeAlign === 'inside' ? 0 : p.strokeWidth;
+  return p.stroke2 && (p.stroke2Width ?? 0) > 0 ? Math.max(own, secondWidth(p)) : own;
+};
+/** the second stroke's whole width: the first's, and as much again on each side */
+const secondWidth = (p: { stroke?: Paint; strokeWidth: number } & StrokeStyleProps) => (p.stroke && p.strokeWidth > 0 ? p.strokeWidth : 0) + 2 * (p.stroke2Width ?? 0);
 
-export function fillStroke(ctx: CanvasRenderingContext2D, path: Path2D, p: { fill: Paint; stroke: Paint; strokeWidth: number } & StrokeStyleProps, trim?: TrimProps & { total: number }, total?: () => number) {
+export function fillStroke(ctx: CanvasRenderingContext2D, path: Path2D, p: { fill: Paint; stroke: Paint; strokeWidth: number } & StrokeStyleProps, trim?: TrimProps & { total: number }, total?: () => number, shape?: () => PathValue) {
+  // the second stroke, behind the shape: round the first, on the outline
+  const second = canvasPaint(ctx, p.stroke2 ?? null);
+  if (second && (p.stroke2Width ?? 0) > 0) {
+    ctx.strokeStyle = second; ctx.lineWidth = secondWidth(p);
+    if (!(trim && strokeTrimmed(ctx, path, trim))) ctx.stroke(path);
+  }
   const fill = canvasPaint(ctx, p.fill);
   if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
+  // a gradient along the stroke: short pieces each of its colour, inside the trim and the dashes
+  if (p.strokeAlong && p.stroke && typeof p.stroke === 'object' && p.strokeWidth > 0 && shape) {
+    const pv = shape(), runs = trim ? trimRuns(trim) : null, L = trim?.total ?? total?.() ?? pathLength(pv);
+    const kept = isDashed(p) ? dashRuns(L, p.dash!, p.dashGap ?? p.dash!, p.dashOffset ?? 0, runs) : runs;
+    ctx.lineWidth = p.strokeWidth;
+    const cap = ctx.lineCap; ctx.lineCap = cap === 'butt' ? 'round' : cap;
+    for (const piece of alongPieces(pv, p.stroke.stops, kept, p.stroke.space)) {
+      ctx.strokeStyle = piece.color; ctx.beginPath(); ctx.moveTo(...piece.a); ctx.lineTo(...piece.b); ctx.stroke();
+    }
+    ctx.lineCap = cap;
+    return;
+  }
   const stroke = canvasPaint(ctx, p.stroke);
   if (stroke && p.strokeWidth > 0) {
     ctx.strokeStyle = stroke;

@@ -3,7 +3,8 @@
 // which share their paint, their trim and their drawing.
 
 import type { NodeType, Paint, PathValue, PropSchema, Vec2 } from '@tramme/core';
-import { isTrimmed, pathBounds, pathLength } from '@tramme/core';
+import { arcPoints, ARROW_HEADS, isTrimmed, pathBounds, pathLength, trimLast, withHeads, type ArrowHead } from '@tramme/core';
+export { arcPoints, arrowHead, trimLast, type ArrowHead } from '@tramme/core';
 import type { StrokeStyleProps, TrimProps } from '@tramme/core';
 import { fillStroke, reachWidth, STROKE_STYLE, toPath2D } from './paint.ts';
 
@@ -35,22 +36,6 @@ export function roundedPolygon(points: Vec2[], radius: number | number[], closed
     v.push(pt(pb)); i.push(pt([(p[0] - pb[0]) * K, (p[1] - pb[1]) * K])); o.push([0, 0]);
   }
   return { v, i, o, closed };
-}
-
-/** an elliptic arc from `a0` to `a1` (degrees, clockwise from the top), as cubic curves of a quarter turn at most */
-export function arcPoints(rx: number, ry: number, a0: number, a1: number, cx = 0, cy = 0): { v: Vec2[]; i: Vec2[]; o: Vec2[] } {
-  const turn = a1 - a0, n = Math.max(1, Math.ceil(Math.abs(turn) / 90 - 1e-9)), step = turn / n;
-  const h = (4 / 3) * Math.tan((Math.abs(step) * Math.PI) / 180 / 4) * Math.sign(step);
-  const at = (deg: number): Vec2 => [cx + rx * Math.cos(rad(deg)), cy + ry * Math.sin(rad(deg))];
-  const tan = (deg: number): Vec2 => [-rx * Math.sin(rad(deg)), ry * Math.cos(rad(deg))];
-  const v: Vec2[] = [], i: Vec2[] = [], o: Vec2[] = [];
-  for (let k = 0; k <= n; k++) {
-    const deg = a0 + step * k, t = tan(deg);
-    v.push(pt(at(deg)));
-    i.push(k === 0 ? [0, 0] : pt([-t[0] * h, -t[1] * h]));
-    o.push(k === n ? [0, 0] : pt([t[0] * h, t[1] * h]));
-  }
-  return { v, i, o };
 }
 
 /** two runs of points joined into one path (their tangents with them) */
@@ -92,11 +77,6 @@ export function ringOutline([w, h]: Vec2, thickness: number, a0: number, a1: num
   const capEnd = end(a0 + span, 1), capStart = end(a0, -1);
   return { ...joined(outer, drop(capEnd), inner, drop(capStart)), closed: true };
 }
-/** a closed run whose last point repeats its first: the repeat left out, its incoming tangent kept on the first */
-export function trimLast(p: { v: Vec2[]; i: Vec2[]; o: Vec2[] }) {
-  const n = p.v.length - 1;
-  return { v: p.v.slice(0, n), i: [p.i[n], ...p.i.slice(1, n)], o: p.o.slice(0, n) };
-}
 /** a run's first and last points left out (they meet the runs it joins) */
 const drop = (p: { v: Vec2[]; i: Vec2[]; o: Vec2[] }) => ({ v: p.v.slice(1, -1), i: p.i.slice(1, -1), o: p.o.slice(1, -1) });
 
@@ -115,7 +95,6 @@ export function arcOutline([w, h]: Vec2, a0: number, a1: number): PathValue {
 }
 
 export type ArrowKind = 'straight' | 'curved' | 'elbow';
-export type ArrowHead = 'none' | 'open' | 'triangle' | 'circle' | 'bar';
 
 /** the line of an arrow from `a` to `b`: straight, bowed by `bend` px, or with two elbows */
 export function arrowLine(a: Vec2, b: Vec2, kind: ArrowKind, bend: number): PathValue {
@@ -132,28 +111,9 @@ export function arrowLine(a: Vec2, b: Vec2, kind: ArrowKind, bend: number): Path
   return straight([a, b], false);
 }
 
-/** an arrow's head at `tip`, pointing along `dir`, `size` px long */
-export function arrowHead(tip: Vec2, dir: Vec2, head: ArrowHead, size: number): PathValue | null {
-  if (head === 'none' || !(size > 0)) return null;
-  const len = Math.hypot(dir[0], dir[1]) || 1, ux = dir[0] / len, uy = dir[1] / len, nx = -uy, ny = ux;
-  const back = (k: number, side: number): Vec2 => [tip[0] - ux * size * k + nx * size * side, tip[1] - uy * size * k + ny * size * side];
-  if (head === 'open') return straight([back(1, 0.6), tip, back(1, -0.6)], false);
-  if (head === 'triangle') return straight([tip, back(1, 0.6), back(1, -0.6)], true);
-  if (head === 'bar') return straight([back(0, 0.6), back(0, -0.6)], false);
-  const r = size / 2, c = back(0.5, 0);
-  return { ...trimLast(arcPoints(r, r, 0, 360, c[0], c[1])), closed: true };
-}
-
 /** the whole arrow: its line, then its heads as more contours */
 export function arrowOutline(a: Vec2, b: Vec2, kind: ArrowKind, bend: number, start: ArrowHead, end: ArrowHead, size: number): PathValue {
-  const line = arrowLine(a, b, kind, bend), n = line.v.length;
-  // each end's direction: along the last bit of the line (its tangent when it curves)
-  const dirAt = (k: 0 | 1): Vec2 => {
-    if (k === 1) { const t = line.i?.[n - 1]; const from = t && (t[0] || t[1]) ? [line.v[n - 1][0] + t[0], line.v[n - 1][1] + t[1]] : line.v[n - 2]; return [line.v[n - 1][0] - from[0], line.v[n - 1][1] - from[1]]; }
-    const t = line.o?.[0]; const to = t && (t[0] || t[1]) ? [line.v[0][0] + t[0], line.v[0][1] + t[1]] : line.v[1]; return [line.v[0][0] - to[0], line.v[0][1] - to[1]];
-  };
-  const heads = [arrowHead(line.v[0], dirAt(0), start, size), arrowHead(line.v[n - 1], dirAt(1), end, size)].filter((x): x is PathValue => !!x);
-  return { ...line, contours: heads };
+  return withHeads(arrowLine(a, b, kind, bend), start, end, size);
 }
 
 // ── the nodes ────────────────────────────────────────────────
@@ -197,7 +157,7 @@ export function outlineNode<P extends Painted>(def: { type: string; title: strin
       canvas2d(ctx, p) {
         const o = def.outline(p);
         ctx.lineCap = p.lineCap; ctx.lineJoin = p.lineJoin;
-        fillStroke(ctx, toPath2D(o), p, isTrimmed(p) ? { trimStart: p.trimStart, trimEnd: p.trimEnd, trimOffset: p.trimOffset, total: pathLength(o) } : undefined);
+        fillStroke(ctx, toPath2D(o), p, isTrimmed(p) ? { trimStart: p.trimStart, trimEnd: p.trimEnd, trimOffset: p.trimOffset, total: pathLength(o) } : undefined, () => pathLength(o), () => o);
       },
     },
   };
@@ -252,8 +212,8 @@ export const arrow = outlineNode<Painted & { start: Vec2; end: Vec2; kind: Arrow
     end: { type: 'vec2', default: [150, 0], label: 'End', unit: 'px' },
     kind: { type: 'enum', default: 'straight', options: ['straight', 'curved', 'elbow'], label: 'Line' },
     bend: { type: 'number', default: 60, label: 'Bend', unit: 'px', description: 'how far a curved arrow bows from the straight line' },
-    startHead: { type: 'enum', default: 'none', options: ['none', 'open', 'triangle', 'circle', 'bar'], label: 'Start head' },
-    endHead: { type: 'enum', default: 'open', options: ['none', 'open', 'triangle', 'circle', 'bar'], label: 'End head' },
+    startHead: { type: 'enum', default: 'none', options: ARROW_HEADS, label: 'Start head' },
+    endHead: { type: 'enum', default: 'open', options: ARROW_HEADS, label: 'End head' },
     headSize: { type: 'number', default: 24, min: 0, label: 'Head size', unit: 'px' },
     ...HELD,
   },

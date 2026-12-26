@@ -270,7 +270,7 @@ export function subdividePath(path: PathValue, n: number): PathValue {
 }
 
 /** a stroke's dashes and where it is drawn (plan J3.1); a dash of 0 draws it whole */
-export interface StrokeStyleProps { dash?: number; dashGap?: number; dashOffset?: number; strokeAlign?: 'center' | 'inside' | 'outside' }
+export interface StrokeStyleProps { dash?: number; dashGap?: number; dashOffset?: number; strokeAlign?: 'center' | 'inside' | 'outside'; stroke2?: import('./registry.ts').Paint; stroke2Width?: number; strokeAlong?: boolean }
 
 /** whether a stroke is dashed */
 export const isDashed = (p: StrokeStyleProps): boolean => (p.dash ?? 0) > 0;
