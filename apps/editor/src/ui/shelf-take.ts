@@ -26,7 +26,7 @@ export const shelfDragged = signal<ShelfEntry | null>(null);
 export const shelfAsking = signal<{ e: ShelfEntry; fields: string[]; values: Record<string, string> } | null>(null);
 
 /** the tools that write into the project (a sound's file, a kit's font, a photo, an icon or emoji of the Media tab) go the way of the / menu */
-const WRITES = new Set(['sfx', 'kit', 'stock', 'icon', 'emoji', 'text-style']);
+const WRITES = new Set(['sfx', 'kit', 'stock', 'icon', 'emoji', 'text-style', 'caption-style']);
 
 /** where a tool of the Media tab puts what it keeps, dropped at a point of the picture (plan F17.2): an icon or an emoji there */
 const placedAt = (tool: string, at: Vec2 | undefined): Record<string, unknown> => (!at ? {} : tool === 'icon' ? { at: [Math.round(at[0]), Math.round(at[1])] } : tool === 'emoji' ? { place: [Math.round(at[0]), Math.round(at[1])] } : {});

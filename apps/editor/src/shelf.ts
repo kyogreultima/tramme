@@ -9,6 +9,8 @@
 
 import { TEXT_STYLES } from './text-styles.ts';
 import { TEXT_STYLE_NAMES } from './text-style-names.ts';
+import { CAPTION_STYLES } from './caption-styles.ts';
+import { CAPTION_STYLE_NAMES } from './caption-style-names.ts';
 import { signal } from '@preact/signals';
 import { isLoop, isTransitionType, MOTIONS, presetLayerOf, propPath, staticValue, TEXT_ANIMATIONS, withTextAnimation, type TextAnimator, type Composition, type MotionKind, type MotionRole, type Layer, type NodeType, type Op, type PresetType, type Registry, type ToolContext, type TrammeDoc, type Vec2 } from '@tramme/core';
 import { inEveryLanguage, m, t, tr } from './i18n/index.ts';
@@ -173,6 +175,8 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   // the title cards (plan F5): each asks its words, its thumbnail shows its sample
   // text styles (plan F4): laid on the chosen texts
   if (tools.has('text-style')) for (const s of TEXT_STYLES) out.push({ id: `text-style:${s.id}`, category: 'titles', group: m('shelf.groupTextStyles'), title: TEXT_STYLE_NAMES[s.id]?.title ?? s.title, detail: TEXT_STYLE_NAMES[s.id]?.detail ?? s.description, words: words(TEXT_STYLE_NAMES[s.id]?.title, TEXT_STYLE_NAMES[s.id]?.detail, s.title, s.id, s.font, 'style', 'text', 'texte'), action: { kind: 'tool', tool: 'text-style', input: { style: s.id }, required: [] } });
+  // caption styles (plan F8): on the chosen captions layers, else on every captions layer of the film
+  if (tools.has('caption-style')) for (const s of CAPTION_STYLES) out.push({ id: `caption-style:${s.id}`, category: 'titles', group: m('shelf.groupCaptionStyles'), title: CAPTION_STYLE_NAMES[s.id]?.title ?? s.title, detail: CAPTION_STYLE_NAMES[s.id]?.detail ?? s.description, words: words(CAPTION_STYLE_NAMES[s.id]?.title, CAPTION_STYLE_NAMES[s.id]?.detail, s.title, s.id, s.font, 'captions', 'subtitles', 'sous-titres'), action: { kind: 'tool', tool: 'caption-style', input: { style: s.id }, required: [] } });
   if (tools.has('title-card')) for (const card of CARDS) out.push({ id: `card:${card.id}`, category: 'titles', group: m('shelf.groupCards'), title: CARD_NAMES[card.id], detail: card.kind, words: words(CARD_NAMES[card.id], card.kind, card.id, card.title), action: { kind: 'tool', tool: 'title-card', input: { card: card.id }, required: CARD_FIELDS[card.kind], sample: CARD_SAMPLES[card.kind] } });
   // the introductions (plan F12.1): each asks its title, its thumbnail shows a sample
   if (tools.has('intro')) for (const x of INTROS) out.push({ id: `intro:${x.id}`, category: 'titles', group: m('shelf.groupIntros'), title: INTRO_NAMES[x.id], detail: `${x.duration} s`, words: words(INTRO_NAMES[x.id], x.id, 'intro', 'introduction', 'opening'), action: { kind: 'tool', tool: 'intro', input: { intro: x.id }, required: ['text'], sample: { text: 'Tramme', subtitle: 'A film in three parts', kicker: 'Episode one' } } });
@@ -316,7 +320,9 @@ export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<s
   try { r = await reg.tool(a.tool).tool.run(full, { doc, compId, time: ctx.time, selection: [...selection], registry: reg } as unknown as ToolContext); }
   catch (err) { return { needs: 'nothing', said: (err as Error).message }; }
   const ops = r && typeof r === 'object' && 'ops' in r ? ((r as { ops?: Op[] }).ops ?? []) : [];
-  return ops.length ? { label: tr(e.title), ops } : { needs: 'nothing' };
+  // nothing done: what the tool said about why (no captions in the film, no text chosen)
+  const said = r && typeof r === 'object' && typeof (r as { text?: unknown }).text === 'string' ? (r as { text: string }).text : undefined;
+  return ops.length ? { label: tr(e.title), ops } : { needs: 'nothing', ...(said ? { said } : {}) };
 }
 
 /** the sound that goes with an animation or a transition taken on this document, and the moments it lands on (plan F13.2); null for any other entry */

@@ -23,7 +23,7 @@ const CUT = 1.5, AROUND = [1.25, 1.35, 1.45, 1.55, 1.65, 1.75];
 export interface Thumb { frames: Blob[]; moving: boolean; blank?: boolean }
 
 /** the sample film: dark, 3 s; `subject`: circles and a word, all selected (what an effect or a look acts on); `cut`: two shots cut at 1.5 s, the second selected; `scenes`: the same cut between two scenes, a disc of one name in both (what a morph carries) */
-export function sampleFilm(kind: 'empty' | 'subject' | 'cut' | 'scenes' | 'picture', width = THUMB_W, height = THUMB_H): { doc: TrammeDoc; selection: string[] } {
+export function sampleFilm(kind: 'empty' | 'subject' | 'cut' | 'scenes' | 'picture' | 'captions', width = THUMB_W, height = THUMB_H): { doc: TrammeDoc; selection: string[] } {
   const doc: TrammeDoc = {
     schema: 'tramme/1', meta: { title: 'Thumbnail' }, tokens: {}, assets: {}, root: 'main',
     compositions: { main: { name: 'Thumbnail', width, height, fps: 30, duration: 3, background: BACKGROUND, layers: {}, order: [] } },
@@ -68,6 +68,12 @@ export function sampleFilm(kind: 'empty' | 'subject' | 'cut' | 'scenes' | 'pictu
     'pic-b': { type: 'image', name: 'Tramme', src: svg('#2EC4B6') },
     words: { type: 'json', name: 'Words', src: `data:application/json,${encodeURIComponent(JSON.stringify({ words: [['Une', 0.3, 0.6], ['image', 0.6, 1.0], ['vaut', 1.0, 1.3], ['mille', 1.3, 1.7], ['mots', 1.7, 2.4]].map(([w, s, e]) => ({ w, s, e })) }))}` },
   } as TrammeDoc['assets'];
+  // a real sentence said, in captions, chosen: what a caption style is shown on (plan F8)
+  if (kind === 'captions') {
+    c.layers.captions = { type: 'captions', name: 'Captions', transform: { position: [width / 2, Math.round(height * 0.62)] }, props: { transcript: 'words', size: 30, width: Math.round(width * 0.86), maxWords: 3 } };
+    c.order.push('captions');
+    return { doc, selection: ['captions'] };
+  }
   return { doc, selection: [] };
 }
 
@@ -139,7 +145,7 @@ export async function thumbFilm(e: ShelfEntry, reg: Registry, on: LookSubject | 
   }
   const cut = e.category === 'transitions';
   const morph = a.kind === 'transition' && typeof a.transition !== 'string' && a.transition.effect === 'fx.morph';
-  const kind = a.kind === 'stack' || a.kind === 'motion' || a.kind === 'style' || a.kind === 'textAnimation' ? 'subject' : morph ? 'scenes' : cut ? 'cut' : a.kind === 'tool' && a.tool === 'camera-move' ? 'picture' : a.kind === 'tool' && a.tool === 'text-style' ? 'subject' : 'empty';
+  const kind = a.kind === 'stack' || a.kind === 'motion' || a.kind === 'style' || a.kind === 'textAnimation' ? 'subject' : morph ? 'scenes' : cut ? 'cut' : a.kind === 'tool' && a.tool === 'camera-move' ? 'picture' : a.kind === 'tool' && a.tool === 'text-style' ? 'subject' : a.kind === 'tool' && a.tool === 'caption-style' ? 'captions' : 'empty';
   // a layer alone is drawn large, then framed on what it draws (drawThumb)
   const { doc, selection } = a.kind === 'layer' || a.kind === 'tree' ? sampleFilm(kind, LAYER_W, LAYER_H) : sampleFilm(kind);
   const r = await shelfOps(e, { doc, compId: doc.root, selection, time: cut ? CUT : kind === 'empty' ? 0.3 : 0, reg }, { ...sampleInput(e), ...(a.kind === 'tool' && a.tool === 'captions' ? { transcript: 'words' } : {}) });

@@ -3,7 +3,7 @@
 // settings (outlines, a background, a marker), effects, and an entrance that goes with it. Every length is a share
 // of the layer's type size, so a style fits a caption as well as a poster. Laying a style on keeps the words.
 
-import { applyOps, pointer, withTextAnimation, type Op, type Registry, type TextAnimator, type ToolType, type TrammeDoc } from '@tramme/core';
+import { applyOps, pointer, withTextAnimation, type Op, type Registry, type Layer, type TextAnimator, type ToolContext, type ToolType, type TrammeDoc } from '@tramme/core';
 import { loadCatalogue } from './typefaces/catalogue.ts';
 import { findFamily } from './typefaces/search.ts';
 import { bringTypeface } from './typefaces/tools.ts';
@@ -285,9 +285,6 @@ export function styleColours(doc: TrammeDoc): StyleColours {
   return { accent: k.accent, accent2: k.accent2, ink: k.ink, plate: k.plate ?? '#111318' };
 }
 
-/** the static value of a property, or its default */
-const valueOf = (v: unknown, d: number) => (typeof v === 'number' ? v : v && typeof v === 'object' && '$v' in (v as object) && typeof (v as { $v: unknown }).$v === 'number' ? (v as { $v: number }).$v : d);
-
 /**
  * A style laid on text layers, as operations (one change): the settings it gives, the ones it does not reset, its
  * effects in place of those another style laid (their ids start style-), its entrance, its font when given.
@@ -324,9 +321,7 @@ export function textStyleOps(doc: TrammeDoc, compId: string, selection: readonly
     });
     // its entrance, in place of the one there was
     if (s.entrance) props.animators = withTextAnimation(Array.isArray(props.animators) ? props.animators as TextAnimator[] : undefined, s.entrance, size);
-    const kept = (layer.effects ?? []).filter((e) => !e.id.startsWith('style-'));
-    const taken: Record<string, unknown> = Object.fromEntries(kept.map((e) => [e.id, 1]));
-    const effects = [...kept, ...(s.effects?.(em, c) ?? []).map((e) => { const eid = freshId(taken, `style-${e.type.replace(/^fx\./, '')}`); taken[eid] = 1; return { id: eid, ...e }; })];
+    const effects = withStyleEffects(layer.effects, s.effects?.(em, c) ?? []);
     if (s.partner) {
       const pid = freshId(layerIds, `${id}-style-${s.partner}`);
       layerIds[pid] = 1;
@@ -351,6 +346,16 @@ export function textStyleOps(doc: TrammeDoc, compId: string, selection: readonly
   for (const { path, list, was } of lists.values()) if (list.join() !== was) ops.push({ op: 'replace', path: pointer('compositions', compId, ...path), value: list });
   return ops;
 }
+
+/** a layer's effects with a style's in place of another style's (theirs start style-), the person's own kept first */
+export function withStyleEffects(effects: Layer['effects'], added: { type: string; props?: Record<string, unknown> }[]): NonNullable<Layer['effects']> {
+  const kept = (effects ?? []).filter((e) => !e.id.startsWith('style-'));
+  const taken: Record<string, unknown> = Object.fromEntries(kept.map((e) => [e.id, 1]));
+  return [...kept, ...added.map((e) => { const eid = freshId(taken, `style-${e.type.replace(/^fx\./, '')}`); taken[eid] = 1; return { id: eid, ...e }; })] as NonNullable<Layer['effects']>;
+}
+
+/** the static value of a property, or its default */
+export const valueOf = (v: unknown, d: number) => (typeof v === 'number' ? v : v && typeof v === 'object' && '$v' in (v as object) && typeof (v as { $v: unknown }).$v === 'number' ? (v as { $v: number }).$v : d);
 
 /** what lays the letters out: what the hidden copy of a knockout takes from its text */
 const LETTER_PROPS = new Set(['text', 'font', 'size', 'weight', 'italic', 'tracking', 'align', 'direction', 'lineHeight', 'baseline', 'width', 'height', 'wrap', 'verticalAlign', 'justify', 'fit', 'minSize', 'maxLines', 'padding', 'list', 'bullet', 'listIndent', 'columns', 'columnGap', 'dropCap', 'tabSize', 'wdth', 'slnt', 'opsz', 'axes', 'features']);
@@ -386,6 +391,28 @@ function fontInProject(doc: TrammeDoc, family: string, weight?: number): string 
   return (fonts.find(([, a]) => w(a as { weight?: unknown }) === String(weight ?? 400) || w(a as { weight?: unknown }).includes(' ')) ?? fonts[0])?.[0] ?? null;
 }
 
+/**
+ * The family a style is set in, as a font asset of the project: the one already there, else brought in from the
+ * catalogue when the project can be written to; else none, and the layers keep their own font (said).
+ */
+export async function bringStyleFamily(ctx: ToolContext, family: string | undefined, weight?: number, italic?: boolean): Promise<{ ops: Op[]; font: string | null; said: string }> {
+  const ops: Op[] = [];
+  if (!family) return { ops, font: null, said: '' };
+  let font = fontInProject(ctx.doc, family, weight), said = '';
+  if (!font && ctx.writeFile) {
+    try {
+      const found = findFamily(await loadCatalogue(), family).font;
+      if (found) {
+        const r = await bringTypeface(found, 'display', { doc: ctx.doc, writeFile: ctx.writeFile, readText: ctx.readText, signal: ctx.signal }, { weights: weight ? [weight] : undefined, italic });
+        ops.push(...r.ops);
+        font = r.ids[0] ?? null;
+        if (!font) said = ` ${r.text}`;
+      }
+    } catch (e) { said = ` ${family} could not be brought in (${(e as Error).message}); the layers keep their font.`; }
+  }
+  return { ops, font, said };
+}
+
 export const textStyleTool: ToolType<{ style: string; layers?: string[]; media?: string }> = {
   name: 'text-style', title: 'Text style', description: 'lays a look on text layers in one gesture: an open family of the catalogue (brought into the project), its weight and spacing, the project\'s colours, outlines, a background or a marker, effects, and an entrance that goes with it; the words stay as they are',
   input: {
@@ -404,23 +431,7 @@ export const textStyleTool: ToolType<{ style: string; layers?: string[]; media?:
     const comp = ctx.doc.compositions[ctx.compId];
     const ids = (a.layers?.length ? a.layers : ctx.selection).filter((id) => comp?.layers[id] && ctx.registry.hasNode(comp.layers[id].type) && 'stroke2' in ctx.registry.node(comp.layers[id].type).props);
     if (!ids.length) return { text: 'Choose one or more text layers first: a style is laid on texts already written.' };
-    const ops: Op[] = [];
-    let font: string | null = null, said = '';
-    if (s.font) {
-      font = fontInProject(ctx.doc, s.font, s.weight);
-      // the family brought in when the project can be written to; else the layer keeps its own font
-      if (!font && ctx.writeFile) {
-        try {
-          const found = findFamily(await loadCatalogue(), s.font).font;
-          if (found) {
-            const r = await bringTypeface(found, 'display', { doc: ctx.doc, writeFile: ctx.writeFile, readText: ctx.readText, signal: ctx.signal }, { weights: s.weight ? [s.weight] : undefined, italic: s.italic });
-            ops.push(...r.ops);
-            font = r.ids[0] ?? null;
-            if (!font) said = ` ${r.text}`;
-          }
-        } catch (e) { said = ` ${s.font} could not be brought in (${(e as Error).message}); the layers keep their font.`; }
-      }
-    }
+    const { ops, font, said } = await bringStyleFamily(ctx, s.font, s.weight, s.italic);
     const doc = ops.length ? applyOps(ctx.doc, ops).doc : ctx.doc;
     const media = a.media && (ctx.doc.assets[a.media]?.type === 'image' || ctx.doc.assets[a.media]?.type === 'video') ? a.media : null;
     ops.push(...textStyleOps(doc, ctx.compId, ids, s, ctx.registry, font, media));

@@ -96,7 +96,7 @@ describe('the library\'s catalogue', () => {
       let r;
       try { r = await shelfOps(e, { doc, compId: doc.root, selection: sel, time: 1, reg }, sampleInput(e)); } catch (err) { bad.push(`${e.id}: ${(err as Error).message}`); continue; }
       // what needs the project's own media (a transcript, a logo, two clips) says so in words; a sound needs the page's audio
-      const MEDIA = ['captions', 'logo-reveal', 'split-screen', 'sfx', 'camera-move'];
+      const MEDIA = ['captions', 'caption-style', 'logo-reveal', 'split-screen', 'sfx', 'camera-move'];
       // the morph goes between two scenes, which this film has not: it says so
       const scenes = e.id === 'transition:fx.morph';
       if ('needs' in r) { if (!(((e.action.kind === 'tool' && MEDIA.includes(e.action.tool)) || scenes) && r.said)) bad.push(`${e.id}: needs ${r.needs}${r.said ? ` (${r.said})` : ''}`); continue; }
@@ -148,4 +148,17 @@ describe('text animations in the library (plan I5.3)', () => {
     const none = await shelfOps(texts[0], { doc, compId: doc.root, selection: ['a'], time: 0, reg });
     expect('needs' in none && none.needs).toBe('nothing');
   });
+});
+
+it('lays each caption style on the sample sentence of its thumbnail (plan F8)', async () => {
+  const styles = entries.filter((e) => e.action.kind === 'tool' && e.action.tool === 'caption-style');
+  expect(styles).toHaveLength(20);
+  for (const e of styles) {
+    const { doc, selection } = sampleFilm('captions');
+    const r = await shelfOps(e, { doc, compId: doc.root, selection, time: 0, reg });
+    if ('needs' in r) throw new Error(`${e.id}: ${r.needs}`);
+    const after = applyOps(doc, r.ops).doc;
+    expect(validate(after, reg), e.id).toEqual([]);
+    expect(after.compositions.main.layers.captions.props).toMatchObject({ transcript: 'words', size: 30 });
+  }
 });

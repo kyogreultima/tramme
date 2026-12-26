@@ -33,6 +33,7 @@ import { JsonEditor } from './JsonEditor.tsx';
 import { AnimationRows } from './AnimationSection.tsx';
 import { LookRows, lookRows } from './LookSection.tsx';
 import { VariablesRows } from './VariablesSection.tsx';
+import { CaptionStyleRows } from './CaptionStyleSection.tsx';
 import { Icon, kindColor, kindIcon } from './icons.tsx';
 import { mediaOf, transcribe, TranscribeButton } from './Transcribe.tsx';
 import { transcribing, transcriptIdOf } from '../speech.ts';
@@ -889,6 +890,7 @@ function LayerInspector({ ctx, id }: { ctx: Ctx; id: string }) {
         <Section id="animation" title={t('motion.section')}><AnimationRows id={id} /></Section>
       ) : null}
       {lookRows(id).length > 0 && <Section id="look" title={t('look.section')}><LookRows id={id} /></Section>}
+      {layer.type === 'captions' && <Section id="caption-style" title={t('captionStyle.section')}><CaptionStyleRows id={id} /></Section>}
       {layer.type === 'comp' && <InstanceSection ctx={ctx} id={id} />}
       {layer.type === 'webscene' && <SceneParams ctx={ctx} id={id} />}
       {layer.type === 'webscene' && S.project.value && sceneFolder(staticValue(layer.props?.folder)) && (
