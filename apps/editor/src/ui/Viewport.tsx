@@ -10,6 +10,8 @@ import { subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, 
 import { drawingRect } from '@tramme/nodes';
 import { ALIGN_WAYS, alignSelection, alignToLabel, distributeSelection, sameSizeSelection } from './layer-actions.ts';
 import { TextInPicture, type Writing } from './TextInPicture.tsx';
+import { CropInPicture, type Cropping } from './CropInPicture.tsx';
+import { croppable, type CropProps } from '../crop.ts';
 import { addKeyOps, bendOps, defaultBend, draggedBend, moveKeyOps, nearestDot, pathTimes, positionKeys } from '../motion-path.ts';
 import { atLevel, enterGroup, marqueeHits, rectBetween } from '../select-picture.ts';
 import { addGuideOps, clearGuidesOps, gridColumns, gridLines, lockGuidesOps, moveGuideOps, rulerMarks, type GuideAxis } from '../guides.ts';
@@ -118,6 +120,8 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   /** the text being written in, in the picture (plan K6) */
   const [writing, setWriting] = useState<Writing | null>(null);
   const writingGeo = useRef<{ id: string; g: Geo } | null>(null);
+  /** the image or video being cropped (plan K10), with its place when the crop began: the crop is drawn in that space */
+  const [cropping, setCropping] = useState<(Cropping & { g: Geo }) | null>(null);
   const c = comp.value, doc = viewDoc.value, now = uiTime.value, playing = S.playing.value, compId = S.compId.value;
   const projectId = S.project.value?.id, docUrl = S.docUrl.value;
   const reg = S.registry.value;
@@ -263,7 +267,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   const tol = () => SNAP_PX / scale;
   const endSnap = () => setSnapped(null);
 
-  useEffect(() => { if (writing && writing.compId !== compId) setWriting(null); }, [compId]);
+  useEffect(() => { if (writing && writing.compId !== compId) setWriting(null); if (cropping && cropping.compId !== compId) setCropping(null); }, [compId]);
 
   // ── choosing in the picture (plan K5) ──
   /** the layer a click at a point chooses: at the level of the group entered (leaving it when the point is outside it) */
@@ -306,6 +310,12 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     if (!leaf) return;
     const r = enterGroup(c, leaf, S.entered.peek());
     if (r) { S.entered.value = r.entered; select([r.choose]); return; }
+    // an image or a video: its crop (plan K10)
+    const l = c.layers[leaf];
+    if (l && (l.type === 'image' || l.type === 'video') && !l.locked) {
+      const g = geometry(layerAt, c, leaf, now);
+      if (g && croppable(l.type, g.layer.props as Partial<CropProps>)) { select([leaf]); setCropping({ id: leaf, compId, g }); return; }
+    }
     write(leaf);
   };
   /**
@@ -942,6 +952,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
           if (g) writingGeo.current = { id: writing.id, g };
           return g && <TextInPicture key={writing.id} w={writing} geo={g} scale={scale} path={propPath(compId, writing.id, 'text')} onDone={() => setWriting(null)} />;
         })()}
+        {cropping && cropping.compId === compId && <CropInPicture key={cropping.id} crop={cropping} geo={cropping.g} scale={scale} onDone={() => setCropping(null)} />}
         <svg class="overlay" ref={svgRef} viewBox={`0 0 ${c.width} ${c.height}`} preserveAspectRatio="none">
           {grid && <g>
             {[1, 2].map((i) => <line key={`v${i}`} class="grid-line" x1={(c.width * i) / 3} y1={0} x2={(c.width * i) / 3} y2={c.height} />)}

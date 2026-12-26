@@ -18,6 +18,7 @@ interface VideoProps {
   size: Vec2;
   fit: 'cover' | 'contain' | 'fill';
   focus: Vec2;
+  crop?: boolean;
   gain: number;
   muted: boolean;
 }
@@ -58,6 +59,7 @@ export const video: NodeType<VideoProps> = {
     size: { type: 'vec2', default: [1920, 1080], label: 'Frame', unit: 'px' },
     fit: { type: 'enum', default: 'cover', options: ['cover', 'contain', 'fill'], label: 'Fit mode' },
     focus: { type: 'vec2', default: [0.5, 0.5], label: 'Focal point', step: 0.01, description: 'point of the picture kept at the center of the frame (0..1); animated, it follows the subject in a cropped frame' },
+    crop: { type: 'bool', default: true, label: 'Crop to frame', description: 'cover: what passes the frame is cut off (the editor shows it while cropping)' },
     stabilize: { type: 'asset', default: null, nullable: true, assetType: 'json', label: 'Stabilisation', animatable: false, description: "the camera's shake read by the stabilize tool: the picture moved back, zoomed just enough to keep its edges out" },
     muted: { type: 'bool', default: false, label: 'Muted', animatable: false, group: 'Sound' },
     ...SOUND_PROPS,
@@ -81,7 +83,7 @@ export const video: NodeType<VideoProps> = {
       if (!src.width || !src.height || (!image && !src.drawnAt)) return;
       // the frame is centred on the layer origin; cropped, the point named by focus stays at its centre (pictureRect, shared with the tracking and the checks)
       const r = pictureRect(p.fit, w, h, src.width, src.height, p.focus);
-      if (p.fit === 'cover') { ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.clip(); }
+      if (p.fit === 'cover' && p.crop !== false) { ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.clip(); }
       // stabilised: the frame's correction about the picture's centre, the clip's zoom about the frame's
       const st = p.stabilize ? host.asset<unknown>(p.stabilize) : null;
       if (isStabilization(st)) {

@@ -2499,6 +2499,10 @@
     "pathHint": "Cliquez pour ajouter une clé ici",
     "pathKeyHint": "Clé à {t} s : glissez-la ; appuyez deux fois pour courber la trajectoire à travers elle ou la redresser",
     "isolatedHint": "Seul {name} est dessiné. Appuyez sur S pour revoir tous les calques.",
+    "crop": "Recadrer",
+    "cropFree": "Libre",
+    "cropSource": "D’origine",
+    "cropDone": "Terminé",
     "moveLayers": "Déplacer {n} calques",
     "dropHere": "Relâchez pour le poser sur l'image, ici",
     "dropHereMany": "Relâchez pour poser les {n} fichiers sur l'image, ici",
@@ -2943,6 +2947,7 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "cover: what passes the frame is cut off (the editor shows it while cropping)": "en remplissage : ce qui dépasse du cadre est coupé (l’éditeur le montre pendant le recadrage)",
     "Along a path": "Le long d’un tracé",
     "the position follows the path of another layer (a shape path), from its start to its end": "la position suit le tracé d’un autre calque (un tracé de forme), de son début à sa fin",
     "a layer with a path (a shape path) in the same group": "un calque avec un tracé (un tracé de forme) dans le même groupe",
