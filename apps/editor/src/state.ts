@@ -60,6 +60,8 @@ export const S = {
   entered: signal<string | null>(null),
   /** the record button on: every change sets a key at the playhead (plan L5) */
   recording: signal(false),
+  /** the discreet layers left out of the layer list and the timeline (plan L9) */
+  hideShy: signal(false),
   /** the command search open (Ctrl+K, plan K18) */
   commandSearch: signal(false),
   /** the depth views shown by the picture (plan K17) */

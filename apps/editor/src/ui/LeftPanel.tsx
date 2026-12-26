@@ -1,5 +1,8 @@
 // Left column: the layer tree, the assets and the design tokens.
 
+import { hasShy, layersFieldOps, withoutShy } from '../tidy.ts';
+import { LABEL_COLOURS, LABEL_COLOUR_NAMES } from '../label-colours.ts';
+import { openLayerNote } from './LayerNote.tsx';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -399,6 +402,10 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(similarLayers(S.doc.peek(), S.compId.peek(), id, 'color').length > 1 ? [{ label: t('panel.selectSimilarColor'), onClick: () => select(similarLayers(S.doc.peek(), S.compId.peek(), id, 'color')) }] : []),
     ...((l.props as { font?: unknown } | undefined)?.font ? [{ label: t('panel.selectSimilarFont'), onClick: () => select(similarLayers(S.doc.peek(), S.compId.peek(), id, 'font')) }] : []),
     { label: t('panel.goToInPoint'), icon: 'start', onClick: () => { S.time.value = l.in ?? 0; } },
+    // a colour label, a note and the discreet mark, to keep the project tidy (plan L9)
+    { label: t('tidy.colour'), icon: 'palette' as const, onClick: () => labelMenu(at) },
+    { label: l.note ? t('tidy.editNote') : t('tidy.note'), icon: 'chat' as const, onClick: () => openLayerNote(id, at) },
+    { label: l.shy ? t('tidy.notShy') : t('tidy.shy'), icon: 'eyeOff' as const, detail: t('tidy.shyHint'), onClick: () => { const ids = S.selection.peek(); commit(l.shy ? t('tidy.notShy') : t('tidy.shy'), layersFieldOps(comp.peek(), S.compId.peek(), ids, 'shy', !l.shy)); } },
     ...(l.type === 'audio' && c.order.includes(id) ? [{ label: t('panel.groupSounds'), icon: 'audio' as const, onClick: groupSounds }] : []),
     ...(media ? [transcribeItem(media)] : []),
     'sep',
@@ -412,7 +419,7 @@ const filter = signal('');
 
 function LayerTree() {
   const c = comp.value, now = uiTime.value, sel = S.selection.value, q = filter.value.trim().toLowerCase();
-  const items = q ? flatTree(c).filter(({ id, layer }) => `${layerName(id, layer)} ${id}`.toLowerCase().includes(q)) : flatTree(c, S.collapsed.value);
+  const items = withoutShy(q ? flatTree(c).filter(({ id, layer }) => `${layerName(id, layer)} ${id}`.toLowerCase().includes(q)) : flatTree(c, S.collapsed.value), S.hideShy.value);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ id: string; where: 'before' | 'after' | 'inside' } | null>(null);
   const compId = S.compId.value;
@@ -471,6 +478,7 @@ function LayerTree() {
         <Icon name="search" size={12} />
         <input value={filter.value} placeholder={t('panel.filterLayers')} spellcheck={false}
           onInput={(e) => { filter.value = (e.target as HTMLInputElement).value; }} onKeyDown={(e) => { if (e.key === 'Escape') { filter.value = ''; (e.target as HTMLInputElement).blur(); } }} />
+        <ShyButton />
         {filter.value ? <button class="icon-btn xs" title={t('panel.clearFilter')} onClick={() => { filter.value = ''; }}><Icon name="x" /></button> : <FoldButtons />}
       </div>
       {!items.length && <div class="faint tree-none">{t('panel.noLayerMatches')}</div>}
@@ -481,8 +489,8 @@ function LayerTree() {
         const d = drop?.id === id ? ` drop-${drop.where}` : '';
         return (
           <div key={id} data-layer={id} role="treeitem" aria-selected={sel.includes(id)}
-            class={`tree-row${sel.includes(id) ? ' selected' : ''}${active ? '' : ' inactive'}${hidden ? ' hidden' : ''}${d}`}
-            style={{ paddingLeft: 6 + depth * 14 }}
+            class={`tree-row${sel.includes(id) ? ' selected' : ''}${active ? '' : ' inactive'}${hidden ? ' hidden' : ''}${layer.color ? ' labelled' : ''}${d}`}
+            style={{ paddingLeft: 6 + depth * 14, ...(layer.color ? { '--lc': layer.color } : {}) }}
             onClick={(e) => click(e, id)} onDblClick={() => setRenaming(id)} onPointerDown={(e) => startDrag(e, id)} onContextMenu={(e) => rowMenu(e, id)}>
             {layer.children
               ? <button class={`twist${isOpen ? ' open' : ''}`} title={t('panel.foldHint')} onClick={(e) => { e.stopPropagation(); toggleFold(id, e.altKey); }}><Icon name="chevron" /></button>
@@ -495,6 +503,7 @@ function LayerTree() {
                   onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRenaming(null); }} />
                 : layerName(id, layer)}
             </span>
+            {layer.note && <button class="icon-btn xs layer-note-mark" title={layer.note} aria-label={t('tidy.editNote')} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); openLayerNote(id, e); }}><Icon name="chat" size={12} /></button>}
             <span class="badge" title={layer.clip ? t('panel.clippedByName', { name: layer.clip }) : undefined}>{layer.clip && <Icon name="safe" size={12} />}</span>
             <span class={`row-actions${hidden || layer.locked ? ' always' : ''}`}>
               <button class={`icon-btn xs row-lock${layer.locked ? ' on' : ''}`} title={layer.locked ? t('panel.unlock') : t('panel.lock')} aria-pressed={!!layer.locked} onPointerDown={(e) => e.stopPropagation()}
@@ -979,4 +988,22 @@ export function LeftPanel() {
       {current === 'library' && <ShelfPanel />}
     </>
   );
+}
+
+/** the colour labels of the chosen layers: one of the palette, or none (plan L9) */
+function labelMenu(at: { clientX: number; clientY: number }) {
+  const c = comp.peek(), ids = S.selection.peek().filter((id) => c.layers[id]), now = c.layers[ids[0]]?.color;
+  const set = (v: string | undefined) => commit(t('tidy.colour'), layersFieldOps(comp.peek(), S.compId.peek(), ids, 'color', v));
+  openMenu(at, [
+    { section: t('tidy.colour') },
+    ...LABEL_COLOURS.map((col, i) => ({ label: t(LABEL_COLOUR_NAMES[i]), check: now === col, onClick: () => set(col) })),
+    ...(ids.some((id) => c.layers[id].color) ? ['sep' as const, { label: t('tidy.noColour'), onClick: () => set(undefined) }] : []),
+  ]);
+}
+
+/** the discreet layers hidden from the list and the timeline, or shown again; there only when the composition has one */
+export function ShyButton() {
+  if (!hasShy(comp.value)) return null;
+  const on = S.hideShy.value;
+  return <button class={`icon-btn xs shy-btn${on ? ' on' : ''}`} aria-pressed={on} title={on ? t('tidy.showShy') : t('tidy.hideShy')} aria-label={on ? t('tidy.showShy') : t('tidy.hideShy')} onClick={() => { S.hideShy.value = !on; }}><Icon name={on ? 'eyeOff' : 'eye'} /></button>;
 }

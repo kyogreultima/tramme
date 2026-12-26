@@ -193,6 +193,12 @@ export interface Layer {
   distribute?: Distribution;
   /** the clip's own markers: their `t` counts from the layer's `in`, so they follow the clip when it moves */
   markers?: Marker[];
+  /** the editor's colour label (#RRGGBB), a band in the layer list and the timeline; never drawn */
+  color?: string;
+  /** a note kept on the layer (what it is for, what to change) */
+  note?: string;
+  /** a discreet layer: the editor can hide it from the list and the timeline at once; still drawn */
+  shy?: boolean;
 }
 
 /** where the instances of a distribution go, in the comp layer's own space (centred on its origin) */
@@ -301,6 +307,8 @@ export interface MotionBlur {
 export interface SequenceTrack {
   id: string;
   name?: string;
+  /** the editor's colour label (#RRGGBB), a band on the lane; never drawn */
+  color?: string;
   kind: 'video' | 'audio';
   locked?: boolean;
   hidden?: boolean;

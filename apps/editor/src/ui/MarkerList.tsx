@@ -3,15 +3,12 @@
 
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { m, t } from '../i18n/index.ts';
+import { t } from '../i18n/index.ts';
 import { timecode, layerName } from '../model.ts';
 import { commit, comp, S, setTime, toast } from '../state.ts';
 import { findMarkers, markerRows, markersCsv, markersFromCsv, markersText, setMarkerOps } from '../markers.ts';
 import { fileNameOf, Popover, saveTextFile } from './controls.tsx';
 import { Icon } from './icons.tsx';
-
-/** the names of the marker colours, in the order of MARKER_COLOURS */
-export const MARKER_COLOUR_NAMES = [m('markers.pink'), m('markers.orange'), m('markers.yellow'), m('markers.green'), m('markers.teal'), m('markers.blue'), m('markers.violet'), m('markers.grey')];
 
 /** the list, open (with the marker whose note to write first) or closed */
 const listOpen = signal<{ focus?: string } | null>(null);

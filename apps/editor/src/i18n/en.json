@@ -4062,7 +4062,9 @@
     "exportCsv": "Export CSV",
     "importCsv": "Import CSV",
     "imported": "{n} markers imported",
-    "importedSkipped": "{n} markers imported, {skipped} lines skipped",
+    "importedSkipped": "{n} markers imported, {skipped} lines skipped"
+  },
+  "colours": {
     "pink": "Pink",
     "orange": "Orange",
     "yellow": "Yellow",
@@ -4071,5 +4073,18 @@
     "blue": "Blue",
     "violet": "Violet",
     "grey": "Grey"
+  },
+  "tidy": {
+    "colour": "Colour label",
+    "noColour": "No colour",
+    "note": "Note",
+    "editNote": "Edit the note",
+    "noteOn": "Note on {name}",
+    "notePlaceholder": "What this layer is for, what to change…",
+    "shy": "Discreet layer",
+    "notShy": "Not discreet",
+    "shyHint": "Hidden from the lists with the discreet button",
+    "hideShy": "Hide the discreet layers",
+    "showShy": "Show the discreet layers"
   }
 }

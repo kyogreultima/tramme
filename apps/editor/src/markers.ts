@@ -6,9 +6,6 @@ import { parseCsv } from '../../../plugins/charts.js';
 import { csvField } from './film-texts.ts';
 import { freshId, timecode } from './model.ts';
 
-/** the colours a marker can take, in the order the menu shows them */
-export const MARKER_COLOURS = ['#FF4F79', '#F59E0B', '#FACC15', '#22C55E', '#2EC4B6', '#3B82F6', '#8B5CF6', '#A1A1AA'] as const;
-
 /** a marker where the list shows it: in the composition's time, with the clip it belongs to (if any) */
 export interface MarkerRow extends Marker { at: number; layer?: string }
 

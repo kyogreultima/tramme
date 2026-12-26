@@ -103,13 +103,16 @@ const distribution = z.strictObject({
   }).optional(),
 });
 
+/** a colour label of the editor: #RRGGBB */
+const hex6 = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
 const marker = z.strictObject({
   id,
   t: finite,
   label: z.string().optional(),
   kind: z.string().optional(),
   duration: finite.optional(),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  color: hex6.optional(),
   note: z.string().optional(),
 });
 
@@ -135,12 +138,16 @@ const layer = z.strictObject({
   styles: z.array(styleUse).optional(),
   distribute: distribution.optional(),
   markers: z.array(marker).optional(),
+  color: hex6.optional(),
+  note: z.string().optional(),
+  shy: z.boolean().optional(),
 });
 
 
 const sequenceTrack = z.strictObject({
   id,
   name: z.string().optional(),
+  color: hex6.optional(),
   kind: z.enum(['video', 'audio']),
   locked: z.boolean().optional(),
   hidden: z.boolean().optional(),

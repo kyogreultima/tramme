@@ -9,6 +9,7 @@ import { m, t } from '../../i18n/index.ts';
 import { Icon, kindColor, kindIcon } from '../icons.tsx';
 import { openMenu, type MenuItem } from '../controls.tsx';
 import { everyCutItems } from './transition-actions.ts';
+import { LABEL_COLOURS, LABEL_COLOUR_NAMES } from '../../label-colours.ts';
 import { addTrackOps, clipsOn, removeTrackOps, soloOf, trackChangeOps, type TrackChange } from './tracks.ts';
 
 /** lane heights the menu offers, px */
@@ -35,6 +36,10 @@ export function trackMenu(e: { clientX: number; clientY: number } | DOMRect, com
     items.push(
       { label: t('timeline.renameTrack'), icon: 'edit', onClick: () => document.querySelector<HTMLElement>(`[data-track-name="${track.id}"]`)?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) },
       ...LANE_HEIGHTS.map(([key, h]): MenuItem => ({ label: t(key), check: laneHeight(track) === h, onClick: () => changeTrack(compId, track, { height: h }, t('timeline.laneHeight')) })),
+      // the lane's colour label (plan L9)
+      { section: t('tidy.colour') },
+      ...LABEL_COLOURS.map((col, i): MenuItem => ({ label: t(LABEL_COLOUR_NAMES[i]), check: track.color === col, onClick: () => changeTrack(compId, track, { color: col }, t('tidy.colour')) })),
+      ...(track.color ? [{ label: t('tidy.noColour'), onClick: () => changeTrack(compId, track, { color: '' }, t('tidy.colour')) }] : []),
       'sep',
       // the transitions of every cut of the track at once (plan G4)
       ...(track.kind === 'video' ? [...everyCutItems(clipsOn(c, track.id), e instanceof DOMRect ? { clientX: e.left, clientY: e.bottom } : e), 'sep' as const] : []),
@@ -58,7 +63,7 @@ export function TrackHeader({ compId, c, track, drawing = false, onDraw }: { com
   const audio = track.kind === 'audio', ids = clipsOn(c, track.id), soloed = ids.length > 0 && ids.every((id) => S.solo.value.has(id));
   const toggle = (key: keyof TrackChange, what: string) => (e: Event) => { e.stopPropagation(); changeTrack(compId, track, { [key]: !track[key as 'locked'] } as TrackChange, what); };
   return (
-    <div class={`tl-name track${track.locked ? ' locked' : ''}`} style={{ height: laneHeight(track) - 2 }} data-track-header={track.id}
+    <div class={`tl-name track${track.locked ? ' locked' : ''}${track.color ? ' labelled' : ''}`} style={{ height: laneHeight(track) - 2, ...(track.color ? { '--lc': track.color } : {}) }} data-track-header={track.id}
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); trackMenu(e, compId, c, track); }}>
       <span class="kind" style={{ color: kindColor(track.kind) }}><Icon name={kindIcon(track.kind)} size={12} /></span>
       {text === null

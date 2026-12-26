@@ -6445,7 +6445,9 @@
     "exportCsv": "Exporter en CSV",
     "importCsv": "Importer un CSV",
     "imported": "{n} repères importés",
-    "importedSkipped": "{n} repères importés, {skipped} lignes ignorées",
+    "importedSkipped": "{n} repères importés, {skipped} lignes ignorées"
+  },
+  "colours": {
     "pink": "Rose",
     "orange": "Orange",
     "yellow": "Jaune",
@@ -6454,5 +6456,18 @@
     "blue": "Bleu",
     "violet": "Violet",
     "grey": "Gris"
+  },
+  "tidy": {
+    "colour": "Couleur",
+    "noColour": "Sans couleur",
+    "note": "Note",
+    "editNote": "Modifier la note",
+    "noteOn": "Note sur {name}",
+    "notePlaceholder": "À quoi sert ce calque, ce qu'il faut changer…",
+    "shy": "Calque discret",
+    "notShy": "Plus discret",
+    "shyHint": "Caché des listes par le bouton des calques discrets",
+    "hideShy": "Cacher les calques discrets",
+    "showShy": "Montrer les calques discrets"
   }
 }

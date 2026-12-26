@@ -204,6 +204,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Loops are a button on each animated property's row: cycle, there and back, adding up or going on, after the keys, before them or both, with the turns drawn in the timeline.
 - A beat grid in the timeline: the music's beats (one in 1, 2 or 4) behind the tracks, keys and cuts snapping on them, and a command putting the selected clips on the nearest beat.
 - Markers take a colour, a length drawn from their end, a name typed in place and a note; clips have their own markers that follow them; a marker list searches, renames and notes them, and copies, exports or imports them as text or CSV.
+- Layers and tracks take a colour label shown as a band in the lists and the timeline; layers take a note and can be marked discreet, and one button hides the discreet layers.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

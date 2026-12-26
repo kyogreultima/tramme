@@ -31,7 +31,8 @@ import { makeMulticam } from './Multicam.tsx';
 import { matchLooks } from '../looks-run.ts';
 import { FILM_H, FILM_W, filmThumb, filmVersion } from '../filmstrip.ts';
 import { GraphEditor } from './GraphEditor.tsx';
-import { addLayerMenu, FoldButtons, openLayerMenu } from './LeftPanel.tsx';
+import { addLayerMenu, FoldButtons, openLayerMenu, ShyButton } from './LeftPanel.tsx';
+import { withoutShy } from '../tidy.ts';
 import { peaksOf, wavePath, wavesReady } from '../waveforms.ts';
 import { m, t, tr } from '../i18n/index.ts';
 import { choiceFits, choiceName, choiceOf, choiceOfWord, cutFraction, cutNear, loneTransitionOf, lonePlan, outgoingOf, withoutLoneOps, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
@@ -47,8 +48,9 @@ import { showLibrary } from './LeftPanel.tsx';
 import { prefs, setPrefs } from '../settings.ts';
 import { BEAT_EVERY, musicBed, nearestBeat, type BeatEvery } from '../beat-grid.ts';
 import { beatCache, beatsOf, snapSelectionToBeats } from './beat-actions.ts';
-import { addClipMarkerOps, MARKER_COLOURS, markerRows, removeMarkerOps, setMarkerOps } from '../markers.ts';
-import { MARKER_COLOUR_NAMES, MarkerListButton, MarkerName, openMarkerList } from './MarkerList.tsx';
+import { addClipMarkerOps, markerRows, removeMarkerOps, setMarkerOps } from '../markers.ts';
+import { MarkerListButton, MarkerName, openMarkerList } from './MarkerList.tsx';
+import { LABEL_COLOURS, LABEL_COLOUR_NAMES } from '../label-colours.ts';
 import { followsShots } from '../shot-motion.ts';
 import { defaultTransition, everyCutItems, followShots, invisibleCut, makeDefault, removeTransitions, shortFilesChoice } from './timeline/transition-actions.ts';
 
@@ -182,7 +184,7 @@ export function Timeline() {
   // a sequence: its layers without a track first (titles, shapes), then its lanes, the picture tracks top first, the sound tracks last
   const lanes = c.tracks ? laneOrder(c) : [];
   const videoLanes = lanes.filter((l) => l.kind === 'video'), audioLanes = lanes.filter((l) => l.kind === 'audio');
-  for (const item of flatTree(c, S.collapsed.value)) {
+  for (const item of withoutShy(flatTree(c, S.collapsed.value), S.hideShy.value)) {
     if (item.layer.track && lanes.length) continue;
     rows.push({ kind: 'layer', item });
     if (expanded.value.has(item.id)) for (const [name, keys] of animatedProps(item.layer)) rows.push({ kind: 'prop', item, name, keys });
@@ -500,7 +502,7 @@ export function Timeline() {
       { label: t('markers.note'), icon: 'chat', onClick: () => openMarkerList(mid) },
       ...(layer ? [] : [{ label: chapter ? t('timeline.notAChapter') : t('timeline.makeAChapter'), icon: 'marker' as const, onClick: () => set(chapter ? t('timeline.notAChapter') : t('timeline.makeAChapter'), { kind: chapter ? undefined : 'chapter' }) }]),
       { section: t('markers.colour') },
-      ...MARKER_COLOURS.map((col, i) => ({ label: t(MARKER_COLOUR_NAMES[i]), check: (m.color ?? '').toUpperCase() === col, onClick: () => set(t('markers.colour'), { color: col }) })),
+      ...LABEL_COLOURS.map((col, i) => ({ label: t(LABEL_COLOUR_NAMES[i]), check: (m.color ?? '').toUpperCase() === col, onClick: () => set(t('markers.colour'), { color: col }) })),
       ...(m.color ? [{ label: t('markers.noColour'), onClick: () => set(t('markers.colour'), { color: undefined }) }] : []),
       'sep',
       { label: t('markers.list'), icon: 'marker', onClick: () => openMarkerList() },
@@ -575,7 +577,7 @@ export function Timeline() {
 
   /** a clip: its bar over [a, b], with what it shows (waveform, shots, fades, transition) and its two edges */
   const clipView = (id: string, l: Layer, a: number, b: number) => (
-    <div key={id} data-layer={id} class={`clip${sel.includes(id) ? ' selected' : ''}`} style={{ left: X(a), width: Math.max(2, (b - a) * k), '--c': kindColor(l.type), opacity: l.visible === false ? 0.45 : layerActive(l, c, now) ? 1 : 0.8 }}
+    <div key={id} data-layer={id} class={`clip${sel.includes(id) ? ' selected' : ''}${l.color ? ' labelled' : ''}`} style={{ left: X(a), width: Math.max(2, (b - a) * k), '--c': kindColor(l.type), ...(l.color ? { '--lc': l.color } : {}), opacity: l.visible === false ? 0.45 : layerActive(l, c, now) ? 1 : 0.8 }}
       onPointerDown={(e) => dragClip(e, id, 'move')} onDblClick={() => setTime(a)}>
       {l.type === 'audio' && <ClipWave layer={l} from={a} seconds={b - a} width={(b - a) * k} />}
       {l.type === 'video' && !S.playing.value && <ClipFilm layer={l} from={a} seconds={b - a} width={(b - a) * k} />}
@@ -609,7 +611,7 @@ export function Timeline() {
 
   return (
     <div class="timeline" data-tour="timeline" style={{ '--names': `${namesW}px` }} onWheel={onWheel} onContextMenu={onMenu}>
-      <div class="tl-corner"><Icon name="layers" size={13} /><span class="tl-count">{t('timeline.nLayers', { n: Object.keys(c.layers).length })}</span><span class="grow" /><MarkerListButton /><FoldButtons /></div>
+      <div class="tl-corner"><Icon name="layers" size={13} /><span class="tl-count">{t('timeline.nLayers', { n: Object.keys(c.layers).length })}</span><span class="grow" /><ShyButton /><MarkerListButton /><FoldButtons /></div>
       <div class="tl-ruler" onPointerDown={scrubFrom}>
         <div style={{ position: 'absolute', inset: 0, transform: `translateX(${-scroll}px)` }}>
           {ticks.map((tk) => (
@@ -634,7 +636,7 @@ export function Timeline() {
         {rows.map((r) => r.kind === 'track' ? (
           <TrackHeader key={`track.${r.track.id}`} compId={compId} c={c} track={r.track} drawing={drawVolume === r.track.id} onDraw={() => setDrawVolume(drawVolume === r.track.id ? null : r.track.id)} />
         ) : r.kind === 'layer' ? (
-          <div key={r.item.id} data-row={r.item.id} class={`tl-name${sel.includes(r.item.id) ? ' selected' : ''}`} style={{ paddingLeft: 6 + r.item.depth * 12 }} onClick={(e) => clickSelect(e, r.item.id, order)}>
+          <div key={r.item.id} data-row={r.item.id} class={`tl-name${sel.includes(r.item.id) ? ' selected' : ''}${r.item.layer.color ? ' labelled' : ''}`} style={{ paddingLeft: 6 + r.item.depth * 12, ...(r.item.layer.color ? { '--lc': r.item.layer.color } : {}) }} onClick={(e) => clickSelect(e, r.item.id, order)}>
             {r.item.layer.children
               ? <button class={`twist${S.collapsed.value.has(r.item.id) ? '' : ' open'}`} title={t('panel.foldHint')} onClick={(e) => { e.stopPropagation(); toggleFold(r.item.id, e.altKey); }}><Icon name="chevron" /></button>
               : animatedProps(r.item.layer).length

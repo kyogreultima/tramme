@@ -1534,10 +1534,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - Découpée en deux sous-cases :
     - [x] **K18.1** Une seule table de commandes (`apps/editor/src/commands.ts` : id, libellé, touche, groupe, condition, action) ; le menu du calque, déjà commun à l'image, à la liste et à la timeline, prend ses commandes communes dans cette table ; la table se lit aussi pour l'aide et l'assistant (liste des commandes avec leur touche). Tests unitaires (chaque commande a son libellé dans les deux langues, aucune touche en double) et navigateur (le menu de l'image et celui de la timeline montrent les mêmes commandes).
       - **Fait** : `apps/editor/src/commands.ts` (table : id, libellé, touche, groupe, icône) et `ui/command-actions.ts` (action, condition, `commandItem`, `runCommand`) ; le menu du calque (image, liste, timeline) et « Coller à la même place » de l'image prennent leurs commandes dans la table ; l'assistant lit la table par le guide `editor-keys` ; l'ajout d'un repère est commun (`addMarkerOps`). Tests `command-table.test.ts` et `command-menus.test.ts`.
-  - **Fait** : Table de commandes partagée par les menus et l'assistant (K18.1) ; recherche Ctrl+K sur commandes, effets, presets, calques et réglages (K18.2).
-
     - [x] **K18.2** `Ctrl+K` : une fenêtre de recherche sur les commandes de la table, les effets, les presets, les calques et les réglages du calque choisi, cherchés dans les deux langues, chaque commande avec sa touche, les dernières utilisées en tête. Test navigateur.
       - **Fait** : `ui/CommandSearch.tsx` (Ctrl+K) sur `command-search.ts` (`rankFound`, recherche du rayon réutilisée, mots dans les deux langues) : commandes faisables avec leur touche, calques, réglages du calque choisi (`focusProp`), effets et presets (`takeShelf`) ; les six derniers choix en tête (`recentSearch`). Tests `command-search.test.ts` (unitaire et navigateur).
+  - **Fait** : Table de commandes partagée par les menus et l'assistant (K18.1) ; recherche Ctrl+K sur commandes, effets, presets, calques et réglages (K18.2).
 
 - [x] **K19 · Mesurer et inspecter** `fonction` `idée` `S`
   - `Alt` maintenu : distances entre la sélection et le calque survolé ; pipette ; loupe ; coordonnées du pointeur ; coller une position copiée.
@@ -1615,6 +1614,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **L9 · Rangement** `fonction` `mesuré` `M`
   - Couleur par calque et par piste (ajout facultatif au format, repris en bande dans la liste et la timeline), dossiers de pistes repliables, calques « discrets » cachés d'un bouton, filtre (« animés », « textes », « cachés », « avec un problème »), notes sur un calque, renommer en série (`Titre {n}`), trier par temps d'entrée.
+  - Découpée en trois sous-cases :
+    - [x] **L9.1** Format : `color` et `note` sur un calque, `color` sur une piste, `shy` (discret) sur un calque ; bande de couleur dans la liste des calques et la timeline (calques et pistes), couleur et note depuis le menu du calque, bouton « calques discrets » qui les cache de la liste et de la timeline. Tests unitaires et navigateur.
+      - **Fait** : `color`, `note` et `shy` sur un calque, `color` sur une piste (format et doc) ; palette commune `label-colours.ts` (repères, calques, pistes) ; bande de couleur dans la liste, les lignes et les clips de la timeline et les en-têtes de piste ; menu du calque : couleur, note (`ui/LayerNote.tsx`), calque discret ; bouton des calques discrets dans la liste et la timeline (`S.hideShy`, `tidy.ts` : `layersFieldOps`, `withoutShy`) ; couleur de piste dans le menu de la piste. Tests `tidy.test.ts` (unitaire et navigateur).
+    - [ ] **L9.2** Filtres de la liste des calques (animés, textes, cachés, avec un problème) à côté de la recherche ; renommer en série la sélection (`Titre {n}`) ; trier la sélection par temps d'entrée. Tests unitaires et navigateur.
+    - [ ] **L9.3** Dossiers de pistes repliables : `folder` sur une piste (le nom du dossier), les pistes d'un même dossier groupées sous un en-tête qui les replie dans la timeline. Tests unitaires et navigateur.
 
 - [ ] **L10 · Se déplacer dans une longue timeline** `amélioration` `lu` `M`
   - Vue d'ensemble en haut (minicarte), zoom sur la sélection (`Maj+S`), zoom qui garde la tête de lecture ou le pointeur, défilement qui suit la lecture (page ou continu), lecture à vitesse variable `J K L` au choix (conflit avec `L` = lier : profil de raccourcis, L18), lecture en boucle de la sélection, `Maj+I` et `Maj+O` : aller aux bornes.

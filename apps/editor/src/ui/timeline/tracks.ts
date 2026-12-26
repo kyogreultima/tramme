@@ -19,7 +19,7 @@ export function defaultTrackOf(c: Composition, audio: boolean, selected?: string
 /** the clips of a track, by their in point */
 export const clipsOn = (c: Composition, trackId: string): string[] => trackClips(c, trackId).map((k) => k.id);
 
-export type TrackChange = Partial<Pick<SequenceTrack, 'name' | 'locked' | 'hidden' | 'muted' | 'magnetic' | 'height'>>;
+export type TrackChange = Partial<Pick<SequenceTrack, 'name' | 'color' | 'locked' | 'hidden' | 'muted' | 'magnetic' | 'height'>>;
 
 /** a track's fields set or taken off (false, an empty name and no height take a field off); nothing when it is already so */
 export function trackChangeOps(c: Composition, compId: string, trackId: string, change: TrackChange): Op[] {
