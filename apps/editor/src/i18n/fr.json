@@ -6516,6 +6516,13 @@
     "fitContentHint": "La fin suit le dernier clip",
     "openInPlace": "Ouvrir sur place",
     "openInPlaceHint": "Le reste de l'image reste autour",
-    "backToParent": "Revenir à {name} à ce moment"
+    "backToParent": "Revenir à {name} à ce moment",
+    "time": "Temps",
+    "fromPlayhead": "À partir de la tête de lecture",
+    "freeze": "Geler",
+    "half": "Deux fois plus lent",
+    "double": "Deux fois plus vite",
+    "noCurve": "Sans courbe de temps",
+    "timeOutside": "Placez d'abord la tête de lecture dans le clip"
   }
 }

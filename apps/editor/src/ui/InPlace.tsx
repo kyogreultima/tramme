@@ -15,7 +15,7 @@ import { geometry } from './geometry.ts';
 import { Icon } from './icons.tsx';
 
 /** the instance's local time at time `t` of the composition holding it */
-function innerAt(doc: TrammeDoc, parent: string, layer: string) {
+export function innerAt(doc: TrammeDoc, parent: string, layer: string) {
   const ev = editorEvaluator(doc, S.registry.peek(), { data: assetData }), inner = staticValue(doc.compositions[parent]?.layers[layer]?.props?.comp);
   const duration = typeof inner === 'string' ? doc.compositions[inner]?.duration ?? 0 : 0, from = doc.compositions[parent]?.layers[layer]?.in ?? 0;
   return (pt: number): number | null => {

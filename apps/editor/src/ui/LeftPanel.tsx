@@ -4,8 +4,8 @@ import { hasShy, LAYER_FILTERS, layersFieldOps, passes, withoutShy, type LayerFi
 import { qualityChecksOf } from '../isolated-checks.ts';
 import { LABEL_COLOURS, LABEL_COLOUR_NAMES } from '../label-colours.ts';
 import { openLayerNote } from './LayerNote.tsx';
-import { makeUniqueOps, swapCompOps, swappableComps } from '../nesting.ts';
-import { openInPlace } from './InPlace.tsx';
+import { makeUniqueOps, swapCompOps, swappableComps, timeCurveOps, type TimeChange } from '../nesting.ts';
+import { innerAt, openInPlace } from './InPlace.tsx';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -372,6 +372,17 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(l.type === 'comp' && typeof l.props?.comp === 'string' ? [
       { label: t('panel.openComposition'), icon: 'comp' as const, onClick: () => { S.compId.value = l.props!.comp as string; select([]); } },
       { label: t('nesting.openInPlace'), icon: 'comp' as const, detail: t('nesting.openInPlaceHint'), onClick: () => openInPlace(id) },
+      // its time bent from the playhead: frozen, slower or faster (plan L12.3)
+      { label: t('nesting.time'), icon: 'clock' as const, onClick: () => {
+        const change = (label: string, ch: TimeChange) => { const d = S.doc.peek(), cid = S.compId.peek(), at = innerAt(d, cid, id); const ops = timeCurveOps(d, cid, id, S.time.peek(), ch, (x) => at(x) ?? 0); if (ops.length) commit(label, ops); else toast(t('nesting.timeOutside'), 'info', 3000); };
+        openMenu(at, [
+          { section: t('nesting.fromPlayhead') },
+          { label: t('nesting.freeze'), onClick: () => change(t('nesting.freeze'), { kind: 'freeze' }) },
+          { label: t('nesting.half'), onClick: () => change(t('nesting.half'), { kind: 'speed', factor: 0.5 }) },
+          { label: t('nesting.double'), onClick: () => change(t('nesting.double'), { kind: 'speed', factor: 2 }) },
+          ...(l.props?.remap !== undefined ? ['sep' as const, { label: t('nesting.noCurve'), onClick: () => change(t('nesting.noCurve'), { kind: 'none' }) }] : []),
+        ]);
+      } },
       { label: t('panel.decompose'), icon: 'group' as const, onClick: decompose },
       // the composition made this instance's own, or another one shown instead (plan L12)
       { label: t('nesting.makeUnique'), icon: 'copy' as const, onClick: () => { const r = makeUniqueOps(S.doc.peek(), S.compId.peek(), id, (n) => t('nesting.copyName', { name: n })); if (r) commit(t('nesting.makeUnique'), r.ops); } },

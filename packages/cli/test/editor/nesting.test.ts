@@ -100,4 +100,32 @@ describe.skipIf(!CHROME)('nested compositions', () => {
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 180_000);
+
+  it('freezes an instance from the playhead and draws its time curve (plan L12.3)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 8 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
+      await p.open();
+      await page.addStyleTag({ content: '.toast { display: none !important; }' });
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, c = T.S.compId.peek();
+        T.commit('setup', [
+          { op: 'add', path: '/compositions/card', value: { name: 'Card', width: 400, height: 300, fps: 30, duration: 4, order: [], layers: {} } },
+          { op: 'add', path: `/compositions/${c}/layers/i1`, value: { type: 'comp', name: 'Card', in: 2, out: 6, props: { comp: 'card' } } },
+          { op: 'add', path: `/compositions/${c}/order/-`, value: 'i1' },
+        ]);
+        T.setTime(3);
+      });
+      await sleep(300);
+      await page.click('.tree-row[data-layer="i1"]', { button: 'right' });
+      const pick = async (label: string) => { await page.waitForSelector('.menu-item'); await page.evaluate((l) => ([...document.querySelectorAll<HTMLElement>('.menu-item')].find((b) => b.textContent?.trim() === l)!).click(), label); await sleep(250); };
+      await pick('Time');
+      await pick('Freeze');
+      const remap = await page.evaluate(() => { const T = (window as any).__tramme; return T.S.doc.peek().compositions[T.S.compId.peek()].layers.i1.props.remap; });
+      expect(remap.$k.map((k: { t: number; v: number }) => [k.t, k.v])).toEqual([[2, 0], [3, 1], [6, 1]]);
+      await page.waitForSelector('.clip[data-layer="i1"] .time-curve polyline');
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 180_000);
 });

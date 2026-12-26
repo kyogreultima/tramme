@@ -33,7 +33,8 @@ import { FILM_H, FILM_W, filmThumb, filmVersion } from '../filmstrip.ts';
 import { GraphEditor } from './GraphEditor.tsx';
 import { addLayerMenu, FoldButtons, openLayerMenu, ShyButton } from './LeftPanel.tsx';
 import { withoutShy } from '../tidy.ts';
-import { ParentTime } from './InPlace.tsx';
+import { innerAt, ParentTime } from './InPlace.tsx';
+import { timeCurveSamples } from '../nesting.ts';
 import { followScroll, frameSpan, selectionSpan, viewWindow, zoomKeeping } from '../timeline-view.ts';
 import { peaksOf, wavePath, wavesReady } from '../waveforms.ts';
 import { m, t, tr } from '../i18n/index.ts';
@@ -638,6 +639,7 @@ export function Timeline() {
       <LoneBand compId={compId} id={id} layer={l} k={k} edge="in" />
       <LoneBand compId={compId} id={id} layer={l} k={k} edge="out" />
       {l.type === 'text' && <AnimatorBands compId={compId} id={id} layer={l} span={b - a} k={k} />}
+      {l.type === 'comp' && l.props?.remap !== undefined && (b - a) * k > 40 && <TimeCurve compId={compId} id={id} from={a} to={b} />}
       {(b - a) * k > 60 && <span class="label">{layerName(id, l)}</span>}
       {/* the clip's own markers, which follow it (plan L8) */}
       {(l.markers ?? []).map((m) => (
@@ -1277,4 +1279,13 @@ function Minimap({ c, order, scroll, width, total, onScroll }: { c: Composition;
 export function zoomToSelection() {
   const c = comp.peek(), span = selectionSpan(c, S.selection.peek());
   if (span) timelineControl.frame(span[0], span[1]);
+}
+
+/** the inner time of an instance with a time curve, drawn under its clip: flat where it is frozen, steeper where faster (plan L12.3) */
+function TimeCurve({ compId, id, from, to }: { compId: string; id: string; from: number; to: number }) {
+  const doc = S.doc.value, inner = staticValue(doc.compositions[compId]?.layers[id]?.props?.comp);
+  const duration = typeof inner === 'string' ? doc.compositions[inner]?.duration ?? 0 : 0, at = innerAt(doc, compId, id);
+  const pts = timeCurveSamples((x) => at(x) ?? 0, from, to, duration);
+  if (!pts.length) return null;
+  return <svg class="time-curve" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={pts.map(([x, y]) => `${x * 100},${100 - y * 100}`).join(' ')} /></svg>;
 }

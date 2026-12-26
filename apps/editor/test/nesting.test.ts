@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyOps, validate, type TrammeDoc } from '@tramme/core';
 import { editorRegistry } from '../src/vocabulary.ts';
-import { contentLength, fitContentOps, heldComps, innerToParent, invert, makeUniqueOps, parentTimeOf, swapCompOps, swappableComps, withFitContent } from '../src/nesting.ts';
+import { timeCurveOps, timeCurveSamples, contentLength, fitContentOps, heldComps, innerToParent, invert, makeUniqueOps, parentTimeOf, swapCompOps, swappableComps, withFitContent } from '../src/nesting.ts';
 
 const doc = (): TrammeDoc => ({
   schema: 'tramme/1', meta: { title: 'n' }, root: 'main', tokens: {}, assets: {},
@@ -62,5 +62,29 @@ describe('opened in place (plan L12.2)', () => {
     const back = invert(n)!;
     expect([back.a * 275 + back.c * 185 + back.e, back.b * 275 + back.d * 185 + back.f]).toEqual([0, 0]);
     expect(invert({ a: 0, b: 0, c: 0, d: 0, e: 1, f: 1 })).toBeNull();
+  });
+});
+
+describe('speed and freeze by a curve (plan L12.3)', () => {
+  // i2 runs from 2 s to 5 s, its inner time from 0 at 1 s a second
+  const inner = (t: number) => t - 2;
+  it('freezes the inner time from the playhead', () => {
+    const d = applyOps(doc(), timeCurveOps(doc(), 'main', 'i2', 3, { kind: 'freeze' }, inner)).doc;
+    expect(d.compositions.main.layers.i2.props!.remap).toEqual({ $k: [{ t: 2, v: 0, ease: 'linear' }, { t: 3, v: 1, ease: 'linear' }, { t: 5, v: 1, ease: 'linear' }] });
+    expect(validate(d, editorRegistry())).toEqual([]);
+  });
+  it('slows down or speeds up from the playhead, keeping what came before', () => {
+    let d = applyOps(doc(), timeCurveOps(doc(), 'main', 'i2', 3, { kind: 'speed', factor: 2 }, inner)).doc;
+    expect((d.compositions.main.layers.i2.props!.remap as { $k: { t: number; v: number }[] }).$k.map((k) => [k.t, k.v])).toEqual([[2, 0], [3, 1], [5, 5]]);
+    // then frozen from 4 s: the keys before 4 s stay
+    const bent = (t: number) => (t <= 3 ? t - 2 : 1 + (t - 3) * 2);
+    d = applyOps(d, timeCurveOps(d, 'main', 'i2', 4, { kind: 'freeze' }, bent)).doc;
+    expect((d.compositions.main.layers.i2.props!.remap as { $k: { t: number; v: number }[] }).$k.map((k) => [k.t, k.v])).toEqual([[2, 0], [3, 1], [4, 3], [5, 3]]);
+    d = applyOps(d, timeCurveOps(d, 'main', 'i2', 4, { kind: 'none' }, bent)).doc;
+    expect(d.compositions.main.layers.i2.props!.remap).toBeUndefined();
+    expect(timeCurveOps(doc(), 'main', 'i2', 6, { kind: 'freeze' }, inner)).toEqual([]);
+  });
+  it('samples the inner time along the clip for its preview', () => {
+    expect(timeCurveSamples((t) => Math.min(1, t - 2), 2, 5, 3, 3)).toEqual([[0, 0], [1 / 3, 1 / 3], [2 / 3, 1 / 3], [1, 1 / 3]]);
   });
 });

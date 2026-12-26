@@ -86,3 +86,37 @@ export function invert(m: { a: number; b: number; c: number; d: number; e: numbe
   if (Math.abs(det) < 1e-12) return null;
   return { a: m.d / det, b: -m.b / det, c: -m.c / det, d: m.a / det, e: (m.c * m.f - m.d * m.e) / det, f: (m.b * m.e - m.a * m.f) / det };
 }
+
+// ── speed and freeze by a curve (plan L12.3) ─────────────────
+
+export type TimeChange = { kind: 'freeze' } | { kind: 'speed'; factor: number } | { kind: 'none' };
+
+/**
+ * An instance's time curve (`remap` with keys): from the moment `at` of the composition holding it, its inner time
+ * frozen, or running at `factor` times its pace; before `at` it runs as now. `innerAt` reads the instance's inner
+ * time as it runs now. `none` takes the curve away.
+ */
+export function timeCurveOps(doc: TrammeDoc, compId: string, layerId: string, at: number, change: TimeChange, innerAt: (t: number) => number): Op[] {
+  const c = doc.compositions[compId], l = c?.layers[layerId];
+  if (l?.type !== 'comp') return [];
+  const path = pointer('compositions', compId, 'layers', layerId, 'props', 'remap');
+  if (change.kind === 'none') return l.props?.remap === undefined ? [] : [{ op: 'remove', path }];
+  const from = l.in ?? 0, to = l.out ?? c.duration;
+  if (at <= from || at >= to) return [];
+  const r4 = (x: number) => +x.toFixed(4), here = innerAt(at);
+  // the pace now, read just before `at`, carried on after it by the factor
+  const pace = (here - innerAt(Math.max(from, at - 0.1))) / Math.min(0.1, at - from);
+  const end = change.kind === 'freeze' ? here : here + (to - at) * pace * change.factor;
+  const before = (keysOfRemap(l.props?.remap) ?? [{ t: from, v: innerAt(from) }]).filter((k) => k.t < at - 1e-6);
+  const keys = [...before, { t: r4(at), v: r4(here) }, { t: r4(to), v: r4(Math.max(0, end)) }].map((k) => ({ ...k, ease: 'linear' }));
+  return [{ op: l.props?.remap === undefined ? 'add' : 'replace', path, value: { $k: keys } }];
+}
+
+const keysOfRemap = (raw: unknown): { t: number; v: number }[] | null =>
+  raw && typeof raw === 'object' && Array.isArray((raw as { $k?: unknown }).$k) ? ((raw as { $k: { t: number; v: number }[] }).$k).map((k) => ({ t: k.t, v: k.v })) : null;
+
+/** the inner time along a clip, `n` samples from its in point to its out point, each 0 to 1 of the inner composition's duration: the preview drawn under the clip */
+export function timeCurveSamples(innerAt: (t: number) => number, from: number, to: number, duration: number, n = 48): [number, number][] {
+  if (to <= from || duration <= 0) return [];
+  return Array.from({ length: n + 1 }, (_, i) => { const t = from + ((to - from) * i) / n; return [i / n, Math.max(0, Math.min(1, innerAt(t) / duration))] as [number, number]; });
+}
