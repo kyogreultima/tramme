@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
 import { ALIGN_WAYS, alignSelection, alignToLabel, distributeSelection, sameSizeSelection } from './layer-actions.ts';
+import { TextInPicture, type Writing } from './TextInPicture.tsx';
 import { atLevel, enterGroup, marqueeHits, rectBetween } from '../select-picture.ts';
 import { addGuideOps, clearGuidesOps, gridColumns, gridLines, lockGuidesOps, moveGuideOps, rulerMarks, type GuideAxis } from '../guides.ts';
 import { SNAP_PX, snapAngle, snapCorner, snapMove, snapPoint, snapTargets, type SnapGap, type SnapLine, type SnapTargets } from '../snap-picture.ts';
@@ -113,6 +114,9 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   const lastGuidePress = useRef<{ key: string; at: number } | null>(null);
   /** the rectangle being dragged over the empty picture (plan K5) */
   const [marquee, setMarquee] = useState<{ a: Vec2; b: Vec2 } | null>(null);
+  /** the text being written in, in the picture (plan K6) */
+  const [writing, setWriting] = useState<Writing | null>(null);
+  const writingGeo = useRef<{ id: string; g: Geo } | null>(null);
   const c = comp.value, doc = viewDoc.value, now = uiTime.value, playing = S.playing.value, compId = S.compId.value;
   const projectId = S.project.value?.id, docUrl = S.docUrl.value;
   const reg = S.registry.value;
@@ -258,6 +262,8 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   const tol = () => SNAP_PX / scale;
   const endSnap = () => setSnapped(null);
 
+  useEffect(() => { if (writing && writing.compId !== compId) setWriting(null); }, [compId]);
+
   // ── choosing in the picture (plan K5) ──
   /** the layer a click at a point chooses: at the level of the group entered (leaving it when the point is outside it) */
   const pickAtLevel = (p: Vec2): string | null => {
@@ -296,10 +302,38 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   /** a double click on a group's layer: into the group, its child under the pointer chosen */
   const onDblClick = (e: MouseEvent) => {
     const leaf = pick(toComp(e));
-    const r = leaf && enterGroup(c, leaf, S.entered.peek());
-    if (!r) return;
-    S.entered.value = r.entered;
-    select([r.choose]);
+    if (!leaf) return;
+    const r = enterGroup(c, leaf, S.entered.peek());
+    if (r) { S.entered.value = r.entered; select([r.choose]); return; }
+    write(leaf);
+  };
+  /**
+   * Writing in a text (plan K6): the field over it; a text linked to another writes in that one, a text an expression
+   * drives says so; a component's instance opens the component, on its text when it has one to write in.
+   */
+  const write = (id: string) => {
+    const l = c.layers[id];
+    if (!l) return;
+    if (l.type === 'comp' && typeof l.props?.comp === 'string' && S.doc.peek().compositions[l.props.comp]) {
+      const inner = l.props.comp, ic = S.doc.peek().compositions[inner];
+      const target = Object.values(ic.params ?? {}).flatMap((pp) => pp.targets ?? []).map((tg) => tg.split('.')).find(([lid, prop]) => prop === 'text' && ic.layers[lid])?.[0]
+        ?? Object.keys(ic.layers).find((k) => ic.layers[k].type === 'text');
+      S.compId.value = inner;
+      select(target ? [target] : []);
+      if (target) setTimeout(() => setWriting({ id: target, compId: inner }), 120);
+      return;
+    }
+    if (!S.registry.peek().hasNode(l.type) || !('text' in S.registry.peek().node(l.type).props) || l.type === 'captions') return;
+    const raw = getAt(S.doc.peek(), propPath(compId, id, 'text')) as Prop | undefined;
+    const kind = raw === undefined ? 'static' : propKind(raw);
+    if (kind === 'link') {
+      const src = String((raw as { $link: string }).$link).split('.')[0];
+      if (c.layers[src] && src !== id) { select([src]); write(src); return; }
+    }
+    if (kind === 'expression' || kind === 'link') { canEdit(id, 'text'); return; }
+    if (c.layers[id].locked) return;
+    select([id]);
+    setWriting({ id, compId });
   };
   /** the right click: the layer menu, or first the list of layers under the pointer when there are several */
   const onContextMenu = (e: MouseEvent) => {
@@ -854,6 +888,12 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
       </Popover>}
       <div class={`stage${picking.value ? ' picking' : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={onContextMenu} onDblClick={onDblClick} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         <WebSceneFrames doc={doc} compId={compId} now={now} scale={scale} projectId={projectId} layerAt={layerAt} />
+        {writing && writing.compId === compId && (() => {
+          // its last place kept while the preview is made anew (a zoom, a quality change): the field is never taken away mid-word
+          const g = geometry(layerAt, c, writing.id, now) ?? (writingGeo.current?.id === writing.id ? writingGeo.current.g : null);
+          if (g) writingGeo.current = { id: writing.id, g };
+          return g && <TextInPicture key={writing.id} w={writing} geo={g} scale={scale} path={propPath(compId, writing.id, 'text')} onDone={() => setWriting(null)} />;
+        })()}
         <svg class="overlay" ref={svgRef} viewBox={`0 0 ${c.width} ${c.height}`} preserveAspectRatio="none">
           {grid && <g>
             {[1, 2].map((i) => <line key={`v${i}`} class="grid-line" x1={(c.width * i) / 3} y1={0} x2={(c.width * i) / 3} y2={c.height} />)}

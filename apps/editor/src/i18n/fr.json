@@ -2482,6 +2482,7 @@
     "rulers": "Règles et guides",
     "layersHere": "Calques ici",
     "layerMenu": "Menu de {name}",
+    "writeText": "Écrire dans le texte",
     "moveLayers": "Déplacer {n} calques",
     "dropHere": "Relâchez pour le poser sur l'image, ici",
     "dropHereMany": "Relâchez pour poser les {n} fichiers sur l'image, ici",

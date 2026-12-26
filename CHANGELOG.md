@@ -173,6 +173,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Rulers, guides pulled from them and kept in the composition, and a layout grid of columns, gutters, margins and steps; layers snap to both.
 - Align, space evenly and give the same size from a bar above the chosen layers, the layer menu or Alt with a letter, on the selection, the frame, the safe zone or the first layer chosen.
 - Choose layers in the picture with a rectangle, at the level of the group you are in (double click enters, Escape leaves), from the list under the pointer, or by kind, colour or font.
+- Write in a text straight in the picture: a double click puts a field over it, in its own font, size and turn, with a style bar for the chosen words.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

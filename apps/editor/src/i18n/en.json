@@ -2482,6 +2482,7 @@
     "rulers": "Rulers and guides",
     "layersHere": "Layers here",
     "layerMenu": "Menu of {name}",
+    "writeText": "Write in the text",
     "moveLayers": "Move {n} layers",
     "dropHere": "Release to put it on the picture here",
     "dropHereMany": "Release to put the {n} files on the picture here",
