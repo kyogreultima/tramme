@@ -62,7 +62,7 @@ function bezierOf(spec: EaseSpec | undefined, tokens: Record<string, { type: str
   if (spec === undefined || spec === 'linear') return [1 / 3, 1 / 3, 2 / 3, 2 / 3];
   if (spec === 'hold') return 'hold';
   if (typeof spec === 'string') { const v = tokens[spec.slice(1)]?.value; return Array.isArray(v) ? (v as Bezier) : [1 / 3, 1 / 3, 2 / 3, 2 / 3]; }
-  return spec;
+  return Array.isArray(spec) ? spec : [1 / 3, 1 / 3, 2 / 3, 2 / 3];
 }
 
 const num = (v: unknown, i: number) => (Array.isArray(v) ? Number(v[i]) : Number(v));

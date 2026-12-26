@@ -5,6 +5,7 @@
 // other items are added, removed or reordered. Order lives in explicit arrays.
 
 import type { AudioEffect } from './audio-effects.ts';
+import type { ShapedEase } from './eases.ts';
 
 /** where two colours are mixed: straight sRGB (the default, as documents made before had it), OKLab, or OKLCh (the hue around the shorter way) */
 export type ColorSpace = 'srgb' | 'oklab' | 'oklch';
@@ -24,8 +25,8 @@ export type Vec2 = [number, number];
 /** cubic-bezier control points, CSS style: [x1, y1, x2, y2] */
 export type Bezier = [number, number, number, number];
 
-/** ease of the segment that starts at a keyframe: a preset, a curve, or an ease token ('@swift') */
-export type EaseSpec = 'linear' | 'hold' | Bezier | `@${string}`;
+/** ease of the segment that starts at a keyframe: a preset, a curve, an ease token ('@swift'), or a spring, steps or a curve by its points (plan L1) */
+export type EaseSpec = 'linear' | 'hold' | Bezier | `@${string}` | ShapedEase;
 
 export interface Keyframe<T = unknown> {
   /** time in seconds, composition time */

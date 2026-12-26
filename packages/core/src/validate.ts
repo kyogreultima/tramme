@@ -3,6 +3,7 @@
 // values against the node schemas, keyframes, expressions that compile.
 // Errors carry the JSON Pointer of the faulty value, the same paths as ops.
 
+import { isShapedEase, shapedIssue } from './eases.ts';
 import { COLOR_SPACES, parseColor } from './color.ts';
 import { compileExpr } from './expr.ts';
 import { pointer } from './ops.ts';
@@ -407,7 +408,8 @@ class Checker {
     if (Array.isArray(e) && e.length === 4 && e.every(isNum)) {
       return e[0] >= 0 && e[0] <= 1 && e[2] >= 0 && e[2] <= 1 ? null : 'x1 and x2 must stay between 0 and 1';
     }
-    return "curve expected: 'linear', 'hold', [x1, y1, x2, y2] or '@token'";
+    if (isShapedEase(e)) return shapedIssue(e as unknown as Record<string, unknown>)?.message ?? null;
+    return "curve expected: 'linear', 'hold', [x1, y1, x2, y2], '@token', { spring }, { steps } or { points }";
   }
 
   colorIssue(v: unknown): string | null {

@@ -93,7 +93,7 @@ class Exporter {
     if (e === undefined || e === 'linear') return [0, 0, 1, 1];
     if (e === 'hold') return 'hold';
     if (typeof e === 'string') { const v = this.doc.tokens[e.slice(1)]?.value; return Array.isArray(v) ? (v as any) : [0, 0, 1, 1]; }
-    return e;
+    return Array.isArray(e) ? e : [0, 0, 1, 1];
   }
 
   /** sample every frame, then keep only the frames needed for linear keys to stay within 0.01 of every sample */

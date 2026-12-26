@@ -4,6 +4,7 @@
 
 import { mixColor } from './color.ts';
 import { cubicBezier, lerp, linear, type EaseFn } from './math.ts';
+import { isShapedEase, shapedFn } from './eases.ts';
 import type { Paint, PathValue, PropType } from './registry.ts';
 import type { ColorSpace, EaseSpec, ExprProp, Keyframe, KeyframedProp, LinkProp, ModifierSpec, Token, Vec2 } from './types.ts';
 
@@ -79,6 +80,8 @@ export function easeFn(spec: EaseSpec | undefined, tokens: Tokens): EaseFn | 'ho
   if (typeof spec === 'string') return easeFn(tokenValue(tokens, spec) as EaseSpec, tokens);
   let f = bezierOf.get(spec);
   if (f) return f;
+  // a spring, steps or points (plan L1); a shape of a later version goes straight, as the document is read-only then
+  if (isShapedEase(spec)) { f = shapedFn(spec) ?? linear; bezierOf.set(spec, f); return f; }
   const key = spec.join(',');
   f = bezierCache.get(key);
   if (!f) { f = cubicBezier(spec[0], spec[1], spec[2], spec[3]); bezierCache.set(key, f); }

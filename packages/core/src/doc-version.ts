@@ -4,6 +4,7 @@
 // version's checks) and writing it back could drop what it cannot read.
 
 import { DocSchema } from './schema.ts';
+import { isShapedEase, shapedIssue } from './eases.ts';
 import { LEGACY_SCHEMA_VERSIONS, SCHEMA_VERSION } from './types.ts';
 
 const number = (schema: string) => Number(/^tramme\/(\d+)$/.exec(schema)?.[1] ?? NaN);
@@ -30,5 +31,21 @@ export function fromLaterVersion(raw: unknown): string[] {
   const schema = String((raw as { schema?: unknown }).schema ?? '');
   if (schema !== SCHEMA_VERSION && !LEGACY_SCHEMA_VERSIONS.includes(schema) && number(schema) > number(SCHEMA_VERSION)) return ['/schema'];
   const parsed = DocSchema.safeParse(raw);
-  return parsed.success ? [] : [...unknownKeys(parsed.error.issues as unknown as ZodIssueLike[])];
+  return [...(parsed.success ? [] : unknownKeys(parsed.error.issues as unknown as ZodIssueLike[])), ...laterCurves(raw)];
+}
+
+/** the curves of a later version (plan L1): a keyframe's ease, or a curve token, shaped in a way this version does not know */
+function laterCurves(raw: unknown): string[] {
+  const out: string[] = [];
+  const isLater = (e: unknown) => isShapedEase(e) && !!shapedIssue(e as unknown as Record<string, unknown>)?.later;
+  const walk = (v: unknown, path: string, depth: number) => {
+    if (!v || typeof v !== 'object' || depth > 40) return;
+    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${path}/${i}`, depth + 1)); return; }
+    const o = v as Record<string, unknown>;
+    if (Array.isArray(o.$k)) o.$k.forEach((k, i) => { if (k && typeof k === 'object' && isLater((k as { ease?: unknown }).ease)) out.push(`${path}/$k/${i}/ease`); });
+    if (o.type === 'ease' && 'value' in o && isLater(o.value)) out.push(`${path}/value`);
+    for (const [k, x] of Object.entries(o)) if (k !== '$k') walk(x, `${path}/${k.replace(/~/g, '~0').replace(/\//g, '~1')}`, depth + 1);
+  };
+  walk(raw, '', 0);
+  return out;
 }
