@@ -10,7 +10,8 @@ import { editorEvaluator } from '../evaluator.ts';
 import { DOCUMENT, isChatPath, MANIFEST, pathIssue, srcPath } from '@tramme/project';
 import { VideoFrames } from '@tramme/render';
 import { Stills } from '../frames.ts';
-import { guidesOf, type ToolResult } from '@tramme/assistant';
+import { EDITOR_KEYS, guidesOf, type ToolResult } from '@tramme/assistant';
+import { commandList } from '../commands.ts';
 import reference from '../../../../docs/document.md';
 import { inputIssues, vocabularyDetail, vocabularyIndex } from './answers.ts';
 import { uid } from './calls.ts';
@@ -357,6 +358,8 @@ ${r.content[0].type === 'text' ? r.content[0].text : ''}`);
         case 'read_file': return await this.read(String(input.path ?? ''), Number(input.offset ?? 0));
         case 'read_guide': {
           const guides = guidesOf(reference), guide = guides.find((g) => g.name === String(input.name ?? '').trim().toLowerCase());
+          // the editor's keys come from its table of commands, in the user's language (plan K18)
+          if (guide?.name === EDITOR_KEYS.name) return text(commandList(t).map((c) => `${c.name}${c.keys ? ` — ${c.keys}` : ''}`).join('\n'));
           return guide ? text(guide.text) : text(`no guide named "${input.name}": ${guides.map((g) => g.name).join(', ')}`, true);
         }
         case 'write_file': return await this.write(String(input.path ?? ''), String(input.content ?? ''), typeof input.find === 'string' ? input.find : undefined);

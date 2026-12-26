@@ -12,7 +12,7 @@ import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { clickSelect, comp, commit, draft, cancelDraft, S, select, selectAll, setTime, frameStep, toast, toggleFold, uiTime, viewDoc } from '../state.ts';
 import { lockOps } from '../layer-ops.ts';
 import { refuseLocked } from './layer-actions.ts';
-import { animatedProps, contentEnd, crossfadeOps, flatTree, freshId, keysOf, layerName, parentOf, parseTime, propPath, rawProp, rulerLabel, shiftLayerOps, snap, splitLayerOps, subtree, timecode, topLayers, trimInOps, type TreeItem } from '../model.ts';
+import { addMarkerOps, animatedProps, contentEnd, crossfadeOps, flatTree, freshId, keysOf, layerName, parentOf, parseTime, propPath, rawProp, rulerLabel, shiftLayerOps, snap, splitLayerOps, subtree, timecode, topLayers, trimInOps, type TreeItem } from '../model.ts';
 import { bandOf, longPress, noBrowserMenu, openMenu, Popover, Seg, useFit, useSize } from './controls.tsx';
 import { VoiceoverPanel } from './VoiceoverPanel.tsx';
 import { Icon, kindColor, kindIcon } from './icons.tsx';
@@ -460,7 +460,6 @@ export function Timeline() {
   /** an empty place of the tracks or the ruler: the time there, the composition, the view */
   const timeMenu = (e: MouseEvent, at: number) => {
     const list = c.markers ?? [];
-    const mid = freshId(Object.fromEntries(list.map((x) => [x.id, 1])), `m${list.length + 1}`);
     const end = snap(contentEnd(c), fps);
     openMenu(e, [
       { section: timecode(at, fps) },
@@ -469,7 +468,7 @@ export function Timeline() {
       { label: t('timeline.exportStartHere'), icon: 'start', hint: 'I', onClick: () => commit(t('timeline.exportStartHere'), setRangeOps(c, compId, 'in', at)) },
       { label: t('timeline.exportEndHere'), icon: 'end', hint: 'O', onClick: () => commit(t('timeline.exportEndHere'), setRangeOps(c, compId, 'out', at)) },
       ...(c.markers?.some((x) => x.kind === 'in' || x.kind === 'out') ? [{ label: t('timeline.clearExportRange'), icon: 'x' as const, onClick: () => commit(t('timeline.clearExportRange'), clearRangeOps(c, compId)) }] : []),
-      { label: t('timeline.addMarkerHere'), icon: 'marker', onClick: () => commit(t('timeline.addMarkerHere'), [{ op: 'add', path: pointer('compositions', compId, 'markers'), value: [...list, { id: mid, t: at, label: t('timeline.markerN', { n: list.length + 1 }) }].sort((a, b) => a.t - b.t) }]) },
+      { label: t('timeline.addMarkerHere'), icon: 'marker', onClick: () => commit(t('timeline.addMarkerHere'), addMarkerOps(c, compId, at, (n) => t('timeline.markerN', { n }))) },
       { label: t('timeline.endHere'), icon: 'end', disabled: at <= 0 || at === c.duration, onClick: () => setDuration(t('timeline.endHere'), at) },
       { label: t('topbar.trimToContent'), icon: 'collapse', disabled: !(end > 0 && end < c.duration - 0.5 / fps), onClick: () => setDuration(t('topbar.trimToContent'), end) },
       'sep',

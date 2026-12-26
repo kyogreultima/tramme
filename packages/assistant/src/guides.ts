@@ -50,6 +50,9 @@ const INSTRUCTION_GUIDES: Record<string, Part> = {
   'Shorts:': { name: 'shorts', line: 'a long video cut into shorts' },
 };
 
+/** the guide the editor writes itself from its table of commands (plan K18): each command with its key, in the user's language */
+export const EDITOR_KEYS: Guide = { name: 'editor-keys', line: 'the editor\'s commands and their keys, to tell the user where a command is or which key does it', text: '' };
+
 /**
  * The instructions and the reference cut in two: what every request reads,
  * with an index of the guides at its end, and the guides themselves.
@@ -79,6 +82,7 @@ export function splitGuides(instructions: string, reference: string): { core: st
     if (part) take(part, sub.trim());
     return !part;
   }).join('\n'));
+  guides.push({ ...EDITOR_KEYS });
   const index = `Guides: read one (read_guide with its name) before the work it covers, once in a conversation; the rules above stand without them.\n${guides.map((g) => `- ${g.name}: ${g.line}`).join('\n')}`;
   return { core: `${kept.join('\n\n')}\n\n${refKept.join('\n').trim()}\n\n${index}`, guides };
 }

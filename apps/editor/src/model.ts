@@ -542,3 +542,10 @@ export function duplicateOps(doc: TrammeDoc, compId: string, ids: string[], reg:
   }
   return { ops, copies: tops.map((id) => mapping.get(id)!) };
 }
+
+/** a marker added at a time (the playhead, a click on the ruler), named by its rank: the markers kept in order */
+export function addMarkerOps(c: Composition, compId: string, at: number, name: (n: number) => string): Op[] {
+  const list = [...(c.markers ?? [])].sort((a, b) => a.t - b.t);
+  const id = freshId(Object.fromEntries(list.map((x) => [x.id, 1])), 'marker');
+  return [{ op: 'add', path: pointer('compositions', compId, 'markers'), value: [...list, { id, t: at, label: name(list.length + 1) }].sort((a, b) => a.t - b.t) }];
+}

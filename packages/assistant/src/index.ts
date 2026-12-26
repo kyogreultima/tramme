@@ -521,6 +521,7 @@ export function namedTools(reference: string): Set<string> {
 /** the guides read on demand (read_guide), cut from the instructions and the reference */
 export const guidesOf = (reference: string): Guide[] => splitGuides(INSTRUCTIONS, reference).guides;
 export type { Guide } from './guides.ts';
+export { EDITOR_KEYS } from './guides.ts';
 
 /**
  * A message with the project's part of the prompt (its brief, plan, installed

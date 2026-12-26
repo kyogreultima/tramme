@@ -58,6 +58,8 @@ export const S = {
   alignTo: signal<'selection' | 'frame' | 'safe' | 'key'>('selection'),
   /** the group the person has entered in the picture (plan K5): clicks choose inside it; none at the top */
   entered: signal<string | null>(null),
+  /** the command search open (Ctrl+K, plan K18) */
+  commandSearch: signal(false),
   /** the depth views shown by the picture (plan K17) */
   depthView: signal(false),
   /** the tool the picture draws with (plan K12): the selection by default */

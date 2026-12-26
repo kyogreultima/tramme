@@ -10,6 +10,7 @@ import { MenuHost } from './controls.tsx';
 import { deleteSelection, duplicateSelection } from './LeftPanel.tsx';
 import { deleteKeys, pps } from './Timeline.tsx';
 import { lastKeyCopy, rippleOnMagnetic, runEditKey } from './timeline/edit-keys.ts';
+import { addMarkerHere } from './command-actions.ts';
 import { installClipboardEvents } from './clipboard-events.ts';
 import { markerJump } from './timeline/shortcuts.ts';
 import { uploads } from '../files.ts';
@@ -101,9 +102,7 @@ export function useShortcuts() {
       // M drops a marker at the playhead; 1..9 jump to the markers in order (bare keys only: with a modifier they belong to the browser)
       if (!mod && e.key.toLowerCase() === 'm') {
         e.preventDefault();
-        const c = comp.peek(), list = [...(c.markers ?? [])].sort((a, b) => a.t - b.t);
-        const id = freshId(Object.fromEntries(list.map((x) => [x.id, 1])), 'marker');
-        commit(t('timeline.addMarkerHere'), [{ op: 'add', path: pointer('compositions', S.compId.value, 'markers'), value: [...list, { id, t: snap(S.time.peek(), c.fps), label: t('timeline.markerN', { n: list.length + 1 }) }].sort((a, b) => a.t - b.t) }]);
+        addMarkerHere();
         return;
       }
       const jump = markerJump(e);

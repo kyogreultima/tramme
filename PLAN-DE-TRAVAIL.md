@@ -1531,6 +1531,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **K18 · Menus contextuels et recherche de commandes** `amélioration` `lu` `M`
   - `Ctrl+K` : toutes les commandes, effets, presets, calques, réglages, avec leur raccourci, dans les deux langues, dernières utilisées en tête. Menu du clic droit identique dans l'image, la liste et la timeline, tenu par une seule table de commandes (label, touche, condition, action) : la même table sert aux raccourcis (L18), à l'aide (S9) et à l'assistant.
+  - Découpée en deux sous-cases :
+    - [x] **K18.1** Une seule table de commandes (`apps/editor/src/commands.ts` : id, libellé, touche, groupe, condition, action) ; le menu du calque, déjà commun à l'image, à la liste et à la timeline, prend ses commandes communes dans cette table ; la table se lit aussi pour l'aide et l'assistant (liste des commandes avec leur touche). Tests unitaires (chaque commande a son libellé dans les deux langues, aucune touche en double) et navigateur (le menu de l'image et celui de la timeline montrent les mêmes commandes).
+      - **Fait** : `apps/editor/src/commands.ts` (table : id, libellé, touche, groupe, icône) et `ui/command-actions.ts` (action, condition, `commandItem`, `runCommand`) ; le menu du calque (image, liste, timeline) et « Coller à la même place » de l'image prennent leurs commandes dans la table ; l'assistant lit la table par le guide `editor-keys` ; l'ajout d'un repère est commun (`addMarkerOps`). Tests `command-table.test.ts` et `command-menus.test.ts`.
+
+    - [ ] **K18.2** `Ctrl+K` : une fenêtre de recherche sur les commandes de la table, les effets, les presets, les calques et les réglages du calque choisi, cherchés dans les deux langues, chaque commande avec sa touche, les dernières utilisées en tête. Test navigateur.
 
 - [ ] **K19 · Mesurer et inspecter** `fonction` `idée` `S`
   - `Alt` maintenu : distances entre la sélection et le calque survolé ; pipette ; loupe ; coordonnées du pointeur ; coller une position copiée.

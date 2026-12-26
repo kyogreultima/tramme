@@ -36,6 +36,7 @@ import { runCommand } from '../ai/conversation.ts';
 import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts';
 import { similarLayers } from '../select-picture.ts';
 import { followPathOps, positionKeys } from '../motion-path.ts';
+import { commandItem } from './command-actions.ts';
 import { alignMenu, arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, replaceMediaMenu, resetTransform, refuseLocked, revealInList, toggleHide, toggleIsolate, toggleLock, toPathsMenu, unlockAll, ungroupSelection } from './layer-actions.ts';
 import { lockOps, mediaPropOf } from '../layer-ops.ts';
 import { openShelfTab, ShelfPanel, type ShelfTab } from './Shelf.tsx';
@@ -349,16 +350,12 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
   openMenu(e, [
     ...(opts.before?.length ? [...opts.before, 'sep' as const] : []),
     ...(opts.rename ? [{ label: t('common.rename'), icon: 'text' as const, onClick: opts.rename }] : []),
-    { label: t('panel.cut'), icon: 'cut', hint: 'Ctrl+X', disabled: !!l.children, onClick: () => cutLayers(deleteSelection) },
-    { label: t('common.copy'), icon: 'copy', hint: 'Ctrl+C', onClick: copyLayers },
-    { label: t('panel.paste'), icon: 'paste', hint: 'Ctrl+V', disabled: !canPaste(), onClick: pasteLayers },
-    { label: t('timeline.pasteInPlace'), icon: 'paste', hint: 'Ctrl+Shift+V', disabled: !canPaste(), onClick: pasteInPlace },
-    { label: t('panel.pasteAttributes'), icon: 'paste', hint: 'Ctrl+Alt+V', disabled: !canPaste(), onClick: pasteAttributes },
-    { label: t('common.duplicate'), icon: 'copy', hint: 'Ctrl+D', onClick: duplicateSelection },
+    // the commands of the table (plan K18): the same name, key and condition in every menu and in the search
+    ...['cut', 'copy', 'paste', 'pasteInPlace', 'pasteAttributes', 'duplicate'].map((x) => commandItem(x)),
     'sep',
-    { label: t('panel.group'), icon: 'group', hint: 'Ctrl+G', onClick: groupSelection },
-    ...(l.type === 'group' ? [{ label: t('panel.ungroup'), icon: 'group' as const, hint: 'Ctrl+Shift+G', onClick: ungroupSelection }] : []),
-    { label: t('panel.precompose'), icon: 'comp', onClick: precompose },
+    commandItem('group'),
+    ...(l.type === 'group' ? [commandItem('ungroup')] : []),
+    commandItem('precompose'),
     ...(l.type === 'text' ? [{ label: t('panel.toPaths'), icon: 'path' as const, onClick: () => toPathsMenu(at, id) }] : []),
     ...(l.type === 'captions' ? [{ label: t('captionsEditor.open'), icon: 'text' as const, onClick: () => { correctingCaptions.value = id; } }] : []),
     ...(l.type === 'comp' && typeof l.props?.comp === 'string' ? [
@@ -366,19 +363,15 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
       { label: t('panel.decompose'), icon: 'group' as const, onClick: decompose },
     ] : []),
     'sep',
-    { label: l.visible === false ? t('common.show') : t('common.hide'), icon: l.visible === false ? 'eye' : 'eyeOff', hint: 'Ctrl+Shift+H', onClick: toggleHide },
-    { label: locked ? t('panel.unlock') : t('panel.lock'), icon: 'lock', hint: 'Ctrl+Shift+K', onClick: toggleLock },
-    { label: S.isolate.peek()?.length ? t('panel.isolateOff') : t('panel.isolate'), icon: 'eye', hint: 'S', onClick: toggleIsolate },
-    { label: t('panel.flipH'), icon: 'distributeH', onClick: () => flipSelection('x') },
-    { label: t('panel.flipV'), icon: 'distributeV', onClick: () => flipSelection('y') },
-    ...(Object.values(c.layers).some((x) => x.locked) ? [{ label: t('panel.unlockAll'), icon: 'unlock' as const, onClick: unlockAll }] : []),
-    { label: t('panel.bringToFront'), hint: 'Ctrl+Shift+]', onClick: () => arrange('front') },
-    { label: t('panel.bringForward'), hint: 'Ctrl+]', onClick: () => arrange('forward') },
-    { label: t('panel.sendBackward'), hint: 'Ctrl+[', onClick: () => arrange('backward') },
-    { label: t('panel.sendToBack'), hint: 'Ctrl+Shift+[', onClick: () => arrange('back') },
+    commandItem('hide', { label: l.visible === false ? t('common.show') : t('common.hide'), icon: l.visible === false ? 'eye' : 'eyeOff' }),
+    commandItem('lock', { label: locked ? t('panel.unlock') : t('panel.lock') }),
+    commandItem('isolate', { label: S.isolate.peek()?.length ? t('panel.isolateOff') : t('panel.isolate') }),
+    commandItem('flipH'), commandItem('flipV'),
+    ...(Object.values(c.layers).some((x) => x.locked) ? [commandItem('unlockAll')] : []),
+    ...['front', 'forward', 'backward', 'back'].map((x) => commandItem(x)),
     ...(l.transform ? [
       { label: t('panel.alignMenu'), icon: 'grid' as const, onClick: () => alignMenu(at) },
-      { label: t('panel.resetTransform'), icon: 'loop' as const, onClick: resetTransform },
+      commandItem('resetTransform'),
     ] : []),
     ...(l.type !== 'audio' ? [{ label: t('motion.animate'), icon: 'play' as const, onClick: () => animateMenu(at, id) }] : []),
     'sep',

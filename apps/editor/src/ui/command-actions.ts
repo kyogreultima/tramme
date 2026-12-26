@@ -1,0 +1,88 @@
+// What each command of the table does, and when it can be done (plan K18): the menus and the command search take
+// their items from here, so a command reads, keys and behaves the same wherever it is offered.
+
+import { comp, commit, redo, S, saveNow, select, selectAll, toast, undo } from '../state.ts';
+import { addMarkerOps, snap } from '../model.ts';
+import { settingsOpen } from '../settings.ts';
+import { t } from '../i18n/index.ts';
+import { commandById } from '../commands.ts';
+import { viewControl } from '../view-zoom.ts';
+import { runEdit } from './timeline/edit-keys.ts';
+import { arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, resetTransform, toggleHide, toggleIsolate, toggleLock, unlockAll, ungroupSelection } from './layer-actions.ts';
+import { deleteSelection, duplicateSelection, precompose } from './LeftPanel.tsx';
+import type { MenuEntry } from './controls.tsx';
+import type { DrawTool } from '../draw-tools.ts';
+
+interface Action { when?: () => boolean; run: () => void }
+
+const chosen = () => S.selection.peek().filter((id) => comp.peek().layers[id]);
+const some = () => chosen().length > 0;
+const tool = (id: DrawTool): Action => ({ run: () => { S.tool.value = id; } });
+const flag = (s: { value: boolean; peek(): boolean }): Action => ({ run: () => { s.value = !s.peek(); } });
+
+export const ACTIONS: Record<string, Action> = {
+  cut: { when: some, run: () => cutLayers(deleteSelection) },
+  copy: { when: some, run: () => copyLayers() },
+  paste: { when: () => canPaste(), run: () => pasteLayers() },
+  pasteInPlace: { when: () => canPaste(), run: () => pasteInPlace() },
+  pasteAttributes: { when: () => canPaste() && some(), run: () => pasteAttributes() },
+  duplicate: { when: some, run: () => duplicateSelection() },
+  delete: { when: some, run: () => deleteSelection() },
+  selectAll: { run: selectAll },
+  group: { when: some, run: groupSelection },
+  ungroup: { when: () => chosen().some((id) => comp.peek().layers[id]?.type === 'group'), run: ungroupSelection },
+  precompose: { when: some, run: () => precompose() },
+  hide: { when: some, run: toggleHide },
+  lock: { when: some, run: toggleLock },
+  isolate: { when: () => some() || !!S.isolate.peek()?.length, run: toggleIsolate },
+  unlockAll: { when: () => Object.values(comp.peek().layers).some((l) => l.locked), run: unlockAll },
+  flipH: { when: some, run: () => flipSelection('x') },
+  flipV: { when: some, run: () => flipSelection('y') },
+  resetTransform: { when: some, run: resetTransform },
+  front: { when: some, run: () => arrange('front') },
+  forward: { when: some, run: () => arrange('forward') },
+  backward: { when: some, run: () => arrange('backward') },
+  back: { when: some, run: () => arrange('back') },
+  undo: { run: undo },
+  redo: { run: redo },
+  save: { run: () => { saveNow().catch((x) => toast((x as Error).message, 'error')); } },
+  settings: { run: () => { settingsOpen.value = true; } },
+  search: { run: () => { S.commandSearch.value = true; } },
+  fit: { run: () => viewControl.fit?.() },
+  frameSelection: { run: () => viewControl.frameSelection?.() },
+  actualSize: { run: () => viewControl.actual?.() },
+  zoomIn: { run: () => viewControl.step?.(1) },
+  zoomOut: { run: () => viewControl.step?.(-1) },
+  rulers: flag(S.rulers), grid: flag(S.grid), safe: flag(S.safe), magnet: flag(S.magnet), depthView: flag(S.depthView),
+  'tool.select': tool('select'), 'tool.text': tool('text'), 'tool.rect': tool('rect'), 'tool.ellipse': tool('ellipse'), 'tool.line': tool('line'), 'tool.arrow': tool('arrow'),
+  'tool.pen': tool('pen'), 'tool.pencil': tool('pencil'), 'tool.hand': tool('hand'), 'tool.camera': tool('camera'),
+  play: { run: () => { S.playing.value = !S.playing.peek(); } },
+  split: { run: () => { runEdit('split'); } },
+  trimIn: { run: () => { runEdit('trimIn'); } },
+  trimOut: { run: () => { runEdit('trimOut'); } },
+  link: { when: () => chosen().length > 1, run: () => { runEdit('link'); } },
+  unlink: { when: some, run: () => { runEdit('unlink'); } },
+  marker: { run: () => addMarkerHere() },
+};
+
+/** a marker at the playhead (M) */
+export function addMarkerHere() { const c = comp.peek(); commit(t('timeline.addMarkerHere'), addMarkerOps(c, S.compId.peek(), snap(S.time.peek(), c.fps), (n) => t('timeline.markerN', { n }))); }
+
+/** whether a command can be done now */
+export const canRun = (id: string) => !!ACTIONS[id] && (ACTIONS[id].when?.() ?? true);
+
+/** a command run as its menu item or its search entry runs it; false when it cannot be done now */
+export function runCommand(id: string): boolean {
+  if (!canRun(id)) return false;
+  ACTIONS[id].run();
+  return true;
+}
+
+/** a command as a menu item: its name, icon and key from the table, greyed when it cannot be done; `label` overrides its name */
+export function commandItem(id: string, o: { label?: string; icon?: string } = {}): MenuEntry {
+  const def = commandById(id);
+  if (!def) throw new Error(`unknown command "${id}"`);
+  return { label: o.label ?? t(def.label), icon: (o.icon ?? def.icon) as MenuEntry['icon'], hint: def.keys, disabled: !canRun(id), onClick: () => runCommand(id) };
+}
+
+export { select };

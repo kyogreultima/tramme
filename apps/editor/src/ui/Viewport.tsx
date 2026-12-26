@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
 import { ALIGN_WAYS, alignSelection, alignToLabel, canPaste, distributeSelection, pasteHere, pasteInPlace, sameSizeSelection } from './layer-actions.ts';
+import { commandItem } from './command-actions.ts';
 import { TextInPicture, type Writing } from './TextInPicture.tsx';
 import { CropInPicture, type Cropping } from './CropInPicture.tsx';
 import { croppable, type CropProps } from '../crop.ts';
@@ -365,7 +366,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
       e.preventDefault();
       openMenu({ clientX: e.clientX, clientY: e.clientY }, [
         { label: t('viewport.pasteHere'), icon: 'paste', onClick: () => pasteHere([p[0], p[1]]) },
-        { label: t('timeline.pasteInPlace'), icon: 'paste', hint: 'Ctrl+Shift+V', onClick: pasteInPlace },
+        commandItem('pasteInPlace'),
       ]);
       return;
     }

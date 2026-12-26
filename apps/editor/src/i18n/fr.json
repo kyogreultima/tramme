@@ -6272,5 +6272,22 @@
     "cameraMoves": "Mouvements de caméra",
     "movesNeedShot": "Choisissez d’abord une vidéo ou une image",
     "hint": "Outil Caméra (C) : glissez pour déplacer la caméra, la molette la zoome ({zoom} %), un clic sur un calque y fait la mise au point ({focus} px, flou {blur} px)."
+  },
+  "commands": {
+    "selectAll": "Tout sélectionner",
+    "hideShow": "Masquer ou afficher",
+    "lockUnlock": "Verrouiller ou déverrouiller",
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "save": "Enregistrer",
+    "settings": "Réglages",
+    "search": "Chercher une commande",
+    "actualSize": "Taille réelle (100 %)",
+    "zoomIn": "Zoomer",
+    "zoomOut": "Dézoomer",
+    "magnet": "Magnétisme",
+    "play": "Lire ou mettre en pause",
+    "trimIn": "Couper le début à la tête de lecture",
+    "trimOut": "Couper la fin à la tête de lecture"
   }
 }

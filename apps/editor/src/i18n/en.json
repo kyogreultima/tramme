@@ -3891,5 +3891,22 @@
     "cameraMoves": "Camera moves",
     "movesNeedShot": "Choose a video or a picture first",
     "hint": "Camera tool (C): drag to move the camera, the wheel zooms it ({zoom} %), a click on a layer focuses there ({focus} px, blur {blur} px)."
+  },
+  "commands": {
+    "selectAll": "Select all layers",
+    "hideShow": "Hide or show",
+    "lockUnlock": "Lock or unlock",
+    "undo": "Undo",
+    "redo": "Redo",
+    "save": "Save",
+    "settings": "Settings",
+    "search": "Search the commands",
+    "actualSize": "Actual size (100 %)",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "magnet": "Snapping",
+    "play": "Play or pause",
+    "trimIn": "Trim the start to the playhead",
+    "trimOut": "Trim the end to the playhead"
   }
 }
