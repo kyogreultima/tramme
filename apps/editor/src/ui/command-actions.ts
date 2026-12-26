@@ -3,11 +3,11 @@
 
 import { comp, commit, redo, S, saveNow, select, selectAll, setTime, toast, undo } from '../state.ts';
 import { nextKeyTime } from '../key-ops.ts';
-import { addMarkerOps, snap } from '../model.ts';
+import { addMarkerOps, autoKey, snap } from '../model.ts';
 import { Evaluator } from '@tramme/core';
 import { assetData } from '../preview.ts';
 import { copiedPosition, pastePositionOps, positionText } from '../measure.ts';
-import { settingsOpen } from '../settings.ts';
+import { prefs, setPrefs, settingsOpen } from '../settings.ts';
 import { t } from '../i18n/index.ts';
 import { commandById } from '../commands.ts';
 import { viewControl } from '../view-zoom.ts';
@@ -73,6 +73,7 @@ export const ACTIONS: Record<string, Action> = {
   link: { when: () => chosen().length > 1, run: () => { runEdit('link'); } },
   unlink: { when: some, run: () => { runEdit('unlink'); } },
   marker: { run: () => addMarkerHere() },
+  record: { run: () => toggleRecord() },
   prevKey: { run: () => jumpKey(-1) },
   nextKey: { run: () => jumpKey(1) },
 };
@@ -91,6 +92,14 @@ export function jumpKey(way: 1 | -1) {
   const c = comp.peek(), sel = S.selection.peek().filter((id) => c.layers[id]);
   const at = nextKeyTime(S.doc.peek(), S.compId.peek(), sel.length ? sel : Object.keys(c.layers), S.time.peek(), way);
   if (at !== null) { S.playing.value = false; setTime(at); }
+}
+
+/** the record button (A): while on, every change to a layer sets a key at the playhead; told once in a sentence */
+export function toggleRecord() {
+  const on = !S.recording.peek();
+  S.recording.value = on;
+  autoKey.on = on;
+  if (on && !prefs.peek().recordTold) { toast(t('record.firstTime'), 'info', 6000); setPrefs({ recordTold: true }); }
 }
 
 /** a marker at the playhead (M) */

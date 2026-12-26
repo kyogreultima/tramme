@@ -1073,7 +1073,7 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
   const grid = S.grid.value, safe = S.safe.value, onion = S.onion.value;
 
   return (
-    <div class={`viewport${bare ? ' bare' : ''}${watched ? ' watching' : ''}`} data-tour="viewport" ref={host} onWheel={onWheel}
+    <div class={`viewport${bare ? ' bare' : ''}${watched ? ' watching' : ''}${S.recording.value && !bare ? ' recording' : ''}`} data-tour="viewport" ref={host} onWheel={onWheel}
       onDragOver={(e) => {
         // a Library entry: put where it is dropped, or on the layer under it (shown as the hover)
         const shelf = shelfDragged.peek();

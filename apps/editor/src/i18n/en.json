@@ -4017,5 +4017,10 @@
     "timesHint": "Each layer's keys and start move: the times can be changed by hand afterwards.",
     "apply": "Cascade",
     "nothing": "Nothing to move: no animated layer"
+  },
+  "record": {
+    "button": "Record keys",
+    "hint": "Record keys (A): every change sets a key at the playhead",
+    "firstTime": "Recording: each change you make now sets a key at the playhead. Press A again to stop; off, a property without keys changes everywhere."
   }
 }

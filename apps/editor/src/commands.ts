@@ -82,6 +82,7 @@ export const COMMANDS: CommandDef[] = [
   { id: 'link', label: m('timeline.linkClips'), keys: 'L', group: 'timeline', icon: 'link' },
   { id: 'unlink', label: m('timeline.unlinkClips'), keys: 'Ctrl+Shift+L', group: 'timeline', icon: 'link' },
   { id: 'marker', label: m('timeline.addMarkerHere'), keys: 'M', group: 'timeline', icon: 'marker' },
+  { id: 'record', label: m('record.button'), keys: 'A', group: 'timeline', icon: 'keyframe' },
   { id: 'prevKey', label: m('keys.previous'), keys: 'J', group: 'timeline' },
   { id: 'nextKey', label: m('keys.next'), keys: 'K', group: 'timeline' },
 ];

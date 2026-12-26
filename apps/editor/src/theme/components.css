@@ -401,3 +401,7 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .cascade-form { display: flex; flex-direction: column; gap: 10px; min-width: min(380px, calc(100vw - 48px)); }
 .cascade-form .field-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .cascade-form .check-row { display: flex; align-items: center; gap: 8px; }
+
+/* recording keys (plan L5): a red border round the picture, the button lit */
+.viewport.recording .stage { outline: 2px solid #E5402A; outline-offset: 2px; }
+.transport .record-keys.on { color: #fff; background: #E5402A; }

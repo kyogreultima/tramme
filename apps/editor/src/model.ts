@@ -1,7 +1,7 @@
 // Pure helpers over the document for the editor: tree order, parents,
 // keyframes, time formatting, and the ops of common edits.
 
-import { addLayer, animatedProps, backdropOf, carriedStart, colourOf, contrastRatio, luminance, readableColor, type NodeType, getAt, keysOf, parentOf, pointer, propPath, rawProp, setKeyframe, setProp, shiftLayerOps, snap, splitLayerOps, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type Registry, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
+import { addLayer, animatedProps, backdropOf, carriedStart, colourOf, contrastRatio, luminance, readableColor, type NodeType, getAt, keysOf, parentOf, propKind, pointer, propPath, rawProp, setKeyframe, setProp, shiftLayerOps, snap, splitLayerOps, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type Registry, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
 import { locale, t } from './i18n/index.ts';
 import { chainText } from './effect-chain.ts';
 
@@ -328,10 +328,14 @@ export function keyAtOps(doc: TrammeDoc, path: string, t: number, v: unknown, fp
   return [{ op: 'add', path: `${path}/$k/${at < 0 ? '-' : at}`, value: { t, v } }];
 }
 
-/** edit at time t: a key when animated, the static value otherwise (expressions and links are replaced) */
+/** the record button (plan L5): while it is on, a change to a layer's property sets a key at the time, animated or not */
+export const autoKey = { on: false };
+
+/** edit at time t: a key when animated (or while recording), the static value otherwise (expressions and links are replaced) */
 export function editAtOps(doc: TrammeDoc, path: string, v: unknown, t: number, fps: number): Op[] {
   const cur = getAt(doc, path) as Prop | undefined;
   if (keysOf(cur)) return keyAtOps(doc, path, snap(t, fps), v, fps);
+  if (autoKey.on && path.includes('/layers/') && (cur === undefined || propKind(cur) === 'static')) return keyAtOps(doc, path, snap(t, fps), v, fps);
   if (isWrapped(cur)) return [{ op: 'replace', path: `${path}/$v`, value: v }];
   return setAtOps(doc, path, v);
 }
