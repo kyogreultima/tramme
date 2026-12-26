@@ -163,6 +163,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Lists in the text layer: bulleted or numbered paragraphs with hanging indents and margin marks, animated item by item; exported to SVG and Lottie.
 - Text in 2 or 3 balanced columns, and tab stops that align cells such as prices.
 - Drop caps two to four lines tall in the text layer, in the preview and SVG.
+- Every text of the film collected (layers, layer data, components, transcripts), with search and replace in one undo and CSV export and import.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
