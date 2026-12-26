@@ -1651,6 +1651,10 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **L13 · Séparer X et Y** `fonction` `lu` `M`
   - Une position est une paire : même courbe pour les deux axes. Permettre deux courbes (`{ $xy: [propX, propY] }` ou équivalent, ajout au format), séparer et rejoindre d'un clic sans changer le mouvement.
+  - Découpée en deux sous-cases :
+    - [x] **L13.1** Format et moteur : `{ "$xy": [x, y] }` (chaque axe une propriété nombre : fixe, clés, expression, lien), évalué, validé, décalé dans le temps avec le calque ; les clés listées par axe (`position:x`, `position:y`) ; `splitProp` et `joinProp` qui gardent le mouvement (image par image là où les deux axes ne peuvent pas suivre une seule courbe). Tests du cœur.
+      - **Fait** : `SplitProp` (`{ "$xy": [x, y] }`) dans le format (types, validation, doc) et le moteur (chaque axe évalué comme une propriété nombre) ; `propPath` lit `nom:x` / `nom:y`, `animatedProps` liste les axes animés, `shiftProp` et `shiftKeysOps` décalent les deux axes ; `split-dims.ts` : `splitProp` et `joinProp` gardent le mouvement (clés reprises quand les temps et les courbes concordent, image par image sinon, et pour un chemin courbe). Tests `split-dims.test.ts`.
+    - [ ] **L13.2** Éditeur : séparer et rejoindre d'un clic (menu de la propriété dans la timeline et l'inspecteur), les deux axes en deux lignes de la timeline et de l'éditeur de courbes, une valeur changée à la tête de lecture écrite axe par axe. Tests unitaires et navigateur.
 
 - [ ] **L14 · Figer, inverser, accélérer** `fonction` `lu` `S`
   - Sur un clip : « Figer ici » (coupe, arrêt sur image de 2 s, suite décalée), « Inverser », « Vitesse… » (pourcentage ou durée voulue, son gardé à sa hauteur ou non), rampe entre deux points. Le format sait déjà : `rate` à 0 fige, sous 0 recule, une courbe fait une rampe ; ce sont les gestes qui manquent. Le son, lui, est borné entre 0 et 4 (`packages/core/src/audio.ts:205`) : un plan à l'envers n'a donc pas son propre son (N5).

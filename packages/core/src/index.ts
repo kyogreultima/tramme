@@ -5,6 +5,7 @@ export * from './registry.ts';
 export * from './transition-effects.ts';
 export * from './morph.ts';
 export * from './props.ts';
+export * from './split-dims.ts';
 export * from './eases.ts';
 export * from './expr.ts';
 export * from './evaluate.ts';

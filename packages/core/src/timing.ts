@@ -31,9 +31,22 @@ export function subtree(comp: Composition, id: string): string[] {
 // ── properties ───────────────────────────────────────────────
 /** 'size' -> props.size, 'transform.position' -> transform.position */
 export function propPath(compId: string, id: string, name: string): string {
+  // one axis of a point whose axes move on their own (plan L13): `position:x`, `position:y`
+  const axis = /:(x|y)$/.exec(name);
+  if (axis) return `${propPath(compId, id, name.slice(0, -2))}/$xy/${axis[1] === 'x' ? 0 : 1}`;
   return name.startsWith('transform.')
     ? pointer('compositions', compId, 'layers', id, 'transform', name.slice(10))
     : pointer('compositions', compId, 'layers', id, 'props', name);
+}
+
+/** the axes of a property that are animated: [name with :x or :y, keys] for a point split in two, else the property's own keys */
+function keyedParts(name: string, p: Prop | undefined): [string, Keyframe[]][] {
+  if (p !== undefined && propKind(p) === 'split') {
+    const xy = (p as { $xy: Prop[] }).$xy;
+    return (['x', 'y'] as const).flatMap((a, i): [string, Keyframe[]][] => { const ks = keysOf(xy[i]); return ks ? [[`${name}:${a}`, ks]] : []; });
+  }
+  const ks = keysOf(p);
+  return ks ? [[name, ks]] : [];
 }
 
 export function rawProp(doc: TrammeDoc, compId: string, id: string, name: string): Prop | undefined {
@@ -47,8 +60,8 @@ export function keysOf(p: Prop | undefined): Keyframe[] | null {
 /** every animated property of a layer: [name, keys] (transform first) */
 export function animatedProps(layer: Layer): [string, Keyframe[]][] {
   const out: [string, Keyframe[]][] = [];
-  for (const [k, v] of Object.entries(layer.transform || {})) { const ks = keysOf(v as Prop); if (ks) out.push([`transform.${k}`, ks]); }
-  for (const [k, v] of Object.entries(layer.props || {})) { const ks = keysOf(v as Prop); if (ks) out.push([k, ks]); }
+  for (const [k, v] of Object.entries(layer.transform || {})) out.push(...keyedParts(`transform.${k}`, v as Prop));
+  for (const [k, v] of Object.entries(layer.props || {})) out.push(...keyedParts(k, v as Prop));
   return out;
 }
 
@@ -61,7 +74,7 @@ export function shiftKeysOps(doc: TrammeDoc, compId: string, id: string, dt: num
   const l = doc.compositions[compId].layers[id], moved = shiftLayerValues(l, dt), ops: Op[] = [];
   if (!dt) return ops;
   const some = (from: Record<string, Prop> | undefined, to: Record<string, Prop> | undefined, ...at: (string | number)[]) => {
-    for (const k of Object.keys(from ?? {})) if (propKind(from![k]) === 'keyframes') ops.push({ op: 'replace', path: pointer('compositions', compId, 'layers', id, ...at, k), value: to![k] });
+    for (const k of Object.keys(from ?? {})) if (propKind(from![k]) === 'keyframes' || propKind(from![k]) === 'split') ops.push({ op: 'replace', path: pointer('compositions', compId, 'layers', id, ...at, k), value: to![k] });
   };
   some(l.transform as Record<string, Prop> | undefined, moved.transform as Record<string, Prop> | undefined, 'transform');
   some(l.props, moved.props, 'props');

@@ -6,15 +6,16 @@ import { mixColor } from './color.ts';
 import { cubicBezier, lerp, linear, type EaseFn } from './math.ts';
 import { isShapedEase, shapedFn } from './eases.ts';
 import type { Paint, PathValue, PropType } from './registry.ts';
-import type { ColorSpace, EaseSpec, ExprProp, Keyframe, KeyframedProp, LinkProp, ModifierSpec, Token, Vec2 } from './types.ts';
+import type { ColorSpace, EaseSpec, ExprProp, Keyframe, KeyframedProp, LinkProp, ModifierSpec, SplitProp, Token, Vec2 } from './types.ts';
 
-export type PropKind = 'static' | 'keyframes' | 'expression' | 'link';
+export type PropKind = 'static' | 'keyframes' | 'expression' | 'link' | 'split';
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 export function propKind(p: unknown): PropKind {
   if (isPlainObject(p)) {
     if ('$link' in p) return 'link';
+    if ('$xy' in p) return 'split';
     if ('$k' in p) return 'keyframes';
     if ('$expr' in p) return 'expression';
   }
@@ -28,6 +29,7 @@ export const modsOf = (p: unknown): ModifierSpec[] | null =>
 export const asKeyframed = (p: unknown) => p as KeyframedProp;
 export const asExpr = (p: unknown) => p as ExprProp;
 export const asLink = (p: unknown) => p as LinkProp;
+export const asSplit = (p: unknown) => p as SplitProp;
 
 // ── tokens ───────────────────────────────────────────────────
 export type Tokens = Record<string, Token>;

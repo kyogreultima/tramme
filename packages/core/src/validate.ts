@@ -346,6 +346,16 @@ class Checker {
       case 'expression':
         this.expr(path + '/$expr', asExpr(v).$expr);
         break;
+      case 'split': {
+        // a point whose axes move on their own (plan L13): two number properties
+        const xy = (v as { $xy?: unknown }).$xy;
+        if (def.type !== 'vec2') return this.err(path + '/$xy', '$xy: on a point (vec2) only');
+        if (!Array.isArray(xy) || xy.length !== 2) return this.err(path + '/$xy', '$xy: [x, y] expected, each a number property');
+        if (Object.keys(v as object).some((k) => k !== '$xy' && k !== '$mod')) return this.err(path, '$xy goes alone (with $mod)');
+        const fallback = Array.isArray(def.default) ? def.default : [0, 0];
+        xy.forEach((axis, i) => this.prop(cid, `${path}/$xy/${i}`, { ...def, type: 'number', default: fallback[i] ?? 0, min: undefined, max: undefined } as PropDef, axis));
+        break;
+      }
       case 'link': {
         const target = asLink(v).$link;
         if (typeof target !== 'string') return this.err(path + '/$link', 'address expected');

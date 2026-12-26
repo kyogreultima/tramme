@@ -65,7 +65,9 @@ export interface StaticProp<T = unknown> { $v: T; $mod?: ModifierSpec[] }
 export interface KeyframedProp<T = unknown> { $k: Keyframe<T>[]; $expr?: string; $mod?: ModifierSpec[] }
 export interface ExprProp { $expr: string; $mod?: ModifierSpec[] }
 export interface LinkProp { $link: string; $mod?: ModifierSpec[] }
-export type Prop<T = unknown> = T | StaticProp<T> | KeyframedProp<T> | ExprProp | LinkProp;
+/** a point (vec2) whose two axes move on their own (plan L13): each one a number property, with its own keys and curves */
+export interface SplitProp { $xy: [Prop<number>, Prop<number>]; $mod?: ModifierSpec[] }
+export type Prop<T = unknown> = T | StaticProp<T> | KeyframedProp<T> | ExprProp | LinkProp | SplitProp;
 
 export type TokenType = 'color' | 'number' | 'ease' | 'string' | 'vec2';
 export interface Token {

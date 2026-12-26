@@ -12,7 +12,7 @@ import { asKeyframed, propKind, staticValue } from './props.ts';
 import { CAMERA_SCHEMA, MASK_SCHEMA, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type PropDef, type PropType, type Registry } from './registry.ts';
 import { hash } from './math.ts';
 import { boundTime } from './modifiers.ts';
-import type { ComponentParam, Composition, Distribution, Layer, Layout, PaletteRule, Prop, TrammeDoc, Vec2 } from './types.ts';
+import type { ComponentParam, Composition, Distribution, Layer, Layout, PaletteRule, Prop, SplitProp, TrammeDoc, Vec2 } from './types.ts';
 
 /** a component's parameters as read by one instance: the property each address takes instead of its own */
 export interface Instance {
@@ -126,6 +126,7 @@ export function instanceProps(comp: Composition, values: Record<string, unknown>
 
 /** a property moved `at` seconds later: its keyframes (the rest holds no time) */
 export function shiftProp(prop: Prop, at: number): Prop {
+  if (at && propKind(prop) === 'split') { const sp = prop as SplitProp; return { ...sp, $xy: [shiftProp(sp.$xy[0], at), shiftProp(sp.$xy[1], at)] as SplitProp['$xy'] }; }
   if (!at || propKind(prop) !== 'keyframes') return prop;
   const kp = asKeyframed(prop);
   return { ...kp, $k: kp.$k.map((k) => ({ ...k, t: Math.round((k.t + at) * 1e6) / 1e6 })) };

@@ -17,7 +17,7 @@ import { compileExpr, type ExprScope } from './expr.ts';
 import { isRuns, runsIssue } from './rich-text.ts';
 import { fillFields, projectVariables, type FieldScope } from './text-fields.ts';
 import { fieldOf, modifierParams, seedOf, type ModifierContext, type ModifierType, type TimeField } from './modifiers.ts';
-import { asExpr, asKeyframed, asLink, easeFn, modsOf, propKind, resolveDefault, resolveTokens, sampleKeyframes, staticValue, tokenValue } from './props.ts';
+import { asExpr, asKeyframed, asLink, asSplit, easeFn, modsOf, propKind, resolveDefault, resolveTokens, sampleKeyframes, staticValue, tokenValue } from './props.ts';
 import { CAMERA_SCHEMA, MASK_SCHEMA, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type Host, type NodeType, type PathValue, type PropDef, type Registry } from './registry.ts';
 import type { Composition, TrammeDoc, KeyframedProp, Layer, Marker, ModifierSpec, Prop, Vec2 } from './types.ts';
 
@@ -746,6 +746,12 @@ export class Evaluator {
         if (target.startsWith('@')) return resolveTokens(def.type, tokenValue(tokens, target), tokens);
         this.depend(address, target);
         return this.read(ctx, target);
+      }
+      case 'split': {
+        // each axis a number property of its own (plan L13): its keys, its curves, its expression
+        const [px, py] = asSplit(prop).$xy, fallback = resolveDefault(def, tokens) as number[] | null;
+        const axis = (p: Prop | undefined, i: number) => Number(this.computeRaw(ctx, `${address}.${i ? 'y' : 'x'}`, p, { type: 'number', default: Array.isArray(fallback) ? fallback[i] ?? 0 : 0 })) || 0;
+        return [axis(px, 0), axis(py, 1)];
       }
     }
   }
