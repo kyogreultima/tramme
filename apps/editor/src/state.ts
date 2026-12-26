@@ -217,6 +217,17 @@ export function redo() {
   batch(() => { S.doc.value = history!.doc; S.version.value++; S.save.value = 'dirty'; });
 }
 
+/** the gestures of the session, oldest first, the ones undone after the others (plan L15) */
+export const historyList = computed(() => (S.version.value, history ? { list: history.list, position: history.position } : { list: [], position: 0 }));
+/** the document as it is with `n` gestures done, nothing changed */
+export const historyDocAt = (n: number) => history?.docAt(n) ?? S.doc.peek();
+/** undone or redone until `n` gestures are done */
+export function goToHistory(n: number) {
+  if (!history || n === history.position) return;
+  history.goTo(n);
+  batch(() => { S.doc.value = history!.doc; S.version.value++; S.save.value = 'dirty'; });
+}
+
 /** registry after the renderer loaded the document's plugins */
 export function setRegistry(r: Registry) { S.registry.value = r; }
 
@@ -276,7 +287,8 @@ export function propose(p: Omit<Proposal, 'status'>) {
 export function acceptProposal(): boolean {
   const p = S.proposal.peek();
   if (!p || p.status !== 'pending') return false;
-  const ok = commit(p.label, p.ops, 'ai');
+  // the assistant's gesture carries its message, so the history groups what one message did (plan L15)
+  const ok = commit(p.label, p.ops, `ai:${p.id}`);
   S.proposal.value = { ...p, status: ok ? 'accepted' : 'pending' };
   return ok;
 }

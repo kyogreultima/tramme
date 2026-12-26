@@ -226,6 +226,29 @@ export class History<T> {
     return this.set(r.doc, e.tx);
   }
 
+  /** the gestures of the session, oldest first: the ones done, then the ones undone (the next to redo first) (plan L15) */
+  get list(): { label: string; source?: string; done: boolean }[] {
+    return [...this.done.map((e) => ({ label: e.tx.label, source: e.tx.source, done: true })), ...[...this.undone].reverse().map((e) => ({ label: e.tx.label, source: e.tx.source, done: false }))];
+  }
+
+  /** how many gestures are done */
+  get position(): number { return this.done.length; }
+
+  /** the document as it is with `n` gestures done, nothing changed */
+  docAt(n: number): T {
+    let doc = this.doc as unknown as Json;
+    for (let i = this.done.length - 1; i >= n && i >= 0; i--) doc = applyOps(doc, this.done[i].inverse).doc;
+    for (let i = 0; i < n - this.done.length && i < this.undone.length; i++) doc = applyOps(doc, this.undone[this.undone.length - 1 - i].tx.ops).doc;
+    return doc as unknown as T;
+  }
+
+  /** undone or redone until `n` gestures are done */
+  goTo(n: number): T {
+    while (this.done.length > Math.max(0, n)) this.undo();
+    while (this.done.length < n && this.undone.length) this.redo();
+    return this.doc;
+  }
+
   subscribe(fn: (doc: T, tx: Transaction | null) => void) {
     this.listeners.add(fn);
     return () => { this.listeners.delete(fn); };

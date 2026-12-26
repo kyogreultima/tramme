@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
-import { audioClips, exportSizeOf, pointer, stringifyDoc, type TrammeDoc } from '@tramme/core';
+import { audioClips, exportSizeOf, pointer, type TrammeDoc } from '@tramme/core';
 import { DOCUMENT } from '@tramme/project';
 import { api } from '../api.ts';
+import { addVersion, listVersions, VERSIONS_INDEX, type Snap } from '../versions.ts';
+import { HistoryPop } from './HistoryPanel.tsx';
 import { confirmWith } from '../confirm.ts';
 import { canPickSaveFile, copyImage, pickSaveFile, saveBlob, saveLabel } from '../download.ts';
 import { fileProject, requireFileProject, sameFileProject, safeName, takenPaths, upload, type FileProject } from '../files.ts';
@@ -38,7 +40,7 @@ import { setView, VIEW_LABEL, ViewSwitch } from './views.tsx';
 import { HelpButton, helpMenu } from './Help.tsx';
 import { WindowControls, windowBar } from './WindowControls.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
-import { locale, m, t } from '../i18n/index.ts';
+import { m, t } from '../i18n/index.ts';
 import { go } from '../nav.ts';
 import { encodableDeep, warmEncoder } from '../encoders.ts';
 import { cloudRequestOf, exportOptionsOf, exportSettings, keepsAlpha, loadExportSettings, saveExportSettings, transparentDoc } from '../export-settings.ts';
@@ -58,22 +60,6 @@ interface Done { blob: Blob; name: string; seconds: number; warnings: string[]; 
 const galleryVideo = signal<Blob | null>(null);
 const GALLERY_NEEDS = { account: m('gallery.needsAccount'), mp4: m('gallery.needsMp4'), export: m('gallery.needsExport') };
 
-// ── the project's versions: named points one can come back to ──
-/** the saved document itself is the current version; the snapshots live beside it */
-const VERSIONS_INDEX = 'versions/index.json';
-interface Snap { file: string; label: string; at: string }
-const validVersionFile = (file: unknown): file is string => typeof file === 'string' && /^versions\/(?!index\.json$)[a-z0-9][a-z0-9-]{0,80}\.json$/i.test(file);
-
-export async function listVersions(project: FileProject): Promise<Snap[]> {
-  try {
-    const r = await api.readText(project.id, VERSIONS_INDEX);
-    requireFileProject(project);
-    if (!r) return [];
-    const j = JSON.parse(r.text) as { versions?: Snap[] };
-    return Array.isArray(j.versions) ? j.versions.filter((v): v is Snap => !!v && validVersionFile(v.file) && typeof v.label === 'string' && v.label.length <= 200 && typeof v.at === 'string' && v.at.length <= 64).slice(0, 30) : [];
-  } catch { requireFileProject(project); return []; }
-}
-
 function VersionsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
   const [project] = useState(fileProject);
   const [list, setList] = useState<Snap[] | null>(null);
@@ -89,18 +75,7 @@ function VersionsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
     setBusy(true);
     try {
       await saveNow();
-      requireFileProject(project);
-      const id = project.id, now = new Date();
-      const file = `versions/${now.toISOString().replace(/[:.]/g, '-')}.json`;
-      await api.write(id, file, stringifyDoc(S.doc.peek() as TrammeDoc), { type: 'application/json' });
-      requireFileProject(project);
-      const prev = await listVersions(project);
-      const next = [{ file, label: now.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }), at: now.toISOString() }, ...prev].slice(0, 30);
-      await api.write(id, VERSIONS_INDEX, JSON.stringify({ versions: next }), { type: 'application/json' });
-      requireFileProject(project);
-      // a version pushed out by the cap is deleted with its index row: the file would otherwise stay forever
-      await Promise.all(prev.filter((v) => !next.some((n) => n.file === v.file)).map((v) => api.removeFile(id, v.file).catch(() => {})));
-      setList(next);
+      setList(await addVersion(project, S.doc.peek() as TrammeDoc));
       toast(t('topbar.versionAdded'));
     } catch (e) { toast(t('common.couldNotSaveError', { error: (e as Error).message }), 'error'); }
     setBusy(false);
@@ -463,6 +438,7 @@ export function TopBar() {
   const doc = S.doc.value, c = comp.value, save = S.save.value, project = S.project.value;
   const [exp, setExp] = useState<HTMLElement | null>(null);
   const [ver, setVer] = useState<HTMLElement | null>(null);
+  const [hist, setHist] = useState<HTMLElement | null>(null);
   const panel = panelState(), doneWaiting = panel !== null && 'blob' in panel && !panel.saved, progressing = queueProgress();
   // the exports an earlier page of this project left unfinished, back in the list to be taken up again (plan D11)
   useEffect(() => {
@@ -494,6 +470,8 @@ export function TopBar() {
         </span>
         <button class="icon-btn" data-tour="versions" title={t('topbar.versions')} onClick={(e) => setVer(ver ? null : (e.currentTarget as HTMLElement))}><Icon name="clock" /></button>
         {ver && <VersionsPop anchor={ver} onClose={() => setVer(null)} />}
+        <button class="icon-btn" data-history title={t('history.title')} aria-label={t('history.title')} onClick={(e) => setHist(hist ? null : (e.currentTarget as HTMLElement))}><Icon name="undo" /></button>
+        {hist && <HistoryPop anchor={hist} onClose={() => setHist(null)} />}
       </div>
       {!studio && comps.length > 1 && <div style={{ width: 170 }} class="hide-sm"><Select value={S.compId.value} options={comps.map(([id, x]) => [id, x.name])} onChange={(v) => { S.compId.value = v; S.selection.value = []; }} /></div>}
       <span class="grow" />

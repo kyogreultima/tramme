@@ -217,6 +217,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A point's two axes can move on their own in the format (`$xy`), each with its own keys and curves; splitting and joining keep the motion.
 - Separate X and Y: a position (or any point) can be split into two axes with their own keys and curves, and joined again, from its row in the timeline or the inspector.
 - A clip's Speed menu: freeze here, reverse, 25 % to 400 % or a typed speed or length (the clip's length follows), keep the pitch, and ramps over the next second.
+- History panel: every gesture of the session by name, the assistant's grouped by message; go back to any, compare it with now, keep it as a version
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -316,6 +317,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The picture zooms toward the pointer, Shift+1, Shift+2, Ctrl+0 and Ctrl+plus or minus work, the wheel moves the view, zoom reaches 3200 %, and Space held to move the view no longer starts playback.
 - Keyboard shortcuts work on French, German and BÉPO keyboards: number keys jump to markers without Shift, . overwrites with or without Shift (F9 and F10 also insert and overwrite), and keys show as the keyboard types them.
 - Lottie export samples spring, steps and points curves frame by frame, so they play as in the preview.
+- The picture's toolbar and drawing bar no longer run past narrow panels (tablet, phone) and have larger touch targets; field units are easier to read
 
 ## [0.39.1] - 2026-12-07
 

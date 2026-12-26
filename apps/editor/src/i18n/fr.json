@@ -6546,5 +6546,17 @@
     "keepPitch": "Garder la hauteur du son",
     "rampUp": "Accélérer sur la seconde suivante",
     "rampDown": "Ralentir sur la seconde suivante"
+  },
+  "history": {
+    "title": "Historique",
+    "start": "Ouverture",
+    "assistant": "L'assistant",
+    "empty": "Rien n'a encore changé pendant cette séance.",
+    "goTo": "Revenir ici",
+    "compare": "Comparer avec maintenant",
+    "keep": "Garder comme version",
+    "kept": "Gardé comme version",
+    "then": "Alors",
+    "now": "Maintenant"
   }
 }

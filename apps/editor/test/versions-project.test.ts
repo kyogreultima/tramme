@@ -5,7 +5,7 @@ import { newProject } from '@tramme/project';
 const { api } = await import('../src/api.ts');
 const { fileProject } = await import('../src/files.ts');
 const { S } = await import('../src/state.ts');
-const { listVersions } = await import('../src/ui/TopBar.tsx');
+const { listVersions } = await import('../src/versions.ts');
 
 describe('version list project boundary', () => {
   it('keeps only version snapshot paths from a stored index', async () => {

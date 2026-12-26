@@ -146,6 +146,11 @@
   position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px;
   padding: 4px; border-radius: var(--r-pill); background: var(--float); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--shadow-2); z-index: 3;
 }
+/* never wider than the picture: it scrolls sideways where the panel is narrow (tablet, phone); targets of 32 px, 44 on touch */
+.viewport .toolbar { max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; }
+.viewport .toolbar::-webkit-scrollbar { display: none; }
+.viewport .toolbar .icon-btn.sm { width: 32px; height: 32px; }
+.viewport .toolbar .zoom, .viewport .toolbar .quality { flex: none; height: 32px; }
 .viewport .toolbar .sep { width: 1px; height: 16px; background: var(--line-strong); margin: 0 4px; }
 .viewport .toolbar .zoom { min-width: 52px; text-align: center; font: 500 var(--fs-sm) var(--mono); color: var(--text-2); border: 0; background: transparent; height: 26px; padding: 0 10px; border-radius: var(--r-pill); }
 .viewport .toolbar .zoom:hover { background: var(--hover); color: var(--text); }
@@ -1046,7 +1051,10 @@ svg.i.flip { transform: rotate(180deg); }
 .viewport svg.overlay .pen-band { stroke: var(--accent, #FF4F79); stroke-dasharray: 4 3; opacity: .7; }
 .viewport svg.overlay .pen-point { fill: #fff; stroke: var(--accent, #FF4F79); }
 .viewport svg.overlay .pen-point.first { fill: var(--accent, #FF4F79); }
-@media (max-width: 480px) { .viewport .draw-bar { top: auto; bottom: 8px; transform: none; flex-direction: row; left: 50%; translate: -50% 0; } }
+.viewport .draw-bar { max-height: calc(100% - 16px); overflow-y: auto; scrollbar-width: none; }
+.viewport .draw-bar .icon-btn { width: 32px; height: 32px; }
+@media (pointer: coarse) { .viewport .draw-bar .icon-btn, .viewport .toolbar .icon-btn.sm { width: 44px; height: 44px; } .viewport .toolbar .zoom, .viewport .toolbar .quality { height: 44px; } }
+@media (max-width: 480px) { .viewport .draw-bar { top: auto; bottom: 8px; transform: none; flex-direction: row; left: 50%; translate: -50% 0; max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; } }
 
 /* several layers at once (plan K14) */
 .inspector .multi-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-weight: 600; }

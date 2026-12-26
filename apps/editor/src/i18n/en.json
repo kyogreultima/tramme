@@ -4163,5 +4163,17 @@
     "keepPitch": "Keep the pitch",
     "rampUp": "Speed up over the next second",
     "rampDown": "Slow down over the next second"
+  },
+  "history": {
+    "title": "History",
+    "start": "Opened",
+    "assistant": "The assistant",
+    "empty": "Nothing changed yet in this session.",
+    "goTo": "Go back to here",
+    "compare": "Compare with now",
+    "keep": "Keep as a version",
+    "kept": "Kept as a version",
+    "then": "Then",
+    "now": "Now"
   }
 }
