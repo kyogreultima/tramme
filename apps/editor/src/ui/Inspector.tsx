@@ -15,6 +15,8 @@ import { fileProject, sameFileProject } from '../files.ts';
 import { prefs } from '../settings.ts';
 import { lockOps, layerLocked } from '../layer-ops.ts';
 import { layerName } from '../model.ts';
+import { bakeOps, linkAddresses, addressType } from '../expressions.ts';
+import { ExprEditor, setWireType, startWire } from './ExprEditor.tsx';
 import { addModifierOps, editAtOps, fixedOps, joinOps, separateOps, folderOf, imagesIn, keyAtOps, keyIndexAt, keysOf, removeKeyOps, removeModifierOps, setAtOps, snap, freshId, cutEndOps, fmtSeconds } from '../model.ts';
 import { addressDef, componentOf, detachPlan, modsOf, modifierParams, paramDef, reactSignal, sceneParamDef, sceneParams, type ReactShape } from '@tramme/core';
 import { SceneSchema } from '@tramme/project';
@@ -122,6 +124,9 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
     else commit(t('inspector.keyframeOfName', { name: label }), keyAtOps(ctx.doc, path, tKey, value, ctx.fps));
   };
 
+  // the layer and the name of the property, when it is one of a layer's (an expression can be turned into keys there)
+  const own = (() => { const i = address.indexOf('.'); if (i <= 0 || address.startsWith('$')) return null; const o: [string, string] = [address.slice(0, i), address.slice(i + 1)]; return propPath(ctx.compId, o[0], o[1]) === path ? o : null; })();
+  const hasExprHere = kind === 'expression' || (kind === 'keyframes' && (raw as { $expr?: string }).$expr !== undefined);
   const menu = (e: MouseEvent) => {
     if (pendingValue) return;
     const items: MenuItem[] = [];
@@ -141,6 +146,12 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
         else if (kind !== 'expression') setRaw({ $expr: JSON.stringify(value) }, t('inspector.expressionOnName', { name: label }));
       } });
       items.push({ label: t('inspector.linkToAnotherProperty'), icon: kind === 'link' ? 'check' : 'link', onClick: () => kind !== 'link' && setRaw({ $link: '' } as Prop, t('inspector.linkName', { name: label })) });
+      // a wire drawn to another property, in the inspector or the timeline (plan L16)
+      items.push({ label: t('expr.wire'), icon: 'link', onClick: () => {
+        const r = rowRef.current?.getBoundingClientRect();
+        startWire({ path, type: def.type, self: address, from: r ? { x: r.right - 8, y: r.top + r.height / 2 } : { x: e.clientX, y: e.clientY }, onLink: (to) => setRaw({ $link: to } as Prop, t('inspector.linkOfName', { name: label })) });
+      } });
+      if (own && (kind === 'link' || hasExprHere)) items.push({ label: t('expr.bake'), icon: 'diamond', disabled: !!error, onClick: () => { const ops = bakeOps(ctx.doc, S.registry.peek(), ctx.compId, own[0], own[1]); if (ops.length) commit(t('expr.bakeOfName', { name: label }), ops); } });
       if (def.type === 'number' || def.type === 'vec2') {
         items.push('sep', { section: t('inspector.addAModifier') });
         for (const mod of S.registry.value.listModifiers().filter((m) => !m.writtenBy)) {
@@ -182,7 +193,7 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
   }, [wanted]);
 
   return (
-    <div class={`prop${cls}`} ref={rowRef}>
+    <div class={`prop${cls}`} ref={rowRef} data-link-address={address.startsWith('$') ? undefined : address} data-link-type={def.type}>
       {animatable ? (
         <button class={`kbtn${keys ? ' has' : ''}${here >= 0 ? ' here' : ''}`} disabled={pendingValue} title={keys ? (here >= 0 ? t('common.deleteKeyframe') : t('inspector.addAKeyframeHere')) : t('inspector.animate')} onClick={toggleKey}>
           <svg viewBox="0 0 10 10"><path d="M5 .8 9.2 5 5 9.2.8 5z" fill={keys ? 'none' : 'none'} stroke="currentColor" stroke-width="1.3" /></svg>
@@ -207,8 +218,9 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
       <button class={`icon-btn xs more${kind !== 'static' ? ' on' : ''}`} disabled={pendingValue} title={t('inspector.options')} onClick={menu}><Icon name="more" /></button>
       {(kind === 'expression' || (kind === 'keyframes' && (raw as any).$expr !== undefined)) && (
         <div class="prop-extra">
-          <TextInput code value={(raw as any).$expr} onCommit={(src) => setRaw({ ...(raw as object), $expr: src } as Prop, t('inspector.expressionOfName', { name: label }))} />
-          {error ? <div class="prop-note err">{error}</div> : <div class="prop-note">= {pendingValue ? '…' : short(value)}</div>}
+          <ExprEditor value={(raw as any).$expr} doc={ctx.doc} compId={ctx.compId} layerId={own ? own[0] : null} type={def.type} error={error ?? null} now={pendingValue ? '…' : short(value)}
+            onCommit={(src) => setRaw({ ...(raw as object), $expr: src } as Prop, t('inspector.expressionOfName', { name: label }))}
+            onBake={own ? () => { const ops = bakeOps(ctx.doc, S.registry.peek(), ctx.compId, own[0], own[1]); if (ops.length) commit(t('expr.bakeOfName', { name: label }), ops); } : undefined} />
         </div>
       )}
       {kind === 'link' && (
@@ -516,17 +528,7 @@ function LayerParam({ ctx, path, value, onCommit }: { ctx: Ctx; path: string; va
 
 /** addresses a link may point to: tokens of the type, and properties of the same type */
 function LinkField({ ctx, def, value, onCommit }: { ctx: Ctx; def: PropDef; value: string; onCommit: (a: string) => void }) {
-  const options = useMemo(() => {
-    const out: string[] = [];
-    const tokenType = def.type === 'paint' ? 'color' : def.type;
-    for (const [n, t] of Object.entries(ctx.tokens)) if (t.type === tokenType) out.push(`@${n}`);
-    const c = ctx.doc.compositions[ctx.compId];
-    for (const [id, l] of Object.entries(c.layers)) {
-      for (const [n, d] of Object.entries(TRANSFORM_SCHEMA)) if (d.type === def.type) out.push(`${id}.transform.${n}`);
-      if (S.registry.value.hasNode(l.type)) for (const [n, d] of Object.entries(S.registry.value.node(l.type).props)) if (d.type === def.type) out.push(`${id}.${n}`);
-    }
-    return out;
-  }, [ctx.doc, ctx.compId, def.type]);
+  const options = useMemo(() => linkAddresses(ctx.doc, ctx.compId, S.registry.value, def.type), [ctx.doc, ctx.compId, def.type]);
   const id = `links-${def.type}`;
   return (
     <div class="field">
@@ -1341,6 +1343,7 @@ export function Inspector() {
   const isolated = prefs.value.sandboxPreview || sandboxedDoc(doc);
   const ev = useMemo(() => new Evaluator(doc, reg, { data: assetData, allowExpressions: !isolated }), [doc, reg, isolated]);
   const ctx: Ctx = { doc, compId, t: now, fps: c.fps, ev, tokens: doc.tokens, isolated };
+  setWireType((address) => addressType(doc, reg, compId, address));
   const sel = S.selection.value.filter((id) => c.layers[id]);
   if (sel.length > 1) return <div class="inspector"><MultiInspector ctx={ctx} ids={sel} /></div>;
   // a locked layer (by itself or its group) shows its settings without letting them change, and says why (plan K9)

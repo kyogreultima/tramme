@@ -496,3 +496,20 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .history-compare-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .history-compare figure { margin: 0; display: grid; gap: 2px; font-size: 11px; color: var(--text-2); }
 .history-compare img { width: 100%; border-radius: 4px; display: block; }
+
+/* an expression written with help (plan L16) */
+.expr-editor { display: grid; gap: 4px; }
+.field.expr-code { position: relative; padding: 0; }
+.field.expr-code textarea, .field.expr-code .expr-colours { font: 11px/1.5 var(--mono); padding: 8px 10px; margin: 0; white-space: pre; overflow: auto; tab-size: 2; letter-spacing: 0; border: 0; }
+.field.expr-code textarea { position: relative; z-index: 1; background: transparent; color: transparent; caret-color: var(--text); width: 100%; min-height: 52px; }
+.field.expr-code textarea::selection { background: var(--accent-soft); color: transparent; }
+.field.expr-code .expr-colours { position: absolute; inset: 0; overflow: hidden; color: var(--code); pointer-events: none; }
+.ex-keyword { color: var(--expr); } .ex-number { color: var(--key); } .ex-string { color: var(--ok); } .ex-comment { color: var(--text-3); font-style: italic; }
+.ex-name { color: var(--link); } .ex-math { color: var(--accent-text); } .ex-address { color: var(--ok); }
+.expr-complete { position: absolute; z-index: 5; left: 6px; top: calc(100% + 2px); min-width: 180px; max-width: 100%; display: grid; padding: 4px; border-radius: 8px; background: var(--float, #1d2433); box-shadow: var(--shadow-2); }
+.expr-complete .ex-opt { text-align: left; border: 0; background: none; color: inherit; font: var(--fs-sm) var(--mono); padding: 4px 8px; border-radius: 4px; min-height: 28px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.expr-complete .ex-opt.on { background: var(--hover); }
+.expr-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.wire-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 1000; overflow: visible; }
+.wire-layer path { fill: none; stroke: var(--accent, #FF4F79); stroke-width: 2; stroke-dasharray: 6 4; }
+.wire-layer circle { fill: var(--accent, #FF4F79); }

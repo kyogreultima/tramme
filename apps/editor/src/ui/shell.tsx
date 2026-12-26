@@ -25,6 +25,7 @@ import { QuestionDialog } from './QuestionDialog.tsx';
 import { CommandSearch } from './CommandSearch.tsx';
 import { CascadeDialog } from './CascadeDialog.tsx';
 import { TextBoxHost } from './LayerNote.tsx';
+import { WireHost } from './ExprEditor.tsx';
 import { SavePresetDialog } from './SavePreset.tsx';
 import { SourceMonitor } from './Source.tsx';
 import { MulticamPanel } from './Multicam.tsx';
@@ -195,5 +196,5 @@ export function Toasts() {
 
 /** the settings, the questions asked, the menus and the toasts, over any page (the question last: it waits on top) */
 export function Overlays() {
-  return <><SettingsDialog /><MenuHost /><Toasts /><QuestionDialog /><CommandSearch /><CascadeDialog /><TextBoxHost /><SavePresetDialog /><SaveHeldDialog /><LaterDocNotice /><DeviceSaveSheet /><SourceMonitor /><MulticamPanel /><FillerCutsPanel /><CaptionsEditorDialog /></>;
+  return <><SettingsDialog /><MenuHost /><Toasts /><QuestionDialog /><CommandSearch /><CascadeDialog /><TextBoxHost /><WireHost /><SavePresetDialog /><SaveHeldDialog /><LaterDocNotice /><DeviceSaveSheet /><SourceMonitor /><MulticamPanel /><FillerCutsPanel /><CaptionsEditorDialog /></>;
 }
