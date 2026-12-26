@@ -384,3 +384,8 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .graph-modes button.on { background: var(--accent, #FF4F79); color: #fff; }
 .graph-frame { margin: 0 6px 4px; }
 .graph-frame:disabled { opacity: .5; cursor: default; }
+.handle-fields { position: absolute; right: 60px; bottom: 28px; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 8px; border-radius: var(--r-md, 8px); background: var(--float); box-shadow: var(--shadow-2); }
+.graph-presets { max-width: calc(100% - 260px); flex-wrap: wrap; justify-content: flex-end; }
+.handle-field { display: flex; align-items: center; gap: 4px; font-size: 11px; }
+.handle-field .num { width: 62px; }
+.graph svg .handle-readout { fill: var(--text); font: 500 11px var(--mono); paint-order: stroke; stroke: var(--bg, #111); stroke-width: 3px; pointer-events: none; }

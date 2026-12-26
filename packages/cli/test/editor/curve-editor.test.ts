@@ -74,4 +74,41 @@ describe.skipIf(!CHROME)('the curve editor', () => {
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 180_000);
+
+  it('shows and sets a segment\'s handles as a length and an angle', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 4 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
+      await p.open();
+      await setup(page);
+      await page.evaluate(() => { (window as any).__tramme.S.keys.value = ['a|transform.position|0']; });
+      await page.waitForSelector('.handle-fields');
+      // the first segment eases out [0, 0, 0.58, 1]: leaving flat with no length, arriving at 42 %
+      const fields = () => page.$$eval('.handle-field input', (xs) => xs.map((x) => (x as HTMLInputElement).value));
+      expect(await fields()).toEqual(['0', '0', '42', '0']);
+      // the leaving handle set to 30 % at 20°
+      const inputs = await page.$$('.handle-field input');
+      await inputs[0].click({ count: 3 }); await page.keyboard.type('30'); await page.keyboard.press('Enter');
+      await sleep(150);
+      const again = await page.$$('.handle-field input');
+      await again[1].click({ count: 3 }); await page.keyboard.type('20'); await page.keyboard.press('Enter');
+      await sleep(150);
+      const ease = (await keysOfA(page))[0].ease as number[];
+      expect(ease[0]).toBeCloseTo(0.3);
+      expect(ease[1]).toBeCloseTo(0.3 * Math.tan((20 * Math.PI) / 180), 2);
+      expect(ease.slice(2)).toEqual([0.58, 1]);
+      // dragging a handle shows its numbers
+      const h = await page.$('.graph svg circle.handle');
+      const hb = (await h!.boundingBox())!;
+      await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(hb.x + 30, hb.y - 10, { steps: 4 });
+      expect(await page.$eval('.handle-readout', (x) => x.textContent)).toMatch(/% · -?\d+(\.\d)?°/);
+      await page.mouse.up();
+      await sleep(100);
+      expect(await page.$('.handle-readout')).toBeNull();
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 180_000);
 });

@@ -19,8 +19,8 @@ import { fileProject, sameFileProject } from '../files.ts';
 import { sandboxedDoc } from '../installed.ts';
 import { prefs } from '../settings.ts';
 import { animatedProps, keysOf, layerName, propPath, rulerLabel, snap, timecode } from '../model.ts';
-import { frameTimes, snapTime, speedSeries } from '../curve-view.ts';
-import { bandOf, noBrowserMenu } from './controls.tsx';
+import { frameTimes, handlesOf, snapTime, speedSeries, withHandle } from '../curve-view.ts';
+import { bandOf, noBrowserMenu, NumberField } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { propLabel } from './Timeline.tsx';
 import { m, t } from '../i18n/index.ts';
@@ -307,6 +307,24 @@ export function GraphEditor() {
     addEventListener('pointermove', move); addEventListener('pointerup', up);
   };
 
+  /** the chosen segment whose handles are numbers (plan L2.2): the first chosen key that starts a Bézier or a straight segment */
+  const chosenSegment = (() => {
+    for (const kid of S.keys.value) {
+      const [layer, prop, idx] = kid.split('|'), i = Number(idx), keys = keysOf(getAt(S.doc.peek(), propPath(compId, layer, prop)));
+      if (!keys || i >= keys.length - 1) continue;
+      const bz = bezierOf(keys[i].ease, doc.tokens);
+      if (bz !== 'hold') return { layer, prop, i, bz, key: keys[i] };
+    }
+    return null;
+  })();
+  /** a handle of the chosen segment set by its length and angle */
+  const setHandle = (which: 0 | 1, length: number, angle: number) => {
+    const sg = chosenSegment;
+    if (!sg) return;
+    commit(t('curves.segmentCurve'), [{ op: 'replace', path: `${propPath(compId, sg.layer, sg.prop)}/$k/${sg.i}`, value: { ...sg.key, ease: withHandle(sg.bz, which, length, angle) } }]);
+  };
+  const [readout, setReadout] = useState<{ x: number; y: number; length: number; angle: number } | null>(null);
+
   const dragHandle = (e: PointerEvent, ch: Channel, i: number, which: 0 | 1) => {
     e.stopPropagation();
     const svg = (e.currentTarget as SVGElement).ownerSVGElement!.getBoundingClientRect();
@@ -324,10 +342,13 @@ export function GraphEditor() {
       const next: Bezier = which === 0 ? [nx, ny, bz[2], bz[3]] : [bz[0], bz[1], nx, ny];
       const r = next.map((q) => +q.toFixed(3)) as Bezier;
       ops = [{ op: 'replace', path: `${keysPath(ch)}/${i}`, value: { ...a, ease: r } }];
+      // its length and angle shown while it moves (plan L2.2)
+      setReadout({ x, y, ...handlesOf(r)[which] });
       draft(ops);
     };
     const up = () => {
       removeEventListener('pointermove', move); removeEventListener('pointerup', up);
+      setReadout(null);
       if (ops.length) commit(t('curves.segmentCurve'), ops); else cancelDraft();
     };
     addEventListener('pointermove', move); addEventListener('pointerup', up);
@@ -421,6 +442,7 @@ export function GraphEditor() {
               </g>;
             }))}
             <line class="playhead" x1={X(now)} y1={0} x2={X(now)} y2={H} stroke="var(--text)" stroke-width={1.5} />
+            {readout && <text class="handle-readout" x={readout.x + 10} y={readout.y - 8}>{`${readout.length} % · ${readout.angle}°`}</text>}
           </svg>
           <div class="graph-side">
             <div class="graph-modes" role="group" aria-label={t('curves.view')}>
@@ -435,6 +457,15 @@ export function GraphEditor() {
             ))}
             {normalized && <div class="faint" style={{ fontSize: 10, padding: '4px 8px 2px' }}>{t('curves.normalizedValues')}</div>}
           </div>
+          {!speed && chosenSegment && <div class="handle-fields" role="group" aria-label={t('curves.handles')}>
+              {([0, 1] as const).map((w) => { const h = handlesOf(chosenSegment.bz)[w]; return (
+                <span key={w} class="handle-field" data-handle={w}>
+                  <span class="faint">{w ? t('curves.handleIn') : t('curves.handleOut')}</span>
+                  <NumberField value={h.length} step={1} min={0} max={100} unit="%" onCommit={(v) => setHandle(w, v, h.angle)} />
+                  <NumberField value={h.angle} step={1} min={-89} max={89} unit="°" onCommit={(v) => setHandle(w, h.length, v)} />
+                </span>
+              ); })}
+            </div>}
           <div class="graph-presets">
             {[...PRESETS, ...favouriteCurves().map((f) => [`${t(f.family)} ${t(f.label)}`, f.spec] as [string, EaseSpec]), ...Object.entries(doc.tokens).filter(([, tk]) => tk.type === 'ease').map(([n]) => [n, `@${n}`] as [string, EaseSpec])].map(([label, spec]) => (
               <button key={label} class="btn sm ghost" disabled={!sel1} title={sel1 ? t('curves.applyNameToThe', { name: label }) : t('curves.selectAKeyframe')} onClick={() => applyEase(spec)}>{label}</button>
