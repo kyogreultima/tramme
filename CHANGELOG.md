@@ -182,6 +182,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Double-click an image or a video to crop it in the picture: handles on the frame, the picture slid under it, a free or fixed ratio, Enter to keep it.
 - Drawing tools by the picture in the Atelier: select, text, rectangle, ellipse, line and arrow, pen, pencil and hand, each with its key.
 - Copy and paste groups with what they hold, Paste in place (Ctrl+Shift+V) and Paste here from the picture's menu.
+- Layers copied go on the system clipboard: paste them in another tab or project, with the files, fonts, tokens and styles they use.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -49,9 +49,23 @@ export function runEdit(cmd: EditCommand, extra: { at?: [number, number] } = {})
 }
 
 /** an editing key: true when it did something (and the browser's own action is held back) */
+/** when the last copy by a key was made: the system's copy event that follows puts it on the system's clipboard too (plan K13.2) */
+export const lastKeyCopy = { at: 0 };
+/** a paste by a key waits for the system's paste event, which may carry layers or a file from elsewhere; without one, the copy of this session is pasted */
+let pendingPaste: EditCommand | null = null;
+export function takePendingPaste(): EditCommand | null { const p = pendingPaste; pendingPaste = null; return p; }
+
 export function runEditKey(e: KeyboardEvent): boolean {
   const cmd = commandFor(e);
-  if (!cmd || !runEdit(cmd)) return false;
+  if (!cmd) return false;
+  // the browser's own copy and paste follow these keys (their events read and fill the system's clipboard)
+  if (cmd === 'copy') { if (!runEdit(cmd)) return false; lastKeyCopy.at = performance.now(); return true; }
+  if (cmd === 'paste' || cmd === 'pasteInPlace') {
+    pendingPaste = cmd;
+    setTimeout(() => { if (pendingPaste === cmd) { pendingPaste = null; runEdit(cmd); } }, 60);
+    return true;
+  }
+  if (!runEdit(cmd)) return false;
   e.preventDefault();
   return true;
 }

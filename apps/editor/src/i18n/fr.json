@@ -1801,6 +1801,7 @@
     "layerLockedName": "{name} est verrouillé : déverrouillez-le d’abord (Ctrl+Maj+K).",
     "isolate": "Afficher seul",
     "isolateOff": "Afficher tous les calques",
+    "pasteFilesMissing": "Les calques copiés utilisent des fichiers qui n’ont pas pu être apportés ici : {list}.",
     "alignLeft": "Bords gauches",
     "alignHCenter": "Centres, horizontalement",
     "alignRight": "Bords droits",

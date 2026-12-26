@@ -9,7 +9,8 @@ import { freshId, snap } from '../model.ts';
 import { MenuHost } from './controls.tsx';
 import { deleteSelection, duplicateSelection } from './LeftPanel.tsx';
 import { deleteKeys, pps } from './Timeline.tsx';
-import { rippleOnMagnetic, runEditKey } from './timeline/edit-keys.ts';
+import { lastKeyCopy, rippleOnMagnetic, runEditKey } from './timeline/edit-keys.ts';
+import { installClipboardEvents } from './clipboard-events.ts';
 import { markerJump } from './timeline/shortcuts.ts';
 import { uploads } from '../files.ts';
 import { cancelTranscription, transcriptions } from '../speech.ts';
@@ -54,7 +55,8 @@ export function useShortcuts() {
         const way = ALIGN_WAYS.find((w) => w.key === letter);
         if (way) { e.preventDefault(); alignSelection(way.how); return; }
       }
-      if (mod && !e.altKey && e.key.toLowerCase() === 'x' && S.selection.peek().length) { e.preventDefault(); cutLayers(deleteSelection); return; }
+      // cut: the browser's cut event that follows puts the copy on the system's clipboard too (plan K13.2)
+      if (mod && !e.altKey && e.key.toLowerCase() === 'x' && S.selection.peek().length) { cutLayers(deleteSelection); lastKeyCopy.at = performance.now(); return; }
       if (mod && !e.altKey && e.key.toLowerCase() === 'g') { e.preventDefault(); if (e.shiftKey) ungroupSelection(); else groupSelection(); return; }
       // locked and hidden by the key's place too, so a layout that moves the letters keeps them (plan K9)
       if (mod && e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) { e.preventDefault(); toggleLock(); return; }
@@ -129,10 +131,11 @@ export function useShortcuts() {
       nudge.dx = 0; nudge.dy = 0;
       if (ops.length) commit(t('panel.nudge'), ops); else cancelDraft();
     };
+    const clip = installClipboardEvents();
     addEventListener('keydown', key);
     addEventListener('keyup', up);
     addEventListener('blur', up);
-    return () => { removeEventListener('keydown', key); removeEventListener('keyup', up); removeEventListener('blur', up); };
+    return () => { clip(); removeEventListener('keydown', key); removeEventListener('keyup', up); removeEventListener('blur', up); };
   }, []);
 }
 

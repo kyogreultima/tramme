@@ -1801,6 +1801,7 @@
     "layerLockedName": "{name} is locked: unlock it first (Ctrl+Shift+K).",
     "isolate": "Show alone",
     "isolateOff": "Show all layers",
+    "pasteFilesMissing": "The layers copied use files that could not be brought here: {list}.",
     "alignLeft": "Left edges",
     "alignHCenter": "Centres, across",
     "alignRight": "Right edges",
