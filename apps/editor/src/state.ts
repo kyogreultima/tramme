@@ -41,6 +41,8 @@ export const S = {
   loop: signal(true),
   /** the part of the film played in a loop (plan L10.2), or the whole film */
   loopRange: signal<[number, number] | null>(null),
+  /** the playback's speed: 1, or the J K L shuttle's (2, 4, backwards -1, -2, -4; plan L10.3) */
+  playRate: signal(1),
   /** preview render size as a fraction of the composition, from the viewport's display size */
   previewScale: signal(0.5),
   selection: signal<string[]>([]),

@@ -2237,7 +2237,9 @@
     "timelineFollow": "Timeline while playing",
     "timelineFollowHint": "How the timeline follows the playhead: a page at a time, or continuously",
     "followPage": "By page",
-    "followSmooth": "Continuous"
+    "followSmooth": "Continuous",
+    "jklPlayback": "J K L playback",
+    "jklPlaybackHint": "L plays forwards (faster each time), J backwards, K stops. J and K then no longer go to the keys, and L no longer links clips."
   },
   "timeline": {
     "textAnimationBand": "{name}: {seconds} s. Drag to move, drag its edge to change its length",
@@ -2447,7 +2449,8 @@
     "loopingPart": "Playing a part in a loop: click to loop the whole film",
     "loopNothing": "Choose a clip or set an export range first",
     "goIn": "Go to the start of the range",
-    "goOut": "Go to the end of the range"
+    "goOut": "Go to the end of the range",
+    "playRate": "Playback speed"
   },
   "topbar": {
     "tenBit": "10 bits",

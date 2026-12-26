@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockTime, Runs, scrubWindow, step, type Clock } from '../src/playclock.ts';
+import { clockTime, Runs, scrubWindow, shuttle, shuttleClip, step, type Clock } from '../src/playclock.ts';
 
 describe('playclock', () => {
   it('reads the clock from its start', () => expect(clockTime({ at: 10, t0: 2, audio: false }, 11.5)).toBe(3.5));
@@ -20,5 +20,21 @@ describe('playclock', () => {
     expect(step({ at: 0, t0: 2, audio: false }, 1, 10, true, [2, 4])).toEqual({ t: 3, wrap: false, end: false });
     // without the loop on, the part changes nothing
     expect(step({ at: 0, t0: 3.5, audio: false }, 1, 10, false, [2, 4])).toEqual({ t: 4.5, wrap: false, end: false });
+  });
+  it('runs at the shuttle speed, backwards too (plan L10.3)', () => {
+    expect(step({ at: 0, t0: 2, audio: false, rate: 2 }, 1, 10, false)).toEqual({ t: 4, wrap: false, end: false });
+    expect(step({ at: 0, t0: 2, audio: false, rate: -1 }, 1, 10, false)).toEqual({ t: 1, wrap: false, end: false });
+    expect(step({ at: 0, t0: 1, audio: false, rate: -2 }, 1, 10, false)).toEqual({ t: 0, wrap: false, end: true });
+    expect(step({ at: 0, t0: 1, audio: false, rate: -1 }, 2, 10, true)).toEqual({ t: 9, wrap: true, end: false });
+  });
+  it('steps the shuttle: L faster forwards, J faster backwards, K stops', () => {
+    expect([shuttle(1, false, 'l'), shuttle(1, true, 'l'), shuttle(2, true, 'l'), shuttle(4, true, 'l')]).toEqual([1, 2, 4, 4]);
+    expect([shuttle(1, true, 'j'), shuttle(-1, true, 'j'), shuttle(-4, true, 'j'), shuttle(2, true, 'k')]).toEqual([-1, -2, -4, 0]);
+  });
+  it('plays a sound at the shuttle speed: the same file seconds, sooner', () => {
+    const c = { at: 4, duration: 2, rate: 1, fadeIn: 0.2, fadeOut: 0.4, envelope: [[4, -6], [6, 0]], lowCutCurve: null, offset: 1 } as never;
+    const s2 = shuttleClip(c, 2, 2) as { at: number; duration: number; rate: number; fadeIn: number; envelope: [number, number][] };
+    expect([s2.at, s2.duration, s2.rate, s2.fadeIn, s2.envelope]).toEqual([3, 1, 2, 0.1, [[3, -6], [4, 0]]]);
+    expect(shuttleClip(c, 2, 1)).toBe(c);
   });
 });

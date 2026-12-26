@@ -10,7 +10,7 @@ import { MenuHost } from './controls.tsx';
 import { deleteSelection, duplicateSelection } from './LeftPanel.tsx';
 import { deleteKeys, pps, zoomToSelection } from './Timeline.tsx';
 import { lastKeyCopy, rippleOnMagnetic, runEditKey } from './timeline/edit-keys.ts';
-import { addMarkerHere, goToBound, jumpKey, toggleRecord } from './command-actions.ts';
+import { addMarkerHere, goToBound, jumpKey, shuttleKey, toggleRecord } from './command-actions.ts';
 import { readLayout } from '../keyboard.ts';
 import { watching } from '../watch.ts';
 import { enterWatch, leaveWatch } from './WatchMode.tsx';
@@ -19,7 +19,7 @@ import { markerJump } from './timeline/shortcuts.ts';
 import { uploads } from '../files.ts';
 import { cancelTranscription, transcriptions } from '../speech.ts';
 import { SettingsDialog } from './Settings.tsx';
-import { settingsOpen } from '../settings.ts';
+import { prefs, settingsOpen } from '../settings.ts';
 import { DeviceSaveSheet } from './DeviceSaveSheet.tsx';
 import { QuestionDialog } from './QuestionDialog.tsx';
 import { CommandSearch } from './CommandSearch.tsx';
@@ -76,6 +76,11 @@ export function useShortcuts() {
       if (mod && e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) { e.preventDefault(); toggleLock(); return; }
       if (mod && e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'h' || e.code === 'KeyH')) { e.preventDefault(); toggleHide(); return; }
       if (mod && !e.altKey && (e.code === 'BracketRight' || e.code === 'BracketLeft')) { e.preventDefault(); arrange(e.code === 'BracketRight' ? (e.shiftKey ? 'front' : 'forward') : (e.shiftKey ? 'back' : 'backward')); return; }
+      // J K L: the shuttle, when the settings say so (plan L10.3); it goes before L's link and J and K's keys
+      if (prefs.peek().jklPlayback && !mod && !e.shiftKey && !e.altKey) {
+        const k = e.code === 'KeyJ' ? 'j' : e.code === 'KeyK' ? 'k' : e.code === 'KeyL' ? 'l' : (['j', 'k', 'l'] as const).find((x) => x === e.key.toLowerCase());
+        if (k) { e.preventDefault(); shuttleKey(k); return; }
+      }
       if (runEditKey(e)) return;
       // I and O: the start and the end of what an export renders (two marks on the ruler)
       if (!mod && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'i' || e.key.toLowerCase() === 'o')) {

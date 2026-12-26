@@ -19,6 +19,7 @@ import { snapSelectionToBeats } from './beat-actions.ts';
 import { zoomToSelection } from './Timeline.tsx';
 import { selectionSpan } from '../timeline-view.ts';
 import { exportRangeOf } from '../exportspan.ts';
+import { shuttle } from '../playclock.ts';
 import { cascadeTargets, cascading } from './CascadeDialog.tsx';
 import type { MenuEntry } from './controls.tsx';
 import type { DrawTool } from '../draw-tools.ts';
@@ -112,6 +113,14 @@ export function goToBound(which: 'in' | 'out') {
   const c = comp.peek(), span = exportRangeOf(c) ?? selectionSpan(c, chosen()) ?? [0, c.duration];
   S.playing.value = false;
   setTime(which === 'in' ? span[0] : span[1]);
+}
+
+/** the J K L shuttle (plan L10.3): L plays forwards faster, J backwards faster, K stops */
+export function shuttleKey(key: 'j' | 'k' | 'l') {
+  const next = shuttle(S.playRate.peek(), S.playing.peek(), key);
+  if (next === 0) { S.playing.value = false; S.playRate.value = 1; return; }
+  S.playRate.value = next;
+  S.playing.value = true;
 }
 
 /** the playhead on the previous or next key of the chosen layers, or of every layer (J, K) */

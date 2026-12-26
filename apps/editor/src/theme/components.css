@@ -466,3 +466,5 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 /* a part of the film played in a loop (plan L10.2) */
 .tl-loop-range { position: absolute; top: 7px; height: 4px; background: var(--ok, #22C55E); opacity: .6; border-radius: 2px; pointer-events: none; }
 .icon-btn.range { color: var(--ok, #22C55E); }
+/* the J K L shuttle's speed (plan L10.3) */
+.play-rate { font-size: 11px; padding: 0 4px; color: var(--accent, #FF4F79); }

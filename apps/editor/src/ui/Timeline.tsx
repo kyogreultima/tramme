@@ -108,6 +108,7 @@ export function Transport() {
         <button class="icon-btn" data-step="start" title={t('timeline.startHome')} onClick={() => setTime(0)}><Icon name="start" /></button>
         <button class="icon-btn" title={t('timeline.previousFrame')} onClick={() => frameStep(-1)}><Icon name="prev" /></button>
         <button class="icon-btn play" title={t('timeline.playSpace')} onClick={() => { S.playing.value = !playing; }}><Icon name={playing ? 'pause' : 'play'} /></button>
+        {playing && S.playRate.value !== 1 && <span class="play-rate mono" data-play-rate={S.playRate.value} title={t('timeline.playRate')}>{S.playRate.value < 0 ? '−' : ''}{Math.abs(S.playRate.value)}×</span>}
         <button class="icon-btn" title={t('timeline.nextFrame')} onClick={() => frameStep(1)}><Icon name="next" /></button>
         <button class="icon-btn" data-step="end" title={t('timeline.endEnd')} onClick={() => setTime(c.duration)}><Icon name="end" /></button>
         <button class={`icon-btn${S.loop.value ? ' on' : ''}${S.loopRange.value ? ' range' : ''}`} data-loop-range={S.loopRange.value ? 'on' : undefined} title={S.loopRange.value ? t('timeline.loopingPart') : t('timeline.loop')}

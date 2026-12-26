@@ -31,7 +31,7 @@ import { t } from './i18n/index.ts';
 import { MASTER_METER_ID, previewMeters } from './audio-meters.ts';
 import { audioEffectsKey } from './audio-key.ts';
 import { prefs } from './settings.ts';
-import { clockTime, scrubWindow, step, Runs, type Clock } from './playclock.ts';
+import { clockTime, scrubWindow, shuttleClip, step, Runs, type Clock } from './playclock.ts';
 import { packAsInstalled, packBySrc, packContext, reachedPacks, setPackLoader, shippedPacks } from './packs.ts';
 import { syncPluginTours } from './tours/index.ts';
 import { Preparer } from './prepare-run.ts';
@@ -171,8 +171,9 @@ class Preview {
     effect(() => {
       const playing = S.playing.value, solo = [...S.solo.value].sort(), doc = screenDoc.value;
       void S.compId.value;
-      if (!playing) { audioKey = ''; this.stopAudio(); return; }
-      const key = JSON.stringify([solo, audioEffectsKey(doc, compIdOf(doc))]);
+      // a pause ends the shuttle's speed too (plan L10.3)
+      if (!playing) { audioKey = ''; this.stopAudio(); if (S.playRate.peek() !== 1) S.playRate.value = 1; return; }
+      const key = JSON.stringify([solo, audioEffectsKey(doc, compIdOf(doc)), S.playRate.value]);
       if (key !== audioKey) { audioKey = key; this.play(); }
     });
     effect(() => { void S.previewScale.value; if (!prefs.value.prepare) this.prep.reset(); this.invalidate(); });
@@ -643,7 +644,7 @@ class Preview {
     const c = comp.peek();
     const s = step(this.clock, this.now(), c.duration, S.loop.peek(), S.loopRange.peek());
     if (s.wrap) { S.time.value = s.t; this.play(s.t); return; }
-    if (s.end) { setTime(c.duration); S.playing.value = false; return; }
+    if (s.end) { setTime(s.t); S.playing.value = false; return; }
     S.time.value = s.t;
   }
 
@@ -652,11 +653,15 @@ class Preview {
     const run = this.runs.begin();
     // the clock starts at once, before the sounds load: the frames drawn meanwhile read the new start, not the last playback
     // (the audio context runs on while paused: its old clock would land past the end, wrap and start the sound again)
-    this.clock = { at: performance.now() / 1000, t0: from, audio: false };
+    const rate = S.playRate.peek() || 1;
+    this.clock = { at: performance.now() / 1000, t0: from, audio: false, rate };
+    // backwards (the J K L shuttle, plan L10.3): no sound
+    if (rate < 0) return;
     const doc = screenDoc.peek();
     // audio layers and the sound of videos, each from its in point to its out point (the cuts)
     const solo = S.solo.peek();
-    const clips = audioClips(doc, compIdOf(doc)).filter((c) => c.at + c.duration > from && (!solo.size || solo.has(c.layerId)));
+    // faster forwards: each sound played at the shuttle's speed from here
+    const clips = audioClips(doc, compIdOf(doc)).filter((c) => c.at + c.duration > from && (!solo.size || solo.has(c.layerId))).map((c) => shuttleClip(c, from, rate));
     if (clips.length) this.ensureAudio();
     if (this.audio) await this.audio.resume();
     if (!this.audio || !this.renderer || !clips.length || !this.runs.live(run)) return;
@@ -668,7 +673,7 @@ class Preview {
     if (clips.some(needsPitch)) await loadPitch(ctx).catch(() => {});
     if (!S.playing.peek() || !this.runs.live(run)) return;
     const startAt = ctx.currentTime + 0.03;
-    this.clock = { at: startAt, t0: from, audio: true };
+    this.clock = { at: startAt, t0: from, audio: true, rate };
     // the mixer of the exports: filters, gain curves, fades, reverb and the shared room sound the same here
     this.playOut = ctx.createGain();
     this.playOut.connect(this.level!);
@@ -697,7 +702,7 @@ class Preview {
         el.play().catch(() => {});
         // a speed curve steers the element as it plays; under its slowest pace, it waits (a frozen frame is silent)
         const curve = c.rateCurve;
-        if (!curve) return;
+        if (!curve || rate !== 1) return;
         const steer = setInterval(() => {
           const now = clockTime(this.clock, this.audio!.currentTime), rate = curveAt(curve, now);
           if (rate < MIN_ELEMENT_RATE) { if (!el.paused) el.pause(); return; }

@@ -2237,7 +2237,9 @@
     "timelineFollow": "Timeline pendant la lecture",
     "timelineFollowHint": "Comment la timeline suit la tête de lecture : page par page, ou en continu",
     "followPage": "Par page",
-    "followSmooth": "En continu"
+    "followSmooth": "En continu",
+    "jklPlayback": "Lecture J K L",
+    "jklPlaybackHint": "L lit en avant (plus vite à chaque fois), J en arrière, K arrête. J et K ne vont alors plus aux clés, et L ne lie plus les clips."
   },
   "timeline": {
     "textAnimationBand": "{name} : {seconds} s. Glissez pour la déplacer, glissez son bord pour changer sa durée",
@@ -2447,7 +2449,8 @@
     "loopingPart": "Une partie lue en boucle : cliquez pour boucler tout le film",
     "loopNothing": "Choisissez d'abord un clip ou posez des bornes d'export",
     "goIn": "Aller au début des bornes",
-    "goOut": "Aller à la fin des bornes"
+    "goOut": "Aller à la fin des bornes",
+    "playRate": "Vitesse de lecture"
   },
   "topbar": {
     "tenBit": "10 bits",

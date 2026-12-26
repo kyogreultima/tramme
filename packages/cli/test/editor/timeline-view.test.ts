@@ -96,4 +96,37 @@ describe.skipIf(!CHROME)('long timelines', () => {
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 180_000);
+
+  it('plays with J K L when the settings say so (plan L10.3)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 20 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en', jklPlayback: true })); });
+      await p.open();
+      await page.addStyleTag({ content: '.toast { display: none !important; }' });
+      const state = () => page.evaluate(() => { const T = (window as any).__tramme; return { t: T.S.time.peek() as number, rate: T.S.playRate.peek() as number, playing: T.S.playing.peek() as boolean }; });
+      await page.evaluate(() => (window as any).__tramme.setTime(10));
+      await page.mouse.click(700, 300);
+      await page.keyboard.press('l');
+      await sleep(100);
+      expect((await state()).rate).toBe(1);
+      await page.keyboard.press('l');
+      await sleep(100);
+      expect((await state()).rate).toBe(2);
+      expect(await page.$eval('.play-rate', (el) => el.textContent)).toBe('2×');
+      const a = (await state()).t; await sleep(600); const b = (await state()).t;
+      expect(b - a).toBeGreaterThan(0.8);
+      // J: backwards
+      await page.keyboard.press('j');
+      await sleep(100);
+      const c = (await state()).t; await sleep(500); const d = (await state()).t;
+      expect((await state()).rate).toBe(-1);
+      expect(d).toBeLessThan(c);
+      // K: stopped, back to the normal speed
+      await page.keyboard.press('k');
+      await sleep(100);
+      expect(await state()).toMatchObject({ rate: 1, playing: false });
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 180_000);
 });

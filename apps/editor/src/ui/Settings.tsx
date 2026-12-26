@@ -127,6 +127,9 @@ function Preview() {
       <Row label={t('settings.timelineFollow')} hint={t('settings.timelineFollowHint')}>
         <Seg value={p.timelineFollow} options={[['page', t('settings.followPage')], ['smooth', t('settings.followSmooth')], ['off', t('common.off')]]} onChange={(v) => setPrefs({ timelineFollow: v as Preferences['timelineFollow'] })} />
       </Row>
+      <Row label={t('settings.jklPlayback')} hint={t('settings.jklPlaybackHint')}>
+        <Toggle on={p.jklPlayback} onChange={(v) => setPrefs({ jklPlayback: v })} />
+      </Row>
       <Row label={t('settings.scrubAudio')} hint={t('settings.scrubAudioHint')}>
         <Toggle on={p.scrubAudio} onChange={(v) => setPrefs({ scrubAudio: v })} />
       </Row>
