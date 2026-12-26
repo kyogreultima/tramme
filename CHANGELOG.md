@@ -187,6 +187,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The inspector sets several layers at once: shared settings, Mixed where they differ, and +10, -=5, *1.2 or /2 to change each layer's own value.
 - Number fields take sums, a share of their value (50%), units (12px, 45°, 500ms), the wheel while typing, a drag on the setting's name, and a double click for its default.
 - Deform in the picture: drag a corner pin's corners, slant layers (skewX, skewY), flip them, turn them from just outside a corner, resize from the middle with Alt, pictures keeping their proportions.
+- Camera and depth: views of the layers from above and from the side, depth and focus dragged there, a camera tool to move, zoom and focus the camera in the picture, and the camera moves at hand.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

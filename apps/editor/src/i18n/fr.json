@@ -2526,6 +2526,7 @@
     "pasteHere": "Coller ici",
     "pasteText": "Coller un texte",
     "rotateHint": "Glissez pour tourner le calque",
+    "tool_camera": "Caméra",
     "moveLayers": "Déplacer {n} calques",
     "dropHere": "Relâchez pour le poser sur l'image, ici",
     "dropHereMany": "Relâchez pour poser les {n} fichiers sur l'image, ici",
@@ -6257,5 +6258,19 @@
     "thisLayer": "Ce calque",
     "allCaptions": "Tous les sous-titres du film",
     "said": "Donner aux sous-titres le style {name}"
+  },
+  "depth": {
+    "title": "Caméra et profondeur",
+    "fromAbove": "Vue de dessus",
+    "fromSide": "Vue de côté",
+    "setFocus": "Faire la mise au point",
+    "setDepth": "Changer la profondeur",
+    "moveCamera": "Déplacer la caméra",
+    "zoomCamera": "Zoomer la caméra",
+    "focusHint": "La profondeur nette : {depth} px. Glissez-la.",
+    "layerHint": "{name} : profondeur {depth} px, flou {blur} px. Glissez-le plus près ou plus loin.",
+    "cameraMoves": "Mouvements de caméra",
+    "movesNeedShot": "Choisissez d’abord une vidéo ou une image",
+    "hint": "Outil Caméra (C) : glissez pour déplacer la caméra, la molette la zoome ({zoom} %), un clic sur un calque y fait la mise au point ({focus} px, flou {blur} px)."
   }
 }

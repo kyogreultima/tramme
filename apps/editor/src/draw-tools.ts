@@ -5,11 +5,13 @@
 import type { PathValue, Vec2 } from '@tramme/core';
 import { simplify } from './retouch.ts';
 
-export type DrawTool = 'select' | 'text' | 'rect' | 'ellipse' | 'line' | 'arrow' | 'pen' | 'pencil' | 'hand';
+export type DrawTool = 'select' | 'text' | 'rect' | 'ellipse' | 'line' | 'arrow' | 'pen' | 'pencil' | 'hand' | 'camera';
 /** the bar's tools, with their keys (the line's key, again, gives the arrow) */
 export const DRAW_TOOLS: { id: DrawTool; key: string; shift?: boolean }[] = [
   { id: 'select', key: 'v' }, { id: 'text', key: 't' }, { id: 'rect', key: 'r' }, { id: 'ellipse', key: 'e' },
   { id: 'line', key: 'l', shift: true }, { id: 'arrow', key: 'l', shift: true }, { id: 'pen', key: 'p' }, { id: 'pencil', key: 'n' }, { id: 'hand', key: 'h' },
+  // the composition's camera, moved and zoomed in the picture, focused by a click on a layer (plan K17)
+  { id: 'camera', key: 'c' },
 ];
 
 /** the tool a key chooses: none with Ctrl, Alt or a field; Shift+L goes from the line to the arrow and back */

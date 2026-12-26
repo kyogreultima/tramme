@@ -2526,6 +2526,7 @@
     "pasteHere": "Paste here",
     "pasteText": "Paste a text",
     "rotateHint": "Drag to turn the layer",
+    "tool_camera": "Camera",
     "moveLayers": "Move {n} layers",
     "dropHere": "Release to put it on the picture here",
     "dropHereMany": "Release to put the {n} files on the picture here",
@@ -3876,5 +3877,19 @@
     "thisLayer": "This layer",
     "allCaptions": "All the film's captions",
     "said": "Give the captions the {name} style"
+  },
+  "depth": {
+    "title": "Camera and depth",
+    "fromAbove": "From above",
+    "fromSide": "From the side",
+    "setFocus": "Focus the camera",
+    "setDepth": "Set the depth",
+    "moveCamera": "Move the camera",
+    "zoomCamera": "Zoom the camera",
+    "focusHint": "The depth kept sharp: {depth} px. Drag it.",
+    "layerHint": "{name}: depth {depth} px, blur {blur} px. Drag it nearer or further.",
+    "cameraMoves": "Camera moves",
+    "movesNeedShot": "Choose a video or a picture first",
+    "hint": "Camera tool (C): drag to move the camera, the wheel zooms it ({zoom} %), a click on a layer focuses there ({focus} px, blur {blur} px)."
   }
 }

@@ -1056,3 +1056,20 @@ svg.i.flip { transform: rotate(180deg); }
 
 /* just outside a corner the layer turns (plan K16) */
 .viewport svg.overlay .rotate-zone { fill: transparent; stroke: none; pointer-events: all; cursor: grab; }
+
+/* camera and depth (plan K17) */
+.viewport .depth-panel { position: absolute; right: 8px; bottom: 8px; z-index: 6; width: min(400px, calc(100% - 16px)); padding: 8px; border-radius: 8px; background: var(--surface-1, #1d2433); box-shadow: 0 2px 10px rgba(0, 0, 0, .3); }
+.viewport .depth-panel .depth-head { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 6px; }
+.viewport .depth-panel .depth-head .btn { margin-left: auto; font-weight: normal; }
+.viewport .depth-panel .depth-views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.viewport .depth-panel figure { margin: 0; }
+.viewport .depth-panel figcaption { font-size: 11px; opacity: .7; text-align: center; }
+.viewport .depth-panel svg { width: 100%; height: auto; background: rgba(127, 127, 127, .08); border-radius: 4px; }
+.depth-view .depth-frame { stroke: rgba(255, 255, 255, .35); stroke-dasharray: 3 2; }
+.depth-view .depth-screen { stroke: rgba(255, 255, 255, .6); stroke-width: 2; }
+.depth-view .depth-focus { stroke: var(--accent, #FF4F79); stroke-width: 2; stroke-dasharray: 5 3; cursor: ns-resize; }
+.depth-view .depth-layer { stroke: #2EC4B6; stroke-width: 4; stroke-linecap: round; cursor: ns-resize; }
+.depth-view .depth-layer.on { stroke: #FFC857; }
+.depth-view .depth-camera { fill: #fff; }
+.viewport .stage.tool-camera { cursor: move; }
+@media (max-width: 480px) { .viewport .depth-panel .depth-views { grid-template-columns: 1fr; } }

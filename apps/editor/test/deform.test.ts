@@ -13,7 +13,7 @@ describe('deforming in the picture (plan K16)', () => {
   });
   it('keeps the middle in place with Alt, even when the anchor is at a corner', () => {
     // the anchor at the top left (-100, -50): the middle is 100, 50 from it
-    const o = { ...base, anchor: [-100, -50] as [number, number], q: [300, 150], corner: [100, 50], fromCentre: true, proportional: false };
+    const o = { ...base, anchor: [-100, -50] as [number, number], q: [300, 150] as [number, number], corner: [100, 50] as [number, number], fromCentre: true, proportional: false };
     const r = cornerResize(o);
     // the corner 100, 50 from the middle reaches 300, 100 from it: twice as large
     expect(r.scale).toEqual([2, 2]);

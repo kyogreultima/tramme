@@ -22,6 +22,8 @@ import { commonBox, cornerScale, deltaIn, movedPositions, scaledAbout, transform
 import { comp, commit, draft, cancelDraft, S, select, viewDoc, previewDoc, toast, uiTime } from '../state.ts';
 import { decide } from '../ai/conversation.ts';
 import { editAtOps, flatTree, insertOps, layerColors, layerName, newLayer, parentOf, propPath, rawProp, topLayers } from '../model.ts';
+import { DepthPanel } from './DepthPanel.tsx';
+import { CAMERA_DEFAULTS, pannedBy, zoomedBy, type Cam } from '../depth-view.ts';
 import { CLICK_PX, DRAW_TOOLS, dragBox, drawnLayer, lineShape, pencilPath, penPath, toolForKey, type Drawn, type DrawTool, type PenPoint } from '../draw-tools.ts';
 import { assetData, preview, previewInfo, previewReady } from '../preview.ts';
 import { prefs, setPrefs, settingsOpen, type Preferences } from '../settings.ts';
@@ -37,7 +39,7 @@ import { grading, Scopes } from './Scopes.tsx';
 import { Loader } from './Logo.tsx';
 import { plainRenderMessage, readyRenderer } from '../render-message.ts';
 import { WebSceneFrames } from './WebSceneFrames.tsx';
-import { apply, corners, geometry, outline, poly, type Geo } from './geometry.ts';
+import { apply, corners, geometry, outline, poly, worldBox, type Geo } from './geometry.ts';
 import { openLayerMenu } from './LeftPanel.tsx';
 import { carriesFiles, draggedCount, dropHint, dropOnFrame, dropOnPicture, takeDrag } from './file-drop.tsx';
 import { ASSET_MIME, COMP_MIME } from './timeline/assets-drag.ts';
@@ -831,11 +833,38 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     if (commit(label, ops)) select([id]);
     return id;
   };
-  const toolLabel = (tl: DrawTool) => ({ select: t('viewport.tool_select'), text: t('viewport.tool_text'), rect: t('viewport.tool_rect'), ellipse: t('viewport.tool_ellipse'), line: t('viewport.tool_line'), arrow: t('viewport.tool_arrow'), pen: t('viewport.tool_pen'), pencil: t('viewport.tool_pencil'), hand: t('viewport.tool_hand') })[tl];
+  const toolLabel = (tl: DrawTool) => ({ select: t('viewport.tool_select'), text: t('viewport.tool_text'), rect: t('viewport.tool_rect'), ellipse: t('viewport.tool_ellipse'), line: t('viewport.tool_line'), arrow: t('viewport.tool_arrow'), pen: t('viewport.tool_pen'), pencil: t('viewport.tool_pencil'), hand: t('viewport.tool_hand'), camera: t('viewport.tool_camera') })[tl];
+  // ── the composition's camera (plan K17) ──
+  /** the camera as the composition has it at this instant */
+  const camNow = (): Cam => {
+    const read = (k: keyof Cam) => { try { return ev.value(`$comp.camera.${k}`, now, compId); } catch { return undefined; } };
+    if (!c.camera) return CAMERA_DEFAULTS;
+    return { pan: (read('pan') as Vec2) ?? CAMERA_DEFAULTS.pan, zoom: Number(read('zoom') ?? 1), perspective: Number(read('perspective') ?? 1000), focus: Number(read('focus') ?? 0), blur: Number(read('blur') ?? 0) };
+  };
+  const camOps = (k: keyof Cam, v: unknown) => editAtOps(S.doc.peek(), pointer('compositions', compId, 'camera', k), v, now, c.fps);
+  /** the camera tool: a drag moves the camera (the picture follows the pointer), a click on a layer focuses it there */
+  const dragCamera = (e: PointerEvent, a: Vec2) => {
+    const cam = camNow();
+    let moved = false, last: Vec2 | null = null;
+    track((ev2) => {
+      const b = toComp(ev2);
+      if (!moved && Math.hypot(b[0] - a[0], b[1] - a[1]) * scale < CLICK_PX) return;
+      moved = true;
+      last = pannedBy(cam, [b[0] - a[0], b[1] - a[1]]);
+      draft(camOps('pan', last));
+    }, () => {
+      if (moved && last) { commit(t('depth.moveCamera'), camOps('pan', last)); return; }
+      const id = pick(a), d = id ? c.layers[id]?.transform?.depth : undefined;
+      const depth = id ? (typeof d === 'number' ? d : Number(layerAt(id)?.transform.depth ?? 0)) : null;
+      if (depth !== null) commit(t('depth.setFocus'), camOps('focus', depth));
+    });
+  };
+
   /** a drag or a click with a tool other than the selection */
   const drawWith = (tl: DrawTool, e: PointerEvent) => {
     const a = toComp(e);
     if (tl === 'hand') { dragPan(e); return; }
+    if (tl === 'camera') { dragCamera(e, a); return; }
     if (tl === 'pen') { penDown(e, a); return; }
     if (tl === 'pencil') {
       const pts: Vec2[] = [a];
@@ -967,6 +996,8 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     e.preventDefault();
     const r = host.current!.getBoundingClientRect(), at: Vec2 = [e.clientX - r.left, e.clientY - r.top];
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? box.h : 1;
+    // the camera tool: the wheel zooms the composition's camera (plan K17)
+    if (!bare && S.tool.peek() === 'camera' && !(e.ctrlKey || e.metaKey)) { const cam = camNow(); commit(t('depth.zoomCamera'), camOps('zoom', zoomedBy(cam, Math.exp(-e.deltaY * unit * 0.0015)))); return; }
     if (e.ctrlKey || e.metaKey) { zoomTo(scale * Math.exp(-e.deltaY * unit * 0.0015), at); return; }
     const dx = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * unit, dy = (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * unit;
     pan.value = [pan.value[0] - dx, pan.value[1] - dy];
@@ -1043,6 +1074,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
         <button class={`icon-btn sm round rulers${S.rulers.value ? ' on' : ''}`} title={t('viewport.rulers')} aria-pressed={S.rulers.value} onClick={() => { S.rulers.value = !S.rulers.peek(); }}><Icon name="ruler" /></button>
         <button class={`icon-btn sm round magnet${S.magnet.value ? ' on' : ''}`} title={t('viewport.magnet')} aria-pressed={S.magnet.value} onClick={() => { S.magnet.value = !S.magnet.peek(); }}><Icon name="magnet" /></button>
         <button class={`icon-btn sm round${onion ? ' on' : ''}`} title={t('viewport.onionSkin')} onClick={() => { S.onion.value = !onion; }}><Icon name="onion" /></button>
+        <button class={`icon-btn sm round depth-toggle${S.depthView.value ? ' on' : ''}`} title={t('depth.title')} aria-pressed={S.depthView.value} onClick={() => { S.depthView.value = !S.depthView.peek(); }}><Icon name="layers" /></button>
         <span class="sep" />
         <QualityButton />
       </div>}
@@ -1078,8 +1110,16 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
           <NumberField value={c.guides?.[placing.axis]?.[placing.index] ?? 0} unit="px" step={1} onCommit={(v) => { commit(t('viewport.guideMove'), moveGuideOps(S.doc.peek(), compId, placing.axis, placing.index, v)); setPlacing(null); }} />
         </div><span /></div>
       </Popover>}
+      {!bare && S.depthView.value && (() => {
+        // the root layers by their depth, as the camera places them (plan K17)
+        const items = c.order.filter((id) => c.layers[id] && c.layers[id].visible !== false && c.layers[id].type !== 'audio').map((id) => {
+          const b = worldBox(layerAt, c, id, now), d = Number(layerAt(id)?.transform.depth ?? 0);
+          return b ? { id, x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.h, depth: d } : null;
+        }).filter((x): x is NonNullable<typeof x> => !!x);
+        return <DepthPanel items={items} cam={camNow()} compId={compId} comp={[c.width, c.height]} now={now} />;
+      })()}
       {!bare && <div class="draw-bar" role="toolbar" aria-label={t('viewport.tools')}>
-        {DRAW_TOOLS.map((x) => <button key={x.id} type="button" class={`icon-btn${S.tool.value === x.id ? ' on' : ''}`} data-tool={x.id} aria-pressed={S.tool.value === x.id} title={`${toolLabel(x.id)} (${x.shift ? 'Shift+' : ''}${x.key.toUpperCase()})`} onClick={() => { setPen(null); S.tool.value = x.id; }}><Icon name={({ select: 'cursor', text: 'text', rect: 'rect', ellipse: 'ellipse', line: 'line', arrow: 'arrow', pen: 'bezier', pencil: 'pencil', hand: 'hand' } as const)[x.id]} /></button>)}
+        {DRAW_TOOLS.map((x) => <button key={x.id} type="button" class={`icon-btn${S.tool.value === x.id ? ' on' : ''}`} data-tool={x.id} aria-pressed={S.tool.value === x.id} title={`${toolLabel(x.id)} (${x.shift ? 'Shift+' : ''}${x.key.toUpperCase()})`} onClick={() => { setPen(null); S.tool.value = x.id; }}><Icon name={({ select: 'cursor', text: 'text', rect: 'rect', ellipse: 'ellipse', line: 'line', arrow: 'arrow', pen: 'bezier', pencil: 'pencil', hand: 'hand', camera: 'film' } as const)[x.id]} /></button>)}
       </div>}
       <div class={`stage${picking.value ? ' picking' : ''}${scale * (window.devicePixelRatio || 1) >= 2 ? ' pixels' : ''}${!bare && S.tool.value !== 'select' ? ` drawing tool-${S.tool.value}` : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={onContextMenu} onDblClick={onDblClick} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         <WebSceneFrames doc={doc} compId={compId} now={now} scale={scale} projectId={projectId} layerAt={layerAt} />
