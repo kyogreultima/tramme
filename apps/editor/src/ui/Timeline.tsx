@@ -6,7 +6,7 @@
 
 import { signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { chapterList, chaptersOf, cutsOf, isLocked, layerActive, pointer, rippleTrimOps, rollOps, slideOps, slipOps, staticValue, toSequenceOps, type ColorSpace, type Composition, type Keyframe, type Layer, type Op, type SequenceTrack, type TextAnimator } from '@tramme/core';
+import { chapterList, chaptersOf, cutsOf, isLocked, layerActive, pointer, rippleTrimOps, rollOps, slideOps, slipOps, staticValue, toSequenceOps, type ColorSpace, type Composition, type Keyframe, type Layer, type Marker, type Op, type SequenceTrack, type TextAnimator } from '@tramme/core';
 import { animatorBands, animatorsOp, movedAnimators, type AnimatorBand } from '../animator-bands.ts';
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { clickSelect, comp, commit, draft, cancelDraft, S, select, selectAll, setTime, frameStep, toast, toggleFold, uiTime, viewDoc } from '../state.ts';
@@ -47,6 +47,8 @@ import { showLibrary } from './LeftPanel.tsx';
 import { prefs, setPrefs } from '../settings.ts';
 import { BEAT_EVERY, musicBed, nearestBeat, type BeatEvery } from '../beat-grid.ts';
 import { beatCache, beatsOf, snapSelectionToBeats } from './beat-actions.ts';
+import { addClipMarkerOps, MARKER_COLOURS, markerRows, removeMarkerOps, setMarkerOps } from '../markers.ts';
+import { MARKER_COLOUR_NAMES, MarkerListButton, MarkerName, openMarkerList } from './MarkerList.tsx';
 import { followsShots } from '../shot-motion.ts';
 import { defaultTransition, everyCutItems, followShots, invisibleCut, makeDefault, removeTransitions, shortFilesChoice } from './timeline/transition-actions.ts';
 
@@ -194,6 +196,8 @@ export function Timeline() {
   const fps = c.fps;
   const order = rows.flatMap((r) => (r.kind === 'layer' ? [r.item.id] : r.kind === 'track' ? r.ids : []));
   const [snapAt, setSnapAt] = useState<number | null>(null);
+  // the marker being renamed in place: its clip (empty: the composition's) and its id (plan L8)
+  const [renaming, setRenaming] = useState<string | null>(null);
   // the music's beats; keys and cuts snap on them while the beat grid is on (plan L7)
   const beats = useBeats(compId, prefs.value.beatGrid || 1), snapBeats = prefs.value.beatGrid ? beats : [];
   /** the lane an asset of the media panel is being dragged over */
@@ -417,6 +421,7 @@ export function Timeline() {
       before: [
         { section: t('timeline.atPlayhead', { time: timecode(at, fps) }) },
         { label: t('timeline.split'), icon: 'split', disabled: !inside || !!l.children, onClick: () => splitAt(id, at) },
+        { label: t('markers.addOnClip'), icon: 'marker', disabled: at < tin || at > tout, onClick: () => commit(t('markers.addOnClip'), addClipMarkerOps(S.doc.peek().compositions[compId], compId, id, at, t('timeline.markerN', { n: (l.markers?.length ?? 0) + 1 }))) },
         { label: t('timeline.trimStartToPlayhead'), icon: 'cutHead', disabled: !inside, onClick: () => commit(t('timeline.trimStartToPlayhead'), trimInOps(S.doc.peek(), compId, id, at)) },
         { label: t('timeline.trimEndToPlayhead'), icon: 'cutTail', disabled: !inside, onClick: () => commit(t('timeline.trimEndToPlayhead'), [{ op: 'add', path: `${lp}/out`, value: at }]) },
         { label: t('timeline.moveToPlayhead'), icon: 'arrow', disabled: at === tin, onClick: () => commit(t('timeline.moveToPlayhead'), shiftLayerOps(S.doc.peek(), compId, id, at - tin)) },
@@ -484,17 +489,37 @@ export function Timeline() {
     });
   };
 
-  /** a marker of the ruler: go there, or take it away */
-  const markerMenu = (e: MouseEvent, mid: string) => {
-    const list = c.markers ?? [], m = list.find((x) => x.id === mid);
+  /** a marker of the ruler or of a clip: go there, rename it, colour it, note it, or take it away (plan L8) */
+  const markerMenu = (e: MouseEvent, mid: string, layer?: string) => {
+    const m = markerRows(c).find((x) => x.id === mid && x.layer === layer);
     if (!m) return;
-    const at = list.indexOf(m), chapter = m.kind === 'chapter';
+    const chapter = m.kind === 'chapter', set = (label: string, patch: Partial<Marker>) => commit(label, setMarkerOps(S.doc.peek().compositions[compId], compId, mid, patch, layer));
     openMenu(e, [
-      { label: t('timeline.goToMarker'), icon: 'target', onClick: () => setTime(m.t) },
-      { label: chapter ? t('timeline.notAChapter') : t('timeline.makeAChapter'), icon: 'marker', onClick: () => commit(chapter ? t('timeline.notAChapter') : t('timeline.makeAChapter'), [chapter ? { op: 'remove', path: pointer('compositions', compId, 'markers', at, 'kind') } : { op: 'add', path: pointer('compositions', compId, 'markers', at, 'kind'), value: 'chapter' }]) },
+      { label: t('timeline.goToMarker'), icon: 'target', onClick: () => setTime(m.at) },
+      { label: t('markers.rename'), icon: 'edit', onClick: () => setRenaming(`${layer ?? ''}|${mid}`) },
+      { label: t('markers.note'), icon: 'chat', onClick: () => openMarkerList(mid) },
+      ...(layer ? [] : [{ label: chapter ? t('timeline.notAChapter') : t('timeline.makeAChapter'), icon: 'marker' as const, onClick: () => set(chapter ? t('timeline.notAChapter') : t('timeline.makeAChapter'), { kind: chapter ? undefined : 'chapter' }) }]),
+      { section: t('markers.colour') },
+      ...MARKER_COLOURS.map((col, i) => ({ label: t(MARKER_COLOUR_NAMES[i]), check: (m.color ?? '').toUpperCase() === col, onClick: () => set(t('markers.colour'), { color: col }) })),
+      ...(m.color ? [{ label: t('markers.noColour'), onClick: () => set(t('markers.colour'), { color: undefined }) }] : []),
       'sep',
-      { label: t('timeline.deleteMarker'), icon: 'trash', danger: true, onClick: () => commit(t('timeline.deleteMarker'), [{ op: 'replace', path: pointer('compositions', compId, 'markers'), value: list.filter((x) => x.id !== mid) }]) },
+      { label: t('markers.list'), icon: 'marker', onClick: () => openMarkerList() },
+      { label: t('timeline.deleteMarker'), icon: 'trash', danger: true, onClick: () => commit(t('timeline.deleteMarker'), removeMarkerOps(S.doc.peek().compositions[compId], compId, mid, layer)) },
     ]);
+  };
+
+  /** a marker's length, drawn from its end with the pointer (snapped on frames) */
+  const dragMarkerEnd = (e: PointerEvent, m: Marker) => {
+    e.stopPropagation(); e.preventDefault();
+    const c0 = S.doc.peek().compositions[compId];
+    let ops: Op[] = [];
+    const move = (ev: PointerEvent) => {
+      const end = snap(timeAt(ev.clientX), fps);
+      ops = setMarkerOps(c0, compId, m.id, { duration: Math.max(0, end - m.t) });
+      if (ops.length) draft(ops);
+    };
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); if (ops.length) commit(t('markers.length'), ops); else cancelDraft(); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
   };
 
   /** an empty place of the tracks or the ruler: the time there, the composition, the view */
@@ -529,6 +554,8 @@ export function Timeline() {
     if (key) { const [id, name, i] = key.split('|'); keyMenu(e, id, name, Number(i)); return; }
     const marker = el.closest<HTMLElement>('[data-marker]')?.dataset.marker;
     if (marker) { markerMenu(e, marker); return; }
+    const clipMarker = el.closest<HTMLElement>('[data-clip-marker]')?.dataset.clipMarker;
+    if (clipMarker) { const [layer, mid] = clipMarker.split('|'); markerMenu(e, mid, layer); return; }
     const layer = el.closest<HTMLElement>('.clip[data-layer], [data-row]');
     if (layer) { clipMenu(e, layer.dataset.layer ?? layer.dataset.row!); return; }
     timeMenu(e, el.closest('.tl-tracks, .tl-ruler') ? timeAt(e.clientX) : snap(S.time.peek(), fps));
@@ -559,6 +586,14 @@ export function Timeline() {
       <LoneBand compId={compId} id={id} layer={l} k={k} edge="out" />
       {l.type === 'text' && <AnimatorBands compId={compId} id={id} layer={l} span={b - a} k={k} />}
       {(b - a) * k > 60 && <span class="label">{layerName(id, l)}</span>}
+      {/* the clip's own markers, which follow it (plan L8) */}
+      {(l.markers ?? []).map((m) => (
+        <span key={m.id} class="clip-marker" data-clip-marker={`${id}|${m.id}`} style={{ left: ((l.in ?? 0) + m.t - a) * k, ...(m.color ? { '--mk': m.color } : {}) }} title={`${m.label ?? m.id}${m.note ? `\n${m.note}` : ''}`}
+          onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setTime((l.in ?? 0) + m.t); }}
+          onDblClick={(e) => { e.stopPropagation(); setRenaming(`${id}|${m.id}`); }}>
+          {renaming === `${id}|${m.id}` && <MarkerName value={m.label ?? ''} onDone={(v) => { setRenaming(null); if (v !== null && v !== (m.label ?? '')) commit(t('markers.rename'), setMarkerOps(S.doc.peek().compositions[compId], compId, m.id, { label: v }, id)); }} />}
+        </span>
+      ))}
       <span class="edge l" onPointerDown={(e) => dragClip(e, id, 'in')} />
       <span class="edge r" onPointerDown={(e) => dragClip(e, id, 'out')} />
     </div>
@@ -574,16 +609,22 @@ export function Timeline() {
 
   return (
     <div class="timeline" data-tour="timeline" style={{ '--names': `${namesW}px` }} onWheel={onWheel} onContextMenu={onMenu}>
-      <div class="tl-corner"><Icon name="layers" size={13} /><span class="tl-count">{t('timeline.nLayers', { n: Object.keys(c.layers).length })}</span><span class="grow" /><FoldButtons /></div>
+      <div class="tl-corner"><Icon name="layers" size={13} /><span class="tl-count">{t('timeline.nLayers', { n: Object.keys(c.layers).length })}</span><span class="grow" /><MarkerListButton /><FoldButtons /></div>
       <div class="tl-ruler" onPointerDown={scrubFrom}>
         <div style={{ position: 'absolute', inset: 0, transform: `translateX(${-scroll}px)` }}>
           {ticks.map((tk) => (
             <div key={tk.t} class={`tick${tk.major ? '' : ' minor'}`} style={{ left: X(tk.t) }}>{tk.major && <span>{rulerLabel(tk.t, fps)}</span>}</div>
           ))}
           {(c.markers || []).map((m) => (
-            <div key={m.id} data-marker={m.id} class={`tl-marker${m.kind === 'scene' ? ' scene' : m.kind === 'chapter' ? ' chapter' : m.kind === 'in' || m.kind === 'out' ? ` range ${m.kind}` : ''}`} style={{ left: X(m.t) }} title={`${m.label ?? m.id} · ${timecode(m.t, fps)}`}
-              onDblClick={(e) => { e.stopPropagation(); setTime(m.t); }}>
-              {k * 0.4 > 30 && <span>{m.kind === 'in' ? t('timeline.exportIn') : m.kind === 'out' ? t('timeline.exportOut') : m.label ?? m.id}</span>}
+            <div key={m.id} data-marker={m.id} class={`tl-marker${m.kind === 'scene' ? ' scene' : m.kind === 'chapter' ? ' chapter' : m.kind === 'in' || m.kind === 'out' ? ` range ${m.kind}` : ''}${m.color ? ' coloured' : ''}`} style={{ left: X(m.t), ...(m.color ? { '--mk': m.color } : {}) }} title={`${m.label ?? m.id} · ${timecode(m.t, fps)}${m.note ? `\n${m.note}` : ''}`}
+              onPointerDown={(e) => e.stopPropagation()} onClick={() => setTime(m.t)}
+              onDblClick={(e) => { e.stopPropagation(); setRenaming(`|${m.id}`); }}>
+              {/* its length, and the end that draws it (plan L8) */}
+              {!!m.duration && <i class="mk-span" style={{ width: m.duration * k }} />}
+              {m.kind !== 'in' && m.kind !== 'out' && <i class="mk-end" title={t('markers.length')} style={{ left: (m.duration ?? 0) * k }} onPointerDown={(e) => dragMarkerEnd(e, m)} />}
+              {renaming === `|${m.id}`
+                ? <MarkerName value={m.label ?? ''} onDone={(v) => { setRenaming(null); if (v !== null && v !== (m.label ?? '')) commit(t('markers.rename'), setMarkerOps(S.doc.peek().compositions[compId], compId, m.id, { label: v })); }} />
+                : k * 0.4 > 30 && <span>{m.kind === 'in' ? t('timeline.exportIn') : m.kind === 'out' ? t('timeline.exportOut') : m.label ?? m.id}{m.note ? ' ·' : ''}</span>}
             </div>
           ))}
           <Playhead x={X} />

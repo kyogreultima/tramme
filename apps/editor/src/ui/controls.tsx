@@ -609,3 +609,14 @@ export function Modal({ title, onClose, children, wide, above }: { title: string
     document.body,
   );
 }
+
+/** a text made here, saved as a file the person downloads (a CSV, a list) */
+export function saveTextFile(name: string, text: string, type = 'text/plain') {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** a file name from a title: its letters and digits, the rest as dashes */
+export const fileNameOf = (title: string, fallback: string) => (title || fallback).replace(/[^\p{L}\p{N}_-]+/gu, '-');

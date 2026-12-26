@@ -191,6 +191,8 @@ export interface Layer {
   styles?: StyleUse[];
   /** comp layers: N instances at once, placed by a layout, each parameter given by a rule */
   distribute?: Distribution;
+  /** the clip's own markers: their `t` counts from the layer's `in`, so they follow the clip when it moves */
+  markers?: Marker[];
 }
 
 /** where the instances of a distribution go, in the comp layer's own space (centred on its origin) */
@@ -282,6 +284,10 @@ export interface Marker {
   /** free category; the engine knows 'cut' (motion blur never straddles it) and 'hold' (frozen grain after it) */
   kind?: string;
   duration?: number;
+  /** its colour in the timeline (#RRGGBB) */
+  color?: string;
+  /** a note attached to it (what to change here, a comment for the edit) */
+  note?: string;
 }
 
 export interface MotionBlur {

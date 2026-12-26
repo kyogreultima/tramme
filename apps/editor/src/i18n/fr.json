@@ -6426,5 +6426,33 @@
     "every1": "Chaque temps",
     "everyN": "Un temps sur {n}",
     "onBeats": "Caler la sélection sur les temps"
+  },
+  "markers": {
+    "rename": "Renommer",
+    "note": "Note",
+    "notePlaceholder": "Une note",
+    "colour": "Couleur",
+    "noColour": "Sans couleur",
+    "length": "Durée du repère",
+    "list": "Repères",
+    "search": "Chercher dans les repères",
+    "empty": "Aucun repère pour l'instant. Appuyez sur M pour en poser un à la tête de lecture.",
+    "noneFound": "Aucun repère ne correspond.",
+    "onClip": "Sur ce clip",
+    "addOnClip": "Poser un repère de clip ici",
+    "copyText": "Copier en texte",
+    "copied": "{n} repères copiés",
+    "exportCsv": "Exporter en CSV",
+    "importCsv": "Importer un CSV",
+    "imported": "{n} repères importés",
+    "importedSkipped": "{n} repères importés, {skipped} lignes ignorées",
+    "pink": "Rose",
+    "orange": "Orange",
+    "yellow": "Jaune",
+    "green": "Vert",
+    "teal": "Turquoise",
+    "blue": "Bleu",
+    "violet": "Violet",
+    "grey": "Gris"
   }
 }

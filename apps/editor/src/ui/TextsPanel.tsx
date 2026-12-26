@@ -13,6 +13,7 @@ import { timecode } from '../model.ts';
 import { preview } from '../preview.ts';
 import { commit, S, select, toast } from '../state.ts';
 import { readJson } from './CaptionsEditor.tsx';
+import { fileNameOf, saveTextFile } from './controls.tsx';
 import { Icon } from './icons.tsx';
 
 /** the checks whose findings a text's row shows */
@@ -98,12 +99,7 @@ export function TextsPanel() {
     if (x.layerId) select([x.layerId]);
     S.time.value = Math.max(0, x.t);
   };
-  const exportCsv = () => {
-    const url = URL.createObjectURL(new Blob([textsCsv(list)], { type: 'text/csv' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = `${(doc.meta.title || 'texts').replace(/[^\p{L}\p{N}_-]+/gu, '-')}-texts.csv`; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const exportCsv = () => saveTextFile(`${fileNameOf(doc.meta.title, 'texts')}-texts.csv`, textsCsv(list), 'text/csv');
   const importCsv = async (f: File) => {
     const r = textsFromCsv(S.doc.peek(), list, await f.text(), transcriptOf);
     if (r.applied) await apply(t('texts.fromCsv', { n: r.applied }), r);

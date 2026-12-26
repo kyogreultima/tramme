@@ -420,3 +420,22 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .tl-beatbed .bed-wave { position: absolute; top: 0; bottom: 0; opacity: .25; }
 .tl-beatbed .bed-wave svg { width: 100%; height: 100%; fill: currentColor; }
 .icon-btn.beat-grid.on { color: var(--accent, #FF4F79); }
+
+/* markers: colour, length, clip markers, the list (plan L8) */
+.tl-marker.coloured::before { background: var(--mk); }
+.tl-marker.coloured span { color: var(--mk); }
+.tl-marker .mk-span { position: absolute; top: 20px; left: 0; height: 4px; background: var(--mk, var(--link)); opacity: .45; border-radius: 2px; pointer-events: none; }
+.tl-marker .mk-end { position: absolute; top: 16px; width: 8px; height: 12px; margin-left: -4px; cursor: ew-resize; }
+.tl-marker, .clip-marker { cursor: pointer; }
+.tl-marker .mk-rename, .clip-marker .mk-rename { position: absolute; top: 12px; left: 8px; width: 120px; font-size: 11px; z-index: 5; padding: 1px 4px; background: var(--bg-2, #1b1b1f); color: var(--text); border: 1px solid var(--accent); border-radius: 4px; }
+.clip-marker { position: absolute; top: 0; width: 2px; height: 7px; margin-left: -1px; background: var(--mk, var(--link)); border-radius: 0 0 1px 1px; z-index: 2; }
+.clip-marker::after { content: ''; position: absolute; inset: -2px -5px; }
+.marker-list { width: min(440px, calc(100vw - 16px)); }
+.marker-list-body { display: grid; gap: 8px; padding: 8px; }
+.marker-rows { display: grid; gap: 4px; max-height: 50vh; overflow: auto; }
+.marker-row { display: grid; grid-template-columns: auto 1fr; gap: 4px 6px; align-items: center; }
+.marker-row .mk-note { grid-column: 1 / -1; }
+.marker-row .mk-clip { grid-column: 2; font-size: 11px; }
+.marker-row .mk-time { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; background: none; border: 0; color: var(--text-2); cursor: pointer; }
+.marker-row .mk-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mk, var(--link)); }
+.marker-actions { display: flex; gap: 6px; flex-wrap: wrap; }

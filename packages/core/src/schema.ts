@@ -103,6 +103,16 @@ const distribution = z.strictObject({
   }).optional(),
 });
 
+const marker = z.strictObject({
+  id,
+  t: finite,
+  label: z.string().optional(),
+  kind: z.string().optional(),
+  duration: finite.optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  note: z.string().optional(),
+});
+
 const layer = z.strictObject({
   type: z.string().min(1),
   track: id.optional(),
@@ -124,15 +134,9 @@ const layer = z.strictObject({
   overrides: z.record(z.string(), prop).optional(),
   styles: z.array(styleUse).optional(),
   distribute: distribution.optional(),
+  markers: z.array(marker).optional(),
 });
 
-const marker = z.strictObject({
-  id,
-  t: finite,
-  label: z.string().optional(),
-  kind: z.string().optional(),
-  duration: finite.optional(),
-});
 
 const sequenceTrack = z.strictObject({
   id,

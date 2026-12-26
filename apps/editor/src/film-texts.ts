@@ -165,12 +165,12 @@ export function setTextOps(doc: TrammeDoc, x: FilmText, next: string, transcript
 }
 
 /** a CSV field written: quoted when it must be */
-const field = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+export const csvField = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
 /** the texts as a CSV for a reading or a translation: where, what, and an empty column for the new words */
 export function textsCsv(list: FilmText[]): string {
   const rows = [['key', 'composition', 'layer', 'field', 'time', 'text', 'new text'], ...list.map((x) => [x.key, x.compId, x.layer, x.field, x.t.toFixed(2), x.text, ''])];
-  return `${rows.map((r) => r.map(field).join(',')).join('\n')}\n`;
+  return `${rows.map((r) => r.map(csvField).join(',')).join('\n')}\n`;
 }
 
 /**

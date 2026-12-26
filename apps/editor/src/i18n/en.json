@@ -4043,5 +4043,33 @@
     "every1": "Every beat",
     "everyN": "One beat in {n}",
     "onBeats": "Put the selection on the beats"
+  },
+  "markers": {
+    "rename": "Rename",
+    "note": "Note",
+    "notePlaceholder": "A note",
+    "colour": "Colour",
+    "noColour": "No colour",
+    "length": "Marker length",
+    "list": "Markers",
+    "search": "Search the markers",
+    "empty": "No markers yet. Press M to add one at the playhead.",
+    "noneFound": "No marker matches.",
+    "onClip": "On this clip",
+    "addOnClip": "Add a clip marker here",
+    "copyText": "Copy as text",
+    "copied": "{n} markers copied",
+    "exportCsv": "Export CSV",
+    "importCsv": "Import CSV",
+    "imported": "{n} markers imported",
+    "importedSkipped": "{n} markers imported, {skipped} lines skipped",
+    "pink": "Pink",
+    "orange": "Orange",
+    "yellow": "Yellow",
+    "green": "Green",
+    "teal": "Teal",
+    "blue": "Blue",
+    "violet": "Violet",
+    "grey": "Grey"
   }
 }
