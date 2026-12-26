@@ -6288,6 +6288,13 @@
     "magnet": "Magnétisme",
     "play": "Lire ou mettre en pause",
     "trimIn": "Couper le début à la tête de lecture",
+    "searchHint": "Une commande, un effet, un calque, un réglage…",
+    "nothingFound": "Rien trouvé",
+    "kindCommand": "Commande",
+    "kindEffect": "Effet",
+    "kindPreset": "Preset",
+    "kindLayer": "Calque",
+    "kindSetting": "Réglage",
     "trimOut": "Couper la fin à la tête de lecture"
   }
 }

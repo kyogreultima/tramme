@@ -88,6 +88,8 @@ export interface Preferences {
   updateNotified: string;
   /** the / menu's commands used last, its first lines when it opens empty (at most six) */
   recentCommands: string[];
+  /** the command search's choices made last (Ctrl+K, plan K18), its first lines when it opens empty (at most six) */
+  recentSearch: string[];
   /** desktop app: a small floating button over the other apps while Tramme is behind them, with quick suggestions */
   quickLauncher: boolean;
   /** pictures made by a provider: the one by default (auto: the first connected), the quality (auto: the tool's choice), the size at most (small costs less) */
@@ -111,7 +113,7 @@ export interface Preferences {
 
 export const DEFAULT_PREFERENCES: Preferences = {
   language: 'auto', theme: DEFAULT_THEME, view: 'studio', motion: 'auto', still: 'display', blur: 'document', exactFrames: true, scrubAudio: true, sandboxPreview: false,
-  effectsDb: -8, musicDb: -14, duckDb: -12, varySounds: true, pairSounds: false, defaultTransition: 'crossfade', defaultTransitionSeconds: 0.5, bannedSounds: [], confirmPaid: true, paidPerTurn: 10, voiceProvider: 'auto', voiceShortlist: {}, voice: '', voiceModel: '', previewVolume: 1, previewMuted: false, proxies: true, prepare: true, lightEffects: true, quickMarks: false, fontFavourites: [], fontRecent: [], models: {}, pluginsOff: [], grants: [], areaConfirm: 'always', assistantTranscribes: false, assistantFetchesReal: false, acceptReadings: false, checkUpdates: true, lastUpdateCheck: 0, updateNotified: '', recentCommands: [], quickLauncher: false,
+  effectsDb: -8, musicDb: -14, duckDb: -12, varySounds: true, pairSounds: false, defaultTransition: 'crossfade', defaultTransitionSeconds: 0.5, bannedSounds: [], confirmPaid: true, paidPerTurn: 10, voiceProvider: 'auto', voiceShortlist: {}, voice: '', voiceModel: '', previewVolume: 1, previewMuted: false, proxies: true, prepare: true, lightEffects: true, quickMarks: false, fontFavourites: [], fontRecent: [], models: {}, pluginsOff: [], grants: [], areaConfirm: 'always', assistantTranscribes: false, assistantFetchesReal: false, acceptReadings: false, checkUpdates: true, lastUpdateCheck: 0, updateNotified: '', recentCommands: [], recentSearch: [], quickLauncher: false,
   pictureProvider: 'auto', pictureQuality: 'auto', pictureSize: 'large', styleFrames: 2,
   videoProvider: 'auto', videoSeconds: 8, dictation: 'auto', dictationPicked: false, watermark: true, watermarkTold: false,
 };
@@ -212,6 +214,7 @@ export function checked(saved: Partial<Preferences>): Preferences {
     p.updateNotified = typeof p.updateNotified === 'string' ? p.updateNotified : '';
     p.quickLauncher = p.quickLauncher === true;
     p.recentCommands = Array.isArray(p.recentCommands) ? p.recentCommands.filter((x) => typeof x === 'string').slice(0, 6) : [];
+    p.recentSearch = Array.isArray(p.recentSearch) ? p.recentSearch.filter((x) => typeof x === 'string').slice(0, 6) : [];
     if (!['auto', 'openai', 'gemini', 'zai', 'hydracept'].includes(p.pictureProvider)) p.pictureProvider = DEFAULT_PREFERENCES.pictureProvider;
     if (!['auto', 'low', 'medium', 'high'].includes(p.pictureQuality)) p.pictureQuality = DEFAULT_PREFERENCES.pictureQuality;
     if (!['small', 'large'].includes(p.pictureSize)) p.pictureSize = DEFAULT_PREFERENCES.pictureSize;
@@ -241,10 +244,10 @@ export function setPrefs(patch: Partial<Preferences>) {
 /** the model a local tool runs for a task on this computer */
 export const chosenModel = (task: ModelTask): ModelEntry => resolveModel(task, prefs.peek().models[task]);
 
-/** a command of the / menu was used: it opens the menu first, at most six kept */
-export function commandUsed(name: string) {
-  const rec = prefs.peek().recentCommands, next = [name, ...rec.filter((n) => n !== name)].slice(0, 6);
-  if (next.some((n, i) => n !== rec[i])) setPrefs({ recentCommands: next });
+/** a command of the / menu (or a choice of the command search) was used: it opens the menu first, at most six kept */
+export function commandUsed(name: string, list: 'recentCommands' | 'recentSearch' = 'recentCommands') {
+  const rec = prefs.peek()[list], next = [name, ...rec.filter((n) => n !== name)].slice(0, 6);
+  if (next.some((n, i) => n !== rec[i])) setPrefs({ [list]: next });
 }
 
 /** back to the defaults; the language stays as chosen */

@@ -3907,6 +3907,13 @@
     "magnet": "Snapping",
     "play": "Play or pause",
     "trimIn": "Trim the start to the playhead",
+    "searchHint": "A command, an effect, a layer, a setting…",
+    "nothingFound": "Nothing found",
+    "kindCommand": "Command",
+    "kindEffect": "Effect",
+    "kindPreset": "Preset",
+    "kindLayer": "Layer",
+    "kindSetting": "Setting",
     "trimOut": "Trim the end to the playhead"
   }
 }

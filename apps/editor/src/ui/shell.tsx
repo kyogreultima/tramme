@@ -19,6 +19,7 @@ import { SettingsDialog } from './Settings.tsx';
 import { settingsOpen } from '../settings.ts';
 import { DeviceSaveSheet } from './DeviceSaveSheet.tsx';
 import { QuestionDialog } from './QuestionDialog.tsx';
+import { CommandSearch } from './CommandSearch.tsx';
 import { SavePresetDialog } from './SavePreset.tsx';
 import { SourceMonitor } from './Source.tsx';
 import { MulticamPanel } from './Multicam.tsx';
@@ -44,6 +45,8 @@ export function useShortcuts() {
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow().catch((x) => toast(x.message, 'error')); return; }
       if (mod && e.key === ',') { e.preventDefault(); settingsOpen.value = !settingsOpen.value; return; }
+      // the command search (plan K18.2), from a field too, as the browser's own Ctrl+K would take the focus away
+      if (mod && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) { e.preventDefault(); S.commandSearch.value = !S.commandSearch.peek(); return; }
       if (typing) return;
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
       if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
@@ -169,5 +172,5 @@ export function Toasts() {
 
 /** the settings, the questions asked, the menus and the toasts, over any page (the question last: it waits on top) */
 export function Overlays() {
-  return <><SettingsDialog /><MenuHost /><Toasts /><QuestionDialog /><SavePresetDialog /><SaveHeldDialog /><LaterDocNotice /><DeviceSaveSheet /><SourceMonitor /><MulticamPanel /><FillerCutsPanel /><CaptionsEditorDialog /></>;
+  return <><SettingsDialog /><MenuHost /><Toasts /><QuestionDialog /><CommandSearch /><SavePresetDialog /><SaveHeldDialog /><LaterDocNotice /><DeviceSaveSheet /><SourceMonitor /><MulticamPanel /><FillerCutsPanel /><CaptionsEditorDialog /></>;
 }

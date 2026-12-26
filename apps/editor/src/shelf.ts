@@ -94,7 +94,8 @@ export interface ShelfContext { doc: TrammeDoc; compId: string; selection: reado
 /** what an entry does on this document: its operations and what to select after, or what it still needs */
 export type ShelfResult = { label: string; ops: Op[]; select?: string[] } | { needs: 'selection' | 'cut' | 'input' | 'nothing' | 'handles'; tool?: string; said?: string; missing?: number };
 
-const words = (...texts: (string | undefined)[]) => [...new Set(texts.filter((x): x is string => !!x).flatMap((x) => inEveryLanguage(x)))];
+/** an entry's words in every language of the interface: what a search in either language finds */
+export const words = (...texts: (string | undefined)[]) => [...new Set(texts.filter((x): x is string => !!x).flatMap((x) => inEveryLanguage(x)))];
 
 /** the names of the backgrounds and the transitions (keys written whole, so the catalogs' check finds them) */
 const SURFACE_NAMES: Record<SurfaceKind, string> = {
@@ -392,10 +393,10 @@ function queryWords(query: string): string[] {
 }
 
 /** the entries a query finds, best first: every word of it (or a synonym) begins a word of the entry's names, words or details */
-export function searchShelf(entries: ShelfEntry[], query: string): ShelfEntry[] {
+export function searchShelf<E extends Pick<ShelfEntry, 'words' | 'title' | 'detail'>>(entries: E[], query: string): E[] {
   const q = queryWords(query);
   if (!q.length) return entries;
-  const scored: [ShelfEntry, number][] = [];
+  const scored: [E, number][] = [];
   for (const e of entries) {
     const hay = fold([...e.words, tr(e.title), e.detail ? tr(e.detail) : ''].join(' '));
     const title = fold([tr(e.title), ...inEveryLanguage(e.title)].join(' '));
