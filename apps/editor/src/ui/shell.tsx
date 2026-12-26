@@ -26,6 +26,7 @@ import { cancelVoiceover } from '../voiceover-run.ts';
 import { setRangeOps } from '../exportspan.ts';
 import { t } from '../i18n/index.ts';
 import { LaterDocNotice, SaveHeldDialog } from './SaveHeld.tsx';
+import { spacePan, viewControl, viewKey } from '../view-zoom.ts';
 import { ALIGN_WAYS, alignSelection, nudgeOps, arrange, cutLayers, groupSelection, toggleHide, toggleIsolate, toggleLock, ungroupSelection } from './layer-actions.ts';
 
 /** the shortcuts of a project open, the same in the studio and the atelier */
@@ -34,6 +35,7 @@ const nudge = { dx: 0, dy: 0 };
 
 export function useShortcuts() {
   useEffect(() => {
+    let spaceHeld = false;
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       const typing = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
@@ -69,7 +71,15 @@ export function useShortcuts() {
       // Shift+Z: the whole timeline in view
       if (!mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); pps.value = 0; return; }
       if (!mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); toggleIsolate(); return; }
-      if (e.code === 'Space') { e.preventDefault(); S.playing.value = !S.playing.value; return; }
+      // Space plays when it is let go, unless it moved the view while held (plan K11)
+      if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { spaceHeld = true; spacePan.used = false; } return; }
+      // the view's keys (plan K11)
+      const view = viewKey(e);
+      if (view) {
+        e.preventDefault();
+        if (view === 'fit') viewControl.fit?.(); else if (view === 'selection') viewControl.frameSelection?.(); else if (view === 'actual') viewControl.actual?.(); else viewControl.step?.(view === 'in' ? 1 : -1);
+        return;
+      }
       // Alt and the arrows move the chosen layers by 1 px, with Shift by 10 (plan K7); a key held is one change
       if (e.altKey && !mod && e.key.startsWith('Arrow') && S.selection.peek().length) {
         e.preventDefault();
@@ -108,6 +118,12 @@ export function useShortcuts() {
     };
     // the arrow let go (or the window left): the layers' move written, one change
     const up = (e: KeyboardEvent | FocusEvent) => {
+      if (e instanceof KeyboardEvent && e.code === 'Space') {
+        if (spaceHeld && !spacePan.used) S.playing.value = !S.playing.value;
+        spaceHeld = false; spacePan.used = false;
+        return;
+      }
+      if (!(e instanceof KeyboardEvent)) spaceHeld = false;
       if ((e instanceof KeyboardEvent && !e.key.startsWith('Arrow')) || (!nudge.dx && !nudge.dy)) return;
       const ops = nudgeOps(nudge.dx, nudge.dy);
       nudge.dx = 0; nudge.dy = 0;

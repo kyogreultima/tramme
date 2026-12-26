@@ -12,6 +12,7 @@ import { ALIGN_WAYS, alignSelection, alignToLabel, distributeSelection, sameSize
 import { TextInPicture, type Writing } from './TextInPicture.tsx';
 import { CropInPicture, type Cropping } from './CropInPicture.tsx';
 import { croppable, type CropProps } from '../crop.ts';
+import { clampZoom, frameBoxView, MAX_ZOOM, MIN_ZOOM, panAbout, spacePan, viewControl, zoomStep } from '../view-zoom.ts';
 import { addKeyOps, bendOps, defaultBend, draggedBend, moveKeyOps, nearestDot, pathTimes, positionKeys } from '../motion-path.ts';
 import { atLevel, enterGroup, marqueeHits, rectBetween } from '../select-picture.ts';
 import { addGuideOps, clearGuidesOps, gridColumns, gridLines, lockGuidesOps, moveGuideOps, rulerMarks, type GuideAxis } from '../guides.ts';
@@ -787,7 +788,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     touches.current.set(e.pointerId, [e.clientX, e.clientY]);
     const g = pinch.current;
     if (!g || touches.current.size < 2) return;
-    const s = Math.min(8, Math.max(0.05, (g.s0 * dist()) / g.d0)), m = mid(), o = origin(c.width * s, c.height * s);
+    const s = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (g.s0 * dist()) / g.d0)), m = mid(), o = origin(c.width * s, c.height * s);
     zoom.value = s;
     pan.value = [m[0] - g.u[0] * s - o[0], m[1] - g.u[1] * s - o[1]];
   };
@@ -808,7 +809,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
       preview.invalidate();
       return;
     }
-    if (e.button === 1 || (e.button === 0 && spaceDown)) { e.preventDefault(); dragPan(e); return; }
+    if (e.button === 1 || (e.button === 0 && spaceDown)) { e.preventDefault(); if (spaceDown) spacePan.used = true; dragPan(e); return; }
     if (e.button !== 0 || S.draft.peek()) return;
     const p = toComp(e);
     if (intercept?.(p, e, () => pick(p), toComp)) return;
@@ -831,17 +832,40 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     setHover(id && !selected.includes(id) ? id : null);
   };
 
+  /** the zoom set, the point at `at` (the view's box; its middle by default) kept where it is (plan K11) */
+  const zoomTo = (next: number, at?: Vec2) => {
+    const n = clampZoom(next), a = at ?? [inLeft + (box.w - inLeft - inRight) / 2, inTop + (box.h - inTop - inBottom) / 2];
+    pan.value = panAbout(a, scale, n, left, top, origin(c.width * n, c.height * n));
+    zoom.value = n;
+  };
+  /** the chosen layers framed in the view, or the whole picture with nothing chosen */
+  const frameSelection = () => {
+    const items = selected.map((id) => geometry(layerAt, c, id, now)).filter((g): g is Geo => !!g);
+    if (!items.length) { zoom.value = 'fit'; pan.value = [0, 0]; return; }
+    const b = commonBox(items.map((g) => outline(g, c))), roomW = box.w - inLeft - inRight, roomH = box.h - inTop - inBottom;
+    const v = frameBoxView(b, [c.width, c.height], { w: roomW, h: roomH, mid: [inLeft + roomW / 2, inTop + roomH / 2] }, origin);
+    zoom.value = v.scale; pan.value = v.pan;
+  };
+  viewControl.fit = () => { zoom.value = 'fit'; pan.value = [0, 0]; };
+  viewControl.frameSelection = frameSelection;
+  viewControl.actual = () => zoomTo(1);
+  viewControl.step = (dir) => zoomTo(zoomStep(scale, dir));
+  useEffect(() => () => { delete viewControl.fit; delete viewControl.frameSelection; delete viewControl.actual; delete viewControl.step; }, []);
+
+  /** Ctrl and the wheel (or a pinch on a touchpad) zoom about the pointer; the wheel alone, or two fingers on a touchpad, move the view; Shift moves it sideways */
   const onWheel = (e: WheelEvent) => {
-    if (!(e.ctrlKey || e.metaKey)) return;
     e.preventDefault();
-    const k = Math.exp(-e.deltaY * 0.0015);
-    const next = Math.min(8, Math.max(0.05, scale * k));
-    zoom.value = next;
+    const r = host.current!.getBoundingClientRect(), at: Vec2 = [e.clientX - r.left, e.clientY - r.top];
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? box.h : 1;
+    if (e.ctrlKey || e.metaKey) { zoomTo(scale * Math.exp(-e.deltaY * unit * 0.0015), at); return; }
+    const dx = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * unit, dy = (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * unit;
+    pan.value = [pan.value[0] - dx, pan.value[1] - dy];
   };
 
   const zoomMenu = (e: MouseEvent) => openMenu((e.currentTarget as HTMLElement).getBoundingClientRect(), [
     { label: t('viewport.fit'), hint: t('viewport.shift1'), onClick: () => { zoom.value = 'fit'; pan.value = [0, 0]; } },
-    ...[0.25, 0.5, 1, 2].map((z) => ({ label: `${z * 100} %`, onClick: () => { zoom.value = z; } })),
+    { label: t('viewport.frameSelection'), hint: t('viewport.shift2'), onClick: frameSelection },
+    ...[0.25, 0.5, 1, 2, 4, 8, 32].map((z) => ({ label: `${z * 100} %`, hint: z === 1 ? 'Ctrl+0' : undefined, onClick: () => zoomTo(z) })),
   ]);
 
   /** the onion skin of a selected drawn-animation layer: the drawings either side of the current one, tinted, at rest only */
@@ -944,7 +968,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
           <NumberField value={c.guides?.[placing.axis]?.[placing.index] ?? 0} unit="px" step={1} onCommit={(v) => { commit(t('viewport.guideMove'), moveGuideOps(S.doc.peek(), compId, placing.axis, placing.index, v)); setPlacing(null); }} />
         </div><span /></div>
       </Popover>}
-      <div class={`stage${picking.value ? ' picking' : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={onContextMenu} onDblClick={onDblClick} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+      <div class={`stage${picking.value ? ' picking' : ''}${scale * (window.devicePixelRatio || 1) >= 2 ? ' pixels' : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={onContextMenu} onDblClick={onDblClick} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         <WebSceneFrames doc={doc} compId={compId} now={now} scale={scale} projectId={projectId} layerAt={layerAt} />
         {writing && writing.compId === compId && (() => {
           // its last place kept while the preview is made anew (a zoom, a quality change): the field is never taken away mid-word

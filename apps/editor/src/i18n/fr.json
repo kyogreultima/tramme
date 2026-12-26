@@ -2503,6 +2503,8 @@
     "cropFree": "Libre",
     "cropSource": "D’origine",
     "cropDone": "Terminé",
+    "frameSelection": "Cadrer la sélection",
+    "shift2": "Maj+2",
     "moveLayers": "Déplacer {n} calques",
     "dropHere": "Relâchez pour le poser sur l'image, ici",
     "dropHereMany": "Relâchez pour poser les {n} fichiers sur l'image, ici",

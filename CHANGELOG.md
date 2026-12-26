@@ -276,6 +276,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A variable font was registered at weight 400 only, so other weights were faked bold.
 - A text field no longer commits twice when Enter is pressed (Enter, then leaving the field), which made two undo steps.
 - The springtime colour look no longer shares its French name with the spring motion.
+- The picture zooms toward the pointer, Shift+1, Shift+2, Ctrl+0 and Ctrl+plus or minus work, the wheel moves the view, zoom reaches 3200 %, and Space held to move the view no longer starts playback.
 
 ## [0.39.1] - 2026-12-07
 

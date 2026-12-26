@@ -2503,6 +2503,8 @@
     "cropFree": "Free",
     "cropSource": "Original",
     "cropDone": "Done",
+    "frameSelection": "Frame the selection",
+    "shift2": "Shift+2",
     "moveLayers": "Move {n} layers",
     "dropHere": "Release to put it on the picture here",
     "dropHereMany": "Release to put the {n} files on the picture here",
