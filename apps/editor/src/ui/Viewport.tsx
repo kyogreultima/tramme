@@ -6,9 +6,10 @@
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
+import { subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
-import { commonBox, cornerScale, movedPositions, scaledAbout, transformManyOps, turnedAbout, type Affine, type Placed } from '../move-many.ts';
+import { SNAP_PX, snapAngle, snapCorner, snapMove, snapPoint, snapTargets, type SnapGap, type SnapLine, type SnapTargets } from '../snap-picture.ts';
+import { commonBox, cornerScale, deltaIn, movedPositions, scaledAbout, transformManyOps, turnedAbout, type Affine, type Placed } from '../move-many.ts';
 import { comp, commit, draft, cancelDraft, S, select, viewDoc, previewDoc, toast, uiTime } from '../state.ts';
 import { decide } from '../ai/conversation.ts';
 import { editAtOps, flatTree, layerName, parentOf, propPath, rawProp, topLayers } from '../model.ts';
@@ -100,6 +101,8 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   const [box, setBox] = useState({ w: 800, h: 600 });
   const [hover, setHover] = useState<string | null>(null);
   const [spaceDown, setSpace] = useState(false);
+  /** the lines and gaps a gesture snaps to, while it does (plan K2) */
+  const [snapped, setSnapped] = useState<{ lines: SnapLine[]; gaps: SnapGap[] } | null>(null);
   const c = comp.value, doc = viewDoc.value, now = uiTime.value, playing = S.playing.value, compId = S.compId.value;
   const projectId = S.project.value?.id, docUrl = S.docUrl.value;
   const reg = S.registry.value;
@@ -232,21 +235,41 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   };
   const opsFor = (id: string, name: string, v: unknown) => editAtOps(S.doc.peek(), pathOf(id, name), v, S.time.peek(), c.fps);
 
+  // ── snapping in the picture (plan K2) ──
+  /** what a gesture snaps to, worked out when it starts: the frame, the other layers shown now, the safe zones shown */
+  const targetsFor = (moving: string[]): SnapTargets => {
+    // what moves, what it holds, and the groups that hold it (they move with it)
+    const away = new Set(moving.flatMap((id) => { const up: string[] = []; for (let q = parentOf(c, id); q; q = parentOf(c, q)) up.push(q); return [...subtree(c, id), ...up]; }));
+    const boxes = Object.keys(c.layers).filter((id) => !away.has(id) && c.layers[id].visible !== false && layerAt(id)).map((id) => geometry(layerAt, c, id, now)).filter((g): g is Geo => !!g).map((g) => commonBox([outline(g, c)])).filter((b) => b.w > 0.5 || b.h > 0.5);
+    return snapTargets(c, boxes, {}, S.safe.peek() ? safeZones(c).map((z) => z.rect) : []);
+  };
+  /** snapping is on: the magnet, and Ctrl (or ⌘) not held */
+  const snapOn = (ev: PointerEvent) => S.magnet.peek() && !ev.ctrlKey && !ev.metaKey;
+  const tol = () => SNAP_PX / scale;
+  const endSnap = () => setSnapped(null);
+
   // ── drags ──────────────────────────────────────────────────
   const dragMove = (e: PointerEvent, id: string, g: Geo) => {
     if (!canEdit(id, 'transform.position')) return;
     const p0 = toComp(e), pos0 = g.layer.transform.position;
-    const inv = g.parent.inverse();
-    const a = inv.transformPoint(new DOMPoint(p0[0], p0[1]));
+    const parent: Affine = [g.parent.a, g.parent.b, g.parent.c, g.parent.d, g.parent.e, g.parent.f];
+    const box0 = commonBox([outline(g, c)]), targets = targetsFor([id]);
     let last: unknown = null;
     track((ev2) => {
       const p = toComp(ev2);
-      const b = inv.transformPoint(new DOMPoint(p[0], p[1]));
-      let dx = b.x - a.x, dy = b.y - a.y;
-      if (ev2.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+      // the move in the picture, kept on one axis with Shift, landing on what it snaps to, then seen from the parent
+      let mx = p[0] - p0[0], my = p[1] - p0[1];
+      if (ev2.shiftKey) { if (Math.abs(mx) > Math.abs(my)) my = 0; else mx = 0; }
+      if (snapOn(ev2)) {
+        const r = snapMove(box0, [mx, my], targets, tol());
+        if (!ev2.shiftKey || my === 0) mx = r.delta[0];
+        if (!ev2.shiftKey || mx === 0) my = r.delta[1];
+        setSnapped({ lines: r.lines, gaps: r.gaps });
+      } else setSnapped(null);
+      const [dx, dy] = deltaIn(parent, [mx, my]);
       last = [Math.round((pos0[0] + dx) * 10) / 10, Math.round((pos0[1] + dy) * 10) / 10];
       draft(opsFor(id, 'transform.position', last));
-    }, () => { if (last) commit(t('viewport.moveName', { name: layerName(id, c.layers[id]) }), opsFor(id, 'transform.position', last)); else cancelDraft(); });
+    }, () => { endSnap(); if (last) commit(t('viewport.moveName', { name: layerName(id, c.layers[id]) }), opsFor(id, 'transform.position', last)); else cancelDraft(); });
   };
 
   /** every selected layer moved by one drag (plan C13): the selection kept, each position written as a single move writes it, one step to undo */
@@ -255,13 +278,19 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     const movable = items.filter(({ id }) => canEdit(id, 'transform.position'));
     if (!movable.length) return;
     const starts = movable.map(({ g }) => ({ pos0: g.layer.transform.position as Vec2, parent: [g.parent.a, g.parent.b, g.parent.c, g.parent.d, g.parent.e, g.parent.f] as Affine }));
-    const p0 = toComp(e);
+    const p0 = toComp(e), box0 = commonBox(movable.map(({ g }) => outline(g, c))), targets = targetsFor(movable.map(({ id }) => id));
     let last: Vec2[] | null = null;
     const opsOf = (to: Vec2[]) => movable.flatMap(({ id }, i) => opsFor(id, 'transform.position', to[i]));
     track((ev2) => {
-      last = movedPositions(starts, p0, toComp(ev2), ev2.shiftKey);
+      let p = toComp(ev2);
+      if (snapOn(ev2) && !ev2.shiftKey) {
+        const r = snapMove(box0, [p[0] - p0[0], p[1] - p0[1]], targets, tol());
+        p = [p0[0] + r.delta[0], p0[1] + r.delta[1]];
+        setSnapped({ lines: r.lines, gaps: r.gaps });
+      } else setSnapped(null);
+      last = movedPositions(starts, p0, p, ev2.shiftKey);
       draft(opsOf(last));
-    }, () => { if (last) commit(t('viewport.moveLayers', { n: movable.length }), opsOf(last)); else cancelDraft(); });
+    }, () => { endSnap(); if (last) commit(t('viewport.moveLayers', { n: movable.length }), opsOf(last)); else cancelDraft(); });
   };
 
   /** the layers a gesture on several acts on (plan K1): the top of the selection, unlocked, where they are now */
@@ -276,11 +305,18 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     const box = commonBox(items.map(({ g }) => outline(g, c))), placed = items.map(({ g }) => placedOf(g));
     let last: ReturnType<typeof scaledAbout> | null = null;
     const opsOf = (r: ReturnType<typeof scaledAbout>) => transformManyOps(S.doc.peek(), compId, items.map(({ id }, i) => ({ id, ...r[i] })), S.time.peek());
+    const targets = targetsFor(items.map(({ id }) => id));
     track((ev2) => {
-      const { pivot, scale: k } = cornerScale(box, corner, toComp(ev2), ev2.altKey, ev2.shiftKey);
+      let p = toComp(ev2);
+      if (snapOn(ev2) && !ev2.shiftKey) {
+        const pts: Vec2[] = [[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]];
+        const r = snapCorner(ev2.altKey ? [box.x + box.w / 2, box.y + box.h / 2] : pts[(corner + 2) % 4], p, targets, tol(), ev2.altKey);
+        p = r.point; setSnapped({ lines: r.lines, gaps: [] });
+      } else setSnapped(null);
+      const { pivot, scale: k } = cornerScale(box, corner, p, ev2.altKey, ev2.shiftKey);
       last = scaledAbout(placed, pivot, k);
       draft(opsOf(last));
-    }, () => { if (last) commit(t('viewport.scaleLayers', { n: items.length }), opsOf(last)); else cancelDraft(); });
+    }, () => { endSnap(); if (last) commit(t('viewport.scaleLayers', { n: items.length }), opsOf(last)); else cancelDraft(); });
   };
 
   /** the turn handle of the common box (plan K1): every layer round the box's centre, each round its own anchor with Alt, by 15° with Shift */
@@ -295,7 +331,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     track((ev2) => {
       const p = toComp(ev2);
       let deg = ((Math.atan2(p[1] - centre[1], p[0] - centre[0]) - a0) * 180) / Math.PI;
-      deg = ev2.shiftKey ? Math.round(deg / 15) * 15 : Math.round(deg * 10) / 10;
+      deg = ev2.shiftKey ? Math.round(deg / 15) * 15 : snapOn(ev2) ? snapAngle(Math.round(deg * 10) / 10) : Math.round(deg * 10) / 10;
       last = turnedAbout(placed, centre, deg, ev2.altKey);
       draft(opsOf(last));
     }, () => { if (last) commit(t('viewport.rotateLayers', { n: items.length }), opsOf(last)); else cancelDraft(); });
@@ -327,15 +363,17 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     const tr = g.layer.transform;
     const base = g.parent.translate(tr.position[0], tr.position[1]).rotate(tr.rotation).inverse();
     const ref: Vec2 = [corner[0] - tr.anchor[0], corner[1] - tr.anchor[1]];
+    const targets = targetsFor([id]);
     let last: Vec2 | null = null;
     track((ev2) => {
-      const p = toComp(ev2);
+      let p = toComp(ev2);
+      if (snapOn(ev2)) { const r = snapPoint(p, targets, tol()); p = r.point; setSnapped({ lines: r.lines, gaps: [] }); } else setSnapped(null);
       const q = base.transformPoint(new DOMPoint(p[0], p[1]));
       let sx = ref[0] ? q.x / ref[0] : tr.scale[0], sy = ref[1] ? q.y / ref[1] : tr.scale[1];
       if (ev2.shiftKey) { const k = Math.abs(sx / tr.scale[0]) > Math.abs(sy / tr.scale[1]) ? sx / tr.scale[0] : sy / tr.scale[1]; sx = tr.scale[0] * k; sy = tr.scale[1] * k; }
       last = [Math.round(sx * 1000) / 1000, Math.round(sy * 1000) / 1000];
       draft(opsFor(id, 'transform.scale', last));
-    }, () => { if (last) commit(t('viewport.scaleLayer'), opsFor(id, 'transform.scale', last)); else cancelDraft(); });
+    }, () => { endSnap(); if (last) commit(t('viewport.scaleLayer'), opsFor(id, 'transform.scale', last)); else cancelDraft(); });
   };
 
   const dragRotate = (e: PointerEvent, g: Geo) => {
@@ -350,7 +388,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     track((ev2) => {
       const p = toComp(ev2);
       let r = tr.rotation + ((Math.atan2(p[1] - center[1], p[0] - center[0]) - a0) * 180) / Math.PI;
-      r = ev2.shiftKey ? Math.round(r / 15) * 15 : Math.round(r * 10) / 10;
+      r = ev2.shiftKey ? Math.round(r / 15) * 15 : snapOn(ev2) ? snapAngle(Math.round(r * 10) / 10) : Math.round(r * 10) / 10;
       last = r;
       draft(opsFor(id, 'transform.rotation', r));
     }, () => { if (last !== null) commit(t('viewport.rotate'), opsFor(id, 'transform.rotation', last)); else cancelDraft(); });
@@ -666,6 +704,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
         <span class="sep" />
         <button class={`icon-btn sm round${safe ? ' on' : ''}`} title={t('viewport.safeZones')} onClick={() => { S.safe.value = !safe; }}><Icon name="safe" /></button>
         <button class={`icon-btn sm round${grid ? ' on' : ''}`} title={t('viewport.grid')} onClick={() => { S.grid.value = !grid; }}><Icon name="grid" /></button>
+        <button class={`icon-btn sm round magnet${S.magnet.value ? ' on' : ''}`} title={t('viewport.magnet')} aria-pressed={S.magnet.value} onClick={() => { S.magnet.value = !S.magnet.peek(); }}><Icon name="magnet" /></button>
         <button class={`icon-btn sm round${onion ? ' on' : ''}`} title={t('viewport.onionSkin')} onClick={() => { S.onion.value = !onion; }}><Icon name="onion" /></button>
         <span class="sep" />
         <QualityButton />
@@ -684,6 +723,12 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
             <text class="safe-label" x={z.rect.x + 6 / scale} y={z.rect.y - 6 / scale} style={{ fontSize: 10 / scale }}>{z.label}</text>
           </g>)}
           {onionSkin()}
+          {snapped && <g class="snap-guides">
+            {snapped.lines.map((l, i) => l.axis === 'x' ? <line key={`l${i}`} class="snap-line" x1={l.at} y1={l.from} x2={l.at} y2={l.to} /> : <line key={`l${i}`} class="snap-line" x1={l.from} y1={l.at} x2={l.to} y2={l.at} />)}
+            {snapped.gaps.map((g, i) => g.axis === 'x'
+              ? <g key={`g${i}`}><line class="snap-gap" x1={g.from} y1={g.at} x2={g.to} y2={g.at} /><text class="snap-label" x={(g.from + g.to) / 2} y={g.at - 4 / scale} style={{ fontSize: 10 / scale }}>{Math.round(g.length)}</text></g>
+              : <g key={`g${i}`}><line class="snap-gap" x1={g.at} y1={g.from} x2={g.at} y2={g.to} /><text class="snap-label" x={g.at + 4 / scale} y={(g.from + g.to) / 2} style={{ fontSize: 10 / scale }}>{Math.round(g.length)}</text></g>)}
+          </g>}
           {hoverGeo && <polygon class="gizmo-hover" points={poly(outline(hoverGeo, c))} />}
           {!bare && selected.length > 1 && selected.map((id) => { const g = geometry(layerAt, c, id, now); return g && <polygon key={id} class="gizmo-box" points={poly(outline(g, c))} />; })}
           {!bare && selected.length > 1 && (() => {

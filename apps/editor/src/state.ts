@@ -50,6 +50,8 @@ export const S = {
   keys: signal<string[]>([]),
   safe: signal(false),
   grid: signal(false),
+  /** layers snap in the picture as they are moved, resized and turned (plan K2); Ctrl held suspends it */
+  magnet: signal(true),
   /** the onion skin of the selected drawn-animation layer, at rest (display only: never in the document) */
   onion: signal(false),
   save: signal<'saved' | 'dirty' | 'saving' | 'error'>('saved'),

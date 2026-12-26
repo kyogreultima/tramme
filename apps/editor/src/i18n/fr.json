@@ -2447,6 +2447,7 @@
     "rotateLayers": "Tourner {n} calques",
     "scaleLayersHint": "Les redimensionner tous : depuis le coin opposé, depuis le centre avec Alt, à proportions égales avec Maj",
     "rotateLayersHint": "Les tourner tous autour de leur centre ; chacun autour de son ancre avec Alt ; par pas de 15° avec Maj",
+    "magnet": "Accrocher au cadre, aux autres calques, aux écarts égaux et aux angles de 15° (Ctrl maintenu : libre)",
     "moveLayers": "Déplacer {n} calques",
     "dropHere": "Relâchez pour le poser sur l'image, ici",
     "dropHereMany": "Relâchez pour poser les {n} fichiers sur l'image, ici",

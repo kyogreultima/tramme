@@ -2447,6 +2447,7 @@
     "rotateLayers": "Turn {n} layers",
     "scaleLayersHint": "Scale them all: from the opposite corner, from the centre with Alt, evenly with Shift",
     "rotateLayersHint": "Turn them all round their centre; each round its own anchor with Alt; by 15° with Shift",
+    "magnet": "Snap to the frame, the other layers, equal gaps and 15° turns (Ctrl held: free)",
     "moveLayers": "Move {n} layers",
     "dropHere": "Release to put it on the picture here",
     "dropHereMany": "Release to put the {n} files on the picture here",
