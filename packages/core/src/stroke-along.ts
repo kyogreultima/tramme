@@ -36,3 +36,36 @@ export function alongPieces(pv: PathValue, stops: [number, string][], runs: [num
   }
   return out;
 }
+
+export type WidthProfile = 'even' | 'start' | 'end' | 'both' | 'middle';
+export const WIDTH_PROFILES: readonly WidthProfile[] = ['even', 'start', 'end', 'both', 'middle'];
+
+/** a stroke's width at `u` (0 to 1 along it), as a share of its full width: thin at the start, the end, both ends or the middle */
+export function profileAt(profile: WidthProfile, u: number, min: number): number {
+  const m = Math.min(1, Math.max(0, min));
+  const f = profile === 'start' ? u : profile === 'end' ? 1 - u : profile === 'both' ? Math.sin(Math.PI * u) : profile === 'middle' ? Math.abs(Math.cos(Math.PI * u)) : 1;
+  return m + (1 - m) * f;
+}
+
+/**
+ * A stroke whose width changes along the path (plan J3.3), as a shape to fill: each run's two sides, the width
+ * given by the profile at each point (`min` the thinnest share of `width`), one closed contour per run.
+ */
+export function taperedStroke(pv: PathValue, width: number, profile: WidthProfile, min: number, runs: [number, number][] | null): PathValue | null {
+  const main: PathValue = { ...pv, contours: undefined }, total = pathLength(main);
+  if (!(total > 0) || !(width > 0)) return null;
+  const n = Math.min(240, Math.max(16, Math.ceil(total / 3)));
+  const shapes: PathValue[] = [];
+  for (const [r0, r1] of runs ?? [[0, 1]]) {
+    const steps = Math.max(2, Math.ceil((r1 - r0) * n)), left: Vec2[] = [], right: Vec2[] = [];
+    for (let k = 0; k <= steps; k++) {
+      const u = r0 + ((r1 - r0) * k) / steps, { p, angle } = pathPointAt(main, u * total);
+      const w = (width * profileAt(profile, u, min)) / 2, nx = -Math.sin(angle), ny = Math.cos(angle);
+      const r = (x: number) => Math.round(x * 100) / 100 + 0;
+      left.push([r(p[0] + nx * w), r(p[1] + ny * w)]); right.push([r(p[0] - nx * w), r(p[1] - ny * w)]);
+    }
+    shapes.push({ v: [...left, ...right.reverse()], closed: true });
+  }
+  if (!shapes.length) return null;
+  return { ...shapes[0], contours: shapes.slice(1) };
+}

@@ -230,6 +230,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Corners: a radius per corner, in px or percent, and round, smooth (squircle), inverted, bevelled or notched corners on rectangles; any path's sharp points can be rounded; all exported to SVG and Lottie.
 - Dashed strokes with an animatable offset (marching ants), kept inside the trim, and strokes drawn inside or outside a shape, on every shape and in the SVG and Lottie exports.
 - Arrow heads on any open path, a second stroke round the first, and gradients that run along a stroke, on every shape.
+- Strokes whose width changes along the outline, strokes that keep their thickness when a layer is scaled, and a Draw by hand choice for shapes when the hand-made pack is installed.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

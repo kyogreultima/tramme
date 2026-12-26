@@ -1449,6 +1449,7 @@
     "none": "No font"
   },
   "inspector": {
+    "widthEven": "Even",
     "inherited": "Auto",
     "cornerSmooth": "Smooth",
     "cornerInverted": "Inverted",
@@ -1805,6 +1806,7 @@
     "camera": "Camera (2.5D)"
   },
   "panel": {
+    "drawByHand": "Draw by hand",
     "linkArrow": "Join with an arrow",
     "linkLine": "Join with a line",
     "linkArrowName": "Arrow",

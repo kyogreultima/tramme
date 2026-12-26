@@ -92,4 +92,37 @@ describe.skipIf(!CHROME)('the stroke\'s dashes and position', () => {
       expect(end[0]).toBeGreaterThan(end[2]);
     } finally { await p.close(); }
   }, 120_000);
+
+  it('draws a stroke thin at its start, and one that keeps its thickness when scaled (plan J3.3)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 4 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
+      await p.open();
+      await page.addStyleTag({ content: '.toast { display: none !important; }' });
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, c = T.S.compId.peek();
+        const add = (id: string, value: unknown) => [{ op: 'add', path: `/compositions/${c}/layers/${id}`, value }, { op: 'add', path: `/compositions/${c}/order/-`, value: id }];
+        T.commit('setup', [
+          ...add('w', { type: 'shape.path', transform: { position: [0, 0] }, props: { path: { v: [[100, 200], [1100, 200]], closed: false }, fill: null, stroke: '#ffffff', strokeWidth: 60, widthProfile: 'start', widthMin: 0 } }),
+          // scaled four times, its 10 px stroke kept at 10 px: 40 px into it from its edge is past the stroke
+          ...add('k', { type: 'shape.rect', transform: { position: [640, 520], scale: [4, 4] }, props: { size: [50, 30], fill: null, stroke: '#ffffff', strokeWidth: 10, strokeFixed: true } }),
+        ]);
+        T.select([]);
+      });
+      await sleep(600);
+      const view = await page.$eval('.viewport canvas', (cv) => { const r = cv.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 1280 }; });
+      const shot = await page.screenshot({ clip: { x: view.x, y: view.y, width: 1280 * view.k, height: 720 * view.k }, encoding: 'base64' });
+      const lit = (pts: [number, number][]) => page.evaluate(async (b64, pts, k) => {
+        const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
+        const c = new OffscreenCanvas(img.naturalWidth, img.naturalHeight), g = c.getContext('2d')!; g.drawImage(img, 0, 0);
+        const s = img.naturalWidth / (1280 * k);
+        return pts.map(([x, y]) => { const d = g.getImageData(Math.round(x * k * s), Math.round(y * k * s), 1, 1).data; return d[0] + d[1] + d[2] > 600; });
+      }, shot as string, pts, view.k);
+      // 20 px above the line: not reached near its thin start, reached near its thick end
+      expect(await lit([[200, 180], [1050, 180]])).toEqual([false, true]);
+      // the box's left edge at x 540: its stroke there, nothing 12 px inside
+      expect(await lit([[540, 520], [552, 520]])).toEqual([true, false]);
+    } finally { await p.close(); }
+  }, 120_000);
 });

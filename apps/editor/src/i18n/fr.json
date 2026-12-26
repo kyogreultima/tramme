@@ -1449,6 +1449,7 @@
     "none": "Aucune police"
   },
   "inspector": {
+    "widthEven": "Régulière",
     "inherited": "Auto",
     "cornerSmooth": "Continu",
     "cornerInverted": "Rentrant",
@@ -1805,6 +1806,7 @@
     "camera": "Caméra (2,5D)"
   },
   "panel": {
+    "drawByHand": "Tracer à la main",
     "linkArrow": "Relier par une flèche",
     "linkLine": "Relier par un trait",
     "linkArrowName": "Flèche",
@@ -3064,6 +3066,12 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Stroke width along": "Épaisseur le long du contour",
+    "Thinnest": "Le plus fin",
+    "Keep the stroke's thickness": "Garder l'épaisseur du contour",
+    "even, or thin at the start, at the end, at both ends or in the middle": "régulière, ou fine au début, à la fin, aux deux bouts ou au milieu",
+    "the thinnest part of a stroke whose width changes, as a share of its thickness": "la partie la plus fine d'un contour d'épaisseur variable, en part de son épaisseur",
+    "the stroke keeps its thickness when the layer is scaled": "le contour garde son épaisseur quand le calque change d'échelle",
     "Second stroke thickness": "Épaisseur du second contour",
     "Gradient along the stroke": "Dégradé le long du contour",
     "a stroke round the first, behind the shape": "un contour autour du premier, derrière la forme",

@@ -10,6 +10,7 @@ import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { canLink, linkLayersOps } from '../link-layers.ts';
+import { canDrawByHand, drawByHandOps } from '../hand-drawn.ts';
 import { addLayer, applyOps, presetLayerOf, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext , embeddable, fontNames } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
 import { duplicateOps, fitCompOps, fitOnAdd, flatTree, freshId, insertOps, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
@@ -370,6 +371,8 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     'sep',
     commandItem('group'),
     ...(l.type === 'group' ? [commandItem('ungroup')] : []),
+    // a shape drawn by hand, where the hand-made pack is there (plan J3.3)
+    ...(canDrawByHand(S.doc.peek(), S.compId.peek(), id, S.registry.peek()) ? [{ label: t('panel.drawByHand'), icon: 'path' as const, onClick: () => { commit(t('panel.drawByHand'), drawByHandOps(S.doc.peek(), S.compId.peek(), id)); } }] : []),
     // two layers joined, the ends following them (plan J1.3)
     ...(canLink(S.doc.peek(), S.compId.peek(), sel) ? LINKS.map(([type, label, name]) => ({ label: t(label), icon: 'path' as const, onClick: () => {
       const { ops, id: made } = linkLayersOps(S.doc.peek(), S.compId.peek(), sel, type, t(name));

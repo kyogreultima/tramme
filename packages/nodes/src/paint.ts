@@ -1,8 +1,8 @@
 // Fills and strokes for Canvas2D: a colour string or a gradient in the
 // layer's local space (pixels), and Lottie-style paths.
 
-import type { Paint, PathValue, PropSchema, StrokeStyleProps } from '@tramme/core';
-import { alongPieces, dashRuns, isDashed, mixColor, parseColor, pathD, pathLength, runsDash, trimRuns, type ColorSpace } from '@tramme/core';
+import type { Host, Paint, PathValue, PropSchema, StrokeStyleProps } from '@tramme/core';
+import { alongPieces, taperedStroke, WIDTH_PROFILES, dashRuns, isDashed, mixColor, parseColor, pathD, pathLength, runsDash, trimRuns, type ColorSpace } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
 
 /** how many stops at most between two of a gradient's, mixed in its colour space: the canvas then only joins near colours in sRGB (plan B23) */
@@ -58,7 +58,19 @@ export const STROKE_STYLE: PropSchema = {
   stroke2: { type: 'paint', default: null, nullable: true, label: 'Second stroke', group: 'Appearance', description: 'a stroke round the first, behind the shape' },
   stroke2Width: { type: 'number', default: 6, min: 0, label: 'Second stroke thickness', group: 'Appearance', unit: 'px', description: 'how far it reaches beyond the first stroke, on each side' },
   strokeAlong: { type: 'bool', default: false, label: 'Gradient along the stroke', group: 'Appearance', description: 'a gradient stroke runs from its first colour at the start of the outline to its last at the end' },
+  // a width that changes along the stroke, and a width kept when the layer grows (plan J3.3)
+  widthProfile: { type: 'enum', default: 'even', options: WIDTH_PROFILES, label: 'Stroke width along', group: 'Appearance', description: 'even, or thin at the start, at the end, at both ends or in the middle' },
+  widthMin: { type: 'number', default: 0.1, min: 0, max: 1, step: 0.01, label: 'Thinnest', group: 'Appearance', description: 'the thinnest part of a stroke whose width changes, as a share of its thickness' },
+  strokeFixed: { type: 'bool', default: false, label: 'Keep the stroke\'s thickness', group: 'Appearance', description: 'the stroke keeps its thickness when the layer is scaled' },
 };
+
+/** a shape's props with its strokes made as thick as asked whatever the layer's own scale, when it keeps them (plan J3.3) */
+export function keptStrokes<P extends { strokeWidth: number } & StrokeStyleProps>(p: P, host?: Host): P {
+  if (!p.strokeFixed || !host?.layer || !host.layerId) return p;
+  const s = host.layer(host.layerId)?.transform.scale;
+  const k = s ? Math.sqrt(Math.abs(s[0] * s[1])) : 1;
+  return k > 1e-6 && k !== 1 ? { ...p, strokeWidth: p.strokeWidth / k, stroke2Width: (p.stroke2Width ?? 0) / k } : p;
+}
 
 /** how wide a stroke reaches out of its outline, counted as a centred stroke's width: twice as far outside, not at all inside */
 export const reachWidth = (p: { stroke?: Paint; strokeWidth: number } & StrokeStyleProps): number => {
@@ -77,6 +89,15 @@ export function fillStroke(ctx: CanvasRenderingContext2D, path: Path2D, p: { fil
   }
   const fill = canvasPaint(ctx, p.fill);
   if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
+  // a width that changes along the stroke: the stroke as a shape, filled with its paint, inside the trim and the dashes
+  if (p.widthProfile && p.widthProfile !== 'even' && p.stroke && p.strokeWidth > 0 && shape) {
+    const pv = shape(), runs = trim ? trimRuns(trim) : null, L = trim?.total ?? total?.() ?? pathLength(pv);
+    const kept = isDashed(p) ? dashRuns(L, p.dash!, p.dashGap ?? p.dash!, p.dashOffset ?? 0, runs) : runs;
+    const body = kept && !kept.length ? null : taperedStroke(pv, p.strokeWidth, p.widthProfile, p.widthMin ?? 0.1, kept);
+    const paint = canvasPaint(ctx, p.stroke);
+    if (body && paint) { ctx.fillStyle = paint; ctx.fill(toPath2D(body)); }
+    return;
+  }
   // a gradient along the stroke: short pieces each of its colour, inside the trim and the dashes
   if (p.strokeAlong && p.stroke && typeof p.stroke === 'object' && p.strokeWidth > 0 && shape) {
     const pv = shape(), runs = trim ? trimRuns(trim) : null, L = trim?.total ?? total?.() ?? pathLength(pv);

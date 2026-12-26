@@ -11,7 +11,7 @@
 // otherwise, the weight reported. What Lottie cannot express otherwise
 // (finishing effects, motion blur) is left out and reported in `warnings`.
 
-import { cornersAsked, rectCornersOutline, withHeads, isShapedEase, drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, staticValue, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
+import { cornersAsked, rectCornersOutline, withHeads, drawnPathOf, ellipseOutline, dashRuns, taperedStroke, trimRuns, type TrimProps, isShapedEase, drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, staticValue, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
 import { exportedTextBox, isBoxText } from './text-box.ts';
@@ -204,7 +204,10 @@ class Exporter {
         // a path's sharp points rounded (plan J2): Lottie's own round corners
         if (layer.type === 'shape.path' && P('corner') !== undefined) more.push({ ty: 'rd', nm: 'Round corners', r: this.prop(compId, `${id}.corner`, P('corner'), def('corner'), (v) => r3(v as number), range) });
         const fill = this.paint(compId, id, 'fill', range, false);
-        const stroke = this.paint(compId, id, 'stroke', range, true);
+        let stroke = this.paint(compId, id, 'stroke', range, true);
+        // a width that changes along the stroke (plan J3.3): the stroke as a filled shape, as at its first frame
+        const tapered = this.taperedShape(compId, id, layer, range, outline ?? (layer.type === 'shape.rect' ? (p: any) => rectCornersOutline(p) : layer.type === 'shape.ellipse' ? (p: any) => ellipseOutline(p.size) : (p: any) => drawnPathOf(p)));
+        if (tapered) stroke = null;
         // a second stroke round the first (plan J3.2): one more stroke, last so it is drawn behind
         const second = this.secondStroke(compId, id, layer, range);
         const trItem = (): Json => ({ ty: 'tr', p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 } });
@@ -219,6 +222,7 @@ class Exporter {
         const shapes: Json[] = tm
           ? [{ ty: 'gr', nm: name, it: [geo, ...more, ...(stroke ? [stroke] : []), tm, trItem()] }, ...(fill ? [{ ty: 'gr', nm: name, it: [geo, ...more, fill, trItem()] }] : []), ...(second ? [{ ty: 'gr', nm: name, it: [geo, ...more, second, { ...tm }, trItem()] }] : [])]
           : [{ ty: 'gr', nm: name, it: [geo, ...more, ...(stroke ? [stroke] : []), ...(fill ? [fill] : []), ...(second ? [second] : []), trItem()] }];
+        if (tapered) shapes.unshift({ ty: 'gr', nm: name, it: [...tapered, trItem()] });
         return { ...this.base(compId, id, layer, range, ind, 4), ks: this.transform(compId, id, layer, range), shapes };
       }
       case 'text': return this.text(compId, id, layer, range, ind);
@@ -350,6 +354,20 @@ class Exporter {
     }
     this.warn(`path of "${id}" driven by an expression: frozen at its first frame`);
     return { a: 0, k: toL(this.ev.value(`${id}.path`, range[0], compId)) };
+  }
+
+  /** a stroke whose width changes along it (plan J3.3), as a filled shape at its first frame; null when it does not */
+  taperedShape(compId: string, id: string, layer: Layer, range: [number, number], shapeOf: ((p: any) => PathValue) | null | undefined): Json[] | null {
+    if (!shapeOf || !this.reg.node(layer.type).props.widthProfile) return null;
+    const p = this.ev.layerAt(id, range[0], compId).props as any;
+    if (!p.widthProfile || p.widthProfile === 'even' || !p.stroke || !(p.strokeWidth > 0)) return null;
+    const pv = shapeOf(p), runs = trimRuns(p as TrimProps), L0 = pathLength(pv);
+    const kept = Number(p.dash) > 0 ? dashRuns(L0, p.dash, p.dashGap ?? p.dash, p.dashOffset ?? 0, runs) : runs;
+    const body = kept && !kept.length ? null : taperedStroke(pv, p.strokeWidth, p.widthProfile, p.widthMin ?? 0.1, kept);
+    if (!body || typeof p.stroke !== 'string') return null;
+    if (Object.values(layer.props ?? {}).some((v) => propKind(v) !== 'static')) this.warn(`"${layer.name ?? id}": its stroke of changing width stays as it is at its first frame in Lottie`);
+    const c = rgba01(p.stroke);
+    return [...[body, ...(body.contours ?? [])].map((x) => ({ ty: 'sh', d: 1, ks: { a: 0, k: lottiePath(x) } })), { ty: 'fl', c: { a: 0, k: c }, o: { a: 0, k: r3(c[3] * 100) }, r: 1 }];
   }
 
   /** a shape's second stroke round its first (plan J3.2), at its first frame; a gradient along the stroke said to be across */

@@ -633,7 +633,7 @@ const ENUM_LABEL: Record<string, string> = {
   // the settings every transition has (plan G5.1)
   linear: m('motion.ease.linear'), easeIn: m('motion.ease.in'), easeOut: m('motion.ease.out'), easeInOut: m('motion.ease.inOut'), horizontal: m('inspector.horizontal'), vertical: m('inspector.vertical'),
   // an arrow's line and its heads (plan J1)
-  straight: m('inspector.arrowStraight'), curved: m('inspector.arrowCurved'), elbow: m('inspector.arrowElbow'), open: m('inspector.headOpen'), bar: m('inspector.headBar'), curly: m('inspector.bracketCurly'), smooth: m('inspector.cornerSmooth'), inverted: m('inspector.cornerInverted'), notch: m('inspector.cornerNotch'), sine: m('inspector.waveSine'), zigzag: m('inspector.waveZigzag'),
+  straight: m('inspector.arrowStraight'), curved: m('inspector.arrowCurved'), elbow: m('inspector.arrowElbow'), open: m('inspector.headOpen'), bar: m('inspector.headBar'), curly: m('inspector.bracketCurly'), smooth: m('inspector.cornerSmooth'), inverted: m('inspector.cornerInverted'), notch: m('inspector.cornerNotch'), even: m('inspector.widthEven'), sine: m('inspector.waveSine'), zigzag: m('inspector.waveZigzag'),
   // where an outline runs (plan H3)
   outside: m('inspector.outside'), inside: m('inspector.inside'),
   radial: m('inspector.radial'),

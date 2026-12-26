@@ -7,7 +7,7 @@
 import type { NodeType, Paint, PathValue, PropSchema, StrokeStyleProps, Vec2 } from '@tramme/core';
 import { ARROW_HEADS, CORNER_STYLES, cornersAsked, drawnPathOf, ellipseOutline, isTrimmed, pathBounds, pathLength, rectCornersOutline, type ArrowHead, type CornerProps } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
-import { fillStroke, oneCoat, reachWidth, STROKE_STYLE, toPath2D } from './paint.ts';
+import { fillStroke, keptStrokes, oneCoat, reachWidth, STROKE_STYLE, toPath2D } from './paint.ts';
 
 /** a centred box grown by the stroke's half width (times `corner` for mitred corners) */
 function inked(p: PaintProps & { size: Vec2 }, corner = 1) {
@@ -77,7 +77,7 @@ export const rect: NodeType<RectProps> = {
     const r = Math.min(p.radiusUnit === '%' ? (p.radius / 100) * most : p.radius, most);
     return [{ prop: 'radius', kind: 'distance', at: [w / 2 - r, -h / 2], from: [w / 2, -h / 2], ...(p.radiusUnit === '%' ? { factor: 100 / Math.max(1, most) } : {}) }];
   },
-  render: { canvas2d(ctx, p, host) { fillStroke(ctx, rect.path!(p, host)!, p, trimStrokeOf(p, () => rectLength(p)), () => rectLength(p), () => rectCornersOutline(p)); } },
+  render: { canvas2d(ctx, props, host) { const p = keptStrokes(props, host); fillStroke(ctx, rect.path!(p, host)!, p, trimStrokeOf(p, () => rectLength(p)), () => rectLength(p), () => rectCornersOutline(p)); } },
 };
 
 /** the outline's length of a rounded rectangle, exactly */
@@ -107,7 +107,7 @@ export const ellipse: NodeType<EllipseProps> = {
   },
   bounds: ({ size: [w, h] }) => ({ x: -w / 2, y: -h / 2, w, h }),
   inkBounds: (p) => inked(p),
-  render: { canvas2d(ctx, p, host) { fillStroke(ctx, ellipse.path!(p, host)!, p, trimStrokeOf(p, () => ellipseLength(p)), () => ellipseLength(p), () => ellipseOutline(p.size)); } },
+  render: { canvas2d(ctx, props, host) { const p = keptStrokes(props, host); fillStroke(ctx, ellipse.path!(p, host)!, p, trimStrokeOf(p, () => ellipseLength(p)), () => ellipseLength(p), () => ellipseOutline(p.size)); } },
 };
 
 /** the outline's length of an ellipse, by Ramanujan's approximation */
@@ -140,7 +140,8 @@ export const path: NodeType<PathProps> = {
   // the box already holds its stroke, caps and mitred tips
   inkBounds: (p) => path.bounds!(p, undefined as never),
   render: {
-    canvas2d(ctx, p) {
+    canvas2d(ctx, props, host) {
+      const p = keptStrokes(props, host);
       ctx.lineCap = p.lineCap; ctx.lineJoin = p.lineJoin;
       const drawn = drawnPath(p);
       fillStroke(ctx, toPath2D(drawn), p, trimStrokeOf(p, () => pathLength(drawn)), () => pathLength(drawn), () => drawn);

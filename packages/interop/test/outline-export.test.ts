@@ -103,3 +103,18 @@ describe('heads, second strokes and gradients along the stroke exported (plan J3
     expect(toLottie(doc('shape.path', grad), reg).warnings.join(' ')).toMatch(/along the stroke/);
   });
 });
+
+describe('strokes of changing width and kept thickness exported (plan J3.3)', () => {
+  const reg = builtinRegistry();
+  const path = { path: { v: [[-100, 0], [100, 0]], closed: false }, fill: null, stroke: '#ffffff', strokeWidth: 10, widthProfile: 'end' };
+  it('fills the stroke\'s shape in the SVG and in Lottie', () => {
+    const svg = toSvg(doc('shape.path', path), reg, 0).svg;
+    expect(svg).toMatch(/<path d="M-100 5L[^"]*Z" fill="#ffffff"\/>/);
+    const shapes = (toLottie(doc('shape.path', path), reg).lottie as any).layers[0].shapes;
+    expect(shapes[0].it.map((x: any) => x.ty)).toEqual(['sh', 'fl', 'tr']);
+    expect(shapes[1].it.some((x: any) => x.ty === 'st')).toBe(false);
+  });
+  it('keeps a stroke\'s thickness in the SVG', () => {
+    expect(toSvg(doc('shape.rect', { size: [100, 100], stroke: '#ffffff', strokeFixed: true }), reg, 0).svg).toMatch(/vector-effect="non-scaling-stroke"/);
+  });
+});

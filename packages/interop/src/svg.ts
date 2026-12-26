@@ -8,7 +8,7 @@
 // fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
 // motion blur are not part of a vector frame.
 
-import { alongPieces, drawnPathOf, ellipseOutline, dashRuns, isDashed, runsDash, cornersAsked, rectCornersOutline, type CornerProps, layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { alongPieces, taperedStroke, drawnPathOf, ellipseOutline, dashRuns, isDashed, runsDash, cornersAsked, rectCornersOutline, type CornerProps, layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
 import { exportedTextBox, fontOf, isBoxText, runAdvanceOf, runTypeOf } from './text-box.ts';
@@ -182,6 +182,8 @@ export class SvgWriter {
         trim = ` pathLength="1" stroke-dasharray="${n(b)} ${n(a - b)} ${n(1 - a)}"`;
       }
     }
+    // a stroke that keeps its thickness when the layer is scaled (plan J3.3)
+    if (p.strokeFixed) trim += ' vector-effect="non-scaling-stroke"';
     return ` ${this.paint(p.stroke, 'stroke')} stroke-width="${n(p.strokeWidth)}"${p.lineCap && p.lineCap !== 'butt' ? ` stroke-linecap="${p.lineCap}"` : ''}${p.lineJoin && p.lineJoin !== 'miter' ? ` stroke-linejoin="${p.lineJoin}"` : ''}${trim}`;
   }
 
@@ -194,6 +196,13 @@ export class SvgWriter {
       const width = (q.stroke && q.strokeWidth > 0 ? q.strokeWidth : 0) + 2 * q.stroke2Width;
       const behind = this.content({ ...L, props: { ...q, fill: null, stroke: q.stroke2, strokeWidth: width, stroke2: null, dash: 0, strokeAlign: 'center', strokeAlong: false } }, compId, t);
       return behind + this.content({ ...L, props: { ...q, stroke2: null } }, compId, t);
+    }
+    // a width that changes along the stroke (plan J3.3): the stroke as a shape, filled with its paint
+    if (q.widthProfile && q.widthProfile !== 'even' && q.stroke && q.strokeWidth > 0 && this.isShape(L)) {
+      const shape = this.shapePath(L)!, L0 = pathLength(shape), runs = isTrimmed(q) ? trimRuns(q as TrimProps) : null;
+      const kept = isDashed(q) ? dashRuns(L0, q.dash, q.dashGap ?? q.dash, q.dashOffset ?? 0, runs) : runs;
+      const body = kept && !kept.length ? null : taperedStroke(shape, q.strokeWidth, q.widthProfile, q.widthMin ?? 0.1, kept);
+      return this.drawing({ ...L, props: { ...q, stroke: null } }, compId, t) + (body ? `<path d="${pathData(body)}" ${this.paint(q.stroke, 'fill')}/>` : '');
     }
     // a gradient along the stroke (plan J3.2): pieces of the outline, each of its colour, inside the trim and the dashes
     const pv = q.strokeAlong && q.stroke && typeof q.stroke === 'object' && q.strokeWidth > 0 && this.isShape(L) ? this.shapePath(L) : null;

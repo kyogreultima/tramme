@@ -6,7 +6,7 @@ import type { NodeType, Paint, PathValue, PropSchema, Vec2 } from '@tramme/core'
 import { arcPoints, ARROW_HEADS, isTrimmed, pathBounds, pathLength, trimLast, withHeads, type ArrowHead } from '@tramme/core';
 export { arcPoints, arrowHead, trimLast, type ArrowHead } from '@tramme/core';
 import type { StrokeStyleProps, TrimProps } from '@tramme/core';
-import { fillStroke, reachWidth, STROKE_STYLE, toPath2D } from './paint.ts';
+import { fillStroke, keptStrokes, reachWidth, STROKE_STYLE, toPath2D } from './paint.ts';
 
 // ── geometry ─────────────────────────────────────────────────
 export const rad = (deg: number) => ((deg - 90) * Math.PI) / 180;
@@ -154,8 +154,8 @@ export function outlineNode<P extends Painted>(def: { type: string; title: strin
     inkBounds: (p) => node.bounds!(p, undefined as never),
     handles: def.handles,
     render: {
-      canvas2d(ctx, p) {
-        const o = def.outline(p);
+      canvas2d(ctx, props, host) {
+        const p = keptStrokes(props, host), o = def.outline(p);
         ctx.lineCap = p.lineCap; ctx.lineJoin = p.lineJoin;
         fillStroke(ctx, toPath2D(o), p, isTrimmed(p) ? { trimStart: p.trimStart, trimEnd: p.trimEnd, trimOffset: p.trimOffset, total: pathLength(o) } : undefined, () => pathLength(o), () => o);
       },

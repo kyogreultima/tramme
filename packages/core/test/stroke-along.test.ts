@@ -34,3 +34,25 @@ describe('a gradient along the stroke (plan J3.2)', () => {
     expect(pieces.every((x) => x.a[0] >= 50 - 1e-9)).toBe(true);
   });
 });
+
+import { profileAt, taperedStroke } from '../src/index.ts';
+
+describe('a stroke whose width changes along it (plan J3.3)', () => {
+  it('reads its width from its profile', () => {
+    expect(profileAt('even', 0.3, 0.1)).toBe(1);
+    expect(profileAt('start', 0, 0.1)).toBeCloseTo(0.1, 9);
+    expect(profileAt('end', 0, 0.1)).toBe(1);
+    expect(profileAt('both', 0.5, 0)).toBe(1);
+    expect(profileAt('middle', 0.5, 0)).toBeCloseTo(0, 9);
+  });
+  it('makes the stroke a shape, thin where the profile says', () => {
+    const body = taperedStroke(line, 20, 'start', 0, null)!;
+    expect(body.closed).toBe(true);
+    // the start a point, the end 20 px across
+    expect(body.v[0]).toEqual([0, 0]);
+    const n = body.v.length / 2;
+    expect(Math.abs(body.v[n - 1][1] - body.v[n][1])).toBeCloseTo(20, 6);
+    // one contour per run of a trim or dashes
+    expect(taperedStroke(line, 20, 'both', 0.2, [[0, 0.3], [0.6, 1]])!.contours).toHaveLength(1);
+  });
+});
