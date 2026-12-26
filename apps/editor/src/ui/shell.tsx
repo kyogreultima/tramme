@@ -26,7 +26,7 @@ import { cancelVoiceover } from '../voiceover-run.ts';
 import { setRangeOps } from '../exportspan.ts';
 import { t } from '../i18n/index.ts';
 import { LaterDocNotice, SaveHeldDialog } from './SaveHeld.tsx';
-import { arrange, cutLayers, groupSelection, toggleLock, ungroupSelection } from './layer-actions.ts';
+import { ALIGN_WAYS, alignSelection, arrange, cutLayers, groupSelection, toggleLock, ungroupSelection } from './layer-actions.ts';
 
 /** the shortcuts of a project open, the same in the studio and the atelier */
 export function useShortcuts() {
@@ -43,6 +43,12 @@ export function useShortcuts() {
       if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelection(); return; }
       if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); selectAll(); return; }
       // the layer menu's keys (plan C23); Ctrl+C, Ctrl+V and Ctrl+Alt+V are the editing keys' (runEditKey)
+      // align with Alt and a letter (plan K4): the letter typed, or the key's place when Alt changes the letter (a Mac)
+      if (!typing && e.altKey && !mod && !e.shiftKey && S.selection.peek().length) {
+        const letter = /^[a-z]$/i.test(e.key) ? e.key.toUpperCase() : e.code.startsWith('Key') ? e.code.slice(3) : '';
+        const way = ALIGN_WAYS.find((w) => w.key === letter);
+        if (way) { e.preventDefault(); alignSelection(way.how); return; }
+      }
       if (mod && !e.altKey && e.key.toLowerCase() === 'x' && S.selection.peek().length) { e.preventDefault(); cutLayers(deleteSelection); return; }
       if (mod && !e.altKey && e.key.toLowerCase() === 'g') { e.preventDefault(); if (e.shiftKey) ungroupSelection(); else groupSelection(); return; }
       if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l') { e.preventDefault(); toggleLock(); return; }

@@ -52,6 +52,8 @@ export const S = {
   grid: signal(false),
   /** layers snap in the picture as they are moved, resized and turned (plan K2); Ctrl held suspends it */
   magnet: signal(true),
+  /** what layers align and space to (plan K4): the box around them, the frame, the safe zone, the key layer */
+  alignTo: signal<'selection' | 'frame' | 'safe' | 'key'>('selection'),
   /** rulers along the picture, from which guides are pulled (plan K3) */
   rulers: signal(false),
   /** the onion skin of the selected drawn-animation layer, at rest (display only: never in the document) */

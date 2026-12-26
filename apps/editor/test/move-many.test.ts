@@ -92,3 +92,30 @@ describe('a gesture on several layers in a document (plan K1)', async () => {
     expect(applyOps(r.doc, r.inverse).doc).toEqual(doc);
   });
 });
+
+describe('aligning and spacing (plan K4)', async () => {
+  const { alignTarget, alignToMoves, distributeMoves, sameSizeScales } = await import('../src/move-many.ts');
+  const boxes = [{ x: 100, y: 100, w: 50, h: 50 }, { x: 300, y: 200, w: 100, h: 20 }, { x: 180, y: 400, w: 20, h: 80 }];
+  const frame = { width: 1280, height: 720 }, safe = { x: 64, y: 36, w: 1152, h: 648 };
+  it('aligns to the selection, the frame, the safe zone or the key layer', () => {
+    expect(alignToMoves(boxes, 'left', alignTarget(boxes, 'selection', frame, safe))).toEqual([[0, 0], [-200, 0], [-80, 0]]);
+    expect(alignToMoves(boxes, 'right', alignTarget(boxes, 'frame', frame, safe))[0]).toEqual([1130, 0]);
+    expect(alignToMoves(boxes, 'top', alignTarget(boxes, 'safe', frame, safe))[1]).toEqual([0, -164]);
+    // the key layer (the first chosen) stays, the others meet its middle
+    expect(alignToMoves(boxes, 'vcenter', alignTarget(boxes, 'key', frame, safe))).toEqual([[0, 0], [0, -85], [0, -315]]);
+    // a single layer: the frame, whatever is asked
+    expect(alignTarget([boxes[0]], 'selection', frame, safe)).toEqual({ x: 0, y: 0, w: 1280, h: 720 });
+  });
+  it('spaces evenly between the first and the last, or across the frame', () => {
+    // widths 50 + 20 + 100 = 170 over 100..400: two gaps of 65
+    expect(distributeMoves(boxes, 'x')).toEqual([[0, 0], [0, 0], [35, 0]]);
+    expect(distributeMoves(boxes.slice(0, 2), 'x')).toEqual([[0, 0], [0, 0]]);
+    const across = distributeMoves(boxes, 'y', { x: 0, y: 0, w: 1280, h: 720 });
+    expect(across[0]).toEqual([0, -100]);
+    expect(across[2][1] + boxes[2].y + boxes[2].h).toBeCloseTo(720, 6);
+  });
+  it('gives the same width or height, in proportion or not', () => {
+    expect(sameSizeScales(boxes, [[1, 1], [2, 1], [1, 1]], 'w', 100)).toEqual([[2, 1], [2, 1], [5, 1]]);
+    expect(sameSizeScales(boxes, [[1, 1], [1, 1], [1, 1]], 'h', 40, true)[2]).toEqual([0.5, 0.5]);
+  });
+});

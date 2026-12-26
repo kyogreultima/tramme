@@ -988,3 +988,8 @@ svg.i.flip { transform: rotate(180deg); }
 .guide-hit { stroke: transparent; pointer-events: stroke; }
 .grid-column { fill: rgba(255, 79, 121, 0.08); stroke: rgba(255, 79, 121, 0.35); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .grid-step { stroke: rgba(255, 255, 255, 0.12); stroke-width: 1; vector-effect: non-scaling-stroke; fill: none; }
+
+/* the bar above several chosen layers (plan K4) */
+.viewport .align-bar { position: absolute; z-index: 4; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--bg-2, #15181d); border: 1px solid var(--line); border-radius: var(--r-pill); box-shadow: var(--shadow-2, 0 4px 14px rgba(0,0,0,.35)); }
+.viewport .align-bar .sep { width: 1px; height: 16px; background: var(--line-strong); margin: 0 3px; }
+.viewport .align-bar .align-to { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

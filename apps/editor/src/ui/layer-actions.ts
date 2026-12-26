@@ -2,12 +2,12 @@
 // on a clip of the timeline, its shortcuts shown at the right. The operations are layer-ops.ts and
 // the timeline's editing commands (copy, paste); this runs them on the open project.
 
-import { Evaluator, parentOf, propPath, type Vec2 } from '@tramme/core';
+import { Evaluator, parentOf, propPath, safeArea, type Vec2 } from '@tramme/core';
 import { comp, commit, S, select, toast } from '../state.ts';
 import { editAtOps as editAt, layerName, topLayers } from '../model.ts';
 import { t } from '../i18n/index.ts';
 import { assetData, preview } from '../preview.ts';
-import { alignMoves, deltaIn, type Align } from '../move-many.ts';
+import { alignTarget, alignToMoves, deltaIn, distributeMoves, sameSizeScales, type Align, type AlignTo } from '../move-many.ts';
 import { arrangeOps, groupOps, lockOps, mediaPropOf, replaceMediaOps, resetTransformOps, ungroupOps, type Arrange } from '../layer-ops.ts';
 import { clipboard, runEdit } from './timeline/edit-keys.ts';
 import { geometry, worldBox } from './geometry.ts';
@@ -46,21 +46,57 @@ export function arrange(how: Arrange) {
 
 export function resetTransform() { const ops = resetTransformOps(S.doc.peek(), S.compId.peek(), selection()); if (ops.length) commit(t('panel.resetTransform'), ops); }
 
-/** the selection aligned: one layer to the frame, several to the box around them, each moved in its parent's space, keyed at the playhead when its position is */
-export function alignSelection(how: Align) {
+/** the chosen layers that can move (the top of the selection, unlocked), where they are now, and their boxes on the picture */
+function placedSelection() {
   const doc = S.doc.peek(), compId = S.compId.peek(), c = doc.compositions[compId], now = S.time.peek();
   const ev = new Evaluator(doc, S.registry.peek(), { data: assetData });
   const layerAt = (id: string) => ev.layerAt(id, now, compId);
-  const items = topLayers(c, selection()).filter((id) => !c.layers[id].locked).map((id) => ({ id, g: geometry(layerAt, c, id, now), box: worldBox(layerAt, c, id, now) }))
+  // in the order chosen: the first is the key layer
+  const top = new Set(topLayers(c, selection()));
+  const items = selection().filter((id) => top.has(id) && !c.layers[id].locked).map((id) => ({ id, g: geometry(layerAt, c, id, now), box: worldBox(layerAt, c, id, now) }))
     .filter((x): x is { id: string; g: NonNullable<ReturnType<typeof geometry>>; box: NonNullable<ReturnType<typeof worldBox>> } => !!x.g && !!x.box);
-  if (!items.length) return;
-  const moves = alignMoves(items.map((x) => x.box), how, c);
-  const ops = items.flatMap(({ id, g }, i) => {
+  return { doc, compId, c, now, items };
+}
+
+/** moves in the picture as each layer's position, moved in its parent's space, keyed at the playhead when its position is */
+function movesOps(sel: ReturnType<typeof placedSelection>, moves: Vec2[]) {
+  const { doc, compId, c, now, items } = sel;
+  return items.flatMap(({ id, g }, i) => {
     const p = g.parent, [dx, dy] = deltaIn([p.a, p.b, p.c, p.d, p.e, p.f], moves[i]), pos = g.layer.transform.position as Vec2;
     if (!dx && !dy) return [];
     return editAt(doc, propPath(compId, id, 'transform.position'), [Math.round((pos[0] + dx) * 10) / 10, Math.round((pos[1] + dy) * 10) / 10], now, c.fps);
   });
+}
+
+/** the box the selection lines up on (plan K4): the box around it (the frame for one layer), the frame, the safe zone or the key layer */
+const targetOf = (sel: ReturnType<typeof placedSelection>, to: AlignTo) => alignTarget(sel.items.map((x) => x.box), to, sel.c, safeArea(sel.c.width, sel.c.height));
+
+/** the selection aligned (plan C23, K4): to what S.alignTo says, one layer to the frame */
+export function alignSelection(how: Align, to: AlignTo = S.alignTo.peek()) {
+  const sel = placedSelection();
+  if (!sel.items.length) return;
+  const ops = movesOps(sel, alignToMoves(sel.items.map((x) => x.box), how, targetOf(sel, to)));
   if (ops.length) commit(t('panel.align'), ops);
+}
+
+/** the selection spaced evenly (plan K4): between its first and last, or across the frame or the safe zone */
+export function distributeSelection(axis: 'x' | 'y', to: AlignTo = S.alignTo.peek()) {
+  const sel = placedSelection();
+  if (!sel.items.length) return;
+  const across = to === 'frame' || to === 'safe' || sel.items.length < 3 ? targetOf(sel, to === 'safe' ? 'safe' : 'frame') : undefined;
+  if (!across && sel.items.length < 3) { toast(t('panel.distributeNeedsThree')); return; }
+  const ops = movesOps(sel, distributeMoves(sel.items.map((x) => x.box), axis, across));
+  if (ops.length) commit(t('panel.distribute'), ops);
+}
+
+/** the selection given the same width or height (plan K4): the key layer's, or the frame's or the safe zone's */
+export function sameSizeSelection(axis: 'w' | 'h', to: AlignTo = S.alignTo.peek()) {
+  const sel = placedSelection();
+  if (!sel.items.length) return;
+  const target = to === 'frame' || to === 'safe' || sel.items.length < 2 ? targetOf(sel, to === 'safe' ? 'safe' : 'frame') : sel.items[0].box;
+  const scales = sameSizeScales(sel.items.map((x) => x.box), sel.items.map((x) => x.g.layer.transform.scale as Vec2), axis, target[axis]);
+  const ops = sel.items.flatMap(({ id }, i) => editAt(sel.doc, propPath(sel.compId, id, 'transform.scale'), scales[i], sel.now, sel.c.fps));
+  if (ops.length) commit(axis === 'w' ? t('panel.sameWidth') : t('panel.sameHeight'), ops);
 }
 
 /** the media of the project of the layer's kind, to show in its place */
@@ -72,10 +108,32 @@ export function replaceMediaMenu(at: { clientX: number; clientY: number }, id: s
   openMenu(at, list.map(([aid, a]) => ({ label: a.name ?? aid, icon: m.type === 'audio' ? 'audio' : m.type === 'video' ? 'film' : 'image', onClick: () => commit(t('panel.replaceMedia'), replaceMediaOps(S.doc.peek(), S.compId.peek(), id, aid)) })));
 }
 
-/** the six ways to align, as a menu */
+/** the ways to align, space and size, with their keys (plan K4) */
+export const ALIGN_WAYS: { how: Align; label: () => string; icon: 'alignLeft' | 'alignCenter' | 'alignRight' | 'alignTop' | 'alignMiddle' | 'alignBottom'; key: string }[] = [
+  { how: 'left', label: () => t('panel.alignLeft'), icon: 'alignLeft', key: 'A' },
+  { how: 'hcenter', label: () => t('panel.alignHCenter'), icon: 'alignCenter', key: 'H' },
+  { how: 'right', label: () => t('panel.alignRight'), icon: 'alignRight', key: 'D' },
+  { how: 'top', label: () => t('panel.alignTop'), icon: 'alignTop', key: 'W' },
+  { how: 'vcenter', label: () => t('panel.alignVCenter'), icon: 'alignMiddle', key: 'V' },
+  { how: 'bottom', label: () => t('panel.alignBottom'), icon: 'alignBottom', key: 'S' },
+];
+
+/** what the alignment lines up on, by name */
+export const alignToLabel = (to: AlignTo) => ({ selection: t('panel.alignToSelection'), frame: t('panel.alignToFrame'), safe: t('panel.alignToSafe'), key: t('panel.alignToKey') }[to]);
+
+/** the ways to align, space and size, and what to line up on, as a menu */
 export function alignMenu(at: { clientX: number; clientY: number }) {
-  const ways: [Align, string, string][] = [['left', t('panel.alignLeft'), 'alignLeft'], ['hcenter', t('panel.alignHCenter'), 'alignCenter'], ['right', t('panel.alignRight'), 'alignRight'], ['top', t('panel.alignTop'), 'alignTop'], ['vcenter', t('panel.alignVCenter'), 'alignMiddle'], ['bottom', t('panel.alignBottom'), 'alignBottom']];
-  openMenu(at, ways.map(([how, label]) => ({ label, onClick: () => alignSelection(how) })));
+  const alt = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌥' : 'Alt+';
+  openMenu(at, [
+    ...ALIGN_WAYS.map((w) => ({ label: w.label(), icon: w.icon, hint: `${alt}${w.key}`, onClick: () => alignSelection(w.how) })),
+    'sep',
+    { label: t('panel.distributeH'), icon: 'distributeH' as const, onClick: () => distributeSelection('x') },
+    { label: t('panel.distributeV'), icon: 'distributeV' as const, onClick: () => distributeSelection('y') },
+    { label: t('panel.sameWidth'), icon: 'sameWidth' as const, onClick: () => sameSizeSelection('w') },
+    { label: t('panel.sameHeight'), icon: 'sameHeight' as const, onClick: () => sameSizeSelection('h') },
+    'sep',
+    ...(['selection', 'frame', 'safe', 'key'] as const).map((to) => ({ label: `${S.alignTo.peek() === to ? '✓ ' : ''}${t('panel.alignTo', { what: alignToLabel(to) })}`, onClick: () => { S.alignTo.value = to; } })),
+  ] as MenuItem[]);
 }
 
 /** a text's letters as shapes (plan I7): one per letter in a group, or one path; a text with no font file says so */

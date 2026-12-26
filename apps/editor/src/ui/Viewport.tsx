@@ -8,6 +8,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
+import { ALIGN_WAYS, alignSelection, alignToLabel, distributeSelection, sameSizeSelection } from './layer-actions.ts';
 import { addGuideOps, clearGuidesOps, gridColumns, gridLines, lockGuidesOps, moveGuideOps, rulerMarks, type GuideAxis } from '../guides.ts';
 import { SNAP_PX, snapAngle, snapCorner, snapMove, snapPoint, snapTargets, type SnapGap, type SnapLine, type SnapTargets } from '../snap-picture.ts';
 import { commonBox, cornerScale, deltaIn, movedPositions, scaledAbout, transformManyOps, turnedAbout, type Affine, type Placed } from '../move-many.ts';
@@ -765,6 +766,23 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
           {rulerMarks(c.height, scale).map((m) => <span key={m.at} class={`mark${m.label !== undefined ? ' major' : ''}`} style={{ top: top + m.at * scale }}>{m.label}</span>)}
         </div>
       </>}
+      {!bare && selected.length > 1 && !snapped && (() => {
+        // the bar above the selection (plan K4): align, space evenly, the same size, and what they line up on
+        const items = manyItems();
+        if (items.length < 2) return null;
+        const box = commonBox(items.map(({ g }) => outline(g, c)));
+        const x = left + (box.x + box.w / 2) * scale, y = Math.max(28, top + box.y * scale - (coarse ? 62 : 48));
+        return <div class="align-bar" role="toolbar" aria-label={t('panel.alignBar')} style={{ left: x, top: y }} onPointerDown={(e) => e.stopPropagation()}>
+          {ALIGN_WAYS.map((w) => <button key={w.how} class="icon-btn sm" title={w.label()} aria-label={w.label()} onClick={() => alignSelection(w.how)}><Icon name={w.icon} /></button>)}
+          <span class="sep" />
+          <button class="icon-btn sm" title={t('panel.distributeH')} aria-label={t('panel.distributeH')} onClick={() => distributeSelection('x')}><Icon name="distributeH" /></button>
+          <button class="icon-btn sm" title={t('panel.distributeV')} aria-label={t('panel.distributeV')} onClick={() => distributeSelection('y')}><Icon name="distributeV" /></button>
+          <button class="icon-btn sm" title={t('panel.sameWidth')} aria-label={t('panel.sameWidth')} onClick={() => sameSizeSelection('w')}><Icon name="sameWidth" /></button>
+          <button class="icon-btn sm" title={t('panel.sameHeight')} aria-label={t('panel.sameHeight')} onClick={() => sameSizeSelection('h')}><Icon name="sameHeight" /></button>
+          <span class="sep" />
+          <button class="btn ghost sm align-to" title={t('panel.alignTo', { what: alignToLabel(S.alignTo.value) })} onClick={(e) => openMenu(e.currentTarget.getBoundingClientRect(), (['selection', 'frame', 'safe', 'key'] as const).map((to) => ({ label: `${S.alignTo.peek() === to ? '✓ ' : ''}${alignToLabel(to)}`, onClick: () => { S.alignTo.value = to; } })))}>{alignToLabel(S.alignTo.value)}</button>
+        </div>;
+      })()}
       {placing && <Popover anchor={placing.anchor} onClose={() => setPlacing(null)} class="guide-place">
         <div class="prop"><span /><span class="plabel static">{placing.axis === 'x' ? 'X' : 'Y'}</span><div class="pvalue">
           <NumberField value={c.guides?.[placing.axis]?.[placing.index] ?? 0} unit="px" step={1} onCommit={(v) => { commit(t('viewport.guideMove'), moveGuideOps(S.doc.peek(), compId, placing.axis, placing.index, v)); setPlacing(null); }} />

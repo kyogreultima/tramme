@@ -32,15 +32,29 @@ export function movedPositions(layers: { pos0: Vec2; parent: Affine }[], p0: Vec
 
 export type Align = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom';
 
+type Rect = { x: number; y: number; w: number; h: number };
+const around = (boxes: Rect[]): Rect => commonBox(boxes.map((b) => [[b.x, b.y], [b.x + b.w, b.y + b.h]]));
+
 /**
  * The moves that align layers (plan C23), in the composition's space: one layer to the frame,
  * several to the box around them all. `boxes`: where each covers the picture.
  */
-export function alignMoves(boxes: { x: number; y: number; w: number; h: number }[], how: Align, frame: { width: number; height: number }): Vec2[] {
-  const to = boxes.length === 1 ? { x: 0, y: 0, w: frame.width, h: frame.height } : (() => {
-    const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y));
-    return { x: x0, y: y0, w: Math.max(...boxes.map((b) => b.x + b.w)) - x0, h: Math.max(...boxes.map((b) => b.y + b.h)) - y0 };
-  })();
+export function alignMoves(boxes: Rect[], how: Align, frame: { width: number; height: number }): Vec2[] {
+  return alignToMoves(boxes, how, boxes.length === 1 ? { x: 0, y: 0, w: frame.width, h: frame.height } : around(boxes));
+}
+
+/** what layers align to (plan K4): the box around them (the frame for one layer), the frame, the safe zone, or the key layer (the first chosen) */
+export type AlignTo = 'selection' | 'frame' | 'safe' | 'key';
+export function alignTarget(boxes: Rect[], to: AlignTo, frame: { width: number; height: number }, safe: Rect): Rect {
+  const whole = { x: 0, y: 0, w: frame.width, h: frame.height };
+  if (to === 'frame' || (to === 'selection' && boxes.length < 2) || (to === 'key' && boxes.length < 2)) return whole;
+  if (to === 'safe') return safe;
+  if (to === 'key') return boxes[0];
+  return around(boxes);
+}
+
+/** the moves that put each box's edge or middle on the target's */
+export function alignToMoves(boxes: Rect[], how: Align, to: Rect): Vec2[] {
   const r1 = (v: number) => Math.round(v * 10) / 10;
   return boxes.map((b) => {
     switch (how) {
@@ -51,6 +65,40 @@ export function alignMoves(boxes: { x: number; y: number; w: number; h: number }
       case 'bottom': return [0, r1(to.y + to.h - (b.y + b.h))];
       default: return [0, r1(to.y + to.h / 2 - (b.y + b.h / 2))];
     }
+  });
+}
+
+/**
+ * The moves that space boxes evenly on an axis (plan K4): the first and the last stay, the gaps between all of them
+ * become equal; with a target (the frame, the safe zone), the boxes spread from its start to its end. Fewer than three
+ * boxes and no target: nothing moves.
+ */
+export function distributeMoves(boxes: Rect[], axis: 'x' | 'y', to?: Rect): Vec2[] {
+  const [p, s] = axis === 'x' ? ['x', 'w'] as const : ['y', 'h'] as const;
+  const out: Vec2[] = boxes.map(() => [0, 0]);
+  if (boxes.length < (to ? 1 : 3)) return out;
+  const order = boxes.map((b, i) => i).sort((a, b) => boxes[a][p] - boxes[b][p]);
+  const start = to ? to[p] : boxes[order[0]][p], end = to ? to[p] + to[s] : boxes[order.at(-1)!][p] + boxes[order.at(-1)!][s];
+  const total = boxes.reduce((n, b) => n + b[s], 0), gap = (end - start - total) / Math.max(1, boxes.length - 1);
+  let at = start;
+  for (const i of order) {
+    const d = Math.round((at - boxes[i][p]) * 10) / 10;
+    out[i] = axis === 'x' ? [d, 0] : [0, d];
+    at += boxes[i][s] + gap;
+  }
+  return out;
+}
+
+/**
+ * The scales that give boxes the same width or height (plan K4): that of the target (the key layer, the frame), each
+ * layer's own scale grown by the ratio; its proportions kept when `even`.
+ */
+export function sameSizeScales(boxes: Rect[], scales: Vec2[], axis: 'w' | 'h', target: number, even = false): Vec2[] {
+  return boxes.map((b, i) => {
+    const k = b[axis] > 1e-6 ? target / b[axis] : 1, [sx, sy] = scales[i];
+    const r = (v: number) => Math.round(v * 1000) / 1000;
+    if (even) return [r(sx * k), r(sy * k)];
+    return axis === 'w' ? [r(sx * k), sy] : [sx, r(sy * k)];
   });
 }
 
