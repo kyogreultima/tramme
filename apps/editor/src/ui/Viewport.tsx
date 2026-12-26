@@ -10,6 +10,7 @@ import { subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, 
 import { drawingRect } from '@tramme/nodes';
 import { ALIGN_WAYS, alignSelection, alignToLabel, distributeSelection, sameSizeSelection } from './layer-actions.ts';
 import { TextInPicture, type Writing } from './TextInPicture.tsx';
+import { addKeyOps, bendOps, defaultBend, draggedBend, moveKeyOps, nearestDot, pathTimes, positionKeys } from '../motion-path.ts';
 import { atLevel, enterGroup, marqueeHits, rectBetween } from '../select-picture.ts';
 import { addGuideOps, clearGuidesOps, gridColumns, gridLines, lockGuidesOps, moveGuideOps, rulerMarks, type GuideAxis } from '../guides.ts';
 import { SNAP_PX, snapAngle, snapCorner, snapMove, snapPoint, snapTargets, type SnapGap, type SnapLine, type SnapTargets } from '../snap-picture.ts';
@@ -349,6 +350,52 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
       'sep',
       { label: t('viewport.layerMenu', { name: layerName(id, c.layers[id]) }), onClick: () => openLayerMenu(at, id) },
     ]);
+  };
+
+  // ── the path of the chosen layer (plan K8.2) ──
+  const lastKeyPress = useRef<{ i: number; at: number } | null>(null);
+  /** the chosen layer's path: its keys and a dot per frame, in its parent's space and in the picture's */
+  const motion = (() => {
+    if (bare || isolated || selected.length !== 1 || !geo || S.playing.value) return null;
+    const id = selected[0], keys = positionKeys(doc, compId, id);
+    if (!keys) return null;
+    const toPic = (q: Vec2) => apply(geo.parent, q);
+    const dots = pathTimes(keys, c.fps).map((t) => { const l = ev.layerAt(id, t, compId); return l ? { t, p: l.transform.position as Vec2 } : null; }).filter((x): x is { t: number; p: Vec2 } => !!x);
+    return { id, keys, dots, toPic, fromPic: (q: Vec2): Vec2 => { const r = geo.parent.inverse().transformPoint(new DOMPoint(q[0], q[1])); return [r.x, r.y]; } };
+  })();
+  /** a key of the path: dragged to move it, pressed twice to pull its tangents out or take them back */
+  const dragPathKey = (e: PointerEvent, i: number) => {
+    if (!motion) return;
+    e.stopPropagation();
+    const { id, keys, fromPic } = motion, before = lastKeyPress.current;
+    lastKeyPress.current = { i, at: e.timeStamp };
+    if (before && before.i === i && e.timeStamp - before.at < 400) {
+      lastKeyPress.current = null;
+      const bent = keys[i].bend;
+      commit(bent ? t('viewport.pathStraight') : t('viewport.pathBend'), bendOps(S.doc.peek(), compId, id, i, bent ? null : defaultBend(keys, i)));
+      return;
+    }
+    const p0 = fromPic(toComp(e)), v0 = keys[i].v;
+    let last: Vec2 | null = null;
+    track((ev2) => { const q = fromPic(toComp(ev2)); last = [v0[0] + q[0] - p0[0], v0[1] + q[1] - p0[1]]; draft(moveKeyOps(compId, id, i, last)); },
+      () => { if (last) commit(t('viewport.pathMoveKey'), moveKeyOps(compId, id, i, last)); else cancelDraft(); });
+  };
+  /** a tangent's handle dragged: the key kept smooth, broken with Alt */
+  const dragPathTangent = (e: PointerEvent, i: number, side: 'in' | 'out') => {
+    if (!motion) return;
+    e.stopPropagation();
+    const { id, keys, fromPic } = motion, v = keys[i].v;
+    let last: ReturnType<typeof draggedBend> | null = null;
+    track((ev2) => { const q = fromPic(toComp(ev2)); last = draggedBend(keys[i].bend, side, [q[0] - v[0], q[1] - v[1]], ev2.altKey); draft(bendOps(S.doc.peek(), compId, id, i, last)); },
+      () => { if (last) commit(t('viewport.pathBend'), bendOps(S.doc.peek(), compId, id, i, last)); else cancelDraft(); });
+  };
+  /** a click on the path: a key there, at that frame, where the layer then is */
+  const clickPath = (e: PointerEvent) => {
+    if (!motion) return;
+    e.stopPropagation();
+    const hit = nearestDot(motion.dots, motion.fromPic(toComp(e)));
+    if (!hit || motion.keys.some((k) => Math.abs(k.t - hit.t) < 0.5 / c.fps)) return;
+    commit(t('viewport.pathAddKey'), addKeyOps(S.doc.peek(), compId, motion.id, hit.t, hit.p));
   };
 
   // ── guides (plan K3) ──
@@ -918,6 +965,18 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
             <text class="safe-label" x={z.rect.x + 6 / scale} y={z.rect.y - 6 / scale} style={{ fontSize: 10 / scale }}>{z.label}</text>
           </g>)}
           {onionSkin()}
+          {motion && <g class="motion-path">
+            <polyline class="path-line" points={poly(motion.dots.map((d) => motion.toPic(d.p)))} />
+            <polyline class="path-hit" points={poly(motion.dots.map((d) => motion.toPic(d.p)))} style={{ strokeWidth: 10 / scale }} onPointerDown={(e) => clickPath(e as unknown as PointerEvent)}><title>{t('viewport.pathHint')}</title></polyline>
+            {motion.dots.map((d) => { const q = motion.toPic(d.p); return <circle key={`d${d.t}`} class="path-dot" cx={q[0]} cy={q[1]} r={1.6 / scale} />; })}
+            {motion.keys.map((k, i) => {
+              const at = motion.toPic(k.v), side = (s: 'in' | 'out') => k.bend?.[s] && motion.toPic([k.v[0] + k.bend[s]![0], k.v[1] + k.bend[s]![1]]);
+              return <g key={`k${i}`}>
+                {(['in', 'out'] as const).map((sd) => { const h = side(sd); return h && <g key={sd}><line class="path-tangent" x1={at[0]} y1={at[1]} x2={h[0]} y2={h[1]} /><circle class="gizmo-handle path-tangent-handle" cx={h[0]} cy={h[1]} r={handleR * 0.8} onPointerDown={(e) => dragPathTangent(e as unknown as PointerEvent, i, sd)} /></g>; })}
+                <rect class={`gizmo-handle path-key${k.bend ? ' bent' : ''}`} x={at[0] - handleR * 0.8} y={at[1] - handleR * 0.8} width={handleR * 1.6} height={handleR * 1.6} onPointerDown={(e) => dragPathKey(e as unknown as PointerEvent, i)}><title>{t('viewport.pathKeyHint', { t: Math.round(k.t * 100) / 100 })}</title></rect>
+              </g>;
+            })}
+          </g>}
           {marquee && (() => { const r = rectBetween(marquee.a, marquee.b); return <rect class={`marquee${marquee.b[0] >= marquee.a[0] ? ' whole' : ''}`} x={r.x} y={r.y} width={r.w} height={r.h} />; })()}
           {!bare && S.entered.value && c.layers[S.entered.value] && (() => { const g = geometry(layerAt, c, S.entered.value!, now); return g && <polygon class="entered-group" points={poly(outline(g, c))} />; })()}
           {snapped && <g class="snap-guides">

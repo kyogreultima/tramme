@@ -1002,3 +1002,10 @@ svg.i.flip { transform: rotate(180deg); }
 /* writing in the picture (plan K6) */
 .stage .text-in-picture { position: absolute; left: 0; top: 0; transform-origin: 0 0; z-index: 5; margin: 0; padding: 0; border: 0; outline: 1px dashed var(--accent); background: transparent; resize: none; overflow: hidden; white-space: pre; field-sizing: content; caret-color: var(--accent); }
 .stage .rich-tools.in-picture { position: absolute; z-index: 6; display: flex; gap: 2px; padding: 3px; background: var(--bg-2, #15181d); border: 1px solid var(--line); border-radius: var(--r-md, 8px); }
+
+/* the chosen layer's path (plan K8.2) */
+.motion-path .path-line { fill: none; stroke: var(--accent); stroke-opacity: 0.45; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.motion-path .path-hit { fill: none; stroke: transparent; pointer-events: stroke; cursor: copy; }
+.motion-path .path-dot { fill: var(--accent); pointer-events: none; }
+.motion-path .path-tangent { stroke: var(--accent); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.motion-path .path-key.bent { fill: var(--accent); }

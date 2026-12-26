@@ -35,6 +35,7 @@ import { projectAssetUrl } from '../project-asset-url.ts';
 import { runCommand } from '../ai/conversation.ts';
 import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts';
 import { similarLayers } from '../select-picture.ts';
+import { positionKeys } from '../motion-path.ts';
 import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteLayers, replaceMediaMenu, resetTransform, revealInList, toggleLock, toPathsMenu, ungroupSelection } from './layer-actions.ts';
 import { mediaPropOf } from '../layer-ops.ts';
 import { openShelfTab, ShelfPanel, type ShelfTab } from './Shelf.tsx';
@@ -379,6 +380,8 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(mediaPropOf(l) ? [{ label: t('panel.replaceMediaMenu'), icon: 'image' as const, onClick: () => replaceMediaMenu(at, id) }] : []),
     { label: t('panel.saveAsPreset'), icon: 'star', onClick: () => { savingPreset.value = id; } },
     ...(opts.inList ? [] : [{ label: t('panel.revealInList'), icon: 'layers' as const, onClick: () => revealInList(id, () => { tab.value = 'layers'; }) }]),
+    // a layer that moves: turned with its path or not (plan K8)
+    ...(positionKeys(S.doc.peek(), S.compId.peek(), id) ? [{ label: l.transform?.orient ? t('panel.orientOff') : t('panel.orientOn'), icon: 'loop' as const, onClick: () => commit(l.transform?.orient ? t('panel.orientOff') : t('panel.orientOn'), l.transform ? [l.transform.orient ? { op: 'remove' as const, path: `${lp}/transform/orient` } : { op: 'add' as const, path: `${lp}/transform/orient`, value: true }] : [{ op: 'add' as const, path: `${lp}/transform`, value: { orient: true } }]) }] : []),
     { label: t('panel.selectSimilarType'), icon: 'layers' as const, onClick: () => select(similarLayers(S.doc.peek(), S.compId.peek(), id, 'type')) },
     ...(similarLayers(S.doc.peek(), S.compId.peek(), id, 'color').length > 1 ? [{ label: t('panel.selectSimilarColor'), onClick: () => select(similarLayers(S.doc.peek(), S.compId.peek(), id, 'color')) }] : []),
     ...((l.props as { font?: unknown } | undefined)?.font ? [{ label: t('panel.selectSimilarFont'), onClick: () => select(similarLayers(S.doc.peek(), S.compId.peek(), id, 'font')) }] : []),
