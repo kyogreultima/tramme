@@ -4,7 +4,7 @@
 // layer's picture when the caller can draw one (a page or the plugins'
 // sandbox), and is left out otherwise.
 
-import { applyMat, fitText, graphemes, invertMat, layerMatrix, matMul, parentOf, textUnits, type CodeDrawing, type Evaluator, type Host, type LayerPicture, type Mat2D, type Registry, type TrammeDoc , animatorStates, mirrorCanvas, layoutDirection } from '@tramme/core';
+import { applyMat, readableProps, fitText, graphemes, invertMat, layerMatrix, matMul, parentOf, textUnits, type CodeDrawing, type Evaluator, type Host, type LayerPicture, type Mat2D, type Registry, type TrammeDoc , animatorStates, mirrorCanvas, layoutDirection } from '@tramme/core';
 export type { CodeDrawing, LayerPicture };
 
 type ReadAsset = (id: string) => { data: Uint8Array; mime: string } | null;
@@ -57,7 +57,7 @@ export function plainHost(doc: TrammeDoc, reg: Registry, ev: Evaluator, readAsse
       try {
         if (!comp.layers[lid]) return null;
         const L = ev.layerAt(lid, time, compId);
-        return { props: L.props, transform: L.transform, in: L.layer.in ?? 0, out: L.layer.out ?? comp.duration };
+        return { props: readableProps(L.node, L.props), transform: L.transform, in: L.layer.in ?? 0, out: L.layer.out ?? comp.duration };
       } catch { return null; }
     },
     valueAt: (prop, at) => { try { return ev.value(`${id}.${prop}`, at, compId); } catch { return undefined; } },

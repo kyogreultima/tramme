@@ -56,7 +56,7 @@ function track(w: SvgWriter, compId: string, times: number[]): { tracks: Map<str
       const key = `${prefix}${L.id}`;
       if (!into.includes(key)) into.push(key);
       let tr = tracks.get(key);
-      if (!STILL_CONTENT.has(L.layer.type) && !L.node.export?.svg && (L.node.render.canvas2d || L.node.render.gl)) say(L, 'code');
+      if (!STILL_CONTENT.has(L.layer.type) && !L.node.export?.svg && !L.node.outline && (L.node.render.canvas2d || L.node.render.gl)) say(L, 'code');
       const content = stable({ props: L.props, effects: L.effects.map((e) => [e.type, e.props]), clip: L.clip ? [L.clip.transform, L.clip.props] : null, blend: L.layer.blend ?? null });
       if (!tr) {
         tr = { key, first: L, firstT: at, compId: cid, samples: times.map(() => null), content, kids: [] };

@@ -178,16 +178,19 @@ class Exporter {
     const P = (n: string) => layer.props?.[n];
     const def = (n: string) => this.reg.node(layer.type).props[n];
     const at = (n: string) => this.ev.value(`${id}.${n}`, range[0], compId);
-    switch (layer.type) {
+    // a shape given as a path (plan J1) goes the way of shape.path
+    const outline = this.reg.node(layer.type).outline;
+    switch (outline ? 'shape.path' : layer.type) {
       case 'group': return { ...this.base(compId, id, layer, range, ind, 3), ks: this.transform(compId, id, layer, range) };
       case 'shape.rect': case 'shape.ellipse': case 'shape.path': {
-        const geo: Json = layer.type === 'shape.rect'
+        const drawn = outline ? this.outlineShapes(compId, id, layer, range, outline) : null;
+        const geo: Json = drawn ? drawn[0] : layer.type === 'shape.rect'
           ? { ty: 'rc', d: 1, p: { a: 0, k: [0, 0] }, s: this.prop(compId, `${id}.size`, P('size'), def('size'), (v) => (v as number[]).map(r3), range), r: this.prop(compId, `${id}.radius`, P('radius'), def('radius'), (v) => r3(v as number), range) }
           : layer.type === 'shape.ellipse'
             ? { ty: 'el', d: 1, p: { a: 0, k: [0, 0] }, s: this.prop(compId, `${id}.size`, P('size'), def('size'), (v) => (v as number[]).map(r3), range) }
             : { ty: 'sh', d: 1, ks: this.pathProp(compId, id, P('path'), range) };
         // a path's other contours (plan I7): more paths in the same group, filled with it as one shape
-        const more: Json[] = layer.type === 'shape.path' ? ((this.ev.value(`${id}.path`, range[0], compId) as PathValue).contours ?? []).map((c) => ({ ty: 'sh', d: 1, ks: { a: 0, k: lottiePath(c) } })) : [];
+        const more: Json[] = drawn ? drawn.slice(1) : layer.type === 'shape.path' ? ((this.ev.value(`${id}.path`, range[0], compId) as PathValue).contours ?? []).map((c) => ({ ty: 'sh', d: 1, ks: { a: 0, k: lottiePath(c) } })) : [];
         if (more.length && propKind(P('path')) !== 'static') this.warn(`"${name}": its other contours stay as they are at its first frame in Lottie`);
         const fill = this.paint(compId, id, 'fill', range, false);
         const stroke = this.paint(compId, id, 'stroke', range, true);
@@ -297,6 +300,19 @@ class Exporter {
     return { ...this.base(compId, id, layer, range, ind, 0), refId, w, h, ks: this.transform(compId, id, layer, range, [-ux0, -uy0]) };
   }
 
+  /** a shape given as a path (plan J1): its contours as Lottie paths, held on every frame where a prop moves */
+  outlineShapes(compId: string, id: string, layer: Layer, range: [number, number], outline: (p: any) => PathValue): Json[] {
+    const at = (t: number) => outline(this.ev.layerAt(id, t, compId).props);
+    const contours = (o: PathValue) => [o, ...(o.contours ?? [])];
+    const first = contours(at(range[0]));
+    if (Object.values(layer.props ?? {}).every((v) => propKind(v) === 'static')) return first.map((c) => ({ ty: 'sh', d: 1, ks: { a: 0, k: lottiePath(c) } }));
+    const fps = this.doc.compositions[compId].fps, frames: { f: number; c: PathValue[] }[] = [];
+    for (let f = Math.floor(range[0] * fps); f <= Math.ceil(range[1] * fps); f++) frames.push({ f, c: contours(at(f / fps)) });
+    // a contour that comes and goes (a head switched on) is left empty where it is not
+    const n = Math.max(...frames.map((x) => x.c.length));
+    return Array.from({ length: n }, (_, k) => ({ ty: 'sh', d: 1, ks: { a: 1, k: frames.map(({ f, c }) => ({ t: f, s: [lottiePath(c[k] ?? { v: [], closed: false })], h: 1 })) } }));
+  }
+
   pathProp(compId: string, id: string, raw: unknown, range: [number, number]): Json {
     const toL = (v: unknown) => lottiePath(v as PathValue);
     if (raw === undefined || propKind(raw) === 'static') return { a: 0, k: toL(this.ev.value(`${id}.path`, range[0], compId)) };
@@ -328,7 +344,7 @@ class Exporter {
     const value = this.ev.value(`${id}.${name}`, range[0], compId) as any;
     if (value === null || value === undefined) return null;
     const width = stroke ? this.prop(compId, `${id}.strokeWidth`, layer.props?.strokeWidth, { type: 'number', default: 2 }, (v) => r3(v as number), range) : null;
-    const isPath = layer.type === 'shape.path';
+    const isPath = layer.type === 'shape.path' || !!this.reg.node(layer.type).outline;
     const lineCap = isPath ? { butt: 1, round: 2, square: 3 }[String(this.ev.value(`${id}.lineCap`, range[0], compId))] ?? 1 : 1;
     const lineJoin = isPath ? { miter: 1, round: 2, bevel: 3 }[String(this.ev.value(`${id}.lineJoin`, range[0], compId))] ?? 1 : 1;
     const strokeExtra = stroke ? { w: width, lc: lineCap, lj: lineJoin, ml: 4 } : {};
@@ -563,7 +579,7 @@ export function lottiePictureEstimate(doc: TrammeDoc, registry: Registry, opts: 
       if (layer.visible === false || !registry.hasNode(layer.type)) continue;
       if (layer.type === 'comp') { const target = layer.props?.comp; if (typeof target === 'string') walk(target); continue; }
       const node = registry.node(layer.type);
-      if (NATIVE.has(layer.type) || node.export?.lottie) continue;
+      if (NATIVE.has(layer.type) || node.export?.lottie || node.outline) continue;
       const t0 = layer.in ?? 0, t1 = Math.min(layer.out ?? comp.duration, comp.duration);
       const frames = Math.min(LOTTIE_PICTURE_FRAMES, Math.max(1, Math.ceil((t1 - t0) * comp.fps)));
       let area = comp.width * comp.height;

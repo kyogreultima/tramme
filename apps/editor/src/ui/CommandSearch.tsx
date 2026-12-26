@@ -15,7 +15,7 @@ import { takeShelf } from './shelf-take.ts';
 import { Modal, shownKey } from './controls.tsx';
 
 const kindName = (k: FoundKind) => ({
-  command: t('commands.kindCommand'), effect: t('commands.kindEffect'), preset: t('commands.kindPreset'), layer: t('commands.kindLayer'), setting: t('commands.kindSetting'),
+  command: t('commands.kindCommand'), effect: t('commands.kindEffect'), preset: t('commands.kindPreset'), layer: t('commands.kindLayer'), setting: t('commands.kindSetting'), new: t('commands.kindNew'),
 })[k];
 
 /** what the search offers now: the commands that can be done, the composition's layers, the chosen layer's settings, the effects and presets */
@@ -34,8 +34,10 @@ function entries(): Found[] {
     for (const [name, def] of Object.entries(node?.props ?? {})) out.push({ id: `setting:${name}`, kind: 'setting', title: def.label ?? name, detail: tr(node?.title), words: words(def.label, name), run: () => { S.focusProp.value = `${one}.${name}`; } });
   }
   for (const e of shelfEntries(reg)) {
-    if (!e.id.startsWith('effect:') && !e.id.startsWith('preset:')) continue;
-    out.push({ id: e.id, kind: e.id.startsWith('effect:') ? 'effect' : 'preset', title: e.title, detail: e.detail, words: e.words, run: () => takeShelf(e) });
+    // a kind of layer to add, found by its words in either language (plan J1: a star, an arrow)
+    const kind: FoundKind | null = e.id.startsWith('effect:') ? 'effect' : e.id.startsWith('preset:') ? 'preset' : e.id.startsWith('node:') ? 'new' : null;
+    if (!kind) continue;
+    out.push({ id: e.id, kind, title: e.title, detail: e.detail, words: e.words, run: () => takeShelf(e) });
   }
   return out;
 }

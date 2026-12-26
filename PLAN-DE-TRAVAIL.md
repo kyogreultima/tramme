@@ -1382,6 +1382,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - `shape.polygon` (côtés, arrondi) · `shape.star` (branches, rayon intérieur, arrondis) · `shape.line` (deux points) · `shape.arrow` (droite, courbe ou coudée, pointes au choix) · `shape.ring` et `shape.arc` (angles de début et de fin, épaisseur, bouts) · `shape.pie` · `shape.bubble` (bulle de dialogue : côté, position et taille de la pointe) · `shape.heart`, `shape.drop`, `shape.cross`, `shape.check`, `shape.bracket`, `shape.wave`, `shape.spiral`, `shape.gear`, `shape.blob` (graine, nombre de bosses, animable).
   - Toutes avec trait qui se dessine, poignées sur l'image, entrée dans le menu « Ajouter un calque » et mots-clés de recherche dans les deux langues.
   - Une flèche ou une ligne peut **s'accrocher à deux calques** et les suivre (`diagram` le fait déjà pour ses liens : même code).
+  - Découpée en 3 sous-cases :
+    - [x] **J1.1** L'outil commun et les formes géométriques : un champ `outline` des nœuds (le dessin donné comme tracé : dessiné, mesuré pour le trait qui se dessine, exporté en SVG et en Lottie, servant de masque et de trajectoire comme `shape.path`), puis `shape.polygon`, `shape.star`, `shape.line`, `shape.arrow`, `shape.ring`, `shape.arc`, `shape.pie`.
+      - **Fait** : un champ `outline` des nœuds (dessin, cadre, tracé qui se dessine, export SVG et Lottie natif, lisible comme `path` par le texte sur tracé et le code), sept formes (`shape.polygon`, `star`, `line`, `arrow`, `ring`, `arc`, `pie`) avec poignées, menu « Ajouter un calque », recherche (Ctrl+K) en français et en anglais ; tests `packages/nodes/test/outlines.test.ts`, `packages/interop/test/outline-export.test.ts`, `packages/cli/test/editor/basic-shapes.test.ts`.
+    - [ ] **J1.2** Les formes de dessin : `shape.bubble`, `shape.heart`, `shape.drop`, `shape.cross`, `shape.check`, `shape.bracket`, `shape.wave`, `shape.spiral`, `shape.gear`, `shape.blob`, avec poignées et mots-clés.
+    - [ ] **J1.3** Accrocher une ligne ou une flèche à deux calques : ses deux bouts suivent deux calques, par le code des liens de `diagram`.
 
 - [ ] **J2 · Coins** `fonction` `lu` `S`
   - Rayon par coin, coins continus (« squircle »), coins rentrants, biseautés, coupés ; rayon en pourcentage ; arrondi des sommets d'un tracé quelconque (réglage `corner` sur `shape.path`).

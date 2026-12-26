@@ -253,6 +253,12 @@ export interface NodeType<P = any> {
   /** outline of the layer in local space: makes it usable as a clip, and selectable in the viewport */
   path?(props: P, host: Host): Path2D | null;
   /**
+   * The node's drawing as a path value (plan J1): a shape made of curves, drawn, measured for the stroke that draws
+   * itself, written to SVG and Lottie as a path, like `shape.path`. A node that gives it may leave `path`, `bounds` and
+   * its exports to it.
+   */
+  outline?(props: P): PathValue;
+  /**
    * A simulation: a state carried from frame to frame (springs, ropes,
    * flocks, trails), computed in order from the layer's in point at the
    * composition's frame rate, so any frame can be rendered in any order and
@@ -729,3 +735,9 @@ export const MOTION_BLUR_SCHEMA: PropSchema = {
   samples: { type: 'number', default: 1, label: 'Sub-frames', min: 1, max: 64, step: 1 },
   shutter: { type: 'number', default: 0.5, label: 'Shutter', min: 0, max: 1, step: 0.05 },
 };
+
+/** a layer's props as other layers read them: a shape given as a path (plan J1) shows its drawing as `path`,
+ * so a text runs along it and code reads it as it reads a `shape.path` */
+export function readableProps(node: Pick<NodeType, 'outline'>, props: Record<string, unknown>): Record<string, unknown> {
+  return node.outline && props.path === undefined ? { ...props, path: node.outline(props as never) } : props;
+}

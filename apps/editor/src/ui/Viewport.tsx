@@ -1288,7 +1288,7 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
               })}
               {(() => { try { return geo.layer.node.handles?.(geo.layer.props as never) ?? []; } catch { return []; } })().map((h, i) => {
                 const p = apply(geo.matrix, h.at);
-                return <rect key={`h${i}`} class="gizmo-handle node-handle" x={p[0] - handleR} y={p[1] - handleR} width={handleR * 2} height={handleR * 2} transform={`rotate(45 ${p[0]} ${p[1]})`} style={{ cursor: 'move' }} onPointerDown={(e) => dragHandle(e as unknown as PointerEvent, geo, h)}><title>{t(geo.layer.node.props[h.prop]?.label ?? h.prop)}</title></rect>;
+                return <rect key={`h${i}`} class="gizmo-handle node-handle" data-handle-prop={h.prop} x={p[0] - handleR} y={p[1] - handleR} width={handleR * 2} height={handleR * 2} transform={`rotate(45 ${p[0]} ${p[1]})`} style={{ cursor: 'move' }} onPointerDown={(e) => dragHandle(e as unknown as PointerEvent, geo, h)}><title>{t(geo.layer.node.props[h.prop]?.label ?? h.prop)}</title></rect>;
               })}
               {pathsOf(geo).map(([prop, pv]) => <g key={prop}>
                 {/* the outline itself; a fat invisible stroke over it catches the Alt+click that adds a vertex */}

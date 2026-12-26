@@ -3,7 +3,7 @@
 // with the Canvas2D backend, accumulate in linear light, then finish
 // (background plate, finishing effects, grain) in the compositor.
 
-import { morphFrame, morphLinks, nestedTime, type NestedTiming, assertValid, DocSchema, Evaluator, fitText, graphemes, textUnits, animatorStates, gpuLosses, invertMat, type LayerError, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry, mirrorCanvas, layoutDirection } from '@tramme/core';
+import { morphFrame, readableProps, morphLinks, nestedTime, type NestedTiming, assertValid, DocSchema, Evaluator, fitText, graphemes, textUnits, animatorStates, gpuLosses, invertMat, type LayerError, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry, mirrorCanvas, layoutDirection } from '@tramme/core';
 import { AssetStore } from './assets.ts';
 import { liveContexts } from './gpu.ts';
 import { cameraPlace, CanvasPool, canvasOptions, scenePlate, drawComposed, drawFrame, drawLayers, type DrawEnv, type FailureLabels, type HostFactory } from './canvas2d.ts';
@@ -391,7 +391,7 @@ export class Renderer {
       // false when something it shows was still loading (it was deferred): a node keeping the picture draws it again
       drawComposition: (ctx: CanvasRenderingContext2D, id: string, t: number, instance?: Instance, edges?: [number, number]) => { const n = this.pending.length; this.drawNested(ctx, id, t, instance, edges); return this.pending.length === n; },
       drawLayer: (ctx: CanvasRenderingContext2D, id: string) => { const L = this.layerOf(id, f.t, compId, f.instance); if (L) drawLayers(ctx, [{ ...L, layer: { ...L.layer, visible: true } }], this.env(f, compId)); },
-      layer: (id: string) => { const L = this.layerOf(id, f.t, compId, f.instance); return L ? { props: L.props, transform: L.transform, in: L.layer.in ?? 0, out: L.layer.out ?? comp.duration } : null; },
+      layer: (id: string) => { const L = this.layerOf(id, f.t, compId, f.instance); return L ? { props: readableProps(L.node, L.props), transform: L.transform, in: L.layer.in ?? 0, out: L.layer.out ?? comp.duration } : null; },
       state: <T>() => this.simState(compId, layerId, f.t, f.instance) as T,
       valueAt: (prop: string, t: number) => { try { return this.evaluator.value(`${layerId}.${prop}`, t, compId, f.instance); } catch { return undefined; } },
       defer: (p: Promise<unknown>) => { this.pending.push(p); },

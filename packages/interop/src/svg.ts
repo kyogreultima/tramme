@@ -281,6 +281,8 @@ export class SvgWriter {
       }
       case 'group': case 'audio': return '';
       default:
+        // a shape given as a path (plan J1): written as one, as shape.path is
+        if (L.node.outline) return `<path d="${pathData(L.node.outline(p))}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
         // a plugin node may say how it looks in SVG
         if (L.node.export?.svg) return L.node.export.svg(L.props, this.svgHost(compId));
         return this.drawnByCode(L, compId, t);

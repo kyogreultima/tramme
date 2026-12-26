@@ -631,6 +631,8 @@ const ENUM_LABEL: Record<string, string> = {
   result: m('inspector.viewResult'), matte: m('inspector.viewMatte'), isolated: m('inspector.viewIsolated'),
   // the settings every transition has (plan G5.1)
   linear: m('motion.ease.linear'), easeIn: m('motion.ease.in'), easeOut: m('motion.ease.out'), easeInOut: m('motion.ease.inOut'), horizontal: m('inspector.horizontal'), vertical: m('inspector.vertical'),
+  // an arrow's line and its heads (plan J1)
+  straight: m('inspector.arrowStraight'), curved: m('inspector.arrowCurved'), elbow: m('inspector.arrowElbow'), open: m('inspector.headOpen'), bar: m('inspector.headBar'),
   // where an outline runs (plan H3)
   outside: m('inspector.outside'), inside: m('inspector.inside'),
   radial: m('inspector.radial'),

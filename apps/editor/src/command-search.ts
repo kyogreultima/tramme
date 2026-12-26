@@ -1,9 +1,9 @@
-// The command search (Ctrl+K, plan K18.2): the table's commands, the effects, the presets, the layers and the settings of
+// The command search (Ctrl+K, plan K18.2): the table's commands, the effects, the presets, the layers to add (plan J1), the layers and the settings of
 // the chosen layer, found in either language; each command with its key; with nothing typed, the choices made last first.
 
 import { searchShelf } from './shelf.ts';
 
-export type FoundKind = 'command' | 'effect' | 'preset' | 'layer' | 'setting';
+export type FoundKind = 'command' | 'effect' | 'preset' | 'layer' | 'setting' | 'new';
 
 export interface Found {
   /** kind:name, what the list of the last choices keeps */
@@ -19,7 +19,7 @@ export interface Found {
 }
 
 /** the order kinds come in when nothing is typed, and break ties when the search scores two the same */
-const ORDER: FoundKind[] = ['command', 'layer', 'setting', 'effect', 'preset'];
+const ORDER: FoundKind[] = ['command', 'layer', 'setting', 'effect', 'preset', 'new'];
 
 /** the entries a query finds, best first; with nothing typed the last choices, then the commands, then the rest */
 export function rankFound(entries: Found[], query: string, recent: readonly string[], limit = 40): Found[] {

@@ -1449,6 +1449,11 @@
     "none": "No font"
   },
   "inspector": {
+    "arrowStraight": "Straight",
+    "arrowCurved": "Curved",
+    "arrowElbow": "Elbow",
+    "headOpen": "Open",
+    "headBar": "Bar",
     "wrapWords": "Words",
     "wrapLetters": "Letters",
     "wrapBalance": "Balanced",
@@ -3970,6 +3975,7 @@
     "hint": "Camera tool (C): drag to move the camera, the wheel zooms it ({zoom} %), a click on a layer focuses there ({focus} px, blur {blur} px)."
   },
   "commands": {
+    "kindNew": "New layer",
     "selectAll": "Select all layers",
     "hideShow": "Hide or show",
     "lockUnlock": "Lock or unlock",

@@ -365,6 +365,8 @@ export const SYNONYMS: string[][] = [
   ['background', 'fond', 'arrière-plan', 'backdrop', 'surface'], ['colour', 'color', 'couleur', 'teinte', 'grade', 'étalonnage', 'look', 'rendu'],
   ['grain', 'film', 'pellicule', 'noise', 'bruit'], ['vintage', 'rétro', 'retro', 'vhs', 'old', 'ancien'],
   ['particles', 'particules', 'sparks', 'étincelles', 'confetti', 'confettis'], ['shape', 'forme', 'rectangle', 'cercle', 'circle', 'ellipse'],
+  ['polygon', 'polygone', 'hexagon', 'hexagone', 'triangle', 'octagon', 'octogone'], ['star', 'étoile', 'sparkle', 'étincelle'], ['arrow', 'flèche', 'pointer', 'pointeur'],
+  ['line', 'ligne', 'trait', 'rule', 'filet'], ['ring', 'anneau', 'donut', 'beignet', 'gauge', 'jauge'], ['pie', 'camembert', 'part', 'slice'],
   ['counter', 'compteur', 'countdown', 'compte à rebours', 'number', 'nombre', 'chiffre'], ['chart', 'graphique', 'diagramme', 'graph', 'bar', 'barres'],
   ['map', 'carte', 'route', 'trajet'], ['sound', 'son', 'audio', 'sfx', 'bruitage', 'effet sonore'], ['whoosh', 'swoosh', 'souffle'], ['hit', 'impact', 'choc', 'coup'],
   ['transition', 'enchaînement', 'cut', 'coupe', 'raccord'], ['quote', 'citation'], ['list', 'liste', 'bullets', 'puces'], ['logo', 'marque', 'brand'],
