@@ -10,6 +10,30 @@ export function laneOrder(c: Composition): SequenceTrack[] {
   return [...tracks.filter((t) => t.kind === 'video').reverse(), ...tracks.filter((t) => t.kind === 'audio')];
 }
 
+/** a lane of the timeline, or the header of a folder of lanes (plan L9.3) */
+export type LaneRow = { kind: 'track'; track: SequenceTrack } | { kind: 'folder'; name: string; tracks: SequenceTrack[]; folded: boolean };
+
+/** the lanes with their folders: side by side tracks with the same folder under one header, left out while it is folded */
+export function laneRows(lanes: readonly SequenceTrack[], folded: ReadonlySet<string>): LaneRow[] {
+  const out: LaneRow[] = [];
+  for (let i = 0; i < lanes.length; i++) {
+    const name = lanes[i].folder;
+    if (!name) { out.push({ kind: 'track', track: lanes[i] }); continue; }
+    let j = i;
+    while (j + 1 < lanes.length && lanes[j + 1].folder === name && lanes[j + 1].kind === lanes[i].kind) j++;
+    const tracks = lanes.slice(i, j + 1), shut = folded.has(name);
+    out.push({ kind: 'folder', name, tracks, folded: shut });
+    if (!shut) out.push(...tracks.map((track): LaneRow => ({ kind: 'track', track })));
+    i = j;
+  }
+  return out;
+}
+
+/** every track of a folder given another folder name (one undo) */
+export function renameFolderOps(c: Composition, compId: string, from: string, to: string): Op[] {
+  return (c.tracks ?? []).filter((x) => x.folder === from).flatMap((x) => trackChangeOps(c, compId, x.id, { folder: to }));
+}
+
 /** the track a clip of this kind goes on by default: that of the clip selected, else the first one of its kind that is not locked */
 export function defaultTrackOf(c: Composition, audio: boolean, selected?: string): string | undefined {
   const fits = (x: SequenceTrack) => (x.kind === 'audio') === audio && !x.locked;
@@ -19,7 +43,7 @@ export function defaultTrackOf(c: Composition, audio: boolean, selected?: string
 /** the clips of a track, by their in point */
 export const clipsOn = (c: Composition, trackId: string): string[] => trackClips(c, trackId).map((k) => k.id);
 
-export type TrackChange = Partial<Pick<SequenceTrack, 'name' | 'color' | 'locked' | 'hidden' | 'muted' | 'magnetic' | 'height'>>;
+export type TrackChange = Partial<Pick<SequenceTrack, 'name' | 'color' | 'folder' | 'locked' | 'hidden' | 'muted' | 'magnetic' | 'height'>>;
 
 /** a track's fields set or taken off (false, an empty name and no height take a field off); nothing when it is already so */
 export function trackChangeOps(c: Composition, compId: string, trackId: string, change: TrackChange): Op[] {

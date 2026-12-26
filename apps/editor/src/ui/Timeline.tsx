@@ -38,7 +38,7 @@ import { m, t, tr } from '../i18n/index.ts';
 import { choiceFits, choiceName, choiceOf, choiceOfWord, cutFraction, cutNear, loneTransitionOf, lonePlan, outgoingOf, withoutLoneOps, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
 import { laneHeight, TrackHeader } from './timeline/Tracks.tsx';
 import { VolumeBlocks } from './timeline/VolumeBlocks.tsx';
-import { addTrackOps, clipsOn, laneOrder } from './timeline/tracks.ts';
+import { addTrackOps, clipsOn, laneOrder, laneRows } from './timeline/tracks.ts';
 import { endMoveOps, withLinks } from './timeline/clipDrag.ts';
 import { ASSET_MIME, COMP_MIME } from './timeline/assets-drag.ts';
 import { placeAsset, placeComp } from './timeline/place.ts';
@@ -146,7 +146,13 @@ interface Row { kind: 'layer'; item: TreeItem }
 interface PropRowT { kind: 'prop'; item: TreeItem; name: string; keys: Keyframe[] }
 /** a lane of a sequence: its clips side by side in one row */
 interface TrackRowT { kind: 'track'; track: SequenceTrack; ids: string[] }
-type AnyRow = Row | PropRowT | TrackRowT;
+/** the header of a folder of lanes (plan L9.3) */
+interface FolderRowT { kind: 'folder'; name: string; tracks: SequenceTrack[]; folded: boolean }
+type AnyRow = Row | PropRowT | TrackRowT | FolderRowT;
+/** the height of a folder's header in the timeline (px) */
+const FOLDER_H = 22;
+/** the folders of lanes folded, by name */
+const foldedFolders = signal<Set<string>>(new Set());
 
 const PROP_LABEL: Record<string, string> = { 'transform.position': m('timeline.position'), 'transform.scale': m('timeline.scale'), 'transform.rotation': m('timeline.rotation'), 'transform.opacity': m('timeline.opacity'), 'transform.anchor': m('timeline.anchor') };
 export function propLabel(type: string, name: string): string {
@@ -191,8 +197,9 @@ export function Timeline() {
   }
   if (lanes.length) {
     const at = rows.length;
-    rows.splice(at, 0, ...videoLanes.map((track): AnyRow => ({ kind: 'track', track, ids: clipsOn(c, track.id) })));
-    rows.push(...audioLanes.map((track): AnyRow => ({ kind: 'track', track, ids: clipsOn(c, track.id) })));
+    const toRows = (ls: SequenceTrack[]) => laneRows(ls, foldedFolders.value).map((x): AnyRow => (x.kind === 'track' ? { kind: 'track', track: x.track, ids: clipsOn(c, x.track.id) } : x));
+    rows.splice(at, 0, ...toRows(videoLanes));
+    rows.push(...toRows(audioLanes));
   }
   const sel = S.selection.value, keySel = S.keys.value;
   const fps = c.fps;
@@ -633,7 +640,9 @@ export function Timeline() {
         </div>
       </div>
       <div class="tl-names" ref={names} style={{ position: 'relative' }}>
-        {rows.map((r) => r.kind === 'track' ? (
+        {rows.map((r) => r.kind === 'folder' ? (
+          <FolderHeader key={`folder.${r.name}.${r.tracks[0].id}`} row={r} />
+        ) : r.kind === 'track' ? (
           <TrackHeader key={`track.${r.track.id}`} compId={compId} c={c} track={r.track} drawing={drawVolume === r.track.id} onDraw={() => setDrawVolume(drawVolume === r.track.id ? null : r.track.id)} />
         ) : r.kind === 'layer' ? (
           <div key={r.item.id} data-row={r.item.id} class={`tl-name${sel.includes(r.item.id) ? ' selected' : ''}${r.item.layer.color ? ' labelled' : ''}`} style={{ paddingLeft: 6 + r.item.depth * 12, ...(r.item.layer.color ? { '--lc': r.item.layer.color } : {}) }} onClick={(e) => clickSelect(e, r.item.id, order)}>
@@ -689,6 +698,7 @@ export function Timeline() {
           {/* the music and its beats behind every track, shown when the pointer is over them (plan L7) */}
           <BeatBed compId={compId} beats={beats} X={X} grid={!!snapBeats.length} />
           {rows.map((r) => {
+            if (r.kind === 'folder') return <div key={`folder.${r.name}.${r.tracks[0].id}`} class="tl-row folder" style={{ height: FOLDER_H }} />;
             if (r.kind === 'track') {
               const { track } = r;
               return (
@@ -1177,3 +1187,16 @@ function BeatGridButton() {
   return <button class={`icon-btn beat-grid${every ? ' on' : ''}`} data-beat-grid={every} aria-pressed={!!every} title={t('beats.title')} aria-label={t('beats.title')} onClick={open}><Icon name="audio" /></button>;
 }
 
+
+/** a folder of lanes: its name, how many tracks it holds, and the arrow that folds them (plan L9.3) */
+function FolderHeader({ row }: { row: FolderRowT }) {
+  const fold = () => { const next = new Set(foldedFolders.peek()); next.has(row.name) ? next.delete(row.name) : next.add(row.name); foldedFolders.value = next; };
+  return (
+    <div class="tl-name folder" data-folder={row.name} style={{ height: FOLDER_H - 2 }}>
+      <button class={`twist${row.folded ? '' : ' open'}`} title={row.folded ? t('tidy.openFolder') : t('tidy.foldFolder')} aria-expanded={!row.folded} onClick={fold}><Icon name="chevron" /></button>
+      <Icon name="folder" size={12} />
+      <span class="name">{row.name}</span>
+      <span class="faint folder-count">{t('tidy.nTracks', { n: row.tracks.length })}</span>
+    </div>
+  );
+}

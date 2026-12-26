@@ -309,6 +309,8 @@ export interface SequenceTrack {
   name?: string;
   /** the editor's colour label (#RRGGBB), a band on the lane; never drawn */
   color?: string;
+  /** the editor's folder: tracks side by side with the same folder are shown under one header that folds them */
+  folder?: string;
   kind: 'video' | 'audio';
   locked?: boolean;
   hidden?: boolean;

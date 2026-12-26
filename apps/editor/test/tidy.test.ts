@@ -6,7 +6,7 @@ import { applyOps, validate, type TrammeDoc } from '@tramme/core';
 import { editorRegistry } from '../src/vocabulary.ts';
 import { flatTree } from '../src/model.ts';
 import { hasShy, layersFieldOps, passes, renameSeriesOps, seriesNames, sortByStartOps, withoutShy } from '../src/tidy.ts';
-import { trackChangeOps } from '../src/ui/timeline/tracks.ts';
+import { laneOrder, laneRows, renameFolderOps, trackChangeOps } from '../src/ui/timeline/tracks.ts';
 
 const doc = (): TrammeDoc => ({
   schema: 'tramme/1', meta: { title: 't' }, root: 'm', tokens: {}, assets: {},
@@ -61,5 +61,27 @@ describe('filters, names in series, order by start (plan L9.2)', () => {
     expect(C(d).order).toEqual(['a', 'g', 'b']);
     expect(withoutShy(flatTree(C(d)), false).map((i) => i.id).filter((id) => id !== 'inner')).toEqual(['b', 'g', 'a']);
     expect(sortByStartOps(C(d), 'm', ['a'])).toEqual([]);
+  });
+});
+
+describe('folders of tracks (plan L9.3)', () => {
+  const seq = (): TrammeDoc => ({
+    schema: 'tramme/1', meta: { title: 's' }, root: 'm', tokens: {}, assets: {},
+    compositions: { m: { name: 'M', width: 100, height: 100, fps: 10, duration: 10, order: [], layers: {}, tracks: [
+      { id: 'v1', kind: 'video', folder: 'Titles' }, { id: 'v2', kind: 'video', folder: 'Titles' }, { id: 'v3', kind: 'video' }, { id: 'a1', kind: 'audio', folder: 'Music' }, { id: 'a2', kind: 'audio' },
+    ] } },
+  } as unknown as TrammeDoc);
+  it('groups side by side tracks of one folder under a header, left out while folded', () => {
+    const lanes = laneOrder(C(seq()));
+    const shape = (folded: Set<string>) => laneRows(lanes, folded).map((r) => (r.kind === 'folder' ? `[${r.name} ${r.tracks.length}${r.folded ? ' folded' : ''}]` : r.track.id));
+    expect(shape(new Set())).toEqual(['v3', '[Titles 2]', 'v2', 'v1', '[Music 1]', 'a1', 'a2']);
+    expect(shape(new Set(['Titles']))).toEqual(['v3', '[Titles 2 folded]', '[Music 1]', 'a1', 'a2']);
+    expect(validate(seq(), editorRegistry())).toEqual([]);
+  });
+  it('renames a folder on every track it holds, and takes a track out', () => {
+    let d = applyOps(seq(), renameFolderOps(C(seq()), 'm', 'Titles', 'Lower thirds')).doc;
+    expect(C(d).tracks!.map((x) => x.folder)).toEqual(['Lower thirds', 'Lower thirds', undefined, 'Music', undefined]);
+    d = applyOps(d, trackChangeOps(C(d), 'm', 'a1', { folder: '' })).doc;
+    expect(C(d).tracks![3].folder).toBeUndefined();
   });
 });

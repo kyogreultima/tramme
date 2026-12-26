@@ -148,6 +148,7 @@ const sequenceTrack = z.strictObject({
   id,
   name: z.string().optional(),
   color: hex6.optional(),
+  folder: z.string().min(1).optional(),
   kind: z.enum(['video', 'audio']),
   locked: z.boolean().optional(),
   hidden: z.boolean().optional(),

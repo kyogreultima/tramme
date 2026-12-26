@@ -104,4 +104,42 @@ describe.skipIf(!CHROME)('tidy layers', () => {
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 180_000);
+
+  it('folds the tracks of a folder (plan L9.3)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 8 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
+      await p.open();
+      await page.addStyleTag({ content: '.toast { display: none !important; }' });
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, c = T.S.compId.peek();
+        T.commit('setup', [{ op: 'add', path: `/compositions/${c}/tracks`, value: [{ id: 'v1', kind: 'video' }, { id: 'v2', kind: 'video' }, { id: 'a1', kind: 'audio' }] }]);
+      });
+      await page.waitForSelector('[data-track-header="v2"]');
+      const menuPick = async (label: string) => { await page.waitForSelector('.menu-item'); await page.evaluate((l) => ([...document.querySelectorAll<HTMLElement>('.menu-item')].find((b) => b.textContent?.trim().startsWith(l))!).click(), label); await sleep(250); };
+      // both picture tracks put in the same folder from their menus
+      for (const id of ['v1', 'v2']) {
+        await page.click(`[data-track-header="${id}"] .name`, { button: 'right' });
+        await menuPick('Put in a folder');
+        await page.waitForSelector('.layer-note input');
+        await page.evaluate(() => document.querySelector<HTMLInputElement>('.layer-note input')!.select());
+        await page.keyboard.type('Titles'); await page.keyboard.press('Enter');
+        await sleep(250);
+      }
+      const tracks = await page.evaluate(() => { const T = (window as any).__tramme; return T.S.doc.peek().compositions[T.S.compId.peek()].tracks.map((x: { folder?: string }) => x.folder ?? null); });
+      expect(tracks).toEqual(['Titles', 'Titles', null]);
+      await page.waitForSelector('.tl-name.folder[data-folder="Titles"]');
+      expect(await page.$$eval('.tl-row.folder', (xs) => xs.length)).toBe(1);
+      await page.click('.tl-name.folder[data-folder="Titles"] .twist');
+      await sleep(250);
+      expect(await page.$('[data-track-header="v1"]')).toBeNull();
+      expect(await page.$('[data-track-header="v2"]')).toBeNull();
+      expect(await page.$('[data-track-header="a1"]')).not.toBeNull();
+      await page.click('.tl-name.folder[data-folder="Titles"] .twist');
+      await sleep(250);
+      expect(await page.$('[data-track-header="v1"]')).not.toBeNull();
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 180_000);
 });

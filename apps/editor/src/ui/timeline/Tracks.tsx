@@ -10,7 +10,8 @@ import { Icon, kindColor, kindIcon } from '../icons.tsx';
 import { openMenu, type MenuItem } from '../controls.tsx';
 import { everyCutItems } from './transition-actions.ts';
 import { LABEL_COLOURS, LABEL_COLOUR_NAMES } from '../../label-colours.ts';
-import { addTrackOps, clipsOn, removeTrackOps, soloOf, trackChangeOps, type TrackChange } from './tracks.ts';
+import { openTextBox } from '../LayerNote.tsx';
+import { addTrackOps, clipsOn, removeTrackOps, renameFolderOps, soloOf, trackChangeOps, type TrackChange } from './tracks.ts';
 
 /** lane heights the menu offers, px */
 export const LANE_HEIGHTS: [string, number][] = [[m('timeline.laneSmall'), 28], [m('timeline.laneMedium'), 44], [m('timeline.laneLarge'), 72]];
@@ -36,6 +37,16 @@ export function trackMenu(e: { clientX: number; clientY: number } | DOMRect, com
     items.push(
       { label: t('timeline.renameTrack'), icon: 'edit', onClick: () => document.querySelector<HTMLElement>(`[data-track-name="${track.id}"]`)?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) },
       ...LANE_HEIGHTS.map(([key, h]): MenuItem => ({ label: t(key), check: laneHeight(track) === h, onClick: () => changeTrack(compId, track, { height: h }, t('timeline.laneHeight')) })),
+      // the lane in a folder of lanes, or out of it (plan L9.3)
+      { label: track.folder ? t('tidy.renameFolder') : t('tidy.toFolder'), icon: 'folder', onClick: () => openTextBox(e instanceof DOMRect ? { clientX: e.left, clientY: e.bottom } : e, {
+        title: track.folder ? t('tidy.renameFolder') : t('tidy.toFolder'), value: track.folder ?? t('tidy.folderName'),
+        done: (name) => {
+          if (!name.trim()) return;
+          if (track.folder) commit(t('tidy.renameFolder'), renameFolderOps(S.doc.peek().compositions[compId], compId, track.folder, name));
+          else changeTrack(compId, track, { folder: name }, t('tidy.toFolder'));
+        },
+      }) },
+      ...(track.folder ? [{ label: t('tidy.outOfFolder'), onClick: () => changeTrack(compId, track, { folder: '' }, t('tidy.outOfFolder')) } as MenuItem] : []),
       // the lane's colour label (plan L9)
       { section: t('tidy.colour') },
       ...LABEL_COLOURS.map((col, i): MenuItem => ({ label: t(LABEL_COLOUR_NAMES[i]), check: track.color === col, onClick: () => changeTrack(compId, track, { color: col }, t('tidy.colour')) })),

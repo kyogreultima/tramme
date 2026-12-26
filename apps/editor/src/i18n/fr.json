@@ -6477,6 +6477,13 @@
     "filterProblem": "Avec un problème",
     "renameSeries": "Renommer en série",
     "seriesPlaceholder": "Titre {n}",
-    "sortByStart": "Trier par temps d'entrée"
+    "sortByStart": "Trier par temps d'entrée",
+    "toFolder": "Mettre dans un dossier",
+    "renameFolder": "Renommer le dossier",
+    "outOfFolder": "Sortir du dossier",
+    "folderName": "Dossier",
+    "openFolder": "Ouvrir le dossier",
+    "foldFolder": "Replier le dossier",
+    "nTracks": "{n} pistes"
   }
 }

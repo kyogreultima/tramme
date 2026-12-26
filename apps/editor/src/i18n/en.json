@@ -4094,6 +4094,13 @@
     "filterProblem": "With a problem",
     "renameSeries": "Rename in series",
     "seriesPlaceholder": "Title {n}",
-    "sortByStart": "Sort by start time"
+    "sortByStart": "Sort by start time",
+    "toFolder": "Put in a folder",
+    "renameFolder": "Rename the folder",
+    "outOfFolder": "Take out of the folder",
+    "folderName": "Folder",
+    "openFolder": "Open the folder",
+    "foldFolder": "Fold the folder",
+    "nTracks": "{n} tracks"
   }
 }
