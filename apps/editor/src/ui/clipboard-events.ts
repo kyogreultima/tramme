@@ -6,11 +6,13 @@ import { applyOps, pointer, type Asset, type Op } from '@tramme/core';
 import { t } from '../i18n/index.ts';
 import { comp, commit, S, select, toast } from '../state.ts';
 import { pasteFragmentOps } from '../layer-clipboard.ts';
-import { adoptEnvelope, envelopeOf, readEnvelope } from '../system-clipboard.ts';
+import { adoptEnvelope, envelopeOf, pastedName, pastedOf, readEnvelope } from '../system-clipboard.ts';
+import { dropOnPicture } from './file-drop.tsx';
+import { insertOps, newLayer, snap } from '../model.ts';
+import { effect } from '@preact/signals';
 import { editorRegistry } from '../vocabulary.ts';
 import { clipboard, lastKeyCopy, runEdit, takePendingPaste } from './timeline/edit-keys.ts';
 import { importFiles } from './LeftPanel.tsx';
-import { snap } from '../model.ts';
 
 const EXT: Record<string, string> = { 'image/svg+xml': 'svg', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'font/woff2': 'woff2', 'font/woff': 'woff', 'font/ttf': 'ttf', 'font/otf': 'otf', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'video/mp4': 'mp4', 'video/webm': 'webm', 'application/json': 'json', 'text/javascript': 'js' };
 const typing = (el: EventTarget | null) => { const x = el as HTMLElement | null; return !!x && (x.tagName === 'INPUT' || x.tagName === 'TEXTAREA' || x.tagName === 'SELECT' || x.isContentEditable); };
@@ -61,6 +63,10 @@ export async function pasteEnvelopeText(text: string, inPlace: boolean, at?: [nu
   return true;
 }
 
+/** when the session's copy was last made, and when the page was last left (another window, another tab) */
+let copiedAt = 0, leftAt = 0;
+effect(() => { if (clipboard.value) copiedAt = performance.now(); });
+
 export function installClipboardEvents(): () => void {
   const onCopy = (e: ClipboardEvent) => {
     if (typing(e.target) || textChosen()) return;
@@ -82,12 +88,29 @@ export function installClipboardEvents(): () => void {
       pasteEnvelopeText(text, inPlace).catch((x) => toast((x as Error).message, 'error'));
       return;
     }
-    // nothing of ours on it: the copy of this session
     e.preventDefault();
+    // layers copied here since the page was last left: they are what is meant (the menu's copy may not reach the system's clipboard)
+    if (clipboard.peek() && copiedAt > leftAt) { runEdit(inPlace ? 'pasteInPlace' : 'paste'); return; }
+    // from elsewhere (plan K13.3): a picture or a file, a drawing written as SVG, a link, words
+    const dt = e.clipboardData, what = pastedOf({ files: dt?.files.length ?? 0, text });
+    const c = comp.peek(), mid: [number, number] = [c.width / 2, c.height / 2];
+    if (what.kind === 'files' && dt) { void dropOnPicture(dt, mid); return; }
+    if (what.kind === 'svg') { const d2 = new DataTransfer(); d2.items.add(new File([what.svg], 'pasted.svg', { type: 'image/svg+xml' })); void dropOnPicture(d2, mid); return; }
+    if (what.kind === 'link' || what.kind === 'text') {
+      const doc = S.doc.peek(), compId = S.compId.peek(), reg = S.registry.peek(), base = newLayer(doc, compId, reg.node('text'));
+      const layer = { ...base, name: pastedName(what), transform: { ...(base.transform ?? {}), position: mid }, props: { ...(base.props ?? {}), text: what.kind === 'link' ? what.url : what.text } };
+      const { id, ops } = insertOps(doc, compId, [], reg, layer);
+      if (commit(t('viewport.pasteText'), ops)) select([id]);
+      return;
+    }
     runEdit(inPlace ? 'pasteInPlace' : 'paste');
   };
+  const onLeave = () => { leftAt = performance.now(); };
+  const onVisible = () => { if (document.hidden) onLeave(); };
+  addEventListener('blur', onLeave);
+  document.addEventListener('visibilitychange', onVisible);
   document.addEventListener('copy', onCopy);
   document.addEventListener('cut', onCut);
   document.addEventListener('paste', onPaste);
-  return () => { document.removeEventListener('copy', onCopy); document.removeEventListener('cut', onCut); document.removeEventListener('paste', onPaste); };
+  return () => { removeEventListener('blur', onLeave); document.removeEventListener('visibilitychange', onVisible); document.removeEventListener('copy', onCopy); document.removeEventListener('cut', onCut); document.removeEventListener('paste', onPaste); };
 }

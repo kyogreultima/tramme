@@ -2518,6 +2518,7 @@
     "tool_pencil": "Crayon",
     "tool_hand": "Main",
     "pasteHere": "Coller ici",
+    "pasteText": "Coller un texte",
     "moveLayers": "Déplacer {n} calques",
     "dropHere": "Relâchez pour le poser sur l'image, ici",
     "dropHereMany": "Relâchez pour poser les {n} fichiers sur l'image, ici",

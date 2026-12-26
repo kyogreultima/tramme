@@ -94,3 +94,23 @@ export async function adoptEnvelope(doc: TrammeDoc, e: ClipEnvelope, reg: Reg, d
   const plugins = e.plugins.map((id) => map.get(id)).filter((x): x is string => !!x && !(doc.plugins ?? []).includes(x));
   return { fragment, tokens, styles, plugins };
 }
+
+/** what a paste from elsewhere brings (plan K13.3): files, a drawing written as SVG, a link, a text, or nothing to paste */
+export type Pasted = { kind: 'files' } | { kind: 'svg'; svg: string } | { kind: 'link'; url: string } | { kind: 'text'; text: string } | { kind: 'none' };
+
+/** a paste read: files first (a picture copied comes as one), then a text that is an SVG drawing, a link alone, or words */
+export function pastedOf(d: { files: number; text: string }): Pasted {
+  if (d.files > 0) return { kind: 'files' };
+  const text = d.text.trim();
+  if (!text) return { kind: 'none' };
+  if (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(text) && /<\/svg>\s*$/i.test(text)) return { kind: 'svg', svg: text };
+  if (/^https?:\/\/\S+$/i.test(text)) { try { return { kind: 'link', url: new URL(text).href }; } catch { /* words */ } }
+  return { kind: 'text', text: d.text.replace(/\r\n?/g, '\n').replace(/\n+$/, '') };
+}
+
+/** a text layer's name from its words or its link: its first words, or the link's site */
+export function pastedName(p: { kind: 'link'; url: string } | { kind: 'text'; text: string }): string {
+  if (p.kind === 'link') return new URL(p.url).host.replace(/^www\./, '');
+  const first = p.text.split('\n')[0].trim();
+  return first.length > 32 ? `${first.slice(0, 31)}…` : first;
+}

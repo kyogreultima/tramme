@@ -47,3 +47,21 @@ describe('layers on the system\'s clipboard (plan K13.2)', () => {
     expect(got.fragment.compId).not.toBe('m');
   });
 });
+
+describe('pasting from elsewhere (plan K13.3)', async () => {
+  const { pastedOf, pastedName } = await import('../src/system-clipboard.ts');
+  it('tells files, drawings, links and words apart', () => {
+    expect(pastedOf({ files: 1, text: 'x' })).toEqual({ kind: 'files' });
+    expect(pastedOf({ files: 0, text: '<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>\n' }).kind).toBe('svg');
+    expect(pastedOf({ files: 0, text: '<svg><rect/>' }).kind).toBe('text');
+    expect(pastedOf({ files: 0, text: ' https://example.com/a?b=1 ' })).toEqual({ kind: 'link', url: 'https://example.com/a?b=1' });
+    expect(pastedOf({ files: 0, text: 'see https://example.com' }).kind).toBe('text');
+    expect(pastedOf({ files: 0, text: 'Two\r\nlines\n\n' })).toEqual({ kind: 'text', text: 'Two\nlines' });
+    expect(pastedOf({ files: 0, text: '   ' })).toEqual({ kind: 'none' });
+  });
+  it('names a pasted text by its first words, a link by its site', () => {
+    expect(pastedName({ kind: 'link', url: 'https://www.example.com/x' })).toBe('example.com');
+    expect(pastedName({ kind: 'text', text: 'Hello there\nsecond' })).toBe('Hello there');
+    expect(pastedName({ kind: 'text', text: 'a'.repeat(40) }).length).toBe(32);
+  });
+});

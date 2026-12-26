@@ -2518,6 +2518,7 @@
     "tool_pencil": "Pencil",
     "tool_hand": "Hand",
     "pasteHere": "Paste here",
+    "pasteText": "Paste a text",
     "moveLayers": "Move {n} layers",
     "dropHere": "Release to put it on the picture here",
     "dropHereMany": "Release to put the {n} files on the picture here",
