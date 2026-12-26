@@ -12,7 +12,8 @@ import { eventsReader, type EventsReader } from './events.ts';
 import { integrate, mediaClockOf, mediaMoments, mediaTime, trackId, trackReader, type MediaClock, type TrackReader } from './track.ts';
 import { trackOff } from './montage.ts';
 import { compileExpr, type ExprScope } from './expr.ts';
-import { runsIssue } from './rich-text.ts';
+import { isRuns, runsIssue } from './rich-text.ts';
+import { fillFields, projectVariables, type FieldScope } from './text-fields.ts';
 import { fieldOf, modifierParams, seedOf, type ModifierContext, type ModifierType, type TimeField } from './modifiers.ts';
 import { asExpr, asKeyframed, asLink, easeFn, modsOf, propKind, resolveDefault, resolveTokens, sampleKeyframes, staticValue, tokenValue } from './props.ts';
 import { CAMERA_SCHEMA, MASK_SCHEMA, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type Host, type NodeType, type PathValue, type PropDef, type Registry } from './registry.ts';
@@ -248,7 +249,9 @@ export class Evaluator {
    * the composition holding it) on their targets, and the overrides.
    */
   instance(compId: string, values: Record<string, unknown>, overrides?: Record<string, Prop>, key = compId): Instance {
-    return { key, props: instanceProps(this.comp(compId), values, overrides) };
+    const comp = this.comp(compId);
+    const params = Object.fromEntries(Object.entries(comp.params ?? {}).map(([name, p]) => [name, values[name] ?? p.default]));
+    return { key, props: instanceProps(comp, values, overrides), params };
   }
 
   /** a fresh evaluation context at time t */
@@ -334,6 +337,12 @@ export class Evaluator {
     return { id, layer: ctx.comp.layers[id], node: failedNode(err.reason), props: {}, transform, effects: [], masks: [], children: [], clip: null };
   }
 
+  /** what a text's fields read here: the row and parameters of the instance, else the composition's own defaults */
+  private fieldScope(ctx: FrameCtx): FieldScope {
+    const params = ctx.inst?.params ?? Object.fromEntries(Object.entries(ctx.comp.params ?? {}).map(([n, p]) => [n, p.default]));
+    return { row: ctx.inst?.row, params, variables: projectVariables(this.doc), data: this.data, t: ctx.t, frame: ctx.frame, markers: ctx.comp.markers, title: this.doc.meta?.title };
+  }
+
   private layer(ctx: FrameCtx, id: string): EvaluatedLayer {
     const layer = ctx.comp.layers[id];
     const node = this.registry.node(layer.type);
@@ -343,6 +352,11 @@ export class Evaluator {
       if (!def.integral) continue;
       const elapsed = this.integralOf(ctx, id, name);
       if (elapsed !== null) props[def.integral] = elapsed;
+    }
+    // its texts' fields filled where they are shown (plan I13)
+    for (const [name, def] of Object.entries(node.props)) {
+      const v = props[name];
+      if ((def.type === 'string' || def.type === 'text') && (typeof v === 'string' ? v.includes('{{') : isRuns(v) && v.some((r) => r.text.includes('{{')))) props[name] = fillFields(v as string, this.fieldScope(ctx)).text;
     }
     // a web scene: its parameters at this instant (the value set, else the scene's default), for the capture to hand to the page
     if (layer.type === 'webscene') {

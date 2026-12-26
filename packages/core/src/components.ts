@@ -23,6 +23,8 @@ export interface Instance {
   rank?: [number, number];
   /** in a distribution over a data asset: its row, read as `row` */
   row?: unknown;
+  /** its parameters' values (those given, else the component's defaults): what a text's fields read (plan I13) */
+  params?: Record<string, unknown>;
 }
 
 /** the types a parameter can take: those of the schema's properties */

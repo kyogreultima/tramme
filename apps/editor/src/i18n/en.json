@@ -3626,5 +3626,16 @@
     "translated": "Translate the captions",
     "translationName": "Translation",
     "addTranslation": "Add a translation"
+  },
+  "variables": {
+    "title": "Variables",
+    "name": "Name",
+    "value": "Value",
+    "sample": "Sample",
+    "sampleHint": "shown while the variable has no value, to judge a layout before the data comes",
+    "remove": "Remove the variable",
+    "add": "Add a variable",
+    "change": "Change a variable",
+    "hint": "A text reads a variable by its name in double braces, as {field}."
   }
 }

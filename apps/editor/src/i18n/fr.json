@@ -2883,6 +2883,10 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "\"{name}\" reads {field}, which nothing gives: it shows as written": "« {name} » lit {field}, que rien ne donne : il s’affiche tel quel",
+    "\"{name}\" shows the sample of {field}: give it its value before publishing": "« {name} » montre l’essai de {field} : donnez-lui sa valeur avant de publier",
+    "Text fields": "Champs de texte",
+    "a text that reads a value nothing gives, or one only a sample gives yet": "un texte qui lit une valeur que rien ne donne, ou que seul un essai donne encore",
     "Flap colour": "Couleur des volets",
     "count: the figures change in place; roll: they roll like a counter's wheels; mechanical: each wheel turned by the one before it, as an odometer; flap: split flaps that fall": "comptage : les chiffres changent sur place ; roulement : ils roulent comme les roues d’un compteur ; mécanique : chaque roue entraînée par la précédente, comme un compteur kilométrique ; volets : des volets qui basculent",
     "the cards of the split flaps": "les cartes des volets",
@@ -5984,5 +5988,16 @@
     "translated": "Traduire les sous-titres",
     "translationName": "Traduction",
     "addTranslation": "Ajouter une traduction"
+  },
+  "variables": {
+    "title": "Variables",
+    "name": "Nom",
+    "value": "Valeur",
+    "sample": "Essai",
+    "sampleHint": "montrée tant que la variable n’a pas de valeur, pour juger une mise en page avant que les données arrivent",
+    "remove": "Retirer la variable",
+    "add": "Ajouter une variable",
+    "change": "Changer une variable",
+    "hint": "Un texte lit une variable par son nom entre doubles accolades, comme {field}."
   }
 }

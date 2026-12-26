@@ -32,6 +32,7 @@ import { ColorField, NumberField, openMenu, Popover, Select, Seg, TextInput, Tog
 import { JsonEditor } from './JsonEditor.tsx';
 import { AnimationRows } from './AnimationSection.tsx';
 import { LookRows, lookRows } from './LookSection.tsx';
+import { VariablesRows } from './VariablesSection.tsx';
 import { Icon, kindColor, kindIcon } from './icons.tsx';
 import { mediaOf, transcribe, TranscribeButton } from './Transcribe.tsx';
 import { transcribing, transcriptIdOf } from '../speech.ts';
@@ -1172,6 +1173,9 @@ function CompInspector({ ctx }: { ctx: Ctx }) {
         <div class="prop"><span /><span class="plabel static" title={t('inspector.typographyHint')}>{t('inspector.typography')}</span><div class="pvalue" style={{ display: 'flex' }}>
           <Toggle on={docTypography(ctx.doc)} onChange={(on) => commit(t('inspector.typography'), [{ op: ctx.doc.meta.typography === undefined ? 'add' : 'replace', path: '/meta/typography', value: on }])} />
         </div><span /></div>
+      </Section>
+      <Section id="variables" title={t('variables.title')}>
+        <VariablesRows doc={ctx.doc} commit={commit} />
       </Section>
       <Section id="comp" title={t('common.composition')}>
         <div class="prop"><span /><span class="plabel static" title={t('inspector.size')}>{t('inspector.size')}</span><div class="pvalue">

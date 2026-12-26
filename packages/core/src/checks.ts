@@ -13,11 +13,13 @@ import { layerMatrix, matMul, overlapArea, type Mat2D } from './math.ts';
 import { DEFAULT_PERSPECTIVE, isTilted, quadBounds, tiltQuad } from './perspective.ts';
 import { mediaTime } from './track.ts';
 import type { Host, NodeType, Rect, Registry } from './registry.ts';
+import { staticValue } from './props.ts';
 import { compositionOf, s2 } from './check-report.ts';
 import { sequenceCheck, transitionsCheck } from './montage-checks.ts';
 import { estimateLineWidth, fitText, readableSize, safeArea } from './text-fit.ts';
 import { graphemes, textUnits } from './graphemes.ts';
 import { plainText } from './rich-text.ts';
+import { fieldNames, fieldValue, projectVariables, type FieldScope } from './text-fields.ts';
 import { animatorStates } from './text-animator.ts';
 import { layoutDirection, mirrorCanvas } from './direction.ts';
 import { layoutTextBox, type TextBoxProps } from './text-wrap.ts';
@@ -953,7 +955,41 @@ const repeated: CheckType = {
   },
 };
 
-export const BUILTIN_CHECKS: CheckType[] = [textSize, textTime, safeZone, overlap, crossing, overSubject, overDetail, textContrast, coverage, crowd, stillness, linearTravel, springSettle, twinMotion, abruptEntrance, straightTravel, uniformStagger, repeated, sequenceCheck, transitionsCheck, ...TALKING_CHECKS, ...PICTURE_CHECKS];
+/** a text's fields that nothing gives, or that only a sample gives (plan I13): read once, where it is written */
+const textFields: CheckType = {
+  name: 'text-fields', title: 'Text fields', description: 'a text that reads a value nothing gives, or one only a sample gives yet',
+  texts: ['"{name}" reads {field}, which nothing gives: it shows as written', '"{name}" shows the sample of {field}: give it its value before publishing'],
+  run({ doc, compId, comp, registry, data }) {
+    // the row a component is drawn for, where a distribution over a data asset draws it: its first, for the columns
+    const rowsAsset = Object.values(doc.compositions).flatMap((c) => Object.values(c.layers)).find((l) => l.distribute?.rows && (l.props as { comp?: unknown } | undefined)?.comp === compId)?.distribute?.rows;
+    const rows = rowsAsset ? data(rowsAsset) : undefined;
+    const scope: FieldScope = {
+      row: Array.isArray(rows) ? rows[0] : undefined, params: Object.fromEntries(Object.entries(comp.params ?? {}).map(([n, p]) => [n, p.default ?? ''])),
+      variables: projectVariables(doc), data, t: 0, frame: 0, title: doc.meta?.title,
+      // a chapter is known where the film has chapters at all
+      markers: (comp.markers ?? []).some((m) => m.kind === 'chapter') ? [{ ...(comp.markers ?? []).find((m) => m.kind === 'chapter')!, t: 0 }] : [],
+    };
+    const out: QualityIssue[] = [];
+    for (const [id, layer] of Object.entries(comp.layers)) {
+      let node: NodeType;
+      try { node = registry.node(layer.type); } catch { continue; }
+      const p = (layer.props ?? {}) as Record<string, unknown>;
+      for (const [key, def] of Object.entries(node.props)) {
+        if (def.type !== 'string' && def.type !== 'text') continue;
+        for (const field of fieldNames(staticValue(p[key]))) {
+          // a parameter is given when the component has it, whatever its default
+          if (comp.params?.[field]) continue;
+          const v = fieldValue(field, scope), who = layer.name ?? id;
+          if (!v) out.push({ check: 'text-fields', severity: 'warning', layers: [id], message: `"${who}" reads {{${field}}}, which nothing gives: it shows as written.`, say: { text: '"{name}" reads {field}, which nothing gives: it shows as written', params: { name: who, field: `{{${field}}}` } } });
+          else if (v.sample) out.push({ check: 'text-fields', severity: 'info', layers: [id], message: `"${who}" shows the sample of {{${field}}}: give it its value before publishing.`, say: { text: '"{name}" shows the sample of {field}: give it its value before publishing', params: { name: who, field: `{{${field}}}` } } });
+        }
+      }
+    }
+    return out;
+  },
+};
+
+export const BUILTIN_CHECKS: CheckType[] = [textFields, textSize, textTime, safeZone, overlap, crossing, overSubject, overDetail, textContrast, coverage, crowd, stillness, linearTravel, springSettle, twinMotion, abruptEntrance, straightTravel, uniformStagger, repeated, sequenceCheck, transitionsCheck, ...TALKING_CHECKS, ...PICTURE_CHECKS];
 
 /** every check of the registry on one composition, the failures of a check reported as issues */
 export async function runChecks(doc: TrammeDoc, registry: Registry, compId = doc.root, { step = 0.25, only, data = () => undefined, allowExpressions }: { step?: number; only?: string[]; data?: (assetId: string) => unknown; allowExpressions?: boolean } = {}): Promise<QualityIssue[]> {
