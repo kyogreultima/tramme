@@ -1,0 +1,77 @@
+// The curve editor (plan L2): the speed view, keys snapping to markers, the view framed on chosen keys. Contributors
+// without Chrome skip it.
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Page } from 'puppeteer-core';
+import { CHROME } from '../../src/browser.ts';
+import { openProject, startEditor, type Editor } from './editor.ts';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** a project whose layer moves from 200 to 1000 in 2 s, a marker at 1.5 s, the curve editor open on its first key */
+async function setup(page: Page) {
+  await page.evaluate(() => {
+    const T = (window as any).__tramme, c = T.S.compId.peek();
+    T.commit('setup', [
+      { op: 'add', path: `/compositions/${c}/layers/a`, value: { type: 'shape.rect', name: 'A', transform: { position: { $k: [{ t: 0, v: [200, 360], ease: [0, 0, 0.58, 1] }, { t: 1, v: [600, 360] }, { t: 2, v: [1000, 360] }] } }, props: { size: [100, 100], fill: '#2EC4B6' } } },
+      { op: 'add', path: `/compositions/${c}/order/-`, value: 'a' },
+      { op: 'add', path: `/compositions/${c}/markers`, value: [{ id: 'm', t: 1.5, label: 'Beat' }] },
+    ]);
+    T.select(['a']);
+    T.S.bottomTab.value = 'graph';
+    T.S.keys.value = ['a|transform.position|1'];
+  });
+  await page.waitForSelector('.graph svg');
+  // the notice of a machine without a graphics card covers the bottom of the page here: out of the way
+  await page.addStyleTag({ content: '.toast { display: none !important; }' });
+}
+
+export const keysOfA = (page: Page) => page.evaluate(() => { const T = (window as any).__tramme; return T.S.doc.peek().compositions[T.S.compId.peek()].layers.a.transform.position.$k; });
+
+describe.skipIf(!CHROME)('the curve editor', () => {
+  let editor: Editor;
+  beforeAll(async () => { editor = await startEditor(); }, 180_000);
+  afterAll(async () => { await editor?.stop(); });
+
+  it('shows the speed, snaps keys to markers and frames the chosen keys', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 4 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
+      await p.open();
+      await setup(page);
+
+      // the speed view: one curve for the position (a point's speed), its keys on it
+      await page.click('.graph-modes [data-mode="speed"]');
+      await sleep(150);
+      expect(await page.$$eval('.speed-view path.speed', (xs) => xs.map((x) => (x as SVGElement).dataset.speed))).toEqual(['a|transform.position']);
+      // fast at the start of an ease out, so the curve starts high
+      const ys = await page.$eval('.speed-view path.speed', (x) => (x.getAttribute('d') ?? '').split(/[ML]/).filter(Boolean).map((pt) => Number(pt.split(',')[1])));
+      expect(ys[1]).toBeLessThan(ys[Math.floor(ys.length * 0.3)]);
+
+      // a key dragged near the marker lands on it
+      const key = await page.$('.speed-view rect[data-key="a|transform.position|1"]');
+      const kb = (await key!.boundingBox())!;
+      const keyX = kb.x + kb.width / 2, keyY = kb.y + kb.height / 2;
+      // the key is at 1 s; the marker at 1.5 s; the view spans the keys (0 to 2 s) with margins: half a second is a quarter of the keys' span
+      const span = await page.evaluate(() => { const r = document.querySelectorAll('.speed-view rect[data-key]'); const xs = [...r].map((x) => x.getBoundingClientRect().x + x.getBoundingClientRect().width / 2); return xs[2] - xs[0]; });
+      await page.mouse.move(keyX, keyY);
+      await page.mouse.down();
+      await page.mouse.move(keyX + span / 4 + 3, keyY, { steps: 6 });
+      await page.mouse.up();
+      await sleep(200);
+      expect((await keysOfA(page))[1].t).toBe(1.5);
+
+      // framed on the chosen key, then back
+      await page.click('.graph-frame');
+      await sleep(150);
+      const framedSpan = await page.evaluate(() => [...document.querySelectorAll('.speed-view rect[data-key]')].filter((x) => { const r = x.getBoundingClientRect(), s = document.querySelector('.graph svg')!.getBoundingClientRect(); return r.x >= s.x && r.x <= s.right; }).length);
+      // the key at 1.5 s framed: the one at the start falls outside the view
+      expect(framedSpan).toBeLessThan(3);
+      await page.click('.graph-frame');
+      await sleep(150);
+      expect(await page.$eval('.graph-frame', (x) => x.textContent)).toBe('Frame the chosen keys');
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 180_000);
+});

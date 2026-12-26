@@ -1577,6 +1577,12 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **L2 · Éditeur de courbes** `amélioration` `lu` `L`
   - Vue **valeur** et vue **vitesse**, poignées avec longueur et angle, plusieurs propriétés superposées à leur échelle (la vue normalisée existe), accrochage aux images et aux repères, boîte de transformation autour des clés choisies (étirer, décaler, amplifier), lisser, simplifier, copier une courbe d'une propriété à une autre, X et Y **séparés** pour une position (L13), zoom sur la sélection.
+  - Découpée en quatre sous-cases (X et Y séparés viennent avec L13) :
+    - [x] **L2.1** Vue **vitesse** à côté de la vue valeur (la vitesse de chaque propriété, celle du point pour une position), accrochage des clés aux repères en plus des images, cadrer la vue sur les clés choisies et revenir. Tests unitaires (vitesse calculée) et navigateur.
+      - **Fait** : `curve-view.ts` (`speedSeries`, `snapTime`, `frameTimes`) : boutons « Valeur / Vitesse » de l'éditeur de courbes (une courbe de vitesse par propriété, celle du point pour une position, les clés dessus, déplaçables dans le temps) ; les clés glissées se posent sur un repère proche, sinon sur une image ; « Cadrer les clés choisies » et « Tout voir ». Tests `curve-view.test.ts` et `curve-editor.test.ts`.
+    - [ ] **L2.2** Poignées chiffrées : pour le segment choisi, la longueur (influence en %) et l'angle de chaque poignée, montrés pendant le geste et modifiables au clavier. Tests unitaires (conversion Bézier ↔ longueur et angle) et navigateur.
+    - [ ] **L2.3** Boîte autour des clés choisies : glisser dedans décale (temps et valeur), glisser un bord gauche ou droit étire dans le temps, glisser le haut ou le bas amplifie les valeurs (`Alt` : depuis le milieu). Tests unitaires (opérations) et navigateur.
+    - [ ] **L2.4** Lisser (les clés choisies prennent des courbes douces raccordées), simplifier (retirer les clés que la courbe restante redonne à une tolérance près), copier la courbe d'une propriété et la coller sur une autre du même type. Tests unitaires et navigateur.
 
 - [ ] **L3 · Décaler en cascade** `fonction` `lu` `M`
   - **Constat** : le modificateur `stagger` décale selon le rang parmi les frères, propriété par propriété ; pas de geste.

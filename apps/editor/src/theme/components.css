@@ -377,3 +377,10 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .curve-star.on { color: #f2b54d; }
 .curve-css { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-top: 1px solid var(--line, #333); padding-top: 8px; }
 .curve-css .input { flex: 1; min-width: 140px; }
+
+/* the curve editor's views (plan L2) */
+.graph-modes { display: flex; gap: 2px; padding: 4px 6px; }
+.graph-modes button, .graph-frame { flex: 1; padding: 2px 6px; border: 0; border-radius: 5px; background: var(--field); color: var(--text-2); font: inherit; font-size: 11px; cursor: pointer; }
+.graph-modes button.on { background: var(--accent, #FF4F79); color: #fff; }
+.graph-frame { margin: 0 6px 4px; }
+.graph-frame:disabled { opacity: .5; cursor: default; }

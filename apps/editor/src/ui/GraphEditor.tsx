@@ -19,6 +19,7 @@ import { fileProject, sameFileProject } from '../files.ts';
 import { sandboxedDoc } from '../installed.ts';
 import { prefs } from '../settings.ts';
 import { animatedProps, keysOf, layerName, propPath, rulerLabel, snap, timecode } from '../model.ts';
+import { frameTimes, snapTime, speedSeries } from '../curve-view.ts';
 import { bandOf, noBrowserMenu } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { propLabel } from './Timeline.tsx';
@@ -26,6 +27,9 @@ import { m, t } from '../i18n/index.ts';
 import { SPEED_PRESETS, speedKeys, type SpeedPreset } from '../speed.ts';
 
 const hidden = signal<Set<string>>(new Set());
+/** what the editor draws: the values, or their speed (plan L2.1); and the span framed on chosen keys, if any */
+const graphMode = signal<'value' | 'speed'>('value');
+const framed = signal<[number, number] | null>(null);
 const COLORS = ['#ff7a7a', '#7ad67a', '#7aa8ff', '#f2b54d', '#e07a8e', '#4fd1c5'];
 
 interface Channel { id: string; layer: string; prop: string; comp: number; type: PropType; keys: Keyframe[]; label: string; color: string; modified: boolean }
@@ -114,6 +118,9 @@ export function GraphEditor() {
   // modifiers keep moving after the last key (springs settle, loops repeat): show the whole composition
   if (shown.some((ch) => ch.modified)) { ta = 0; tb = c.duration; }
   const tp = (tb - ta) * 0.08; ta = Math.max(0, ta - tp); tb = Math.min(c.duration, tb + tp);
+  // framed on the chosen keys (plan L2.1)
+  if (framed.value) [ta, tb] = framed.value;
+  const speed = graphMode.value === 'speed';
   const isolated = prefs.value.sandboxPreview || sandboxedDoc(doc), ready = previewReady.value;
   const ev = useMemo(() => new Evaluator(doc, reg, { data: assetData, allowExpressions: !isolated }), [doc, reg, isolated]);
   const pathN = Math.min(300, Math.max(40, Math.round((size.w - 72) / 3)));
@@ -209,6 +216,39 @@ export function GraphEditor() {
     return d;
   };
 
+  // ── speed (plan L2.1) ──────────────────────────────────────
+  const markerTimes = (c.markers ?? []).map((mk) => mk.t);
+  const pxPerSecond = (W - padL - padR) / (tb - ta);
+  /** each property shown once, its speed over the view */
+  const speedProps = [...new Map(shown.map((ch) => [`${ch.layer}|${ch.prop}`, ch])).values()].map((ch) => {
+    const n = Math.max(40, Math.round((W - padL - padR) / 3));
+    const series = speedSeries((tt) => sampleKeyframes(ch.type, ch.keys, tt, doc.tokens) as number | number[], ta, tb, n);
+    const max = Math.max(1e-6, ...series.map((x) => x.v));
+    return { ch, series, max, at: (tt: number) => speedSeries((u) => sampleKeyframes(ch.type, ch.keys, u, doc.tokens) as number | number[], tt, tt, 1)[0].v };
+  });
+  const speedTop = Math.max(1e-6, ...speedProps.map((x) => x.max)) * 1.12;
+  const many = speedProps.length > 1;
+  const YS = (v: number, max: number) => padT + (1 - (many ? v / (max * 1.12) : v / speedTop)) * (H - padT - padB);
+  /** a key moved in time only, as the speed view shows it */
+  const dragKeyTime = (e: PointerEvent, ch: Channel, i: number) => {
+    e.stopPropagation();
+    S.keys.value = [`${ch.layer}|${ch.prop}|${i}`];
+    const svg = (e.currentTarget as SVGElement).ownerSVGElement!.getBoundingClientRect(), keys0 = rawKeys(ch);
+    let ops: Op[] = [];
+    const move = (ev: PointerEvent) => {
+      const nt = snapTime(Tm(ev.clientX - svg.left), c.fps, markerTimes, pxPerSecond);
+      ops = [{ op: 'replace', path: keysPath(ch), value: keys0.map((k, j) => (j === i ? { ...k, t: +Math.max(0, nt).toFixed(5) } : k)).sort((a, b) => a.t - b.t) }];
+      draft(ops);
+    };
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); if (ops.length) commit(t('curves.editKeyframe'), ops); else cancelDraft(); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  };
+  /** the view framed on the chosen keys, or back on all of them */
+  const frameChosen = () => {
+    const times = S.keys.peek().map((kid) => { const [layer, prop, idx] = kid.split('|'); return keysOf(getAt(S.doc.peek(), propPath(compId, layer, prop)))?.[Number(idx)]?.t; }).filter((x): x is number => x !== undefined);
+    framed.value = frameTimes(times, c.duration);
+  };
+
   // ── edits ──────────────────────────────────────────────────
   const keysPath = (ch: Channel) => `${propPath(compId, ch.layer, ch.prop)}/$k`;
   const rawKeys = (ch: Channel) => keysOf(getAt(S.doc.peek(), propPath(compId, ch.layer, ch.prop))) ?? ch.keys;
@@ -253,7 +293,7 @@ export function GraphEditor() {
     let ops: Op[] = [];
     const move = (ev: PointerEvent) => {
       const x = ev.clientX - svg.left, y = ev.clientY - svg.top;
-      let nt = snap(Tm(x), c.fps), nv = denorm(ch, V(y));
+      let nt = snapTime(Tm(x), c.fps, markerTimes, pxPerSecond), nv = denorm(ch, V(y));
       if (ev.shiftKey) { if (Math.abs(ev.movementX) > Math.abs(ev.movementY)) nv = num(v0, ch.comp); else nt = keys0[i].t; }
       const v = ch.type === 'vec2' ? (v0 as number[]).map((x0, k) => (k === ch.comp ? +nv.toFixed(3) : x0)) : +nv.toFixed(4);
       const next = keys0.map((k, j) => (j === i ? { ...k, t: +Math.max(0, nt).toFixed(5), v } : k)).sort((a, b) => a.t - b.t);
@@ -346,10 +386,16 @@ export function GraphEditor() {
             {!normalized && Array.from({ length: Math.floor(vSpan / vStep2) + 2 }, (_, i) => Math.ceil(nva / vStep2) * vStep2 + i * vStep2).filter((v) => v <= nvb).map((v) => (
               <g key={`v${v}`}><line class={`grid${Math.abs(v) < 1e-9 ? ' zero' : ''}`} x1={padL} y1={Y(v)} x2={W - padR} y2={Y(v)} /><text class="glabel" x={W - 6} y={Y(v) + 3} text-anchor="end">{+v.toFixed(3)}</text></g>
             ))}
-            {normalized && [0, 1].map((v) => <line key={v} class="grid zero" x1={padL} y1={Y(v)} x2={W - padR} y2={Y(v)} />)}
-            {shown.map((ch) => <path key={ch.id} class="curve" d={path(ch)} stroke={ch.color} opacity={ch.modified ? 0.45 : 1} />)}
-            {shown.filter((ch) => ch.modified).map((ch) => <path key={`${ch.id}.f`} class="curve" d={finalPath(ch)} stroke={ch.color} stroke-dasharray="4 3" />)}
-            {shown.map((ch) => ch.keys.map((k, i) => {
+            {normalized && !speed && [0, 1].map((v) => <line key={v} class="grid zero" x1={padL} y1={Y(v)} x2={W - padR} y2={Y(v)} />)}
+            {speed && <g class="speed-view">
+              <line class="grid zero" x1={padL} y1={YS(0, 1)} x2={W - padR} y2={YS(0, 1)} />
+              {!many && <text class="glabel" x={W - 6} y={padT + 10} text-anchor="end">{t('curves.perSecond', { n: +speedTop.toFixed(1) })}</text>}
+              {speedProps.map(({ ch, series, max }) => <path key={ch.id} class="curve speed" data-speed={`${ch.layer}|${ch.prop}`} d={series.map((x, i) => `${i ? 'L' : 'M'}${X(x.t).toFixed(1)},${YS(x.v, max).toFixed(1)}`).join('')} stroke={ch.color} />)}
+              {speedProps.map(({ ch, max, at }) => ch.keys.map((k, i) => { const x = X(k.t), y = YS(at(k.t), max), kid = `${ch.layer}|${ch.prop}|${i}`; return <rect key={`${ch.id}.s${i}`} class={`key${selKeys.has(kid) ? ' selected' : ''}`} data-key={kid} x={x - 4.5} y={y - 4.5} width={9} height={9} transform={`rotate(45 ${x} ${y})`} onPointerDown={(e) => dragKeyTime(e as unknown as PointerEvent, ch, i)} />; }))}
+            </g>}
+            {!speed && shown.map((ch) => <path key={ch.id} class="curve" d={path(ch)} stroke={ch.color} opacity={ch.modified ? 0.45 : 1} />)}
+            {!speed && shown.filter((ch) => ch.modified).map((ch) => <path key={`${ch.id}.f`} class="curve" d={finalPath(ch)} stroke={ch.color} stroke-dasharray="4 3" />)}
+            {!speed && shown.map((ch) => ch.keys.map((k, i) => {
               const kid = `${ch.layer}|${ch.prop}|${i}`;
               const x = X(k.t), y = Y(norm(ch, num(resolveTokens(ch.type, k.v, doc.tokens), ch.comp)));
               const next = ch.keys[i + 1];
@@ -377,6 +423,11 @@ export function GraphEditor() {
             <line class="playhead" x1={X(now)} y1={0} x2={X(now)} y2={H} stroke="var(--text)" stroke-width={1.5} />
           </svg>
           <div class="graph-side">
+            <div class="graph-modes" role="group" aria-label={t('curves.view')}>
+              <button class={speed ? '' : 'on'} aria-pressed={!speed} onClick={() => { graphMode.value = 'value'; }}>{t('curves.valueView')}</button>
+              <button class={speed ? 'on' : ''} aria-pressed={speed} data-mode="speed" onClick={() => { graphMode.value = 'speed'; }}>{t('curves.speedView')}</button>
+            </div>
+            <button class="graph-frame" disabled={!framed.value && !sel1} onClick={() => { if (framed.value) framed.value = null; else frameChosen(); }}>{framed.value ? t('curves.showAll') : t('curves.frameChosen')}</button>
             {channels.map((ch) => (
               <button key={ch.id} class={hidden.value.has(ch.id) ? '' : 'on'} onClick={() => { const s = new Set(hidden.value); s.has(ch.id) ? s.delete(ch.id) : s.add(ch.id); hidden.value = s; }}>
                 <i style={{ background: hidden.value.has(ch.id) ? 'transparent' : ch.color, boxShadow: `inset 0 0 0 1.5px ${ch.color}` }} />{ch.label}

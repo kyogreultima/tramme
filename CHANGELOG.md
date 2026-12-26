@@ -194,6 +194,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Watch the film full screen (Shift+F or the transport's button): black ground, fading controls, loop, an optional TikTok, Reels or Shorts interface drawn over it, a second screen where the browser allows, and Escape back to the same picture.
 - Keyframe curves can be springs (bounce, settling time), steps (as CSS steps()) or curves given by points (as CSS linear()); named curves back, anticipate, expo, circ, bounce and elastic, each in, out and both.
 - A curve library in the curve editor: every named curve drawn and played on hover, favourites in the bar, copy as CSS, paste cubic-bezier(), steps() or linear(), and keep a curve in the project.
+- The curve editor shows the speed of each property beside its value, keys snap to markers as well as frames, and the view can frame the chosen keys.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
