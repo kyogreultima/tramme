@@ -44,6 +44,8 @@ export const S = {
   loopRange: signal<[number, number] | null>(null),
   /** the playback's speed: 1, or the J K L shuttle's (2, 4, backwards -1, -2, -4; plan L10.3) */
   playRate: signal(1),
+  /** the instance whose composition is open in place: the composition holding it shown around (plan L12.2) */
+  inPlace: signal<{ parent: string; layer: string } | null>(null),
   /** preview render size as a fraction of the composition, from the viewport's display size */
   previewScale: signal(0.5),
   selection: signal<string[]>([]),

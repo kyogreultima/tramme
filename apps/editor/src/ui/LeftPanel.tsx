@@ -5,6 +5,7 @@ import { qualityChecksOf } from '../isolated-checks.ts';
 import { LABEL_COLOURS, LABEL_COLOUR_NAMES } from '../label-colours.ts';
 import { openLayerNote } from './LayerNote.tsx';
 import { makeUniqueOps, swapCompOps, swappableComps } from '../nesting.ts';
+import { openInPlace } from './InPlace.tsx';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -370,6 +371,7 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(l.type === 'captions' ? [{ label: t('captionsEditor.open'), icon: 'text' as const, onClick: () => { correctingCaptions.value = id; } }] : []),
     ...(l.type === 'comp' && typeof l.props?.comp === 'string' ? [
       { label: t('panel.openComposition'), icon: 'comp' as const, onClick: () => { S.compId.value = l.props!.comp as string; select([]); } },
+      { label: t('nesting.openInPlace'), icon: 'comp' as const, detail: t('nesting.openInPlaceHint'), onClick: () => openInPlace(id) },
       { label: t('panel.decompose'), icon: 'group' as const, onClick: decompose },
       // the composition made this instance's own, or another one shown instead (plan L12)
       { label: t('nesting.makeUnique'), icon: 'copy' as const, onClick: () => { const r = makeUniqueOps(S.doc.peek(), S.compId.peek(), id, (n) => t('nesting.copyName', { name: n })); if (r) commit(t('nesting.makeUnique'), r.ops); } },

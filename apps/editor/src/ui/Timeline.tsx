@@ -33,6 +33,7 @@ import { FILM_H, FILM_W, filmThumb, filmVersion } from '../filmstrip.ts';
 import { GraphEditor } from './GraphEditor.tsx';
 import { addLayerMenu, FoldButtons, openLayerMenu, ShyButton } from './LeftPanel.tsx';
 import { withoutShy } from '../tidy.ts';
+import { ParentTime } from './InPlace.tsx';
 import { followScroll, frameSpan, selectionSpan, viewWindow, zoomKeeping } from '../timeline-view.ts';
 import { peaksOf, wavePath, wavesReady } from '../waveforms.ts';
 import { m, t, tr } from '../i18n/index.ts';
@@ -124,6 +125,7 @@ export function Transport() {
       </div>
       <Tabs />
       <TransportTimecode c={c} />
+      <ParentTime />
       <span class="grow" />
       <Seg value={tab} role="tablist"
         options={[

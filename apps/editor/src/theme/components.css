@@ -474,3 +474,6 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .onion-ghost.before { stroke: #FF5A5A; fill: rgba(255, 90, 90, .08); }
 .onion-ghost.after { stroke: #3DDC84; fill: rgba(61, 220, 132, .08); }
 .onion-trace { fill: none; stroke: var(--text-2, #aaa); stroke-dasharray: 4 3; opacity: .7; }
+/* a nested composition opened in place (plan L12.2) */
+.parent-around image { opacity: .4; }
+.parent-time { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 2px 6px; border: 1px solid var(--line, #333); border-radius: 6px; background: none; color: var(--text-2); cursor: pointer; }

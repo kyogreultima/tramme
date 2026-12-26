@@ -6513,6 +6513,9 @@
     "copyName": "{name} (copie)",
     "replaceWith": "Remplacer par",
     "fitContent": "Durée qui suit le contenu",
-    "fitContentHint": "La fin suit le dernier clip"
+    "fitContentHint": "La fin suit le dernier clip",
+    "openInPlace": "Ouvrir sur place",
+    "openInPlaceHint": "Le reste de l'image reste autour",
+    "backToParent": "Revenir à {name} à ce moment"
   }
 }

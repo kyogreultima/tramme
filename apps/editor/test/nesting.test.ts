@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyOps, validate, type TrammeDoc } from '@tramme/core';
 import { editorRegistry } from '../src/vocabulary.ts';
-import { contentLength, fitContentOps, heldComps, makeUniqueOps, swapCompOps, swappableComps, withFitContent } from '../src/nesting.ts';
+import { contentLength, fitContentOps, heldComps, innerToParent, invert, makeUniqueOps, parentTimeOf, swapCompOps, swappableComps, withFitContent } from '../src/nesting.ts';
 
 const doc = (): TrammeDoc => ({
   schema: 'tramme/1', meta: { title: 'n' }, root: 'main', tokens: {}, assets: {},
@@ -46,5 +46,21 @@ describe('nested compositions (plan L12.1)', () => {
     // without the flag, nothing is added
     const plain = [{ op: 'replace', path: '/compositions/main/layers/i2/out', value: 7.5 }] as const;
     expect(withFitContent(doc(), [...plain])).toEqual(plain);
+  });
+});
+
+describe('opened in place (plan L12.2)', () => {
+  it('finds the moment of the holding composition that shows a moment inside', () => {
+    // the instance i2 runs from 2 s at speed 2: inside 1.6 s is shown at 2.8 s
+    const timing = (t: number) => (t - 2) * 2;
+    expect(parentTimeOf(doc(), 'main', 'i2', 1.6, timing)).toBe(2.8);
+    expect(parentTimeOf(doc(), 'main', 'i2', 50, timing)).toBeNull();
+  });
+  it('maps the inner picture into the holding one, and back', () => {
+    const n = innerToParent({ a: 0.5, b: 0, c: 0, d: 0.5, e: 300, f: 200 }, 100, 60);
+    expect(n).toEqual({ a: 0.5, b: 0, c: 0, d: 0.5, e: 275, f: 185 });
+    const back = invert(n)!;
+    expect([back.a * 275 + back.c * 185 + back.e, back.b * 275 + back.d * 185 + back.f]).toEqual([0, 0]);
+    expect(invert({ a: 0, b: 0, c: 0, d: 0, e: 1, f: 1 })).toBeNull();
   });
 });

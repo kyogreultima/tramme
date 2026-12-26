@@ -4130,6 +4130,9 @@
     "copyName": "{name} (copy)",
     "replaceWith": "Replace with",
     "fitContent": "Duration follows the content",
-    "fitContentHint": "The end moves with the last clip"
+    "fitContentHint": "The end moves with the last clip",
+    "openInPlace": "Open in place",
+    "openInPlaceHint": "The rest of the picture stays around it",
+    "backToParent": "Back to {name} at this moment"
   }
 }

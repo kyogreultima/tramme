@@ -54,3 +54,35 @@ export function withFitContent(doc: TrammeDoc, ops: Op[]): Op[] {
   if (!Object.values(doc.compositions).some((c) => c.fitContent) && !ops.some((o) => o.path.endsWith('/fitContent'))) return ops;
   try { return [...ops, ...fitContentOps(applyOps(doc, ops).doc)]; } catch { return ops; }
 }
+
+// ── opened in place (plan L12.2) ─────────────────────────────
+
+/** the time of the composition holding an instance at which the instance shows `inner` of its composition: the first such frame in the instance's span; null when it never does */
+export function parentTimeOf(doc: TrammeDoc, parent: string, layerId: string, inner: number, timing: (t: number) => number | null): number | null {
+  const c = doc.compositions[parent], l = c?.layers[layerId];
+  if (!c || !l) return null;
+  const from = l.in ?? 0, to = l.out ?? c.duration, step = 1 / c.fps;
+  // the nearest frame, kept only within half the stride the inner time makes from one frame to the next
+  let best: number | null = null, gap = Infinity, stride = step, last: number | null = null;
+  for (let t = from; t < to - 1e-9 && t <= from + 7200; t += step) {
+    const lt = timing(+t.toFixed(6));
+    if (lt === null) continue;
+    if (last !== null) stride = Math.max(stride, Math.abs(lt - last));
+    last = lt;
+    const d = Math.abs(lt - inner);
+    if (d < gap) { gap = d; best = +t.toFixed(4); if (d < 1e-6) break; }
+  }
+  return best !== null && gap <= stride / 2 + 1e-6 ? best : null;
+}
+
+/** the matrix that takes a point of the composition opened in place to the picture of the one holding it: the instance's own, its centre on the inner composition's centre */
+export function innerToParent(m: { a: number; b: number; c: number; d: number; e: number; f: number }, w: number, h: number) {
+  return { a: m.a, b: m.b, c: m.c, d: m.d, e: m.a * -w / 2 + m.c * -h / 2 + m.e, f: m.b * -w / 2 + m.d * -h / 2 + m.f };
+}
+
+/** the inverse of a 2D matrix (null when it flattens everything) */
+export function invert(m: { a: number; b: number; c: number; d: number; e: number; f: number }) {
+  const det = m.a * m.d - m.b * m.c;
+  if (Math.abs(det) < 1e-12) return null;
+  return { a: m.d / det, b: -m.b / det, c: -m.c / det, d: m.a / det, e: (m.c * m.f - m.d * m.e) / det, f: (m.b * m.e - m.a * m.f) / det };
+}

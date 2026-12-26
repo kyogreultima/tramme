@@ -212,6 +212,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Optional J K L playback: L plays forwards faster each press, J backwards, K stops; the sound follows forwards.
 - The onion skin works on any animated layer: its outline frames before and after the playhead with the trace of its centre; frames, spacing and opacity are set from the button's right click.
 - Nested compositions: an instance can be made unique or swapped for another composition, and a composition's duration can follow its content.
+- A nested composition can be opened in place: the composition holding it stays faintly around it, and its time shows beside the timecode.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

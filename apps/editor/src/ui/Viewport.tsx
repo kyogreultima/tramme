@@ -29,6 +29,7 @@ import { CLICK_PX, DRAW_TOOLS, dragBox, drawnLayer, lineShape, pencilPath, penPa
 import { assetData, preview, previewInfo, previewReady } from '../preview.ts';
 import { prefs, setPrefs, settingsOpen, type Preferences } from '../settings.ts';
 import { boxPoints, onionTimes } from '../onion.ts';
+import { ParentAround } from './InPlace.tsx';
 import { sandboxedDoc } from '../installed.ts';
 import { pluginHost } from '../plugins/index.ts';
 import { ensureDeclared, ensureSandboxDoc, moduleItemsOf } from '../plugins/sandbox-draw.ts';
@@ -1191,6 +1192,7 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
         {cropping && cropping.compId === compId && <CropInPicture key={cropping.id} crop={cropping} geo={cropping.g} scale={scale} onDone={() => setCropping(null)} />}
         {watched && <WatchInterface />}
         <svg class="overlay" ref={svgRef} viewBox={`0 0 ${c.width} ${c.height}`} preserveAspectRatio="none">
+          {!bare && <ParentAround width={c.width} height={c.height} />}
           {grid && <g>
             {[1, 2].map((i) => <line key={`v${i}`} class="grid-line" x1={(c.width * i) / 3} y1={0} x2={(c.width * i) / 3} y2={c.height} />)}
             {[1, 2].map((i) => <line key={`h${i}`} class="grid-line" x1={0} y1={(c.height * i) / 3} x2={c.width} y2={(c.height * i) / 3} />)}
