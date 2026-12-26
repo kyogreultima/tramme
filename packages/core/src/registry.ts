@@ -330,6 +330,8 @@ export interface EffectHandle {
   prop: string;
   at: Vec2;
   index?: number;
+  /** what `at` is in: fractions of the layer's box (the default), or the composition's pixels (a corner pin: plan K16) */
+  space?: 'box' | 'composition';
 }
 
 /** a ready-made layer of the add menu (a node with its props, effects and transform), or a stack of effects to push onto the selected layers at once */
@@ -687,6 +689,8 @@ export const TRANSFORM_SCHEMA: PropSchema = {
   position: { type: 'vec2', default: [0, 0], label: 'Position', unit: 'px' },
   scale: { type: 'vec2', default: [1, 1], label: 'Scale', unit: 'x', step: 0.01 },
   rotation: { type: 'number', default: 0, label: 'Rotation', unit: 'deg' },
+  skewX: { type: 'number', default: 0, min: -85, max: 85, label: 'Slant X', unit: 'deg', description: 'leans the layer sideways: its bottom goes right of its top as the angle grows' },
+  skewY: { type: 'number', default: 0, min: -85, max: 85, label: 'Slant Y', unit: 'deg', description: 'leans the layer up or down: its right side goes down as the angle grows' },
   opacity: { type: 'number', default: 1, label: 'Opacity', min: 0, max: 1, step: 0.01 },
   depth: { type: 'number', default: 0, label: 'Depth', unit: 'px', step: 10, description: 'behind the screen when positive, in front when negative: parallax and depth blur with the composition camera' },
   rotationX: { type: 'number', default: 0, label: 'Tilt X', unit: 'deg', description: "turns the layer around its horizontal (X) axis through its anchor, seen from the composition camera's perspective (1000 px without a camera): positive brings the bottom toward the viewer" },

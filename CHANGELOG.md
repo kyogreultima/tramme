@@ -186,6 +186,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Paste a picture, an SVG, words or a link copied from elsewhere: each becomes a layer in the middle of the picture.
 - The inspector sets several layers at once: shared settings, Mixed where they differ, and +10, -=5, *1.2 or /2 to change each layer's own value.
 - Number fields take sums, a share of their value (50%), units (12px, 45°, 500ms), the wheel while typing, a drag on the setting's name, and a double click for its default.
+- Deform in the picture: drag a corner pin's corners, slant layers (skewX, skewY), flip them, turn them from just outside a corner, resize from the middle with Alt, pictures keeping their proportions.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

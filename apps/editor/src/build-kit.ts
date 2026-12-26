@@ -39,7 +39,7 @@ export type Measure = (text: string, family: string, size: number, weight: numbe
 /** the four curves of the house, for documents without ease tokens */
 export const EASES = { out: [0.16, 1, 0.3, 1], in: [0.7, 0, 0.84, 0], std: [0.4, 0, 0.2, 1], back: [0.34, 1.56, 0.64, 1] } as const;
 
-const TRANSFORM = ['anchor', 'position', 'scale', 'rotation', 'opacity', 'depth', 'rotationX', 'rotationY'];
+const TRANSFORM = ['anchor', 'position', 'scale', 'rotation', 'opacity', 'depth', 'rotationX', 'rotationY', 'skewX', 'skewY'];
 const LAYER = ['in', 'out', 'visible', 'locked', 'clip', 'blend', 'masks', 'styles', 'params', 'overrides', 'distribute'];
 const OWN = new Set(['id', 'name', 'effects', 'fx', ...TRANSFORM, ...LAYER]);
 

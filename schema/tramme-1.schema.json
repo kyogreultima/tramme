@@ -723,6 +723,8 @@
                     "depth": {},
                     "rotationX": {},
                     "rotationY": {},
+                    "skewX": {},
+                    "skewY": {},
                     "orient": {
                       "type": "boolean"
                     }

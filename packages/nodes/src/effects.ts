@@ -2448,6 +2448,12 @@ export const pin: EffectType<{ tl: [number, number]; tr: [number, number]; br: [
     br: { type: 'vec2', default: [0, 0], unit: 'px', label: 'Bottom right' },
     bl: { type: 'vec2', default: [0, 0], unit: 'px', label: 'Bottom left' },
   },
+  // its four corners dragged on the picture, once set (plan K16)
+  handles: (p) => {
+    const cs = [p.tl, p.tr, p.br, p.bl];
+    if (cs.every((q) => Array.isArray(q) && q[0] === cs[0][0] && q[1] === cs[0][1])) return [];
+    return (['tl', 'tr', 'br', 'bl'] as const).map((k) => ({ prop: k, at: [Number(p[k][0]), Number(p[k][1])] as [number, number], space: 'composition' as const }));
+  },
   // added from the menu: the layer's own corners, tipped back a little (plan H1)
   addedAt: (b) => ({ tl: [b.x + b.w * 0.06, b.y + b.h * 0.08], tr: [b.x + b.w * 0.95, b.y], br: [b.x + b.w, b.y + b.h], bl: [b.x + b.w * 0.02, b.y + b.h * 0.92] }),
 };

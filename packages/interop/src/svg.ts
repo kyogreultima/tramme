@@ -8,7 +8,7 @@
 // fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
 // motion blur are not part of a vector frame.
 
-import { applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
 import { exportedTextBox, fontOf, isBoxText, runAdvanceOf, runTypeOf } from './text-box.ts';
@@ -41,10 +41,8 @@ export function colorAttrs(css: string, name: 'fill' | 'stroke' | 'stop-color' |
 }
 
 export function matrix(tr: EvaluatedLayer['transform']): string {
-  const r = (tr.rotation * Math.PI) / 180, cos = Math.cos(r), sin = Math.sin(r);
-  const a = cos * tr.scale[0], b = sin * tr.scale[0], c = -sin * tr.scale[1], d = cos * tr.scale[1];
-  const e = tr.position[0] - tr.anchor[0] * a - tr.anchor[1] * c, f = tr.position[1] - tr.anchor[0] * b - tr.anchor[1] * d;
-  return `matrix(${[a, b, c, d, e, f].map(n).join(' ')})`;
+  // the engine's own matrix: its turn, its slant (plan K16) and its scale about the anchor
+  return `matrix(${layerMatrix(tr).map(n).join(' ')})`;
 }
 
 export function pathData(p: PathValue): string {

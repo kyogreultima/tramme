@@ -2,7 +2,8 @@
 // on a clip of the timeline, its shortcuts shown at the right. The operations are layer-ops.ts and
 // the timeline's editing commands (copy, paste); this runs them on the open project.
 
-import { Evaluator, parentOf, propPath, safeArea, type Vec2 } from '@tramme/core';
+import { applyOps, Evaluator, parentOf, propPath, safeArea, type Op, type Vec2 } from '@tramme/core';
+import { flipped } from '../deform.ts';
 import { comp, commit, S, select, toast } from '../state.ts';
 import { editAtOps as editAt, layerName, topLayers } from '../model.ts';
 import { t } from '../i18n/index.ts';
@@ -49,6 +50,23 @@ export function toggleHide() { const ops = hideOps(S.doc.peek(), S.compId.peek()
 export function toggleIsolate() {
   const sel = selection(), cur = S.isolate.peek();
   S.isolate.value = cur?.length || !sel.length ? null : sel;
+}
+
+/** the chosen layers flipped across one axis (plan K16): their scale's sign turned at the playhead, one change */
+export function flipSelection(axis: 'x' | 'y') {
+  const doc0 = S.doc.peek(), compId = S.compId.peek(), c = doc0.compositions[compId], now = S.time.peek();
+  const ev = new Evaluator(doc0, S.registry.peek(), { data: assetData });
+  const ids = topLayers(c, selection().filter((id) => c.layers[id]));
+  if (refuseLocked(ids)) return;
+  let doc = doc0;
+  const ops: Op[] = [];
+  for (const id of ids) {
+    const l = ev.layerAt(id, now, compId);
+    if (!l) continue;
+    const o = editAt(doc, propPath(compId, id, 'transform.scale'), flipped(l.transform.scale as [number, number], axis), now, c.fps);
+    ops.push(...o); doc = applyOps(doc, o).doc;
+  }
+  if (ops.length) commit(axis === 'x' ? t('panel.flipH') : t('panel.flipV'), ops);
 }
 
 export function unlockAll() { const ops = unlockAllOps(S.doc.peek(), S.compId.peek()); if (ops.length) commit(t('panel.unlockAll'), ops); }

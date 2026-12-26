@@ -1806,6 +1806,8 @@
     "isolate": "Afficher seul",
     "isolateOff": "Afficher tous les calques",
     "pasteFilesMissing": "Les calques copiés utilisent des fichiers qui n’ont pas pu être apportés ici : {list}.",
+    "flipH": "Retourner horizontalement",
+    "flipV": "Retourner verticalement",
     "alignLeft": "Bords gauches",
     "alignHCenter": "Centres, horizontalement",
     "alignRight": "Bords droits",
@@ -2523,6 +2525,7 @@
     "tool_hand": "Main",
     "pasteHere": "Coller ici",
     "pasteText": "Coller un texte",
+    "rotateHint": "Glissez pour tourner le calque",
     "moveLayers": "Déplacer {n} calques",
     "dropHere": "Relâchez pour le poser sur l'image, ici",
     "dropHereMany": "Relâchez pour poser les {n} fichiers sur l'image, ici",
@@ -2967,6 +2970,10 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Slant X": "Inclinaison X",
+    "Slant Y": "Inclinaison Y",
+    "leans the layer sideways: its bottom goes right of its top as the angle grows": "penche le calque de côté : quand l’angle grandit, son bas part à droite de son haut",
+    "leans the layer up or down: its right side goes down as the angle grows": "penche le calque vers le haut ou le bas : quand l’angle grandit, son côté droit descend",
     "cover: what passes the frame is cut off (the editor shows it while cropping)": "en remplissage : ce qui dépasse du cadre est coupé (l’éditeur le montre pendant le recadrage)",
     "Along a path": "Le long d’un tracé",
     "the position follows the path of another layer (a shape path), from its start to its end": "la position suit le tracé d’un autre calque (un tracé de forme), de son début à sa fin",

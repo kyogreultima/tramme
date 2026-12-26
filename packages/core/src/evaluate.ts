@@ -30,6 +30,9 @@ export interface EvaluatedTransform {
   depth: number;
   rotationX: number;
   rotationY: number;
+  /** slants, deg (plan K16) */
+  skewX?: number;
+  skewY?: number;
   orient?: boolean;
 }
 

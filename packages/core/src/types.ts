@@ -124,6 +124,9 @@ export interface Transform {
   rotationX?: Prop<number>;
   /** degrees: turns the layer around its vertical axis, in perspective */
   rotationY?: Prop<number>;
+  /** slants (plan K16), in degrees: x leaning with y, y with x */
+  skewX?: Prop<number>;
+  skewY?: Prop<number>;
   /** the layer turns with the way it moves (plan K8): its rotation added to its position's direction */
   orient?: boolean;
 }

@@ -36,7 +36,7 @@ import { runCommand } from '../ai/conversation.ts';
 import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts';
 import { similarLayers } from '../select-picture.ts';
 import { followPathOps, positionKeys } from '../motion-path.ts';
-import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, replaceMediaMenu, resetTransform, refuseLocked, revealInList, toggleHide, toggleIsolate, toggleLock, toPathsMenu, unlockAll, ungroupSelection } from './layer-actions.ts';
+import { alignMenu, arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, replaceMediaMenu, resetTransform, refuseLocked, revealInList, toggleHide, toggleIsolate, toggleLock, toPathsMenu, unlockAll, ungroupSelection } from './layer-actions.ts';
 import { lockOps, mediaPropOf } from '../layer-ops.ts';
 import { openShelfTab, ShelfPanel, type ShelfTab } from './Shelf.tsx';
 import { animateMenu } from './AnimationSection.tsx';
@@ -369,6 +369,8 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     { label: l.visible === false ? t('common.show') : t('common.hide'), icon: l.visible === false ? 'eye' : 'eyeOff', hint: 'Ctrl+Shift+H', onClick: toggleHide },
     { label: locked ? t('panel.unlock') : t('panel.lock'), icon: 'lock', hint: 'Ctrl+Shift+K', onClick: toggleLock },
     { label: S.isolate.peek()?.length ? t('panel.isolateOff') : t('panel.isolate'), icon: 'eye', hint: 'S', onClick: toggleIsolate },
+    { label: t('panel.flipH'), icon: 'distributeH', onClick: () => flipSelection('x') },
+    { label: t('panel.flipV'), icon: 'distributeV', onClick: () => flipSelection('y') },
     ...(Object.values(c.layers).some((x) => x.locked) ? [{ label: t('panel.unlockAll'), icon: 'unlock' as const, onClick: unlockAll }] : []),
     { label: t('panel.bringToFront'), hint: 'Ctrl+Shift+]', onClick: () => arrange('front') },
     { label: t('panel.bringForward'), hint: 'Ctrl+]', onClick: () => arrange('forward') },

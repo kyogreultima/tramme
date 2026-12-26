@@ -60,10 +60,13 @@ export type Mat2D = [number, number, number, number, number, number];
 export const matMul = (p: Mat2D, q: Mat2D): Mat2D => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3], p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
 
 /** a layer's own matrix: translate(position) · rotate(rotation) · scale · translate(-anchor), as the renderer draws it */
-export function layerMatrix(tr: { anchor: Vec2; position: Vec2; scale: Vec2; rotation: number }): Mat2D {
+export function layerMatrix(tr: { anchor: Vec2; position: Vec2; scale: Vec2; rotation: number; skewX?: number; skewY?: number }): Mat2D {
   const { position: [x, y], rotation, scale: [sx, sy], anchor: [ax, ay] } = tr;
   const r = (rotation * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
-  return matMul([c * sx, s * sx, -s * sy, c * sy, x, y], [1, 0, 0, 1, -ax, -ay]);
+  const kx = tr.skewX ? Math.tan((Math.max(-89, Math.min(89, tr.skewX)) * Math.PI) / 180) : 0, ky = tr.skewY ? Math.tan((Math.max(-89, Math.min(89, tr.skewY)) * Math.PI) / 180) : 0;
+  // turned, then slanted (plan K16: x leans with y by skewX, y with x by skewY), then scaled, about the anchor
+  const rs: Mat2D = kx || ky ? matMul([c, s, -s, c, x, y], [1, ky, kx, 1, 0, 0]) : [c, s, -s, c, x, y];
+  return matMul(matMul(rs, [sx, 0, 0, sy, 0, 0]), [1, 0, 0, 1, -ax, -ay]);
 }
 
 /** where the position goes when the anchor moves by d (local space) and the layer must stay put on screen: p' = p + RS·d */

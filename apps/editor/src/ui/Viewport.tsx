@@ -12,6 +12,7 @@ import { ALIGN_WAYS, alignSelection, alignToLabel, canPaste, distributeSelection
 import { TextInPicture, type Writing } from './TextInPicture.tsx';
 import { CropInPicture, type Cropping } from './CropInPicture.tsx';
 import { croppable, type CropProps } from '../crop.ts';
+import { cornerResize, keepsProportion } from '../deform.ts';
 import { clampZoom, frameBoxView, MAX_ZOOM, MIN_ZOOM, panAbout, spacePan, viewControl, zoomStep } from '../view-zoom.ts';
 import { addKeyOps, bendOps, defaultBend, draggedBend, moveKeyOps, nearestDot, pathTimes, positionKeys } from '../motion-path.ts';
 import { atLevel, enterGroup, marqueeHits, rectBetween } from '../select-picture.ts';
@@ -580,18 +581,18 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     e.stopPropagation();
     const tr = g.layer.transform;
     const base = g.parent.translate(tr.position[0], tr.position[1]).rotate(tr.rotation).inverse();
-    const ref: Vec2 = [corner[0] - tr.anchor[0], corner[1] - tr.anchor[1]];
     const targets = targetsFor([id]);
-    let last: Vec2 | null = null;
+    let last: Vec2 | null = null, moved: Vec2 | null = null, centred = false;
     track((ev2) => {
       let p = toComp(ev2);
       if (snapOn(ev2)) { const r = snapPoint(p, targets, tol()); p = r.point; setSnapped({ lines: r.lines, gaps: [] }); } else setSnapped(null);
       const q = base.transformPoint(new DOMPoint(p[0], p[1]));
-      let sx = ref[0] ? q.x / ref[0] : tr.scale[0], sy = ref[1] ? q.y / ref[1] : tr.scale[1];
-      if (ev2.shiftKey) { const k = Math.abs(sx / tr.scale[0]) > Math.abs(sy / tr.scale[1]) ? sx / tr.scale[0] : sy / tr.scale[1]; sx = tr.scale[0] * k; sy = tr.scale[1] * k; }
-      last = [Math.round(sx * 1000) / 1000, Math.round(sy * 1000) / 1000];
-      draft(opsFor(id, 'transform.scale', last));
-    }, () => { endSnap(); if (last) commit(t('viewport.scaleLayer'), opsFor(id, 'transform.scale', last)); else cancelDraft(); });
+      // Alt: about the middle; the sides in proportion by the layer's kind (a picture always, a shape with Shift) (plan K16)
+      const r = cornerResize({ q: [q.x, q.y], corner, centre: [g.bounds.x + g.bounds.w / 2, g.bounds.y + g.bounds.h / 2], anchor: tr.anchor, scale: tr.scale, rotation: tr.rotation, position: tr.position, fromCentre: ev2.altKey, proportional: keepsProportion(c.layers[id].type, ev2.shiftKey) });
+      last = r.scale; moved = r.position;
+      draft([...opsFor(id, 'transform.scale', last), ...(ev2.altKey ? opsFor(id, 'transform.position', moved) : [])]);
+      centred = ev2.altKey;
+    }, () => { endSnap(); if (last) commit(t('viewport.scaleLayer'), [...opsFor(id, 'transform.scale', last), ...(centred ? opsFor(id, 'transform.position', moved!) : [])]); else cancelDraft(); });
   };
 
   const dragRotate = (e: PointerEvent, g: Geo) => {
@@ -646,7 +647,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     list[index] = q;
     return list;
   };
-  const dragEffectHandle = (e: PointerEvent, g: Geo, h: { fx: string; prop: string; index?: number; label: string }) => {
+  const dragEffectHandle = (e: PointerEvent, g: Geo, h: { fx: string; prop: string; index?: number; label: string; space?: 'box' | 'composition' }) => {
     const id = selected[0], name = `effects.${h.fx}.${h.prop}`;
     if (!canEdit(id, name)) return;
     e.stopPropagation();
@@ -657,7 +658,9 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     const base = h.index !== undefined ? all.filter((x) => x.prop === h.prop && x.index !== undefined).reduce((list, x) => withPoint(list, x.index, x.at), now0) : now0;
     let last: unknown = null;
     track((ev2) => {
-      last = withPoint(base, h.index, fracOf(g, toComp(ev2)));
+      // a corner pin's corner is in the composition's pixels (plan K16), a mesh's point in the layer's box
+      const at = toComp(ev2);
+      last = withPoint(base, h.index, h.space === 'composition' ? [Math.round(at[0] * 10) / 10, Math.round(at[1] * 10) / 10] : fracOf(g, at));
       draft(opsFor(id, name, last));
     }, () => { if (last !== null) commit(t('viewport.editName', { name: h.label }), opsFor(id, name, last)); else cancelDraft(); });
   };
@@ -1170,6 +1173,8 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
               <polygon class="gizmo-box" points={poly(pts)} />
               <line class="gizmo-box" x1={topMid[0]} y1={topMid[1]} x2={rot[0]} y2={rot[1]} />
               <circle class="gizmo-handle" cx={rot[0]} cy={rot[1]} r={handleR} style={{ cursor: 'grab' }} onPointerDown={(e) => dragRotate(e as unknown as PointerEvent, geo)} />
+              {/* just outside a corner the layer turns (plan K16); inside the zone's part over the layer, it moves */}
+              {pts.map((p, i) => <circle key={`rz${i}`} class="rotate-zone" cx={p[0]} cy={p[1]} r={handleR * 3} onPointerDown={(e) => { const pe = e as unknown as PointerEvent; if (inside(geo, toComp(pe))) { if (!c.layers[selected[0]]?.locked) dragMove(pe, selected[0], geo); return; } dragRotate(pe, geo); }}><title>{t('viewport.rotateHint')}</title></circle>)}
               {corners(geo.bounds).map((cn, i) => {
                 const p = pts[i];
                 return <rect key={i} class="gizmo-handle" x={p[0] - handleR} y={p[1] - handleR} width={handleR * 2} height={handleR * 2} style={{ cursor: i % 2 ? 'nesw-resize' : 'nwse-resize' }} onPointerDown={(e) => (columnText(geo) ? dragTextSize : dragScale)(e as unknown as PointerEvent, geo, cn)} />;
@@ -1208,7 +1213,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
               </g>
               {/* an effect's points, over the anchor: a mesh's middle point sits on it (plan H8.4) */}
               {(() => { const b = boxOf(geo); return effectHandles(geo).map((h, i) => {
-                const x = b.x + h.at[0] * b.w, y = b.y + h.at[1] * b.h;
+                const x = h.space === 'composition' ? h.at[0] : b.x + h.at[0] * b.w, y = h.space === 'composition' ? h.at[1] : b.y + h.at[1] * b.h;
                 return <circle key={`fx${i}`} class="gizmo-handle effect-handle" cx={x} cy={y} r={handleR * 0.9} style={{ cursor: 'move' }} onPointerDown={(e) => dragEffectHandle(e as unknown as PointerEvent, geo, h)}><title>{h.label}</title></circle>;
               }); })()}
             </g>;

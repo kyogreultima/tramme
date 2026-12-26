@@ -62,3 +62,15 @@ describe('along a path (plan K8.3)', () => {
     expect(ev.layerAt('paced', 1, 'm')!.transform.position.map((x) => Math.round(x))).toEqual([200, 50]);
   });
 });
+
+describe('a slant (plan K16)', () => {
+  it('leans x with y and y with x, about the anchor, after the turn', async () => {
+    const { layerMatrix, applyMat } = await import('../src/math.ts');
+    const base = { anchor: [0, 0] as [number, number], position: [100, 100] as [number, number], scale: [1, 1] as [number, number], rotation: 0 };
+    // 45° along x: the point 10 px down goes 10 px right too
+    expect(applyMat(layerMatrix({ ...base, skewX: 45 }), [0, 10]).map((v) => Math.round(v * 1000) / 1000)).toEqual([110, 110]);
+    expect(applyMat(layerMatrix({ ...base, skewY: 45 }), [10, 0]).map((v) => Math.round(v * 1000) / 1000)).toEqual([110, 110]);
+    // no slant: the same as before
+    expect(layerMatrix({ ...base, rotation: 30 })).toEqual(layerMatrix({ ...base, rotation: 30, skewX: 0, skewY: 0 }));
+  });
+});

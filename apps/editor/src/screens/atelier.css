@@ -1053,3 +1053,6 @@ svg.i.flip { transform: rotate(180deg); }
 .inspector .multi-head .btn { margin-left: auto; font-weight: normal; }
 .inspector .field.num.mixed input::placeholder, .inspector .mixed-colour { font-style: italic; opacity: .8; }
 .inspector .multi-hint { padding: 0 12px 12px; }
+
+/* just outside a corner the layer turns (plan K16) */
+.viewport svg.overlay .rotate-zone { fill: transparent; stroke: none; pointer-events: all; cursor: grab; }
