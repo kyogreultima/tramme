@@ -214,7 +214,20 @@ export type Layout =
   /** evenly along a path (vertices and tangents as a shape.path writes them); `rotate` turns each one along it */
   | { type: 'path'; path: { v: Vec2[]; i?: Vec2[]; o?: Vec2[]; closed?: boolean }; rotate?: boolean }
   /** on the vertices of another layer's path, in the same parent: one instance per vertex */
-  | { type: 'points'; layer: string };
+  | { type: 'points'; layer: string }
+  /** a spiral out from the middle to `radius`, `turns` times round from `start` degrees (plan J5) */
+  | { type: 'spiral'; radius?: number; turns?: number; start?: number; rotate?: boolean }
+  /** at random, from `seed`, inside a box or an ellipse of `size`, or inside the shape of another layer of the same parent (plan J5) */
+  | { type: 'scatter'; size?: Vec2; shape?: 'box' | 'ellipse'; layer?: string; seed?: number; rotate?: boolean };
+
+/** what changes from one instance to the next (plan J5): each added once more per instance, the colour reached by the last */
+export interface RepeatStep {
+  offset?: Vec2;
+  scale?: Prop<number>;
+  rotation?: Prop<number>;
+  opacity?: Prop<number>;
+  color?: string;
+}
 
 /**
  * N instances of a component at once. The count is `count`, else one per
@@ -224,12 +237,15 @@ export type Layout =
  * `random(seed)`, `noise(x)`, `t`...), or the palette in order or at random.
  */
 export interface Distribution {
-  count?: number;
+  /** keyframed, instances come and go (plan J5) */
+  count?: number | Prop<number>;
   rows?: string;
   layout: Layout;
   params?: Record<string, unknown>;
   /** each instance plays the component later by a time field over the instances: a wave, a ripple, a liquid time */
   time?: DistributionTime;
+  /** what changes from one instance to the next (plan J5) */
+  step?: RepeatStep;
 }
 
 /**

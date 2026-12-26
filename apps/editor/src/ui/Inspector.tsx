@@ -283,7 +283,7 @@ function InstanceSection({ ctx, id }: { ctx: Ctx; id: string }) {
       <button class="icon-btn sm" title={t('inspector.openTheComponent')} onClick={() => { S.compId.value = innerId; select([]); }}><Icon name="comp" /></button>
       {!d && <button class="icon-btn sm" title={t('inspector.detach')} onClick={detach}><Icon name="split" /></button>}
     </>}>
-      {d && <div class="prop-note">{t('inspector.distribution', { n: d.count ?? '…', layout: d.layout.type })}{d.time ? ` · ${t('inspector.withTimeField')}` : ''}</div>}
+      {d && <div class="prop-note">{t('inspector.distribution', { n: typeof d.count === 'number' ? d.count : '…', layout: d.layout.type })}{d.time ? ` · ${t('inspector.withTimeField')}` : ''}</div>}
       {d?.time && (
         <Volume read={() => distributionVolume(ctx.ev, ctx.doc, ctx.compId, id)} deps={[ctx.ev, id]} now={ctx.t}
           angle={d.time.mode === 'angle' ? d.time.angle ?? 0 : undefined}

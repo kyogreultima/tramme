@@ -871,9 +871,14 @@
                   "type": "object",
                   "properties": {
                     "count": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {}
+                      ]
                     },
                     "rows": {
                       "type": "string",
@@ -1058,6 +1063,75 @@
                             "layer"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "spiral"
+                            },
+                            "radius": {
+                              "type": "number"
+                            },
+                            "turns": {
+                              "type": "number"
+                            },
+                            "start": {
+                              "type": "number"
+                            },
+                            "rotate": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "scatter"
+                            },
+                            "size": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number"
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "shape": {
+                              "type": "string",
+                              "enum": [
+                                "box",
+                                "ellipse"
+                              ]
+                            },
+                            "layer": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]+$"
+                            },
+                            "seed": {
+                              "type": "number"
+                            },
+                            "rotate": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -1120,6 +1194,32 @@
                         "mode",
                         "amount"
                       ],
+                      "additionalProperties": false
+                    },
+                    "step": {
+                      "type": "object",
+                      "properties": {
+                        "offset": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        },
+                        "scale": {},
+                        "rotation": {},
+                        "opacity": {},
+                        "color": {
+                          "type": "string"
+                        }
+                      },
                       "additionalProperties": false
                     }
                   },

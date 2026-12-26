@@ -232,6 +232,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Arrow heads on any open path, a second stroke round the first, and gradients that run along a stroke, on every shape.
 - Strokes whose width changes along the outline, strokes that keep their thickness when a layer is scaled, and a Draw by hand choice for shapes when the hand-made pack is installed.
 - Operations between shapes: union, subtract, intersect, exclude and divide, live in a boolean group whose shapes stay editable, or made into one path.
+- Repeater groundwork: spiral and scatter layouts for distributions, an animatable count, per-instance steps of offset, scale, rotation, opacity and colour, and turning any layer into a repetition and back into layers.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

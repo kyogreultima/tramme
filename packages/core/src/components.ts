@@ -287,7 +287,7 @@ export function detachPlan(doc: TrammeDoc, registry: Registry, compId: string, l
 // ── distribution (step 2) ───────────────────────────────────
 
 /** where one instance of a distribution goes: its offset in the comp layer's space, its turn in degrees; with a time field, how late it runs and whether it loops */
-export interface Placement { at: Vec2; rotation: number; delay?: number; loop?: boolean }
+export interface Placement { at: Vec2; rotation: number; delay?: number; loop?: boolean; /** the repeater's steps (plan J5): its own scale and opacity */ scale?: number; opacity?: number }
 
 /**
  * An instance's own time under a time field: later by its delay, holding the
@@ -301,8 +301,10 @@ export function instanceTime(lt: number, one: Placement, duration: number): numb
 }
 
 /** how many instances a distribution makes */
-export function distributionCount(d: Distribution, rows: unknown[] | null, points: Vec2[] | null): number {
-  const n = d.count ?? rows?.length ?? (d.layout.type === 'points' ? points?.length : undefined) ?? 1;
+export function distributionCount(d: Distribution, rows: unknown[] | null, points: Vec2[] | null, count?: number): number {
+  // a keyframed count (plan J5) is read by the evaluator and handed here as `count`
+  const own = count ?? (typeof d.count === 'number' ? d.count : undefined);
+  const n = own ?? rows?.length ?? (d.layout.type === 'points' ? points?.length : undefined) ?? 1;
   return Math.max(0, Math.min(MAX_INSTANCES, Math.floor(n)));
 }
 
@@ -352,8 +354,46 @@ export function layoutBatch(layout: Layout, n: number, points: Vec2[] | null = n
     case 'points':
       for (let i = 0; i < n; i++) { x[i] = points?.[i]?.[0] ?? 0; y[i] = points?.[i]?.[1] ?? 0; }
       break;
+    case 'spiral': {
+      // out from the middle: the radius and the angle growing together
+      const r = layout.radius ?? 300, turns = layout.turns ?? 2, start = layout.start ?? -90;
+      for (let i = 0; i < n; i++) {
+        const u = n > 1 ? i / (n - 1) : 0, a = start + turns * 360 * u, rad = (a * Math.PI) / 180;
+        x[i] = r * u * Math.cos(rad); y[i] = r * u * Math.sin(rad);
+        if (layout.rotate) rotation[i] = a + 90;
+      }
+      break;
+    }
+    case 'scatter': {
+      // at random from the seed: in a box, an ellipse, or the shape given as `points` (a closed outline, plan J5)
+      const [w, h] = layout.size ?? [600, 400], seed = layout.seed ?? 1, shape = points && points.length >= 3 ? points : null;
+      let x0 = -w / 2, y0 = -h / 2, bw = w, bh = h;
+      if (shape) { const xs = shape.map((q) => q[0]), ys = shape.map((q) => q[1]); x0 = Math.min(...xs); y0 = Math.min(...ys); bw = Math.max(...xs) - x0; bh = Math.max(...ys) - y0; }
+      const inside = (px: number, py: number) => shape ? inPolygon(shape, px, py) : layout.shape === 'ellipse' ? ((px / (w / 2)) ** 2 + (py / (h / 2)) ** 2 <= 1) : true;
+      let k = 0;
+      for (let i = 0; i < n; i++) {
+        let px = 0, py = 0;
+        for (let tries = 0; tries < 64; tries++, k++) {
+          px = x0 + hash(seed * 7919 + k * 2 + 1) * bw; py = y0 + hash(seed * 104729 + k * 2 + 2) * bh;
+          if (inside(px, py)) { k++; break; }
+        }
+        x[i] = px; y[i] = py;
+        if (layout.rotate) rotation[i] = hash(seed * 31 + i * 3 + 7) * 360;
+      }
+      break;
+    }
   }
   return { x, y, rotation };
+}
+
+/** whether a point is inside a polygon (even-odd) */
+export function inPolygon(poly: Vec2[], px: number, py: number): boolean {
+  let inside = false;
+  for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) {
+    const [xa, ya] = poly[a], [xb, yb] = poly[b];
+    if ((ya > py) !== (yb > py) && px < ((xb - xa) * (py - ya)) / (yb - ya) + xa) inside = !inside;
+  }
+  return inside;
 }
 
 /** a point along a path at a fraction of its length, and its direction there in degrees */

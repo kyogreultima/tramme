@@ -1414,6 +1414,10 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 - [ ] **J5 · Répéteur** `fonction` `lu` `L`
   - **Constat** : la distribution de composants existe (`time.shift`, disposition, champ de décalage) mais demande un composant et n'a pas d'entrée évidente dans l'interface.
   - **À faire** : `Répéter` sur n'importe quel calque : ligne, grille, cercle, spirale, le long d'un tracé, au hasard dans une forme ; nombre animable ; décalage progressif de position, échelle, rotation, opacité, couleur, temps. Le résultat s'appuie sur la distribution existante, sans second moteur. Bouton « Décomposer en calques ».
+  - Découpée en 2 sous-cases :
+    - [x] **J5.1** Le cœur : nombre animable, dispositions `spiral` et `scatter` (au hasard dans un rectangle, une ellipse ou la forme d'un calque), pas progressifs (`step` : décalage, échelle, rotation, opacité, couleur) appliqués aux instances de la distribution existante, `repeatPlan` qui fait d'un calque quelconque un composant répété, `decomposePlan` qui le défait en calques.
+      - **Fait** : nombre animable (`count` à images clés), dispositions `spiral` et `scatter` (au hasard dans un rectangle, une ellipse ou la forme d'un calque, `inPolygon`), pas progressifs `step` (décalage, échelle, rotation, opacité, couleur) appliqués aux instances (`Placement` gagne `scale` et `opacity`, dessinés par le calque de composition), `repeatPlan` (un calque quelconque devient un composant répété, sa couleur offerte en paramètre) et `decomposePlan` (un groupe par copie, temps et couleur appliqués) dans le cœur ; schéma JSON régénéré ; tests `packages/core/test/repeat.test.ts`.
+    - [ ] **J5.2** L'éditeur : « Répéter » dans le menu d'un calque, réglages du répéteur dans l'inspecteur (disposition, nombre, pas, décalage du temps), bouton « Décomposer en calques ».
 
 - [ ] **J6 · Modificateurs de tracé** `fonction` `lu` `M`
   - Décalage (agrandir ou rétrécir le contour), zigzag, ondulation, torsion, gonflement, simplification, arrondi, rugosité, découpe par une ligne. Une liste sur la forme, dans l'ordre, chaque réglage animable.

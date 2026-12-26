@@ -38,7 +38,7 @@ export const comp: NodeType<CompProps> = {
     for (const f of frames(p)) {
       const one = new Path2D();
       one.rect(-s.width / 2, -s.height / 2, s.width, s.height);
-      r.addPath(one, new DOMMatrix().translate(f.at[0], f.at[1]).rotate(f.rotation));
+      r.addPath(one, new DOMMatrix().translate(f.at[0], f.at[1]).rotate(f.rotation).scale(f.scale ?? 1));
     }
     return r;
   },
@@ -49,7 +49,7 @@ export const comp: NodeType<CompProps> = {
     for (const f of frames(p)) {
       // the frame turned: the box around its corners
       const a = (f.rotation * Math.PI) / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
-      const hw = (s.width * c + s.height * sn) / 2, hh = (s.width * sn + s.height * c) / 2;
+      const k = f.scale ?? 1, hw = ((s.width * c + s.height * sn) / 2) * k, hh = ((s.width * sn + s.height * c) / 2) * k;
       x0 = Math.min(x0, f.at[0] - hw); x1 = Math.max(x1, f.at[0] + hw); y0 = Math.min(y0, f.at[1] - hh); y1 = Math.max(y1, f.at[1] + hh);
     }
     return x0 <= x1 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
@@ -75,6 +75,9 @@ export const comp: NodeType<CompProps> = {
         ctx.save();
         ctx.translate(one.at[0], one.at[1]);
         if (one.rotation) ctx.rotate((one.rotation * Math.PI) / 180);
+        // the repeater's steps (plan J5): each instance its own size and see-through
+        if (one.scale !== undefined) ctx.scale(one.scale, one.scale);
+        if (one.opacity !== undefined) ctx.globalAlpha *= one.opacity;
         draw(one.instance, instanceTime(lt, one, s.duration), around?.map((x) => instanceTime(x, one, s.duration)) as [number, number] | undefined);
         ctx.restore();
       }

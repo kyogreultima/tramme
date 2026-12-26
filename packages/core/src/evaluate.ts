@@ -9,7 +9,8 @@ import { componentOf, distributionCount, sceneParamDef, sceneParams, instancePro
 import { applyMat, invertMat, layerMatrix } from './math.ts';
 import { linkEnds, pointBox, type LinkBox } from './link-ends.ts';
 import { combineShapes, movedPath, shapeOutline, type ShapeOp } from './shape-ops.ts';
-import { pathLength } from './path.ts';
+import { flattenPath, pathLength } from './path.ts';
+import { mixColor } from './color.ts';
 import { pathPointAt } from './text-path.ts';
 import { audioReader, type AudioReader } from './analysis.ts';
 import { eventsReader, type EventsReader } from './events.ts';
@@ -415,15 +416,16 @@ export class Evaluator {
     const layer = ctx.comp.layers[id], d = layer.distribute!, inner = this.comp(compId);
     const data = d.rows ? this.data?.(d.rows) : undefined;
     const rows = d.rows ? (Array.isArray(data) ? data : []) : null;
-    const points = d.layout.type === 'points' ? this.pointsOf(ctx, id, d.layout.layer) : null;
-    const n = distributionCount(d, rows, points);
+    const points = d.layout.type === 'points' ? this.pointsOf(ctx, id, d.layout.layer) : d.layout.type === 'scatter' && d.layout.layer ? this.shapeIn(ctx, id, d.layout.layer) : null;
+    const num = (p: Prop<number> | undefined, name: string, dflt = 0) => (p === undefined ? dflt : Number(this.computeRaw(ctx, `${id}.distribute.${name}`, p, { type: 'number', default: dflt })) || 0);
+    // a keyframed count: instances come and go (plan J5)
+    const n = distributionCount(d, rows, points, d.count !== undefined && typeof d.count !== 'number' ? Math.round(num(d.count, 'count')) : undefined);
     // the numbers of every instance in one pass, in typed arrays: their place, their turn, their delay
     const { x, y, rotation } = layoutBatch(d.layout, n, points);
     let delay: Float64Array | null = null;
     if (d.time) {
       // the field over the instances, read once: its amount and seed at this instant (keyframed, they slide)
-      const num = (p: Prop<number> | undefined, name: string) => (p === undefined ? 0 : Number(this.computeRaw(ctx, `${id}.distribute.time.${name}`, p, { type: 'number', default: 0 })) || 0);
-      const f = { ...d.time, amount: num(d.time.amount, 'amount'), seed: num(d.time.seed, 'seed') } as TimeField;
+      const f = { ...d.time, amount: num(d.time.amount, 'time.amount'), seed: num(d.time.seed, 'time.seed') } as TimeField;
       const extent: Vec2[] = Array.from({ length: n }, (_, i) => [x[i], y[i]]);
       const field = fieldOf(f, extent, d.time.center ?? [0, 0]);
       delay = new Float64Array(n);
@@ -434,14 +436,23 @@ export class Evaluator {
       const p = inner.params?.[name];
       return p ? [{ name, rule, def: paramDef(p), base: values[name] ?? p.default ?? null, address: `${id}.distribute.params.${name}` }] : [];
     });
+    // the repeater's steps (plan J5): read once, each added once more per instance; the colour reached by the last
+    const st = d.step, offset = st?.offset ?? [0, 0];
+    const dScale = num(st?.scale, 'step.scale'), dRot = num(st?.rotation, 'step.rotation'), dOpacity = num(st?.opacity, 'step.opacity');
+    const colorParam = st?.color && inner.params?.color ? inner.params.color : null;
     const out: ({ instance: Instance } & Placement)[] = new Array(n);
     for (let i = 0; i < n; i++) {
-      const row = rows?.[i], vals = rules.length ? { ...values } : values;
+      const row = rows?.[i], vals = rules.length || colorParam ? { ...values } : values;
       for (const r of rules) vals[r.name] = this.ruleValue(ctx, r.address, r.rule, r.def, r.base, i, n, row);
+      if (colorParam) { const base = String(resolveTokens('color', vals.color ?? colorParam.default ?? '#ffffff', this.doc.tokens)); vals.color = mixColor(base, String(resolveTokens('color', st!.color!, this.doc.tokens)), n > 1 ? i / (n - 1) : 0); }
       const inst = this.instance(compId, vals, layer.overrides, `${key}#${i}`);
       inst.rank = [i, n];
       if (row !== undefined) inst.row = row;
-      out[i] = { instance: inst, at: [x[i], y[i]], rotation: rotation[i], ...(delay ? { delay: delay[i], ...(d.time!.loop ? { loop: true } : {}) } : {}) };
+      out[i] = {
+        instance: inst, at: [x[i] + offset[0] * i, y[i] + offset[1] * i], rotation: rotation[i] + dRot * i,
+        ...(dScale ? { scale: Math.max(0, 1 + dScale * i) } : {}), ...(dOpacity ? { opacity: Math.min(1, Math.max(0, 1 + dOpacity * i)) } : {}),
+        ...(delay ? { delay: delay[i], ...(d.time!.loop ? { loop: true } : {}) } : {}),
+      };
     }
     return out;
   }
@@ -494,6 +505,18 @@ export class Evaluator {
     if (!pv?.v?.length) return null;
     const total = pathLength(pv), at = pathPointAt(pv, Math.max(0, Math.min(1, share)) * total).p;
     return applyMat(layerMatrix(this.evalSchema(ctx, `${source}.transform`, TRANSFORM_SCHEMA) as unknown as EvaluatedTransform), at);
+  }
+
+  /** a layer's shape outline, flattened, in the space of layer `into` (both in the same parent): where a scatter falls (plan J5) */
+  private shapeIn(ctx: FrameCtx, into: string, source: string): Vec2[] | null {
+    const src = ctx.comp.layers[source];
+    if (!src || source === into || parentOf(ctx.comp, source) !== parentOf(ctx.comp, into)) return null;
+    const o = shapeOutline(this.registry, src.type, this.evalSchema(ctx, source, this.registry.hasNode(src.type) ? this.registry.node(src.type).props : {}));
+    if (!o) return null;
+    this.depend(`${into}.distribute`, `${source}.transform`);
+    const from = layerMatrix(this.evalSchema(ctx, `${source}.transform`, TRANSFORM_SCHEMA) as unknown as EvaluatedTransform);
+    const to = invertMat(layerMatrix(this.evalSchema(ctx, `${into}.transform`, TRANSFORM_SCHEMA) as unknown as EvaluatedTransform));
+    return to ? flattenPath(o, 8).map((v) => applyMat(to, applyMat(from, v))) : null;
   }
 
   /** the vertices of a layer's path (its first path property), in the space of layer `into` (both in the same parent) */

@@ -83,10 +83,12 @@ const layout = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('circle'), radius: finite.optional(), start: finite.optional(), sweep: finite.optional(), rotate: z.boolean().optional() }),
   z.strictObject({ type: z.literal('path'), path: z.strictObject({ v: z.array(vec2), i: z.array(vec2).optional(), o: z.array(vec2).optional(), closed: z.boolean().optional() }), rotate: z.boolean().optional() }),
   z.strictObject({ type: z.literal('points'), layer: id }),
+  z.strictObject({ type: z.literal('spiral'), radius: finite.optional(), turns: finite.optional(), start: finite.optional(), rotate: z.boolean().optional() }),
+  z.strictObject({ type: z.literal('scatter'), size: vec2.optional(), shape: z.enum(['box', 'ellipse']).optional(), layer: id.optional(), seed: finite.optional(), rotate: z.boolean().optional() }),
 ]);
 
 const distribution = z.strictObject({
-  count: z.number().int().nonnegative().optional(),
+  count: z.union([z.number().int().nonnegative(), prop]).optional(),
   rows: id.optional(),
   layout,
   params: z.record(z.string(), z.unknown()).optional(),
@@ -101,6 +103,7 @@ const distribution = z.strictObject({
     seed: prop.optional(),
     loop: z.boolean().optional(),
   }).optional(),
+  step: z.strictObject({ offset: vec2.optional(), scale: prop.optional(), rotation: prop.optional(), opacity: prop.optional(), color: z.string().optional() }).optional(),
 });
 
 /** a colour label of the editor: #RRGGBB */
