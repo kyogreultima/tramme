@@ -1,7 +1,8 @@
 // What each command of the table does, and when it can be done (plan K18): the menus and the command search take
 // their items from here, so a command reads, keys and behaves the same wherever it is offered.
 
-import { comp, commit, redo, S, saveNow, select, selectAll, toast, undo } from '../state.ts';
+import { comp, commit, redo, S, saveNow, select, selectAll, setTime, toast, undo } from '../state.ts';
+import { nextKeyTime } from '../key-ops.ts';
 import { addMarkerOps, snap } from '../model.ts';
 import { Evaluator } from '@tramme/core';
 import { assetData } from '../preview.ts';
@@ -72,6 +73,8 @@ export const ACTIONS: Record<string, Action> = {
   link: { when: () => chosen().length > 1, run: () => { runEdit('link'); } },
   unlink: { when: some, run: () => { runEdit('unlink'); } },
   marker: { run: () => addMarkerHere() },
+  prevKey: { run: () => jumpKey(-1) },
+  nextKey: { run: () => jumpKey(1) },
 };
 
 /** the chosen layer's position at the playhead, kept to paste on others and put on the clipboard as text (plan K19) */
@@ -81,6 +84,13 @@ function copyPosition() {
   copiedPosition.value = [at[0], at[1]];
   void navigator.clipboard?.writeText(positionText(copiedPosition.value)).catch(() => {});
   toast(t('commands.positionCopied', { at: positionText(copiedPosition.value) }), 'info', 1500);
+}
+
+/** the playhead on the previous or next key of the chosen layers, or of every layer (J, K) */
+export function jumpKey(way: 1 | -1) {
+  const c = comp.peek(), sel = S.selection.peek().filter((id) => c.layers[id]);
+  const at = nextKeyTime(S.doc.peek(), S.compId.peek(), sel.length ? sel : Object.keys(c.layers), S.time.peek(), way);
+  if (at !== null) { S.playing.value = false; setTime(at); }
 }
 
 /** a marker at the playhead (M) */

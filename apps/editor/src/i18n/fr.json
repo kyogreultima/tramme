@@ -6350,6 +6350,20 @@
     "trimOut": "Couper la fin à la tête de lecture"
   },
   "keys": {
+    "reverse": "Inverser dans le temps",
+    "mirror": "Miroir (aller-retour)",
+    "spread": "Répartir également",
+    "alignToPlayhead": "Aligner sur la tête de lecture",
+    "removeUseless": "Supprimer les clés inutiles",
+    "copy": "Copier les clés",
+    "copied": "{n} clés copiées",
+    "pasteAtPlayhead": "Coller à la tête de lecture",
+    "pasteOnto": "Coller sur cette propriété",
+    "copyAnimation": "Copier l'animation",
+    "animationCopied": "Animation copiée : choisissez d'autres calques, puis collez",
+    "pasteAnimation": "Coller l'animation",
+    "previous": "Clé précédente",
+    "next": "Clé suivante",
     "shift": "Maj",
     "space": "Espace",
     "delete": "Suppr"

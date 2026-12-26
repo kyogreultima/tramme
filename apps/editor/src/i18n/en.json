@@ -3969,6 +3969,20 @@
     "trimOut": "Trim the end to the playhead"
   },
   "keys": {
+    "reverse": "Reverse in time",
+    "mirror": "Mirror (there and back)",
+    "spread": "Spread evenly",
+    "alignToPlayhead": "Align on the playhead",
+    "removeUseless": "Remove the useless keys",
+    "copy": "Copy the keys",
+    "copied": "{n} keys copied",
+    "pasteAtPlayhead": "Paste at the playhead",
+    "pasteOnto": "Paste onto this property",
+    "copyAnimation": "Copy the animation",
+    "animationCopied": "Animation copied: choose other layers, then paste",
+    "pasteAnimation": "Paste the animation",
+    "previous": "Previous key",
+    "next": "Next key",
     "shift": "Shift",
     "space": "Space",
     "delete": "Delete"

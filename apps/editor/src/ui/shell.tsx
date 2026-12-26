@@ -10,7 +10,7 @@ import { MenuHost } from './controls.tsx';
 import { deleteSelection, duplicateSelection } from './LeftPanel.tsx';
 import { deleteKeys, pps } from './Timeline.tsx';
 import { lastKeyCopy, rippleOnMagnetic, runEditKey } from './timeline/edit-keys.ts';
-import { addMarkerHere } from './command-actions.ts';
+import { addMarkerHere, jumpKey } from './command-actions.ts';
 import { readLayout } from '../keyboard.ts';
 import { watching } from '../watch.ts';
 import { enterWatch, leaveWatch } from './WatchMode.tsx';
@@ -86,6 +86,8 @@ export function useShortcuts() {
       // Shift+Z: the whole timeline in view
       if (!mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); pps.value = 0; return; }
       if (!mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); toggleIsolate(); return; }
+      // J and K: the previous and the next key of the chosen layers, or of every layer (plan L4)
+      if (!mod && !e.shiftKey && !e.altKey && (e.code === 'KeyJ' || e.code === 'KeyK' || e.key.toLowerCase() === 'j' || e.key.toLowerCase() === 'k')) { e.preventDefault(); jumpKey(e.code === 'KeyJ' || e.key.toLowerCase() === 'j' ? -1 : 1); return; }
       // Space plays when it is let go, unless it moved the view while held (plan K11)
       if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { spaceHeld = true; spacePan.used = false; } return; }
       // the view's keys (plan K11)

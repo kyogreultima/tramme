@@ -38,6 +38,8 @@ import { similarLayers } from '../select-picture.ts';
 import { followPathOps, positionKeys } from '../motion-path.ts';
 import { commandItem } from './command-actions.ts';
 import { cascadeTargets } from './CascadeDialog.tsx';
+import { copyAnimationOps, keyClipboard } from '../key-ops.ts';
+import { animatedProps } from '../model.ts';
 import { copiedPosition } from '../measure.ts';
 import { alignMenu, arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, replaceMediaMenu, resetTransform, refuseLocked, revealInList, toggleHide, toggleIsolate, toggleLock, toPathsMenu, unlockAll, ungroupSelection } from './layer-actions.ts';
 import { lockOps, mediaPropOf } from '../layer-ops.ts';
@@ -377,6 +379,9 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
       commandItem('resetTransform'),
     ] : []),
     ...(l.type !== 'audio' ? [{ label: t('motion.animate'), icon: 'play' as const, onClick: () => animateMenu(at, id) }] : []),
+    // a layer's whole animation copied onto another (plan L4)
+    ...(animatedProps(l).length ? [{ label: t('keys.copyAnimation'), icon: 'copy' as const, onClick: () => { keyClipboard.animation = { compId: S.compId.peek(), layer: id }; toast(t('keys.animationCopied'), 'info', 1500); } }] : []),
+    ...(keyClipboard.animation && keyClipboard.animation.compId === S.compId.peek() && keyClipboard.animation.layer !== id && c.layers[keyClipboard.animation.layer] ? [{ label: t('keys.pasteAnimation'), icon: 'paste' as const, onClick: () => { const from = keyClipboard.animation!.layer; commit(t('keys.pasteAnimation'), S.selection.peek().filter((x) => x !== from).flatMap((x) => copyAnimationOps(S.doc.peek(), S.compId.peek(), from, x, S.time.peek()))); } }] : []),
     // the chosen layers, a group's children or a text's letters started one after another (plan L3)
     ...(cascadeTargets() ? [commandItem('cascade')] : []),
     'sep',

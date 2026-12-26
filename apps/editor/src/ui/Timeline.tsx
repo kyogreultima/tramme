@@ -13,6 +13,7 @@ import { clickSelect, comp, commit, draft, cancelDraft, S, select, selectAll, se
 import { lockOps } from '../layer-ops.ts';
 import { refuseLocked } from './layer-actions.ts';
 import { enterWatch } from './WatchMode.tsx';
+import { alignKeysOps, copyKeys, groupKeys, keyClipboard, mirrorKeysOps, pasteKeysOps, reverseKeysOps, spreadKeysOps, stretchKeysOps, uselessKeysOps } from '../key-ops.ts';
 import { addMarkerOps, animatedProps, contentEnd, crossfadeOps, flatTree, freshId, keysOf, layerName, parentOf, parseTime, propPath, rawProp, rulerLabel, shiftLayerOps, snap, splitLayerOps, subtree, timecode, topLayers, trimInOps, type TreeItem } from '../model.ts';
 import { bandOf, longPress, noBrowserMenu, openMenu, Popover, Seg, useFit, useSize } from './controls.tsx';
 import { VoiceoverPanel } from './VoiceoverPanel.tsx';
@@ -315,9 +316,18 @@ export function Timeline() {
     // itself moves nothing, and neither does the finger once the menu is up
     let menued = false;
     const stopPress = longPress(e, (pos) => { menued = true; keyMenu(pos, id, name, i); });
+    const t0 = keysOf(rawProp(d0, compId, id, name))?.[i]?.t ?? 0;
+    const chosenTimes = chosen.map((kid0) => { const [a, b, j] = kid0.split('|'); return keysOf(rawProp(d0, compId, a, b))?.[Number(j)]?.t ?? 0; });
     const move = (ev: PointerEvent) => {
       if (menued) return;
       const dt = snap((ev.clientX - x0) / k, fps);
+      // Alt: the chosen keys stretched about the far edge of their span (plan L4)
+      if (ev.altKey && chosen.length > 1) {
+        const lo = Math.min(...chosenTimes), hi = Math.max(...chosenTimes), about = t0 - lo > hi - t0 ? lo : hi;
+        ops = dt && Math.abs(t0 - about) > 1e-9 ? stretchKeysOps(d0, compId, chosen, Math.max(0.01, (t0 + dt - about) / (t0 - about)), about) : [];
+        if (ops.length) draft(ops); else cancelDraft();
+        return;
+      }
       ops = dt ? moveKeysOps(d0, compId, chosen, dt) : [];
       if (ops.length) draft(ops); else cancelDraft();
     };
@@ -351,6 +361,21 @@ export function Timeline() {
       { section: t('timeline.curveToTheNext') },
       ...eases.map(([label, v]) => ({ label: String(label), onClick: () => commit(t('common.curve'), easeOps(S.doc.peek(), compId, chosen, v)) })),
       ...(def?.type === 'color' || def?.type === 'paint' ? [{ section: t('timeline.colourToTheNext') }, ...spaces.map(([label, v]) => ({ label, onClick: () => commit(t('inspector.colorMix'), spaceOps(S.doc.peek(), compId, chosen, v)) }))] : []),
+      'sep',
+      // what the chosen keys can be made to do (plan L4)
+      ...(chosen.length > 1 ? [
+        { label: t('keys.reverse'), icon: 'loop' as const, onClick: () => commit(t('keys.reverse'), reverseKeysOps(S.doc.peek(), compId, chosen)) },
+        { label: t('keys.mirror'), icon: 'distributeH' as const, onClick: () => { commit(t('keys.mirror'), mirrorKeysOps(S.doc.peek(), compId, chosen)); S.keys.value = []; } },
+        { label: t('keys.spread'), icon: 'distributeH' as const, disabled: chosen.length < 3, onClick: () => commit(t('keys.spread'), spreadKeysOps(S.doc.peek(), compId, chosen)) },
+        { label: t('keys.removeUseless'), icon: 'trash' as const, onClick: () => { const r = uselessKeysOps(S.doc.peek(), compId, chosen); if (r.ops.length) { commit(t('keys.removeUseless'), r.ops); S.keys.value = []; } toast(r.removed ? t('curves.keysRemoved', { n: r.removed }) : t('curves.nothingToRemove'), 'info', 1500); } },
+      ] : []),
+      { label: t('keys.alignToPlayhead'), icon: 'target' as const, onClick: () => { commit(t('keys.alignToPlayhead'), alignKeysOps(S.doc.peek(), compId, chosen, S.time.peek())); S.keys.value = []; } },
+      'sep',
+      { label: t('keys.copy'), icon: 'copy' as const, onClick: () => { keyClipboard.keys = copyKeys(S.doc.peek(), compId, chosen); toast(t('keys.copied', { n: chosen.length }), 'info', 1500); } },
+      ...(keyClipboard.keys ? [
+        { label: t('keys.pasteAtPlayhead'), icon: 'paste' as const, onClick: () => commit(t('keys.pasteAtPlayhead'), pasteKeysOps(S.doc.peek(), compId, keyClipboard.keys!, S.time.peek())) },
+        ...(keyClipboard.keys.props.some((p) => p.layer !== id || p.prop !== name) ? [{ label: t('keys.pasteOnto'), icon: 'paste' as const, onClick: () => { const ops = pasteKeysOps(S.doc.peek(), compId, keyClipboard.keys!, S.time.peek(), { layer: id, prop: name }); if (ops.length) commit(t('keys.pasteOnto'), ops); else toast(t('curves.otherKindOfValue'), 'error'); } }] : []),
+      ] : []),
       'sep',
       { label: t('common.delete'), icon: 'trash', hint: t('common.del'), onClick: () => deleteKeys() },
     ]);
@@ -963,17 +988,6 @@ function Playhead({ x }: { x: (t: number) => number }) {
 }
 
 // ── keyframe edits ───────────────────────────────────────────
-function groupKeys(ids: string[]) {
-  const by = new Map<string, Set<number>>();
-  for (const kid of ids) {
-    const [id, name, i] = kid.split('|');
-    const key = `${id}|${name}`;
-    if (!by.has(key)) by.set(key, new Set());
-    by.get(key)!.add(Number(i));
-  }
-  return by;
-}
-
 export function moveKeysOps(doc: import('@tramme/core').TrammeDoc, compId: string, ids: string[], dt: number): Op[] {
   const ops: Op[] = [];
   for (const [key, idx] of groupKeys(ids)) {
