@@ -625,6 +625,13 @@ export class Evaluator {
       if (mk && def) return { prop: mk.props?.[parts[3]], def };
       throw new EvalError(address, 'unknown mask or mask property');
     }
+    // a distribution's numbers that may move (plan J5): its count, its steps, its time field's amount
+    if (parts[1] === 'distribute' && layer.distribute) {
+      const name = parts.slice(2).join('.'), d = layer.distribute as unknown as Record<string, Record<string, unknown> | undefined> & { count?: unknown };
+      const prop = name === 'count' ? d.count : name.startsWith('step.') ? d.step?.[name.slice(5)] : name.startsWith('time.') ? d.time?.[name.slice(5)] : undefined;
+      if (['count', 'step.scale', 'step.rotation', 'step.opacity', 'time.amount', 'time.seed'].includes(name)) return { prop, def: { type: 'number', default: name === 'count' ? 1 : 0 } };
+      throw new EvalError(address, 'unknown distribution setting');
+    }
     if (parts[1] === 'params' && parts.length === 3) {
       if (layer.type === 'webscene') {
         const s = sceneParams(layer)[parts[2]];

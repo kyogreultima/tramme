@@ -233,6 +233,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Strokes whose width changes along the outline, strokes that keep their thickness when a layer is scaled, and a Draw by hand choice for shapes when the hand-made pack is installed.
 - Operations between shapes: union, subtract, intersect, exclude and divide, live in a boolean group whose shapes stay editable, or made into one path.
 - Repeater groundwork: spiral and scatter layouts for distributions, an animatable count, per-instance steps of offset, scale, rotation, opacity and colour, and turning any layer into a repetition and back into layers.
+- Repeat any layer from its menu: line, grid, circle, spiral or random layouts, an animatable number of copies, per-copy steps and delays, and a button to make the copies layers.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

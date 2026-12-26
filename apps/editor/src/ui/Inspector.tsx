@@ -6,6 +6,7 @@ import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { applyOps, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue } from '@tramme/core';
 import { comp, commit, draft, cancelDraft, S, viewDoc, select, toast, uiTime } from '../state.ts';
+import { decomposeOps, defaultLayout, REPEAT_LAYOUTS, type RepeatLayout } from '../repeater.ts';
 import { assetData, previewReady } from '../preview.ts';
 import { readyRenderer } from '../render-message.ts';
 import { sandboxedDoc } from '../installed.ts';
@@ -284,6 +285,7 @@ function InstanceSection({ ctx, id }: { ctx: Ctx; id: string }) {
       {!d && <button class="icon-btn sm" title={t('inspector.detach')} onClick={detach}><Icon name="split" /></button>}
     </>}>
       {d && <div class="prop-note">{t('inspector.distribution', { n: typeof d.count === 'number' ? d.count : '…', layout: d.layout.type })}{d.time ? ` · ${t('inspector.withTimeField')}` : ''}</div>}
+      {d && <RepeaterRows ctx={ctx} id={id} />}
       {d?.time && (
         <Volume read={() => distributionVolume(ctx.ev, ctx.doc, ctx.compId, id)} deps={[ctx.ev, id]} now={ctx.t}
           angle={d.time.mode === 'angle' ? d.time.angle ?? 0 : undefined}
@@ -307,6 +309,61 @@ function InstanceSection({ ctx, id }: { ctx: Ctx; id: string }) {
     </Section>
   );
 }
+
+/** a setting that holds one value (no keyframes): a field of its type, written at `path` (plan J5) */
+function StaticRow({ ctx, label, def, value, path, name, wrap }: { ctx: Ctx; label: string; def: PropDef; value: unknown; path: string; name: string; wrap?: (v: unknown) => unknown }) {
+  const ops = (v: unknown): Op[] => [{ op: 'add', path, value: wrap ? wrap(v) : v }];
+  return (
+    <div class="prop" data-repeat={name}>
+      <span /><span class="plabel static" title={tr(def.description)}>{label}</span>
+      <div class="pvalue"><Field def={def} value={value ?? def.default} ctx={ctx} label={label} onDraft={(v) => draft(ops(v))} onCommit={(v) => commit(label, ops(v))} /></div>
+    </div>
+  );
+}
+
+/** the repeater's settings (plan J5): its layout and how it is set, how many, what each copy changes, how late each comes */
+function RepeaterRows({ ctx, id }: { ctx: Ctx; id: string }) {
+  const layer = ctx.doc.compositions[ctx.compId].layers[id], d = layer.distribute!, lp = pointer('compositions', ctx.compId, 'layers', id);
+  const c = ctx.doc.compositions[ctx.compId], lay = d.layout as Record<string, unknown> & { type: string }, st = d.step ?? {};
+  const num = (o: Partial<PropDef> = {}): PropDef => ({ type: 'number', default: 0, ...o });
+  const at = (k: string) => `${lp}/distribute/layout/${k}`;
+  const row = (k: string, label: string, def: PropDef): [string, string, PropDef] => [k, label, def];
+  const rows: [string, string, PropDef][] = {
+    list: [row('spacing', m('inspector.repeatSpacing'), num({ unit: 'px' })), row('direction', m('inspector.repeatDirection'), { type: 'enum', default: 'horizontal', options: ['horizontal', 'vertical'] })],
+    grid: [row('columns', m('inspector.repeatColumns'), num({ min: 1, step: 1, default: 3 })), row('spacing', m('inspector.repeatSpacing'), { type: 'vec2', default: [150, 150], unit: 'px' })],
+    circle: [row('radius', m('inspector.repeatRadius'), num({ unit: 'px', default: 300 })), row('sweep', m('inspector.repeatSweep'), num({ unit: 'deg', default: 360 })), row('rotate', m('inspector.repeatTurn'), { type: 'bool', default: false })],
+    spiral: [row('radius', m('inspector.repeatRadius'), num({ unit: 'px', default: 300 })), row('turns', m('inspector.repeatTurns'), num({ step: 0.25, default: 2 })), row('rotate', m('inspector.repeatTurn'), { type: 'bool', default: false })],
+    scatter: [row('size', m('inspector.repeatArea'), { type: 'vec2', default: [600, 400], unit: 'px' }), row('shape', m('inspector.repeatAreaShape'), { type: 'enum', default: 'box', options: ['box', 'ellipse'] }), row('seed', m('inspector.repeatSeed'), num({ step: 1, default: 1 })), row('rotate', m('inspector.repeatTurn'), { type: 'bool', default: false })],
+  }[lay.type as RepeatLayout] ?? [];
+  const decompose = () => {
+    const made = decomposeOps(ctx.doc, S.registry.peek(), ctx.compId, id, ctx.t);
+    if (!made) { toast(t('inspector.cannotDecompose')); return; }
+    if (commit(t('inspector.decompose'), made.ops)) select(made.groups);
+  };
+  return (
+    <div class="repeater">
+      <div class="prop" data-repeat="layout">
+        <span /><span class="plabel static">{t('inspector.repeatLayout')}</span>
+        <div class="pvalue"><Select value={lay.type} options={[...REPEAT_LAYOUTS.map((k) => [k, t(REPEAT_LAYOUT_NAMES[k])] as [string, string]), ...(REPEAT_LAYOUTS.includes(lay.type as RepeatLayout) ? [] : [[lay.type, lay.type] as [string, string]])]}
+          onChange={(v) => commit(t('inspector.repeatLayout'), [{ op: 'replace', path: `${lp}/distribute/layout`, value: defaultLayout(v as RepeatLayout, [c.width, c.height]) }])} /></div>
+      </div>
+      <PropRow ctx={ctx} label={t('inspector.repeatCount')} def={{ type: 'number', default: 5, min: 0, max: 500, step: 1 }} path={`${lp}/distribute/count`} address={`${id}.distribute.count`} />
+      {rows.map(([k, label, def]) => <StaticRow key={k} ctx={ctx} name={k} label={t(label)} def={def} value={lay[k]} path={at(k)} />)}
+      <div class="section-label">{t('inspector.repeatEach')}</div>
+      <StaticRow ctx={ctx} name="offset" label={t('inspector.repeatOffset')} def={{ type: 'vec2', default: [0, 0], unit: 'px' }} value={st.offset} path={d.step ? `${lp}/distribute/step/offset` : `${lp}/distribute/step`} wrap={d.step ? undefined : (v) => ({ offset: v })} />
+      {(['scale', 'rotation', 'opacity'] as const).map((k) => d.step
+        ? <PropRow key={k} ctx={ctx} label={t(REPEAT_STEP_NAMES[k])} def={{ type: 'number', default: 0, step: k === 'rotation' ? 1 : 0.01, unit: k === 'rotation' ? 'deg' : undefined }} path={`${lp}/distribute/step/${k}`} address={`${id}.distribute.step.${k}`} />
+        : <StaticRow key={k} ctx={ctx} name={k} label={t(REPEAT_STEP_NAMES[k])} def={{ type: 'number', default: 0, step: k === 'rotation' ? 1 : 0.01, unit: k === 'rotation' ? 'deg' : undefined }} value={0} path={`${lp}/distribute/step`} wrap={(v) => ({ [k]: v })} />)}
+      {componentOf(ctx.doc, layer)?.params?.color && <StaticRow ctx={ctx} name="color" label={t('inspector.repeatColor')} def={{ type: 'color', default: null, nullable: true }} value={st.color ?? null} path={d.step ? `${lp}/distribute/step/color` : `${lp}/distribute/step`} wrap={d.step ? undefined : (v) => ({ color: v })} />}
+      <StaticRow ctx={ctx} name="delay" label={t('inspector.repeatDelay')} def={{ type: 'number', default: 0, step: 0.01, unit: 's' }} value={d.time?.mode === 'rank' ? staticValue(d.time.amount) : 0} path={d.time ? `${lp}/distribute/time/amount` : `${lp}/distribute/time`} wrap={d.time ? undefined : (v) => ({ mode: 'rank', amount: v })} />
+      <div class="prop"><span /><span /><div class="pvalue"><button class="btn sm" data-repeat="decompose" onClick={decompose}><Icon name="split" />{t('inspector.decompose')}</button></div></div>
+    </div>
+  );
+}
+
+/** the repeater's layouts and steps, by their names */
+const REPEAT_LAYOUT_NAMES: Record<RepeatLayout, string> = { list: m('inspector.repeatLine'), grid: m('inspector.repeatGrid'), circle: m('inspector.repeatCircle'), spiral: m('inspector.repeatSpiral'), scatter: m('inspector.repeatScatter') };
+const REPEAT_STEP_NAMES = { scale: m('inspector.repeatScale'), rotation: m('inspector.repeatRotation'), opacity: m('inspector.repeatOpacity') } as const;
 
 /** a web scene's parameters: one row each, animated like any property; the scene.json is read again on demand */
 function SceneParams({ ctx, id }: { ctx: Ctx; id: string }) {
@@ -633,7 +690,7 @@ const ENUM_LABEL: Record<string, string> = {
   // the settings every transition has (plan G5.1)
   linear: m('motion.ease.linear'), easeIn: m('motion.ease.in'), easeOut: m('motion.ease.out'), easeInOut: m('motion.ease.inOut'), horizontal: m('inspector.horizontal'), vertical: m('inspector.vertical'),
   // an arrow's line and its heads (plan J1)
-  straight: m('inspector.arrowStraight'), curved: m('inspector.arrowCurved'), elbow: m('inspector.arrowElbow'), open: m('inspector.headOpen'), bar: m('inspector.headBar'), curly: m('inspector.bracketCurly'), smooth: m('inspector.cornerSmooth'), inverted: m('inspector.cornerInverted'), notch: m('inspector.cornerNotch'), even: m('inspector.widthEven'), union: m('panel.opUnion'), exclude: m('panel.opExclude'), divide: m('panel.opDivide'), sine: m('inspector.waveSine'), zigzag: m('inspector.waveZigzag'),
+  straight: m('inspector.arrowStraight'), curved: m('inspector.arrowCurved'), elbow: m('inspector.arrowElbow'), open: m('inspector.headOpen'), bar: m('inspector.headBar'), curly: m('inspector.bracketCurly'), smooth: m('inspector.cornerSmooth'), inverted: m('inspector.cornerInverted'), notch: m('inspector.cornerNotch'), even: m('inspector.widthEven'), union: m('panel.opUnion'), box: m('inspector.areaBox'), ellipse: m('inspector.areaEllipse'), exclude: m('panel.opExclude'), divide: m('panel.opDivide'), sine: m('inspector.waveSine'), zigzag: m('inspector.waveZigzag'),
   // where an outline runs (plan H3)
   outside: m('inspector.outside'), inside: m('inspector.inside'),
   radial: m('inspector.radial'),

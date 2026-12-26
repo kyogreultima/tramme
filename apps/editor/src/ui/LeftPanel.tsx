@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { canLink, linkLayersOps } from '../link-layers.ts';
 import { canDrawByHand, drawByHandOps } from '../hand-drawn.ts';
 import { applyCombineOps, canCombine, combineOps } from '../shape-ops.ts';
+import { canRepeat, repeatOps } from '../repeater.ts';
 import { addLayer, applyOps, presetLayerOf, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext , embeddable, fontNames } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
 import { duplicateOps, fitCompOps, fitOnAdd, flatTree, freshId, insertOps, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
@@ -374,6 +375,11 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     'sep',
     commandItem('group'),
     ...(l.type === 'group' ? [commandItem('ungroup')] : []),
+    // any layer repeated (plan J5)
+    ...(sel.length === 1 && canRepeat(S.doc.peek(), S.compId.peek(), id) ? [{ label: t('panel.repeat'), icon: 'grid' as const, onClick: () => {
+      const made = repeatOps(S.doc.peek(), S.registry.peek(), S.compId.peek(), id);
+      if (made && commit(t('panel.repeat'), made.ops)) select([made.instance]);
+    } }] : []),
     // shapes combined, live; a combination applied (plan J4)
     ...(canCombine(S.doc.peek(), S.compId.peek(), sel, S.registry.peek()) ? [{ label: t('panel.combineShapes'), icon: 'group' as const, onClick: () => openMenu(at, SHAPE_OP_NAMES.map(([op, label]) => ({ label: t(label), onClick: () => {
       const made = combineOps(S.doc.peek(), S.compId.peek(), sel, op, t(label));
