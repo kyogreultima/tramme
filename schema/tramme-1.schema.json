@@ -624,6 +624,9 @@
               "additionalProperties": false
             }
           },
+          "fitContent": {
+            "type": "boolean"
+          },
           "effects": {
             "type": "array",
             "items": {

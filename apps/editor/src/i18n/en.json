@@ -4124,5 +4124,12 @@
     "step": "Every",
     "frames": "{n} frames",
     "opacity": "Opacity"
+  },
+  "nesting": {
+    "makeUnique": "Make unique",
+    "copyName": "{name} (copy)",
+    "replaceWith": "Replace with",
+    "fitContent": "Duration follows the content",
+    "fitContentHint": "The end moves with the last clip"
   }
 }

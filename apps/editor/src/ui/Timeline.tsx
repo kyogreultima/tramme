@@ -585,6 +585,8 @@ export function Timeline() {
       { label: t('timeline.addMarkerHere'), icon: 'marker', onClick: () => commit(t('timeline.addMarkerHere'), addMarkerOps(c, compId, at, (n) => t('timeline.markerN', { n }))) },
       { label: t('timeline.endHere'), icon: 'end', disabled: at <= 0 || at === c.duration, onClick: () => setDuration(t('timeline.endHere'), at) },
       { label: t('topbar.trimToContent'), icon: 'collapse', disabled: !(end > 0 && end < c.duration - 0.5 / fps), onClick: () => setDuration(t('topbar.trimToContent'), end) },
+      // the duration kept at the end of the content after each change (plan L12)
+      { label: t('nesting.fitContent'), check: !!c.fitContent, detail: t('nesting.fitContentHint'), onClick: () => commit(t('nesting.fitContent'), [c.fitContent ? { op: 'remove', path: pointer('compositions', compId, 'fitContent') } : { op: 'add', path: pointer('compositions', compId, 'fitContent'), value: true }]) },
       'sep',
       { label: t('panel.addALayer'), icon: 'plus', onClick: () => addLayerMenu(e) },
       ...(c.tracks

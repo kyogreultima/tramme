@@ -2,6 +2,7 @@
 // transaction of ops (the same API the AI uses); a drag shows a draft built
 // from the committed document and commits once on release.
 
+import { withFitContent } from './nesting.ts';
 import { batch, computed, effect, signal } from '@preact/signals';
 import { applyOps, History, stringifyDoc, validate, type Composition, type TrammeDoc, type Op, type Registry } from '@tramme/core';
 import { DOCUMENT, type Manifest } from '@tramme/project';
@@ -181,7 +182,8 @@ export function commit(label: string, ops: Op[], source = 'user'): boolean {
 function apply(label: string, ops: Op[], source: string): boolean {
   if (!history) return false;
   try {
-    history.apply({ label, ops, source });
+    // the compositions that follow their content take their new duration in the same step (plan L12)
+    history.apply({ label, ops: withFitContent(history.doc, ops), source });
   } catch (e) {
     S.draft.value = null;
     toast((e as Error).message, 'error', 7000);

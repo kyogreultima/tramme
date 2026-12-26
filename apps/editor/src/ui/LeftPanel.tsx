@@ -4,6 +4,7 @@ import { hasShy, LAYER_FILTERS, layersFieldOps, passes, withoutShy, type LayerFi
 import { qualityChecksOf } from '../isolated-checks.ts';
 import { LABEL_COLOURS, LABEL_COLOUR_NAMES } from '../label-colours.ts';
 import { openLayerNote } from './LayerNote.tsx';
+import { makeUniqueOps, swapCompOps, swappableComps } from '../nesting.ts';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -370,6 +371,12 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(l.type === 'comp' && typeof l.props?.comp === 'string' ? [
       { label: t('panel.openComposition'), icon: 'comp' as const, onClick: () => { S.compId.value = l.props!.comp as string; select([]); } },
       { label: t('panel.decompose'), icon: 'group' as const, onClick: decompose },
+      // the composition made this instance's own, or another one shown instead (plan L12)
+      { label: t('nesting.makeUnique'), icon: 'copy' as const, onClick: () => { const r = makeUniqueOps(S.doc.peek(), S.compId.peek(), id, (n) => t('nesting.copyName', { name: n })); if (r) commit(t('nesting.makeUnique'), r.ops); } },
+      ...(swappableComps(S.doc.peek(), S.compId.peek(), l.props.comp as string).length ? [{ label: t('nesting.replaceWith'), icon: 'comp' as const, onClick: () => openMenu(at, [
+        { section: t('nesting.replaceWith') },
+        ...swappableComps(S.doc.peek(), S.compId.peek(), l.props!.comp as string).map((cid) => ({ label: S.doc.peek().compositions[cid].name ?? cid, onClick: () => commit(t('nesting.replaceWith'), swapCompOps(S.doc.peek(), S.compId.peek(), id, cid)) })),
+      ]) }] : []),
     ] : []),
     'sep',
     commandItem('hide', { label: l.visible === false ? t('common.show') : t('common.hide'), icon: l.visible === false ? 'eye' : 'eyeOff' }),

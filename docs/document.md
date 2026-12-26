@@ -33,6 +33,7 @@ A project is a JSON file `*.tramme.json`. It is the source of truth: the editor,
 - An asset a model made (a cut-out's mask, a depth map, a transcript, a track, an analysis) keeps `madeBy`, the models and versions that made it (`["u2net-human-seg@e6d4c49…", "yolos-tiny@main"]`). Choosing another model in the settings never changes it; its tool, run again, writes it anew.
 - A composition's `markers` are `{ id, t, label?, kind?, duration?, color?, note? }`: `color` (`#RRGGBB`) and `note` are the editor's, the engine ignores them. A layer may keep its own `markers`, the same, their `t` counted from the layer's `in`, so they follow the clip.
 - A layer may keep the editor's `color` (`#RRGGBB`, a band in the layer list and the timeline), `note` (text) and `shy` (a discreet layer the editor can hide from its lists); a track may keep a `color` too, and a `folder` (a name: tracks side by side with the same folder fold under one header in the editor). A render ignores them.
+- A composition may keep `fitContent: true`: the editor then keeps its `duration` where its last layer ends (the latest `out`) after each change. A render ignores it.
 - A composition may keep the editor's `guides` (`x` and `y`: the lines' places in pixels, `locked`) and `layoutGrid` (`columns`, `gutter`, `margin`, `step` in pixels); a render never draws them.
 - Order lives in arrays: `order` (root stack) and `children` (groups), **from bottom to top**: the last id is drawn on top.
 - Each layer appears exactly once in the tree.

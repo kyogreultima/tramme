@@ -1640,6 +1640,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **L12 · Compositions imbriquées** `amélioration` `lu` `M`
   - La précomposition, la décomposition et les onglets existent. Ajouter : ouvrir **sur place** (le reste en transparence), temps de la composition parente affiché, durée qui suit le contenu, « Rendre unique », remplacer une composition par une autre, vitesse et gel par courbe avec aperçu.
+  - Découpée en trois sous-cases :
+    - [x] **L12.1** « Rendre unique » (la composition d'une instance copiée pour elle seule), « Remplacer par une autre composition » (sans boucle d'imbrication), durée qui suit le contenu (`fitContent` sur une composition : sa durée suit la fin de son dernier calque à chaque changement, dans le même pas d'annulation). Tests unitaires et navigateur.
+      - **Fait** : « Rendre unique » (la composition copiée pour cette instance seule, `makeUniqueOps`) et « Remplacer par » (les compositions qui ne tiennent pas celle-ci, `swappableComps`, `heldComps`) dans le menu d'une instance ; `fitContent` sur une composition (format et doc) : sa durée suit le dernier point de sortie, ajoutée dans le même pas que la modification (`withFitContent` dans `commit`), réglable depuis le menu de la timeline. `nesting.ts`. Tests `nesting.test.ts` (unitaire et navigateur).
+    - [ ] **L12.2** Ouvrir **sur place** : entrer dans une instance montre la composition parente en transparence derrière, à sa place et à son temps ; le temps de la composition parente affiché à côté du temps de la composition ouverte. Tests unitaires et navigateur.
+    - [ ] **L12.3** Vitesse et gel par courbe : sur une instance, une courbe de temps (`remap` à clés) posée depuis son menu (accélérer, ralentir, geler à la tête de lecture), avec l'aperçu du temps de la composition imbriquée sous le clip. Tests unitaires et navigateur.
 
 - [ ] **L13 · Séparer X et Y** `fonction` `lu` `M`
   - Une position est une paire : même courbe pour les deux axes. Permettre deux courbes (`{ $xy: [propX, propY] }` ou équivalent, ajout au format), séparer et rejoindre d'un clic sans changer le mouvement.

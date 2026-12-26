@@ -6507,5 +6507,12 @@
     "step": "Toutes les",
     "frames": "{n} images",
     "opacity": "Opacité"
+  },
+  "nesting": {
+    "makeUnique": "Rendre unique",
+    "copyName": "{name} (copie)",
+    "replaceWith": "Remplacer par",
+    "fitContent": "Durée qui suit le contenu",
+    "fitContentHint": "La fin suit le dernier clip"
   }
 }

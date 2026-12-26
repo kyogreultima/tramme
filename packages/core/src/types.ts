@@ -351,6 +351,8 @@ export interface Composition {
   motionBlur?: MotionBlur;
   /** 2.5D camera; without it, depth does nothing */
   camera?: Camera;
+  /** the editor keeps its duration at the end of its content (where its last layer ends) after each change */
+  fitContent?: boolean;
   markers?: Marker[];
   /** finishing effects applied to the whole frame */
   effects?: Effect[];
