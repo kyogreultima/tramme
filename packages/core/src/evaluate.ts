@@ -28,6 +28,7 @@ export interface EvaluatedTransform {
   depth: number;
   rotationX: number;
   rotationY: number;
+  orient?: boolean;
 }
 
 export interface EvaluatedCamera { pan: Vec2; zoom: number; perspective: number; focus: number; blur: number }
@@ -578,7 +579,7 @@ export class Evaluator {
       ctx.stack.pop();
     }
     // a fixed value reads nothing else: the same in every frame and every instance, except one an instance sets
-    if (!inst && (prop === undefined || (propKind(prop) === 'static' && !modsOf(prop)))) fixed.set(address, v);
+    if (!inst && (prop === undefined || (propKind(prop) === 'static' && !modsOf(prop))) && !this.orientedLayer(ctx, address)) fixed.set(address, v);
     else ctx.memo.set(address, v);
     return v;
   }
@@ -586,7 +587,26 @@ export class Evaluator {
   private compute(ctx: FrameCtx, address: string, prop: Prop | undefined, def: PropDef): unknown {
     const v = this.computeRaw(ctx, address, prop, def);
     const mods = modsOf(prop);
-    return mods ? this.applyMods(ctx, address, prop!, def, v, mods.length) : v;
+    const out = mods ? this.applyMods(ctx, address, prop!, def, v, mods.length) : v;
+    const turned = this.orientedLayer(ctx, address);
+    return turned ? (out as number) + this.heading(ctx, turned) : out;
+  }
+
+  /** the layer whose rotation follows its path (plan K8), when the address is its rotation */
+  private orientedLayer(ctx: FrameCtx, address: string): string | null {
+    if (!address.endsWith('.transform.rotation')) return null;
+    const id = address.slice(0, -'.transform.rotation'.length);
+    return ctx.comp.layers[id]?.transform?.orient === true ? id : null;
+  }
+
+  /** the direction a layer's position moves at the time (degrees), looked for a little further when it stands still; 0 when it never moves */
+  private heading(ctx: FrameCtx, id: string): number {
+    const at = (t: number) => this.read({ ...ctx, t, frame: Math.round(t * ctx.comp.fps), memo: new Map(), stack: [...ctx.stack] }, `${id}.transform.position`) as Vec2;
+    for (const h of [0.5 / ctx.comp.fps, 2 / ctx.comp.fps, 0.1, 0.25]) {
+      const a = at(ctx.t - h), b = at(ctx.t + h), dx = b[0] - a[0], dy = b[1] - a[1];
+      if (Math.hypot(dx, dy) > 1e-6) return (Math.atan2(dy, dx) * 180) / Math.PI;
+    }
+    return 0;
   }
 
   /** apply the first `upto` modifiers of the stack to v */

@@ -140,5 +140,35 @@ export function sampleKeyframes(type: PropType, keys: Keyframe[], t: number, tok
   const va = resolveTokens(type, a.v, tokens);
   const ease = easeFn(a.ease, tokens);
   if (ease === 'hold') return va;
-  return interpolate(type, va, resolveTokens(type, b.v, tokens), ease((t - a.t) / (b.t - a.t)), a.space);
+  const vb = resolveTokens(type, b.v, tokens), p = ease((t - a.t) / (b.t - a.t));
+  // a point on a curve through space (plan K8)
+  if (type === 'vec2' && (a.bend?.out || b.bend?.in)) return spatialPoint(va as Vec2, vb as Vec2, a.bend?.out, b.bend?.in, p);
+  return interpolate(type, va, vb, p, a.space);
+}
+
+/** the cubic curve from a to b with a's handle `out` and b's handle `in` (relative to each), at its own parameter u */
+export function bendAt(a: Vec2, b: Vec2, out: Vec2 | undefined, inn: Vec2 | undefined, u: number): Vec2 {
+  const c1: Vec2 = [a[0] + (out?.[0] ?? 0), a[1] + (out?.[1] ?? 0)], c2: Vec2 = [b[0] + (inn?.[0] ?? 0), b[1] + (inn?.[1] ?? 0)];
+  const m = 1 - u, k0 = m * m * m, k1 = 3 * m * m * u, k2 = 3 * m * u * u, k3 = u * u * u;
+  return [k0 * a[0] + k1 * c1[0] + k2 * c2[0] + k3 * b[0], k0 * a[1] + k1 * c1[1] + k2 * c2[1] + k3 * b[1]];
+}
+
+const ARC_STEPS = 48;
+/**
+ * The point a share p of the way along the curve from a to b (plan K8): measured by length, so the point moves at an
+ * even speed along a bend and the ease alone sets its pace.
+ */
+export function spatialPoint(a: Vec2, b: Vec2, out: Vec2 | undefined, inn: Vec2 | undefined, p: number): Vec2 {
+  if (p <= 0) return a;
+  if (p >= 1) return b;
+  const len: number[] = [0];
+  let prev = a;
+  for (let i = 1; i <= ARC_STEPS; i++) { const q = bendAt(a, b, out, inn, i / ARC_STEPS); len.push(len[i - 1] + Math.hypot(q[0] - prev[0], q[1] - prev[1])); prev = q; }
+  const total = len[ARC_STEPS];
+  if (total < 1e-9) return bendAt(a, b, out, inn, p);
+  const want = p * total;
+  let i = 1;
+  while (i < ARC_STEPS && len[i] < want) i++;
+  const f = (want - len[i - 1]) / Math.max(1e-12, len[i] - len[i - 1]);
+  return bendAt(a, b, out, inn, (i - 1 + f) / ARC_STEPS);
 }

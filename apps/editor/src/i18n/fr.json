@@ -2928,6 +2928,8 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Orient along its path": "Orienter le long de sa course",
+    "the layer turns with the way it moves: its rotation is added to the direction of its position": "le calque tourne avec le sens de son mouvement : sa rotation s’ajoute à la direction de sa position",
     "Drop cap": "Lettrine",
     "the first letter as tall as 2 to 4 lines, the lines beside it indented; 0, none": "la première lettre haute de 2 à 4 lignes, les lignes à côté en retrait ; 0 : aucune",
     "Column gap": "Gouttière",

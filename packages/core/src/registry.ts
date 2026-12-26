@@ -691,6 +691,7 @@ export const TRANSFORM_SCHEMA: PropSchema = {
   depth: { type: 'number', default: 0, label: 'Depth', unit: 'px', step: 10, description: 'behind the screen when positive, in front when negative: parallax and depth blur with the composition camera' },
   rotationX: { type: 'number', default: 0, label: 'Tilt X', unit: 'deg', description: "turns the layer around its horizontal (X) axis through its anchor, seen from the composition camera's perspective (1000 px without a camera): positive brings the bottom toward the viewer" },
   rotationY: { type: 'number', default: 0, label: 'Tilt Y', unit: 'deg', description: "turns the layer around its vertical (Y) axis through its anchor, seen from the composition camera's perspective (1000 px without a camera): positive sends the right side away" },
+  orient: { type: 'bool', default: false, label: 'Orient along its path', animatable: false, description: 'the layer turns with the way it moves: its rotation is added to the direction of its position' },
 };
 
 /** schema of a layer's drawn mask: its outline in the layer's space, how it combines with the masks before it, its edge */

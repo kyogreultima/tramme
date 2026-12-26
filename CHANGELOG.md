@@ -175,6 +175,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Choose layers in the picture with a rectangle, at the level of the group you are in (double click enters, Escape leaves), from the list under the pointer, or by kind, colour or font.
 - Write in a text straight in the picture: a double click puts a field over it, in its own font, size and turn, with a style bar for the chosen words.
 - Alt and the arrows nudge the chosen layers by 1 px, with Shift by 10; a held key is one undo.
+- Position keys can bend through space with tangents, followed at an even speed, and a layer can turn with its path; both export to Lottie.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -333,6 +333,11 @@ class Checker {
           if (bad) this.err(kpth + '/v', bad);
           if (k.ease !== undefined) { const be = this.easeIssue(k.ease); if (be) this.err(kpth + '/ease', be); }
           if (k.space !== undefined && !COLOR_SPACES.includes(k.space as ColorSpace)) this.err(kpth + '/space', "space: 'srgb', 'oklab' or 'oklch'");
+          if (k.bend !== undefined) {
+            const isPt = (x: unknown) => Array.isArray(x) && x.length === 2 && x.every((n) => typeof n === 'number' && Number.isFinite(n));
+            if (def.type !== 'vec2') this.err(kpth + '/bend', 'bend: on the keys of a point (vec2) only');
+            else if (!isObj(k.bend) || Object.keys(k.bend).some((x) => x !== 'in' && x !== 'out') || (k.bend.in !== undefined && !isPt(k.bend.in)) || (k.bend.out !== undefined && !isPt(k.bend.out))) this.err(kpth + '/bend', 'bend: { in?: [x, y], out?: [x, y] } expected');
+          }
         });
         if (kp.$expr !== undefined) this.expr(path + '/$expr', kp.$expr);
         break;

@@ -11,7 +11,7 @@
 // otherwise, the weight reported. What Lottie cannot express otherwise
 // (finishing effects, motion blur) is left out and reported in `warnings`.
 
-import { drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
+import { drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, staticValue, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
 import { exportedTextBox, isBoxText } from './text-box.ts';
@@ -79,7 +79,8 @@ class Exporter {
             const e = this.bezier(key.ease);
             if (e === 'hold') out.h = 1;
             else { out.o = { x: [e[0]], y: [e[1]] }; out.i = { x: [e[2]], y: [e[3]] }; }
-            if (spatial) { out.to = [0, 0, 0]; out.ti = [0, 0, 0]; }
+            // a point's tangents through space (plan K8): Lottie's own
+            if (spatial) { const bo = key.bend?.out, bi = keys[i + 1].bend?.in; out.to = bo ? [r3(bo[0]), r3(bo[1]), 0] : [0, 0, 0]; out.ti = bi ? [r3(bi[0]), r3(bi[1]), 0] : [0, 0, 0]; }
           }
           return out;
         }),
@@ -117,7 +118,8 @@ class Exporter {
       a: this.prop(compId, A + 'anchor', t.anchor, d('anchor'), (v) => { const [x, y] = v as number[]; return [r3((x + extraAnchor[0]) / scaleBy[0]), r3((y + extraAnchor[1]) / scaleBy[1]), 0]; }, range, true),
       p: this.prop(compId, A + 'position', t.position, d('position'), (v) => [r3((v as number[])[0]), r3((v as number[])[1]), 0], range, true),
       s: this.prop(compId, A + 'scale', t.scale, d('scale'), (v) => [r3((v as number[])[0] * 100 * scaleBy[0]), r3((v as number[])[1] * 100 * scaleBy[1]), 100], range),
-      r: this.prop(compId, A + 'rotation', t.rotation, d('rotation'), (v) => r3(v as number), range),
+      // a layer turned with its path: Lottie adds the path's direction itself (ao), so its own rotation goes alone
+      r: t.orient && !modsOf(t.rotation) && propKind(t.rotation ?? 0) === 'static' ? { a: 0, k: r3(Number(resolveTokens('number', staticValue(t.rotation ?? 0), this.doc.tokens)) || 0) } : this.prop(compId, A + 'rotation', t.rotation, d('rotation'), (v) => r3(v as number), range),
       o: this.prop(compId, A + 'opacity', t.opacity, d('opacity'), (v) => r3((v as number) * 100), range),
     };
   }
@@ -155,7 +157,7 @@ class Exporter {
 
   base(compId: string, id: string, layer: Layer, range: [number, number], ind: number, ty: number): Json {
     const fps = this.doc.compositions[compId].fps;
-    const out: Json = { ddd: 0, ind, ty, nm: layer.name ?? id, sr: 1, ao: 0, ip: r3(range[0] * fps), op: r3(range[1] * fps), st: 0, bm: BLEND[layer.blend ?? 'normal'] ?? 0 };
+    const out: Json = { ddd: 0, ind, ty, nm: layer.name ?? id, sr: 1, ao: layer.transform?.orient ? 1 : 0, ip: r3(range[0] * fps), op: r3(range[1] * fps), st: 0, bm: BLEND[layer.blend ?? 'normal'] ?? 0 };
     const fx = this.effects(compId, id, layer, range);
     if (fx.length) out.ef = fx;
     return out;

@@ -61,7 +61,9 @@ class Importer {
     const animated = p.a === 1 || (Array.isArray(k) && k.length && typeof k[0] === 'object' && k[0] !== null && 't' in k[0]);
     if (!animated) return map(k) as Prop;
     const keys: Keyframe[] = [];
-    let prev: any = null;
+    let prev: any = null, comingIn: Vec2 | null = null;
+    // a point's tangents through space (plan K8): kept when they bend the way
+    const tangent = (v: any): Vec2 | null => (Array.isArray(v) && v.length >= 2 && (Math.abs(Number(v[0])) > 1e-6 || Math.abs(Number(v[1])) > 1e-6) ? [r4(Number(v[0])), r4(Number(v[1]))] : null);
     for (let i = 0; i < k.length; i++) {
       const key = k[i];
       const s = key.s ?? prev?.e ?? prev?.s;
@@ -75,6 +77,9 @@ class Importer {
           if (!(e[0] === e[1] && e[2] === e[3])) out.ease = [Math.max(0, Math.min(1, e[0])), e[1], Math.max(0, Math.min(1, e[2])), e[3]];
         }
       }
+      const outT = i < k.length - 1 ? tangent(key.to) : null;
+      if (comingIn || outT) out.bend = { ...(comingIn ? { in: comingIn } : {}), ...(outT ? { out: outT } : {}) };
+      comingIn = i < k.length - 1 ? tangent(key.ti) : null;
       keys.push(out);
       prev = key;
     }
@@ -185,6 +190,8 @@ class Importer {
       if ((ly.op ?? 0) <= (ly.ip ?? 0) && !parents.has(ly.ind)) continue;
       const lid = this.id(ly.nm || `layer-${ly.ind}`);
       const res = this.layer(ly, lid, layers);
+      // turned with its path (plan K8)
+      if (ly.ao === 1 && layers[lid]) layers[lid].transform = { ...(layers[lid].transform ?? {}), orient: true };
       if (!res) continue;
       byInd.set(ly.ind, { id: lid, lottie: ly, shift: res.shift });
       made.push({ id: lid, lottie: ly });

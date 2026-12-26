@@ -35,6 +35,12 @@ export interface Keyframe<T = unknown> {
   ease?: EaseSpec;
   /** where a colour is mixed towards the next keyframe: 'srgb' (default), 'oklab' or 'oklch' (plan B23) */
   space?: ColorSpace;
+  /**
+   * a point's way through space (plan K8): its tangents, relative to its value, as a curve's handles: `out` towards
+   * the next key, `in` from the one before. Without them the point goes straight; with them it follows the curve,
+   * at an even speed along it, timed by the ease.
+   */
+  bend?: { in?: Vec2; out?: Vec2 };
 }
 
 /** One editable gain dip, relative to the track fader. */
@@ -118,6 +124,8 @@ export interface Transform {
   rotationX?: Prop<number>;
   /** degrees: turns the layer around its vertical axis, in perspective */
   rotationY?: Prop<number>;
+  /** the layer turns with the way it moves (plan K8): its rotation added to its position's direction */
+  orient?: boolean;
 }
 
 /** a 2.5D camera: layers at a depth move with parallax and blur away from the focus */

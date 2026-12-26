@@ -722,7 +722,10 @@
                     "opacity": {},
                     "depth": {},
                     "rotationX": {},
-                    "rotationY": {}
+                    "rotationY": {},
+                    "orient": {
+                      "type": "boolean"
+                    }
                   },
                   "additionalProperties": false
                 },
