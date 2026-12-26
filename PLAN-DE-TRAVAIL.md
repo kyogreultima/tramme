@@ -1543,11 +1543,12 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - `Alt` maintenu : distances entre la sélection et le calque survolé ; pipette ; loupe ; coordonnées du pointeur ; coller une position copiée.
   - **Fait** : `measure.ts` (`measureGaps`, `frameRect`, `pastePositionOps`, `colourOps`) et `ui/MeasureOverlay.tsx` (coordonnées du pointeur, loupe) : `Alt` maintenu montre les écarts entre la sélection et le calque survolé ou le cadre ; outil pipette (`D`) avec loupe, la couleur copiée, `Maj` la donne aux calques choisis (la loupe sert aussi à la pipette des champs couleur) ; « Copier la position » et « Coller la position » dans le menu du calque et la table de commandes. Tests `measure.test.ts` (unitaire et navigateur).
 
-- [ ] **K20 · Les raccourcis ne marchent pas tous sur un clavier français** `bug` `mesuré` `S`
+- [x] **K20 · Les raccourcis ne marchent pas tous sur un clavier français** `bug` `mesuré` `S`
   - **Où** : `apps/editor/src/ui/timeline/shortcuts.ts` (`commandFor` l. 33, `markerJump` l. 29), `apps/editor/src/ui/shell.tsx`.
   - **Constat** : les touches sont lues par le **caractère** produit (`e.key`). Sur un clavier AZERTY, « . » demande `Maj` : `commandFor({ key: '.', shiftKey: true })` rend `null`, donc « Écraser » est **impossible**. Les chiffres du haut demandent aussi `Maj` : `&` et `é` ne mènent à aucun repère. Et `Maj+1`, annoncé pour « Ajuster », mène au repère 1.
   - **À faire** : pour les chiffres, lire `e.code` (`Digit1`… et `Numpad1`…) : sans `Maj`, le repère ; avec `Maj`, les commandes de vue. Pour `,` et `.`, accepter le caractère quel que soit `Maj` quand il n'a pas d'autre sens, et proposer une seconde touche. Afficher les raccourcis tels qu'ils se tapent sur le clavier de la personne (`navigator.keyboard.getLayoutMap` quand il existe). Réglables avec L18.
   - **Fini quand** : un test rejoue chaque raccourci avec les évènements d'un clavier QWERTY, AZERTY, QWERTZ et BÉPO.
+  - **Fait** : `keyboard.ts` (`digitOf`, `keyLabel`, `readLayout`) : les chiffres se lisent par leur place (`Digit1`…, `Numpad1`…), sans `Maj` le repère, avec `Maj` la vue ; `,` et `.` marchent avec ou sans `Maj`, et `F9` / `F10` en seconde touche ; les menus, la recherche et la barre d'outils montrent les touches comme le clavier les tape (⌘ ⌥ ⇧ sur Mac, `getLayoutMap`, Maj, Espace, Suppr). Test `keyboard-layouts.test.ts` (QWERTY, AZERTY, QWERTZ, BÉPO). Le réglage des touches reste pour L18.
 
 - [ ] **K21 · Voir le film en plein écran** `fonction` `lu` `S`
   - **Constat** : aucun code de l'éditeur ne demande le plein écran du navigateur : le film se regarde toujours au milieu des panneaux.

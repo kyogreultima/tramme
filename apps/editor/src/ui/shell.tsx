@@ -11,6 +11,7 @@ import { deleteSelection, duplicateSelection } from './LeftPanel.tsx';
 import { deleteKeys, pps } from './Timeline.tsx';
 import { lastKeyCopy, rippleOnMagnetic, runEditKey } from './timeline/edit-keys.ts';
 import { addMarkerHere } from './command-actions.ts';
+import { readLayout } from '../keyboard.ts';
 import { installClipboardEvents } from './clipboard-events.ts';
 import { markerJump } from './timeline/shortcuts.ts';
 import { uploads } from '../files.ts';
@@ -37,6 +38,8 @@ import { ALIGN_WAYS, alignSelection, nudgeOps, arrange, cutLayers, groupSelectio
 const nudge = { dx: 0, dy: 0 };
 
 export function useShortcuts() {
+  // the person's keyboard, read once, so the keys show as they type them (plan K20)
+  useEffect(() => { void readLayout(); }, []);
   useEffect(() => {
     let spaceHeld = false;
     const key = (e: KeyboardEvent) => {

@@ -1,6 +1,7 @@
 // Small controls shared by the panels: menus, popovers, scrubbable numbers,
 // colour pickers with tokens, segmented controls, resizers.
 
+import { isMac, keyLabel, layoutMap } from '../keyboard.ts';
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -25,6 +26,9 @@ export interface MenuEntry {
   onClick: () => void;
 }
 export type MenuItem = MenuEntry | { section: string } | 'sep';
+
+/** a key as the person types it on their keyboard (plan K20): ⌘ on a Mac, their own characters, Shift and Space named in their language */
+export const shownKey = (keys: string) => keyLabel(keys, { mac: isMac(), layout: layoutMap.value, names: { Shift: t('keys.shift'), Space: t('keys.space'), Delete: t('keys.delete') } });
 
 /** the open menu, with the control that opened it (focus goes back to it when the menu closes from the keyboard) */
 export const menuState = signal<{ x: number; y: number; items: MenuItem[]; opener?: HTMLElement | null } | null>(null);
@@ -107,7 +111,7 @@ export function MenuButton({ it, onPick, active, iconed }: { it: MenuEntry; onPi
     <button class={`menu-item${active ? ' active' : ''}${it.danger ? ' danger' : ''}`} disabled={it.disabled} role="menuitem" onClick={onPick}>
       {it.icon && it.icon !== 'check' ? <Icon name={it.icon} /> : iconed && <span class="menu-icon-space" />}
       <span class="menu-text"><span>{it.label}</span>{it.detail && <span class="menu-detail">{it.detail}</span>}</span>
-      {it.hint && <span class="menu-hint">{it.hint}</span>}
+      {it.hint && <span class="menu-hint">{shownKey(it.hint)}</span>}
       {check && <Icon name="check" class="check" />}
     </button>
   );

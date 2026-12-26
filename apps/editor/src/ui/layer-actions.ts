@@ -170,9 +170,8 @@ export const alignToLabel = (to: AlignTo) => ({ selection: t('panel.alignToSelec
 
 /** the ways to align, space and size, and what to line up on, as a menu */
 export function alignMenu(at: { clientX: number; clientY: number }) {
-  const alt = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌥' : 'Alt+';
   openMenu(at, [
-    ...ALIGN_WAYS.map((w) => ({ label: w.label(), icon: w.icon, hint: `${alt}${w.key}`, onClick: () => alignSelection(w.how) })),
+    ...ALIGN_WAYS.map((w) => ({ label: w.label(), icon: w.icon, hint: `Alt+${w.key}`, onClick: () => alignSelection(w.how) })),
     'sep',
     { label: t('panel.distributeH'), icon: 'distributeH' as const, onClick: () => distributeSelection('x') },
     { label: t('panel.distributeV'), icon: 'distributeV' as const, onClick: () => distributeSelection('y') },

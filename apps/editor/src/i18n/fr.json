@@ -6302,5 +6302,10 @@
     "pastePosition": "Coller la position",
     "positionCopied": "Position {at} copiée",
     "trimOut": "Couper la fin à la tête de lecture"
+  },
+  "keys": {
+    "shift": "Maj",
+    "space": "Espace",
+    "delete": "Suppr"
   }
 }

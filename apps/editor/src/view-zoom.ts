@@ -2,6 +2,7 @@
 // keys and the wheel ask of the view, which the viewport answers.
 
 import type { Vec2 } from '@tramme/core';
+import { digitOf } from './keyboard.ts';
 
 export const MIN_ZOOM = 0.05, MAX_ZOOM = 32;
 /** the steps Ctrl+plus and Ctrl+minus go by */
@@ -47,8 +48,9 @@ export const spacePan = { used: false };
 export function viewKey(e: { key: string; code: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }): 'fit' | 'selection' | 'actual' | 'in' | 'out' | null {
   const mod = e.ctrlKey || e.metaKey;
   if (e.altKey) return null;
-  if (!mod && e.shiftKey && (e.code === 'Digit1' || e.code === 'Numpad1')) return 'fit';
-  if (!mod && e.shiftKey && (e.code === 'Digit2' || e.code === 'Numpad2')) return 'selection';
+  // by the key's place: Shift and 1 on every keyboard, the digit printed or not (plan K20)
+  if (!mod && e.shiftKey && e.code && digitOf(e) === 1) return 'fit';
+  if (!mod && e.shiftKey && e.code && digitOf(e) === 2) return 'selection';
   if (mod && !e.shiftKey && (e.code === 'Digit0' || e.code === 'Numpad0' || e.key === '0')) return 'actual';
   if (mod && (e.code === 'Equal' || e.code === 'NumpadAdd' || e.key === '+' || e.key === '=')) return 'in';
   if (mod && (e.code === 'Minus' || e.code === 'NumpadSubtract' || e.key === '-' || e.key === '_')) return 'out';

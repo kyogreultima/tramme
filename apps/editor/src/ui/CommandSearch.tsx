@@ -12,7 +12,7 @@ import { shelfEntries, words } from '../shelf.ts';
 import { layerName } from '../model.ts';
 import { canRun, runCommand } from './command-actions.ts';
 import { takeShelf } from './shelf-take.ts';
-import { Modal } from './controls.tsx';
+import { Modal, shownKey } from './controls.tsx';
 
 const kindName = (k: FoundKind) => ({
   command: t('commands.kindCommand'), effect: t('commands.kindEffect'), preset: t('commands.kindPreset'), layer: t('commands.kindLayer'), setting: t('commands.kindSetting'),
@@ -78,7 +78,7 @@ function SearchBox() {
             <button key={f.id} role="option" aria-selected={i === at} class={`command-row${i === at ? ' on' : ''}`} data-found={f.id} onPointerEnter={() => setAt(i)} onClick={() => run(f)}>
               <span class="command-name">{tr(f.title)}{f.detail && <span class="muted"> · {tr(f.detail)}</span>}</span>
               <span class="command-kind muted">{kindName(f.kind)}</span>
-              {f.keys && <kbd>{f.keys}</kbd>}
+              {f.keys && <kbd>{shownKey(f.keys)}</kbd>}
             </button>
           ))}
         </div>

@@ -32,7 +32,7 @@ import { sandboxedDoc } from '../installed.ts';
 import { pluginHost } from '../plugins/index.ts';
 import { ensureDeclared, ensureSandboxDoc, moduleItemsOf } from '../plugins/sandbox-draw.ts';
 import { fileProject, sameFileProject } from '../files.ts';
-import { handheld, NumberField, openMenu, Popover, type MenuItem } from './controls.tsx';
+import { handheld, NumberField, openMenu, Popover, shownKey, type MenuItem } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { m, num, t, tr } from '../i18n/index.ts';
 import { picking, pixelAt } from '../dropper.ts';
@@ -1147,7 +1147,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
       {!bare && <PointerCoords />}
       {(picking.value || (!bare && S.tool.value === 'dropper')) && <Loupe canvas={() => preview.canvas} render={() => preview.renderer?.render(uiTime.peek())} />}
       {!bare && <div class="draw-bar" role="toolbar" aria-label={t('viewport.tools')}>
-        {DRAW_TOOLS.map((x) => <button key={x.id} type="button" class={`icon-btn${S.tool.value === x.id ? ' on' : ''}`} data-tool={x.id} aria-pressed={S.tool.value === x.id} title={`${toolLabel(x.id)} (${x.shift ? 'Shift+' : ''}${x.key.toUpperCase()})`} onClick={() => { setPen(null); S.tool.value = x.id; }}><Icon name={({ select: 'cursor', text: 'text', rect: 'rect', ellipse: 'ellipse', line: 'line', arrow: 'arrow', pen: 'bezier', pencil: 'pencil', hand: 'hand', camera: 'film', dropper: 'dropper' } as const)[x.id]} /></button>)}
+        {DRAW_TOOLS.map((x) => <button key={x.id} type="button" class={`icon-btn${S.tool.value === x.id ? ' on' : ''}`} data-tool={x.id} aria-pressed={S.tool.value === x.id} title={`${toolLabel(x.id)} (${shownKey(`${x.shift ? 'Shift+' : ''}${x.key.toUpperCase()}`)})`} onClick={() => { setPen(null); S.tool.value = x.id; }}><Icon name={({ select: 'cursor', text: 'text', rect: 'rect', ellipse: 'ellipse', line: 'line', arrow: 'arrow', pen: 'bezier', pencil: 'pencil', hand: 'hand', camera: 'film', dropper: 'dropper' } as const)[x.id]} /></button>)}
       </div>}
       <div class={`stage${picking.value ? ' picking' : ''}${scale * (window.devicePixelRatio || 1) >= 2 ? ' pixels' : ''}${!bare && S.tool.value !== 'select' ? ` drawing tool-${S.tool.value}` : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={onContextMenu} onDblClick={onDblClick} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => { setHover(null); pointerAt.value = null; }}>
         <WebSceneFrames doc={doc} compId={compId} now={now} scale={scale} projectId={projectId} layerAt={layerAt} />

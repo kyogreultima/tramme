@@ -5,16 +5,18 @@
 import { applyOps, isLocked, linkOps, pasteAttributesOps, pasteOps, pointer, rippleDeleteOps, rippleTrimOps, splitAtOps, trimInOps, unlinkOps, type Layer, type Op, type Registry, type TrammeDoc } from '@tramme/core';
 import { t } from '../../i18n/index.ts';
 import { fragmentOf, pasteFragmentOps, type Fragment } from '../../layer-clipboard.ts';
+import { digitOf } from '../../keyboard.ts';
 
 export type EditCommand = 'insertSource' | 'overwriteSource' | 'defaultTransition' | 'split' | 'trimIn' | 'trimOut' | 'rippleDelete' | 'copy' | 'paste' | 'pasteInPlace' | 'pasteAttributes' | 'link' | 'unlink';
 
-/** a key and the modifiers it needs, no others (mod is Ctrl, or Cmd on a Mac) */
-interface Chord { key: string; mod?: boolean; shift?: boolean; alt?: boolean }
+/** a key and the modifiers it needs, no others (mod is Ctrl, or Cmd on a Mac); `anyShift`: with Shift or without, as a keyboard asks (plan K20) */
+interface Chord { key: string; mod?: boolean; shift?: boolean; alt?: boolean; anyShift?: boolean }
 
 /** every editing key, in one place */
 export const KEYMAP: Record<EditCommand, Chord> = {
-  insertSource: { key: ',' },
-  overwriteSource: { key: '.' },
+  // , and . mean nothing else with Shift: a French keyboard types . with Shift (plan K20)
+  insertSource: { key: ',', anyShift: true },
+  overwriteSource: { key: '.', anyShift: true },
   // the default transition on the cut nearest the playhead (plan G4): T alone is the text tool's, Ctrl+T the browser's
   defaultTransition: { key: 't', shift: true },
   split: { key: 'b', mod: true },
@@ -29,16 +31,21 @@ export const KEYMAP: Record<EditCommand, Chord> = {
   unlink: { key: 'l', mod: true, shift: true },
 };
 
-/** the marker a number key jumps to (1 to 9); none with Alt, Ctrl or Cmd, which belong to the cameras of a multicam and to the browser */
-export function markerJump(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }): number | null {
-  return !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-9]$/.test(e.key) ? Number(e.key) : null;
+/** second keys, for keyboards where the first one is awkward to reach (plan K20) */
+export const ALSO: Partial<Record<EditCommand, Chord[]>> = { insertSource: [{ key: 'f9' }], overwriteSource: [{ key: 'f10' }] };
+
+/**
+ * The marker a number key jumps to (1 to 9), read by the key's place, so a French or BÉPO keyboard needs no Shift
+ * (plan K20); none with Shift (the view's keys), Alt, Ctrl or Cmd (the cameras of a multicam, the browser).
+ */
+export function markerJump(e: { key: string; code?: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey?: boolean }): number | null {
+  return !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey ? digitOf(e) : null;
 }
 
 export function commandFor(e: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }): EditCommand | null {
   const key = e.key.toLowerCase() === 'backspace' ? 'delete' : e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
-  for (const [cmd, ch] of Object.entries(KEYMAP) as [EditCommand, Chord][]) {
-    if (ch.key === key && !!ch.mod === mod && !!ch.shift === e.shiftKey && !!ch.alt === e.altKey) return cmd;
-  }
+  const fits = (ch: Chord) => ch.key === key && !!ch.mod === mod && (ch.anyShift || !!ch.shift === e.shiftKey) && !!ch.alt === e.altKey;
+  for (const [cmd, ch] of Object.entries(KEYMAP) as [EditCommand, Chord][]) if (fits(ch) || ALSO[cmd]?.some(fits)) return cmd;
   return null;
 }
 

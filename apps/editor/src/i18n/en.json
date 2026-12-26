@@ -3921,5 +3921,10 @@
     "pastePosition": "Paste the position",
     "positionCopied": "Position {at} copied",
     "trimOut": "Trim the end to the playhead"
+  },
+  "keys": {
+    "shift": "Shift",
+    "space": "Space",
+    "delete": "Delete"
   }
 }
