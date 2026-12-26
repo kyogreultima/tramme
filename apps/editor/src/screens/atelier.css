@@ -170,6 +170,7 @@
 .loader path:nth-child(2) { animation-delay: 0.25s; }
 @keyframes load-frame { 0% { opacity: 0.1; transform: translateY(7px) scale(0.93); } 35%, 65% { opacity: 1; transform: none; } 100% { opacity: 0.1; transform: translateY(-7px) scale(0.93); } }
 .gizmo-box { fill: none; stroke: var(--accent); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.gizmo-box.group { stroke-dasharray: 4 3; }
 .gizmo-hover { fill: none; stroke: var(--accent-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .gizmo-handle { fill: var(--handle); stroke: var(--accent); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
 /* handles a node declares (corner radius, a point of its own): the accent, set apart from the frame's */

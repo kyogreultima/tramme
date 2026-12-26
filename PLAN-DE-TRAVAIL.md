@@ -1436,9 +1436,10 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 **Où** : `apps/editor/src/ui/Viewport.tsx` (gestes l. 260 à 400, dessin des poignées l. 570 à 630), `Inspector.tsx`, `LeftPanel.tsx`, `ui/shell.tsx` (`useShortcuts`).
 **Règle du lot** : chaque geste est une fonction **pure** (état de départ + déplacement → opérations) testée sans navigateur, puis branchée ; un geste = une entrée d'annulation ; tout geste a son équivalent au clavier ou dans l'inspecteur ; une valeur pilotée (lien, expression) n'est jamais écrasée en silence (`viewport.nameIsDrivenBy` existe).
 
-- [ ] **K1 · Transformer plusieurs calques ensemble** `fonction` `mesuré` `L`
+- [x] **K1 · Transformer plusieurs calques ensemble** `fonction` `mesuré` `L`
   - Une boîte commune : déplacer, redimensionner, tourner autour du centre commun ou de l'ancre de chacun (`Alt`). Groupes imbriqués, parents tournés, calques avec clés (la clé au temps courant est écrite, comme pour un seul calque). S'appuie sur C13.
   - **Fini quand** : les tests couvrent 2 et 20 calques, avec parents différents, et une rotation suivie de son inverse rend le document de départ.
+  - **Fait** : une boîte commune dans l'image pour plusieurs calques choisis (apps/editor/src/ui/Viewport.tsx) : ses coins les redimensionnent tous depuis le coin opposé (depuis le centre avec Alt, à proportions égales avec Maj), sa poignée les tourne autour du centre commun (chacun autour de son ancre avec Alt, par pas de 15° avec Maj) ; calques verrouillés et valeurs liées laissés, clé écrite au temps courant sur un calque animé, une seule annulation par geste. Fonctions pures dans apps/editor/src/move-many.ts : commonBox, cornerScale, scaledAbout, turnedAbout (parents tournés, agrandis ou en miroir), transformManyOps. Tests : apps/editor/test/move-many.test.ts (2 et 20 calques dans des parents différents, une rotation puis son inverse rendent les positions de départ au centième de pixel près et les angles exacts ; clé au temps courant ; annulation) et packages/cli/test/editor/group-box.test.ts (à la souris, un calque dans un groupe tourné).
 
 - [ ] **K2 · Accrochage et repères intelligents** `fonction` `mesuré` `L`
   - **Constat** : la timeline accroche (`snapTargets`, `Timeline.tsx:45`), l'image non.

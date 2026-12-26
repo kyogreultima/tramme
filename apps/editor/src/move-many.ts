@@ -1,7 +1,10 @@
 // Several layers moved together (plan C13): one drag in the composition's space, each layer's own
 // position moved by that drag as seen from its parent (a rotated or scaled group turns the move).
+// Several layers scaled and turned together (plan K1): a common box, its corners scaling all of them
+// from the opposite corner (or its centre), a turn around its centre (or each around its own anchor).
 
-import type { Vec2 } from '@tramme/core';
+import { propPath, type Op, type TrammeDoc, type Vec2 } from '@tramme/core';
+import { editAtOps } from './model.ts';
 
 /** a 2D affine matrix [a, b, c, d, e, f], as DOMMatrix and canvas give it: x' = a x + c y + e, y' = b x + d y + f */
 export type Affine = [number, number, number, number, number, number];
@@ -49,4 +52,84 @@ export function alignMoves(boxes: { x: number; y: number; w: number; h: number }
       default: return [0, r1(to.y + to.h / 2 - (b.y + b.h / 2))];
     }
   });
+}
+
+/** a point of a parent's space in the composition's */
+export const applyAffine = ([a, b, c, d, e, f]: Affine, [x, y]: Vec2): Vec2 => [a * x + c * y + e, b * x + d * y + f];
+
+/** a point of the composition in a parent's space (none when the parent flattens everything: the point stays) */
+export function intoParent(parent: Affine, p: Vec2): Vec2 {
+  const [, , , , e, f] = parent;
+  return deltaInOr(parent, [p[0] - e, p[1] - f]);
+}
+const deltaInOr = (m: Affine, v: Vec2): Vec2 => { const [a, b, c, d] = m; return Math.abs(a * d - b * c) < 1e-12 ? v : deltaIn(m, v); };
+
+/** what a layer is when a gesture on several starts: its position (where its anchor sits, in its parent's space), turn, scale, and its parent's matrix */
+export interface Placed { pos0: Vec2; rot0: number; scale0: Vec2; parent: Affine }
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+/** the parent's own turn in degrees, and -1 when it mirrors (a turn then reads the other way inside it) */
+const parentTurn = ([a, b, c, d]: Affine) => ({ deg: (Math.atan2(b, a) * 180) / Math.PI, sign: a * d - b * c < 0 ? -1 : 1 });
+
+/** the box around every outline of the gesture, in the composition's space */
+export function commonBox(outlines: Vec2[][]): { x: number; y: number; w: number; h: number } {
+  const xs = outlines.flat().map((p) => p[0]), ys = outlines.flat().map((p) => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+/**
+ * Several layers turned by `deg` degrees: around `pivot` (the common centre: each anchor goes round it and the layer
+ * turns with it), or each around its own anchor (`own`, with Alt). A parent that mirrors turns the other way, so every
+ * layer turns the same way in the picture.
+ */
+export function turnedAbout(layers: Placed[], pivot: Vec2, deg: number, own = false): { position: Vec2; rotation: number }[] {
+  const a = (deg * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+  return layers.map((l) => {
+    const rotation = r2(l.rot0 + deg * parentTurn(l.parent).sign);
+    if (own) return { position: l.pos0, rotation };
+    const [wx, wy] = applyAffine(l.parent, l.pos0), dx = wx - pivot[0], dy = wy - pivot[1];
+    const to: Vec2 = [pivot[0] + dx * cos - dy * sin, pivot[1] + dx * sin + dy * cos];
+    const [px, py] = intoParent(l.parent, to);
+    return { position: [r2(px), r2(py)], rotation };
+  });
+}
+
+/**
+ * Several layers scaled by [sx, sy] of the composition from `pivot`: each anchor moved away from it by that much, and
+ * each layer's own scale grown along its axes as far as the picture's axes stretch them (a layer turned 90° takes the
+ * height's factor on its width). Never below a hundredth.
+ */
+export function scaledAbout(layers: Placed[], pivot: Vec2, [sx, sy]: Vec2): { position: Vec2; scale: Vec2 }[] {
+  return layers.map((l) => {
+    const [wx, wy] = applyAffine(l.parent, l.pos0);
+    const [px, py] = intoParent(l.parent, [pivot[0] + (wx - pivot[0]) * sx, pivot[1] + (wy - pivot[1]) * sy]);
+    const th = ((parentTurn(l.parent).deg + l.rot0) * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th);
+    const fx = Math.max(0.01, Math.hypot(sx * c, sy * s)), fy = Math.max(0.01, Math.hypot(sx * s, sy * c));
+    return { position: [r2(px), r2(py)], scale: [r3(l.scale0[0] * fx), r3(l.scale0[1] * fy)] };
+  });
+}
+
+/**
+ * The scale a corner of the common box gives when dragged to `p`: from the opposite corner, or from the box's centre
+ * (`fromCentre`, Alt), the same on both axes with Shift (the axis that grew most); never flat.
+ */
+export function cornerScale(box: { x: number; y: number; w: number; h: number }, corner: 0 | 1 | 2 | 3, p: Vec2, fromCentre = false, even = false): { pivot: Vec2; scale: Vec2 } {
+  const pts: Vec2[] = [[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]];
+  const at = pts[corner], pivot: Vec2 = fromCentre ? [box.x + box.w / 2, box.y + box.h / 2] : pts[(corner + 2) % 4];
+  const k = (i: 0 | 1) => { const d = at[i] - pivot[i]; return Math.abs(d) < 1e-6 ? 1 : (p[i] - pivot[i]) / d; };
+  let sx = k(0), sy = k(1);
+  if (even) { const m = Math.abs(sx) > Math.abs(sy) ? sx : sy; sx = m; sy = m; }
+  const floor = (v: number) => (Math.abs(v) < 0.01 ? 0.01 * (Math.sign(v) || 1) : v);
+  return { pivot, scale: [floor(sx), floor(sy)] };
+}
+
+/**
+ * The operations of a gesture on several layers, one change: each transform property written as a single layer's
+ * gesture writes it (a key at the time shown when it is animated, its value otherwise).
+ */
+export function transformManyOps(doc: TrammeDoc, compId: string, changes: { id: string; position?: Vec2; rotation?: number; scale?: Vec2 }[], time: number): Op[] {
+  const fps = doc.compositions[compId]?.fps ?? 30;
+  return changes.flatMap(({ id, ...props }) => (Object.entries(props) as [string, unknown][]).filter(([, v]) => v !== undefined).flatMap(([k, v]) => editAtOps(doc, propPath(compId, id, `transform.${k}`), v, time, fps)));
 }

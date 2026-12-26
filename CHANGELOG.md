@@ -168,6 +168,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Text styles: 21 looks (neon, chrome, gold, sticker, comic book...) laid on text layers in one gesture, each with its open family, colours, effects and a matching entrance.
 - Twenty more text styles, among them a picture fill seen through the letters, letters cut out of a plate, nine short-video caption looks, cinema, credits and code.
 - Caption styles: 20 looks for the film's captions, previewed on a real sentence, laid on one captions layer or all of them.
+- Several layers chosen in the picture share one box: its corners scale them all, its handle turns them round their centre or each round its own anchor.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

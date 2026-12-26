@@ -8,7 +8,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
-import { movedPositions, type Affine } from '../move-many.ts';
+import { commonBox, cornerScale, movedPositions, scaledAbout, transformManyOps, turnedAbout, type Affine, type Placed } from '../move-many.ts';
 import { comp, commit, draft, cancelDraft, S, select, viewDoc, previewDoc, toast, uiTime } from '../state.ts';
 import { decide } from '../ai/conversation.ts';
 import { editAtOps, flatTree, layerName, parentOf, propPath, rawProp, topLayers } from '../model.ts';
@@ -262,6 +262,43 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
       last = movedPositions(starts, p0, toComp(ev2), ev2.shiftKey);
       draft(opsOf(last));
     }, () => { if (last) commit(t('viewport.moveLayers', { n: movable.length }), opsOf(last)); else cancelDraft(); });
+  };
+
+  /** the layers a gesture on several acts on (plan K1): the top of the selection, unlocked, where they are now */
+  const manyItems = () => topLayers(c, selected).map((id) => ({ id, g: geometry(layerAt, c, id, now) })).filter((x): x is { id: string; g: Geo } => !!x.g && !c.layers[x.id]?.locked);
+  const placedOf = (g: Geo): Placed => ({ pos0: g.layer.transform.position as Vec2, rot0: g.layer.transform.rotation, scale0: g.layer.transform.scale as Vec2, parent: [g.parent.a, g.parent.b, g.parent.c, g.parent.d, g.parent.e, g.parent.f] });
+
+  /** a corner of the common box (plan K1): every layer scaled from the opposite corner, from the centre with Alt, evenly with Shift */
+  const dragScaleMany = (e: PointerEvent, corner: 0 | 1 | 2 | 3) => {
+    e.stopPropagation();
+    const items = manyItems().filter(({ id }) => canEdit(id, 'transform.position') && canEdit(id, 'transform.scale'));
+    if (!items.length) return;
+    const box = commonBox(items.map(({ g }) => outline(g, c))), placed = items.map(({ g }) => placedOf(g));
+    let last: ReturnType<typeof scaledAbout> | null = null;
+    const opsOf = (r: ReturnType<typeof scaledAbout>) => transformManyOps(S.doc.peek(), compId, items.map(({ id }, i) => ({ id, ...r[i] })), S.time.peek());
+    track((ev2) => {
+      const { pivot, scale: k } = cornerScale(box, corner, toComp(ev2), ev2.altKey, ev2.shiftKey);
+      last = scaledAbout(placed, pivot, k);
+      draft(opsOf(last));
+    }, () => { if (last) commit(t('viewport.scaleLayers', { n: items.length }), opsOf(last)); else cancelDraft(); });
+  };
+
+  /** the turn handle of the common box (plan K1): every layer round the box's centre, each round its own anchor with Alt, by 15° with Shift */
+  const dragRotateMany = (e: PointerEvent) => {
+    e.stopPropagation();
+    const items = manyItems().filter(({ id }) => canEdit(id, 'transform.position') && canEdit(id, 'transform.rotation'));
+    if (!items.length) return;
+    const box = commonBox(items.map(({ g }) => outline(g, c))), placed = items.map(({ g }) => placedOf(g));
+    const centre: Vec2 = [box.x + box.w / 2, box.y + box.h / 2], p0 = toComp(e), a0 = Math.atan2(p0[1] - centre[1], p0[0] - centre[0]);
+    let last: ReturnType<typeof turnedAbout> | null = null;
+    const opsOf = (r: ReturnType<typeof turnedAbout>) => transformManyOps(S.doc.peek(), compId, items.map(({ id }, i) => ({ id, ...r[i] })), S.time.peek());
+    track((ev2) => {
+      const p = toComp(ev2);
+      let deg = ((Math.atan2(p[1] - centre[1], p[0] - centre[0]) - a0) * 180) / Math.PI;
+      deg = ev2.shiftKey ? Math.round(deg / 15) * 15 : Math.round(deg * 10) / 10;
+      last = turnedAbout(placed, centre, deg, ev2.altKey);
+      draft(opsOf(last));
+    }, () => { if (last) commit(t('viewport.rotateLayers', { n: items.length }), opsOf(last)); else cancelDraft(); });
   };
 
   /** a text set in a column: its corners set its type size, its sides its width (plan I1) */
@@ -649,6 +686,20 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
           {onionSkin()}
           {hoverGeo && <polygon class="gizmo-hover" points={poly(outline(hoverGeo, c))} />}
           {!bare && selected.length > 1 && selected.map((id) => { const g = geometry(layerAt, c, id, now); return g && <polygon key={id} class="gizmo-box" points={poly(outline(g, c))} />; })}
+          {!bare && selected.length > 1 && (() => {
+            // the common box (plan K1): its corners scale all of them, the handle above it turns them
+            const items = manyItems();
+            if (!items.length) return null;
+            const box = commonBox(items.map(({ g }) => outline(g, c)));
+            const pts: Vec2[] = [[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]];
+            const top: Vec2 = [box.x + box.w / 2, box.y], rot: Vec2 = [top[0], top[1] - (coarse ? 38 : 26) / scale];
+            return <g class="group-box">
+              <polygon class="gizmo-box group" points={poly(pts)} />
+              <line class="gizmo-box" x1={top[0]} y1={top[1]} x2={rot[0]} y2={rot[1]} />
+              <circle class="gizmo-handle group-rotate" cx={rot[0]} cy={rot[1]} r={handleR} style={{ cursor: 'grab' }} onPointerDown={(e) => dragRotateMany(e as unknown as PointerEvent)}><title>{t('viewport.rotateLayersHint')}</title></circle>
+              {pts.map((p, i) => <rect key={i} class="gizmo-handle group-corner" x={p[0] - handleR} y={p[1] - handleR} width={handleR * 2} height={handleR * 2} style={{ cursor: i % 2 ? 'nesw-resize' : 'nwse-resize' }} onPointerDown={(e) => dragScaleMany(e as unknown as PointerEvent, i as 0 | 1 | 2 | 3)}><title>{t('viewport.scaleLayersHint')}</title></rect>)}
+            </g>;
+          })()}
           {geo && (() => {
             const pts = outline(geo, c);
             const tr = geo.layer.transform;
