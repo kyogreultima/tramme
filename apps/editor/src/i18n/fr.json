@@ -6500,5 +6500,12 @@
     "openFolder": "Ouvrir le dossier",
     "foldFolder": "Replier le dossier",
     "nTracks": "{n} pistes"
+  },
+  "onion": {
+    "before": "Images avant",
+    "after": "Images après",
+    "step": "Toutes les",
+    "frames": "{n} images",
+    "opacity": "Opacité"
   }
 }

@@ -6,7 +6,7 @@
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
+import { animatedProps, subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
 import { ALIGN_WAYS, alignSelection, alignToLabel, canPaste, distributeSelection, pasteHere, pasteInPlace, sameSizeSelection } from './layer-actions.ts';
 import { commandItem } from './command-actions.ts';
@@ -28,6 +28,7 @@ import { CAMERA_DEFAULTS, pannedBy, zoomedBy, type Cam } from '../depth-view.ts'
 import { CLICK_PX, DRAW_TOOLS, dragBox, drawnLayer, lineShape, pencilPath, penPath, toolForKey, type Drawn, type DrawTool, type PenPoint } from '../draw-tools.ts';
 import { assetData, preview, previewInfo, previewReady } from '../preview.ts';
 import { prefs, setPrefs, settingsOpen, type Preferences } from '../settings.ts';
+import { boxPoints, onionTimes } from '../onion.ts';
 import { sandboxedDoc } from '../installed.ts';
 import { pluginHost } from '../plugins/index.ts';
 import { ensureDeclared, ensureSandboxDoc, moduleItemsOf } from '../plugins/sandbox-draw.ts';
@@ -1040,7 +1041,7 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
   const onionSkin = () => {
     if (!onion || S.playing.value || S.draft.value || !geo) return null;
     const id = selected[0];
-    if (c.layers[id]?.type !== 'sequence') return null;
+    if (c.layers[id]?.type !== 'sequence') return onionGhosts(id);
     const p = geo.layer.props as unknown as { frames: string[]; hold: number; sheet: string; loop: 'loop' | 'once' | 'pingpong'; offset: number; drawing: number; size: [number, number]; fit: 'contain' | 'cover' | 'fill' | 'none' };
     if (!Array.isArray(p.frames) || !p.frames.length) return null;
     const { prev, next } = neighbourDrawings({ ...p, count: p.frames.length }, localFrame(now, c.layers[id].in ?? 0, c.fps));
@@ -1059,6 +1060,28 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
     };
     // the convention: what came before in red, what comes next in green
     return <g>{side(prev, 'grayscale(1) sepia(1) hue-rotate(-45deg) saturate(5)', 'p')}{side(next, 'grayscale(1) sepia(1) hue-rotate(60deg) saturate(4)', 'n')}</g>;
+  };
+
+  /** any animated layer (plan L11): its outline a few frames before (red) and after (green), fainter further away, and the trace of its centre */
+  const onionGhosts = (id: string) => {
+    const l = c.layers[id];
+    if (!l || isolated || !animatedProps(l).length) return null;
+    const o = prefs.value.onion, ghosts = onionTimes(now, c.fps, o, l.in ?? 0, l.out ?? c.duration);
+    const shapes = ghosts.map((g) => {
+      const at = geometry((x) => ev.layerAt(x, g.t, compId), c, id, g.t);
+      if (!at) return null;
+      const pts = boxPoints(at.matrix, at.bounds), mid = pts.reduce((m, [x, y]) => [m[0] + x / 4, m[1] + y / 4], [0, 0]);
+      return { ...g, pts, mid };
+    }).filter((x): x is NonNullable<typeof x> => !!x);
+    if (!shapes.length) return null;
+    const here = geo ? boxPoints(geo.matrix, geo.bounds).reduce((m, [x, y]) => [m[0] + x / 4, m[1] + y / 4], [0, 0]) : null;
+    const trace = [...shapes.filter((x) => x.side < 0).map((x) => x.mid), ...(here ? [here] : []), ...shapes.filter((x) => x.side > 0).map((x) => x.mid)];
+    return (
+      <g class="onion" pointer-events="none">
+        {trace.length > 1 && <polyline class="onion-trace" points={trace.map(([x, y]) => `${x},${y}`).join(' ')} style={{ strokeWidth: 1 / scale }} />}
+        {shapes.map((x) => <polygon key={x.t} class={`onion-ghost ${x.side < 0 ? 'before' : 'after'}`} points={x.pts.map(([px, py]) => `${px},${py}`).join(' ')} style={{ opacity: x.opacity, strokeWidth: 1.5 / scale }} />)}
+      </g>
+    );
   };
 
   const hoverGeo = hover ? geometry(layerAt, c, hover, now) : null;
@@ -1106,7 +1129,7 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
         <button class={`icon-btn sm round${grid ? ' on' : ''}`} title={t('viewport.grid')} onClick={() => { S.grid.value = !grid; }}><Icon name="grid" /></button>
         <button class={`icon-btn sm round rulers${S.rulers.value ? ' on' : ''}`} title={t('viewport.rulers')} aria-pressed={S.rulers.value} onClick={() => { S.rulers.value = !S.rulers.peek(); }}><Icon name="ruler" /></button>
         <button class={`icon-btn sm round magnet${S.magnet.value ? ' on' : ''}`} title={t('viewport.magnet')} aria-pressed={S.magnet.value} onClick={() => { S.magnet.value = !S.magnet.peek(); }}><Icon name="magnet" /></button>
-        <button class={`icon-btn sm round${onion ? ' on' : ''}`} title={t('viewport.onionSkin')} onClick={() => { S.onion.value = !onion; }}><Icon name="onion" /></button>
+        <button class={`icon-btn sm round${onion ? ' on' : ''}`} data-onion title={t('viewport.onionSkin')} onClick={() => { S.onion.value = !onion; }} onContextMenu={(e) => { e.preventDefault(); onionMenu(e); }}><Icon name="onion" /></button>
         <button class={`icon-btn sm round depth-toggle${S.depthView.value ? ' on' : ''}`} title={t('depth.title')} aria-pressed={S.depthView.value} onClick={() => { S.depthView.value = !S.depthView.peek(); }}><Icon name="layers" /></button>
         <span class="sep" />
         <QualityButton />
@@ -1339,3 +1362,14 @@ function track(move: (e: PointerEvent) => void, end: () => void) {
   addEventListener('pointercancel', up);
 }
 
+
+/** the onion skin's settings, from the right click on its button (plan L11): frames before, after, between them, opacity */
+function onionMenu(at: { clientX: number; clientY: number }) {
+  const o = prefs.peek().onion, set = (patch: Partial<typeof o>) => { setPrefs({ onion: { ...o, ...patch } }); S.onion.value = true; };
+  openMenu(at, [
+    { section: t('onion.before') }, ...[1, 2, 3, 5].map((n) => ({ label: String(n), check: o.before === n, onClick: () => set({ before: n }) })),
+    { section: t('onion.after') }, ...[0, 1, 2, 3, 5].map((n) => ({ label: String(n), check: o.after === n, onClick: () => set({ after: n }) })),
+    { section: t('onion.step') }, ...[1, 2, 4, 8].map((n) => ({ label: t('onion.frames', { n }), check: o.step === n, onClick: () => set({ step: n }) })),
+    { section: t('onion.opacity') }, ...[0.25, 0.5, 0.75].map((n) => ({ label: `${n * 100} %`, check: o.opacity === n, onClick: () => set({ opacity: n }) })),
+  ]);
+}

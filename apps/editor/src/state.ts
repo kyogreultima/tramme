@@ -76,7 +76,7 @@ export const S = {
   isolate: signal<string[] | null>(null),
   /** rulers along the picture, from which guides are pulled (plan K3) */
   rulers: signal(false),
-  /** the onion skin of the selected drawn-animation layer, at rest (display only: never in the document) */
+  /** the onion skin of the selected layer: its drawings either side (a drawn animation), or its outline frames before and after (any animated layer, plan L11); at rest, display only (never in the document) */
   onion: signal(false),
   save: signal<'saved' | 'dirty' | 'saving' | 'error'>('saved'),
   version: signal(0),

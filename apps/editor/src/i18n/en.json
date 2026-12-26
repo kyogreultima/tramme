@@ -4117,5 +4117,12 @@
     "openFolder": "Open the folder",
     "foldFolder": "Fold the folder",
     "nTracks": "{n} tracks"
+  },
+  "onion": {
+    "before": "Frames before",
+    "after": "Frames after",
+    "step": "Every",
+    "frames": "{n} frames",
+    "opacity": "Opacity"
   }
 }

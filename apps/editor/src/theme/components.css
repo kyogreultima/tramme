@@ -468,3 +468,9 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .icon-btn.range { color: var(--ok, #22C55E); }
 /* the J K L shuttle's speed (plan L10.3) */
 .play-rate { font-size: 11px; padding: 0 4px; color: var(--accent, #FF4F79); }
+
+/* the onion skin of any animated layer (plan L11) */
+.onion-ghost { fill: none; }
+.onion-ghost.before { stroke: #FF5A5A; fill: rgba(255, 90, 90, .08); }
+.onion-ghost.after { stroke: #3DDC84; fill: rgba(61, 220, 132, .08); }
+.onion-trace { fill: none; stroke: var(--text-2, #aaa); stroke-dasharray: 4 3; opacity: .7; }

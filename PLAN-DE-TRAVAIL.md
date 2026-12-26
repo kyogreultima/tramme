@@ -1634,8 +1634,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : Lecture `J K L` au choix dans les réglages (`jklPlayback`, désactivée par défaut : `J`/`K` gardent les clés, `L` lier) : `L` 1×, 2×, 4×, `J` −1×, −2×, −4×, `K` arrête ; l'horloge de lecture prend une vitesse (`Clock.rate`, en arrière elle s'arrête au début ou reprend la boucle à la fin) ; en avant le son suit (`shuttleClip` : temps rapprochés, vitesse multipliée), en arrière il se tait ; vitesse montrée dans la barre de transport ; une pause remet 1×. Tests `playclock.test.ts` et `timeline-view.test.ts` (navigateur).
   - **Fait** : Minicarte, zoom sur la sélection, zoom qui garde la tête de lecture, suivi de la lecture (L10.1) ; boucle de la sélection, `Maj+I`/`Maj+O` (L10.2) ; lecture `J K L` au choix (L10.3).
 
-- [ ] **L11 · Pelure d'oignon et traces** `amélioration` `lu` `S`
+- [x] **L11 · Pelure d'oignon et traces** `amélioration` `lu` `S`
   - La pelure d'oignon n'existe que pour les dessins animés (`Viewport.tsx:519`). L'ouvrir à tout calque animé : n images avant et après, écart, opacité.
+  - **Fait** : La pelure d'oignon s'ouvre à tout calque animé : son contour quelques images avant (rouge) et après (vert), plus pâle en s'éloignant, et la trace de son centre ; réglages (images avant, après, écart, opacité) au clic droit du bouton, gardés dans les préférences (`onion`). Les dessins animés gardent leurs dessins voisins. `onion.ts` : `onionTimes`, `boxPoints`. Tests `onion.test.ts` (unitaire et navigateur).
 
 - [ ] **L12 · Compositions imbriquées** `amélioration` `lu` `M`
   - La précomposition, la décomposition et les onglets existent. Ajouter : ouvrir **sur place** (le reste en transparence), temps de la composition parente affiché, durée qui suit le contenu, « Rendre unique », remplacer une composition par une autre, vitesse et gel par courbe avec aperçu.

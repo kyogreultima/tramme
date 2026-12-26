@@ -210,6 +210,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Long timelines: an overview strip with a draggable view window, Shift+S to frame the selection, a zoom slider that keeps the playhead in place, and the view following playback by page or continuously.
 - The selection (or the export range) can play in a loop, and Shift+I / Shift+O go to the start and end of the range.
 - Optional J K L playback: L plays forwards faster each press, J backwards, K stops; the sound follows forwards.
+- The onion skin works on any animated layer: its outline frames before and after the playhead with the trace of its centre; frames, spacing and opacity are set from the button's right click.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
