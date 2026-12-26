@@ -1,4 +1,4 @@
-// Text styles (plan F4), drawn in Chrome on a short title: each style draws without an error, changes the plain
+// Text styles (plan F4), all 41, drawn in Chrome on a short title: each style draws without an error, changes the plain
 // title, and no two styles give the same picture. Their families are not fetched here: each is drawn in the browser's
 // own sans serif, so what tells them apart is their colours, outlines, backgrounds and effects. Contributors without
 // Chrome skip it.

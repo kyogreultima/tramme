@@ -78,3 +78,46 @@ describe('text styles (plan F4)', () => {
     });
   });
 });
+
+describe('styles with a layer beside the text (plan F4.2)', () => {
+  const style = (id: string) => TEXT_STYLES.find((s) => s.id === id)!;
+  it('fills the letters with the project\'s picture, the text hidden as its matte, and takes it all back for another style', () => {
+    const doc = film();
+    doc.assets.beach = { type: 'image', src: 'assets/beach.jpg', name: 'Beach' } as never;
+    const r = applyOps(doc, textStyleOps(doc, 'main', ['t'], style('media-fill'), reg));
+    const c = r.doc.compositions.main;
+    expect(validate(r.doc, reg)).toEqual([]);
+    expect(c.order).toEqual(['t', 't-style-fill']);
+    expect(c.layers.t.visible).toBe(false);
+    expect(c.layers['t-style-fill']).toMatchObject({ type: 'image', props: { image: 'beach', size: [1280, 720], fit: 'cover' }, effects: [{ type: 'fx.matte', props: { source: 't', mode: 'alpha' } }] });
+    expect(applyOps(r.doc, r.inverse).doc).toEqual(doc);
+    // laid again: one fill, not two; another style: none, and the text shows
+    const again = applyOps(r.doc, textStyleOps(r.doc, 'main', ['t'], style('media-fill'), reg)).doc.compositions.main;
+    expect(again.order).toEqual(['t', 't-style-fill']);
+    const plain = applyOps(r.doc, textStyleOps(r.doc, 'main', ['t'], style('swiss'), reg)).doc.compositions.main;
+    expect(plain.order).toEqual(['t']);
+    expect(plain.layers.t.visible).toBeUndefined();
+    expect(plain.layers['t-style-fill']).toBeUndefined();
+  });
+  it('fills with flowing colour when the project has no picture, and with the footage asked', () => {
+    const doc = film();
+    expect(applyOps(doc, textStyleOps(doc, 'main', ['t'], style('media-fill'), reg)).doc.compositions.main.layers['t-style-fill'].type).toBe('shader');
+    doc.assets.clip = { type: 'video', src: 'assets/clip.mp4', name: 'Clip' } as never;
+    doc.assets.pic = { type: 'image', src: 'assets/pic.jpg', name: 'Pic' } as never;
+    expect(applyOps(doc, textStyleOps(doc, 'main', ['t'], style('media-fill'), reg, null, 'clip')).doc.compositions.main.layers['t-style-fill']).toMatchObject({ type: 'video', props: { video: 'clip', muted: true } });
+  });
+  it('cuts the letters out of a plate through a hidden copy of them that follows the text', () => {
+    const doc = film();
+    const r = applyOps(doc, textStyleOps(doc, 'main', ['t'], style('knockout'), reg));
+    const c = r.doc.compositions.main, copy = c.layers['t-style-cut'];
+    expect(validate(r.doc, reg)).toEqual([]);
+    expect(c.order).toEqual(['t', 't-style-cut']);
+    expect(copy).toMatchObject({ type: 'text', visible: false, props: { text: { $link: 't.text' }, size: { $link: 't.size' }, weight: { $link: 't.weight' } }, transform: { position: { $link: 't.transform.position' } } });
+    expect(c.layers.t.effects!.at(-1)).toMatchObject({ type: 'fx.matte', props: { source: 't-style-cut', mode: 'alpha-inverted' } });
+    expect((c.layers.t.props as { box: string }).box).toBeTruthy();
+    expect(applyOps(r.doc, r.inverse).doc).toEqual(doc);
+    const plain = applyOps(r.doc, textStyleOps(r.doc, 'main', ['t'], style('neon'), reg)).doc.compositions.main;
+    expect(plain.order).toEqual(['t']);
+    expect(plain.layers.t.effects!.some((e) => e.type === 'fx.matte')).toBe(false);
+  });
+});

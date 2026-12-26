@@ -166,6 +166,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Every text of the film collected (layers, layer data, components, transcripts), with search and replace in one undo and CSV export and import.
 - A Texts panel lists every text of the film with its moment, edits it in place, finds and replaces in one undo, flags texts too brief or off-frame, and exports and imports CSV.
 - Text styles: 21 looks (neon, chrome, gold, sticker, comic book...) laid on text layers in one gesture, each with its open family, colours, effects and a matching entrance.
+- Twenty more text styles, among them a picture fill seen through the letters, letters cut out of a plate, nine short-video caption looks, cinema, credits and code.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
