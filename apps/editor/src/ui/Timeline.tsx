@@ -51,6 +51,7 @@ import { carriesFiles, draggedCount, dropHint, dropOnTrack, takeDrag } from './f
 import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged, takeAtMoment } from './shelf-take.ts';
 import { showLibrary } from './LeftPanel.tsx';
 import { prefs, setPrefs } from '../settings.ts';
+import { bladeOps, followingIds } from '../blade.ts';
 import { BEAT_EVERY, musicBed, nearestBeat, type BeatEvery } from '../beat-grid.ts';
 import { beatCache, beatsOf, snapSelectionToBeats } from './beat-actions.ts';
 import { addClipMarkerOps, markerRows, removeMarkerOps, setMarkerOps } from '../markers.ts';
@@ -189,6 +190,22 @@ export function Timeline() {
   const names = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   const [scroll, setScroll] = useState(0);
+  // where the blade would cut, under the pointer (plan L17)
+  const [bladeT, setBladeT] = useState<number | null>(null);
+  // C over the timeline takes the blade, C again or Escape puts it down
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable) return;
+      if (e.key === 'Escape' && S.timelineTool.peek() === 'blade') { e.preventDefault(); S.timelineTool.value = 'select'; setBladeT(null); return; }
+      if (!S.overTimeline.peek() || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'c') return;
+      e.preventDefault(); e.stopPropagation();
+      S.timelineTool.value = S.timelineTool.peek() === 'blade' ? 'select' : 'blade';
+      if (S.timelineTool.peek() !== 'blade') setBladeT(null);
+    };
+    addEventListener('keydown', key, true);
+    return () => removeEventListener('keydown', key, true);
+  }, []);
   const [namesW, namesHandle] = useSize('tl.names', 220, 140, 420);
   useLayoutEffect(() => {
     const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
@@ -312,6 +329,12 @@ export function Timeline() {
   const dragClip = (e: PointerEvent, id: string, mode: 'move' | 'in' | 'out') => {
     e.stopPropagation();
     if (e.button !== 0) return;
+    // the blade (plan L17): the clip cut where it is clicked, with Shift every clip under that time
+    if (S.timelineTool.peek() === 'blade' && mode === 'move') {
+      const r = bladeOps(S.doc.peek(), compId, id, timeAt(e.clientX), e.shiftKey);
+      if (r.ops.length && commit(e.shiftKey ? t('timeline.bladeAll') : t('timeline.split'), r.ops)) select(r.ids);
+      return;
+    }
     // Shift on an edge rolls the cut; Alt on a clip slips its file, Ctrl+Alt slides it between its neighbours (clips on a track only)
     const onTrack = !!c.layers[id]?.track, ctrlAlt = (e.ctrlKey || e.metaKey) && e.altKey;
     const tool: 'roll' | 'slip' | 'slide' | null = !onTrack ? null : mode !== 'move' ? (e.shiftKey ? 'roll' : null) : e.altKey ? (ctrlAlt ? 'slide' : 'slip') : null;
@@ -485,6 +508,9 @@ export function Timeline() {
         { label: t('timeline.trimStartToPlayhead'), icon: 'cutHead', disabled: !inside, onClick: () => commit(t('timeline.trimStartToPlayhead'), trimInOps(S.doc.peek(), compId, id, at)) },
         { label: t('timeline.trimEndToPlayhead'), icon: 'cutTail', disabled: !inside, onClick: () => commit(t('timeline.trimEndToPlayhead'), [{ op: 'add', path: `${lp}/out`, value: at }]) },
         { label: t('timeline.moveToPlayhead'), icon: 'arrow', disabled: at === tin, onClick: () => commit(t('timeline.moveToPlayhead'), shiftLayerOps(S.doc.peek(), compId, id, at - tin)) },
+        // the clip with everything after it, chosen to be moved as one block (plan L17)
+        { label: t('timeline.selectFollowing'), icon: 'next', onClick: () => select(followingIds(S.doc.peek().compositions[compId], id)) },
+        ...(l.track ? [{ label: t('timeline.selectFollowingTrack'), icon: 'next' as const, onClick: () => select(followingIds(S.doc.peek().compositions[compId], id, true)) }] : []),
         { label: t('timeline.syncBySound'), icon: 'audio', disabled: S.selection.peek().length < 2 || !S.selection.peek().includes(id), onClick: () => { void syncClips(S.selection.peek()); } },
         { label: t('timeline.makeMulticam'), icon: 'film', disabled: S.selection.peek().filter((x) => c.layers[x]?.type === 'video').length < 2 || !S.selection.peek().includes(id), onClick: () => { void makeMulticam(S.selection.peek()); } },
         { label: t('timeline.matchLook'), icon: 'palette', disabled: S.selection.peek().filter((x) => c.layers[x]?.type === 'video' || c.layers[x]?.type === 'image').length < 2 || !S.selection.peek().includes(id), onClick: () => { void matchLooks(S.selection.peek()); } },
@@ -671,7 +697,8 @@ export function Timeline() {
   }
 
   return (
-    <div class="timeline" data-tour="timeline" style={{ '--names': `${namesW}px` }} onWheel={onWheel} onContextMenu={onMenu}>
+    <div class={`timeline${S.timelineTool.value === 'blade' ? ' blade' : ''}`} data-tour="timeline" data-tl-tool={S.timelineTool.value} style={{ '--names': `${namesW}px` }} onWheel={onWheel} onContextMenu={onMenu}
+      onPointerEnter={() => { S.overTimeline.value = true; }} onPointerLeave={() => { S.overTimeline.value = false; setBladeT(null); }}>
       <div class="tl-corner"><Icon name="layers" size={13} /><span class="tl-count">{t('timeline.nLayers', { n: Object.keys(c.layers).length })}</span><span class="grow" /><ShyButton /><MarkerListButton /><FoldButtons /></div>
       <div class="tl-ruler" onPointerDown={scrubFrom}>
         <div style={{ position: 'absolute', inset: 0, transform: `translateX(${-scroll}px)` }}>
@@ -725,6 +752,7 @@ export function Timeline() {
         <div class="resizer v" style={{ position: 'absolute', top: 0, bottom: 0, right: -1 }} {...namesHandle('x', 1)} />
       </div>
       <div class="tl-tracks" ref={tracks}
+        onPointerMove={(e) => { if (S.timelineTool.peek() === 'blade') setBladeT(timeAt(e.clientX)); }}
         onScroll={(e) => { const el = e.currentTarget as HTMLDivElement; setScroll(el.scrollLeft); if (names.current) names.current.scrollTop = el.scrollTop; }}
         onPointerDown={(e) => { const el = e.target as HTMLElement; if (el === e.currentTarget || el.classList.contains('tl-row') || el.classList.contains('tl-content')) emptyDown(e); }}>
         <div class="tl-content" style={{ position: 'relative', width: total, minHeight: '100%' }}
@@ -755,6 +783,7 @@ export function Timeline() {
           }}>
           {/* the music and its beats behind every track, shown when the pointer is over them (plan L7) */}
           <BeatBed compId={compId} beats={beats} X={X} grid={!!snapBeats.length} />
+          {S.timelineTool.value === 'blade' && bladeT !== null && <div class="tl-blade-line" data-blade-at={bladeT} style={{ left: X(bladeT) }} />}
           {rows.map((r) => {
             if (r.kind === 'folder') return <div key={`folder.${r.name}.${r.tracks[0].id}`} class="tl-row folder" style={{ height: FOLDER_H }} />;
             if (r.kind === 'track') {

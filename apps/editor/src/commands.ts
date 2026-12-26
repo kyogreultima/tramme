@@ -14,6 +14,8 @@ export interface CommandDef {
   keys?: string;
   group: CommandGroup;
   icon?: string;
+  /** where its key works when it is not everywhere: over the timeline, a key the picture also uses (plan L17) */
+  where?: 'timeline';
 }
 
 export const COMMANDS: CommandDef[] = [
@@ -79,6 +81,7 @@ export const COMMANDS: CommandDef[] = [
   { id: 'play', label: m('commands.play'), keys: 'Space', group: 'timeline', icon: 'play' },
   { id: 'watch', label: m('watch.open'), keys: 'Shift+F', group: 'view', icon: 'expand' },
   { id: 'split', label: m('timeline.split'), keys: 'Ctrl+B', group: 'timeline', icon: 'cut' },
+  { id: 'blade', label: m('timeline.blade'), keys: 'C', group: 'timeline', icon: 'cut', where: 'timeline' },
   { id: 'trimIn', label: m('commands.trimIn'), keys: 'Q', group: 'timeline' },
   { id: 'trimOut', label: m('commands.trimOut'), keys: 'W', group: 'timeline' },
   { id: 'link', label: m('timeline.linkClips'), keys: 'L', group: 'timeline', icon: 'link' },

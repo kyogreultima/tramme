@@ -2450,7 +2450,11 @@
     "loopNothing": "Choose a clip or set an export range first",
     "goIn": "Go to the start of the range",
     "goOut": "Go to the end of the range",
-    "playRate": "Playback speed"
+    "playRate": "Playback speed",
+    "blade": "Blade (cut where clicked)",
+    "bladeAll": "Cut every track",
+    "selectFollowing": "Choose it and everything after",
+    "selectFollowingTrack": "Choose it and everything after on its track"
   },
   "topbar": {
     "tenBit": "10 bits",

@@ -2450,7 +2450,11 @@
     "loopNothing": "Choisissez d'abord un clip ou posez des bornes d'export",
     "goIn": "Aller au début des bornes",
     "goOut": "Aller à la fin des bornes",
-    "playRate": "Vitesse de lecture"
+    "playRate": "Vitesse de lecture",
+    "blade": "Lame (couper là où l'on clique)",
+    "bladeAll": "Couper toutes les pistes",
+    "selectFollowing": "Le choisir avec tout ce qui suit",
+    "selectFollowingTrack": "Le choisir avec tout ce qui suit sur sa piste"
   },
   "topbar": {
     "tenBit": "10 bits",

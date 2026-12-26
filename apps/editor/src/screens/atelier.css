@@ -1081,3 +1081,7 @@ svg.i.flip { transform: rotate(180deg); }
 .depth-view .depth-camera { fill: #fff; }
 .viewport .stage.tool-camera { cursor: move; }
 @media (max-width: 480px) { .viewport .depth-panel .depth-views { grid-template-columns: 1fr; } }
+
+/* the blade (plan L17): the clips are cut where they are clicked, a line shows where */
+.timeline.blade .clip { cursor: crosshair; }
+.tl-blade-line { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--danger, #e5484d); pointer-events: none; z-index: 4; }

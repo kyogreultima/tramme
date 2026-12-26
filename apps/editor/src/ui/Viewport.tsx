@@ -954,6 +954,8 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || writing || cropping) return;
       if (pen && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); finishPen(false); return; }
       if (e.key === 'Escape' && (pen || S.tool.peek() !== 'select')) { e.preventDefault(); e.stopPropagation(); setPen(null); setStroke(null); S.tool.value = 'select'; return; }
+      // over the timeline, its own keys (the blade's C) win (plan L17)
+      if (S.overTimeline.peek()) return;
       const next = toolForKey(e, S.tool.peek());
       if (next) { e.preventDefault(); e.stopPropagation(); if (next !== 'pen') setPen(null); S.tool.value = next; }
     };

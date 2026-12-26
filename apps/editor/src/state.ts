@@ -42,6 +42,10 @@ export const S = {
   loop: signal(true),
   /** the part of the film played in a loop (plan L10.2), or the whole film */
   loopRange: signal<[number, number] | null>(null),
+  /** the timeline's tool (plan L17): the blade cuts where it is clicked */
+  timelineTool: signal<'select' | 'blade'>('select'),
+  /** the pointer over the timeline: its keys (C for the blade) are the timeline's, not the picture's */
+  overTimeline: signal(false),
   /** the playback's speed: 1, or the J K L shuttle's (2, 4, backwards -1, -2, -4; plan L10.3) */
   playRate: signal(1),
   /** the instance whose composition is open in place: the composition holding it shown around (plan L12.2) */

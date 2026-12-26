@@ -14,8 +14,9 @@ describe('the table of commands (plan K18.1)', () => {
       expect(typeof at(FR, c.label), `${c.id} fr`).toBe('string');
     }
   });
-  it('gives no key and no id twice', () => {
-    const keys = COMMANDS.filter((c) => c.keys).map((c) => c.keys!.toLowerCase());
+  it('gives no key twice in one place, and no id twice', () => {
+    // a key may be the picture's and, over the timeline, the timeline's (the blade's C, plan L17)
+    const keys = COMMANDS.filter((c) => c.keys).map((c) => `${c.where ?? 'everywhere'}|${c.keys!.toLowerCase()}`);
     expect(new Set(keys).size).toBe(keys.length);
     expect(new Set(COMMANDS.map((c) => c.id)).size).toBe(COMMANDS.length);
   });

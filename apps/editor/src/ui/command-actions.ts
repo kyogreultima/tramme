@@ -82,6 +82,7 @@ export const ACTIONS: Record<string, Action> = {
   marker: { run: () => addMarkerHere() },
   zoomSelection: { when: some, run: () => zoomToSelection() },
   loopSelection: { run: () => toggleLoopSelection() },
+  blade: { run: () => { S.timelineTool.value = S.timelineTool.peek() === 'blade' ? 'select' : 'blade'; } },
   goIn: { run: () => goToBound('in') },
   goOut: { run: () => goToBound('out') },
   record: { run: () => toggleRecord() },

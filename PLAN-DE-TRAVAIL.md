@@ -1672,6 +1672,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **L17 · Couper, propager** `fonction` `lu` `M`
   - Lame `C` (clic = coupe à cet endroit, `Maj` = toutes les pistes), montage à trois points complet depuis la fenêtre source, remplacer un clip en gardant sa durée et ses effets, « Fermer tous les trous », détecter et nommer les scènes (`shots` existe), déplacer un clip avec tout ce qui le suit.
+  - Découpée en 3 sous-cases :
+    - [x] **L17.1** Lame `C` sur la timeline (clic = coupe là, `Maj` = toutes les pistes) et déplacer un clip avec tout ce qui le suit (sélection en avant, sur toutes les pistes ou la sienne).
+      - **Fait** : apps/editor/src/blade.ts (bladeOps sur splitAtOps : le clip cliqué et ses clips liés, toutes les pistes avec Maj, chaque calque sans pistes ; followingIds : le clip et tout ce qui commence avec lui ou après, sur toutes les pistes ou la sienne, liés compris, pistes verrouillées laissées). Timeline : C au-dessus de la timeline prend la lame (l'outil caméra de l'image n'est pas touché : S.overTimeline), une ligne montre où elle coupe, clic = coupe, Maj+clic = toutes les pistes, C ou Échap la repose ; menu du clip « Le choisir avec tout ce qui suit » (et « sur sa piste »), le bloc choisi se glisse d'un seul tenant. Commande « blade » dans la table (where: 'timeline', le test d'unicité des touches compte par endroit). Tests : apps/editor/test/blade.test.ts, packages/cli/test/editor/blade.test.ts.
+    - [ ] **L17.2** Montage à trois points complet depuis la fenêtre source (les marques d'entrée et de sortie de la timeline, calage arrière sur une sortie) et « Remplacer le clip choisi » en gardant sa durée et ses effets.
+    - [ ] **L17.3** « Fermer tous les trous » (d'une piste ou de toutes) et détecter puis nommer les scènes d'un clip (repères du clip « Scène 1 », « Scène 2 »… depuis `shots`).
 
 - [ ] **L18 · Raccourcis réglables** `fonction` `mesuré` `M`
   - Une page dans les réglages, construite sur la table de commandes de K18 : chercher, changer, remettre, conflits signalés, profils (« Tramme », « proche de Premiere », « proche d'After Effects », « proche de CapCut »), export et import. Aide imprimable (S9).
