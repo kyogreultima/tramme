@@ -35,3 +35,37 @@ export function viewWindow(scroll: number, width: number, total: number): [numbe
   const w = Math.min(1, width / total);
   return [Math.min(1 - w, Math.max(0, scroll / total)), w];
 }
+
+/**
+ * The rows to draw (plan L19): those within `margin` px of the view, by their heights; the room the others take kept
+ * by two spacers so the scroll stays as it is.
+ */
+export function visibleRows(heights: readonly number[], scrollTop: number, viewH: number, margin = 240): { from: number; to: number; before: number; after: number } {
+  let y = 0, from = heights.length, to = heights.length, before = 0;
+  for (let i = 0; i < heights.length; i++) {
+    const top = y, bottom = y + heights[i];
+    if (from === heights.length && bottom >= scrollTop - margin) { from = i; before = top; }
+    if (top > scrollTop + viewH + margin) { to = i; break; }
+    y = bottom;
+  }
+  const all = heights.reduce((s, h) => s + h, 0);
+  const drawn = heights.slice(from, to).reduce((s, h) => s + h, 0);
+  return { from: Math.min(from, to), to, before, after: Math.max(0, all - before - drawn) };
+}
+
+/** whether a span of time [a, b] meets the time window [t0, t1] */
+export const inWindow = (a: number, b: number, t0: number, t1: number) => b >= t0 && a <= t1;
+
+/**
+ * Keys too close to be told apart (more than one in `px` pixels), thinned to one a bucket for the drawing (plan L19):
+ * the indexes kept, every chosen key among them.
+ */
+export function thinKeys(times: readonly number[], k: number, px = 3, keep: (i: number) => boolean = () => false): number[] {
+  const out: number[] = [];
+  let last = -Infinity;
+  times.forEach((tk, i) => {
+    const x = tk * k;
+    if (keep(i) || x - last >= px) { out.push(i); last = x; }
+  });
+  return out;
+}

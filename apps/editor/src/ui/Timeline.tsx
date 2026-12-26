@@ -39,7 +39,7 @@ import { innerAt, ParentTime } from './InPlace.tsx';
 import { timeCurveSamples } from '../nesting.ts';
 import { freezeOps, hasSpeed, rampOps, readSpeed, reverseOps, speedOf, speedOps } from '../clip-speed.ts';
 import { openTextBox } from './LayerNote.tsx';
-import { followScroll, frameSpan, selectionSpan, viewWindow, zoomKeeping } from '../timeline-view.ts';
+import { followScroll, frameSpan, inWindow, selectionSpan, thinKeys, viewWindow, visibleRows, zoomKeeping } from '../timeline-view.ts';
 import { peaksOf, wavePath, wavesReady } from '../waveforms.ts';
 import { m, t, tr } from '../i18n/index.ts';
 import { choiceFits, choiceName, choiceOf, choiceOfWord, cutFraction, cutNear, loneTransitionOf, lonePlan, outgoingOf, withoutLoneOps, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
@@ -165,6 +165,9 @@ interface FolderRowT { kind: 'folder'; name: string; tracks: SequenceTrack[]; fo
 type AnyRow = Row | PropRowT | TrackRowT | FolderRowT;
 /** the height of a folder's header in the timeline (px) */
 const FOLDER_H = 22;
+/** a row's height, the same in the names and the tracks (plan L19: the rows away from the view are not drawn) */
+const ROW_H = 28, SUB_H = 22;
+const rowStep = (r: AnyRow): number => (r.kind === 'folder' ? FOLDER_H : r.kind === 'track' ? laneHeight(r.track) : r.kind === 'prop' ? SUB_H : ROW_H);
 /** the folders of lanes folded, by name */
 const foldedFolders = signal<Set<string>>(new Set());
 
@@ -209,8 +212,10 @@ export function Timeline() {
     return () => removeEventListener('keydown', key, true);
   }, []);
   const [namesW, namesHandle] = useSize('tl.names', 220, 140, 420);
+  // the tracks' height and vertical scroll: only the rows near the view are drawn (plan L19)
+  const [viewH, setViewH] = useState(400), [scrollTop, setScrollTop] = useState(0);
   useLayoutEffect(() => {
-    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    const ro = new ResizeObserver(([e]) => { setWidth(e.contentRect.width); setViewH(e.contentRect.height); });
     ro.observe(tracks.current!);
     return () => ro.disconnect();
   }, []);
@@ -271,6 +276,10 @@ export function Timeline() {
   const sel = S.selection.value, keySel = S.keys.value;
   const fps = c.fps;
   const order = rows.flatMap((r) => (r.kind === 'layer' ? [r.item.id] : r.kind === 'track' ? r.ids : []));
+  // what is drawn (plan L19): the rows near the view, the clips and keys near the time on screen, keys a few pixels apart
+  const win = visibleRows(rows.map(rowStep), scrollTop, viewH);
+  const shownRows = rows.slice(win.from, win.to);
+  const margin = Math.max(2, 300 / k), viewT0 = (scroll - TRACK_PAD) / k - margin, viewT1 = (scroll + width - TRACK_PAD) / k + margin;
   const [snapAt, setSnapAt] = useState<number | null>(null);
   // the marker being renamed in place: its clip (empty: the composition's) and its id (plan L8)
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -311,7 +320,13 @@ export function Timeline() {
       if (!banding && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
       banding = true;
       const { band, ids: clips } = bandOf(el, { clientX: x0, clientY: y0 }, ev, '.clip[data-layer]', 'data-layer');
-      const keys = bandOf(el, { clientX: x0, clientY: y0 }, ev, '.kf[data-key]', 'data-key').ids;
+      const drawn = bandOf(el, { clientX: x0, clientY: y0 }, ev, '.kf[data-key]', 'data-key').ids;
+      // the keys left undrawn between close ones (plan L19): every key of a row the band meets, inside its times
+      const from = T(band.l - r.left + el.scrollLeft), to = T(band.r - r.left + el.scrollLeft);
+      const keys = [...new Set(drawn.flatMap((kid) => {
+        const [lid, name] = kid.split('|'), row = rows.find((x) => x.kind === 'prop' && x.item.id === lid && x.name === name);
+        return row?.kind === 'prop' ? row.keys.flatMap((kf, i) => (kf.t >= from - 1e-6 && kf.t <= to + 1e-6 ? [keyId(lid, name, i)] : [])) : [kid];
+      }))];
       setBand({ x: band.l - r.left + el.scrollLeft, y: band.t - r.top + el.scrollTop, w: band.r - band.l, h: band.b - band.t });
       select(picked(baseLayers, clips));
       S.keys.value = picked(baseKeys, keys);
@@ -730,7 +745,8 @@ export function Timeline() {
         {total > width + 1 && <Minimap c={c} order={order} scroll={scroll} width={width} total={total} onScroll={(x) => { if (tracks.current) tracks.current.scrollLeft = x; }} />}
       </div>
       <div class="tl-names" ref={names} style={{ position: 'relative' }}>
-        {rows.map((r) => r.kind === 'folder' ? (
+        {win.before > 0 && <div class="tl-spacer" style={{ height: win.before }} />}
+        {shownRows.map((r) => r.kind === 'folder' ? (
           <FolderHeader key={`folder.${r.name}.${r.tracks[0].id}`} row={r} />
         ) : r.kind === 'track' ? (
           <TrackHeader key={`track.${r.track.id}`} compId={compId} c={c} track={r.track} drawing={drawVolume === r.track.id} onDraw={() => setDrawVolume(drawVolume === r.track.id ? null : r.track.id)} />
@@ -755,11 +771,12 @@ export function Timeline() {
             <LoopButton compId={compId} id={r.item.id} name={r.name} />
           </div>
         ))}
+        {win.after > 0 && <div class="tl-spacer" style={{ height: win.after }} />}
         <div class="resizer v" style={{ position: 'absolute', top: 0, bottom: 0, right: -1 }} {...namesHandle('x', 1)} />
       </div>
       <div class="tl-tracks" ref={tracks}
         onPointerMove={(e) => { if (S.timelineTool.peek() === 'blade') setBladeT(timeAt(e.clientX)); }}
-        onScroll={(e) => { const el = e.currentTarget as HTMLDivElement; setScroll(el.scrollLeft); if (names.current) names.current.scrollTop = el.scrollTop; }}
+        onScroll={(e) => { const el = e.currentTarget as HTMLDivElement; setScroll(el.scrollLeft); setScrollTop(el.scrollTop); if (names.current) names.current.scrollTop = el.scrollTop; }}
         onPointerDown={(e) => { const el = e.target as HTMLElement; if (el === e.currentTarget || el.classList.contains('tl-row') || el.classList.contains('tl-content')) emptyDown(e); }}>
         <div class="tl-content" style={{ position: 'relative', width: total, minHeight: '100%' }}
           onDragOver={(e) => {
@@ -790,7 +807,8 @@ export function Timeline() {
           {/* the music and its beats behind every track, shown when the pointer is over them (plan L7) */}
           <BeatBed compId={compId} beats={beats} X={X} grid={!!snapBeats.length} />
           {S.timelineTool.value === 'blade' && bladeT !== null && <div class="tl-blade-line" data-blade-at={bladeT} style={{ left: X(bladeT) }} />}
-          {rows.map((r) => {
+          {win.before > 0 && <div class="tl-spacer" style={{ height: win.before }} />}
+          {shownRows.map((r) => {
             if (r.kind === 'folder') return <div key={`folder.${r.name}.${r.tracks[0].id}`} class="tl-row folder" style={{ height: FOLDER_H }} />;
             if (r.kind === 'track') {
               const { track } = r;
@@ -816,7 +834,7 @@ export function Timeline() {
                     e.preventDefault(); setDropLane(null);
                     if (inner) placeComp(inner, timeAt(e.clientX), track.id, mode); else void placeAsset(asset!, timeAt(e.clientX), track.id, mode);
                   }}>
-                  {r.ids.map((id) => { const l = c.layers[id], a = l.in ?? 0; return clipView(id, l, a, Math.max(a, l.out ?? c.duration)); })}
+                  {r.ids.map((id) => { const l = c.layers[id], a = l.in ?? 0, b = Math.max(a, l.out ?? c.duration); return inWindow(a, b, viewT0, viewT1) || sel.includes(id) ? clipView(id, l, a, b) : null; })}
                   {track.kind === 'audio' && !track.bus && <VolumeBlocks compId={compId} c={c} track={track} k={k} X={X} T={T} drawing={drawVolume === track.id && !track.locked} />}
                 </div>
               );
@@ -831,17 +849,21 @@ export function Timeline() {
               return (
                 <div key={id} class={`tl-row`}>
                   {clipView(id, l, a, b)}
-                  {[...new Set(keysAll)].map((kt) => <span key={kt} class="kf summary" style={{ left: X(kt) }} />)}
+                  {(() => { const ts = [...new Set(keysAll)].filter((kt) => kt >= viewT0 && kt <= viewT1).sort((x, y) => x - y); return thinKeys(ts, k).map((i) => <span key={ts[i]} class="kf summary" style={{ left: X(ts[i]) }} />); })()}
                 </div>
               );
             }
             const { item, name, keys } = r;
             return (
               <div key={`${item.id}.${name}`} class="tl-row sub">
-                {keys.slice(1).map((kf, i) => keys[i].ease !== 'hold' && <span key={`s${i}`} class="kf-span" style={{ left: X(keys[i].t), width: (kf.t - keys[i].t) * k }} />)}
+                {keys.slice(1).map((kf, i) => keys[i].ease !== 'hold' && inWindow(keys[i].t, kf.t, viewT0, viewT1) && (kf.t - keys[i].t) * k >= 1 && <span key={`s${i}`} class="kf-span" style={{ left: X(keys[i].t), width: (kf.t - keys[i].t) * k }} />)}
                 {(() => { const lp = loopOf(doc, propPath(compId, item.id, name)); return lp ? loopGhosts(keys, lp, c.duration).map((gt) => <span key={`g${gt}`} class="kf ghost" style={{ left: X(gt) }} />) : null; })()}
-                {keys.map((kf, i) => {
-                  const kid = keyId(item.id, name, i);
+                {(() => {
+                  // the keys on screen, a few pixels apart; the chosen ones always
+                  const on = keys.map((kf, i) => [kf.t, i] as const).filter(([kt]) => kt >= viewT0 && kt <= viewT1);
+                  return thinKeys(on.map(([kt]) => kt), k, 3, (j) => keySel.includes(keyId(item.id, name, on[j][1]))).map((j) => on[j][1]);
+                })().map((i) => {
+                  const kf = keys[i], kid = keyId(item.id, name, i);
                   return <span key={i} data-key={kid} class={`kf${kf.ease === 'hold' ? ' hold' : ''}${keySel.includes(kid) ? ' selected' : ''}`} style={{ left: X(kf.t) }}
                     title={`${timecode(kf.t, fps)} · ${JSON.stringify(kf.v)}${kf.ease ? ` · ${JSON.stringify(kf.ease)}` : ''}`}
                     onPointerDown={(e) => dragKey(e, item.id, name, i)} onDblClick={() => setTime(kf.t)} />;
@@ -849,6 +871,7 @@ export function Timeline() {
               </div>
             );
           })}
+          {win.after > 0 && <div class="tl-spacer" style={{ height: win.after }} />}
           <div class="tl-out" style={{ left: X(c.duration), width: TRACK_PAD }} />
           {snapAt !== null && <div class="tl-snap" style={{ left: X(snapAt) }} />}
           {band && <div class="tl-band" style={{ left: band.x, top: band.y, width: band.w, height: band.h }} />}

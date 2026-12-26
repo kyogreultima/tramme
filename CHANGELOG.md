@@ -223,6 +223,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Three-point editing from the source monitor (any three of the source and timeline in and out points), and Replace the chosen clip keeping its length and effects
 - Close all gaps (or a track's), and Name the scenes of a video clip as markers on it
 - Shortcuts page in the settings: change any command's key, conflicts shown, profiles close to Premiere Pro, After Effects and CapCut, save and open as a file
+- Big timelines stay light: only the rows, clips and keys near the view are drawn, dense keys are thinned
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -323,6 +324,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Keyboard shortcuts work on French, German and BÉPO keyboards: number keys jump to markers without Shift, . overwrites with or without Shift (F9 and F10 also insert and overwrite), and keys show as the keyboard types them.
 - Lottie export samples spring, steps and points curves frame by frame, so they play as in the preview.
 - The picture's toolbar and drawing bar no longer run past narrow panels (tablet, phone) and have larger touch targets; field units are easier to read
+- Property rows in the timeline's names no longer drift 2 px from their tracks
 
 ## [0.39.1] - 2026-12-07
 

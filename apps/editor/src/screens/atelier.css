@@ -282,7 +282,9 @@
 .tl-row { position: relative; height: var(--row); border-bottom: 1px solid var(--line-soft); }
 .tl-row.sub { height: 22px; background: var(--surface-2); }
 .tl-name { display: flex; align-items: center; gap: 4px; height: 26px; margin: 0 6px 2px; padding: 0 8px; border-radius: var(--r-sm); color: var(--text-2); white-space: nowrap; font-size: var(--fs-sm); }
-.tl-name.sub { height: 22px; color: var(--text-3); font-size: var(--fs-xs); }
+.tl-name.sub { height: 22px; margin-bottom: 0; color: var(--text-3); font-size: var(--fs-xs); }
+/* the rows away from the view are not drawn: a spacer keeps their room (plan L19) */
+.tl-spacer { flex: none; pointer-events: none; }
 .tl-name:hover { background: var(--hover); color: var(--text); }
 .tl-name.selected { background: var(--accent-soft); color: var(--text); }
 .tl-name .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
