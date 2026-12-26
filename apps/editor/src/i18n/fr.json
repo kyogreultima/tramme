@@ -1307,6 +1307,7 @@
     "handles": "Les poignées du segment",
     "handleOut": "Départ",
     "handleIn": "Arrivée",
+    "boxEdit": "Clés déplacées ensemble",
     "smooth": "Douce",
     "editKeyframe": "Modifier la clé",
     "segmentCurve": "Courbe du segment",

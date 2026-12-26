@@ -389,3 +389,7 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .handle-field { display: flex; align-items: center; gap: 4px; font-size: 11px; }
 .handle-field .num { width: 62px; }
 .graph svg .handle-readout { fill: var(--text); font: 500 11px var(--mono); paint-order: stroke; stroke: var(--bg, #111); stroke-width: 3px; pointer-events: none; }
+.graph svg .key-box-body { fill: rgba(127, 127, 255, .08); stroke: var(--accent, #FF4F79); stroke-dasharray: 3 3; cursor: move; }
+.graph svg .key-box-side { fill: transparent; }
+.graph svg .key-box-side.x { cursor: ew-resize; }
+.graph svg .key-box-side.y { cursor: ns-resize; }

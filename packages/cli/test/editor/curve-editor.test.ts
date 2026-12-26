@@ -111,4 +111,41 @@ describe.skipIf(!CHROME)('the curve editor', () => {
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 180_000);
+
+  it('moves, stretches and amplifies the chosen keys with the box around them', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 4 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
+      await p.open();
+      await setup(page);
+      // only X: the Y channel hidden keeps the box on the X values (200, 600, 1000)
+      await page.evaluate(() => { (window as any).__tramme.S.keys.value = ['a|transform.position|1', 'a|transform.position|2']; });
+      await page.evaluate(() => { const b = [...document.querySelectorAll<HTMLElement>('.graph-side button')].find((x) => x.textContent?.endsWith(' Y')); b?.click(); });
+      await page.waitForSelector('.key-box-body');
+      const box = async (side: string) => (await (await page.$(side === 'body' ? '.key-box-body' : `.key-box-side[data-side="${side}"]`))!.boundingBox())!;
+      const drag = async (side: string, dx: number, dy: number) => {
+        // the top side grabbed near its left end: the bar of curves floats over the top of the view
+        const b = await box(side), x = side === 'top' || side === 'bottom' ? b.x + 12 : b.x + b.width / 2, y = b.y + b.height / 2;
+        await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up();
+        await sleep(200);
+      };
+      const pxPerSecond = await page.evaluate(() => { const r = [...document.querySelectorAll('.graph svg rect.key[data-key]')].map((x) => x.getBoundingClientRect().x); return Math.abs(r[2] - r[1]); });
+      // moved half a second later
+      await drag('body', pxPerSecond / 2, 0);
+      let k = await keysOfA(page);
+      expect([k[1].t, k[2].t]).toEqual([1.5, 2.5]);
+      // stretched from its left side: the right key goes further
+      await drag('right', pxPerSecond, 0);
+      k = await keysOfA(page);
+      expect(k[1].t).toBe(1.5);
+      expect(k[2].t).toBeGreaterThan(3.2);
+      // amplified from the bottom: the top key's value rises, the bottom one stays
+      await drag('top', 0, -40);
+      k = await keysOfA(page);
+      expect(k[1].v[0]).toBeCloseTo(600, 0);
+      expect(k[2].v[0]).toBeGreaterThan(1000);
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 180_000);
 });

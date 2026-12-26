@@ -1307,6 +1307,7 @@
     "handles": "The segment's handles",
     "handleOut": "Leaving",
     "handleIn": "Arriving",
+    "boxEdit": "Keys moved together",
     "smooth": "Smooth",
     "editKeyframe": "Edit keyframe",
     "segmentCurve": "Segment curve",

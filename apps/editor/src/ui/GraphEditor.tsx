@@ -19,7 +19,7 @@ import { fileProject, sameFileProject } from '../files.ts';
 import { sandboxedDoc } from '../installed.ts';
 import { prefs } from '../settings.ts';
 import { animatedProps, keysOf, layerName, propPath, rulerLabel, snap, timecode } from '../model.ts';
-import { frameTimes, handlesOf, snapTime, speedSeries, withHandle } from '../curve-view.ts';
+import { boxedKeys, frameTimes, handlesOf, keysBox, snapTime, speedSeries, withHandle } from '../curve-view.ts';
 import { bandOf, noBrowserMenu, NumberField } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { propLabel } from './Timeline.tsx';
@@ -183,7 +183,8 @@ export function GraphEditor() {
   if (!normalized && shown.length) { va = Math.min(...[...ranges.values()].map((r) => r[0])); vb = Math.max(...[...ranges.values()].map((r) => r[1])); }
   const vp = (vb - va) * 0.12; va -= vp; vb += vp;
 
-  const padL = 16, padR = 56, padT = 14, padB = 22;
+  // the top kept clear of the bar of curves that floats there, so the highest key and its box stay in reach
+  const padL = 16, padR = 56, padT = 48, padB = 22;
   const W = size.w, H = size.h;
   const X = (time: number) => padL + ((time - ta) / (tb - ta)) * (W - padL - padR);
   const Tm = (x: number) => ta + ((x - padL) / (W - padL - padR)) * (tb - ta);
@@ -325,6 +326,42 @@ export function GraphEditor() {
   };
   const [readout, setReadout] = useState<{ x: number; y: number; length: number; angle: number } | null>(null);
 
+  // ── the box around chosen keys (plan L2.3) ─────────────────
+  /** the chosen keys as the view draws them: one point per shown channel of each key */
+  const boxPoints = speed ? [] : shown.flatMap((ch) => ch.keys.map((k, i) => ({ ch, i, kid: `${ch.layer}|${ch.prop}|${i}`, t: k.t, v: norm(ch, num(resolveTokens(ch.type, k.v, doc.tokens), ch.comp)) }))).filter((pt) => S.keys.value.includes(pt.kid));
+  const boxed = new Set(boxPoints.map((pt) => pt.kid)).size > 1 ? keysBox(boxPoints) : null;
+  /** a drag of the box: inside it moves, a side stretches the time, the top or the bottom amplifies (Alt: from the middle) */
+  const dragBox = (e: PointerEvent, part: 'body' | 'left' | 'right' | 'top' | 'bottom') => {
+    e.stopPropagation();
+    if (!boxed) return;
+    const svg = (e.currentTarget as SVGElement).ownerSVGElement!.getBoundingClientRect(), b = boxed, pts = boxPoints;
+    const x0 = e.clientX, y0 = e.clientY;
+    let ops: Op[] = [];
+    const move = (ev: PointerEvent) => {
+      const dt = Tm(ev.clientX - svg.left) - Tm(x0 - svg.left), dn = V(ev.clientY - svg.top) - V(y0 - svg.top);
+      const span = b.t1 - b.t0, vspan = b.v1 - b.v0, mid = (b.v0 + b.v1) / 2;
+      const o = part === 'body' ? { dt: Math.round(dt * c.fps) / c.fps, dv: dn }
+        : part === 'left' ? { stretch: span > 0 ? Math.max(0.05, (span - dt) / span) : 1, tAt: b.t1 }
+        : part === 'right' ? { stretch: span > 0 ? Math.max(0.05, (span + dt) / span) : 1, tAt: b.t0 }
+        : part === 'top' ? (ev.altKey ? { amplify: vspan > 0 ? (vspan / 2 + dn) / (vspan / 2) : 1, vAt: mid } : { amplify: vspan > 0 ? (vspan + dn) / vspan : 1, vAt: b.v0 })
+        : (ev.altKey ? { amplify: vspan > 0 ? (vspan / 2 - dn) / (vspan / 2) : 1, vAt: mid } : { amplify: vspan > 0 ? (vspan - dn) / vspan : 1, vAt: b.v1 });
+      const moved = boxedKeys(pts, o);
+      // each property's keys written once, every component of a key from its own channel
+      const byProp = new Map<string, { ch: Channel; keys: Keyframe[] }>();
+      pts.forEach((pt, j) => {
+        const id = `${pt.ch.layer}|${pt.ch.prop}`;
+        if (!byProp.has(id)) byProp.set(id, { ch: pt.ch, keys: rawKeys(pt.ch).map((k) => ({ ...k })) });
+        const entry = byProp.get(id)!, k = entry.keys[pt.i], value = +denorm(pt.ch, moved[j].v).toFixed(4);
+        k.t = +snap(moved[j].t, c.fps).toFixed(5);
+        k.v = pt.ch.type === 'vec2' ? (resolveTokens('vec2', k.v, doc.tokens) as number[]).map((x, q) => (q === pt.ch.comp ? value : x)) : value;
+      });
+      ops = [...byProp.values()].map(({ ch, keys }) => ({ op: 'replace', path: keysPath(ch), value: keys.sort((x, y) => x.t - y.t) }) as Op);
+      draft(ops);
+    };
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); if (ops.length) commit(t('curves.boxEdit'), ops); else cancelDraft(); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  };
+
   const dragHandle = (e: PointerEvent, ch: Channel, i: number, which: 0 | 1) => {
     e.stopPropagation();
     const svg = (e.currentTarget as SVGElement).ownerSVGElement!.getBoundingClientRect();
@@ -416,6 +453,16 @@ export function GraphEditor() {
             </g>}
             {!speed && shown.map((ch) => <path key={ch.id} class="curve" d={path(ch)} stroke={ch.color} opacity={ch.modified ? 0.45 : 1} />)}
             {!speed && shown.filter((ch) => ch.modified).map((ch) => <path key={`${ch.id}.f`} class="curve" d={finalPath(ch)} stroke={ch.color} stroke-dasharray="4 3" />)}
+            {boxed && (() => {
+              const x0 = X(boxed.t0) - 8, x1 = X(boxed.t1) + 8, y0 = Y(boxed.v1) - 8, y1 = Y(boxed.v0) + 8, e = 5;
+              return <g class="key-box">
+                <rect class="key-box-body" x={x0} y={y0} width={x1 - x0} height={y1 - y0} onPointerDown={(ev) => dragBox(ev as unknown as PointerEvent, 'body')} />
+                <rect class="key-box-side x" data-side="left" x={x0 - e} y={y0} width={2 * e} height={y1 - y0} onPointerDown={(ev) => dragBox(ev as unknown as PointerEvent, 'left')} />
+                <rect class="key-box-side x" data-side="right" x={x1 - e} y={y0} width={2 * e} height={y1 - y0} onPointerDown={(ev) => dragBox(ev as unknown as PointerEvent, 'right')} />
+                <rect class="key-box-side y" data-side="top" x={x0} y={y0 - e} width={x1 - x0} height={2 * e} onPointerDown={(ev) => dragBox(ev as unknown as PointerEvent, 'top')} />
+                <rect class="key-box-side y" data-side="bottom" x={x0} y={y1 - e} width={x1 - x0} height={2 * e} onPointerDown={(ev) => dragBox(ev as unknown as PointerEvent, 'bottom')} />
+              </g>;
+            })()}
             {!speed && shown.map((ch) => ch.keys.map((k, i) => {
               const kid = `${ch.layer}|${ch.prop}|${i}`;
               const x = X(k.t), y = Y(norm(ch, num(resolveTokens(ch.type, k.v, doc.tokens), ch.comp)));

@@ -196,6 +196,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A curve library in the curve editor: every named curve drawn and played on hover, favourites in the bar, copy as CSS, paste cubic-bezier(), steps() or linear(), and keep a curve in the project.
 - The curve editor shows the speed of each property beside its value, keys snap to markers as well as frames, and the view can frame the chosen keys.
 - Curve handles show their length and angle while dragged, and can be typed for the chosen segment.
+- A box around the chosen keys in the curve editor moves them, stretches them in time and amplifies their values.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
