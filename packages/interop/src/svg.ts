@@ -8,7 +8,7 @@
 // fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
 // motion blur are not part of a vector frame.
 
-import { layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { cornersAsked, rectCornersOutline, roundCorners, type CornerProps, layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
 import { exportedTextBox, fontOf, isBoxText, runAdvanceOf, runTypeOf } from './text-box.ts';
@@ -183,6 +183,8 @@ export class SvgWriter {
     let p = L.props as Record<string, any>;
     switch (L.layer.type) {
       case 'shape.rect': {
+        // corners each its own, or not round (plan J2): written as their path
+        if (cornersAsked(p)) return `<path d="${pathData(rectCornersOutline(p as CornerProps))}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
         const [w, h] = p.size, r = Math.min(p.radius, Math.abs(w) / 2, Math.abs(h) / 2);
         // trimmed, the outline starts where the preview's and Lottie's do: a path, since <rect> starts elsewhere
         if (isTrimmed(p)) return `<path d="${rectOutline(Math.abs(w), Math.abs(h), Math.max(0, r))}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
@@ -193,7 +195,7 @@ export class SvgWriter {
         if (isTrimmed(p)) return `<path d="M0,${n(-ry)}A${n(rx)},${n(ry)} 0 0 1 0,${n(ry)}A${n(rx)},${n(ry)} 0 0 1 0,${n(-ry)}Z" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
         return `<ellipse cx="0" cy="0" rx="${n(rx)}" ry="${n(ry)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
       }
-      case 'shape.path': return `<path d="${pathData(p.path)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
+      case 'shape.path': return `<path d="${pathData(p.corner > 0 ? roundCorners(p.path, p.corner) : p.path)}" ${this.paint(p.fill, 'fill')}${this.strokeAttrs(p)}/>`;
       // a counter rolls its digits through a window: its canvas drawing, recorded, shows the frame as it is
       case 'text.counter': case 'text.number': return this.drawnByCode(L, compId, t);
       case 'text': {

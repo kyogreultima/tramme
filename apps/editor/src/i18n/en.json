@@ -1449,6 +1449,10 @@
     "none": "No font"
   },
   "inspector": {
+    "inherited": "Auto",
+    "cornerSmooth": "Smooth",
+    "cornerInverted": "Inverted",
+    "cornerNotch": "Notch",
     "bracketCurly": "Curly",
     "waveSine": "Smooth",
     "waveZigzag": "Zigzag",

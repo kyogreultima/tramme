@@ -304,9 +304,12 @@ export interface NumberProps {
   unitName?: string;
   /** the value a double click on the axis puts back */
   fallback?: number;
+  /** a setting that may be left empty (plan J2: a corner that takes the general radius): shown empty under this
+   * hint while it is, emptied by clearing the field */
+  empty?: { hint: string; onClear: () => void };
 }
 
-export function NumberField({ value, step = 1, min, max, unit, axis, onDraft, onCommit, onCancel, disabled, unitName, fallback }: NumberProps) {
+export function NumberField({ value, step = 1, min, max, unit, axis, onDraft, onCommit, onCancel, disabled, unitName, fallback, empty }: NumberProps) {
   const [text, setText] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const clamp = (v: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
@@ -320,8 +323,9 @@ export function NumberField({ value, step = 1, min, max, unit, axis, onDraft, on
   };
   const commitText = () => {
     if (text === null) return;
-    const v = parseNumber(text, { current: value, unit: unitName });
     setText(null);
+    if (empty && !text.trim()) { if (!Number.isNaN(value)) empty.onClear(); return; }
+    const v = parseNumber(text, { current: Number.isNaN(value) ? 0 : value, unit: unitName });
     if (v !== null && v !== value) onCommit(clamp(v));
   };
   // the wheel over the field being typed in steps its value (Shift ×10, Alt ×0.1)
@@ -336,7 +340,8 @@ export function NumberField({ value, step = 1, min, max, unit, axis, onDraft, on
       {axis && <span class="axis" onPointerDown={startScrub} onDblClick={() => { if (fallback !== undefined && !disabled) onCommit(fallback); }}>{axis}</span>}
       <input
         ref={input} disabled={disabled}
-        value={text ?? fmtNum(value, step)}
+        value={text ?? (Number.isNaN(value) ? '' : fmtNum(value, step))}
+        placeholder={empty && Number.isNaN(value) ? empty.hint : undefined}
         onWheel={wheel}
         onPointerDown={startScrub}
         onInput={(e) => setText((e.target as HTMLInputElement).value)}

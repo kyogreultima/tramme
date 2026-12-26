@@ -555,7 +555,8 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: {
   const unit = def.unit ? UNIT[def.unit] : undefined;
   switch (def.type) {
     case 'number':
-      return <NumberField value={Number(value)} step={stepOf(def)} min={def.min} max={def.max} unit={unit} unitName={def.unit} onDraft={onDraft} onCommit={onCommit} onCancel={cancelDraft} />;
+      return <NumberField value={def.nullable && (value === null || value === undefined) ? NaN : Number(value)} step={stepOf(def)} min={def.min} max={def.max} unit={unit} unitName={def.unit} onDraft={onDraft} onCommit={onCommit} onCancel={cancelDraft}
+        empty={def.nullable ? { hint: t('inspector.inherited'), onClear: () => onCommit(null) } : undefined} />;
     case 'vec2': {
       if (def.format === 'wheel') return <WheelField value={(value as [number, number]) ?? [0, 0]} onDraft={onDraft} onCommit={onCommit} />;
       const [x, y] = (value as number[]) ?? [0, 0], d = Array.isArray(def.default) ? def.default as number[] : null;
@@ -632,7 +633,7 @@ const ENUM_LABEL: Record<string, string> = {
   // the settings every transition has (plan G5.1)
   linear: m('motion.ease.linear'), easeIn: m('motion.ease.in'), easeOut: m('motion.ease.out'), easeInOut: m('motion.ease.inOut'), horizontal: m('inspector.horizontal'), vertical: m('inspector.vertical'),
   // an arrow's line and its heads (plan J1)
-  straight: m('inspector.arrowStraight'), curved: m('inspector.arrowCurved'), elbow: m('inspector.arrowElbow'), open: m('inspector.headOpen'), bar: m('inspector.headBar'), curly: m('inspector.bracketCurly'), sine: m('inspector.waveSine'), zigzag: m('inspector.waveZigzag'),
+  straight: m('inspector.arrowStraight'), curved: m('inspector.arrowCurved'), elbow: m('inspector.arrowElbow'), open: m('inspector.headOpen'), bar: m('inspector.headBar'), curly: m('inspector.bracketCurly'), smooth: m('inspector.cornerSmooth'), inverted: m('inspector.cornerInverted'), notch: m('inspector.cornerNotch'), sine: m('inspector.waveSine'), zigzag: m('inspector.waveZigzag'),
   // where an outline runs (plan H3)
   outside: m('inspector.outside'), inside: m('inspector.inside'),
   radial: m('inspector.radial'),

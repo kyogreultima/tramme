@@ -11,7 +11,7 @@
 // otherwise, the weight reported. What Lottie cannot express otherwise
 // (finishing effects, motion blur) is left out and reported in `warnings`.
 
-import { isShapedEase, drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, staticValue, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
+import { cornersAsked, rectCornersOutline, isShapedEase, drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, staticValue, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
 import { exportedTextBox, isBoxText } from './text-box.ts';
@@ -179,7 +179,9 @@ class Exporter {
     const def = (n: string) => this.reg.node(layer.type).props[n];
     const at = (n: string) => this.ev.value(`${id}.${n}`, range[0], compId);
     // a shape given as a path (plan J1) goes the way of shape.path
-    const outline = this.reg.node(layer.type).outline;
+    // a rectangle whose corners are not all one round radius (plan J2) goes that way too, as its path
+    const cornered = layer.type === 'shape.rect' && cornersAsked(Object.fromEntries(['radiusTopLeft', 'radiusTopRight', 'radiusBottomRight', 'radiusBottomLeft', 'cornerStyle', 'radiusUnit'].map((k) => [k, staticValue(layer.props?.[k])])));
+    const outline = this.reg.node(layer.type).outline ?? (cornered ? (p: any) => rectCornersOutline(p) : undefined);
     switch (outline ? 'shape.path' : layer.type) {
       case 'group': return { ...this.base(compId, id, layer, range, ind, 3), ks: this.transform(compId, id, layer, range) };
       case 'shape.rect': case 'shape.ellipse': case 'shape.path': {
@@ -192,6 +194,8 @@ class Exporter {
         // a path's other contours (plan I7): more paths in the same group, filled with it as one shape
         const more: Json[] = drawn ? drawn.slice(1) : layer.type === 'shape.path' ? ((this.ev.value(`${id}.path`, range[0], compId) as PathValue).contours ?? []).map((c) => ({ ty: 'sh', d: 1, ks: { a: 0, k: lottiePath(c) } })) : [];
         if (more.length && propKind(P('path')) !== 'static') this.warn(`"${name}": its other contours stay as they are at its first frame in Lottie`);
+        // a path's sharp points rounded (plan J2): Lottie's own round corners
+        if (layer.type === 'shape.path' && P('corner') !== undefined) more.push({ ty: 'rd', nm: 'Round corners', r: this.prop(compId, `${id}.corner`, P('corner'), def('corner'), (v) => r3(v as number), range) });
         const fill = this.paint(compId, id, 'fill', range, false);
         const stroke = this.paint(compId, id, 'stroke', range, true);
         const trItem = (): Json => ({ ty: 'tr', p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 } });

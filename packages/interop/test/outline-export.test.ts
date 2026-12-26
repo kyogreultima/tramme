@@ -29,3 +29,24 @@ describe('those shapes exported (plan J1.1)', () => {
     expect(ks.k[ks.k.length - 1].s[0].v).toHaveLength(8);
   });
 });
+
+describe('corners exported (plan J2)', () => {
+  const reg = builtinRegistry();
+  it('writes a plain rectangle as before, and one with its own corners as a path', () => {
+    expect(toSvg(doc('shape.rect', { size: [200, 100], radius: 20 }), reg, 0).svg).toMatch(/<rect [^>]*rx="20"/);
+    const svg = toSvg(doc('shape.rect', { size: [200, 100], radius: 20, cornerStyle: 'smooth' }), reg, 0).svg;
+    expect(svg).not.toMatch(/<rect x/);
+    expect(svg).toMatch(/<path d="M100 -/);
+    const plain = (toLottie(doc('shape.rect', { size: [200, 100], radius: 20 }), reg).lottie as any).layers[0].shapes[0].it[0];
+    expect(plain.ty).toBe('rc');
+    const cut = (toLottie(doc('shape.rect', { size: [200, 100], radius: 20, radiusTopLeft: 0, cornerStyle: 'bevel' }), reg).lottie as any).layers[0].shapes[0].it[0];
+    expect(cut.ty).toBe('sh');
+    expect(cut.ks.k.v).toHaveLength(7);
+  });
+  it('rounds a path\'s points in the SVG and with Lottie\'s own round corners', () => {
+    const tri = { path: { v: [[0, -100], [100, 100], [-100, 100]], closed: true }, corner: 20 };
+    expect(toSvg(doc('shape.path', tri), reg, 0).svg).toMatch(/<path d="M[^"]*C/);
+    const it0 = (toLottie(doc('shape.path', tri), reg).lottie as any).layers[0].shapes[0].it;
+    expect(it0.find((x: any) => x.ty === 'rd').r.k).toBe(20);
+  });
+});

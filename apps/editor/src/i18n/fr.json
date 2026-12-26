@@ -1449,6 +1449,10 @@
     "none": "Aucune police"
   },
   "inspector": {
+    "inherited": "Auto",
+    "cornerSmooth": "Continu",
+    "cornerInverted": "Rentrant",
+    "cornerNotch": "Coupé",
     "bracketCurly": "Accolade",
     "waveSine": "Douce",
     "waveZigzag": "Zigzag",
@@ -3060,6 +3064,12 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Radius in": "Rayon en",
+    "Round corners": "Arrondir les angles",
+    "this corner's radius; empty, it takes the corner radius": "le rayon de ce coin ; vide, il prend l'arrondi général",
+    "round; smooth, a continuous corner that eases in (a squircle); inverted, turned into the shape; bevel, cut straight; notch, cut square": "rond ; continu, un coin qui s'adoucit progressivement (squircle) ; rentrant, creusé vers l'intérieur ; biseauté, coupé droit ; coupé, entaillé en carré",
+    "%: a share of half the shorter side, so 100 makes a pill at any size": "% : une part de la moitié du plus petit côté, donc 100 donne une pilule à toute taille",
+    "its sharp points rounded by this radius": "ses pointes arrondies selon ce rayon",
     "Start layer": "Calque de début",
     "End layer": "Calque de fin",
     "Ends": "Bouts",

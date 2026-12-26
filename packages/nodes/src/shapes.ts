@@ -5,7 +5,7 @@
 // around the shape; the fill stays whole.
 
 import type { NodeType, Paint, PathValue, PropSchema, Vec2 } from '@tramme/core';
-import { isTrimmed, pathBounds, pathLength } from '@tramme/core';
+import { CORNER_STYLES, cornersAsked, isTrimmed, pathBounds, pathLength, rectCornersOutline, roundCorners, type CornerProps } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
 import { fillStroke, oneCoat, toPath2D } from './paint.ts';
 
@@ -29,19 +29,28 @@ const TRIM: PropSchema = {
 };
 
 
-interface RectProps extends PaintProps, TrimProps { size: Vec2; radius: number }
+interface RectProps extends PaintProps, TrimProps, CornerProps { size: Vec2; radius: number }
 export const rect: NodeType<RectProps> = {
   type: 'shape.rect', title: 'Rectangle', category: 'Shapes',
   flat: oneCoat,
   props: {
     size: { type: 'vec2', default: [200, 200], label: 'Size', unit: 'px' },
     radius: { type: 'number', default: 0, label: 'Corner radius', min: 0, unit: 'px' },
+    // each corner its own radius, in px or as a share, and its style (plan J2): unset, a corner takes the radius
+    radiusTopLeft: { type: 'number', default: null, nullable: true, min: 0, label: 'Top left', group: 'Corners', description: 'this corner\'s radius; empty, it takes the corner radius' },
+    radiusTopRight: { type: 'number', default: null, nullable: true, min: 0, label: 'Top right', group: 'Corners', description: 'this corner\'s radius; empty, it takes the corner radius' },
+    radiusBottomRight: { type: 'number', default: null, nullable: true, min: 0, label: 'Bottom right', group: 'Corners', description: 'this corner\'s radius; empty, it takes the corner radius' },
+    radiusBottomLeft: { type: 'number', default: null, nullable: true, min: 0, label: 'Bottom left', group: 'Corners', description: 'this corner\'s radius; empty, it takes the corner radius' },
+    cornerStyle: { type: 'enum', default: 'round', options: CORNER_STYLES, label: 'Corners', group: 'Corners', description: 'round; smooth, a continuous corner that eases in (a squircle); inverted, turned into the shape; bevel, cut straight; notch, cut square' },
+    radiusUnit: { type: 'enum', default: 'px', options: ['px', '%'], label: 'Radius in', group: 'Corners', description: '%: a share of half the shorter side, so 100 makes a pill at any size' },
     ...PAINT,
     ...TRIM,
   },
   // the outline starts where Lottie's rectangle does (the right side, under the top right corner) and runs
   // clockwise, so a trim draws the same stretch in the preview and in the exports
-  path({ size: [w, h], radius }) {
+  path(props) {
+    if (cornersAsked(props)) return toPath2D(rectCornersOutline(props));
+    const { size: [w, h], radius } = props;
     const p = new Path2D();
     const aw = Math.abs(w), ah = Math.abs(h); // centred: a negative size draws the same box
     const r = Math.max(0, Math.min(radius, aw / 2, ah / 2));
@@ -62,12 +71,18 @@ export const rect: NodeType<RectProps> = {
   // its stroke's half all round; a square corner's mitre reaches √2 times that
   inkBounds: (p) => inked(p, Math.SQRT2),
   // the corner radius, dragged along the top edge from the corner
-  handles: ({ size: [w, h], radius }) => [{ prop: 'radius', kind: 'distance', at: [w / 2 - Math.min(radius, Math.abs(w) / 2, Math.abs(h) / 2), -h / 2], from: [w / 2, -h / 2] }],
+  handles: (p) => {
+    const { size: [w, h] } = p, most = Math.min(Math.abs(w), Math.abs(h)) / 2;
+    const r = Math.min(p.radiusUnit === '%' ? (p.radius / 100) * most : p.radius, most);
+    return [{ prop: 'radius', kind: 'distance', at: [w / 2 - r, -h / 2], from: [w / 2, -h / 2], ...(p.radiusUnit === '%' ? { factor: 100 / Math.max(1, most) } : {}) }];
+  },
   render: { canvas2d(ctx, p, host) { fillStroke(ctx, rect.path!(p, host)!, p, trimStrokeOf(p, () => rectLength(p))); } },
 };
 
 /** the outline's length of a rounded rectangle, exactly */
-function rectLength({ size: [w, h], radius }: RectProps): number {
+function rectLength(props: RectProps): number {
+  if (cornersAsked(props)) return pathLength(rectCornersOutline(props));
+  const { size: [w, h], radius } = props;
   const r = Math.min(radius, Math.abs(w) / 2, Math.abs(h) / 2);
   if (!(r > 0)) return 2 * (Math.abs(w) + Math.abs(h));
   return 2 * (Math.abs(w) - 2 * r) + 2 * (Math.abs(h) - 2 * r) + 2 * Math.PI * r;
@@ -102,7 +117,7 @@ function ellipseLength({ size: [w, h] }: EllipseProps): number {
   return Math.PI * (a + b) * (1 + (3 * q * q) / (10 + Math.sqrt(4 - 3 * q * q)));
 }
 
-interface PathProps extends PaintProps, TrimProps { path: PathValue; lineCap: CanvasLineCap; lineJoin: CanvasLineJoin }
+interface PathProps extends PaintProps, TrimProps { path: PathValue; lineCap: CanvasLineCap; lineJoin: CanvasLineJoin; corner: number }
 export const path: NodeType<PathProps> = {
   type: 'shape.path', title: 'Path', category: 'Shapes',
   flat: oneCoat,
@@ -111,20 +126,25 @@ export const path: NodeType<PathProps> = {
     ...PAINT,
     lineCap: { type: 'enum', default: 'butt', options: ['butt', 'round', 'square'], label: 'Caps', group: 'Appearance' },
     lineJoin: { type: 'enum', default: 'miter', options: ['miter', 'round', 'bevel'], label: 'Joins', group: 'Appearance' },
+    corner: { type: 'number', default: 0, min: 0, label: 'Round corners', unit: 'px', description: 'its sharp points rounded by this radius' },
     ...TRIM,
   },
-  path: (p) => toPath2D(p.path),
+  path: (p) => toPath2D(drawnPath(p)),
   // its curves' extrema, its stroke's half width, caps and mitred tips: everything it draws
-  bounds: (p) => pathBounds(p.path, p.stroke ? { width: p.strokeWidth, join: p.lineJoin, cap: p.lineCap } : undefined),
+  bounds: (p) => pathBounds(drawnPath(p), p.stroke ? { width: p.strokeWidth, join: p.lineJoin, cap: p.lineCap } : undefined),
   // the box already holds its stroke, caps and mitred tips
   inkBounds: (p) => path.bounds!(p, undefined as never),
   render: {
     canvas2d(ctx, p) {
       ctx.lineCap = p.lineCap; ctx.lineJoin = p.lineJoin;
-      fillStroke(ctx, toPath2D(p.path), p, trimStrokeOf(p, () => pathLength(p.path)));
+      const drawn = drawnPath(p);
+      fillStroke(ctx, toPath2D(drawn), p, trimStrokeOf(p, () => pathLength(drawn)));
     },
   },
 };
+
+/** a path as it is drawn: its sharp points rounded by its corner radius (plan J2) */
+const drawnPath = (p: PathProps): PathValue => (p.corner > 0 ? roundCorners(p.path, p.corner) : p.path);
 
 /** the trim handed to fillStroke when the shape is trimmed (its length measured only then), undefined when the whole stroke shows */
 function trimStrokeOf(p: TrimProps, total: () => number): (TrimProps & { total: number }) | undefined {

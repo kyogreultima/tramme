@@ -1391,8 +1391,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : les bouts d'un trait ou d'une flèche s'accrochent à deux calques du même groupe (`startLayer`, `endLayer`, `gap`) : à chaque image, chaque bout se place au milieu du côté tourné vers l'autre, par la règle des liens de `diagram`, désormais dans le cœur (`linkEnds`, vérifiée égale à `routeEdge`) ; menu du calque « Relier par une flèche » et « Relier par un trait » pour deux calques choisis ; le Lottie suit ; tests `packages/core/test/link-ends.test.ts`, `apps/editor/test/link-layers.test.ts`, `packages/cli/test/editor/basic-shapes.test.ts`.
   - **Fait** : les trois sous-cases faites (J1.1, J1.2, J1.3).
 
-- [ ] **J2 · Coins** `fonction` `lu` `S`
+- [x] **J2 · Coins** `fonction` `lu` `S`
   - Rayon par coin, coins continus (« squircle »), coins rentrants, biseautés, coupés ; rayon en pourcentage ; arrondi des sommets d'un tracé quelconque (réglage `corner` sur `shape.path`).
+  - **Fait** : rayon par coin (`radiusTopLeft`…, vide : l'arrondi général), rayon en px ou en % de la moitié du plus petit côté, coins ronds, continus (squircle), rentrants, biseautés ou coupés (`cornerStyle`), dessinés et exportés en SVG et Lottie par `rectCornersOutline` du cœur ; un rectangle simple reste tel quel ; réglage `corner` de `shape.path` (`roundCorners`, coins arrondis natifs de Lottie) ; champ numérique vide « Auto » dans l'inspecteur ; tests `packages/core/test/corners.test.ts`, `packages/interop/test/outline-export.test.ts`, `packages/cli/test/editor/corners.test.ts`.
 
 - [ ] **J3 · Traits** `fonction` `lu` `L`
   - **Constat** : couleur, épaisseur, bouts et jonctions (ces deux derniers seulement sur `shape.path`).
