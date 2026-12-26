@@ -23,10 +23,28 @@ export function geometry(layerAt: (id: string) => EvaluatedLayer | null, c: Comp
     const L = layerAt(id);
     if (!L) return null;
     const host = preview.renderer.hostFactory({ t, frame: Math.round(t * c.fps) })(id);
-    const bounds = L.node.bounds?.(L.props, host) ?? (L.node.render.canvas2d ? { x: 0, y: 0, w: c.width, h: c.height } : null);
+    const matrix = parent.multiply(localMatrix(L.transform));
+    // a group: the box around its children, in its own space (plan K5), so it can be chosen, moved, scaled and turned in the picture
+    const bounds = L.node.bounds?.(L.props, host) ?? (L.node.render.canvas2d ? { x: 0, y: 0, w: c.width, h: c.height } : childrenBox(layerAt, c, id, t, matrix));
     if (!bounds) return null;
-    return { matrix: parent.multiply(localMatrix(L.transform)), parent, bounds, layer: L };
+    return { matrix, parent, bounds, layer: L };
   } catch { return null; }
+}
+
+/** the box around a group's children, in the group's space: none when it has none drawn */
+function childrenBox(layerAt: (id: string) => EvaluatedLayer | null, c: Composition, id: string, t: number, matrix: DOMMatrix): Rect | null {
+  const kids = c.layers[id]?.children ?? [];
+  if (!kids.length) return null;
+  const inv = matrix.inverse(), xs: number[] = [], ys: number[] = [];
+  for (const k of kids) {
+    if (c.layers[k]?.visible === false) continue;
+    const g = geometry(layerAt, c, k, t);
+    if (!g) continue;
+    for (const p of outline(g, c)) { const q = inv.transformPoint(new DOMPoint(p[0], p[1])); xs.push(q.x); ys.push(q.y); }
+  }
+  if (!xs.length) return null;
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
 export const corners = (b: Rect): Vec2[] => [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];

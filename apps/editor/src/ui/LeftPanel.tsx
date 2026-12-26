@@ -34,6 +34,7 @@ import { listCommands } from '../ai/commands.ts';
 import { projectAssetUrl } from '../project-asset-url.ts';
 import { runCommand } from '../ai/conversation.ts';
 import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts';
+import { similarLayers } from '../select-picture.ts';
 import { alignMenu, arrange, canPaste, copyLayers, cutLayers, groupSelection, pasteAttributes, pasteLayers, replaceMediaMenu, resetTransform, revealInList, toggleLock, toPathsMenu, ungroupSelection } from './layer-actions.ts';
 import { mediaPropOf } from '../layer-ops.ts';
 import { openShelfTab, ShelfPanel, type ShelfTab } from './Shelf.tsx';
@@ -378,6 +379,9 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(mediaPropOf(l) ? [{ label: t('panel.replaceMediaMenu'), icon: 'image' as const, onClick: () => replaceMediaMenu(at, id) }] : []),
     { label: t('panel.saveAsPreset'), icon: 'star', onClick: () => { savingPreset.value = id; } },
     ...(opts.inList ? [] : [{ label: t('panel.revealInList'), icon: 'layers' as const, onClick: () => revealInList(id, () => { tab.value = 'layers'; }) }]),
+    { label: t('panel.selectSimilarType'), icon: 'layers' as const, onClick: () => select(similarLayers(S.doc.peek(), S.compId.peek(), id, 'type')) },
+    ...(similarLayers(S.doc.peek(), S.compId.peek(), id, 'color').length > 1 ? [{ label: t('panel.selectSimilarColor'), onClick: () => select(similarLayers(S.doc.peek(), S.compId.peek(), id, 'color')) }] : []),
+    ...((l.props as { font?: unknown } | undefined)?.font ? [{ label: t('panel.selectSimilarFont'), onClick: () => select(similarLayers(S.doc.peek(), S.compId.peek(), id, 'font')) }] : []),
     { label: t('panel.goToInPoint'), icon: 'start', onClick: () => { S.time.value = l.in ?? 0; } },
     ...(l.type === 'audio' && c.order.includes(id) ? [{ label: t('panel.groupSounds'), icon: 'audio' as const, onClick: groupSounds }] : []),
     ...(media ? [transcribeItem(media)] : []),

@@ -3,7 +3,7 @@
 // the dialogs and menus that float over the page.
 
 import { useEffect } from 'preact/hooks';
-import { pointer } from '@tramme/core';
+import { parentOf, pointer } from '@tramme/core';
 import { S, undo, redo, frameStep, setTime, commit, comp, saveNow, toast, select, selectAll } from '../state.ts';
 import { freshId, snap } from '../model.ts';
 import { MenuHost } from './controls.tsx';
@@ -87,6 +87,8 @@ export function useShortcuts() {
       }
       if (e.key === 'Delete' || e.key === 'Backspace') { if (!deleteKeys() && !rippleOnMagnetic()) deleteSelection(); return; }
       if (e.key === 'Escape' && cancelVoiceover()) return;
+      // out of the group entered in the picture, the group chosen (plan K5)
+      if (e.key === 'Escape' && S.entered.peek()) { const g = S.entered.peek()!; S.entered.value = parentOf(comp.peek(), g) ?? null; select([g]); return; }
       if (e.key === 'Escape') { select([]); S.keys.value = []; S.assistantFull.value = false; }
     };
     addEventListener('keydown', key);

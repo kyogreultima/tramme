@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
 import { ALIGN_WAYS, alignSelection, alignToLabel, distributeSelection, sameSizeSelection } from './layer-actions.ts';
+import { atLevel, enterGroup, marqueeHits, rectBetween } from '../select-picture.ts';
 import { addGuideOps, clearGuidesOps, gridColumns, gridLines, lockGuidesOps, moveGuideOps, rulerMarks, type GuideAxis } from '../guides.ts';
 import { SNAP_PX, snapAngle, snapCorner, snapMove, snapPoint, snapTargets, type SnapGap, type SnapLine, type SnapTargets } from '../snap-picture.ts';
 import { commonBox, cornerScale, deltaIn, movedPositions, scaledAbout, transformManyOps, turnedAbout, type Affine, type Placed } from '../move-many.ts';
@@ -110,6 +111,8 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   /** the guide whose exact place is being typed, and the element its field opens from */
   const [placing, setPlacing] = useState<{ axis: GuideAxis; index: number; anchor: HTMLElement } | null>(null);
   const lastGuidePress = useRef<{ key: string; at: number } | null>(null);
+  /** the rectangle being dragged over the empty picture (plan K5) */
+  const [marquee, setMarquee] = useState<{ a: Vec2; b: Vec2 } | null>(null);
   const c = comp.value, doc = viewDoc.value, now = uiTime.value, playing = S.playing.value, compId = S.compId.value;
   const projectId = S.project.value?.id, docUrl = S.docUrl.value;
   const reg = S.registry.value;
@@ -254,6 +257,65 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
   const snapOn = (ev: PointerEvent) => S.magnet.peek() && !ev.ctrlKey && !ev.metaKey;
   const tol = () => SNAP_PX / scale;
   const endSnap = () => setSnapped(null);
+
+  // ── choosing in the picture (plan K5) ──
+  /** the layer a click at a point chooses: at the level of the group entered (leaving it when the point is outside it) */
+  const pickAtLevel = (p: Vec2): string | null => {
+    const leaf = pick(p);
+    if (!leaf) return null;
+    const lv = atLevel(c, leaf, S.entered.peek());
+    if (lv.left) S.entered.value = null;
+    return lv.id;
+  };
+  /** every layer under a point, the top one first (the right click's list) */
+  const allAt = (p: Vec2): string[] => flatTree(c).filter((it) => {
+    const l = it.layer;
+    if (l.visible === false || l.children || l.type === 'audio' || !layerActive(l, c, now)) return false;
+    const g = geometry(layerAt, c, it.id, now);
+    return !!g && inside(g, p);
+  }).map((it) => it.id);
+  /** the layers a rectangle may choose: those at the level of the group entered, shown, unlocked, on screen now */
+  const levelItems = () => {
+    const entered = S.entered.peek(), ids = entered ? c.layers[entered]?.children ?? [] : c.order;
+    return ids.filter((id) => { const l = c.layers[id]; return l && l.visible !== false && !l.locked && l.type !== 'audio' && layerActive(l, c, now); })
+      .map((id) => ({ id, g: geometry(layerAt, c, id, now) })).filter((x): x is { id: string; g: Geo } => !!x.g).map(({ id, g }) => ({ id, pts: outline(g, c) }));
+  };
+  /** a rectangle over the empty picture: left to right it chooses what it holds whole, right to left what it touches; Shift adds */
+  const dragMarquee = (e: PointerEvent) => {
+    const a = toComp(e), base = e.shiftKey ? [...selected] : [], items = levelItems();
+    let moved = false;
+    track((ev2) => {
+      const b = toComp(ev2);
+      if (!moved && Math.hypot(b[0] - a[0], b[1] - a[1]) * scale < 3) return;
+      moved = true;
+      setMarquee({ a, b });
+      const hits = marqueeHits(items, a, b);
+      select([...base, ...hits.filter((id) => !base.includes(id))]);
+    }, () => { setMarquee(null); if (!moved && !e.shiftKey) { select([]); S.entered.value = null; } });
+  };
+  /** a double click on a group's layer: into the group, its child under the pointer chosen */
+  const onDblClick = (e: MouseEvent) => {
+    const leaf = pick(toComp(e));
+    const r = leaf && enterGroup(c, leaf, S.entered.peek());
+    if (!r) return;
+    S.entered.value = r.entered;
+    select([r.choose]);
+  };
+  /** the right click: the layer menu, or first the list of layers under the pointer when there are several */
+  const onContextMenu = (e: MouseEvent) => {
+    const p = toComp(e), id = pickAtLevel(p);
+    if (!id) return;
+    const under = allAt(p);
+    if (under.length < 2) { openLayerMenu(e, id); return; }
+    e.preventDefault();
+    const at = { clientX: e.clientX, clientY: e.clientY };
+    openMenu(at, [
+      { section: t('viewport.layersHere') },
+      ...under.map((x) => ({ label: layerName(x, c.layers[x]), icon: selected.includes(x) ? 'check' as const : undefined, onClick: () => select([x]) })),
+      'sep',
+      { label: t('viewport.layerMenu', { name: layerName(id, c.layers[id]) }), onClick: () => openLayerMenu(at, id) },
+    ]);
+  };
 
   // ── guides (plan K3) ──
   /** a guide pulled from a ruler: the top ruler gives a horizontal one (y), the left ruler a vertical one (x); kept when let go on the picture */
@@ -661,9 +723,9 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
     if (intercept?.(p, e, () => pick(p), toComp)) return;
     if (geo && selected.length === 1 && e.altKey && pusher(geo) && inside(geo, p)) { dragPush(e, geo); return; }
     if (geo && selected.length === 1 && inside(geo, p) && !e.altKey) { dragMove(e, selected[0], geo); return; }
-    const id = pick(p);
+    const id = pickAtLevel(p);
     if (!id && e.pointerType === 'touch') { dragPan(e, () => { if (!e.shiftKey) select([]); }); return; }
-    if (!id) { if (!e.shiftKey) select([]); return; }
+    if (!id) { dragMarquee(e); return; }
     if (e.shiftKey) { select(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]); return; }
     // a layer of a selection of several: all of them move, the selection stays (plan C13)
     if (selected.length > 1 && selected.includes(id) && !e.altKey) { dragMoveMany(e, selected); return; }
@@ -767,11 +829,13 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
         </div>
       </>}
       {!bare && selected.length > 1 && !snapped && (() => {
-        // the bar above the selection (plan K4): align, space evenly, the same size, and what they line up on
+        // the bar by the selection (plan K4): align, space evenly, the same size, and what they line up on
         const items = manyItems();
         if (items.length < 2) return null;
         const box = commonBox(items.map(({ g }) => outline(g, c)));
-        const x = left + (box.x + box.w / 2) * scale, y = Math.max(28, top + box.y * scale - (coarse ? 62 : 48));
+        // under the box, clear of its turn handle above; above it when the box reaches the bottom of the view
+        const below = top + (box.y + box.h) * scale + 14, x = left + (box.x + box.w / 2) * scale;
+        const y = below + 40 < (host.current?.clientHeight ?? Infinity) ? below : Math.max(28, top + box.y * scale - (coarse ? 100 : 80));
         return <div class="align-bar" role="toolbar" aria-label={t('panel.alignBar')} style={{ left: x, top: y }} onPointerDown={(e) => e.stopPropagation()}>
           {ALIGN_WAYS.map((w) => <button key={w.how} class="icon-btn sm" title={w.label()} aria-label={w.label()} onClick={() => alignSelection(w.how)}><Icon name={w.icon} /></button>)}
           <span class="sep" />
@@ -788,7 +852,7 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
           <NumberField value={c.guides?.[placing.axis]?.[placing.index] ?? 0} unit="px" step={1} onCommit={(v) => { commit(t('viewport.guideMove'), moveGuideOps(S.doc.peek(), compId, placing.axis, placing.index, v)); setPlacing(null); }} />
         </div><span /></div>
       </Popover>}
-      <div class={`stage${picking.value ? ' picking' : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={(e) => { const id = pick(toComp(e)); if (id) openLayerMenu(e, id); }} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+      <div class={`stage${picking.value ? ' picking' : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={onContextMenu} onDblClick={onDblClick} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         <WebSceneFrames doc={doc} compId={compId} now={now} scale={scale} projectId={projectId} layerAt={layerAt} />
         <svg class="overlay" ref={svgRef} viewBox={`0 0 ${c.width} ${c.height}`} preserveAspectRatio="none">
           {grid && <g>
@@ -814,6 +878,8 @@ export function Viewport({ bare = false, inset = INSET, overlay, intercept }: Vi
             <text class="safe-label" x={z.rect.x + 6 / scale} y={z.rect.y - 6 / scale} style={{ fontSize: 10 / scale }}>{z.label}</text>
           </g>)}
           {onionSkin()}
+          {marquee && (() => { const r = rectBetween(marquee.a, marquee.b); return <rect class={`marquee${marquee.b[0] >= marquee.a[0] ? ' whole' : ''}`} x={r.x} y={r.y} width={r.w} height={r.h} />; })()}
+          {!bare && S.entered.value && c.layers[S.entered.value] && (() => { const g = geometry(layerAt, c, S.entered.value!, now); return g && <polygon class="entered-group" points={poly(outline(g, c))} />; })()}
           {snapped && <g class="snap-guides">
             {snapped.lines.map((l, i) => l.axis === 'x' ? <line key={`l${i}`} class="snap-line" x1={l.at} y1={l.from} x2={l.at} y2={l.to} /> : <line key={`l${i}`} class="snap-line" x1={l.from} y1={l.at} x2={l.to} y2={l.at} />)}
             {snapped.gaps.map((g, i) => g.axis === 'x'

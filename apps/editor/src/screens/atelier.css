@@ -993,3 +993,8 @@ svg.i.flip { transform: rotate(180deg); }
 .viewport .align-bar { position: absolute; z-index: 4; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--bg-2, #15181d); border: 1px solid var(--line); border-radius: var(--r-pill); box-shadow: var(--shadow-2, 0 4px 14px rgba(0,0,0,.35)); }
 .viewport .align-bar .sep { width: 1px; height: 16px; background: var(--line-strong); margin: 0 3px; }
 .viewport .align-bar .align-to { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* choosing in the picture (plan K5) */
+.marquee { fill: rgba(91, 140, 255, 0.08); stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.marquee.whole { stroke-dasharray: none; }
+.entered-group { fill: none; stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; pointer-events: none; }
