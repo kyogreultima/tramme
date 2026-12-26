@@ -348,7 +348,15 @@ export interface TextBoxProps {
   columnGap?: number;
   /** tab stops every `tabSize` em from a line's start (plan I14) */
   tabSize?: number;
+  /** a drop cap: the first letter as tall as this many lines (2 to 4), the lines beside it indented; 0, none (plan I14) */
+  dropCap?: number;
 }
+
+/** a drop cap: its letter, where its baseline starts, the size it is set at */
+export interface DropCap { text: string; x: number; y: number; size: number; from: number; to: number }
+
+/** how far capitals rise above the baseline, in em: the drop cap's capitals reach the first line's */
+const CAP_HEIGHT = 0.72;
 
 export interface LaidLine { text: string; x: number; y: number; width: number; end: boolean; from: number; to: number; hyphen?: boolean; ellipsis?: boolean; paragraph?: number; /** how far it starts in from the column's left (plan I14) */ indent?: number }
 
@@ -368,6 +376,7 @@ export interface TextBox {
   cut: boolean;
   /** a list's marks (plan I14) */
   markers?: ListMarker[];
+  dropCap?: DropCap;
 }
 
 /** the paragraphs of a text that are items of a list: those with words (a blank line between items is none) */
@@ -431,12 +440,30 @@ export function layoutTextBox(p: TextBoxProps, measureAt: (s: string, size: numb
   // the words of either form of text (plan I3)
   const pad = Math.max(0, p.padding ?? 0), text = plainText(p.text);
   // a list's items indented (plan I14), their marks in the margin
-  const items = p.list && p.list !== 'none' ? itemsOf(text) : null, indentEm = items ? (k: number) => (items[k] ? Math.max(0, p.listIndent ?? 1.4) : 0) : null;
+  const items = p.list && p.list !== 'none' ? itemsOf(text) : null, listEm = items ? (k: number) => (items[k] ? Math.max(0, p.listIndent ?? 1.4) : 0) : null;
+  // a drop cap (plan I14): the first letter of the text, as tall as its first lines, those lines indented beside it
+  const capLines = Math.round(p.dropCap ?? 0) >= 2 ? Math.min(4, Math.round(p.dropCap!)) : 0;
+  const capAt = capLines ? /\S/u.exec(text.split('\n')[0])?.index ?? -1 : -1;
+  const capText = capAt >= 0 ? (graphemes(text.slice(capAt))[0] ?? '') : '';
+  const capSizeOf = (size: number) => ((capLines - 1) * p.lineHeight * size + CAP_HEIGHT * size) / CAP_HEIGHT;
+  const capEm = capText ? (measureAt(capText, capSizeOf(p.size)) + 0.15 * p.size) / p.size : 0;
+  const indentEm = listEm || capText ? (k: number, line = 0) => (listEm ? listEm(k) : 0) + (capText && k === 0 && line < capLines ? capEm : 0) : null;
+  /** a line's indent in em where each typed line is its own (no width): a list's, and beside the drop cap its first lines */
+  const ownEm = (i: number) => (listEm ? listEm(i) : 0) + (capText && i < capLines ? capEm : 0);
+  /** the lines with the drop cap's letter taken from the first, and the cap where it goes */
+  const withCap = (lines: LaidLine[], size: number): { lines: LaidLine[]; dropCap?: DropCap } => {
+    if (!capText || !lines.length) return { lines };
+    const first = lines[0], cut = capAt + capText.length - first.from;
+    const rest = first.text.slice(Math.max(0, cut)), lost = measureAt(first.text.slice(0, Math.max(0, cut)), size);
+    const out = [{ ...first, text: rest.replace(/^\s+/u, ''), from: first.from + Math.max(0, cut) + (rest.length - rest.replace(/^\s+/u, '').length), width: Math.max(0, first.width - lost) }, ...lines.slice(1)];
+    const below = lines.slice(0, capLines).filter((l) => (l.paragraph ?? 0) === 0);
+    return { lines: out, dropCap: { text: capText, x: first.x - capEm * size, y: below[below.length - 1]?.y ?? first.y, size: capSizeOf(size), from: capAt, to: capAt + capText.length } };
+  };
   if (!(typeof p.width === 'number' && p.width > 0)) {
     const size = p.size, top = typeTop(p.baseline, size);
     let at = 0;
     const lines = text.split('\n').map((t, i) => {
-      const from = at, to = at + t.length, w = measureRangeAt ? measureRangeAt(from, to, false, size) : measureAt(t, size), ind = indentEm ? indentEm(i) * size : 0;
+      const from = at, to = at + t.length, w = measureRangeAt ? measureRangeAt(from, to, false, size) : measureAt(t, size), ind = ownEm(i) * size;
       at = to + 1;
       return { text: t, x: alignedX(p.align, w + ind) + ind, y: i * p.lineHeight * size, width: w, end: true, from, to, ...(items ? { paragraph: i } : {}) };
     });
@@ -444,12 +471,12 @@ export function layoutTextBox(p: TextBoxProps, measureAt: (s: string, size: numb
     // a line with tabs: as wide as its last cell reaches, aligned as a whole
     if (text.includes('\t')) lines.forEach((l, i) => {
       if (!l.text.includes('\t')) return;
-      const cells = tabCells([{ ...l, x: 0 }], text, stop, rangeAt), w = Math.max(0, ...cells.map((c) => c.x + c.width)), ind = indentEm ? indentEm(i) * size : 0;
+      const cells = tabCells([{ ...l, x: 0 }], text, stop, rangeAt), w = Math.max(0, ...cells.map((c) => c.x + c.width)), ind = ownEm(i) * size;
       lines[i] = { ...l, width: w, x: alignedX(p.align, w + ind) + ind };
     });
-    const w = Math.max(0, ...lines.map((l, i) => l.width + (indentEm ? indentEm(i) * size : 0))), h = linesHeight(lines.length, size, p.lineHeight);
-    const laid = tabCells(lines, text, stop, rangeAt);
-    return { size, lines: laid, box: { x: alignedX(p.align, w) - pad, y: top - pad, w: w + pad * 2, h: h + pad * 2 }, top, column: null, cut: false, ...(items ? { markers: listMarkers(p, laid, size) } : {}) };
+    const w = Math.max(0, ...lines.map((l, i) => l.width + ownEm(i) * size)), h = linesHeight(lines.length, size, p.lineHeight);
+    const capped = withCap(tabCells(lines, text, stop, rangeAt), size), laid = capped.lines;
+    return { size, lines: laid, box: { x: alignedX(p.align, w) - pad, y: top - pad, w: w + pad * 2, h: h + pad * 2 }, top, column: null, cut: false, ...(items ? { markers: listMarkers(p, laid, size) } : {}), ...(capped.dropCap ? { dropCap: capped.dropCap } : {}) };
   }
   const full = p.width, height = typeof p.height === 'number' && p.height > 0 ? p.height : null;
   // columns side by side (plan I14): the text broken to one column's width
@@ -467,15 +494,15 @@ export function layoutTextBox(p: TextBoxProps, measureAt: (s: string, size: numb
     // the last column takes what is left over
     const col = Math.min(cols - 1, Math.floor(i / perCol)), row = i - col * perCol, cx = left + col * (width + gap);
     return {
-      text: l.text, width: l.width, end: l.end, from: l.from, to: l.to, ...(l.hyphen ? { hyphen: true } : {}), ...(l.ellipsis ? { ellipsis: true } : {}), ...(items ? { paragraph: l.paragraph } : {}), ...(ind ? { indent: ind } : {}),
+      text: l.text, width: l.width, end: l.end, from: l.from, to: l.to, ...(l.hyphen ? { hyphen: true } : {}), ...(l.ellipsis ? { ellipsis: true } : {}), ...(items || capText ? { paragraph: l.paragraph } : {}), ...(ind ? { indent: ind } : {}),
       x: cx + ind + (p.justify ? 0 : p.align === 'center' ? (room - l.width) / 2 : p.align === 'right' ? room - l.width : 0),
       y: dy + row * step,
     };
   });
-  const lines = tabCells(lines0, text, (p.tabSize ?? 4) * size, (a, b) => (measureRangeAt ? measureRangeAt(a, b, false, size) : measureAt(text.slice(a, b), size)));
+  const capped = withCap(tabCells(lines0, text, (p.tabSize ?? 4) * size, (a, b) => (measureRangeAt ? measureRangeAt(a, b, false, size) : measureAt(text.slice(a, b), size))), size), lines = capped.lines;
   // the last column may run past a height it was given more than it holds
   const tall = Math.max(used, ...lines.map((l) => l.y - dy + size));
-  return { size, lines, box: { x: left - pad, y: top - pad, w: full + pad * 2, h: (height ?? tall) + pad * 2 }, top, column: width, cut: r.cut, ...(items ? { markers: listMarkers(p, lines, size) } : {}) };
+  return { size, lines, box: { x: left - pad, y: top - pad, w: full + pad * 2, h: (height ?? tall) + pad * 2 }, top, column: width, cut: r.cut, ...(items ? { markers: listMarkers(p, lines, size) } : {}), ...(capped.dropCap ? { dropCap: capped.dropCap } : {}) };
 }
 
 /**

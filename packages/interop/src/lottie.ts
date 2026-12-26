@@ -355,6 +355,8 @@ class Exporter {
       const mark = new Map((l.markers ?? []).map((m) => [m.line, m.text]));
       // a line's tab cells written on it with an em space between them; columns one after the other (plan I14)
       size = l.size; words = l.lines.map((x, i) => (mark.has(i) ? `${mark.get(i)}\u2002${x.text}` : x.text)).reduce((out, t, i) => (i === 0 ? t : out + (l.lines[i].y === l.lines[i - 1].y && l.lines[i].x > l.lines[i - 1].x ? '\u2003' : '\n') + t), '');
+      // a drop cap set back at the size of its line
+      if (l.dropCap) { words = l.dropCap.text + words; this.warn(`"${layer.name ?? id}": Lottie sets its drop cap at the size of its line`); }
       if (Number(props.columns ?? 1) > 1) this.warn(`"${layer.name ?? id}": Lottie sets its columns one under the other`);
       if (words.includes('\u2003') && plainText(props.text).includes('\t')) this.warn(`"${layer.name ?? id}": Lottie writes its tab stops as spaces`);
       if (l.markers?.length) this.warn(`"${layer.name ?? id}": Lottie writes its list's marks in its lines, without their indent`);

@@ -54,3 +54,23 @@ describe('columns and tab stops (plan I14)', () => {
     expect(far.lines.map((x) => x.x)).toEqual([0, 320]);
   });
 });
+
+describe('a drop cap (plan I14)', () => {
+  it('rises as tall as its lines, the lines beside it indented, the third back at the margin', () => {
+    const text = 'Once upon a time there was a small town by a river where every morning the bakers sang and the boats came in.';
+    const l = layoutTextBox({ ...base, text, width: 300, dropCap: 2 }, measure);
+    const cap = l.dropCap!;
+    expect(cap.text).toBe('O');
+    // its capitals from the first line's to the second line's baseline: 0.72 of its size = 24 + 0.72 × 20
+    expect(cap.size * 0.72).toBeCloseTo(24 + 14.4, 6);
+    expect([cap.x, cap.y]).toEqual([0, 24]);
+    // the first line starts after it, without its letter
+    expect(l.lines[0].text.startsWith('nce')).toBe(true);
+    expect(l.lines[0].from).toBe(1);
+    const capW = cap.size * 0.5 + 3;
+    expect(l.lines[0].x).toBeCloseTo(capW, 6);
+    expect(l.lines[1].x).toBeCloseTo(capW, 6);
+    expect(l.lines[2].x).toBe(0);
+    expect(layoutTextBox({ ...base, text, width: 300 }, measure).dropCap).toBeUndefined();
+  });
+});

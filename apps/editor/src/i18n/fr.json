@@ -2885,6 +2885,8 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Drop cap": "Lettrine",
+    "the first letter as tall as 2 to 4 lines, the lines beside it indented; 0, none": "la première lettre haute de 2 à 4 lignes, les lignes à côté en retrait ; 0 : aucune",
     "Column gap": "Gouttière",
     "Tab stops": "Taquets de tabulation",
     "a tab in the text moves to the next stop, one every so many em from the line's start": "une tabulation dans le texte va au taquet suivant, un tous les tant de em depuis le début de la ligne",

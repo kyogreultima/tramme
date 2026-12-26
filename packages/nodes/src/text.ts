@@ -100,7 +100,7 @@ interface TextProps extends TypeProps {
   width: number | null; height: number | null; wrap: 'words' | 'letters' | 'balance' | 'pretty'; verticalAlign: 'top' | 'middle' | 'bottom';
   justify: boolean; fit: 'none' | 'shrink' | 'grow'; minSize: number; maxLines: number; padding: number;
   box: Paint | null; boxRadius: number; boxMode: 'block' | 'line' | 'word';
-  list: 'none' | 'bullet' | 'numbered'; bullet: string; listIndent: number; columns: number; columnGap: number; tabSize: number;
+  list: 'none' | 'bullet' | 'numbered'; bullet: string; listIndent: number; columns: number; columnGap: number; tabSize: number; dropCap: number;
   wdth: number | null; slnt: number | null; opsz: number | null; axes: Record<string, number> | null; features: string; fallback: string | null; animators: TextAnimator[] | null;
   stroke: Paint | null; strokeWidth: number; strokePosition: 'behind' | 'front'; strokeJoin: CanvasLineJoin; stroke2: Paint | null; stroke2Width: number;
   underline: boolean; underlineWidth: number; underlineOffset: number; underlineColor: Paint | null; strike: boolean; highlight: Paint | null;
@@ -219,8 +219,22 @@ export const TEXT_BOX: PropSchema = {
   // columns and tab stops (plan I14)
   columns: { type: 'number', default: 1, min: 1, max: 3, step: 1, label: 'Columns', group: 'Box', animatable: false, description: 'with a width: 2 or 3 columns side by side, balanced; with a height, each filled to it in turn' },
   columnGap: { type: 'number', default: 1.5, min: 0, step: 0.1, unit: 'em', label: 'Column gap', group: 'Box' },
+  dropCap: { type: 'number', default: 0, min: 0, max: 4, step: 1, label: 'Drop cap', group: 'Box', animatable: false, description: 'the first letter as tall as 2 to 4 lines, the lines beside it indented; 0, none' },
   tabSize: { type: 'number', default: 4, min: 0.5, step: 0.5, unit: 'em', label: 'Tab stops', group: 'Box', description: 'a tab in the text moves to the next stop, one every so many em from the line\'s start' },
 };
+
+/** a drop cap drawn at its size (plan I14), once the first line shows, at its first letter's state when animated */
+function drawDropCap(ctx: CanvasRenderingContext2D, p: TextProps, host: Host, l: TextBox, shown: number[], st?: PieceState) {
+  const c = l.dropCap;
+  if (!c || !(shown[0] > 0)) return;
+  ctx.save();
+  setType(ctx, { ...p, size: c.size }, host);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  if (st) { ctx.globalAlpha *= Math.max(0, Math.min(1, st.opacity)); ctx.translate(st.dx, st.dy); }
+  ctx.fillText(c.text, c.x, c.y);
+  ctx.restore();
+}
 
 /** a list's marks drawn in the margin (plan I14), each with its item's first line once that line shows */
 function drawMarkers(ctx: CanvasRenderingContext2D, l: TextBox, shown: number[], state?: (line: number) => PieceState | undefined) {
@@ -383,6 +397,7 @@ function drawAnimated(ctx: CanvasRenderingContext2D, p: TextProps, host: Host, l
   // a list's marks, each with the state of its item's first letter
   setType(ctx, runType(p, {}, l.size), host);
   drawMarkers(ctx, l, shown, (line) => { const x = letters.find((y) => y.line === line); return x ? stateOf.get(x) : undefined; });
+  drawDropCap(ctx, p, host, l, shown, letters[0] ? stateOf.get(letters[0]) : undefined);
 }
 
 /**
@@ -517,7 +532,7 @@ export const text: NodeType<TextProps> = {
         if (p.stroke && !behind) outline(p.stroke, w1);
       }
       setType(ctx, q, host);
-      if (!(Array.isArray(p.animators) && p.animators.length && !animatorsIssue(p.animators))) drawMarkers(ctx, l, shown);
+      if (!(Array.isArray(p.animators) && p.animators.length && !animatorsIssue(p.animators))) { drawMarkers(ctx, l, shown); drawDropCap(ctx, q, host, l, shown); }
       if (lines) { bands(lines.underline, p.underlineColor ?? p.color); bands(lines.strike, p.underlineColor ?? p.color); }
     },
   },

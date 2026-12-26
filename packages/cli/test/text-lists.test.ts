@@ -58,4 +58,21 @@ describe.skipIf(!CHROME)('lists in the text layer, in Chrome', () => {
     expect(Math.abs(after(p0) - after(p1))).toBeLessThan(3);
     expect(after(p0)).toBeGreaterThanOrEqual(419);
   }, 60_000);
+  it('raises a drop cap as tall as its two lines, the third line back at the margin', async () => {
+    const text = 'Once upon a time there was a small town by a river where every morning the bakers sang and the boats came in.';
+    await page.call('open', doc({ text, list: 'none', width: 440, size: 30, lineHeight: 1.4, dropCap: 2 }), { raster: 'cpu' });
+    const r = await page.call('still', 0);
+    expect(r.errors).toEqual([]);
+    const px = await page.pixels(r.url, W, H);
+    const lit = (x0: number, x1: number, y0: number, y1: number) => { let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (px[(y * W + x) * 3] > 128) n++; return n; };
+    // the cap's letter from the first line's capitals (about 80 - 22) down to the second line's baseline (80 + 42)
+    const cols = (y0: number, y1: number) => { const xs: number[] = []; for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 3] > 128) xs.push(x); return xs; };
+    const capRows: number[] = [];
+    for (let y = 40; y < 140; y++) if (lit(100, 130, y, y + 1)) capRows.push(y);
+    expect(Math.min(...capRows)).toBeLessThan(62);
+    expect(Math.max(...capRows)).toBeGreaterThan(115);
+    expect(Math.max(...capRows)).toBeLessThan(128);
+    // the third line (baseline 164) starts at the margin again, under the cap
+    expect(Math.min(...cols(140, 166))).toBeLessThan(104);
+  }, 60_000);
 });

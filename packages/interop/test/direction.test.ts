@@ -50,3 +50,13 @@ describe('columns and tab stops exported (plan I14)', () => {
     expect(r.warnings.join(' ')).toMatch(/columns one under the other/);
   });
 });
+
+describe('a drop cap exported (plan I14)', () => {
+  it('sets its letter at its size in the SVG, and back in its line in the Lottie', () => {
+    const d = doc({ text: 'Once upon a time there was a town', width: 300, dropCap: 3 });
+    expect(toSvg(d, reg, 0).svg).toMatch(/font-size="[0-9.]+"[^>]*><tspan x="0" y="[0-9.]+">O<\/tspan>/);
+    const r = toLottie(d, reg);
+    expect((r.lottie as any).layers[0].t.d.k[0].s.t.startsWith('Once')).toBe(true);
+    expect(r.warnings.join(' ')).toMatch(/drop cap/);
+  });
+});

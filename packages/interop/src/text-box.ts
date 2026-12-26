@@ -11,7 +11,7 @@ export const isBoxText = (p: Record<string, unknown>) => (typeof p.width === 'nu
   // a list's items, indented, their marks in the margin (plan I14)
   || (!!p.list && p.list !== 'none')
   // columns and tab stops (plan I14)
-  || Number(p.columns ?? 1) > 1 || plainText(p.text).includes('\t');
+  || Number(p.columns ?? 1) > 1 || plainText(p.text).includes('\t') || Number(p.dropCap ?? 0) >= 2;
 
 /** the canvas's font for a text's settings, as the text layer sets it */
 export const fontOf = (p: { italic?: boolean; weight: number; size: number }, family: string) => `${p.italic ? 'italic ' : ''}${Math.round(p.weight)} ${Number(p.size).toFixed(2)}px "${family}", sans-serif`;

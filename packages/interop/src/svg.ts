@@ -156,7 +156,9 @@ export class SvgWriter {
     const under = second ? `<text ${attrs.replace(color, fillOf2)}${second} xml:space="preserve">${runs ? styled(false) : body}</text>` : '';
     // a list's marks, right-aligned in the margin (plan I14)
     const marks = l.markers?.length ? `<text ${attrs.replace(/ text-anchor="[a-z]+"/, '')} text-anchor="end">${l.markers.map((m) => `<tspan x="${n(m.x)}" y="${n(y0 + m.y)}">${esc(m.text)}</tspan>`).join('')}</text>` : '';
-    return `<g>${rects}${boxesOfRuns}${marker}${under}${marks}<text ${attrs}${first} xml:space="preserve">${body}</text>${ruled}</g>`;
+    // a drop cap at its size (plan I14)
+    const cap = l.dropCap ? `<text ${attrs.replace(/ text-anchor="[a-z]+"/, '').replace(/font-size="[^"]*"/, `font-size="${n(l.dropCap.size)}"`)}><tspan x="${n(l.dropCap.x)}" y="${n(y0 + l.dropCap.y)}">${esc(l.dropCap.text)}</tspan></text>` : '';
+    return `<g>${rects}${boxesOfRuns}${marker}${under}${marks}${cap}<text ${attrs}${first} xml:space="preserve">${body}</text>${ruled}</g>`;
   }
 
   strokeAttrs(p: Record<string, any>) {
