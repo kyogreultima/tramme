@@ -180,7 +180,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   useEffect(() => { exportSettings.value = loadExportSettings(projectId); }, [projectId]);
   const chosen = exportOptionsOf(exportSettings.value, c, target, format);
   const fps = chosen.fps ?? c.fps;
-  const encode = { scale: chosen.scale, fps: chosen.fps, level: chosen.level, bitrate: chosen.bitrate, maxBytes: chosen.maxBytes ?? target?.maxBytes, mute: target?.mute, codec: chosen.codec, audioBitrate: chosen.audioBitrate, keyInterval: chosen.keyInterval, dither: chosen.dither, loop: chosen.loop, image: chosen.image, sound: chosen.sound, animated: chosen.animated, outlineText: chosen.outlineText, animatedSvg: chosen.animatedSvg, subtitles: chosen.subtitles };
+  const encode = { scale: chosen.scale, fps: chosen.fps, level: chosen.level, bitrate: chosen.bitrate, maxBytes: chosen.maxBytes ?? target?.maxBytes, mute: target?.mute, codec: chosen.codec, audioBitrate: chosen.audioBitrate, keyInterval: chosen.keyInterval, dither: chosen.dither, loop: chosen.loop, image: chosen.image, sound: chosen.sound, stemTracks: chosen.stemTracks, animated: chosen.animated, outlineText: chosen.outlineText, animatedSvg: chosen.animatedSvg, subtitles: chosen.subtitles };
   const video = VIDEO.has(format);
   // the part between the in mark and the out mark, when there are marks and it is asked for
   const marked = exportRangeOf(c), range = marked && expRange.value ? marked : undefined;

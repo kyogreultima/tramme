@@ -124,6 +124,10 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
         </div>
         <label class="row"><span class="muted">{t('export.stems')}</span><Toggle on={!!s.stems} onChange={(v) => set({ stems: v || undefined })} /></label>
         {s.stems && <div class="faint export-estimate">{t('export.stemsHint')}</div>}
+        <div class="row"><span class="muted">{t('export.syncMarks')}</span>
+          <Seg size="sm" value={s.syncMarks ?? 'none'} options={[['none', t('export.syncNone')], ['pop', t('export.syncPop')], ['markers', t('export.syncMarkers')]]} onChange={(v) => set({ syncMarks: v === 'none' ? undefined : v as Settings['syncMarks'] })} ariaLabel={t('export.syncMarks')} />
+        </div>
+        {s.syncMarks && <div class="faint export-estimate">{s.syncMarks === 'pop' ? t('export.syncPopHint') : t('export.syncMarkersHint')}</div>}
         {!mp3 && m4a && <div class="faint export-estimate">{t('export.noMp3')}</div>}
       </>}
       {format === 'image' && <>
@@ -194,6 +198,7 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
           {sound && <div class="row"><span class="muted">{t('export.audioBitrate')}</span>
             <Select value={String(s.audioKbps ?? 'auto')} options={[['auto', t('export.audioAuto')], ...[96, 128, 160, 192].map((k) => [String(k), `${k} kb/s`] as [string, string])]} onChange={(v) => set({ audioKbps: v === 'auto' ? undefined : Number(v) })} title={t('export.audioBitrate')} />
           </div>}
+          {sound && bitrated && <label class="row" title={t('export.stemTracksHint')}><span class="muted">{t('export.stemTracks')}</span><Toggle on={!!s.stemTracks} onChange={(v) => set({ stemTracks: v || undefined })} /></label>}
           <div class="row"><span class="muted">{t('export.keyInterval')}</span><NumberField value={s.keyInterval ?? 2} step={0.5} min={0.1} max={60} unit="s" disabled={disabled} onCommit={(v) => set({ keyInterval: +v.toFixed(2) })} /></div>
           {children}
         </details>

@@ -21,7 +21,8 @@ import { pluginHost } from './plugins/index.ts';
 import { blitSandboxFrame, ensureDeclared, ensureSandboxDoc, moduleItemsOf, primeSandboxExports, renderSandboxFrame, sandboxVector } from './plugins/sandbox-draw.ts';
 import { prefs } from './settings.ts';
 import { sandboxedDoc } from './installed.ts';
-import { t } from './i18n/index.ts';
+import { m, t } from './i18n/index.ts';
+import { cuesOf, wavWithCues, withPop } from './sound-sync.ts';
 import { sampledFrames, thumbOf, verifyExport, type ExportCheck, type ExportThumb } from './verify-export.ts';
 import { openSegments, type SegmentStore } from './export-resume.ts';
 import { watermarkStamp } from './watermark-draw.ts';
@@ -92,7 +93,9 @@ export interface WebExportOptions {
   /** seconds between key frames (2 by default) */
   keyInterval?: number;
   /** Sound alone (plan D7): WAV at 16, 24 or 32 bits (floats), M4A (AAC) or MP3 where the browser writes it, at 44.1 or 48 kHz; with stems, a file for each kind of sound (voice, music, effects, ambience) beside the mix, all the same length, unmastered */
-  sound?: { container: SoundContainer; bits?: 16 | 24 | 32; rate?: 44100 | 48000; stems?: boolean };
+  sound?: { container: SoundContainer; bits?: 16 | 24 | 32; rate?: 44100 | 48000; stems?: boolean; /** marks to line the files up (plan M14) */ sync?: 'pop' | 'markers' };
+  /** a film's sound tracks: the mix, then each stem as a track of its own (plan M14) */
+  stemTracks?: boolean;
   /** Animated picture (plan D9): an animated WebP or AVIF, an APNG, a sprite sheet (PNG and JSON); the quality of the lossy ones, the times it plays */
   animated?: { type: AnimatedType; quality?: number; loop?: number };
   /** Image (plan D6): its type and quality (JPEG, WebP, AVIF), or a contact sheet of this many frames across the film */
@@ -190,17 +193,45 @@ async function soundFile(buf: AudioBuffer, container: SoundContainer, bits: 16 |
 /** the sound alone: the mix, or the mix and its stems in a ZIP */
 async function soundExport(r: Renderer, opts: WebExportOptions, span?: { from: number; to: number }): Promise<WebExportResult> {
   const o = opts.sound ?? { container: 'wav' as const }, bits = o.bits ?? 16, rate = o.rate ?? 48000, ext = o.container;
+  const fps = opts.fps ?? r.comp.fps, from = span?.from ?? 0, to = span?.to ?? r.comp.duration;
   const mix = await mixAudio(r, span);
   if (!mix) throw new Error(t('export.noSoundLayerIn'));
-  if (!o.stems) return { blob: await soundFile(await resampleAudio(mix, rate), o.container, bits), ext, warnings: [] };
+  // each file marked the same way to line them up elsewhere (plan M14): a beep before the film, or the markers as cue points
+  const file = async (buf: AudioBuffer): Promise<Blob> => {
+    let b = await resampleAudio(buf, rate);
+    if (o.sync === 'pop') b = bufferOf(withPop(channelsOf(b), b.sampleRate, fps), b.sampleRate);
+    const blob = await soundFile(b, o.container, bits);
+    if (o.sync !== 'markers' || o.container !== 'wav') return blob;
+    return new Blob([wavWithCues(new Uint8Array(await blob.arrayBuffer()), cuesOf(r.comp.markers, from, to, rate)) as BlobPart], { type: 'audio/wav' });
+  };
+  const warnings = o.sync === 'markers' && o.container !== 'wav' ? [t('export.cuesWavOnly')] : [];
+  if (!o.stems) return { blob: await file(mix), ext, warnings };
   const zip = zipStream(null);
-  await zip.add(`mix.${ext}`, new Uint8Array(await (await soundFile(await resampleAudio(mix, rate), o.container, bits)).arrayBuffer()));
+  await zip.add(`mix.${ext}`, new Uint8Array(await (await file(mix)).arrayBuffer()));
   for (const role of SOUND_ROLES) {
     const stem = await mixExportAudio(r, span, { only: (c) => c.role === role });
-    if (stem) await zip.add(`${role}.${ext}`, new Uint8Array(await (await soundFile(await resampleAudio(stem, rate), o.container, bits)).arrayBuffer()));
+    if (stem) await zip.add(`${role}.${ext}`, new Uint8Array(await (await file(stem)).arrayBuffer()));
   }
-  return { blob: await zip.end(), ext: `stems.${ext}.zip`, warnings: [] };
+  return { blob: await zip.end(), ext: `stems.${ext}.zip`, warnings };
 }
+
+const channelsOf = (b: AudioBuffer) => Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i));
+function bufferOf(channels: Float32Array[], sampleRate: number): AudioBuffer {
+  const out = new AudioBuffer({ length: channels[0].length, numberOfChannels: channels.length, sampleRate });
+  channels.forEach((c, i) => out.copyToChannel(c as Float32Array<ArrayBuffer>, i));
+  return out;
+}
+
+/** the stems as more sound tracks of a film, after the mix (plan M14): one a role heard, named after it */
+async function stemTracksOf(r: Renderer, span?: { from: number; to: number }): Promise<{ name: string; buf: AudioBuffer }[]> {
+  const out: { name: string; buf: AudioBuffer }[] = [];
+  for (const role of SOUND_ROLES) {
+    const buf = await mixExportAudio(r, span, { only: (c) => c.role === role });
+    if (buf) out.push({ name: t(ROLE_TRACK[role]), buf });
+  }
+  return out;
+}
+const ROLE_TRACK: Record<(typeof SOUND_ROLES)[number], string> = { voice: m('export.trackVoice'), music: m('export.trackMusic'), effect: m('export.trackEffects'), ambience: m('export.trackAmbience') };
 
 const cancelled = () => new DOMException(t('export.exportCancelled'), 'AbortError');
 const aborted = (signal?: AbortSignal) => { if (signal?.aborted) throw cancelled(); };
@@ -325,7 +356,7 @@ const SEGMENT_SECONDS = 10;
  * the sound encoded with them; each segment dropped once copied. The file goes where a film goes
  * (plan D4): the phone's exports folder, the file chosen at the click, the private storage, or memory.
  */
-async function joinSegments(store: SegmentStore, a: { container: 'mp4' | 'webm'; fps: number; frames: number; estimate: number; picked?: FileSystemFileHandle | null; sound: AudioBuffer | null; audioCodec: 'aac' | 'opus'; audioBps: number; subtitles?: { vtt: string; language: string }; signal?: AbortSignal; onSaved: (name: string | undefined) => void }): Promise<Blob> {
+async function joinSegments(store: SegmentStore, a: { container: 'mp4' | 'webm'; fps: number; frames: number; estimate: number; picked?: FileSystemFileHandle | null; sound: AudioBuffer | null; stems?: { name: string; buf: AudioBuffer }[]; audioCodec: 'aac' | 'opus'; audioBps: number; subtitles?: { vtt: string; language: string }; signal?: AbortSignal; onSaved: (name: string | undefined) => void }): Promise<Blob> {
   const webm = a.container === 'webm';
   // on a phone the film goes to a file as it is written: the MP4 is patched in place, so no fast start
   const device = platform === 'android' ? await deviceTarget(`export-${Date.now().toString(36)}.${a.container}`) : null;
@@ -334,6 +365,7 @@ async function joinSegments(store: SegmentStore, a: { container: 'mp4' | 'webm';
   const target = device?.target ?? (sink ? new StreamTarget(sink.writable, { chunked: true, chunkSize: STREAM_CHUNK }) : new BufferTarget());
   const output = new Output({ format: webm ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: device || sink ? false : 'in-memory' }), target });
   let video: EncodedVideoPacketSource | null = null, audio: AudioBufferSource | null = null;
+  const stemSources: { src: AudioBufferSource; buf: AudioBuffer }[] = [];
   try {
     for (let i = 0; i < store.state.segments.length; i++) {
       aborted(a.signal);
@@ -344,7 +376,9 @@ async function joinSegments(store: SegmentStore, a: { container: 'mp4' | 'webm';
         if (!video) {
           video = new EncodedVideoPacketSource(track.codec);
           output.addVideoTrack(video, { frameRate: a.fps });
-          if (a.sound) { audio = new AudioBufferSource({ codec: a.audioCodec, quality: new Quality({ bitrate: a.audioBps }) }); output.addAudioTrack(audio); }
+          if (a.sound) { audio = new AudioBufferSource({ codec: a.audioCodec, quality: new Quality({ bitrate: a.audioBps }) }); output.addAudioTrack(audio, a.stems?.length ? { name: t('export.trackMix') } : undefined); }
+          // each stem a track of its own after the mix, which players take first
+          if (a.sound) for (const stem of a.stems ?? []) { const src = new AudioBufferSource({ codec: a.audioCodec, quality: new Quality({ bitrate: a.audioBps }) }); output.addAudioTrack(src, { name: stem.name, disposition: { default: false } }); stemSources.push({ src, buf: stem.buf }); }
           // the captions as the film's subtitle track (plan D17), written whole before the pictures
           const subs = a.subtitles ? new TextSubtitleSource('webvtt') : null;
           if (subs) output.addSubtitleTrack(subs, { languageCode: a.subtitles!.language, name: t('export.subtitleTrack') });
@@ -363,6 +397,7 @@ async function joinSegments(store: SegmentStore, a: { container: 'mp4' | 'webm';
     }
     if (!video) throw new Error(t('export.segmentUnreadable', { n: 1 }));
     if (audio && a.sound) await encoderStep(audio.add(a.sound), a.signal);
+    for (const x of stemSources) await encoderStep(x.src.add(x.buf), a.signal);
     await encoderStep(output.finalize(), a.signal);
   } catch (e) {
     output.cancel().catch(() => {}).finally(() => { void sink?.abort(); });
@@ -611,6 +646,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     if (typeof VideoEncoder === 'undefined') throw new Error(t('export.webcodecsUnavailableInThis'));
     if (!encoderKnown(format === 'webm' ? 'webm' : 'mp4', W, H)) opts.onPreparing?.();
     const sound = opts.mute ? null : await mixAudio(r, opts.range && span);
+    const stems = sound && opts.stemTracks ? await stemTracksOf(r, opts.range && span) : undefined;
     const audioFallback = format === 'mp4' && !!sound && !(await encodableAudio('aac', { numberOfChannels: sound.numberOfChannels, sampleRate: sound.sampleRate }));
     const webm = format === 'webm' || audioFallback;
     // 10 bits: a codec this browser encodes so, the frames read at 16 bits; a plugin's sandbox draws at 8, so its films stay at 8
@@ -632,7 +668,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
     // a weight not to pass lowers the quality's bitrate, never raises it (a platform's 4 GB is no aim)
     const levelBps = videoBitrate(level, W, H, fps, deep?.codec ?? codec);
     const videoBps = opts.bitrate ?? (opts.maxBytes ? Math.min(levelBps, bitrateForBytes(opts.maxBytes, seconds, audioBps)) : levelBps);
-    const estimate = estimateBytes(seconds, videoBps, audioBps);
+    const estimate = estimateBytes(seconds, videoBps, audioBps * (1 + (stems?.length ?? 0)));
     const keyFrameInterval = opts.keyInterval ?? 2;
     // segments of about ten seconds, a whole number of key frame intervals (plan D11)
     const keyFrames = Math.max(1, Math.round(keyFrameInterval * fps)), segFrames = keyFrames * Math.max(1, Math.round(SEGMENT_SECONDS / keyFrameInterval));
@@ -718,7 +754,7 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
           if (held && next < frames) { opts.onPaused?.(true); await held; opts.onPaused?.(false); aborted(opts.signal); }
         }
         opts.onWriting?.();
-        const blob = await joinSegments(store, { container, fps, frames, estimate, picked: opts.picked, sound, audioCodec, audioBps, subtitles: opts.subtitleTrack, signal: opts.signal, onSaved: (name) => { savedAs = name; } });
+        const blob = await joinSegments(store, { container, fps, frames, estimate, picked: opts.picked, sound, stems, audioCodec, audioBps, subtitles: opts.subtitleTrack, signal: opts.signal, onSaved: (name) => { savedAs = name; } });
         await store.close();
         // the file read back: a difference is said and the file kept (plan D10)
         opts.onVerifying?.();

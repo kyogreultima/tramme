@@ -41,6 +41,10 @@ export interface ExportSettings {
   soundBits?: 16 | 24 | 32;
   soundRate?: 44100 | 48000;
   stems?: boolean;
+  /** marks to line the sound files up elsewhere (plan M14): a beep before the film, or the markers as cue points of the WAV */
+  syncMarks?: 'pop' | 'markers';
+  /** a film's stems as sound tracks of their own, after the mix (plan M14) */
+  stemTracks?: boolean;
   /** Animated picture (plan D9): its kind, the quality of a lossy kind (0.5 to 1), the times it plays (0 forever) */
   animatedType?: AnimatedType;
   animatedQuality?: number;
@@ -92,7 +96,7 @@ export function loadExportSettings(projectId: string): ExportSettings {
       mbps: num(v.mbps, 0.1, 500), maxMb: num(v.maxMb, 0.1, 100_000), fps: num(v.fps, 1, 240), audioKbps: num(v.audioKbps, 32, 512), keyInterval: num(v.keyInterval, 0.1, 60),
       gifDither: v.gifDither === 'bayer' || v.gifDither === 'diffusion' ? v.gifDither : undefined, gifLoop: num(v.gifLoop, 0, 100), gifMaxMb: num(v.gifMaxMb, 0.1, 1000),
       imageType: v.imageType === 'jpeg' || v.imageType === 'webp' || v.imageType === 'avif' ? v.imageType : undefined, imageScale: num(v.imageScale, 1, 3), imageQuality: num(v.imageQuality, 0.3, 1), sheet: num(v.sheet, 0, 64),
-      soundContainer: v.soundContainer === 'm4a' || v.soundContainer === 'mp3' ? v.soundContainer : undefined, soundBits: v.soundBits === 24 || v.soundBits === 32 ? v.soundBits : undefined, soundRate: v.soundRate === 44100 ? 44100 : undefined, stems: v.stems === true ? true : undefined,
+      soundContainer: v.soundContainer === 'm4a' || v.soundContainer === 'mp3' ? v.soundContainer : undefined, soundBits: v.soundBits === 24 || v.soundBits === 32 ? v.soundBits : undefined, soundRate: v.soundRate === 44100 ? 44100 : undefined, stems: v.stems === true ? true : undefined, syncMarks: v.syncMarks === 'pop' || v.syncMarks === 'markers' ? v.syncMarks : undefined, stemTracks: v.stemTracks === true ? true : undefined,
       animatedType: v.animatedType === 'avif' || v.animatedType === 'apng' || v.animatedType === 'sprites' ? v.animatedType : undefined, animatedQuality: num(v.animatedQuality, 0.3, 1), animatedLoop: num(v.animatedLoop, 0, 100),
       transparent: v.transparent === true ? true : undefined,
       svgOutline: v.svgOutline === true ? true : undefined,
@@ -125,7 +129,8 @@ export function exportOptionsOf(s: ExportSettings, c: Composition, target?: { sc
     maxBytes: format === 'gif' ? (s.gifMaxMb ? Math.round(s.gifMaxMb * 1e6) : undefined) : s.rateBy === 'weight' && s.maxMb ? Math.round(s.maxMb * 1e6) : undefined,
     dither: s.gifDither, loop: s.gifLoop,
     image: { type: s.imageType ?? 'png', quality: s.imageQuality, sheet: s.sheet },
-    sound: { container: s.soundContainer ?? 'wav', bits: s.soundBits, rate: s.soundRate, stems: s.stems },
+    sound: { container: s.soundContainer ?? 'wav', bits: s.soundBits, rate: s.soundRate, stems: s.stems, sync: s.syncMarks },
+    stemTracks: (format === 'mp4' || format === 'webm') && s.stemTracks ? true : undefined,
     animated: { type: s.animatedType ?? 'webp', quality: s.animatedQuality, loop: s.animatedLoop },
     outlineText: format === 'svg' && s.svgOutline ? true : undefined,
     animatedSvg: format === 'svg' && s.svgAnimated ? true : undefined,

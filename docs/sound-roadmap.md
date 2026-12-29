@@ -116,6 +116,8 @@ Shared with the plugins roadmap (step 8, generated assets).
 - [x] `credits` tool: where each sound of the composition comes from and its license (`assets/sounds/CREDITS.md`), from what the tools keep beside each file.
 - [x] The sounds placed by the tools go in a `Sound` group at the bottom of the stack; the layer menu puts loose sounds there.
 
+Since plan M14, the sound sent apart lines up elsewhere: the stems ZIP (mix, voice, music, effects, ambience, all the same length, no master) can start each file with the same one-frame 1 kHz beep two seconds before the film, or carry the composition's markers as WAV cue points (`sound-sync.ts`); and an MP4 or WebM can hold each stem as a sound track of its own after the mix, named after its role and not played by default.
+
 ## Out of scope
 
 - Sound synthesised at render time: sounds are files.
