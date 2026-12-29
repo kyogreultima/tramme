@@ -59,6 +59,7 @@ import { BEAT_EVERY, musicBed, nearestBeat, type BeatEvery } from '../beat-grid.
 import { beatCache, beatsOf, snapSelectionToBeats } from './beat-actions.ts';
 import { addClipMarkerOps, markerRows, removeMarkerOps, setMarkerOps } from '../markers.ts';
 import { MarkerListButton, MarkerName, openMarkerList } from './MarkerList.tsx';
+import { MusicFitHost } from './MusicFit.tsx';
 import { LABEL_COLOURS, LABEL_COLOUR_NAMES } from '../label-colours.ts';
 import { followsShots } from '../shot-motion.ts';
 import { defaultTransition, everyCutItems, followShots, invisibleCut, makeDefault, removeTransitions, shortFilesChoice } from './timeline/transition-actions.ts';
@@ -722,7 +723,7 @@ export function Timeline() {
   return (
     <div class={`timeline${S.timelineTool.value === 'blade' ? ' blade' : ''}`} data-tour="timeline" data-tl-tool={S.timelineTool.value} style={{ '--names': `${namesW}px` }} onWheel={onWheel} onContextMenu={onMenu}
       onPointerEnter={() => { S.overTimeline.value = true; }} onPointerLeave={() => { S.overTimeline.value = false; setBladeT(null); }}>
-      <div class="tl-corner"><Icon name="layers" size={13} /><span class="tl-count">{t('timeline.nLayers', { n: Object.keys(c.layers).length })}</span><span class="grow" /><ShyButton /><MarkerListButton /><FoldButtons /></div>
+      <div class="tl-corner"><Icon name="layers" size={13} /><span class="tl-count">{t('timeline.nLayers', { n: Object.keys(c.layers).length })}</span><span class="grow" /><ShyButton /><MarkerListButton /><MusicFitHost /><FoldButtons /></div>
       <div class="tl-ruler" onPointerDown={scrubFrom}>
         <div style={{ position: 'absolute', inset: 0, transform: `translateX(${-scroll}px)` }}>
           {ticks.map((tk) => (

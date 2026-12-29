@@ -1,5 +1,6 @@
 // Left column: the layer tree, the assets and the design tokens.
 
+import { openMusicFit } from './MusicFit.tsx';
 import { hasShy, LAYER_FILTERS, layersFieldOps, passes, withoutShy, type LayerFilter } from '../tidy.ts';
 import { qualityChecksOf } from '../isolated-checks.ts';
 import { LABEL_COLOURS, LABEL_COLOUR_NAMES } from '../label-colours.ts';
@@ -399,6 +400,8 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
         if (made && commit(t('panel.putInShape'), made.ops)) select([made.group]);
       } })));
     } }] : []),
+    // a music made to last the film (plan M6): three versions to hear, one chosen
+    ...(sel.length === 1 && (l.type === 'audio' || l.type === 'video') && l.props?.[l.type] ? [{ label: t('musicFit.menu'), icon: 'audio' as const, onClick: () => openMusicFit(id) }] : []),
     // a logo or a drawing traced into shapes (plan J13): how many colours, then how much detail; the shapes come as a proposal over the picture
     ...(sel.length === 1 && l.type === 'image' && l.props?.image ? [{ label: t('panel.vectorize'), icon: 'bezier' as const, onClick: () => {
       openMenu(at, [2, 3, 4, 6, 8, 12].map((n): MenuItem => ({ label: t('panel.vectorizeColours', { n }), onClick: () => {

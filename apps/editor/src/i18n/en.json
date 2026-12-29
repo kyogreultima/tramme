@@ -4414,6 +4414,25 @@
     "onOff": "Turn {name} on or off",
     "flat": "Off"
   },
+  "musicFit": {
+    "menu": "Fit to the film…",
+    "title": "Fit the music to the film",
+    "hint": "Three versions, each as long as the film from where the music starts. Listen, then choose one.",
+    "reading": "Reading the bars of the music…",
+    "none": "This music is too short to hold a bar: it cannot be fitted.",
+    "cut": "Bars cut out",
+    "loop": "A part looped",
+    "edges": "Intro and ending kept",
+    "end": "Ended at a bar",
+    "removed": "{seconds} s left out",
+    "repeats": "played {n} more time(s)",
+    "joins": "{n} join(s) on a bar",
+    "listen": "Listen",
+    "stop": "Stop",
+    "choose": "Choose",
+    "label": "Fit the music",
+    "done": "Music fitted: {name}"
+  },
   "eq": {
     "section": "Equaliser",
     "highpass": "High-pass",

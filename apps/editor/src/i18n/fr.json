@@ -3173,6 +3173,11 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Fit the music to the film": "Ajuster la musique au film",
+    "makes a music layer last the film (or a length): three versions, cut at its bars, a part looped or its ending at a bar, its intro and ending kept; each join on the first beat of a bar, crossed; the version chosen is laid as pieces of the same sound": "fait durer un calque de musique autant que le film (ou une durée) : trois versions, coupée à ses mesures, une partie bouclée ou arrêtée sur une mesure, son intro et sa fin gardées ; chaque raccord sur le premier temps d'une mesure, en fondu ; la version choisie est posée en morceaux du même son",
+    "the sound layer of the music": "le calque son de la musique",
+    "which of the versions to lay (1 by default); they are listed in the result": "quelle version poser (la 1 par défaut) ; elles sont listées dans le résultat",
+    "how long it should last; the film from where it starts by default": "combien de temps elle doit durer ; par défaut le film depuis son début",
     "lowers music or ambience while someone speaks and brings it back between sentences (an animated volume); where the voice is heard comes from its transcript, or, with none, from the voice detector listening to the voice layers (any language)": "baisse la musique ou l'ambiance pendant que quelqu'un parle et la remonte entre les phrases (un volume animé) ; où la voix se fait entendre vient de sa transcription ou, sans elle, du détecteur de voix qui écoute les calques de voix (toute langue)",
     "the layers that speak, listened to when there is no transcript (plan M5): the sound layers whose role is voice by default": "les calques qui parlent, écoutés quand il n'y a pas de transcription (plan M5) : par défaut, les calques son dont le rôle est voix",
     "Ahead (s)": "En avance (s)",
@@ -6926,6 +6931,25 @@
     "set": "Régler la dynamique",
     "onOff": "Activer ou couper : {name}",
     "flat": "Tout couper"
+  },
+  "musicFit": {
+    "menu": "Ajuster à la durée du film…",
+    "title": "Ajuster la musique au film",
+    "hint": "Trois versions, chacune aussi longue que le film depuis le début de la musique. Écoutez-les, puis choisissez-en une.",
+    "reading": "Lecture des mesures de la musique…",
+    "none": "Cette musique est trop courte pour tenir une mesure : elle ne peut pas être ajustée.",
+    "cut": "Mesures coupées",
+    "loop": "Une partie bouclée",
+    "edges": "Intro et fin gardées",
+    "end": "Arrêtée sur une mesure",
+    "removed": "{seconds} s retirées",
+    "repeats": "rejouée {n} fois de plus",
+    "joins": "{n} raccord(s) sur une mesure",
+    "listen": "Écouter",
+    "stop": "Arrêter",
+    "choose": "Choisir",
+    "label": "Ajuster la musique",
+    "done": "Musique ajustée : {name}"
   },
   "eq": {
     "section": "Égaliseur",
