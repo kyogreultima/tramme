@@ -29,10 +29,51 @@ export interface SvgShape {
   name?: string;
 }
 
-/** a group of the drawing, or one of its shapes */
-export type SvgItem =
+/** a text element (plan J12.3): its words, its anchor point on the baseline in root coordinates */
+export interface SvgText {
+  text: string;
+  at: [number, number];
+  /** degrees, and the type's size in root px (the transforms' scale applied) */
+  rotation: number;
+  size: number;
+  family?: string;
+  weight: number;
+  italic: boolean;
+  /** letter spacing, in em */
+  tracking: number;
+  fill: Paint;
+  align: 'left' | 'center' | 'right';
+  opacity?: number;
+  name?: string;
+}
+
+/** an image element whose picture the file holds (a data URL) */
+export interface SvgImage {
+  href: string;
+  center: [number, number];
+  size: [number, number];
+  rotation: number;
+  fit: 'contain' | 'fill' | 'cover';
+  opacity?: number;
+  name?: string;
+}
+
+/** what cuts an item or changes how it shows, in the project's terms */
+export interface SvgExtras {
+  /** its clipPath: the outline that cuts it, in root coordinates */
+  clip?: PathValue;
+  /** its mask's shapes, in order: each shows what it covers (add) or hides it (subtract), at its opacity */
+  masks?: { path: PathValue; mode: 'add' | 'subtract'; opacity: number }[];
+  /** its filter as the project's effects: a blur, a drop shadow */
+  effects?: { type: 'fx.blur' | 'fx.shadow'; props: Record<string, unknown> }[];
+}
+
+/** a group of the drawing, or one of its shapes, texts or images */
+export type SvgItem = SvgExtras & (
   | { kind: 'group'; name?: string; opacity: number; children: SvgItem[] }
-  | { kind: 'shape'; shape: SvgShape };
+  | { kind: 'shape'; shape: SvgShape }
+  | { kind: 'text'; text: SvgText }
+  | { kind: 'image'; image: SvgImage });
 
 export interface SvgRead {
   /** every shape, in drawing order (the tree's leaves) */
@@ -435,7 +476,16 @@ export function readSvg(text: string): SvgRead {
   const group = (el: El, opacity: number, children: SvgItem[]): SvgItem[] =>
     children.length ? [{ kind: 'group', name: nameOf(el), opacity, children }] : [];
 
+  /** an element and what cuts it or changes how it shows: its clip, its mask, its filter */
   function one(el: El, at: Place): SvgItem[] {
+    const items = bare(el, at);
+    if (!items.length) return items;
+    const style = styleOf(el, at.style, rules);
+    const m = el.attrs.transform ? matMul(at.m, parseTransform(el.attrs.transform)) : at.m;
+    return dress(style, m, at, items);
+  }
+
+  function bare(el: El, at: Place): SvgItem[] {
     if (NOT_DRAWN.has(el.tag)) return [];
     const style = styleOf(el, at.style, rules);
     if (style.display === 'none') return [];
@@ -464,12 +514,174 @@ export function readSvg(text: string): SvgRead {
       const items = one(ref, { ...at, m: placed, style, uses });
       return opacity < 1 || nameOf(el) ? group(el, opacity, items) : items;
     }
+    if (style.visibility === 'hidden' || style.visibility === 'collapse') return [];
+    if (el.tag === 'text') return textOfEl(el, { ...at, m, style }, opacity, font, x, y);
+    if (el.tag === 'image') return imageOf(el, m, opacity, font, at, x, y);
     if (!SHAPES.has(el.tag)) {
-      if (el.tag === 'text' || el.tag === 'image' || el.tag === 'foreignobject') say(`${el.tag} elements left out`);
+      if (el.tag === 'foreignobject') say('foreignObject elements left out');
       return [];
     }
-    if (style.visibility === 'hidden' || style.visibility === 'collapse') return [];
     return shapesOf(el, { ...at, m, style }, opacity, font);
+  }
+
+  /** a text element as one text layer: its lines (a tspan placed anew starts one), its type, its anchor */
+  function textOfEl(el: El, at: Place, opacity: number, font: number, x: number, y: number): SvgItem[] {
+    const { m, style } = at;
+    const lines: string[] = [''];
+    const walkText = (e: El) => {
+      for (const k of e.kids) {
+        if (typeof k === 'string') { lines[lines.length - 1] += k; continue; }
+        if (k.tag === 'textpath') say('text on a path drawn on a straight line');
+        if (k.tag === 'tspan' || k.tag === 'textpath' || k.tag === 'a') {
+          // a tspan placed on a line of its own (a y, or a dy) after words starts a new line
+          if ((k.attrs.y !== undefined || (k.attrs.dy !== undefined && len(k.attrs.dy, 0) !== 0)) && lines[lines.length - 1].trim()) lines.push('');
+          walkText(k);
+        }
+      }
+    };
+    walkText(el);
+    const text = lines.map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+    if (!text) return [];
+    const scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+    const color = style.color ?? '#000000';
+    const rawFill = style.fill ?? '#000000';
+    const w = (style['font-weight'] ?? 'normal').trim();
+    const weight = w === 'bold' || w === 'bolder' ? 700 : w === 'lighter' ? 300 : Number.parseFloat(w) || 400;
+    const anchor = style['text-anchor'];
+    const family = style['font-family']?.split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+    const firstX = len(el.attrs.x?.trim().split(/[\s,]+/)[0], x, at.vw, font), firstY = len(el.attrs.y?.trim().split(/[\s,]+/)[0], y, at.vh, font);
+    const t: SvgText = {
+      text, at: apply(m, [firstX, firstY]).map(r3) as [number, number],
+      rotation: r3((Math.atan2(m[1], m[0]) * 180) / Math.PI), size: r3(font * scale),
+      weight, italic: /italic|oblique/.test(style['font-style'] ?? ''), tracking: r3(len(style['letter-spacing'], 0, 100, font) / font),
+      fill: rawFill.trim() === 'currentColor' ? cssColor(color) : paintOf(rawFill, frac(style['fill-opacity']), 'fill', say),
+      align: anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : 'left',
+    };
+    if (family) t.family = family;
+    if (opacity < 1) t.opacity = opacity;
+    const name = nameOf(el);
+    if (name) t.name = name;
+    return [{ kind: 'text', text: t }];
+  }
+
+  /** an image element whose picture is in the file (a data URL), framed as its preserveAspectRatio says */
+  function imageOf(el: El, m: Mat, opacity: number, font: number, at: Place, x: number, y: number): SvgItem[] {
+    const href = (el.attrs.href ?? el.attrs['xlink:href'] ?? '').trim();
+    if (!/^data:image\//i.test(href)) { say('an image linked outside the file left out'); return []; }
+    const w = len(el.attrs.width, 0, at.vw, font), h = len(el.attrs.height, 0, at.vh, font);
+    if (!(w > 0 && h > 0)) { say('an image without its width and height left out'); return []; }
+    const par = el.attrs.preserveaspectratio ?? '';
+    const img: SvgImage = {
+      href, center: apply(m, [x + w / 2, y + h / 2]).map(r3) as [number, number],
+      size: [r3(w * Math.hypot(m[0], m[1])), r3(h * Math.hypot(m[2], m[3]))],
+      rotation: r3((Math.atan2(m[1], m[0]) * 180) / Math.PI),
+      fit: /^\s*none/.test(par) ? 'fill' : /slice/.test(par) ? 'cover' : 'contain',
+    };
+    if (opacity < 1) img.opacity = opacity;
+    const name = nameOf(el);
+    if (name) img.name = name;
+    return [{ kind: 'image', image: img }];
+  }
+
+  /** the root box of items: their shapes' points (an objectBoundingBox clip's or mask's frame) */
+  const boxOf = (items: SvgItem[]): number[] => {
+    const pts: [number, number][] = [];
+    const add = (list: SvgItem[]) => {
+      for (const it of list) {
+        if (it.kind === 'shape') for (const c of [it.shape.path, ...(it.shape.path.contours ?? [])]) pts.push(...samples(c));
+        else if (it.kind === 'group') add(it.children);
+        else if (it.kind === 'image') pts.push([it.image.center[0] - it.image.size[0] / 2, it.image.center[1] - it.image.size[1] / 2], [it.image.center[0] + it.image.size[0] / 2, it.image.center[1] + it.image.size[1] / 2]);
+        else pts.push(it.text.at);
+      }
+    };
+    add(items);
+    if (!pts.length) return [0, 0, 0, 0];
+    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+  };
+  const refOf = (v: string | undefined, tag: string): El | undefined => {
+    const id = (v ?? '').match(/url\(\s*['"]?#([^)'"]+)['"]?\s*\)/)?.[1];
+    const el = id ? byId.get(id) : undefined;
+    return el?.tag === tag ? el : undefined;
+  };
+  /** the shapes a clipPath or a mask holds, in root coordinates: its own transform, a box's frame when its units say so */
+  const contentOf = (holder: El, m: Mat, units: string | undefined, items: SvgItem[], at: Place): SvgShape[] => {
+    const box = boxOf(items);
+    const frame: Mat = units === 'objectBoundingBox' ? [box[2], 0, 0, box[3], box[0], box[1]] : IDENTITY;
+    const own = holder.attrs.transform ? parseTransform(holder.attrs.transform) : IDENTITY;
+    const inner = kidsOf(holder, { ...at, m: matMul(matMul(units === 'objectBoundingBox' ? IDENTITY : m, frame), own), style: styleOf(holder, {}, rules) });
+    const out: SvgShape[] = [];
+    const flat = (list: SvgItem[]) => { for (const it of list) if (it.kind === 'shape') out.push(it.shape); else if (it.kind === 'group') flat(it.children); };
+    flat(inner);
+    return out;
+  };
+  /** a contour set turned so the renderer's non-zero fill covers what the shape covers (its outer contour counter-clockwise on screen) */
+  const filled = (sh: SvgShape): PathValue[] => {
+    const all = [sh.path, ...(sh.path.contours ?? [])].map((c) => ({ ...c, contours: undefined }));
+    const outer = signedArea(samples(all[0]));
+    return outer >= 0 ? all : all.map(reversedPath);
+  };
+  /** a filter as the project's effects: a blur, or a drop shadow (feDropShadow, or the offset, blur and merge editors write) */
+  const effectsOf = (f: El, m: Mat): SvgExtras['effects'] => {
+    const prims = elements(f), scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+    const std = (e: El | undefined) => { const v = (e?.attrs.stddeviation ?? '0').trim().split(/[\s,]+/).map(Number).filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+    const shade = (colour: string | undefined, a: number) => { const c = parseColor(cssColor((colour ?? '#000000').trim())); return c ? `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${r3(a * (c[3] ?? 1))})` : `rgba(0, 0, 0, ${r3(a)})`; };
+    const shadow = (dx: number, dy: number, s: number, color: string) => {
+      const off = applyVec(m, [dx, dy]);
+      return [{ type: 'fx.shadow' as const, props: { color, blur: r3(2 * s * scale), offset: [r3(off[0]), r3(off[1])] } }];
+    };
+    const drop = prims.find((p) => p.tag === 'fedropshadow');
+    if (drop) {
+      const sty = styleOf(drop, {}, rules);
+      return shadow(Number.parseFloat(drop.attrs.dx ?? '2') || 0, Number.parseFloat(drop.attrs.dy ?? '2') || 0, drop.attrs.stddeviation ? std(drop) : 2, shade(sty['flood-color'] ?? drop.attrs['flood-color'], frac(sty['flood-opacity'] ?? drop.attrs['flood-opacity'])));
+    }
+    const blur = prims.find((p) => p.tag === 'fegaussianblur');
+    const offset = prims.find((p) => p.tag === 'feoffset');
+    const merge = prims.find((p) => p.tag === 'femerge');
+    if (offset && merge && elements(merge).some((n) => n.attrs.in === 'SourceGraphic')) {
+      const flood = prims.find((p) => p.tag === 'feflood'), matrix = prims.find((p) => p.tag === 'fecolormatrix'), funcA = prims.find((p) => p.tag === 'fecomponenttransfer') && [...everyElement(prims.find((p) => p.tag === 'fecomponenttransfer')!)].find((e) => e.tag === 'fefunca');
+      const values = (matrix?.attrs.values ?? '').trim().split(/[\s,]+/).map(Number);
+      const a = flood ? frac(styleOf(flood, {}, rules)['flood-opacity']) : values.length === 20 ? values[18] : funcA ? Number.parseFloat(funcA.attrs.slope ?? '1') || 1 : 0.5;
+      return shadow(Number.parseFloat(offset.attrs.dx ?? '0') || 0, Number.parseFloat(offset.attrs.dy ?? '0') || 0, std(blur), shade(flood ? styleOf(flood, {}, rules)['flood-color'] : '#000000', a));
+    }
+    if (blur && prims.every((p) => p === blur || p.tag === 'femerge' || p.tag === 'feblend' || p.tag === 'fecomposite')) return [{ type: 'fx.blur', props: { radius: r3(std(blur) * scale) } }];
+    say('a filter the project has no effect for left out');
+    return undefined;
+  };
+  /** an element's clip, mask and filter put on its items */
+  function dress(style: Style, m: Mat, at: Place, items: SvgItem[]): SvgItem[] {
+    const extras: SvgExtras = {};
+    const clipEl = refOf(style['clip-path'], 'clippath');
+    if (style['clip-path'] && style['clip-path'] !== 'none' && !clipEl) say('a clip-path other than a clipPath of the file left out');
+    if (clipEl) {
+      const shapes = contentOf(clipEl, m, clipEl.attrs.clippathunits, items, at);
+      const rule = styleOf(clipEl, {}, rules)['clip-rule'];
+      const contours = shapes.flatMap((sh) => (rule === 'evenodd' ? evenOdd([sh.path, ...(sh.path.contours ?? [])].map((c) => ({ ...c, contours: undefined }))) : filled(sh)));
+      if (contours.length) extras.clip = contours.length > 1 ? { ...contours[0], contours: contours.slice(1) } : contours[0];
+    }
+    const maskEl = refOf(style.mask, 'mask');
+    if (style.mask && style.mask !== 'none' && !maskEl) say('a mask other than a mask of the file left out');
+    if (maskEl) {
+      const masks: NonNullable<SvgExtras['masks']> = [];
+      for (const sh of contentOf(maskEl, m, maskEl.attrs.maskcontentunits, items, at)) {
+        const paint = sh.fill ?? sh.stroke;
+        if (paint && typeof paint !== 'string') say('a mask\'s gradient drawn as its middle shade');
+        const c = typeof paint === 'string' ? parseColor(paint) : paint && 'stops' in paint ? parseColor(paint.stops[Math.floor(paint.stops.length / 2)][1]) : null;
+        // its luminance (the mask's own measure) times its opacity: light shows, dark hides
+        const lum = c ? ((0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255) * (c[3] ?? 1) * (sh.opacity ?? 1) : 0;
+        const contours = filled(sh);
+        const path = contours.length > 1 ? { ...contours[0], contours: contours.slice(1) } : contours[0];
+        if (lum >= 0.05) masks.push({ path, mode: 'add', opacity: r3(Math.min(1, lum)) });
+        else if (masks.length) masks.push({ path, mode: 'subtract', opacity: 1 });
+      }
+      // a mask that shows nothing hides the whole item
+      extras.masks = masks.length ? masks : [{ path: { v: [[0, 0], [0, 0], [0, 0]], closed: true }, mode: 'add', opacity: 1 }];
+    }
+    const filterEl = refOf(style.filter, 'filter');
+    if (style.filter && style.filter !== 'none' && !filterEl) say('a filter other than a filter of the file left out');
+    if (filterEl) { const fx = effectsOf(filterEl, m); if (fx) extras.effects = fx; }
+    if (!extras.clip && !extras.masks && !extras.effects) return items;
+    return items.map((it) => ({ ...it, ...extras }));
   }
 
   function shapesOf(el: El, at: Place, opacity: number, font: number): SvgItem[] {
@@ -602,7 +814,7 @@ export function readSvg(text: string): SvgRead {
 
   const tree = kidsOf(svg, root);
   const shapes: SvgShape[] = [];
-  const collect = (items: SvgItem[]) => { for (const it of items) if (it.kind === 'shape') shapes.push(it.shape); else collect(it.children); };
+  const collect = (items: SvgItem[]) => { for (const it of items) if (it.kind === 'shape') shapes.push(it.shape); else if (it.kind === 'group') collect(it.children); };
   collect(tree);
   return { shapes, tree, width, height, warnings };
 }

@@ -246,6 +246,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Sixteen more blend modes (23 in all): the canvas's colour dodge and burn, hard and soft light, difference, exclusion, hue, saturation, color and luminosity, and subtract, divide, linear, vivid and pin light and dissolve mixed by the renderer; kept in SVG and Lottie where they exist.
 - SVG import keeps the drawing's groups, names and opacities, a filled shape's holes, the internal style sheet, use and symbol copies, units and preserveAspectRatio, dashes and scaled strokes.
 - SVG import reads linear and radial gradients (stops, opacities, units, transforms, href) as the project's gradients.
+- SVG import keeps clip paths, masks, texts (as text layers), embedded pictures (as image layers), blurs and drop shadows.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

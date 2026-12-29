@@ -38,3 +38,27 @@ describe('SVG to paths keeps the drawing\'s groups (plan J12.1)', () => {
     expect(Math.sign(area(p.v))).toBe(-Math.sign(area(p.contours[0].v)));
   });
 });
+
+describe('SVG to paths, the rest of the drawing (plan J12.3)', () => {
+  it('makes text and image layers, clips, masks and effects that validate', async () => {
+    const d = docWith();
+    const written: string[] = [];
+    const svg = `<svg width="100" height="100"><clipPath id="c"><circle cx="50" cy="50" r="40"/></clipPath><mask id="m"><rect width="100" height="100" fill="#fff"/></mask><filter id="f"><feGaussianBlur stdDeviation="2"/></filter>
+      <g clip-path="url(#c)"><rect width="100" height="100" fill="teal" mask="url(#m)" filter="url(#f)"/></g>
+      <text x="50" y="90" text-anchor="middle" font-size="12">Logo</text>
+      <image href="data:image/png;base64,iVBORw0KGgo=" x="0" y="0" width="10" height="10"/></svg>`;
+    const r = await SVG_TOOLS[0].run({ asset: 'logo' }, { doc: d, compId: 'main', selection: [], time: 0, registry: reg, readText: async () => svg, writeFile: async (p: string) => { written.push(p); return p; } } as never) as { ops: never[]; text: string };
+    const doc = applyOps(d, r.ops).doc, L = doc.compositions.main.layers;
+    expect(validate(doc, reg)).toEqual([]);
+    const byType = (t: string) => Object.values(L).filter((l) => l.type === t);
+    expect(byType('text')[0].props).toMatchObject({ text: 'Logo', size: 12, align: 'center' });
+    const img = byType('image')[0];
+    expect(doc.assets[img.props!.image as string]).toMatchObject({ type: 'image', src: written[0] });
+    const rect = Object.values(L).find((l) => l.type === 'shape.path' && l.visible !== false)!;
+    expect(rect.masks).toHaveLength(1);
+    expect(rect.effects).toEqual([{ id: 'fx1', type: 'fx.blur', props: { radius: 2 } }]);
+    const group = Object.values(L).find((l) => l.type === 'group' && l.clip)!;
+    expect(L[group.clip!].visible).toBe(false);
+    expect(r.text).toMatch(/1 text\(s\), 1 picture\(s\)/);
+  });
+});

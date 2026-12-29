@@ -233,3 +233,42 @@ describe('the SVG reader, gradients (plan J12.2)', () => {
     expect(r.warnings.join(' ')).toMatch(/elliptical/);
   });
 });
+
+describe('the SVG reader, clips, masks, texts, pictures and filters (plan J12.3)', () => {
+  it('reads a clipPath as an outline in root coordinates, in the shape\'s box when its units say so', () => {
+    const r = readSvg(`<svg width="100" height="100"><clipPath id="c"><rect width="10" height="10"/><circle cx="30" cy="5" r="5"/></clipPath><clipPath id="b" clipPathUnits="objectBoundingBox"><rect width="0.5" height="1"/></clipPath>
+      <g transform="translate(10 0)" clip-path="url(#c)"><rect width="50" height="50"/></g><rect x="20" y="20" width="40" height="40" clip-path="url(#b)"/></svg>`);
+    const [g, rect] = r.tree;
+    expect(g.kind).toBe('group');
+    expect(g.clip!.v[0]).toEqual([10, 0]);
+    expect(g.clip!.contours).toHaveLength(1);
+    expect(rect.clip!.v).toEqual([[20, 20], [40, 20], [40, 60], [20, 60]]);
+  });
+  it('reads a mask\'s shapes: light ones show, dark ones hide', () => {
+    const r = readSvg(`<svg width="100" height="100"><mask id="m"><rect width="100" height="100" fill="white"/><circle cx="50" cy="50" r="10" fill="black"/><rect width="5" height="5" fill="#808080"/></mask><rect width="100" height="100" fill="red" mask="url(#m)"/></svg>`);
+    expect(r.tree[0].masks!.map((m) => [m.mode, m.opacity])).toEqual([['add', 1], ['subtract', 1], ['add', 0.502]]);
+  });
+  it('reads a text as a text layer: its lines, its type, its anchor', () => {
+    const r = readSvg(`<svg width="200" height="100"><text x="10" y="40" font-family="'Inter', sans-serif" font-size="20" font-weight="bold" fill="navy" text-anchor="middle" letter-spacing="2" transform="scale(2)">Hello <tspan x="10" dy="24">world</tspan></text></svg>`);
+    expect(r.tree[0]).toEqual({ kind: 'text', text: { text: 'Hello\nworld', at: [20, 80], rotation: 0, size: 40, family: 'Inter', weight: 700, italic: false, tracking: 0.1, fill: '#000080', align: 'center' } });
+  });
+  it('reads an embedded picture, and leaves a linked one out', () => {
+    const r = readSvg(`<svg width="200" height="100"><image href="data:image/png;base64,iVBORw0KGgo=" x="10" y="10" width="40" height="20" preserveAspectRatio="none"/><image href="https://example.com/a.png" width="4" height="4"/></svg>`);
+    expect(r.tree).toEqual([{ kind: 'image', image: { href: 'data:image/png;base64,iVBORw0KGgo=', center: [30, 20], size: [40, 20], rotation: 0, fit: 'fill' } }]);
+    expect(r.warnings.join(' ')).toMatch(/linked outside/);
+  });
+  it('reads a blur and drop shadows as the project\'s effects', () => {
+    const r = readSvg(`<svg width="100" height="100" viewBox="0 0 50 50"><filter id="b"><feGaussianBlur stdDeviation="3"/></filter>
+      <filter id="d"><feDropShadow dx="1" dy="2" stdDeviation="1.5" flood-color="#ff0000" flood-opacity="0.5"/></filter>
+      <filter id="s"><feGaussianBlur in="SourceAlpha" stdDeviation="2"/><feOffset dx="3" dy="3"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.35 0"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="x"><feTurbulence/></filter>
+      <rect width="5" height="5" filter="url(#b)"/><rect width="5" height="5" filter="url(#d)"/><rect width="5" height="5" filter="url(#s)"/><rect width="5" height="5" filter="url(#x)"/></svg>`);
+    expect(r.tree.map((it) => it.effects)).toEqual([
+      [{ type: 'fx.blur', props: { radius: 6 } }],
+      [{ type: 'fx.shadow', props: { color: 'rgba(255, 0, 0, 0.5)', blur: 6, offset: [2, 4] } }],
+      [{ type: 'fx.shadow', props: { color: 'rgba(0, 0, 0, 0.35)', blur: 8, offset: [6, 6] } }],
+      undefined,
+    ]);
+    expect(r.warnings.join(' ')).toMatch(/no effect/);
+  });
+});
