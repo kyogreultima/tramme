@@ -3,13 +3,14 @@ import { VOICE_EFFECTS } from '@tramme/render';
 import { addTrackEffectOps, appendTrackEffectsOps, bypassTrackEffectOps, moveTrackEffectOps, removeTrackEffectOps, setTrackEffectOps } from './ui/timeline/mixer.ts';
 
 export type EffectKind = AudioEffect['kind'];
-export const EFFECT_KINDS: EffectKind[] = ['eq', 'compressor', 'reverb', 'lowCut', 'highCut', 'delay', 'distortion'];
+export const EFFECT_KINDS: EffectKind[] = ['eq', 'compressor', 'reverb', 'lowCut', 'highCut', 'delay', 'distortion', 'limiter'];
 export const startEffect = (kind: EffectKind): AudioEffect => ({
   eq: { kind: 'eq', low: 0, mid: 0, midFreq: 1000, midQ: 0.9, high: 0 },
   compressor: { kind: 'compressor', amount: 0 }, reverb: { kind: 'reverb', wet: 0 },
   lowCut: { kind: 'lowCut', frequency: 0 }, highCut: { kind: 'highCut', frequency: 0 },
   delay: { kind: 'delay', time: 280, feedback: 0, wet: 0 },
   distortion: { kind: 'distortion', drive: 1, tone: 0, wet: 0 },
+  limiter: { kind: 'limiter', ceiling: -1, release: 80 },
 } satisfies Record<EffectKind, AudioEffect>)[kind];
 
 export const EFFECT_PRESETS: Record<string, readonly AudioEffect[]> = {

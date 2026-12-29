@@ -6,6 +6,7 @@
 // mix the same clips with one mixer (@tramme/render, audio.ts).
 
 import { activeBands, bandsOf, type EqBand } from './eq.ts';
+import { dynamicsActive, dynamicsOf, type Dynamics } from './dynamics.ts';
 import { propKind, sampleKeyframes, staticValue } from './props.ts';
 import { integrate, mediaTime } from './track.ts';
 import { trackOff } from './montage.ts';
@@ -75,6 +76,8 @@ export interface AudioClip {
   eq?: EqBand[];
   /** how hard the loud moments are brought down, 0 (as recorded) to 1 (tight) */
   compress: number;
+  /** the full dynamics (plan M4): gate, expander, de-esser, compressor, limiter; with them, `compress` is their compressor and reads 0 */
+  dynamics?: Dynamics;
   /** share of reverb, 0 (dry) to 1 */
   reverb: number;
   /** left (-1) to right (1), from the mixer's pan of its track; absent: centred */
@@ -291,7 +294,9 @@ export function audioClips(doc: TrammeDoc, compId: string, seen: ReadonlySet<str
           eqMidFreq: clamp(num(staticValue(props.eqMidFreq), 1000), 200, 8000),
           eqHigh: clamp(num(staticValue(props.eqHigh), 0), -24, 12),
         }),
-      compress: clamp(num(staticValue(props.compress), 0), 0, 1),
+      ...(staticValue(props.dynamics) && typeof staticValue(props.dynamics) === 'object'
+        ? { compress: 0, ...(dynamicsActive(dynamicsOf(staticValue(props.dynamics), clamp(num(staticValue(props.compress), 0), 0, 1))) ? { dynamics: dynamicsOf(staticValue(props.dynamics), clamp(num(staticValue(props.compress), 0), 0, 1)) } : {}) }
+        : { compress: clamp(num(staticValue(props.compress), 0), 0, 1) }),
       reverb: clamp(num(staticValue(props.reverb), 0), 0, 1),
     });
     if (withClean) {

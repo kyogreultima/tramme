@@ -8,7 +8,7 @@ import { addTrackEffectOps, appendTrackEffectsOps, bypassTrackEffectOps, moveTra
 
 export const effectName = (kind: AudioEffect['kind']) => ({
   eq: t('audioEffects.eq'), compressor: t('audioEffects.compressor'), reverb: t('audioEffects.reverb'),
-  lowCut: t('audioEffects.lowCut'), highCut: t('audioEffects.highCut'), delay: t('audioEffects.delay'), distortion: t('audioEffects.distortion'),
+  lowCut: t('audioEffects.lowCut'), highCut: t('audioEffects.highCut'), delay: t('audioEffects.delay'), distortion: t('audioEffects.distortion'), limiter: t('audioEffects.limiter'),
 })[kind];
 const presetName = (name: string) => ({
   'voice-cleanup': t('audioEffects.voiceCleanup'), 'music-under-voice': t('audioEffects.musicUnderVoice'),
@@ -18,6 +18,7 @@ const fieldName = (name: string) => ({
   low: t('audioEffects.low'), mid: t('audioEffects.mid'), midFreq: t('audioEffects.midFreq'), midQ: t('audioEffects.midQ'),
   high: t('audioEffects.high'), amount: t('audioEffects.amount'), frequency: t('audioEffects.frequency'), wet: t('audioEffects.wet'),
   time: t('audioEffects.time'), feedback: t('audioEffects.feedback'), drive: t('audioEffects.drive'), tone: t('audioEffects.tone'),
+  ceiling: t('audioEffects.ceiling'), release: t('audioEffects.release'),
 } as Record<string, string>)[name] ?? name;
 
 function Dialog({ anchor, title, close, children }: { anchor: HTMLElement; title: string; close: () => void; children: preact.ComponentChildren }) {

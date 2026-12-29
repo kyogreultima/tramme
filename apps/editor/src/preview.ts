@@ -19,7 +19,7 @@ export const previewReady = signal(false);
 import { effect, signal } from '@preact/signals';
 import { audioClips, clipFileTime, curveAt, needsPitch, soundMix, type TrammeDoc, type EvaluatedFrame } from '@tramme/core';
 import { editorRegistry } from './vocabulary.ts';
-import { clipChain, liveMaster, loadPitch, masterGainDb, mixTracks, playClip, Renderer } from '@tramme/render';
+import { clipChain, liveMaster, loadPitch, masterGainDb, mixTracks, needsWorklets, playClip, Renderer } from '@tramme/render';
 import { comp, compIdOf, S, screenDoc, setRegistry, setTime, toast } from './state.ts';
 import { attachInstalled, attachIsolated, onSandboxStopped, pluginHost, pluginToolHost, SandboxClosed } from './plugins/index.ts';
 import { copiesIn, copyId, counted, installed, installedFor, installedTypes, offIn, permitted, sandboxedDoc, stopped, STRIKES } from './installed.ts';
@@ -670,7 +670,7 @@ class Preview {
     const sounds = clips.filter((c) => doc.assets[c.asset].type !== 'video');
     const bufs = await Promise.all(sounds.map((c) => this.buffer(r.assets.url(c.asset))));
     // the pitch worklet, before the clock starts
-    if (clips.some(needsPitch)) await loadPitch(ctx).catch(() => {});
+    if (needsWorklets(doc, compIdOf(doc), clips)) await loadPitch(ctx).catch(() => {});
     if (!S.playing.peek() || !this.runs.live(run)) return;
     const startAt = ctx.currentTime + 0.03;
     this.clock = { at: startAt, t0: from, audio: true, rate };

@@ -6,7 +6,7 @@
 // composition's loudness, its true peak held under -1 dBTP. Also: the WAV
 // encoder, and the synth that turns a sound's code into samples.
 
-import { audioClips, clipFileTime, curveAt, LOOP_FADE, delayTimeSeconds, gainAt, gainMoves, needsPitch, pitchRatio, integratedLoudness, master, soundMix, type AudioClip, type AudioEffect, type EqBand, type SoundMix, type TrammeDoc } from '@tramme/core';
+import { audioClips, clipFileTime, curveAt, LOOP_FADE, delayTimeSeconds, gainAt, gainMoves, needsPitch, pitchRatio, integratedLoudness, master, soundMix, type AudioClip, type AudioEffect, type EqBand, type Dynamics, defaultDynamics, type SoundMix, type TrammeDoc } from '@tramme/core';
 import { loadPitch } from './pitch.ts';
 
 export const MIX_RATE = 48000;
@@ -99,6 +99,26 @@ export function bandStages(ctx: BaseAudioContext, bands: readonly EqBand[]): Biq
   });
 }
 
+/** who hears how far a layer's dynamics bring its sound down, live (the preview's panel): dB, 0 or under */
+let reductionListener: ((layerId: string, dB: number) => void) | null = null;
+export function listenReduction(fn: ((layerId: string, dB: number) => void) | null) { reductionListener = fn; }
+
+/** the dynamics worklet (loaded in the context beforehand by loadPitch); none when it is not */
+export function dynamicsNode(ctx: BaseAudioContext, settings: Dynamics, layerId?: string): AudioWorkletNode | null {
+  if (typeof AudioWorkletNode === 'undefined') return null;
+  try {
+    const live = typeof AudioContext !== 'undefined' && ctx instanceof AudioContext && !!layerId;
+    const node = new AudioWorkletNode(ctx, 'tramme-dynamics', { outputChannelCount: [2], processorOptions: { settings, report: live } });
+    if (live) node.port.onmessage = (e) => reductionListener?.(layerId!, Number(e.data) || 0);
+    return node;
+  } catch { return null; }
+}
+
+/** whether a mix needs the worklets: a pitch moved, a sound's dynamics, a track's limiter */
+export function needsWorklets(doc: TrammeDoc, compId: string, clips: readonly AudioClip[]): boolean {
+  return clips.some((c) => needsPitch(c) || !!c.dynamics) || (doc.compositions[compId]?.tracks ?? []).some((t) => t.effects?.some((e) => e.kind === 'limiter' && !e.bypass));
+}
+
 function compressor(ctx: BaseAudioContext, amount: number): DynamicsCompressorNode {
   const node = ctx.createDynamicsCompressor();
   node.threshold.value = -12 - 18 * amount; node.knee.value = 24; node.ratio.value = 2 + 10 * amount;
@@ -117,6 +137,11 @@ export function audioEffectChain(ctx: BaseAudioContext, effects: readonly AudioE
       if (effect.frequency) { const node = ctx.createBiquadFilter(); node.type = effect.kind === 'lowCut' ? 'highpass' : 'lowpass'; node.frequency.value = effect.frequency; nodes.push(node); }
     } else if (effect.kind === 'compressor') {
       if (effect.amount) nodes.push(compressor(ctx, effect.amount));
+    } else if (effect.kind === 'limiter') {
+      const d = defaultDynamics();
+      d.limiter = { on: true, ceiling: effect.ceiling, release: effect.release };
+      const node = dynamicsNode(ctx, d);
+      if (node) nodes.push(node);
     } else if (effect.kind === 'delay' && effect.wet) {
       const seconds = delayTimeSeconds(effect.time, tempo);
       const input = ctx.createGain(), output = ctx.createGain(), delay = ctx.createDelay(Math.max(1, seconds + 1 / ctx.sampleRate)), back = ctx.createGain(), wet = ctx.createGain();
@@ -226,6 +251,8 @@ export function clipChain(ctx: BaseAudioContext, clip: AudioClip, out: AudioNode
   stages.push(...eqStages(ctx, clip.eqLow, clip.eqMid, clip.eqMidFreq, 0.9, clip.eqHigh), ...bandStages(ctx, clip.eq ?? []));
   // the compressor: the loud moments brought down (a voice kept level), harder as `compress` grows
   if (clip.compress > 0) stages.push(compressor(ctx, clip.compress));
+  // the full dynamics (plan M4), in the worklet: the same in the preview and in the export
+  if (clip.dynamics) { const node = dynamicsNode(ctx, clip.dynamics, clip.layerId); if (node) stages.push(node); }
   // the micro-fades where the clip cuts its file (plan M1), as exact ramps: a gain curve sampled 100 times a second
   // would smear 3 ms
   if (clip.edgeIn || clip.edgeOut) {
@@ -446,7 +473,7 @@ export async function mixComposition(doc: TrammeDoc, compId: string, url: (asset
   if (!clips.length) return null;
   const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil((b - a) * MIX_RATE)), MIX_RATE);
   // the pitch worklet, before any chain asks for it
-  if (clips.some(needsPitch)) await loadPitch(ctx).catch(() => {});
+  if (needsWorklets(doc, compId, clips)) await loadPitch(ctx).catch(() => {});
   const bus = mixTracks(ctx, doc, compId, ctx.destination);
   const decoded = new Map<string, Promise<AudioBuffer | null>>();
   for (const c of clips) {

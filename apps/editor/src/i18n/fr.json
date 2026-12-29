@@ -1,5 +1,6 @@
 {
   "audioEffects": {
+    "limiter": "Limiteur", "ceiling": "Plafond (dBFS)", "release": "Relâchement (ms)",
     "chain": "Chaîne d'effets", "add": "Ajouter un effet", "addPreset": "Ajouter un préréglage", "change": "Modifier l'effet", "move": "Déplacer l'effet", "remove": "Retirer l'effet", "bypass": "Contourner l'effet", "close": "Fermer les réglages de l'effet", "reorderHint": "Glisser ou appuyer sur Alt + Gauche/Droite pour réordonner", "presets": "Partir d'un préréglage", "effects": "Effets individuels",
     "eq": "Égaliseur", "compressor": "Compresseur", "reverb": "Réverbération", "lowCut": "Coupe-bas", "highCut": "Coupe-haut", "delay": "Délai", "distortion": "Distorsion",
     "voiceCleanup": "Nettoyage de la voix", "musicUnderVoice": "Musique sous la voix", "telephone": "Téléphone", "bigRoom": "Grande salle",
@@ -3171,6 +3172,8 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Dynamics": "Dynamique",
+    "the dynamics (plan M4): { gate: { on, threshold, range, attack, release }, expander: { on, threshold, ratio, attack, release }, deesser: { on, frequency, threshold, amount }, compressor: { on, threshold, ratio, attack, release, knee, makeup, mix }, limiter: { on, ceiling, release } }, levels in dB, times in ms, mix the compressed share (under 1: parallel); null leaves the sound as recorded (with the Compress amount, which it takes over when set)": "la dynamique (plan M4) : { gate: { on, threshold, range, attack, release }, expander: { on, threshold, ratio, attack, release }, deesser: { on, frequency, threshold, amount }, compressor: { on, threshold, ratio, attack, release, knee, makeup, mix }, limiter: { on, ceiling, release } }, niveaux en dB, durées en ms, mix la part compressée (sous 1 : en parallèle) ; null laisse le son tel qu'enregistré (avec le réglage Compression, qu'elle reprend une fois réglée)",
     "Equaliser": "Égaliseur",
     "the graphic equaliser (plan M3): six bands, each { type: highpass | lowshelf | bell | highshelf | lowpass, frequency (Hz), gain (dB, -24 to 12), q, on }, in that order: a high-pass, a low shelf, two bells, a high shelf, a low-pass; null leaves the sound as recorded (with the Low, Mid and High amounts, which it takes over when set)": "l'égaliseur graphique (plan M3) : six bandes, chacune { type: highpass | lowshelf | bell | highshelf | lowpass, frequency (Hz), gain (dB, de -24 à 12), q, on }, dans cet ordre : un passe-haut, un plateau grave, deux cloches, un plateau aigu, un passe-bas ; null laisse le son tel qu'enregistré (avec les réglages Grave, Médium et Aigu, qu'il reprend une fois réglé)",
     "Fade shape": "Forme des fondus",
@@ -4284,7 +4287,7 @@
     "Move to index": "Déplacer à la position",
     "Bypass effect": "Contourner l'effet",
     "list": "lister", "add": "ajouter", "preset": "préréglage", "set": "régler", "move": "déplacer", "bypass": "contourner", "remove": "retirer",
-    "eq": "égaliseur", "compressor": "compresseur", "reverb": "réverbération", "lowCut": "coupe-bas", "highCut": "coupe-haut", "delay": "délai", "distortion": "distorsion",
+    "eq": "égaliseur", "compressor": "compresseur", "reverb": "réverbération", "lowCut": "coupe-bas", "highCut": "coupe-haut", "delay": "délai", "distortion": "distorsion", "limiter": "limiteur",
     "voice-cleanup": "nettoyage de la voix", "music-under-voice": "musique sous la voix", "telephone": "téléphone", "big-room": "grande salle",
     "Tempo": "Tempo",
     "the composition tempo for note-valued delays; set it explicitly to sync an echo to beats": "le tempo de la composition pour les délais en valeurs de note ; renseignez-le pour synchroniser un écho sur les temps",
@@ -6893,6 +6896,31 @@
     "groupView": "Vue",
     "groupTool": "Outils",
     "groupTimeline": "Timeline"
+  },
+  "dynamics": {
+    "section": "Dynamique",
+    "reduction": "Réduction",
+    "curve": "Niveau entrant → niveau sortant",
+    "compressor": "Compresseur",
+    "gate": "Porte de bruit",
+    "expander": "Expanseur",
+    "deesser": "Dé-esseur",
+    "limiter": "Limiteur",
+    "threshold": "Seuil",
+    "ratio": "Rapport",
+    "attack": "Attaque",
+    "release": "Relâchement",
+    "knee": "Genou",
+    "makeup": "Gain de compensation",
+    "mix": "Part compressée",
+    "mixHint": "Sous 100 %, le son compressé est mêlé au son d'origine (compression en parallèle)",
+    "range": "Profondeur",
+    "frequency": "Fréquence",
+    "amount": "Au plus",
+    "ceiling": "Plafond",
+    "set": "Régler la dynamique",
+    "onOff": "Activer ou couper : {name}",
+    "flat": "Tout couper"
   },
   "eq": {
     "section": "Égaliseur",

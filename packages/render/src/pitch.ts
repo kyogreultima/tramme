@@ -31,7 +31,9 @@ export function createPitchShifter(sampleRate: number, windowSeconds = 0.06) {
   };
 }
 
-/** the AudioWorklet module: the shifter above, per channel, its ratio an audio parameter (a speed curve follows it) */
+import { createDynamics } from '@tramme/core';
+
+/** the AudioWorklet module: the shifter above, and the dynamics of a sound or a track (plan M4), per channel, its ratio an audio parameter (a speed curve follows it) */
 export const PITCH_WORKLET = `const createPitchShifter = ${createPitchShifter.toString()};
 class TrammePitch extends AudioWorkletProcessor {
   static get parameterDescriptors() { return [{ name: 'ratio', defaultValue: 1, minValue: 0.25, maxValue: 4, automationRate: 'k-rate' }]; }
@@ -48,6 +50,27 @@ class TrammePitch extends AudioWorkletProcessor {
   }
 }
 registerProcessor('tramme-pitch', TrammePitch);
+const createDynamics = ${createDynamics.toString()};
+class TrammeDynamics extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    const o = options.processorOptions || {};
+    this.dyn = createDynamics(sampleRate, o.settings);
+    this.report = !!o.report; this.most = 0; this.count = 0;
+  }
+  process(inputs, outputs) {
+    const input = inputs[0], output = outputs[0];
+    if (!input || !input.length) { for (const ch of output) ch.fill(0); return true; }
+    for (let c = 0; c < output.length; c++) output[c].set(input[c] || input[0]);
+    const most = this.dyn.process(output);
+    if (this.report) {
+      this.most = Math.min(this.most, most); this.count += output[0].length;
+      if (this.count >= 2048) { this.port.postMessage(this.most); this.most = 0; this.count = 0; }
+    }
+    return true;
+  }
+}
+registerProcessor('tramme-dynamics', TrammeDynamics);
 `;
 
 const loaded = new WeakMap<BaseAudioContext, Promise<void>>();

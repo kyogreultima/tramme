@@ -531,6 +531,34 @@
                           "wet"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "limiter"
+                          },
+                          "bypass": {
+                            "type": "boolean"
+                          },
+                          "ceiling": {
+                            "type": "number",
+                            "minimum": -24,
+                            "maximum": 0
+                          },
+                          "release": {
+                            "type": "number",
+                            "minimum": 5,
+                            "maximum": 1000
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "ceiling",
+                          "release"
+                        ],
+                        "additionalProperties": false
                       }
                     ]
                   }

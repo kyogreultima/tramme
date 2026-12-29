@@ -17,6 +17,8 @@ export const AudioEffectSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('highCut'), bypass, frequency }),
   z.strictObject({ kind: z.literal('delay'), bypass, time: DelayTimeSchema, feedback: z.number().min(0).max(0.95), wet: z.number().min(0).max(1) }),
   z.strictObject({ kind: z.literal('distortion'), bypass, drive: z.number().min(0.1).max(20), tone: frequency, wet: z.number().min(0).max(1) }),
+  // a track's limiter (plan M4): no sample past the ceiling (dBFS), the gain given back over the release (ms)
+  z.strictObject({ kind: z.literal('limiter'), bypass, ceiling: z.number().min(-24).max(0), release: z.number().min(5).max(1000) }),
 ]);
 
 export type AudioEffect = z.infer<typeof AudioEffectSchema>;
