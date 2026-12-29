@@ -27,6 +27,7 @@ import { Tabs } from './timeline/Tabs.tsx';
 import { Mixer } from './Mixer.tsx';
 import { recording, toggleVoiceover } from '../voiceover-run.ts';
 import { PrompterButton } from './Prompter.tsx';
+import { RecordScript, RecordSetup } from './RecordSetup.tsx';
 import { clearRangeOps, setRangeOps } from '../exportspan.ts';
 import { syncClips } from '../sync.ts';
 import { makeMulticam } from './Multicam.tsx';
@@ -107,6 +108,7 @@ function TransportTimecode({ c }: { c: Composition }) {
 // ── transport ────────────────────────────────────────────────
 export function Transport() {
   const c = comp.value, playing = S.playing.value;
+  const [recordSetup, setRecordSetup] = useState<HTMLElement | null>(null);
   const [voiceover, setVoiceover] = useState<HTMLElement | null>(null);
   const tab = S.bottomTab.value;
   // the bar drops its least useful items while it is too narrow (atelier.css, "transport")
@@ -125,7 +127,11 @@ export function Transport() {
           onContextMenu={(e) => { e.preventDefault(); openMenu(e, [{ label: S.loopRange.peek() ? t('timeline.loopWhole') : t('timeline.loopSelection'), icon: 'loop', onClick: () => runCommand('loopSelection') }]); }}><Icon name="loop" /></button>
         <button class={`icon-btn record-keys${S.recording.value ? ' on' : ''}`} data-record aria-pressed={S.recording.value} title={t('record.hint')} onClick={() => toggleRecord()}><Icon name="keyframe" /></button>
         <button class="icon-btn" data-watch title={t('watch.open')} aria-label={t('watch.open')} onClick={() => { void enterWatch(); }}><Icon name="expand" /></button>
-        <button class={`icon-btn rec${recording.value ? ' on' : ''}`} data-tour="record" title={t('timeline.recordHint')} aria-label={t('timeline.recordVoiceover')} onClick={() => { void toggleVoiceover(); }}><Icon name="mic" /></button>
+        <button class={`icon-btn rec${recording.value ? ' on' : ''}`} data-tour="record" title={t('timeline.recordHint')} aria-label={t('timeline.recordVoiceover')} onClick={() => { void toggleVoiceover(); }}
+          onContextMenu={(e) => { e.preventDefault(); setRecordSetup(recordSetup ? null : (e.currentTarget as HTMLElement)); }}><Icon name="mic" /></button>
+        <button class={`icon-btn record-setup-btn${recordSetup ? ' on' : ''}`} data-record-setup-open title={t('recordSetup.open')} aria-label={t('recordSetup.open')} onClick={(e) => setRecordSetup(recordSetup ? null : (e.currentTarget as HTMLElement))}><Icon name="chevronDown" size={12} /></button>
+        {recordSetup && <Popover anchor={recordSetup} onClose={() => setRecordSetup(null)} class="record-setup-pop"><RecordSetup /></Popover>}
+        <RecordScript />
         <button class={`icon-btn${voiceover ? ' on' : ''}`} title={t('voiceover.open')} aria-label={t('voiceover.open')} onClick={(e) => setVoiceover(voiceover ? null : (e.currentTarget as HTMLElement))}><Icon name="chat" /></button>
         <PrompterButton />
         {voiceover && <Popover anchor={voiceover} onClose={() => setVoiceover(null)} class="voiceover-pop"><VoiceoverPanel onDone={() => setVoiceover(null)} /></Popover>}

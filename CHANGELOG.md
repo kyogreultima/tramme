@@ -261,6 +261,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Voice repairs before the noise is taken out (mains hum, clicks, clipped peaks, room reverberation, wind, breaths), and a Studio voice button that repairs, cleans, equalises, compresses and levels a voice, with a before/after.
 - Panning per clip (animatable, or following a layer across the frame), stereo width, channel choices (mono, swapped, one microphone) and five reverb rooms (room, hall, plate, spring, outdoors).
 - See and hear the sound: waveforms in decibels or as a spectrogram with clipping in red, momentary and integrated loudness in the mixer, a passage measured, and the export's loudness compared with YouTube, TikTok, podcast and television targets.
+- Voice-over recording settings: choose the microphone and see its level, reduce noise, start the film a few seconds before the take, follow the script with the shots, keep several takes of a passage and pick one, and a headphones tip when the film is heard in the take.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

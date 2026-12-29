@@ -46,6 +46,7 @@ import { LookRows, lookRows } from './LookSection.tsx';
 import { EqPanel } from './EqPanel.tsx';
 import { DynamicsPanel } from './DynamicsPanel.tsx';
 import { VoiceStudio } from './VoiceStudio.tsx';
+import { VoiceTakes } from './RecordSetup.tsx';
 import { VariablesRows } from './VariablesSection.tsx';
 import { CaptionStyleRows } from './CaptionStyleSection.tsx';
 import { layoutGridOps } from '../guides.ts';
@@ -1115,6 +1116,7 @@ function LayerInspector({ ctx, id }: { ctx: Ctx; id: string }) {
         <Section id="animation" title={t('motion.section')}><AnimationRows id={id} /></Section>
       ) : null}
       {(layer.type === 'audio' || layer.type === 'video') && <Section id="studio" title={t('voiceStudio.section')}><VoiceStudio key={id} id={id} /></Section>}
+      {layer.type === 'audio' && Array.isArray(staticValue(layer.props?.takes)) && <Section id="takes" title={t('recordSetup.takes')}><VoiceTakes key={id} id={id} /></Section>}
       {(layer.type === 'audio' || layer.type === 'video') && <Section id="eq" title={t('eq.section')}><EqPanel key={id} id={id} /></Section>}
       {(layer.type === 'audio' || layer.type === 'video') && <Section id="dynamics" title={t('dynamics.section')}><DynamicsPanel key={id} id={id} /></Section>}
       {lookRows(id).length > 0 && <Section id="look" title={t('look.section')}><LookRows id={id} /></Section>}

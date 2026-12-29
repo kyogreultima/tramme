@@ -1,4 +1,27 @@
 {
+  "recordSetup": {
+    "open": "Réglages de l'enregistrement",
+    "microphone": "Micro",
+    "systemMicrophone": "Le micro du système",
+    "microphoneN": "Micro {n}",
+    "inputLevel": "Niveau d'entrée",
+    "tooLoud": "Trop fort : éloignez-vous du micro ou baissez son gain.",
+    "tooQuiet": "Trop faible : rapprochez-vous du micro ou montez son gain.",
+    "good": "Bon niveau : parlez comme vous le ferez pendant la prise.",
+    "denied": "Le navigateur n'a pas reçu l'accès au micro.",
+    "noiseSuppression": "Réduire le bruit pendant l'enregistrement",
+    "noiseSuppressionHint": "La réduction de bruit du navigateur sur le micro. Désactivée, la voix reste telle quelle pour la voix studio.",
+    "preRoll": "Avant la prise",
+    "preRollHint": "Le film joue ces secondes avant que la prise commence à la tête de lecture, pour reprendre là où elle s'est arrêtée.",
+    "countIn": "Décompte 3",
+    "showScript": "Afficher le texte avec les plans",
+    "headphones": "Un casque garde le son du film hors de la prise.",
+    "takes": "Prises",
+    "thisTake": "En cours",
+    "hearTake": "Écouter cette prise",
+    "use": "Utiliser",
+    "useTake": "Utiliser une autre prise"
+  },
   "audioEffects": {
     "limiter": "Limiteur", "ceiling": "Plafond (dBFS)", "release": "Relâchement (ms)",
     "chain": "Chaîne d'effets", "add": "Ajouter un effet", "addPreset": "Ajouter un préréglage", "change": "Modifier l'effet", "move": "Déplacer l'effet", "remove": "Retirer l'effet", "bypass": "Contourner l'effet", "close": "Fermer les réglages de l'effet", "reorderHint": "Glisser ou appuyer sur Alt + Gauche/Droite pour réordonner", "presets": "Partir d'un préréglage", "effects": "Effets individuels",
@@ -2365,6 +2388,7 @@
     "jklPlaybackHint": "L lit en avant (plus vite à chaque fois), J en arrière, K arrête. J et K ne vont alors plus aux clés, et L ne lie plus les clips."
   },
   "timeline": {
+    "echoHeard": "Le son du film s'entend dans la prise. Utilisez un casque pour la suivante.",
     "momentaryLoudness": "Momentané",
     "integratedLoudness": "Depuis la lecture",
     "measurePassage": "Mesurer {from}–{to} s",
@@ -3190,6 +3214,8 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Other takes": "Autres prises",
+    "the other takes recorded over this passage (plan M11), newest first: [{ asset, duration }], one used in its place from the inspector": "les autres prises enregistrées sur ce passage (plan M11), la plus récente d'abord : [{ asset, duration }], l'une utilisée à sa place depuis l'inspecteur",
     "where the sound sits, left (-1) to right (1); animate it to move the sound across": "où se place le son, de gauche (-1) à droite (1) ; animez-le pour faire traverser le son",
     "Pan follows": "Panoramique qui suit",
     "a layer of the picture whose place across the frame the sound follows (left edge to right edge), in place of the pan": "un calque de l'image dont le son suit la place dans le cadre (du bord gauche au bord droit), à la place du panoramique",

@@ -1169,3 +1169,16 @@ svg.i.flip { transform: rotate(180deg); }
 /* the blade (plan L17): the clips are cut where they are clicked, a line shows where */
 .timeline.blade .clip { cursor: crosshair; }
 .tl-blade-line { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--danger, #e5484d); pointer-events: none; z-index: 4; }
+
+/* recording a voice-over (plan M11) */
+.record-setup { display: grid; gap: 8px; min-width: 260px; max-width: min(320px, calc(100vw - 24px)); padding: 10px; }
+.record-setup .row, .voice-takes .row { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.voice-takes { display: grid; gap: 6px; }
+.voice-takes .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.input-meter { flex: 1; max-width: 160px; height: 8px; border-radius: 4px; background: var(--surface-2, rgba(127,127,127,.2)); overflow: hidden; }
+.input-meter > span { display: block; height: 100%; background: var(--ok, #3c9); transition: width 60ms linear; }
+.input-meter > span.hot { background: var(--danger); }
+.record-setup-btn { width: 18px; margin-left: -6px; }
+.record-script { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 40; max-width: min(680px, calc(100vw - 24px)); padding: 10px 16px; border-radius: 10px; background: rgba(0,0,0,.78); color: #fff; text-align: center; pointer-events: none; }
+.record-script .now { font-size: 20px; line-height: 1.35; }
+.record-script .next { font-size: 14px; margin-top: 4px; color: rgba(255,255,255,.6); }

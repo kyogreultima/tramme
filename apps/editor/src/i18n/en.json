@@ -1,4 +1,27 @@
 {
+  "recordSetup": {
+    "open": "Recording settings",
+    "microphone": "Microphone",
+    "systemMicrophone": "The system's microphone",
+    "microphoneN": "Microphone {n}",
+    "inputLevel": "Input level",
+    "tooLoud": "Too loud: move back from the microphone or turn its gain down.",
+    "tooQuiet": "Too quiet: come closer to the microphone or turn its gain up.",
+    "good": "A good level: speak as you will in the take.",
+    "denied": "The browser was not allowed to use the microphone.",
+    "noiseSuppression": "Reduce the noise while recording",
+    "noiseSuppressionHint": "The browser's own noise reduction on the microphone. Off keeps the voice as it is, for the studio voice to clean.",
+    "preRoll": "Before the take",
+    "preRollHint": "The film played for these seconds before the take starts at the playhead, to pick up a take from where it stopped.",
+    "countIn": "Count 3",
+    "showScript": "Show the script with the shots",
+    "headphones": "Headphones keep the film out of the take.",
+    "takes": "Takes",
+    "thisTake": "Playing",
+    "hearTake": "Hear this take",
+    "use": "Use",
+    "useTake": "Use another take"
+  },
   "audioEffects": {
     "limiter": "Limiter", "ceiling": "Ceiling (dBFS)", "release": "Release (ms)",
     "chain": "Effect chain", "add": "Add effect", "addPreset": "Add effect preset", "change": "Change effect", "move": "Move effect", "remove": "Remove effect", "bypass": "Bypass effect", "close": "Close effect controls", "reorderHint": "Drag or press Alt + Left/Right to reorder", "presets": "Start from a preset", "effects": "Individual effects",
@@ -2365,6 +2388,7 @@
     "jklPlaybackHint": "L plays forwards (faster each time), J backwards, K stops. J and K then no longer go to the keys, and L no longer links clips."
   },
   "timeline": {
+    "echoHeard": "The film was heard in the take. Use headphones for the next one.",
     "momentaryLoudness": "Momentary",
     "integratedLoudness": "Since play",
     "measurePassage": "Measure {from}–{to} s",
