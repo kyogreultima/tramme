@@ -54,3 +54,15 @@ describe('a pattern exported (plan J9.3)', () => {
     expect(out.warnings.join(' ')).toMatch(/pattern/);
   });
 });
+
+describe('an image fill exported (plan J10)', () => {
+  const reg = builtinRegistry();
+  it('is the image framed in the layer\'s box in an SVG', () => {
+    const d = doc({ type: 'image', asset: 'pic', fit: 'cover', focus: [0.5, 0.5] });
+    d.assets = { pic: { type: 'image', src: 'p.png' } };
+    const readAsset = (id: string) => (id === 'pic' ? { data: new Uint8Array([1, 2, 3]), mime: 'image/png', width: 100, height: 50 } : null);
+    const svg = toSvg(d, reg, 0, { readAsset }).svg;
+    // the 200 × 200 box covered by the 100 × 50 image: four times its size, its middle kept
+    expect(svg).toMatch(/<image href="data:image\/png;base64,AQID" x="9900" y="10000" width="400" height="200"/);
+  });
+});

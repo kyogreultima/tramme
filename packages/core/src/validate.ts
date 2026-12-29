@@ -9,7 +9,7 @@ import { meshShaped } from './mesh.ts';
 import { compileExpr } from './expr.ts';
 import { pointer } from './ops.ts';
 import { asExpr, asKeyframed, asLink, propKind, staticValue } from './props.ts';
-import { CAMERA_SCHEMA, MASK_SCHEMA, PATTERN_REPEATS, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type PropDef, type PropSchema, type Registry } from './registry.ts';
+import { CAMERA_SCHEMA, IMAGE_FITS, MASK_SCHEMA, PATTERN_REPEATS, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type PropDef, type PropSchema, type Registry } from './registry.ts';
 import { addressDef, componentOf, PARAM_TYPES, paramDef, paramFits, sceneParamDef, sceneParams } from './components.ts';
 import { DocSchema } from './schema.ts';
 import type { ColorSpace, Composition, TrammeDoc } from './types.ts';
@@ -466,6 +466,13 @@ class Checker {
       }
       case 'paint': {
         if (typeof v === 'string') return this.colorIssue(v);
+        // an image framed in the layer (plan J10)
+        if (isObj(v) && v.type === 'image') {
+          const img = this.valueIssue({ type: 'asset', default: null, assetType: 'image' }, v.asset);
+          if (img) return `image fill: ${img}`;
+          if (!IMAGE_FITS.includes(v.fit) || !isVec2(v.focus)) return "image fill: fit 'cover', 'contain', 'fill' or 'none' and focus [x, y]";
+          return null;
+        }
         // a pattern (plan J9.3): an image of the project, a scale, an offset
         if (isObj(v) && v.type === 'pattern') {
           const img = this.valueIssue({ type: 'asset', default: null, assetType: 'image' }, v.asset);

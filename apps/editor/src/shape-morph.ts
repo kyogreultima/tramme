@@ -17,11 +17,13 @@ export const canMorph = (doc: TrammeDoc, compId: string, id: string, reg: Regist
   return !!l && l.type !== 'shape.boolean' && isShapeLayer(reg, l.type);
 };
 
-/** the basic shapes (the rectangle, the ellipse, the shapes drawn from an outline) and the project's other shapes in this composition */
+/** the basic shapes: the rectangle, the ellipse, the shapes drawn from an outline (their kinds) */
+export const basicShapes = (reg: Registry): string[] => ['shape.rect', 'shape.ellipse', ...reg.listNodes().filter((n) => n.outline && !n.shapeChildren && n.category === 'Shapes').map((n) => n.type)]
+  .filter((x, k, all) => reg.hasNode(x) && all.indexOf(x) === k);
+
+/** the basic shapes and the project's other shapes in this composition */
 export function morphTargets(doc: TrammeDoc, compId: string, id: string, reg: Registry): MorphTarget[] {
-  const basics = ['shape.rect', 'shape.ellipse', ...reg.listNodes().filter((n) => n.outline && !n.shapeChildren && n.category === 'Shapes').map((n) => n.type)]
-    .filter((x, k, all) => reg.hasNode(x) && all.indexOf(x) === k)
-    .map((type): MorphTarget => ({ kind: 'node', type, title: reg.node(type).title }));
+  const basics = basicShapes(reg).map((type): MorphTarget => ({ kind: 'node', type, title: reg.node(type).title }));
   const c = doc.compositions[compId];
   const layers = Object.keys(c?.layers ?? {}).filter((x) => x !== id && canMorph(doc, compId, x, reg)).map((x): MorphTarget => ({ kind: 'layer', id: x }));
   return [...basics, ...layers];

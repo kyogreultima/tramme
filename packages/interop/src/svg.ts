@@ -8,7 +8,7 @@
 // fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
 // motion blur are not part of a vector frame.
 
-import { drawnAs, meshColorAt, mixColor, alongPieces, taperedStroke, drawnPathOf, ellipseOutline, dashRuns, isDashed, runsDash, cornersAsked, rectCornersOutline, type CornerProps, layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { drawnAs, frameImage, meshColorAt, mixColor, alongPieces, taperedStroke, drawnPathOf, ellipseOutline, dashRuns, isDashed, runsDash, cornersAsked, rectCornersOutline, type CornerProps, layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
 import { exportedTextBox, fontOf, isBoxText, runAdvanceOf, runTypeOf } from './text-box.ts';
@@ -93,6 +93,14 @@ export class SvgWriter {
     const id = this.id('g');
     if (p.type === 'conic') { this.defs.push(conicPattern(id, p)); return `${attr}="url(#${id})"`; }
     if (p.type === 'mesh') { this.defs.push(meshPattern(id, p)); return `${attr}="url(#${id})"`; }
+    // an image framed in the layer's box (plan J10): one tile far larger than the box, the image where it is framed
+    if (p.type === 'image') {
+      const file = this.opts.readAsset?.(p.asset), b = this.paintBox;
+      if (!file || !b) { this.warn(`image fill "${p.asset}" not embedded`); return `${attr}="none"`; }
+      const f = frameImage(file.width, file.height, b, p.fit, p.focus), M = 1e4;
+      this.defs.push(`<pattern id="${id}" patternUnits="userSpaceOnUse" x="${n(b.x - M)}" y="${n(b.y - M)}" width="${n(b.w + 2 * M)}" height="${n(b.h + 2 * M)}"><image href="data:${file.mime};base64,${b64(file.data)}" x="${n(f.x - b.x + M)}" y="${n(f.y - b.y + M)}" width="${n(file.width * f.sx)}" height="${n(file.height * f.sy)}" preserveAspectRatio="none"/></pattern>`);
+      return `${attr}="url(#${id})"`;
+    }
     // a pattern (plan J9.3): its image in a tile, the tile as large as the picture where it does not repeat
     if (p.type === 'pattern') {
       const file = this.opts.readAsset?.(p.asset);
@@ -200,7 +208,16 @@ export class SvgWriter {
   }
 
   /** the node's own drawing in its local space */
+  /** the box of the layer being written: where an image fill is framed (plan J10) */
+  paintBox: { x: number; y: number; w: number; h: number } | null = null;
+
   content(L: EvaluatedLayer, compId: string, t: number): string {
+    const was = this.paintBox;
+    try { this.paintBox = L.node.bounds?.(L.props as never, {} as never) ?? null; } catch { this.paintBox = null; }
+    try { return this.contentOf(L, compId, t); } finally { this.paintBox = was; }
+  }
+
+  contentOf(L: EvaluatedLayer, compId: string, t: number): string {
     // a shape its path modifiers changed (plan J6): written as the path of its outline
     if (L.props.$outline) { const as = drawnAs(this.reg, L.node, L.props); return this.content({ ...L, node: as.node, layer: { ...L.layer, type: 'shape.path' }, props: { ...as.props, $outline: undefined } }, compId, t); }
     // a stroke inside or outside a closed shape (plan J3.1): twice as wide, half of it cut away by the shape
@@ -219,7 +236,7 @@ export class SvgWriter {
       return this.drawing({ ...L, props: { ...q, stroke: null } }, compId, t) + (body ? `<path d="${pathData(body)}" ${this.paint(q.stroke, 'fill')}/>` : '');
     }
     // a gradient along the stroke (plan J3.2): pieces of the outline, each of its colour, inside the trim and the dashes
-    const pv = q.strokeAlong && q.stroke && typeof q.stroke === 'object' && q.stroke.type !== 'mesh' && q.stroke.type !== 'pattern' && q.strokeWidth > 0 && this.isShape(L) ? this.shapePath(L) : null;
+    const pv = q.strokeAlong && q.stroke && typeof q.stroke === 'object' && 'stops' in q.stroke && q.strokeWidth > 0 && this.isShape(L) ? this.shapePath(L) : null;
     if (pv) {
       const L0 = pathLength(pv), runs = isTrimmed(q) ? trimRuns(q as TrimProps) : null;
       const kept = isDashed(q) ? dashRuns(L0, q.dash, q.dashGap ?? q.dash, q.dashOffset ?? 0, runs) : runs;

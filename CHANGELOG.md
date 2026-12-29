@@ -242,6 +242,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Mesh gradients: a grid of two to four colours each way spread over a box, mixed smoothly, animatable, written to SVG as fine squares and to Lottie as a linear gradient.
 - Pattern fills and strokes: an image of the project repeated both ways, across, down or once, scaled and moved, animatable, written to SVG as a pattern.
 - Edit a gradient in the picture (its ends, centre, radius or angle and its stops), forty ready gradients laid over the layer, and dithered mesh gradients.
+- Put an image or a video in a shape from its menu, and fill any shape with an image framed like an image layer (cover, contain, fill or its own size, with a focal point).
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -216,7 +216,7 @@ export function drawNode(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: 
   if (draw) {
     ctx.save();
     // a pattern paint's image found through the layer's host (plan J9.3)
-    try { const host = env.host(L.id); withPaintAssets((id) => host.asset<CanvasImageSource>(id), () => draw(ctx, as.props, host)); }
+    try { const host = env.host(L.id); let b = null; try { b = as.node.bounds?.(as.props, host) ?? null; } catch { b = null; } withPaintAssets((id) => host.asset<CanvasImageSource>(id), () => draw(ctx, as.props, host), b); }
     catch (e) { ctx.restore(); ctx.save(); nodeFailed(ctx, L, env, e); }
     ctx.restore();
   }

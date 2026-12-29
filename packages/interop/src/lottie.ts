@@ -414,7 +414,7 @@ class Exporter {
     }
     if (propKind(raw) !== 'static') this.warn(`animated gradient of "${layer.name ?? id}": frozen at its first frame`);
     // a pattern (plan J9.3): Lottie has none
-    if (value.type === 'pattern') { this.warn(`pattern of "${layer.name ?? id}": left out of Lottie, which has no image fill`); return null; }
+    if (value.type === 'pattern' || value.type === 'image') { this.warn(`${value.type === 'image' ? 'image fill' : 'pattern'} of "${layer.name ?? id}": left out of Lottie, which has no image fill`); return null; }
     // a mesh (plan J9.2): Lottie has none, a linear gradient from its first colour (top left) to its last (bottom right)
     if (value.type === 'mesh') {
       this.warn(`mesh gradient of "${layer.name ?? id}": a linear gradient in Lottie, which has no mesh one`);

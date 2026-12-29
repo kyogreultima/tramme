@@ -1449,6 +1449,13 @@
     "none": "Aucune police"
   },
   "inspector": {
+    "imageFill": "Image",
+    "imageFit": "Façon dont l'image remplit la forme",
+    "fitCover": "Couvre la forme",
+    "fitContain": "Entière, dans la forme",
+    "fitFill": "Étirée à la forme",
+    "fitNone": "À sa propre taille",
+    "imageFocus": "Point de l'image gardé au milieu (0 à 1)",
     "readyGradients": "Dégradés prêts…",
     "editGradientInPicture": "Modifier le dégradé dans l'image",
     "pattern": "Motif (une image répétée)",
@@ -1853,6 +1860,8 @@
     "camera": "Caméra (2,5D)"
   },
   "panel": {
+    "putInShape": "Mettre dans une forme",
+    "shapeOfName": "Forme de {name}",
     "morphInto": "Transformer en…",
     "morphBasics": "Formes de base",
     "morphInProject": "Dans le projet",

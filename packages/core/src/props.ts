@@ -109,7 +109,9 @@ function lerpPaint(a: Paint, b: Paint, p: number, space: ColorSpace): Paint {
     if (a.asset !== b.asset) return p < 1 ? a : b;
     return { ...(p < 0.5 ? a : b), scale: lerp(a.scale, b.scale, p), offset: lerpVec(a.offset, b.offset, p) as Vec2 };
   }
-  if (isPlainObject(a) && isPlainObject(b) && a.type !== 'mesh' && b.type !== 'mesh' && a.type !== 'pattern' && b.type !== 'pattern' && a.type === b.type && a.stops.length === b.stops.length) {
+  // two framings of one image: its focus moved (plan J10)
+  if (isPlainObject(a) && isPlainObject(b) && a.type === 'image' && b.type === 'image') return a.asset === b.asset ? { ...(p < 0.5 ? a : b), focus: lerpVec(a.focus, b.focus, p) as Vec2 } : p < 1 ? a : b;
+  if (isPlainObject(a) && isPlainObject(b) && 'stops' in a && 'stops' in b && a.type === b.type && a.stops.length === b.stops.length) {
     const stops = a.stops.map(([o, c], i) => [lerp(o, b.stops[i][0], p), mixColor(c, b.stops[i][1], p, space)] as [number, string]);
     // the gradient keeps how it mixes its own stops
     const mixes = (p < 0.5 ? a.space : b.space) ? { space: (p < 0.5 ? a.space : b.space)! } : {};

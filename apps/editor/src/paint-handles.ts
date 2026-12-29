@@ -18,7 +18,7 @@ const onCircle = (c: Vec2, deg: number, r = CONIC_R): Vec2 => { const a = ((deg 
 
 /** the points a paint shows, in the layer's space; none for a colour or a pattern */
 export function paintHandles(p: Paint): PaintHandle[] {
-  if (!p || typeof p === 'string' || p.type === 'pattern') return [];
+  if (!p || typeof p === 'string' || p.type === 'pattern' || p.type === 'image') return [];
   if (p.type === 'mesh') { const [x, y, w, h] = p.box; return [{ key: 'boxA', at: [x, y] }, { key: 'boxB', at: [x + w, y + h] }]; }
   // the stops between the ends (one at an end is moved with that end: in the inspector to bring it in)
   const stops = (along: (u: number) => Vec2): PaintHandle[] => p.stops.flatMap(([o], i) => (o > 0.001 && o < 0.999 || p.type === 'conic' ? [{ key: `stop:${i}`, at: along(o), stop: true }] : []));
@@ -45,7 +45,7 @@ export function movePaintHandle(p: G, key: string, q: Vec2): G {
     if (key === 'boxB') return { ...p, box: [x, y, Math.max(1, r1(pt[0] - x)), Math.max(1, r1(pt[1] - y))] };
     return p;
   }
-  if (p.type === 'pattern') return p;
+  if (p.type === 'pattern' || p.type === 'image') return p;
   const stop = /^stop:(\d+)$/.exec(key);
   if (stop) {
     const i = Number(stop[1]);

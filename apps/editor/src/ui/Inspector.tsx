@@ -4,7 +4,7 @@
 
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { applyOps, paintColors, PATTERN_REPEATS, takesPathMods, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue, type EvaluatedLayer, type Vec2 } from '@tramme/core';
+import { applyOps, IMAGE_FITS, paintColors, PATTERN_REPEATS, takesPathMods, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue, type EvaluatedLayer, type Vec2 } from '@tramme/core';
 import { comp, commit, draft, cancelDraft, S, viewDoc, select, toast, uiTime } from '../state.ts';
 import { decomposeOps, defaultLayout, REPEAT_LAYOUTS, type RepeatLayout } from '../repeater.ts';
 import { assetData, previewReady } from '../preview.ts';
@@ -853,11 +853,11 @@ function PaintField({ value, ctx, onCommit, onDraft, meshBox, address }: { value
     // a conic one comes round to its first colour (plan J9.1)
     else if (k === 'conic') onCommit({ type: 'conic', center: [0, 0], angle: 0, stops: [[0, base], [0.5, '#000000'], [1, base]], space: 'oklab' });
     // a mesh: three by three over the layer's box (plan J9.2), its colour in a corner and the middle
-    // a pattern: the project's first image, repeated at its own size (plan J9.3)
-    else if (k === 'pattern') {
+    // a pattern: the project's first image, repeated at its own size (plan J9.3); an image: framed in the layer (plan J10)
+    else if (k === 'pattern' || k === 'image') {
       const img = Object.entries(ctx.doc.assets).find(([, a]) => a.type === 'image' && !a.reference)?.[0];
       if (!img) { toast(t('inspector.patternNeedsImage')); return; }
-      onCommit({ type: 'pattern', asset: img, scale: 1, offset: [0, 0], repeat: 'both' });
+      onCommit(k === 'image' ? { type: 'image', asset: img, fit: 'cover', focus: [0.5, 0.5] } : { type: 'pattern', asset: img, scale: 1, offset: [0, 0], repeat: 'both' });
     }
     else if (k === 'mesh') onCommit({ type: 'mesh', box: meshBox ?? [-100, -100, 200, 200], columns: 3, rows: 3, colors: [base, '#FFC857', base, '#2EC4B6', base, '#FF4F79', base, '#7B61FF', base], space: 'oklab' });
     else onCommit({ type: 'radial', center: [0, 0], radius: 100, stops: [[0, base], [1, '#000000']], space: 'oklab' });
@@ -866,14 +866,15 @@ function PaintField({ value, ctx, onCommit, onDraft, meshBox, address }: { value
     { label: t('inspector.none'), onClick: () => switchTo('none') }, { label: t('inspector.color'), onClick: () => switchTo('color') },
     { label: t('inspector.linearGradient'), onClick: () => switchTo('linear') }, { label: t('inspector.radialGradient'), onClick: () => switchTo('radial') },
     { label: t('inspector.conicGradient'), onClick: () => switchTo('conic') }, { label: t('inspector.meshGradient'), onClick: () => switchTo('mesh') },
-    { label: t('inspector.pattern'), onClick: () => switchTo('pattern') },
+    { label: t('inspector.imageFill'), onClick: () => switchTo('image') }, { label: t('inspector.pattern'), onClick: () => switchTo('pattern') },
     // forty ready, laid over the layer's box (plan J9.4)
     { label: t('inspector.readyGradients'), icon: 'palette', onClick: () => openMenu(e, GRADIENT_PRESETS.map((g) => ({ label: t(g.name), onClick: () => { const b = meshBox ?? [-100, -100, 200, 200]; onCommit(presetPaint(g, { x: b[0], y: b[1], w: b[2], h: b[3] })); } }))) },
   ]);
   if (kind === 'none') return <button class="btn sm ghost" style={{ justifyContent: 'flex-start' }} onClick={menu}>{t('inspector.none')}<Icon name="chevronDown" /></button>;
   if (kind === 'color') return <><ColorField value={value as string} tokens={ctx.tokens} onDraft={onDraft} onCommit={onCommit} /><button class="icon-btn sm" style={{ flex: 'none' }} title={t('inspector.fillType')} onClick={menu}><Icon name="chevronDown" /></button></>;
+  if (kind === 'image') return <ImageFillRows g={value as Extract<Paint, { type: 'image' }>} ctx={ctx} onCommit={onCommit} menu={menu} />;
   if (kind === 'pattern') return <PatternRows g={value as Extract<Paint, { type: 'pattern' }>} ctx={ctx} onCommit={onCommit} menu={menu} />;
-  const g = value as Exclude<Paint, string | null | Extract<Paint, { type: 'pattern' }>>;
+  const g = value as Exclude<Paint, string | null | Extract<Paint, { type: 'pattern' | 'image' }>>;
   const shown = (c: string) => (c.startsWith('@') ? (ctx.tokens[c.slice(1)]?.value as string) : c);
   const css = g.type === 'mesh'
     ? `linear-gradient(90deg, ${g.colors.slice(0, g.columns).map(shown).join(', ')})`
@@ -909,6 +910,25 @@ function PaintField({ value, ctx, onCommit, onDraft, meshBox, address }: { value
         : g.type === 'conic'
         ? <div style={{ display: 'flex', gap: 4 }}><NumberField axis="X" value={g.center[0]} onCommit={(v) => onCommit({ ...g, center: [v, g.center[1]] })} /><NumberField axis="Y" value={g.center[1]} onCommit={(v) => onCommit({ ...g, center: [g.center[0], v] })} /><span data-conic-angle title={t('inspector.gradientAngle')} style={{ display: 'contents' }}><NumberField value={g.angle} step={1} unit="°" onCommit={(v) => onCommit({ ...g, angle: v })} /></span></div>
         : <div style={{ display: 'flex', gap: 4 }}><NumberField axis="X" value={g.center[0]} onCommit={(v) => onCommit({ ...g, center: [v, g.center[1]] })} /><NumberField axis="Y" value={g.center[1]} onCommit={(v) => onCommit({ ...g, center: [g.center[0], v] })} /><NumberField axis="R" value={g.radius} min={0} onCommit={(v) => onCommit({ ...g, radius: v })} /></div>}
+    </div>
+  );
+}
+
+/** an image fill's settings (plan J10): its image, how it is framed in the layer, the point kept at the middle */
+function ImageFillRows({ g, ctx, onCommit, menu }: { g: Extract<Paint, { type: 'image' }>; ctx: Ctx; onCommit: (v: unknown) => void; menu: (e: MouseEvent) => void }) {
+  const FIT = { cover: m('inspector.fitCover'), contain: m('inspector.fitContain'), fill: m('inspector.fitFill'), none: m('inspector.fitNone') };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+        <div style={{ flex: 1, minWidth: 0 }}><Field def={{ type: 'asset', default: null, assetType: 'image' }} value={g.asset} ctx={ctx} label={t('inspector.imageFill')} onDraft={() => {}} onCommit={(v) => { if (typeof v === 'string') onCommit({ ...g, asset: v }); }} /></div>
+        <button class="icon-btn sm" title={t('inspector.fillType')} onClick={menu}><Icon name="chevronDown" /></button>
+      </div>
+      <select data-image-fill="fit" value={g.fit} aria-label={t('inspector.imageFit')} onChange={(e) => onCommit({ ...g, fit: (e.currentTarget as HTMLSelectElement).value })}>
+        {IMAGE_FITS.map((f) => <option key={f} value={f}>{t(FIT[f])}</option>)}
+      </select>
+      <div style={{ display: 'flex', gap: 4 }} title={t('inspector.imageFocus')}>
+        <NumberField axis="X" value={g.focus[0]} step={0.01} min={0} max={1} onCommit={(v) => onCommit({ ...g, focus: [v, g.focus[1]] })} /><NumberField axis="Y" value={g.focus[1]} step={0.01} min={0} max={1} onCommit={(v) => onCommit({ ...g, focus: [g.focus[0], v] })} />
+      </div>
     </div>
   );
 }

@@ -108,7 +108,23 @@ export type Paint =
   | { type: 'mesh'; box: [number, number, number, number]; columns: number; rows: number; colors: string[]; space?: ColorSpace }
   /** a pattern (plan J9.3): an image of the project repeated (`both` ways, `across`, `down` or `none`), `scale` times its own size, moved by `offset` */
   | { type: 'pattern'; asset: string; scale: number; offset: Vec2; repeat?: PatternRepeat }
+  /** an image of the project framed in the layer's box as an image layer frames it (plan J10): `fit`, and `focus` the point of the image kept at the box's middle (0 to 1) */
+  | { type: 'image'; asset: string; fit: ImageFit; focus: Vec2 }
   | null;
+
+export const IMAGE_FITS = ['cover', 'contain', 'fill', 'none'] as const;
+export type ImageFit = (typeof IMAGE_FITS)[number];
+
+/** where an image of `iw` × `ih` is drawn to frame it in a box (the image layer's own framing, plan J10): its top left and its scale each way */
+export function frameImage(iw: number, ih: number, box: { x: number; y: number; w: number; h: number }, fit: ImageFit, focus: Vec2): { x: number; y: number; sx: number; sy: number } {
+  const { x, y, w, h } = box;
+  const s = fit === 'cover' ? Math.max(w / iw, h / ih) : fit === 'contain' ? Math.min(w / iw, h / ih) : 1;
+  const sx = fit === 'fill' ? w / iw : s, sy = fit === 'fill' ? h / ih : s;
+  let ox = x + w / 2 - iw * focus[0] * sx, oy = y + h / 2 - ih * focus[1] * sy;
+  // covering, it never shows past its own edges
+  if (fit === 'cover') { ox = Math.min(x, Math.max(x + w - iw * sx, ox)); oy = Math.min(y, Math.max(y + h - ih * sy, oy)); }
+  return { x: ox, y: oy, sx, sy };
+}
 
 export const PATTERN_REPEATS = ['both', 'across', 'down', 'none'] as const;
 export type PatternRepeat = (typeof PATTERN_REPEATS)[number];
@@ -116,7 +132,7 @@ export type PatternRepeat = (typeof PATTERN_REPEATS)[number];
 /** a gradient made of stops (not a mesh) */
 export type StopGradient = Extract<Paint, { stops: [number, string][] }>;
 /** the colours a gradient is made of: its stops', or its mesh's (plan J9.2); a pattern has none of its own */
-export const paintColors = (p: Exclude<Paint, string | null>): string[] => (p.type === 'mesh' ? p.colors : p.type === 'pattern' ? [] : p.stops.map((s) => s[1]));
+export const paintColors = (p: Exclude<Paint, string | null>): string[] => (p.type === 'mesh' ? p.colors : p.type === 'pattern' || p.type === 'image' ? [] : p.stops.map((s) => s[1]));
 
 /** a path as in Lottie: vertices, in and out tangents relative to each vertex (optional: straight lines) */
 export interface PathValue {

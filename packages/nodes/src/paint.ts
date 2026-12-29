@@ -2,7 +2,7 @@
 // layer's local space (pixels), and Lottie-style paths.
 
 import type { Host, Paint, PathValue, PropSchema, StrokeStyleProps } from '@tramme/core';
-import { alongPieces, meshColorAt, paintAssetOf, taperedStroke, WIDTH_PROFILES, dashRuns, isDashed, mixColor, parseColor, type MeshPaint, pathD, pathLength, runsDash, trimRuns, type ColorSpace } from '@tramme/core';
+import { alongPieces, frameImage, meshColorAt, paintAssetOf, paintBox, taperedStroke, WIDTH_PROFILES, dashRuns, isDashed, mixColor, parseColor, type MeshPaint, pathD, pathLength, runsDash, trimRuns, type ColorSpace } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
 
 /** how many stops at most between two of a gradient's, mixed in its colour space: the canvas then only joins near colours in sRGB (plan B23) */
@@ -60,6 +60,16 @@ const PATTERN_MODE = { both: 'repeat', across: 'repeat-x', down: 'repeat-y', non
 export function canvasPaint(ctx: CanvasRenderingContext2D, paint: Paint): string | CanvasGradient | CanvasPattern | null {
   if (paint === null || paint === undefined) return null;
   if (typeof paint === 'string') return paint;
+  // an image framed in the layer's box (plan J10)
+  if (paint.type === 'image') {
+    const img = paintAssetOf<CanvasImageSource & { width: number; height: number; naturalWidth?: number; naturalHeight?: number }>(paint.asset), b = paintBox();
+    const iw = img ? img.naturalWidth || img.width : 0, ih = img ? img.naturalHeight || img.height : 0;
+    const pat = img && b && iw && ih ? ctx.createPattern(img, 'no-repeat') : null;
+    if (!pat || !b) return null;
+    const f = frameImage(iw, ih, b, paint.fit, paint.focus);
+    pat.setTransform(new DOMMatrix([f.sx, 0, 0, f.sy, f.x, f.y]));
+    return pat;
+  }
   if (paint.type === 'pattern') {
     const img = paintAssetOf<CanvasImageSource>(paint.asset);
     const pat = img && ctx.createPattern(img, PATTERN_MODE[paint.repeat ?? 'both']);
@@ -145,7 +155,7 @@ export function fillStroke(ctx: CanvasRenderingContext2D, path: Path2D, p: { fil
     return;
   }
   // a gradient along the stroke: short pieces each of its colour, inside the trim and the dashes
-  if (p.strokeAlong && p.stroke && typeof p.stroke === 'object' && p.stroke.type !== 'mesh' && p.stroke.type !== 'pattern' && p.strokeWidth > 0 && shape) {
+  if (p.strokeAlong && p.stroke && typeof p.stroke === 'object' && 'stops' in p.stroke && p.strokeWidth > 0 && shape) {
     const pv = shape(), runs = trim ? trimRuns(trim) : null, L = trim?.total ?? total?.() ?? pathLength(pv);
     const kept = isDashed(p) ? dashRuns(L, p.dash!, p.dashGap ?? p.dash!, p.dashOffset ?? 0, runs) : runs;
     ctx.lineWidth = p.strokeWidth;

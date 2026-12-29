@@ -12,7 +12,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { canLink, linkLayersOps } from '../link-layers.ts';
 import { canDrawByHand, drawByHandOps } from '../hand-drawn.ts';
 import { applyCombineOps, canCombine, combineOps } from '../shape-ops.ts';
-import { canMorph, morphOps, morphTargets, type MorphTarget } from '../shape-morph.ts';
+import { basicShapes, canMorph, morphOps, morphTargets, type MorphTarget } from '../shape-morph.ts';
+import { canPutInShape, putInShapeOps } from '../put-in-shape.ts';
 import { canRepeat, repeatOps } from '../repeater.ts';
 import { addLayer, applyOps, presetLayerOf, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext , embeddable, fontNames } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
@@ -389,6 +390,14 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(l.type === 'shape.boolean' ? [{ label: t('panel.applyShapeOp'), icon: 'path' as const, onClick: () => {
       const made = applyCombineOps(S.doc.peek(), S.compId.peek(), id, S.registry.peek(), S.time.peek(), (k) => `${layerName(id, l)}${k ? ` ${k + 1}` : ''}`);
       if (made && commit(t('panel.applyShapeOp'), made.ops)) select(made.ids);
+    } }] : []),
+    // a picture or a film seen through a shape (plan J10)
+    ...(sel.length === 1 && canPutInShape(S.doc.peek(), S.compId.peek(), id) ? [{ label: t('panel.putInShape'), icon: 'frame' as const, onClick: () => {
+      const reg = S.registry.peek();
+      openMenu(at, basicShapes(reg).map((type): MenuItem => ({ label: tr(reg.node(type).title), onClick: () => {
+        const made = putInShapeOps(S.doc.peek(), S.compId.peek(), id, reg, type, S.time.peek(), { shape: t('panel.shapeOfName', { name: layerName(id, l) }), group: layerName(id, l) });
+        if (made && commit(t('panel.putInShape'), made.ops)) select([made.group]);
+      } })));
     } }] : []),
     // a shape turned into another (plan J8): the basic shapes, then the project's
     ...(sel.length === 1 && canMorph(S.doc.peek(), S.compId.peek(), id, S.registry.peek()) ? [{ label: t('panel.morphInto'), icon: 'curve' as const, onClick: () => {
