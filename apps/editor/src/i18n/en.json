@@ -4414,6 +4414,16 @@
     "onOff": "Turn {name} on or off",
     "flat": "Off"
   },
+  "voiceStudio": {
+    "section": "Voice",
+    "run": "Studio voice",
+    "said": "Make {name} a studio voice",
+    "label": "Studio voice",
+    "done": "{name} sounds like a studio voice",
+    "after": "After (play before)",
+    "before": "Before (play after)",
+    "compareHint": "Plays the voice as it was before the studio voice, while this is on"
+  },
   "musicKey": {
     "label": "Bring a music into a key",
     "done": "{from} moved {n} semitone(s) into {to}"

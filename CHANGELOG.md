@@ -258,6 +258,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Ducking music under a voice no longer needs a transcript: the voice layers are listened to in any language, the dip can start ahead of the voice, and the volume curve is drawn on the clip with keys to drag.
 - Fit a music to the film: three versions (bars cut out, a part looped, intro and ending kept), each exactly as long as the film with every join on a bar, to listen to before choosing.
 - Bring a music into the key of another (or a key named): the smallest move in semitones, onto the relative key when the modes differ, its length kept.
+- Voice repairs before the noise is taken out (mains hum, clicks, clipped peaks, room reverberation, wind, breaths), and a Studio voice button that repairs, cleans, equalises, compresses and levels a voice, with a before/after.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

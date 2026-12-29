@@ -333,6 +333,8 @@
 .fade-curve.l { left: 0; }
 .fade-curve.r { right: 0; }
 .fade-curve .cut { fill: color-mix(in oklab, var(--bg, #000) 45%, transparent); }
+.studio { display: flex; gap: 6px; flex-wrap: wrap; padding: 2px 0 6px; }
+.studio .btn.on { background: var(--warn, #e8a33b); color: var(--on-accent, #fff); }
 .music-fit { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; min-width: min(420px, 86vw); }
 .music-fit-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-sm, 6px); flex-wrap: wrap; }
 .music-fit-row.on { border-color: var(--accent); }

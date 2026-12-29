@@ -3173,6 +3173,24 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "off": "désactivé",
+    "takes the background noise out of a voice (a sound or a video layer), and on request repairs it first (plan M8): a mains hum, clicks, clipped peaks, the room's reverberation, the wind, the breaths between sentences; the cleaned voice saved beside the original, which stays; the layer plays the two mixed by its Clean voice amount": "retire le bruit de fond d'une voix (un calque son ou vidéo) et, sur demande, la répare d'abord (plan M8) : ronflement du secteur, clics, crêtes écrêtées, réverbération de la pièce, vent, respirations entre les phrases ; la voix nettoyée est enregistrée à côté de l'originale, qui reste ; le calque joue les deux mêlées selon sa propriété Voix nettoyée",
+    "the background noise taken out (RNNoise)": "le bruit de fond retiré (RNNoise)",
+    "Hum": "Ronflement",
+    "a mains hum and its harmonics notched out: auto finds 50 or 60 Hz": "un ronflement du secteur et ses harmoniques retirés : auto trouve 50 ou 60 Hz",
+    "Clicks": "Clics",
+    "clicks and pops (mouth noises, a cable) drawn again from the sound around them": "les clics et claquements (bruits de bouche, câble) redessinés à partir du son autour",
+    "Clipping": "Écrêtage",
+    "clipped peaks (a voice recorded too loud) drawn again": "les crêtes écrêtées (une voix enregistrée trop fort) redessinées",
+    "Reverberation": "Réverbération",
+    "how much of the room's late reverberation is lowered (0.5 for a bare room)": "combien la réverbération tardive de la pièce est baissée (0,5 pour une pièce nue)",
+    "the rumble of wind on the microphone lowered": "le grondement du vent sur le micro baissé",
+    "Breaths (dB)": "Respirations (dB)",
+    "how far the breaths and the room between sentences are brought down": "de combien les respirations et la pièce entre les phrases sont baissées",
+    "Studio voice": "Voix de studio",
+    "a voice made to sound recorded in a studio in one go (plan M8): its file repaired and cleaned (hum found, clicks, clipping, a little of the room, the noise, the breaths down 8 dB), then a clear voice equaliser, a compressor, a de-esser, a limiter and its level at -16 LUFS; what it was before is kept, for the before/after": "une voix qui sonne enregistrée en studio, en une fois (plan M8) : son fichier réparé et nettoyé (ronflement trouvé, clics, écrêtage, un peu de la pièce, le bruit, les respirations baissées de 8 dB), puis un égaliseur de voix claire, un compresseur, un dé-esseur, un limiteur et son niveau à -16 LUFS ; ce qu'elle était avant est gardé, pour l'avant/après",
+    "Before the studio voice": "Avant la voix de studio",
+    "what the studio voice changed, as it was before (plan M8): { clean, eq, dynamics, gain, compress, eqLow, eqMid, eqHigh }; the inspector plays it for a before/after": "ce que la voix de studio a changé, tel que c'était avant (plan M8) : { clean, eq, dynamics, gain, compress, eqLow, eqMid, eqHigh } ; l'inspecteur le fait entendre pour un avant/après",
     "Bring a music into a key": "Mettre une musique dans une tonalité",
     "moves a music up or down in semitones, its length kept, into the key of another music (a layer) or a key named (\"A minor\"): the smallest move, onto the relative key when the modes differ": "monte ou descend une musique en demi-tons, sa durée gardée, dans la tonalité d'une autre musique (un calque) ou d'une tonalité nommée (« A minor ») : le plus petit déplacement, vers la tonalité relative quand les modes diffèrent",
     "the sound layer to move": "le calque son à déplacer",
@@ -6936,6 +6954,16 @@
     "set": "Régler la dynamique",
     "onOff": "Activer ou couper : {name}",
     "flat": "Tout couper"
+  },
+  "voiceStudio": {
+    "section": "Voix",
+    "run": "Voix de studio",
+    "said": "Faire de {name} une voix de studio",
+    "label": "Voix de studio",
+    "done": "{name} sonne comme une voix de studio",
+    "after": "Après (écouter avant)",
+    "before": "Avant (écouter après)",
+    "compareHint": "Fait entendre la voix telle qu'elle était avant la voix de studio, tant que c'est activé"
   },
   "musicKey": {
     "label": "Mettre une musique dans une tonalité",
