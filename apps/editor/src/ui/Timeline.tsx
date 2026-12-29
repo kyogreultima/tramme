@@ -33,7 +33,7 @@ import { VoiceScriptHost } from './VoiceScript.tsx';
 import { clearRangeOps, setRangeOps } from '../exportspan.ts';
 import { syncClips } from '../sync.ts';
 import { makeMulticam } from './Multicam.tsx';
-import { matchLooks } from '../looks-run.ts';
+import { autoLooks, matchAllLooks, matchLooks } from '../looks-run.ts';
 import { FILM_H, FILM_W, filmThumb, filmVersion } from '../filmstrip.ts';
 import { GraphEditor } from './GraphEditor.tsx';
 import { addLayerMenu, FoldButtons, openLayerMenu, ShyButton } from './LeftPanel.tsx';
@@ -548,6 +548,11 @@ export function Timeline() {
         { label: t('timeline.syncBySound'), icon: 'audio', disabled: S.selection.peek().length < 2 || !S.selection.peek().includes(id), onClick: () => { void syncClips(S.selection.peek()); } },
         { label: t('timeline.makeMulticam'), icon: 'film', disabled: S.selection.peek().filter((x) => c.layers[x]?.type === 'video').length < 2 || !S.selection.peek().includes(id), onClick: () => { void makeMulticam(S.selection.peek()); } },
         { label: t('timeline.matchLook'), icon: 'palette', disabled: S.selection.peek().filter((x) => c.layers[x]?.type === 'video' || c.layers[x]?.type === 'image').length < 2 || !S.selection.peek().includes(id), onClick: () => { void matchLooks(S.selection.peek()); } },
+        // corrected alone, or every shot brought to this one (plan N7)
+        ...(l.type === 'video' || l.type === 'image' ? [
+          { label: t('looks.auto'), icon: 'palette' as const, onClick: () => { const sel = S.selection.peek(); void autoLooks(sel.includes(id) ? sel : [id]); } },
+          { label: t('looks.matchAll'), icon: 'palette' as const, onClick: () => { void matchAllLooks(id); } },
+        ] : []),
         { label: t('timeline.crossfade'), icon: 'compare', detail: t('timeline.crossfadeHint'), disabled: !fade, onClick: () => fade && commit(t('timeline.crossfade'), fade.ops) },
         {
           label: transitionOf(l) ? t('timeline.changeTransition') : t('timeline.addTransition'), icon: 'effects', detail: t('timeline.transitionHint'),

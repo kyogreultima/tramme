@@ -4,7 +4,7 @@
 // The plan is one function (the timeline's menu and the assistant's tool use
 // it); `matchLooks` is the menu's action.
 
-import { lookStatsOf, matchGrade, staticValue, type Layer, type LookStats, type Op, type TrammeDoc, type VideoAsset } from '@tramme/core';
+import { autoGrade, lookStatsOf, matchGrade, staticValue, type Layer, type LookStats, type Op, type TrammeDoc, type VideoAsset } from '@tramme/core';
 import { commit, S, toast } from './state.ts';
 import { assetData, preview } from './preview.ts';
 import { matchLookOps } from './looks.ts';
@@ -59,4 +59,32 @@ export async function matchLooks(ids: string[]): Promise<boolean> {
   const { ops, notes } = await lookPlan(S.doc.peek(), S.compId.peek(), ids, S.time.peek());
   for (const n of notes) toast(n.kind === 'few' ? t('timeline.matchNeedsTwo') : t('timeline.matchNoPicture', { name: n.clip }), 'error');
   return ops.length > 0 && commit(t('timeline.matchLook'), ops);
+}
+
+/** each clip corrected alone: neutral colours and a middle exposure (plan N7), as wheels; a picture not read yet is said */
+export async function autoPlan(doc: TrammeDoc, compId: string, ids: string[], now: number): Promise<{ ops: Op[]; notes: LookNote[] }> {
+  const c = doc.compositions[compId], notes: LookNote[] = [], ops: Op[] = [];
+  const where = (id: string) => { const l = c.layers[id], a = l.in ?? 0, b = l.out ?? c.duration; return now >= a && now < b ? now : (a + b) / 2; };
+  await preview.settled();
+  for (const id of ids.filter((x) => c.layers[x]?.type === 'video' || c.layers[x]?.type === 'image')) {
+    const own = await statsOf(c.layers[id], where(id));
+    if (!own) { notes.push({ kind: 'nopicture', clip: id }); continue; }
+    ops.push(...matchLookOps(doc, compId, id, autoGrade(own)));
+  }
+  return { ops, notes };
+}
+
+/** « Correct the colour »: the clips chosen made neutral and well exposed, one undo (plan N7) */
+export async function autoLooks(ids: string[]): Promise<boolean> {
+  const { ops, notes } = await autoPlan(S.doc.peek(), S.compId.peek(), ids, S.time.peek());
+  for (const n of notes) if (n.kind === 'nopicture') toast(t('timeline.matchNoPicture', { name: n.clip }), 'error');
+  return ops.length > 0 && commit(t('looks.auto'), ops);
+}
+
+/** « Match every shot to this one »: every picture clip of the composition brought to this one's look (plan N7) */
+export async function matchAllLooks(ref: string): Promise<boolean> {
+  const c = S.doc.peek().compositions[S.compId.peek()];
+  const all = Object.keys(c.layers).filter((id) => id !== ref && (c.layers[id].type === 'video' || c.layers[id].type === 'image') && c.layers[id].visible !== false);
+  if (!all.length) { toast(t('timeline.matchNeedsTwo'), 'error'); return false; }
+  return matchLooks([ref, ...all]);
 }

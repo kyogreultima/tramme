@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lookStatsOf, matchGrade, wheelsApply, type LookStats } from '../src/index.ts';
+import { AUTO_GREY, autoGrade, lookStatsOf, matchGrade, wheelsApply, type LookStats } from '../src/index.ts';
 
 const WHEELS_OFF = { lift: [0, 0], liftLevel: 0, gamma: [0, 0], gammaLevel: 0, gain: [0, 0], gainLevel: 0 };
 
@@ -68,5 +68,50 @@ describe('the colour wheels, as the effect applies them', () => {
 
   it('raise the highlights with the gain level', () => {
     expect(wheelsApply([0.5, 0.5, 0.5], { ...WHEELS_OFF, gainLevel: 0.2 } as never)[0]).toBeCloseTo(0.6, 5);
+  });
+});
+
+describe('correcting a shot alone (plan N7)', () => {
+  /** a picture of grey ramps through a cast: each pixel's grey times the cast, as a camera badly balanced makes it */
+  const picture = (cast: [number, number, number], scale = 1) => {
+    const px = new Uint8ClampedArray(64 * 64 * 4);
+    for (let i = 0; i < 64 * 64; i++) {
+      const g = ((i % 64) / 63) * 0.8 * scale + 0.05;
+      for (let c = 0; c < 3; c++) px[i * 4 + c] = Math.round(Math.min(1, g * cast[c]) * 255);
+      px[i * 4 + 3] = 255;
+    }
+    return px;
+  };
+  /** the vectorscope's reading of the corrected picture: each colour's mean through the wheels */
+  const after = (px: Uint8ClampedArray) => {
+    const p = autoGrade(lookStatsOf(px)), out = new Uint8ClampedArray(px.length);
+    for (let i = 0; i < px.length; i += 4) { const c = wheelsApply([px[i] / 255, px[i + 1] / 255, px[i + 2] / 255], p); for (let k = 0; k < 3; k++) out[i + k] = Math.round(c[k] * 255); out[i + 3] = 255; }
+    return lookStatsOf(out);
+  };
+  const luma = (m: number[]) => 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2];
+
+  it('takes a blue cast off: the colours average to grey', () => {
+    const before = lookStatsOf(picture([0.85, 0.95, 1.2])), fixed = after(picture([0.85, 0.95, 1.2]));
+    const spread = (m: number[]) => Math.max(...m) - Math.min(...m);
+    expect(spread(before.mean)).toBeGreaterThan(0.1);
+    expect(spread(fixed.mean)).toBeLessThan(0.03);
+  });
+
+  it('brings a dark shot towards a middle grey, a step at a time, and leaves a good one as it is', () => {
+    const dark = picture([1, 1, 1], 0.5), y0 = luma(lookStatsOf(dark).mean), y1 = luma(after(dark).mean);
+    expect(y1).toBeGreaterThan(y0 + 0.05);
+    expect(y1).toBeLessThanOrEqual(AUTO_GREY + 0.02);
+    const good = picture([1, 1, 1]);
+    expect(autoGrade(lookStatsOf(good)).gainLevel).toBeCloseTo(0, 1);
+  });
+
+  it('never pushes the highlights into white', () => {
+    // a dark picture with a bright window: brightening it stops before the window clips
+    const px = picture([1, 1, 1], 0.4);
+    for (let i = 0; i < 64 * 4; i++) { px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = 240; }
+    const s = lookStatsOf(px);
+    expect(s.high).toBeGreaterThan(0.9);
+    const p = autoGrade(s), lit = wheelsApply([s.high!, s.high!, s.high!], p);
+    expect(Math.max(...lit)).toBeLessThan(0.985);
   });
 });

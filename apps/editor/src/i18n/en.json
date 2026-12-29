@@ -760,6 +760,8 @@
     }
   },
   "looks": {
+    "auto": "Correct the colour",
+    "matchAll": "Match every shot to this one",
     "essentials": "Essentials",
     "film": "Film stocks",
     "time": "Seasons and hours",

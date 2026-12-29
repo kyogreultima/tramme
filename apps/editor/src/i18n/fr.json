@@ -760,6 +760,8 @@
     }
   },
   "looks": {
+    "auto": "Corriger la couleur",
+    "matchAll": "Accorder tous les plans sur celui-ci",
     "essentials": "Essentiels",
     "film": "Pellicules",
     "time": "Saisons et heures",
