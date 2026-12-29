@@ -5,7 +5,8 @@
 
 import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat, Output, Quality } from 'mediabunny';
 import { encodableVideo } from './encoders.ts';
-import { extensionOf, formatOf } from '@tramme/project';
+import { extensionOf, formatOf, PICTURES_CONVERTED } from '@tramme/project';
+import { readTiff } from '@tramme/interop';
 import { AVC_FROM_STREAM } from './avc.ts';
 import { canvas } from './perception.ts';
 import { t } from './i18n/index.ts';
@@ -50,7 +51,9 @@ export async function mediaByContent(file: Blob): Promise<{ kind: 'video' | 'aud
     const mime = (await input.getFormat()).mimeType.split(';')[0], v = await input.getPrimaryVideoTrack(), a = await input.getPrimaryAudioTrack();
     if (!v && !a) return null;
     const kind = v ? 'video' : 'audio';
-    const ext = EXT_OF_MIME[mime] ?? EXT_OF_MIME[mime.toLowerCase()] ?? (kind === 'video' ? 'mp4' : 'm4a');
+    // a container the project does not keep (Ogg video, AVI…) is not given another's name
+    const ext = EXT_OF_MIME[mime] ?? EXT_OF_MIME[mime.toLowerCase()];
+    if (!ext) return null;
     // a sound alone in a video's container is kept under the sound's extension
     return { kind, ext: kind === 'audio' && ext === 'mp4' ? 'm4a' : kind === 'audio' && ext === 'webm' ? 'weba' : kind === 'audio' && ext === 'mkv' ? 'weba' : ext };
   } catch { return null; } finally { input?.dispose(); }
@@ -59,8 +62,34 @@ export async function mediaByContent(file: Blob): Promise<{ kind: 'video' | 'aud
 /** a file brought in, renamed after what it holds when its name says nothing a project takes and its bytes are a video or a sound; as it was otherwise */
 export async function knownName(file: File): Promise<File> {
   if (formatOf(file.name)) return file;
+  if (PICTURES_CONVERTED.includes(extensionOf(file.name))) return (await pictureAsPng(file)) ?? file;
   const found = await mediaByContent(file);
   return found ? new File([file], `${file.name.replace(/\.[^./]*$/, '') || 'media'}.${found.ext}`, { type: file.type, lastModified: file.lastModified }) : file;
+}
+
+/**
+ * A picture a project does not keep as it is (TIFF, HEIC, BMP) made into a
+ * PNG as it comes in (plan N1.4): a TIFF read here, the others by the
+ * browser when it knows them; null when neither can, so it is refused with
+ * what to do.
+ */
+export async function pictureAsPng(file: File): Promise<File | null> {
+  const name = `${file.name.replace(/\.[^./]*$/, '') || 'picture'}.png`;
+  try {
+    let c: HTMLCanvasElement | OffscreenCanvas;
+    if (/^tiff?$/.test(extensionOf(file.name))) {
+      const p = readTiff(new Uint8Array(await file.arrayBuffer()));
+      c = new OffscreenCanvas(p.width, p.height);
+      (c.getContext('2d') as OffscreenCanvasRenderingContext2D).putImageData(new ImageData(p.rgba as Uint8ClampedArray<ArrayBuffer>, p.width, p.height), 0, 0);
+    } else {
+      const bitmap = await createImageBitmap(file);
+      c = new OffscreenCanvas(bitmap.width, bitmap.height);
+      (c.getContext('2d') as OffscreenCanvasRenderingContext2D).drawImage(bitmap, 0, 0);
+      bitmap.close();
+    }
+    const png = await (c as OffscreenCanvas).convertToBlob({ type: 'image/png' });
+    return new File([png], name, { type: 'image/png', lastModified: file.lastModified });
+  } catch (e) { console.warn('[tramme] picture not read:', (e as Error).message); return null; }
 }
 
 /** what to say of a media file before it is imported: a refusal (and why, and what to do), a warning it is imported with, or nothing */

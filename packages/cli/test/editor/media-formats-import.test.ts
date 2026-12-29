@@ -71,4 +71,37 @@ describe.skipIf(!CHROME)('files the player reads', () => {
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 300_000);
+
+  it('makes TIFF and BMP pictures into PNG, and refuses the rest with what to do', async () => {
+    const f = (name: string) => path.join(dir, name);
+    ff('-f', 'lavfi', '-i', 'testsrc2=size=64x48:rate=1:duration=1', '-frames:v', '1', '-pix_fmt', 'rgb24', '-c:v', 'tiff', '-compression_algo', 'lzw', f('scan.tiff'));
+    ff('-f', 'lavfi', '-i', 'color=c=orange:size=64x48:rate=1:duration=1', '-frames:v', '1', f('old.bmp'));
+    for (const [name, args] of [['film.avi', ['-c:v', 'mpeg4']], ['film.flv', ['-c:v', 'flv1']], ['film.3gp', ['-c:v', 'libx264', '-pix_fmt', 'yuv420p']], ['film.ogv', ['-c:v', 'libtheora']]] as const) {
+      try { ff(...PICTURE, ...args, f(name)); } catch { fs.writeFileSync(f(name), 'not made by this FFmpeg'); }
+    }
+    ff(...TONE, '-c:a', 'pcm_s16be', f('take.aiff'));
+    fs.writeFileSync(f('layers.psd'), Buffer.from('8BPS'));
+    fs.writeFileSync(f('phone.heic'), Buffer.from('ftypheic'));
+    const p = await openProject(editor.url, { width: 320, height: 180, duration: 2 });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
+      await p.open();
+      await page.evaluate(() => document.querySelector<HTMLElement>('[data-tour="left-tab-assets"]')!.click());
+      const input = await page.waitForSelector('.panel-body input[type=file][accept]');
+      // every message kept as it shows, however short it stays
+      await page.evaluate(() => { const w = window as any; w.__said = []; new MutationObserver(() => { for (const x of document.querySelectorAll('.toast')) { const s = x.textContent ?? ''; if (!w.__said.includes(s)) w.__said.push(s); } }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
+      await input!.uploadFile(...['scan.tiff', 'old.bmp', 'film.avi', 'film.flv', 'film.3gp', 'film.ogv', 'take.aiff', 'layers.psd', 'phone.heic'].map(f));
+      await page.waitForFunction(() => Object.keys((window as any).__tramme.S.doc.peek().assets).length >= 3 && /phone\.heic/.test((window as any).__said.join(' ')), { timeout: 60_000 });
+      const assets = await page.evaluate(() => Object.values((window as any).__tramme.S.doc.peek().assets as Record<string, { src: string; type: string }>).map((a) => [a.src.split('/').pop(), a.type]).sort());
+      // a 3GP is an MP4 inside: read by its bytes, kept as one
+      expect(assets).toEqual([['film.mp4', 'video'], ['old.png', 'image'], ['scan.png', 'image']]);
+      const said = (await page.evaluate(() => (window as any).__said as string[])).join('\n');
+      for (const name of ['film.avi', 'film.flv', 'film.ogv']) expect(said).toContain(`${name}: this video format does not play in a browser`);
+      expect(said).toContain('ffmpeg -i "film.avi" -c:v libx264');
+      expect(said).toContain('take.aiff: this sound format does not play in a browser');
+      expect(said).toContain('layers.psd: a Photoshop file is not read yet');
+      expect(said).toContain('phone.heic: this picture could not be read here');
+    } finally { await p.close(); }
+  }, 300_000);
 });

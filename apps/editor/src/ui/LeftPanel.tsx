@@ -30,7 +30,7 @@ import { clipFromRange } from '../subclips.ts';
 import { binsOf, filterAssets, removeTagOps, setBinOps, type AssetFilter } from '../bins.ts';
 import { assetData, preview } from '../preview.ts';
 import { mediaDuration } from '../perception.ts';
-import { acceptOf, AUDIO_ELSEWHERE, extensionOf, formatOf, manifestOf, VIDEO_ELSEWHERE } from '@tramme/project';
+import { acceptOf, AUDIO_ELSEWHERE, extensionOf, formatOf, manifestOf, PICTURES_CONVERTED, PICTURES_ELSEWHERE, VIDEO_ELSEWHERE } from '@tramme/project';
 import { copiesIn } from '../installed.ts';
 import { packBySrc, packContext, packFilesFor, packIdOf, packUpdates, shippedPacks, type PackEntry, type PackUpdate } from '../packs.ts';
 import { stackOps } from '../presets.ts';
@@ -631,8 +631,10 @@ function typeOfFile(name: string): Asset['type'] | null {
 /** videos and sounds neither a browser nor the editor's player reads (AVI, WMV…): refused, with what to do instead */
 const unsupported = (name: string) => {
   const ext = extensionOf(name);
-  if (VIDEO_ELSEWHERE.includes(ext)) return t('panel.videoFormatName', { name });
-  if (AUDIO_ELSEWHERE.includes(ext)) return t('panel.audioFormatName', { name });
+  if (VIDEO_ELSEWHERE.includes(ext)) return t('panel.videoConvertName', { name, command: `ffmpeg -i "${name}" -c:v libx264 -pix_fmt yuv420p -c:a aac "${name.replace(/\.[^.]+$/, '')}.mp4"` });
+  if (AUDIO_ELSEWHERE.includes(ext)) return t('panel.audioConvertName', { name, command: `ffmpeg -i "${name}" "${name.replace(/\.[^.]+$/, '')}.wav"` });
+  if (PICTURES_CONVERTED.includes(ext)) return t('panel.pictureUnreadName', { name });
+  if (PICTURES_ELSEWHERE.includes(ext)) return t('panel.psdName', { name });
   return t('panel.unsupportedFormatName', { name });
 };
 

@@ -1957,6 +1957,10 @@
     "camera": "Caméra (2,5D)"
   },
   "panel": {
+    "videoConvertName": "{name} : ce format vidéo ne se lit pas dans un navigateur. Enregistrez-le en MP4 ou en WebM, puis ajoutez-le de nouveau. Avec FFmpeg : {command}",
+    "audioConvertName": "{name} : ce format de son ne se lit pas dans un navigateur. Enregistrez-le en WAV, MP3 ou M4A, puis ajoutez-le de nouveau. Avec FFmpeg : {command}",
+    "pictureUnreadName": "{name} : cette image n'a pas pu être lue ici. Enregistrez-la en PNG ou en JPEG, puis ajoutez-la de nouveau.",
+    "psdName": "{name} : un fichier Photoshop ne se lit pas encore. Enregistrez-le en PNG (ses calques réunis), puis ajoutez-le de nouveau.",
     "vectorize": "Transformer en formes",
     "vectorizeColours": "{n} couleurs",
     "detailSimple": "Contours simples",
@@ -2089,8 +2093,6 @@
     "lottieImported": "Lottie importé.",
     "couldNotImportLottie": "Import Lottie impossible : {error}",
     "unsupportedFormatName": "Format non pris en charge : {name}",
-    "videoFormatName": "{name} : ce format vidéo ne se lit pas dans un navigateur. Enregistrez-le en MP4 ou en WebM, puis ajoutez-le à nouveau.",
-    "audioFormatName": "{name} : ce format audio ne se lit pas dans un navigateur. Enregistrez-le en WAV, MP3 ou M4A, puis ajoutez-le à nouveau.",
     "couldNotImportName": "Import de {name} impossible : {error}",
     "nameIsAsset": "{name} est l'asset {asset}",
     "alreadyInProject": "Déjà dans le projet, pas importé une seconde fois : {list}",

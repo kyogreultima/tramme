@@ -58,6 +58,9 @@ export const ASSET_FORMATS: Readonly<Record<string, FileFormat>> = {
 /** videos and sounds no browser reads and the editor's player neither (AVI, WMV…): refused, with what to do instead */
 export const VIDEO_ELSEWHERE: readonly string[] = ['ogv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', '3gp', 'vob'];
 export const AUDIO_ELSEWHERE: readonly string[] = ['aif', 'aiff', 'wma', 'amr', 'ac3'];
+/** pictures made into PNG as they come in (TIFF read by the editor, HEIC and BMP by the browser when it can, plan N1.4), and PSD, refused for now */
+export const PICTURES_CONVERTED: readonly string[] = ['tif', 'tiff', 'heic', 'heif', 'bmp'];
+export const PICTURES_ELSEWHERE: readonly string[] = ['psd'];
 
 /** a file name's or a path's extension, lower case ('' when it has none) */
 export const extensionOf = (name: string): string => {
