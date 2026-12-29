@@ -69,3 +69,27 @@ export function scaleOf(key: MusicKey): number[] {
   const intervals = key.mode === 'major' ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10];
   return intervals.map((step) => (key.tonic + step) % 12);
 }
+
+/** the names of the twelve tonics, C first */
+export const TONIC_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+/** a key written as a musician reads it: "A minor" */
+export const keyName = (k: Pick<MusicKey, 'tonic' | 'mode'>) => `${TONIC_NAMES[((k.tonic % 12) + 12) % 12]} ${k.mode}`;
+/** a key from its name ("C major", "f# minor", "Bb"), null when it is not one */
+export function parseKey(name: string): Pick<MusicKey, 'tonic' | 'mode'> | null {
+  const m = /^\s*([A-Ga-g])([#b♯♭]?)\s*(major|minor|maj|min|m)?\s*$/.exec(name);
+  if (!m) return null;
+  const base = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase() as 'c'] + (m[2] === '#' || m[2] === '♯' ? 1 : m[2] === 'b' || m[2] === '♭' ? -1 : 0);
+  return { tonic: (base + 12) % 12, mode: m[3] && m[3].startsWith('m') && m[3] !== 'maj' && m[3] !== 'major' ? 'minor' : 'major' };
+}
+
+/**
+ * The semitones that bring a music in `from` into `to` (plan M7), the
+ * smallest move (-6 to +5): onto the same tonic when both are major or both
+ * minor; onto the relative key when they differ (A minor and C major share
+ * their notes), so the two play together without a clash.
+ */
+export function keyShift(from: Pick<MusicKey, 'tonic' | 'mode'>, to: Pick<MusicKey, 'tonic' | 'mode'>): number {
+  const target = from.mode === to.mode ? to.tonic : from.mode === 'minor' ? to.tonic - 3 : to.tonic + 3;
+  const d = (((target - from.tonic) % 12) + 12) % 12;
+  return d > 5 ? d - 12 : d;
+}

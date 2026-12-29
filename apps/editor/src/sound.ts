@@ -22,6 +22,7 @@ import { payFor } from './confirm.ts';
 import { clip, freshId, SOUND_GROUP, soundGroupOf, transcriptOfDoc } from './model.ts';
 import { speechOf } from './fillers.ts';
 import { fitMusicTool } from './music-fit.ts';
+import { matchKeyTool } from './music-key.ts';
 import { prefs, setPrefs } from './settings.ts';
 import { analyses } from './perception.ts';
 import { SOUND_PRESETS } from './sound-presets.ts';
@@ -1028,4 +1029,4 @@ const credits: ToolType<Record<string, never>> = {
   },
 };
 
-export const SOUND_TOOLS: ToolType[] = [cues, sfx, soundBan, soundFind, musicFind, synth, generateSound, musicPlanTool, voices, duck, fitMusicTool, soundKeep, credits];
+export const SOUND_TOOLS: ToolType[] = [cues, sfx, soundBan, soundFind, musicFind, synth, generateSound, musicPlanTool, voices, duck, fitMusicTool, matchKeyTool, soundKeep, credits];

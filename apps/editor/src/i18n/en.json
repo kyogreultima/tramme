@@ -4414,6 +4414,10 @@
     "onOff": "Turn {name} on or off",
     "flat": "Off"
   },
+  "musicKey": {
+    "label": "Bring a music into a key",
+    "done": "{from} moved {n} semitone(s) into {to}"
+  },
   "musicFit": {
     "menu": "Fit to the film…",
     "title": "Fit the music to the film",
