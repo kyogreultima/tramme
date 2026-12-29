@@ -1,10 +1,11 @@
 // SVG to paths: a logo or an icon becomes a group of ordinary path layers
-// with their fills and strokes, so its strokes can draw themselves with the
-// trim and every vertex stays editable. One contour per layer, the kit's
-// curves for the draw-on.
+// with their fills and strokes, its own groups kept with their names, so its
+// strokes can draw themselves with the trim and every vertex stays editable.
+// A filled shape keeps its holes; an outline is one contour per layer, the
+// kit's curves for the draw-on.
 
 import type { ToolType } from '@tramme/core';
-import { readSvg } from '@tramme/interop';
+import { readSvg, type SvgItem, type SvgShape } from '@tramme/interop';
 import { adder } from './templates.ts';
 import { compOf, r, style } from './recipes.ts';
 
@@ -41,7 +42,7 @@ const svgPaths: ToolType<{
     return (async () => {
       const text = await ctx.readText(asset.src);
       if (!text) throw new Error(`"${asset.src}" is not a text file of the project`);
-      const { shapes, width, height, warnings } = readSvg(text);
+      const { shapes, tree, width, height, warnings } = readSvg(text);
       if (!shapes.length) throw new Error(`the SVG holds no path${warnings.length ? ` (${warnings.join('; ')})` : ''}`);
       const c = compOf(ctx), doc = ctx.doc, s = style(doc), at = r(a.at ?? ctx.time);
       const fit = a.width && a.width > 0 ? a.width / width : a.scale && a.scale > 0 ? a.scale : Math.min((c.width * 0.8) / width, (c.height * 0.8) / height);
@@ -53,14 +54,14 @@ const svgPaths: ToolType<{
       const stagger = typeof s.stagger === 'number' ? s.stagger : 0.07;
       const jitter = [1, 1.35, 0.8, 1.15, 0.9, 1.2, 1.05, 0.85];
       const enter = s.enter;
-      let drawn = 0;
-      const ids: string[] = [];
-      for (const [k, sh] of shapes.entries()) {
+      let drawn = 0, paths = 0, groups = 0;
+      const shapeLayer = (sh: SvgShape) => {
         const props: Record<string, unknown> = { path: sh.path, fill: sh.fill ?? null, stroke: sh.stroke ?? null };
         if (sh.stroke) {
-          props.strokeWidth = sh.strokeWidth ?? 2;
+          props.strokeWidth = sh.strokeWidth ?? 1;
           if (sh.lineCap) props.lineCap = sh.lineCap;
           if (sh.lineJoin) props.lineJoin = sh.lineJoin;
+          if (sh.dash) { props.dash = sh.dash.length; props.dashGap = sh.dash.gap; if (sh.dash.offset) props.dashOffset = sh.dash.offset; }
         }
         if (drawables.includes(sh)) {
           const d = drawn++;
@@ -68,8 +69,16 @@ const svgPaths: ToolType<{
           props.trimStart = 0;
           props.trimEnd = { $k: [{ t: r(at + d * stagger * 3), v: 0, ease: enter }, { t: r(at + d * stagger * 3 + span), v: 1 }] };
         }
-        ids.push(add(`svg-${k + 1}`, { type: 'shape.path', name: sh.id ?? `Path ${k + 1}`, in: at, props }, false));
-      }
+        const k = ++paths;
+        return add(`svg-${k}`, { type: 'shape.path', name: sh.name ?? `Path ${k}`, in: at, ...(sh.opacity !== undefined ? { transform: { opacity: r(sh.opacity) } } : {}), props }, false);
+      };
+      // the SVG's groups kept as groups, with their names and opacities; the points already in the drawing's space
+      const build = (items: SvgItem[]): string[] => items.map((it) => {
+        if (it.kind === 'shape') return shapeLayer(it.shape);
+        const children = build(it.children), k = ++groups;
+        return add(`svg-group-${k}`, { type: 'group', name: it.name ?? `Group ${k}`, ...(it.opacity < 1 ? { transform: { opacity: r(it.opacity) } } : {}), children }, false);
+      });
+      const ids = build(tree);
       const gid = add(a.name ?? asset.name ?? 'SVG', {
         type: 'group', name: a.name ?? asset.name ?? 'SVG',
         transform: { anchor: [r(width / 2), r(height / 2)], position: [r(c.width / 2), r(c.height / 2)], scale: [r(fit), r(fit)] },
@@ -79,7 +88,7 @@ const svgPaths: ToolType<{
       const warn = warnings.length ? ` Left out: ${warnings.join('; ')}.` : '';
       return {
         ops: done(), label: a.name ?? asset.name ?? 'SVG to paths',
-        text: `"${a.name ?? asset.name ?? a.asset}": ${shapes.length} contour(s) from ${r(width)}×${r(height)} px, at ×${r(fit)}, each a path layer of the group "${gid}"${drawnNote}.${warn} The contours keep the SVG's colours; edit them vertex by vertex, or keyframe their trim.`,
+        text: `"${a.name ?? asset.name ?? a.asset}": ${shapes.length} shape(s)${groups ? ` in ${groups} group(s)` : ''} from ${r(width)}×${r(height)} px, at ×${r(fit)}, each a path layer under the group "${gid}"${drawnNote}.${warn} The contours keep the SVG's colours; edit them vertex by vertex, or keyframe their trim.`,
       };
     })();
   },

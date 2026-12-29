@@ -120,15 +120,15 @@ describe('the SVG reader', () => {
     expect(r.shapes).toHaveLength(5); // the hidden rect and the defs are out; the referenced fill leaves its shape with none
     const [box, dot, line, , open] = r.shapes;
     expect(box.id).toBe('box');
-    expect(box.fill).toBe('red');
-    expect(box.stroke).toBe('blue');
+    expect(box.fill).toBe('#ff0000'); // a colour name as its hex
+    expect(box.stroke).toBe('#0000ff');
     expect(box.strokeWidth).toBe(3);
     expect(box.path.v[0]).toEqual([15, 20]); // the rounded corner, moved by the group
     expect(dot.fill).toBeNull();
     expect(dot.path.v).toHaveLength(4);
-    expect(line.stroke).toBe('green');
-    expect(line.fill).toBe('red'); // inherited from the group
-    expect(open.stroke).toBe('black');
+    expect(line.stroke).toBe('#008000');
+    expect(line.fill).toBe('#ff0000'); // inherited from the group
+    expect(open.stroke).toBe('#000000');
     expect(open.fill).toBeNull();
     expect(open.path.closed).toBe(false);
   });
@@ -154,5 +154,46 @@ describe('a line element', () => {
   it('follows its transform like any other shape', () => {
     const { shapes } = readSvg('<svg width="24" height="24"><g transform="translate(10 0)"><line x1="0" y1="0" x2="4" y2="0"/></g></svg>');
     expect(shapes[0].path.v).toEqual([[10, 0], [14, 0]]);
+  });
+});
+
+describe('the SVG reader, structure and styles (plan J12.1)', () => {
+  it('applies the internal style sheet by specificity, under the inline style', () => {
+    const { shapes } = readSvg(`<svg width="10" height="10"><style>/* x */ rect { fill: red } .b { fill: blue; stroke: #0f0 } #c { fill: green } g .d { stroke-width: 4 } @media print { rect { fill: black } }</style>
+      <rect class="b" width="1" height="1"/><rect class="b" id="c" width="1" height="1"/><rect class="b" style="fill:pink" width="1" height="1"/><g><rect class="b d" width="1" height="1"/></g><rect width="1" height="1" fill="yellow"/></svg>`);
+    expect(shapes.map((s) => s.fill)).toEqual(['#0000ff', '#008000', '#ffc0cb', '#0000ff', '#ff0000']);
+    expect(shapes[3].strokeWidth).toBe(4);
+    expect(shapes[0].stroke).toBe('#0f0');
+  });
+  it('copies what a use refers to, and a symbol into its box', () => {
+    const { shapes } = readSvg(`<svg width="100" height="100"><defs><rect id="r" width="10" height="10" fill="red"/><symbol id="s" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5"/></symbol></defs>
+      <use href="#r" x="20" y="30"/><use xlink:href="#s" x="50" y="50" width="20" height="20" fill="blue"/><use href="#nothing"/></svg>`);
+    expect(shapes).toHaveLength(2);
+    expect(shapes[0].path.v[0]).toEqual([20, 30]);
+    expect(shapes[1].fill).toBe('#0000ff'); // inherited from the use
+    expect(shapes[1].path.v[0]).toEqual([70, 60]); // the circle's right point, the 10-unit box mapped into 20 px at (50, 50)
+  });
+  it('reads lengths in any unit, and the viewBox as preserveAspectRatio maps it', () => {
+    const sized = readSvg('<svg width="10mm" height="1in"></svg>');
+    expect(sized.width).toBeCloseTo(37.795, 3);
+    expect(sized.height).toBe(96);
+    const r = readSvg('<svg width="200" height="100" viewBox="0 0 10 10" preserveAspectRatio="none"><rect x="0" y="0" width="10" height="10"/></svg>');
+    expect(r.shapes[0].path.v[2]).toEqual([200, 100]);
+    const left = readSvg('<svg width="200" height="100" viewBox="0 0 10 10" preserveAspectRatio="xMinYMid meet"><rect width="10" height="10"/></svg>');
+    expect(left.shapes[0].path.v[0]).toEqual([0, 0]);
+    const mid = readSvg('<svg width="200" height="100" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>');
+    expect(mid.shapes[0].path.v[0]).toEqual([50, 0]);
+  });
+  it('scales strokes with their shapes, keeps dashes, currentColor and the shape\'s own opacity', () => {
+    const { shapes } = readSvg('<svg width="48" height="48" viewBox="0 0 24 24" color="#123456"><path d="M0 0L10 10" stroke="currentColor" stroke-width="2" stroke-dasharray="3 1" opacity="0.5" fill="none"/></svg>');
+    expect(shapes[0]).toMatchObject({ stroke: '#123456', strokeWidth: 4, dash: { length: 6, gap: 2, offset: 0 }, opacity: 0.5 });
+  });
+  it('keeps the tree: groups with their names, the hidden left out', () => {
+    const r = readSvg('<svg width="10" height="10"><g id="a" opacity="0.4"><g data-name="Inner"><rect width="1" height="1"/></g><rect width="1" height="1" visibility="hidden"/></g><g/></svg>');
+    expect(r.tree).toEqual([{ kind: 'group', name: 'a', opacity: 0.4, children: [{ kind: 'group', name: 'Inner', opacity: 1, children: [expect.objectContaining({ kind: 'shape' })] }] }]);
+  });
+  it('keeps a filled path\'s contours together, an outline\'s apart', () => {
+    expect(readSvg('<svg width="10" height="10"><path d="M0 0H9V9Z M2 2H4V4Z"/></svg>').shapes).toHaveLength(1);
+    expect(readSvg('<svg width="10" height="10"><path d="M0 0H9V9Z M2 2H4V4Z" fill="none" stroke="red"/></svg>').shapes).toHaveLength(2);
   });
 });

@@ -46,7 +46,8 @@ for (const file of readdirSync(join(from, 'icons')).sort()) {
   const name = basename(file, '.svg');
   const svg = readFileSync(join(from, 'icons', file), 'utf8');
   const { shapes } = readSvg(svg);
-  const d = shapes.map((sh) => compact(sh.path)).filter((p) => p.v.length > 1);
+  // one entry per contour: a filled shape's holes come under its first contour
+  const d = shapes.flatMap((sh) => [sh.path, ...(sh.path.contours ?? [])]).map(compact).filter((p) => p.v.length > 1);
   if (!d.length) { empty++; continue; }
   icons[name] = { tags: tags[name] ?? [], d };
 }

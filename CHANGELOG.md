@@ -244,6 +244,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Edit a gradient in the picture (its ends, centre, radius or angle and its stops), forty ready gradients laid over the layer, and dithered mesh gradients.
 - Put an image or a video in a shape from its menu, and fill any shape with an image framed like an image layer (cover, contain, fill or its own size, with a focal point).
 - Sixteen more blend modes (23 in all): the canvas's colour dodge and burn, hard and soft light, difference, exclusion, hue, saturation, color and luminosity, and subtract, divide, linear, vivid and pin light and dissolve mixed by the renderer; kept in SVG and Lottie where they exist.
+- SVG import keeps the drawing's groups, names and opacities, a filled shape's holes, the internal style sheet, use and symbol copies, units and preserveAspectRatio, dashes and scaled strokes.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
