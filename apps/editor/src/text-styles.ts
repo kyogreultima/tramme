@@ -289,6 +289,9 @@ export function styleColours(doc: TrammeDoc): StyleColours {
  * A style laid on text layers, as operations (one change): the settings it gives, the ones it does not reset, its
  * effects in place of those another style laid (their ids start style-), its entrance, its font when given.
  */
+/** a layer a text style is laid on: a text (its second outline and its words; the shapes have a second stroke too since plan J3.2) */
+const takesTextStyle = (reg: Registry, type: string) => reg.hasNode(type) && 'stroke2' in reg.node(type).props && 'text' in reg.node(type).props;
+
 export function textStyleOps(doc: TrammeDoc, compId: string, selection: readonly string[], s: TextStyle, reg: Registry, font: string | null = null, media: string | null = null): Op[] {
   const comp = doc.compositions[compId], c = styleColours(doc), ops: Op[] = [];
   const layerIds: Record<string, unknown> = { ...comp.layers };
@@ -300,7 +303,7 @@ export function textStyleOps(doc: TrammeDoc, compId: string, selection: readonly
   };
   for (const id of selection) {
     const layer = comp.layers[id];
-    if (!layer || !reg.hasNode(layer.type) || !('stroke2' in reg.node(layer.type).props)) continue;
+    if (!layer || !takesTextStyle(reg, layer.type)) continue;
     // the layer another style laid beside this text goes, and the text shows again
     const partners = partnersOf(comp, id);
     for (const pid of partners) {
@@ -429,7 +432,7 @@ export const textStyleTool: ToolType<{ style: string; layers?: string[]; media?:
     const s = textStyle(a.style);
     if (!s) return { text: `No text style called "${a.style}". The styles: ${TEXT_STYLES.map((x) => x.id).join(', ')}.` };
     const comp = ctx.doc.compositions[ctx.compId];
-    const ids = (a.layers?.length ? a.layers : ctx.selection).filter((id) => comp?.layers[id] && ctx.registry.hasNode(comp.layers[id].type) && 'stroke2' in ctx.registry.node(comp.layers[id].type).props);
+    const ids = (a.layers?.length ? a.layers : ctx.selection).filter((id) => comp?.layers[id] && takesTextStyle(ctx.registry, comp.layers[id].type));
     if (!ids.length) return { text: 'Choose one or more text layers first: a style is laid on texts already written.' };
     const { ops, font, said } = await bringStyleFamily(ctx, s.font, s.weight, s.italic);
     const doc = ops.length ? applyOps(ctx.doc, ops).doc : ctx.doc;

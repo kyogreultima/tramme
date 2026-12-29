@@ -137,3 +137,21 @@ describe('a boolean group exported (plan J4)', () => {
     expect(lot.layers[0].shapes[0].it[0].ty).toBe('sh');
   });
 });
+
+describe('path modifiers exported (plan J6)', () => {
+  const reg = builtinRegistry();
+  const modded = (effects: unknown[]) => { const d = doc('shape.rect', { size: [100, 100], fill: '#ff0000' }); d.compositions.main.layers.s.effects = effects; return d; };
+  it('writes the shape as its changed outline in an SVG', () => {
+    const svg = toSvg(modded([{ id: 'c', type: 'path.cut', props: { angle: 0, position: 0 } }]), reg, 0).svg;
+    expect(svg).not.toMatch(/<rect x/);
+    expect(svg).toMatch(/<path d="M[^"]*Z"[^>]*fill="#ff0000"/);
+    expect(svg).not.toMatch(/-50 -50/);
+  });
+  it('writes it as a Lottie path held on each frame, without a warning for the modifier', () => {
+    const out = toLottie(modded([{ id: 'w', type: 'path.wave', props: { phase: { $k: [{ t: 0, v: 0 }, { t: 1, v: 360 }] } } }]), reg);
+    const ks = (out.lottie as any).layers[0].shapes[0].it[0].ks;
+    expect(ks.a).toBe(1);
+    expect(ks.k.length).toBeGreaterThan(5);
+    expect(out.warnings.join(' ')).not.toMatch(/path\.wave/);
+  });
+});

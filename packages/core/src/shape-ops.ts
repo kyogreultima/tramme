@@ -16,6 +16,8 @@ export const SHAPE_OPS: readonly ShapeOp[] = ['union', 'subtract', 'intersect', 
 
 /** a layer's own shape as a path, in its local space, when it is a shape (a rectangle, an ellipse, a path, an outlined node) */
 export function shapeOutline(reg: Registry, type: string, props: Record<string, unknown>): PathValue | null {
+  // changed by its path modifiers (plan J6): as it is drawn
+  if (props.$outline) return props.$outline as PathValue;
   if (type === 'shape.rect') return rectCornersOutline(props as unknown as CornerProps);
   if (type === 'shape.ellipse') return ellipseOutline(props.size as Vec2);
   if (type === 'shape.path') return drawnPathOf(props as never);
@@ -23,6 +25,10 @@ export function shapeOutline(reg: Registry, type: string, props: Record<string, 
   const node = reg.node(type);
   return node.outline ? node.outline(props as never) : null;
 }
+
+/** whether a layer of this type has an outline its path modifiers can change (plan J6): the shapes */
+export const takesPathMods = (reg: Registry, type: string): boolean =>
+  type === 'shape.rect' || type === 'shape.ellipse' || type === 'shape.path' || (reg.hasNode(type) && !!reg.node(type).outline);
 
 /** a path moved by a layer's transform (its points and tangents) */
 export function movedPath(pv: PathValue, transform: Parameters<typeof layerMatrix>[0]): PathValue {

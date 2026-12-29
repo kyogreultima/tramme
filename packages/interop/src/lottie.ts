@@ -11,7 +11,7 @@
 // otherwise, the weight reported. What Lottie cannot express otherwise
 // (finishing effects, motion blur) is left out and reported in `warnings`.
 
-import { cornersAsked, rectCornersOutline, withHeads, drawnPathOf, ellipseOutline, dashRuns, taperedStroke, trimRuns, type TrimProps, isShapedEase, drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, staticValue, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
+import { hasPathMods, cornersAsked, rectCornersOutline, withHeads, drawnPathOf, ellipseOutline, dashRuns, taperedStroke, trimRuns, type TrimProps, isShapedEase, drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, staticValue, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
 import { exportedTextBox, isBoxText } from './text-box.ts';
@@ -181,7 +181,9 @@ class Exporter {
     // a shape given as a path (plan J1) goes the way of shape.path
     // a rectangle whose corners are not all one round radius (plan J2) goes that way too, as its path
     const cornered = layer.type === 'shape.rect' && cornersAsked(Object.fromEntries(['radiusTopLeft', 'radiusTopRight', 'radiusBottomRight', 'radiusBottomLeft', 'cornerStyle', 'radiusUnit'].map((k) => [k, staticValue(layer.props?.[k])])));
-    const outline = this.reg.node(layer.type).outline ?? (cornered ? (p: any) => rectCornersOutline(p) : undefined);
+    // a shape its path modifiers change (plan J6): its outline as they leave it, frame by frame
+    const modded = hasPathMods(this.reg, layer.effects);
+    const outline = modded ? (p: any) => p.$outline as PathValue : this.reg.node(layer.type).outline ?? (cornered ? (p: any) => rectCornersOutline(p) : undefined);
     switch (outline ? 'shape.path' : layer.type) {
       case 'group': return { ...this.base(compId, id, layer, range, ind, 3), ks: this.transform(compId, id, layer, range) };
       case 'shape.rect': case 'shape.ellipse': case 'shape.path': {
@@ -324,7 +326,7 @@ class Exporter {
     const first = contours(at(range[0]));
     // an end held to another layer (plan J1.3) moves with it, whatever its own props
     // a boolean group (plan J4) moves with its children, whatever its own props
-    const node = this.reg.node(layer.type), held = !!node.shapeChildren || Object.entries(node.props).some(([n, d]) => d.attach && layer.props?.[n]);
+    const node = this.reg.node(layer.type), held = !!node.shapeChildren || hasPathMods(this.reg, layer.effects) || Object.entries(node.props).some(([n, d]) => d.attach && layer.props?.[n]);
     if (!held && Object.values(layer.props ?? {}).every((v) => propKind(v) === 'static')) return first.map((c) => ({ ty: 'sh', d: 1, ks: { a: 0, k: lottiePath(c) } }));
     const fps = this.doc.compositions[compId].fps, frames: { f: number; c: PathValue[] }[] = [];
     for (let f = Math.floor(range[0] * fps); f <= Math.ceil(range[1] * fps); f++) frames.push({ f, c: contours(at(f / fps)) });
@@ -574,6 +576,8 @@ class Exporter {
           // lottie-web: sigma = softness / 4; CSS drop-shadow blur b: sigma = b / 2
           { ty: 0, nm: 'Softness', v: p('blur', (x) => r3((x as number) * 2)) },
         ] });
+      } else if (this.reg.hasEffect(fx.type) && this.reg.effect(fx.type).outline) {
+        // a path modifier (plan J6): drawn into the shape's outline
       } else this.warn(`effect ${fx.type} of "${layer.name ?? id}" has no Lottie equivalent: left out`);
     }
     return out;

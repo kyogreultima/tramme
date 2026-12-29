@@ -386,19 +386,26 @@ export class Evaluator {
       if (layer.distribute) props.$instances = this.distribute(ctx, id, String(props.comp), values, key);
       else props.$instance = this.instance(String(props.comp), values, layer.overrides, key);
     }
+    const effects = (layer.effects || []).filter((e) => e.enabled !== false).map((e) => ({
+      id: e.id, type: e.type, props: this.evalSchema(ctx, `${id}.effects.${e.id}`, this.effectSchema(e.type)),
+    })).filter((e) => !this.idle(e, layer, ctx));
+    // its path modifiers, in order, on its outline (plan J6): the shape drawn from what they make
+    const mods = effects.filter((e) => this.registry.hasEffect(e.type) && this.registry.effect(e.type).outline);
     const children = node.container ? this.stack(ctx, layer.children || []) : [];
     // the shapes its children make, combined (plan J4): each child's outline where the child is
     if (node.shapeChildren) {
       const paths = children.map((c) => { const o = shapeOutline(this.registry, c.layer.type, c.props); return o ? movedPath(o, c.transform) : null; }).filter((x): x is PathValue => !!x);
       props.$path = combineShapes(paths, (props.op as ShapeOp) ?? 'union').path;
     }
+    if (mods.length) {
+      const base = shapeOutline(this.registry, layer.type, props);
+      if (base) props.$outline = mods.reduce((pv, e) => this.registry.effect(e.type).outline!(pv, e.props), base);
+    }
     return {
       id, layer, node,
       props,
       transform: this.evalSchema(ctx, `${id}.transform`, TRANSFORM_SCHEMA) as unknown as EvaluatedTransform,
-      effects: (layer.effects || []).filter((e) => e.enabled !== false).map((e) => ({
-        id: e.id, type: e.type, props: this.evalSchema(ctx, `${id}.effects.${e.id}`, this.effectSchema(e.type)),
-      })).filter((e) => !this.idle(e, layer, ctx)),
+      effects,
       masks: (layer.masks || []).filter((mk) => mk.enabled !== false).map((mk) => ({ id: mk.id, props: this.evalSchema(ctx, `${id}.masks.${mk.id}`, MASK_SCHEMA) })),
       children,
       // a clip layer is used even when hidden; it follows its own in/out

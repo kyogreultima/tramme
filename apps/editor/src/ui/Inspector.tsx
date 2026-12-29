@@ -4,7 +4,7 @@
 
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { applyOps, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue } from '@tramme/core';
+import { applyOps, takesPathMods, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue } from '@tramme/core';
 import { comp, commit, draft, cancelDraft, S, viewDoc, select, toast, uiTime } from '../state.ts';
 import { decomposeOps, defaultLayout, REPEAT_LAYOUTS, type RepeatLayout } from '../repeater.ts';
 import { assetData, previewReady } from '../preview.ts';
@@ -1157,7 +1157,8 @@ function EffectsSection({ ctx, base, address, effects, stage, title }: { ctx: Ct
   // the effects by their category (Colour, Effects, Distort…), each a section of the menu, so a grade is found among thirty effects
   const add = (e: MouseEvent) => {
     const byCategory = new Map<string, MenuItem[]>();
-    for (const fx of reg.listEffects().filter((x) => x.stage === stage)) {
+    // a path modifier only on a shape (plan J6)
+    for (const fx of reg.listEffects().filter((x) => x.stage === stage && (!x.outline || (!!layer && takesPathMods(reg, layer.type))))) {
       const cat = tr(fx.category);
       if (!byCategory.has(cat)) byCategory.set(cat, []);
       byCategory.get(cat)!.push({

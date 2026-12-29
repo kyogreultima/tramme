@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { checkProject, MANIFEST, packProject } from '@tramme/project';
 import { mark } from '../../scripts/brand.ts';
+import { enginePure } from '../../scripts/engine-pure.ts';
 import { originsFromEnv } from '../../brand/environments.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -234,20 +235,6 @@ const sandboxSize: esbuild.Plugin = {
     const why = `the sandbox worker is ${(n / 1048576).toFixed(2)} MiB as the data: URL the sandbox starts it from: over its budget of ${(SANDBOX_URL_BUDGET / 1048576).toFixed(2)} MiB (Chrome refuses ${(SANDBOX_URL_LIMIT / 1048576).toFixed(0)} MiB). Keep what the worker imports smaller.`;
     if (dev) console.error(`[build] ${why}`);
     else throw new Error(why);
-  }),
-};
-/**
- * The engine's sources have no effect of their own when imported (nothing registers itself at import): told so,
- * the sandbox bundle leaves out the modules the worker never uses (the document schema and its validator among
- * them), which keeps its data: URL far under the limit as the built-in effects grow.
- */
-const enginePure: esbuild.Plugin = {
-  name: 'engine-pure',
-  setup: (b) => b.onResolve({ filter: /\.ts$/ }, async (a) => {
-    if (a.pluginData === 'engine-pure') return undefined;
-    const r = await b.resolve(a.path, { resolveDir: a.resolveDir, kind: a.kind, importer: a.importer, pluginData: 'engine-pure' });
-    if (r.errors.length || !/[\\/]packages[\\/](core|nodes|render|interop)[\\/]src[\\/]/.test(r.path)) return undefined;
-    return { path: r.path, sideEffects: false };
   }),
 };
 const sandboxOptions: esbuild.BuildOptions = {

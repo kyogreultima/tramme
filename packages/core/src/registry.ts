@@ -402,6 +402,8 @@ export interface EffectType<P = any> {
   props: PropSchema;
   /** 'finish': applied once to the whole composed frame (compositor); 'layer': to one layer */
   stage: 'finish' | 'layer';
+  /** a path modifier (plan J6): it changes a shape's outline, not its pixels; the shape's modifiers apply in order before it is drawn, and it draws nothing itself */
+  outline?(pv: PathValue, props: P): PathValue;
   /** props set when the effect is added from a menu, where they differ from the defaults that documents made before keep */
   added?: Partial<P>;
   /** props set when it is added from a menu that depend on where the layer is: its box in composition pixels (a corner pin's corners: plan H1) */
@@ -748,5 +750,19 @@ export const MOTION_BLUR_SCHEMA: PropSchema = {
 /** a layer's props as other layers read them: a shape given as a path (plan J1) shows its drawing as `path`,
  * so a text runs along it and code reads it as it reads a `shape.path` */
 export function readableProps(node: Pick<NodeType, 'outline'>, props: Record<string, unknown>): Record<string, unknown> {
+  if (props.$outline) return { ...props, path: props.$outline };
   return node.outline && props.path === undefined ? { ...props, path: node.outline(props as never) } : props;
+}
+
+/** whether one of the layer's effects changes its outline (plan J6) */
+export const hasPathMods = (reg: Registry, effects: { type: string; enabled?: boolean }[] | undefined): boolean =>
+  !!effects?.some((e) => e.enabled !== false && reg.hasEffect(e.type) && !!reg.effect(e.type).outline);
+
+/** the node that draws a layer and what it is given: a shape its path modifiers changed (plan J6) is drawn as a path of
+ * its outline, with its paint, stroke and trim */
+export function drawnAs(reg: Registry, node: NodeType, props: Record<string, unknown>): { node: NodeType; props: Record<string, unknown> } {
+  const o = props.$outline;
+  if (!o || !reg.hasNode('shape.path')) return { node, props };
+  const path = reg.node('shape.path'), base = Object.fromEntries(Object.entries(path.props).map(([k, d]) => [k, d.default]));
+  return { node: path, props: { ...base, ...props, path: o, corner: 0 } };
 }

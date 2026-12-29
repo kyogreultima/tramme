@@ -1421,8 +1421,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : « Répéter » dans le menu de tout calque (cinq copies en ligne), réglages du répéteur dans l'inspecteur : disposition (ligne, grille, cercle, spirale, au hasard) et ses réglages, nombre de copies animable, pas d'une copie à la suivante (décalage, échelle, rotation, opacité animables, couleur de la dernière), retard entre copies ; « Décomposer en calques » ; adresses `distribute.*` lisibles par l'évaluateur pour animer ; tests `packages/cli/test/editor/repeater.test.ts`.
   - **Fait** : les deux sous-cases faites (J5.1, J5.2).
 
-- [ ] **J6 · Modificateurs de tracé** `fonction` `lu` `M`
+- [x] **J6 · Modificateurs de tracé** `fonction` `lu` `M`
   - Décalage (agrandir ou rétrécir le contour), zigzag, ondulation, torsion, gonflement, simplification, arrondi, rugosité, découpe par une ligne. Une liste sur la forme, dans l'ordre, chaque réglage animable.
+  - **Fait** : effets de type « Tracé » (`path.offset`, `path.zigzag`, `path.wave`, `path.twist`, `path.inflate`, `path.simplify`, `path.round`, `path.roughen`, `path.cut`) appliqués dans l'ordre de la liste d'effets sur le contour de la forme (`packages/core/src/path-mods.ts`), chaque réglage animable ; la forme est dessinée, exportée en SVG et en Lottie (tracé tenu image par image) et combinée selon ce contour ; proposés seulement sur les formes ; au passage, styles de texte limités aux textes et bac à sable du serveur local allégé (`scripts/engine-pure.ts`) ; tests `packages/core/test/path-mods.test.ts`, `packages/cli/test/editor/path-mods.test.ts`.
 
 - [ ] **J7 · Outil plume** `fonction` `lu` `L`
   - **Constat** : on peut déplacer, ajouter et retirer les sommets d'un tracé existant dans l'image (`Viewport.tsx`), pas en **dessiner** un nouveau.

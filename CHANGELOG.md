@@ -234,6 +234,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Operations between shapes: union, subtract, intersect, exclude and divide, live in a boolean group whose shapes stay editable, or made into one path.
 - Repeater groundwork: spiral and scatter layouts for distributions, an animatable count, per-instance steps of offset, scale, rotation, opacity and colour, and turning any layer into a repetition and back into layers.
 - Repeat any layer from its menu: line, grid, circle, spiral or random layouts, an animatable number of copies, per-copy steps and delays, and a button to make the copies layers.
+- Path modifiers on shapes: offset, zigzag, waves, twist, bloat and pucker, simplify, round corners, roughen and cut, applied in order, every setting animatable, and kept in SVG and Lottie exports.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -335,6 +336,8 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Lottie export samples spring, steps and points curves frame by frame, so they play as in the preview.
 - The picture's toolbar and drawing bar no longer run past narrow panels (tablet, phone) and have larger touch targets; field units are easier to read
 - Property rows in the timeline's names no longer drift 2 px from their tracks
+- Text styles are laid on text layers only again, not on shapes, which now have a second stroke too.
+- The local server's plugin sandbox is built as small as the editor's, so project plugins load again in exports.
 
 ## [0.39.1] - 2026-12-07
 

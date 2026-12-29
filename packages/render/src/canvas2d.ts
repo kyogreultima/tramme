@@ -10,7 +10,7 @@
 // When the environment isolates errors (the editor's preview), a layer that
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
-import { applyMat, cameraPlace, effectCost, HEAVY_EFFECT, DEFAULT_PERSPECTIVE, failureOf, isTransitionType, transitionEdge, transitionOther, transitionProgress, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
+import { applyMat, drawnAs, cameraPlace, effectCost, HEAVY_EFFECT, DEFAULT_PERSPECTIVE, failureOf, isTransitionType, transitionEdge, transitionOther, transitionProgress, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
 import { effectSteps, glChain, maxTextureSize, nodeContext, resizeNode, seedOf, warpQuad, type LayerInfo } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
@@ -115,7 +115,7 @@ const ENGLISH_LABELS: FailureLabels = { chooseFile: 'Choose a file', chooseFolde
  */
 function drawFailure(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv, error: unknown) {
   let b: { x: number; y: number; w: number; h: number } | null = null;
-  try { b = L.node.bounds?.(L.props, env.host(L.id)) ?? null; } catch { b = null; }
+  try { b = drawnBounds(L, env) ?? null; } catch { b = null; }
   const state = failureOf(error);
   // a box to hold the hint when the layer has no size of its own yet
   b ??= state?.kind === 'choose' ? { x: -200, y: -90, w: 400, h: 180 } : { x: -60, y: -60, w: 120, h: 120 };
@@ -186,6 +186,12 @@ function nodeFailed(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
   if (state?.kind !== 'loading' && state?.kind !== 'choose') env.onError(L.id, e as Error);
 }
 
+/** the box of what the layer's node draws, of its outline as its path modifiers left it (plan J6) */
+function drawnBounds(L: EvaluatedLayer, env: DrawEnv) {
+  const as = drawnAs(env.registry, L.node, L.props);
+  return as.node.bounds?.(as.props, env.host(L.id));
+}
+
 /** the node and its children, in the layer's local space (transform already applied) */
 function drawContent(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv) {
   drawNode(ctx, L, env);
@@ -205,10 +211,11 @@ function drawContent(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: Draw
 
 /** the node's own drawing alone (its canvas drawing, its WebGL picture), in the layer's local space: no children, no effects */
 export function drawNode(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawEnv) {
-  const draw = L.node.render.canvas2d;
+  // a shape its path modifiers changed is drawn as its outline (plan J6)
+  const as = drawnAs(env.registry, L.node, L.props), draw = as.node.render.canvas2d;
   if (draw) {
     ctx.save();
-    try { draw(ctx, L.props, env.host(L.id)); }
+    try { draw(ctx, as.props, env.host(L.id)); }
     catch (e) { ctx.restore(); ctx.save(); nodeFailed(ctx, L, env, e); }
     ctx.restore();
   }
@@ -216,7 +223,7 @@ export function drawNode(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: 
   if (glo) {
     // the node's own WebGL2 context, sized to its bounds (at most 2048: a zoomed or huge node would ask the GPU for a canvas as big as the frame); the picture lands on the layer over the area
     const k = env.scale ? (env.scale[0] + env.scale[1]) / 2 : 1;
-    const b = L.node.bounds?.(L.props, env.host(L.id)) ?? { x: -60, y: -60, w: 120, h: 120 };
+    const b = drawnBounds(L, env) ?? { x: -60, y: -60, w: 120, h: 120 };
     const w = Math.min(2048, Math.max(1, Math.round(b.w * k))), h = Math.min(2048, Math.max(1, Math.round(b.h * k)));
     ctx.save();
     try {
@@ -371,7 +378,7 @@ function contentBox(L: EvaluatedLayer, env: DrawEnv): { x: number; y: number; w:
   const add = (b: { x: number; y: number; w: number; h: number }, m?: ReturnType<typeof layerMatrix>) => {
     for (const p of [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]] as [number, number][]) pts.push(m ? applyMat(m, p) : p);
   };
-  try { const b = L.node.bounds?.(L.props, env.host(L.id)); if (b) add(b); } catch { /* none */ }
+  try { const b = drawnBounds(L, env); if (b) add(b); } catch { /* none */ }
   for (const c of L.children) { const b = contentBox(c, env); if (b) add(b, layerMatrix(c.transform)); }
   if (!pts.length) return null;
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x = Math.min(...xs), y = Math.min(...ys);
@@ -781,7 +788,7 @@ export function inkBox(L: EvaluatedLayer, env: DrawEnv): Box | null {
 function shapeBox(L: EvaluatedLayer, env: DrawEnv, at: DOMMatrix): Box | null {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   let b: Box | null = null;
-  try { b = L.node.bounds?.(L.props, env.host(L.id)) ?? L.node.inkBounds?.(L.props, env.host(L.id)) ?? null; } catch { b = null; }
+  try { b = drawnBounds(L, env) ?? L.node.inkBounds?.(L.props, env.host(L.id)) ?? null; } catch { b = null; }
   if (b) for (const [x, y] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) {
     const p = at.transformPoint(new DOMPoint(x, y));
     x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);

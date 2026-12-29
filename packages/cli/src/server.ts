@@ -12,6 +12,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
+import { enginePure } from '../../../scripts/engine-pure.ts';
 import { WebSocketServer } from 'ws';
 import { ASSET_FORMATS } from '@tramme/project';
 
@@ -133,7 +134,7 @@ export class Server {
    * Bundle an entry with esbuild and serve its outputs under /__tramme/<name>/
    * (main.js, main.css...). watch: rebuild on change (editor development).
    */
-  async bundle(name: string, entry: string, { watch = false, minify = false, sourcemap = true } = {}) {
+  async bundle(name: string, entry: string, { watch = false, minify = false, sourcemap = true, pure = false } = {}) {
     const store = (r: esbuild.BuildResult) => {
       for (const f of r.outputFiles || []) {
         const ext = path.extname(f.path);
@@ -144,9 +145,10 @@ export class Server {
       entryPoints: [entry], bundle: true, minify, format: 'esm', platform: 'browser', target: 'chrome120',
       outdir: path.join(HERE, '.out', name), write: false, sourcemap: sourcemap ? 'inline' : false, logLevel: 'error',
       jsx: 'automatic', jsxImportSource: 'preact', loader: { '.ttf': 'file', '.woff2': 'file', '.svg': 'text' },
+      plugins: pure ? [enginePure] : [],
     };
     if (!watch) { store(await esbuild.build(options)); return; }
-    const ctx = await esbuild.context({ ...options, plugins: [{ name: 'store', setup: (b) => b.onEnd((r) => { if (!r.errors.length) store(r); }) }] });
+    const ctx = await esbuild.context({ ...options, plugins: [...(options.plugins ?? []), { name: 'store', setup: (b) => b.onEnd((r) => { if (!r.errors.length) store(r); }) }] });
     await ctx.rebuild();
     await ctx.watch();
     this.contexts.push(ctx);
@@ -155,7 +157,7 @@ export class Server {
   async start(port = 0): Promise<number> {
     await this.bundle('render', path.join(HERE, 'page.ts'));
     // the plugin sandbox's worker (shared with the editor), at the fixed address its host creates
-    await this.bundle('sandbox', path.join(HERE, '../../../apps/editor/src/plugins/worker.ts'), { minify: true, sourcemap: false });
+    await this.bundle('sandbox', path.join(HERE, '../../../apps/editor/src/plugins/worker.ts'), { minify: true, sourcemap: false, pure: true });
     this.files.set('/plugin-worker.js', this.files.get('/__tramme/sandbox/worker.js')!);
     await new Promise<void>((resolve, reject) => {
       this.http.once('error', reject);
