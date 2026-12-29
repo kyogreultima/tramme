@@ -8,7 +8,7 @@
 // fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
 // motion blur are not part of a vector frame.
 
-import { drawnAs, mixColor, alongPieces, taperedStroke, drawnPathOf, ellipseOutline, dashRuns, isDashed, runsDash, cornersAsked, rectCornersOutline, type CornerProps, layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { drawnAs, meshColorAt, mixColor, alongPieces, taperedStroke, drawnPathOf, ellipseOutline, dashRuns, isDashed, runsDash, cornersAsked, rectCornersOutline, type CornerProps, layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
 import { exportedTextBox, fontOf, isBoxText, runAdvanceOf, runTypeOf } from './text-box.ts';
@@ -92,6 +92,7 @@ export class SvgWriter {
     if (typeof p === 'string') return colorAttrs(p, attr);
     const id = this.id('g');
     if (p.type === 'conic') { this.defs.push(conicPattern(id, p)); return `${attr}="url(#${id})"`; }
+    if (p.type === 'mesh') { this.defs.push(meshPattern(id, p)); return `${attr}="url(#${id})"`; }
     const stops = p.stops.map(([o, c]) => `<stop offset="${n(o)}" ${colorAttrs(c, 'stop-color')}/>`).join('');
     this.defs.push(p.type === 'linear'
       ? `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${n(p.from[0])}" y1="${n(p.from[1])}" x2="${n(p.to[0])}" y2="${n(p.to[1])}">${stops}</linearGradient>`
@@ -208,7 +209,7 @@ export class SvgWriter {
       return this.drawing({ ...L, props: { ...q, stroke: null } }, compId, t) + (body ? `<path d="${pathData(body)}" ${this.paint(q.stroke, 'fill')}/>` : '');
     }
     // a gradient along the stroke (plan J3.2): pieces of the outline, each of its colour, inside the trim and the dashes
-    const pv = q.strokeAlong && q.stroke && typeof q.stroke === 'object' && q.strokeWidth > 0 && this.isShape(L) ? this.shapePath(L) : null;
+    const pv = q.strokeAlong && q.stroke && typeof q.stroke === 'object' && q.stroke.type !== 'mesh' && q.strokeWidth > 0 && this.isShape(L) ? this.shapePath(L) : null;
     if (pv) {
       const L0 = pathLength(pv), runs = isTrimmed(q) ? trimRuns(q as TrimProps) : null;
       const kept = isDashed(q) ? dashRuns(L0, q.dash, q.dashGap ?? q.dash, q.dashOffset ?? 0, runs) : runs;
@@ -971,4 +972,17 @@ function conicPattern(id: string, p: Extract<Paint, { type: 'conic' }>): string 
     return `<path d="M${n(cx)} ${n(cy)}L${at(a0)}L${at(a1)}Z" ${colorAttrs(colourAt((k + 0.5) / N), 'fill')}/>`;
   }).join('');
   return `<pattern id="${id}" patternUnits="userSpaceOnUse" x="${n(cx - R)}" y="${n(cy - R)}" width="${2 * R}" height="${2 * R}"><g transform="translate(${n(R - cx)} ${n(R - cy)})">${wedges}</g></pattern>`;
+}
+
+/** SVG has no mesh gradient (plan J9.2): a pattern of 24 × 24 tiny squares over its box, each the colour its middle has */
+function meshPattern(id: string, p: Extract<Paint, { type: 'mesh' }>): string {
+  const N = 24, [x, y, w, h] = p.box, cw = w / N, ch = h / N;
+  const cells: string[] = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    // a hair larger than its share, so no seam shows between two
+    cells.push(`<rect x="${n(x + c * cw)}" y="${n(y + r * ch)}" width="${n(cw + 0.5)}" height="${n(ch + 0.5)}" ${colorAttrs(meshColorAt(p, (c + 0.5) / N, (r + 0.5) / N), 'fill')}/>`);
+  }
+  // one tile far larger than the box, so nothing repeats: beyond the box, empty, as in the preview
+  const M = 1e4;
+  return `<pattern id="${id}" patternUnits="userSpaceOnUse" x="${n(x - M)}" y="${n(y - M)}" width="${n(w + 2 * M)}" height="${n(h + 2 * M)}"><g transform="translate(${n(M - x)} ${n(M - y)})">${cells.join('')}</g></pattern>`;
 }

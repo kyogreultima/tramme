@@ -23,3 +23,18 @@ describe('a conic gradient exported (plan J9.1)', () => {
     expect(out.warnings.join(' ')).toMatch(/conic/);
   });
 });
+
+describe('a mesh gradient exported (plan J9.2)', () => {
+  const reg = builtinRegistry(), mesh = { type: 'mesh', box: [-100, -100, 200, 200], columns: 2, rows: 2, colors: ['#ff0000', '#00ff00', '#0000ff', '#ffffff'] };
+  it('is a pattern of tiny squares in an SVG, red at the top left', () => {
+    const svg = toSvg(doc(mesh), reg, 0).svg;
+    const cells = [...svg.matchAll(/<rect x="[^"]+" y="[^"]+" width="[^"]+" height="[^"]+" fill="(#[0-9a-f]{6})"/gi)].map((m) => m[1].toLowerCase());
+    expect(cells).toHaveLength(576);
+    expect(cells[0]).toMatch(/^#f[0-9a-f]0/);
+  });
+  it('is a linear gradient in Lottie, with a warning', () => {
+    const out = toLottie(doc(mesh), reg);
+    expect(JSON.stringify(out.lottie)).toMatch(/"ty":"gf"/);
+    expect(out.warnings.join(' ')).toMatch(/mesh/);
+  });
+});

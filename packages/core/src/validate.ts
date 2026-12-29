@@ -5,6 +5,7 @@
 
 import { isShapedEase, shapedIssue } from './eases.ts';
 import { COLOR_SPACES, parseColor } from './color.ts';
+import { meshShaped } from './mesh.ts';
 import { compileExpr } from './expr.ts';
 import { pointer } from './ops.ts';
 import { asExpr, asKeyframed, asLink, propKind, staticValue } from './props.ts';
@@ -465,11 +466,18 @@ class Checker {
       }
       case 'paint': {
         if (typeof v === 'string') return this.colorIssue(v);
+        // a mesh (plan J9.2): its grid and a colour for each crossing
+        if (isObj(v) && v.type === 'mesh') {
+          if (!meshShaped(v)) return 'mesh gradient: box [x, y, w, h], 2 to 4 columns and rows, columns × rows colors';
+          if (v.space !== undefined && !COLOR_SPACES.includes(v.space as ColorSpace)) return "gradient: space 'srgb', 'oklab' or 'oklch'";
+          for (const c of v.colors) { const issue = this.colorIssue(c); if (issue) return issue; }
+          return null;
+        }
         if (!isObj(v) || !Array.isArray(v.stops)) return 'color or gradient expected';
         if (v.type === 'linear' && !(isVec2(v.from) && isVec2(v.to))) return 'linear gradient: from and to [x, y]';
         if (v.type === 'radial' && !(isVec2(v.center) && isNum(v.radius))) return 'radial gradient: center [x, y] and radius';
         if (v.type === 'conic' && !(isVec2(v.center) && isNum(v.angle))) return 'conic gradient: center [x, y] and angle';
-        if (v.type !== 'linear' && v.type !== 'radial' && v.type !== 'conic') return "gradient: type 'linear', 'radial' or 'conic'";
+        if (v.type !== 'linear' && v.type !== 'radial' && v.type !== 'conic') return "gradient: type 'linear', 'radial', 'conic' or 'mesh'";
         if (v.space !== undefined && !COLOR_SPACES.includes(v.space as ColorSpace)) return "gradient: space 'srgb', 'oklab' or 'oklch'";
         for (const s of v.stops) {
           if (!Array.isArray(s) || !isNum(s[0])) return 'stops [position, color] expected';

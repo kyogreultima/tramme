@@ -1449,6 +1449,10 @@
     "none": "Aucune police"
   },
   "inspector": {
+    "meshGradient": "Dégradé maillé",
+    "meshGrid": "Grille",
+    "meshColumns": "Colonnes",
+    "meshRows": "Rangées",
     "conicGradient": "Dégradé conique",
     "gradientAngle": "Angle de la première couleur (0 : vers le haut)",
     "vertexN": "Sommet {n}",

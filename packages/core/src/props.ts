@@ -52,6 +52,8 @@ export function resolveTokens(type: PropType, v: unknown, tokens: Tokens): unkno
   if (type === 'color') return resolveColor(v, tokens);
   if (type === 'paint') {
     if (typeof v === 'string') return resolveColor(v, tokens);
+    // a mesh's colours (plan J9.2)
+    if (isPlainObject(v) && v.type === 'mesh' && Array.isArray(v.colors)) return { ...v, colors: (v.colors as string[]).map((c) => resolveColor(c, tokens)) };
     if (isPlainObject(v) && Array.isArray(v.stops)) {
       return { ...v, stops: (v.stops as [number, string][]).map(([o, c]) => [o, resolveColor(c, tokens)]) };
     }
@@ -97,7 +99,12 @@ const lerpVec = (a: number[], b: number[], p: number) => a.map((x, i) => lerp(x,
 
 function lerpPaint(a: Paint, b: Paint, p: number, space: ColorSpace): Paint {
   if (typeof a === 'string' && typeof b === 'string') return mixColor(a, b, p, space);
-  if (isPlainObject(a) && isPlainObject(b) && a.type === b.type && a.stops.length === b.stops.length) {
+  // two meshes of one grid: their boxes and each colour mixed (plan J9.2)
+  if (isPlainObject(a) && isPlainObject(b) && a.type === 'mesh' && b.type === 'mesh') {
+    if (a.columns !== b.columns || a.rows !== b.rows || a.colors.length !== b.colors.length) return p < 1 ? a : b;
+    return { ...(p < 0.5 ? a : b), box: lerpVec(a.box, b.box, p) as [number, number, number, number], colors: a.colors.map((c, i) => mixColor(c, b.colors[i], p, space)) };
+  }
+  if (isPlainObject(a) && isPlainObject(b) && a.type !== 'mesh' && b.type !== 'mesh' && a.type === b.type && a.stops.length === b.stops.length) {
     const stops = a.stops.map(([o, c], i) => [lerp(o, b.stops[i][0], p), mixColor(c, b.stops[i][1], p, space)] as [number, string]);
     // the gradient keeps how it mixes its own stops
     const mixes = (p < 0.5 ? a.space : b.space) ? { space: (p < 0.5 ? a.space : b.space)! } : {};

@@ -4,7 +4,7 @@
 
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { applyOps, takesPathMods, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue, type EvaluatedLayer, type Vec2 } from '@tramme/core';
+import { applyOps, paintColors, takesPathMods, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue, type EvaluatedLayer, type Vec2 } from '@tramme/core';
 import { comp, commit, draft, cancelDraft, S, viewDoc, select, toast, uiTime } from '../state.ts';
 import { decomposeOps, defaultLayout, REPEAT_LAYOUTS, type RepeatLayout } from '../repeater.ts';
 import { assetData, previewReady } from '../preview.ts';
@@ -678,7 +678,7 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: {
     case 'color':
       return value === null ? <NullPaint onSet={() => onCommit('#FFFFFF')} /> : <ColorField value={rawColor(value)} tokens={ctx.tokens} onDraft={onDraft} onCommit={onCommit} onPick={onPick} />;
     case 'paint':
-      return <PaintField value={value as Paint} ctx={ctx} onCommit={onCommit} onDraft={onDraft} />;
+      return <PaintField value={value as Paint} ctx={ctx} onCommit={onCommit} onDraft={onDraft} meshBox={address ? layerBox(ctx, address.split('.')[0]) : undefined} />;
     case 'assets':
       return <AssetsField def={def} value={value} ctx={ctx} onCommit={onCommit} />;
     case 'asset': {
@@ -838,28 +838,33 @@ function CurveField({ value, rest, hue, onDraft, onCommit }: { value: PathValue 
   );
 }
 
-function PaintField({ value, ctx, onCommit, onDraft }: { value: Paint; ctx: Ctx; onCommit: (v: unknown) => void; onDraft: (v: unknown) => void }) {
+function PaintField({ value, ctx, onCommit, onDraft, meshBox }: { value: Paint; ctx: Ctx; onCommit: (v: unknown) => void; onDraft: (v: unknown) => void; meshBox?: [number, number, number, number] }) {
   const kind = value === null || value === undefined ? 'none' : typeof value === 'string' ? 'color' : value.type;
   const switchTo = (k: string) => {
     if (k === kind) return;
-    const base = typeof value === 'string' ? value : value && typeof value === 'object' ? value.stops[0]?.[1] ?? '#FFFFFF' : '#FFFFFF';
+    const base = typeof value === 'string' ? value : value && typeof value === 'object' ? paintColors(value)[0] ?? '#FFFFFF' : '#FFFFFF';
     if (k === 'none') onCommit(null);
     else if (k === 'color') onCommit(base);
     // a new gradient mixes in OKLab: no grey in the middle (plan B23); one already there keeps how it mixed
     else if (k === 'linear') onCommit({ type: 'linear', from: [-100, 0], to: [100, 0], stops: [[0, base], [1, '#000000']], space: 'oklab' });
     // a conic one comes round to its first colour (plan J9.1)
     else if (k === 'conic') onCommit({ type: 'conic', center: [0, 0], angle: 0, stops: [[0, base], [0.5, '#000000'], [1, base]], space: 'oklab' });
+    // a mesh: three by three over the layer's box (plan J9.2), its colour in a corner and the middle
+    else if (k === 'mesh') onCommit({ type: 'mesh', box: meshBox ?? [-100, -100, 200, 200], columns: 3, rows: 3, colors: [base, '#FFC857', base, '#2EC4B6', base, '#FF4F79', base, '#7B61FF', base], space: 'oklab' });
     else onCommit({ type: 'radial', center: [0, 0], radius: 100, stops: [[0, base], [1, '#000000']], space: 'oklab' });
   };
   const menu = (e: MouseEvent) => openMenu(e, [
     { label: t('inspector.none'), onClick: () => switchTo('none') }, { label: t('inspector.color'), onClick: () => switchTo('color') },
     { label: t('inspector.linearGradient'), onClick: () => switchTo('linear') }, { label: t('inspector.radialGradient'), onClick: () => switchTo('radial') },
-    { label: t('inspector.conicGradient'), onClick: () => switchTo('conic') },
+    { label: t('inspector.conicGradient'), onClick: () => switchTo('conic') }, { label: t('inspector.meshGradient'), onClick: () => switchTo('mesh') },
   ]);
   if (kind === 'none') return <button class="btn sm ghost" style={{ justifyContent: 'flex-start' }} onClick={menu}>{t('inspector.none')}<Icon name="chevronDown" /></button>;
   if (kind === 'color') return <><ColorField value={value as string} tokens={ctx.tokens} onDraft={onDraft} onCommit={onCommit} /><button class="icon-btn sm" style={{ flex: 'none' }} title={t('inspector.fillType')} onClick={menu}><Icon name="chevronDown" /></button></>;
   const g = value as Exclude<Paint, string | null>;
-  const css = `${g.type === 'conic' ? 'conic' : 'linear'}-gradient(${g.space && g.space !== 'srgb' ? `in ${g.space} ` : ''}${g.type === 'conic' ? `from ${g.angle}deg` : '90deg'}, ${g.stops.map(([o, c]) => `${c.startsWith('@') ? (ctx.tokens[c.slice(1)]?.value as string) : c} ${o * 100}%`).join(', ')})`;
+  const shown = (c: string) => (c.startsWith('@') ? (ctx.tokens[c.slice(1)]?.value as string) : c);
+  const css = g.type === 'mesh'
+    ? `linear-gradient(90deg, ${g.colors.slice(0, g.columns).map(shown).join(', ')})`
+    : `${g.type === 'conic' ? 'conic' : 'linear'}-gradient(${g.space && g.space !== 'srgb' ? `in ${g.space} ` : ''}${g.type === 'conic' ? `from ${g.angle}deg` : '90deg'}, ${g.stops.map(([o, c]) => `${shown(c)} ${o * 100}%`).join(', ')})`;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -874,7 +879,8 @@ function PaintField({ value, ctx, onCommit, onDraft }: { value: Paint; ctx: Ctx;
           <option value="srgb">{t('inspector.mixSrgb')}</option>
         </select>
       </label>
-      {g.stops.map(([o, c], i) => (
+      {g.type === 'mesh' && <MeshRows g={g} ctx={ctx} onCommit={onCommit} />}
+      {g.type !== 'mesh' && g.stops.map(([o, c], i) => (
         <div key={i} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           <div style={{ width: 64, flex: 'none' }}><NumberField value={o} step={0.01} min={0} max={1} onCommit={(v) => onCommit({ ...g, stops: g.stops.map((s, j) => (j === i ? [v, s[1]] : s)) })} /></div>
           <ColorField value={c} tokens={ctx.tokens} onCommit={(v) => onCommit({ ...g, stops: g.stops.map((s, j) => (j === i ? [s[0], v] : s)) })} />
@@ -885,11 +891,42 @@ function PaintField({ value, ctx, onCommit, onDraft }: { value: Paint; ctx: Ctx;
           <div style={{ display: 'flex', gap: 4 }}><span class="faint" style={{ width: 28 }}>{t('inspector.from')}</span><NumberField axis="X" value={g.from[0]} onCommit={(v) => onCommit({ ...g, from: [v, g.from[1]] })} /><NumberField axis="Y" value={g.from[1]} onCommit={(v) => onCommit({ ...g, from: [g.from[0], v] })} /></div>
           <div style={{ display: 'flex', gap: 4 }}><span class="faint" style={{ width: 28 }}>{t('inspector.to')}</span><NumberField axis="X" value={g.to[0]} onCommit={(v) => onCommit({ ...g, to: [v, g.to[1]] })} /><NumberField axis="Y" value={g.to[1]} onCommit={(v) => onCommit({ ...g, to: [g.to[0], v] })} /></div>
         </>
+        : g.type === 'mesh' ? null
         : g.type === 'conic'
         ? <div style={{ display: 'flex', gap: 4 }}><NumberField axis="X" value={g.center[0]} onCommit={(v) => onCommit({ ...g, center: [v, g.center[1]] })} /><NumberField axis="Y" value={g.center[1]} onCommit={(v) => onCommit({ ...g, center: [g.center[0], v] })} /><span data-conic-angle title={t('inspector.gradientAngle')} style={{ display: 'contents' }}><NumberField value={g.angle} step={1} unit="°" onCommit={(v) => onCommit({ ...g, angle: v })} /></span></div>
         : <div style={{ display: 'flex', gap: 4 }}><NumberField axis="X" value={g.center[0]} onCommit={(v) => onCommit({ ...g, center: [v, g.center[1]] })} /><NumberField axis="Y" value={g.center[1]} onCommit={(v) => onCommit({ ...g, center: [g.center[0], v] })} /><NumberField axis="R" value={g.radius} min={0} onCommit={(v) => onCommit({ ...g, radius: v })} /></div>}
     </div>
   );
+}
+
+/** a layer's own box now, where a new mesh gradient spreads (plan J9.2) */
+function layerBox(ctx: Ctx, id: string): [number, number, number, number] | undefined {
+  if (!id || id.startsWith('$')) return undefined;
+  try {
+    const L = ctx.ev.layerAt(id, ctx.t, ctx.compId), b = L.node.bounds?.(L.props, {} as never);
+    return b && b.w > 0 && b.h > 0 ? [Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)] : undefined;
+  } catch { return undefined; }
+}
+
+/** a mesh gradient's grid (plan J9.2): how many columns and rows, a colour for each crossing, the box it spreads over */
+function MeshRows({ g, ctx, onCommit }: { g: Extract<Paint, { type: 'mesh' }>; ctx: Ctx; onCommit: (v: unknown) => void }) {
+  // a new grid keeps its corners, each other crossing the colour of the nearest of the old grid's
+  const near = (k: number, n: number, was: number) => Math.round((k * (was - 1)) / (n - 1));
+  const regrid = (columns: number, rows: number) => onCommit({ ...g, columns, rows, colors: Array.from({ length: columns * rows }, (_, k) => g.colors[near(Math.floor(k / columns), rows, g.rows) * g.columns + near(k % columns, columns, g.columns)]) });
+  const sizes = [2, 3, 4];
+  return <>
+    <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+      <span class="faint">{t('inspector.meshGrid')}</span>
+      <select data-mesh="columns" value={g.columns} aria-label={t('inspector.meshColumns')} onChange={(e) => regrid(Number((e.currentTarget as HTMLSelectElement).value), g.rows)}>{sizes.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+      <span class="faint">×</span>
+      <select data-mesh="rows" value={g.rows} aria-label={t('inspector.meshRows')} onChange={(e) => regrid(g.columns, Number((e.currentTarget as HTMLSelectElement).value))}>{sizes.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+    </div>
+    <div data-mesh="colors" style={{ display: 'grid', gridTemplateColumns: `repeat(${g.columns}, minmax(0, 1fr))`, gap: 4 }}>
+      {g.colors.map((c, i) => <div key={i} style={{ display: 'flex', gap: 2, minWidth: 0 }}><ColorField value={c} tokens={ctx.tokens} onCommit={(v) => onCommit({ ...g, colors: g.colors.map((x, j) => (j === i ? v : x)) })} /></div>)}
+    </div>
+    <div style={{ display: 'flex', gap: 4 }}><NumberField axis="X" value={g.box[0]} onCommit={(v) => onCommit({ ...g, box: [v, g.box[1], g.box[2], g.box[3]] })} /><NumberField axis="Y" value={g.box[1]} onCommit={(v) => onCommit({ ...g, box: [g.box[0], v, g.box[2], g.box[3]] })} /></div>
+    <div style={{ display: 'flex', gap: 4 }}><NumberField axis="W" value={g.box[2]} min={1} onCommit={(v) => onCommit({ ...g, box: [g.box[0], g.box[1], v, g.box[3]] })} /><NumberField axis="H" value={g.box[3]} min={1} onCommit={(v) => onCommit({ ...g, box: [g.box[0], g.box[1], g.box[2], v] })} /></div>
+  </>;
 }
 
 // ── sections ─────────────────────────────────────────────────

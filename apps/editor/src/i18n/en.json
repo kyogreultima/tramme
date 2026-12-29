@@ -1449,6 +1449,10 @@
     "none": "No font"
   },
   "inspector": {
+    "meshGradient": "Mesh gradient",
+    "meshGrid": "Grid",
+    "meshColumns": "Columns",
+    "meshRows": "Rows",
     "conicGradient": "Conic gradient",
     "gradientAngle": "Angle of the first colour (0: straight up)",
     "vertexN": "Vertex {n}",

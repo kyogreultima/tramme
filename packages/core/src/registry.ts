@@ -104,7 +104,14 @@ export type Paint =
   | { type: 'radial'; center: Vec2; radius: number; stops: [number, string][]; space?: ColorSpace }
   /** a conic (angular) gradient round `center`, its first stop at `angle` degrees (0: straight up), clockwise (plan J9.1) */
   | { type: 'conic'; center: Vec2; angle: number; stops: [number, string][]; space?: ColorSpace }
+  /** a mesh gradient (plan J9.2): a grid of `columns` × `rows` colours (2 to 4 each way, row by row) spread over `box` [x, y, w, h], each colour mixed smoothly into its neighbours */
+  | { type: 'mesh'; box: [number, number, number, number]; columns: number; rows: number; colors: string[]; space?: ColorSpace }
   | null;
+
+/** a gradient made of stops (not a mesh) */
+export type StopGradient = Extract<Paint, { stops: [number, string][] }>;
+/** the colours a gradient is made of: its stops', or its mesh's (plan J9.2) */
+export const paintColors = (p: Exclude<Paint, string | null>): string[] => (p.type === 'mesh' ? p.colors : p.stops.map((s) => s[1]));
 
 /** a path as in Lottie: vertices, in and out tangents relative to each vertex (optional: straight lines) */
 export interface PathValue {

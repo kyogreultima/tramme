@@ -413,6 +413,14 @@ class Exporter {
       return { ty: stroke ? 'st' : 'fl', c, o: { a: 0, k: r3(rgba01(value)[3] * 100) }, r: 1, ...strokeExtra };
     }
     if (propKind(raw) !== 'static') this.warn(`animated gradient of "${layer.name ?? id}": frozen at its first frame`);
+    // a mesh (plan J9.2): Lottie has none, a linear gradient from its first colour (top left) to its last (bottom right)
+    if (value.type === 'mesh') {
+      this.warn(`mesh gradient of "${layer.name ?? id}": a linear gradient in Lottie, which has no mesh one`);
+      const [x, y, w, h] = value.box as number[], cols = value.colors as string[];
+      const stops: [number, string][] = [[0, cols[0]], [1, cols[cols.length - 1]]];
+      const g = { p: 2, k: { a: 0, k: [...stops.flatMap(([o, c]) => [o, ...rgba01(c).slice(0, 3)]), ...stops.flatMap(([o, c]) => [o, rgba01(c)[3]])] } };
+      return { ty: stroke ? 'gs' : 'gf', o: { a: 0, k: 100 }, r: 1, s: { a: 0, k: [x, y].map(r3) }, e: { a: 0, k: [x + w, y + h].map(r3) }, t: 1, g, ...strokeExtra };
+    }
     const stops = value.stops as [number, string][];
     const cols = stops.flatMap(([o, c]) => [r3(o), ...rgba01(c).slice(0, 3)]);
     const alphas = stops.flatMap(([o, c]) => [r3(o), rgba01(c)[3]]);

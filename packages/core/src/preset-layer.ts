@@ -29,9 +29,9 @@ function length(v: unknown, s: Scale): unknown {
   if (isNums(v)) return v.map(round);
   if (v && typeof v === 'object' && !Array.isArray(v)) {
     const g = v as Record<string, unknown>;
-    if (g.type === 'radial' || g.type === 'linear' || g.type === 'conic') {
+    if (g.type === 'radial' || g.type === 'linear' || g.type === 'conic' || g.type === 'mesh') {
       const out: Record<string, unknown> = { ...g };
-      for (const k of ['center', 'radius', 'from', 'to']) if (k in g) out[k] = length(g[k], s);
+      for (const k of ['center', 'radius', 'from', 'to', 'box']) if (k in g) out[k] = length(g[k], s);
       return out;
     }
   }

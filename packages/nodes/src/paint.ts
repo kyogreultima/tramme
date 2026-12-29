@@ -2,7 +2,7 @@
 // layer's local space (pixels), and Lottie-style paths.
 
 import type { Host, Paint, PathValue, PropSchema, StrokeStyleProps } from '@tramme/core';
-import { alongPieces, taperedStroke, WIDTH_PROFILES, dashRuns, isDashed, mixColor, parseColor, pathD, pathLength, runsDash, trimRuns, type ColorSpace } from '@tramme/core';
+import { alongPieces, meshColorAt, taperedStroke, WIDTH_PROFILES, dashRuns, isDashed, mixColor, parseColor, type MeshPaint, pathD, pathLength, runsDash, trimRuns, type ColorSpace } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
 
 /** how many stops at most between two of a gradient's, mixed in its colour space: the canvas then only joins near colours in sRGB (plan B23) */
@@ -28,9 +28,36 @@ export function gradientStops(stops: [number, string][], space: ColorSpace = 'sr
   return out;
 }
 
-export function canvasPaint(ctx: CanvasRenderingContext2D, paint: Paint): string | CanvasGradient | null {
+/** a mesh gradient's picture (plan J9.2): small, each pixel its colour, kept by its settings; drawn stretched over its box */
+const MESH_PX = 96, meshPictures = new Map<string, OffscreenCanvas>();
+function meshPicture(p: MeshPaint): OffscreenCanvas | null {
+  if (typeof OffscreenCanvas === 'undefined') return null;
+  const key = JSON.stringify([p.columns, p.rows, p.colors, p.space]);
+  let pic = meshPictures.get(key);
+  if (pic) return pic;
+  pic = new OffscreenCanvas(MESH_PX, MESH_PX);
+  const g = pic.getContext('2d')!, img = g.createImageData(MESH_PX, MESH_PX);
+  for (let y = 0; y < MESH_PX; y++) for (let x = 0; x < MESH_PX; x++) {
+    const [r, gr, b, a] = parseColor(meshColorAt(p, x / (MESH_PX - 1), y / (MESH_PX - 1))), k = (y * MESH_PX + x) * 4;
+    img.data[k] = r; img.data[k + 1] = gr; img.data[k + 2] = b; img.data[k + 3] = Math.round(a * 255);
+  }
+  g.putImageData(img, 0, 0);
+  if (meshPictures.size > 64) meshPictures.delete(meshPictures.keys().next().value!);
+  meshPictures.set(key, pic);
+  return pic;
+}
+
+export function canvasPaint(ctx: CanvasRenderingContext2D, paint: Paint): string | CanvasGradient | CanvasPattern | null {
   if (paint === null || paint === undefined) return null;
   if (typeof paint === 'string') return paint;
+  if (paint.type === 'mesh') {
+    const pic = meshPicture(paint), pat = pic && ctx.createPattern(pic, 'no-repeat');
+    if (!pat) return paint.colors[0] ?? null;
+    const [x, y, w, h] = paint.box;
+    // the picture's pixel centres on the box's edges
+    pat.setTransform(new DOMMatrix([w / (MESH_PX - 1), 0, 0, h / (MESH_PX - 1), x - (0.5 * w) / (MESH_PX - 1), y - (0.5 * h) / (MESH_PX - 1)]));
+    return pat;
+  }
   const g = paint.type === 'linear'
     ? ctx.createLinearGradient(paint.from[0], paint.from[1], paint.to[0], paint.to[1])
     // a conic gradient's angle from straight up (the canvas starts at 3 o'clock), clockwise (plan J9.1)
@@ -101,7 +128,7 @@ export function fillStroke(ctx: CanvasRenderingContext2D, path: Path2D, p: { fil
     return;
   }
   // a gradient along the stroke: short pieces each of its colour, inside the trim and the dashes
-  if (p.strokeAlong && p.stroke && typeof p.stroke === 'object' && p.strokeWidth > 0 && shape) {
+  if (p.strokeAlong && p.stroke && typeof p.stroke === 'object' && p.stroke.type !== 'mesh' && p.strokeWidth > 0 && shape) {
     const pv = shape(), runs = trim ? trimRuns(trim) : null, L = trim?.total ?? total?.() ?? pathLength(pv);
     const kept = isDashed(p) ? dashRuns(L, p.dash!, p.dashGap ?? p.dash!, p.dashOffset ?? 0, runs) : runs;
     ctx.lineWidth = p.strokeWidth;
