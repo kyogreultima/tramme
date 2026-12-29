@@ -868,6 +868,26 @@
     "panUp": "Pan up",
     "panDown": "Pan down"
   },
+  "follow": {
+    "menu": "Follow the subject",
+    "whom": "Whom to follow",
+    "whoBiggest": "The biggest person",
+    "whoLeft": "The person on the left",
+    "whoRight": "The person on the right",
+    "whoCentre": "The person in the middle",
+    "onFace": "Keep their face centred",
+    "steadyStill": "Steady frame",
+    "steadySmooth": "Smooth frame",
+    "steadyQuick": "Quick frame",
+    "cut": "Cut when the subject changes",
+    "wholeOption": "Whole over a blur if they don’t fit",
+    "wholeHint": "When the person is too big for the cropped frame, the clip is shown whole over a blurred copy of itself.",
+    "said": "Follow the subject in {name}",
+    "done": "Follow the subject",
+    "whole": "Show whole over a blur",
+    "wholeSaid": "The person doesn’t fit in the cropped frame: the clip is shown whole over a blurred copy.",
+    "ground": "blurred"
+  },
   "faceFollow": {
     "findFirst": "Find the people in this video first.",
     "nobody": "Nobody was found in this clip.",

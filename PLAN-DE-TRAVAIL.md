@@ -1861,8 +1861,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : la ligne de commande passe la cadence en fraction à FFmpeg (`rateArg`, `30000/1001`) ; le navigateur la donne exacte à mediabunny (échelle de temps 30000 en MP4) ; le film de référence à 29,97 relu en MP4 et MOV (ligne de commande : 29,97 i/s, 60 images, bip à 1 s) et en WebM (navigateur : chaque image à moins d'une milliseconde de k × 1001/30000 s, la précision d'un WebM, sans dérive, bip à 1 s) ; tests `export-readback.test.ts` et `export-readback-browser.test.ts`.
   - **Fait** : cadences 23,976 / 29,97 / 59,94 exactes partout, timecode à images sautées en réglage, exports à 30000/1001 relus sans dérive (N3.1 à N3.3).
 
-- [ ] **N4 · Recadrer pour chaque format** `amélioration` `lu` `M`
+- [x] **N4 · Recadrer pour chaque format** `amélioration` `lu` `M`
   - Le suivi du sujet pour un cadre vertical n'existe que dans `shorts`. En faire une action de tout clip : « Suivre le sujet » (écrit `focus` en clés lissées), avec choix de la personne, zone morte, vitesse maximale, coupe nette quand le sujet change, fond flouté si le sujet ne tient pas. Sert S5.
+  - **Fait** : « Suivre le sujet » dans le menu de tout clip vidéo de la timeline (outil `follow-subject`) : qui suivre (la personne la plus grande, à gauche, à droite, au milieu, puis la même gardée), son visage ou son corps, cadre posé, souple ou vif (zone morte et vitesse maximale), coupe nette quand le sujet change (clé tenue puis saut), et, si la personne ne tient pas dans le cadre recadré, le clip montré entier sur une copie floutée et muette de lui-même ; le cœur (`subject-follow.ts`) est partagé avec les shorts et « Suivre un visage » ; test `apps/editor/test/subject-follow.test.ts`.
 
 - [ ] **N5 · Arrêt sur image, marche arrière, vitesse** `amélioration` `lu` `M`
   - `rate` va de −4 à 4 : essayer la marche arrière à 1080p et 4K (les images précédentes se décodent par groupes : mesurer), un cache dans le bon sens, le son inversé (`packages/core/src/audio.ts:205` borne le son entre 0 et 4). Gestes : L14. Au-delà de ×4 : ×100 pour un accéléré.

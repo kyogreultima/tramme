@@ -11,6 +11,7 @@ import { TEMPLATES } from './templates.ts';
 import { sheetOf } from './review.ts';
 import { clip, freshId, mediaLayer, slug } from './model.ts';
 import { t } from './i18n/index.ts';
+import { followKeys, subjectPath } from './subject-follow.ts';
 
 const FORMATS = { vertical: [1080, 1920], square: [1080, 1080], horizontal: [1920, 1080] } as const;
 type Format = keyof typeof FORMATS;
@@ -199,12 +200,7 @@ function keysOf(points: { t: number; v: [number, number] }[]): { t: number; v: [
  * nobody is found; `on: 'face'` follows their head (the top of their box, where the detector puts it) rather than their middle.
  */
 export function focusTrack(subjects: Subjects, from: number, to: number, on: 'body' | 'face' = 'body'): { t: number; v: [number, number] }[] {
-  const points: { t: number; v: [number, number] }[] = [];
-  for (const f of subjects.frames.filter((f) => f.t >= from && f.t <= to)) {
-    const b = biggestOf(f);
-    if (b) points.push({ t: f.t, v: [b.x + b.w / 2, on === 'face' ? b.y + Math.min(b.w * 0.5, b.h * 0.13) : b.y + b.h / 2] });
-  }
-  return keysOf(points);
+  return followKeys(subjectPath(subjects, from, to, { who: 'biggest', on, cut: false }), { deadZone: 0.04, cut: false }).map(({ t, v }) => ({ t: +t.toFixed(3), v }));
 }
 
 /**

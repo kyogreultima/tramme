@@ -108,6 +108,9 @@ export function fixOps(c: Composition, compId: string, p: PublishPreset, fix: Pu
   }
 }
 
+/** the effects of a blurred, muted copy shown behind a picture shown whole in a frame of W × H (plans D1, N4) */
+export const blurGround = (W: number, H: number) => [{ id: 'blur', type: 'fx.blur', props: { radius: Math.round(Math.min(W, H) * 0.04) } }, { id: 'dim', type: 'fx.color', props: { brightness: 0.7, saturation: 0.9 } }];
+
 /**
  * A version of the film for a frame of other proportions (plan D1): a new composition "<name> · 1:1"
  * that holds the film, centred, scaled to fill the frame (cropped) or to show it whole, over a
@@ -124,7 +127,7 @@ export function reframeOps(doc: TrammeDoc, compId: string, frame: { width: numbe
   if (mode === 'blur') {
     layers.ground = {
       type: 'comp', name: `${c.name} · ground`, transform: { position: at, scale: [+(fill * 1.08).toFixed(4), +(fill * 1.08).toFixed(4)] }, props: { comp: compId, muted: true },
-      effects: [{ id: 'blur', type: 'fx.blur', props: { radius: Math.round(Math.min(W, H) * 0.04) } }, { id: 'dim', type: 'fx.color', props: { brightness: 0.7, saturation: 0.9 } }],
+      effects: blurGround(W, H),
     };
     order.unshift('ground');
   }

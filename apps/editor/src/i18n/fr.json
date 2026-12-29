@@ -868,6 +868,26 @@
     "panUp": "Panoramique haut",
     "panDown": "Panoramique bas"
   },
+  "follow": {
+    "menu": "Suivre le sujet",
+    "whom": "Qui suivre",
+    "whoBiggest": "La personne la plus grande",
+    "whoLeft": "La personne à gauche",
+    "whoRight": "La personne à droite",
+    "whoCentre": "La personne au milieu",
+    "onFace": "Garder son visage au centre",
+    "steadyStill": "Cadre posé",
+    "steadySmooth": "Cadre souple",
+    "steadyQuick": "Cadre vif",
+    "cut": "Couper quand le sujet change",
+    "wholeOption": "Entier sur un flou s’il ne tient pas",
+    "wholeHint": "Quand la personne est trop grande pour le cadre recadré, le clip est montré entier sur une copie floutée de lui-même.",
+    "said": "Suivre le sujet dans {name}",
+    "done": "Suivre le sujet",
+    "whole": "Montrer entier sur un flou",
+    "wholeSaid": "La personne ne tient pas dans le cadre recadré : le clip est montré entier sur une copie floutée.",
+    "ground": "flou"
+  },
   "faceFollow": {
     "findFirst": "Cherchez d'abord les personnes dans cette vidéo.",
     "nobody": "Personne n'a été trouvé dans ce plan.",

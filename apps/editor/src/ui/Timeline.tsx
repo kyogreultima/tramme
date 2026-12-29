@@ -17,6 +17,7 @@ import { LOOP_MODES, LOOP_WHERES, loopGhosts, loopOf, setLoopOps, type Loop, typ
 import { commandItem, runCommand, toggleRecord } from './command-actions.ts';
 import { listCommands } from '../ai/commands.ts';
 import { runCommand as runToolCommand } from '../ai/conversation.ts';
+import { FOLLOW_DEFAULTS, WHO, type FollowOptions, type Who } from '../subject-follow.ts';
 import { alignKeysOps, copyKeys, groupKeys, keyClipboard, mirrorKeysOps, pasteKeysOps, reverseKeysOps, spreadKeysOps, stretchKeysOps, uselessKeysOps } from '../key-ops.ts';
 import { addMarkerOps, animatedProps, contentEnd, crossfadeOps, flatTree, freshId, joinOps, keysOf, layerName, parentOf, parseTime, pointName, propPath, separateOps, rawProp, rulerLabel, shiftLayerOps, snap, splitLayerOps, subtree, timecode, topLayers, trimInOps, type TreeItem } from '../model.ts';
 import { bandOf, longPress, noBrowserMenu, openMenu, Popover, Seg, useFit, useSize } from './controls.tsx';
@@ -531,6 +532,8 @@ export function Timeline() {
         commandItem('loopSelection'),
         // the scenes of a video clip found and named on it (plan L17.3)
         ...(l.type === 'video' ? [{ label: t('timeline.nameScenes'), icon: 'marker' as const, onClick: () => { const cmd = listCommands(S.registry.peek()).find((x) => x.name === 'scenes'); if (cmd) void runToolCommand(cmd, { layer: id }, t('timeline.nameScenesSaid', { name: layerName(id, l) })); } }] : []),
+        // the frame kept on a person, for a wide shot in a cropped frame (plan N4)
+        ...(l.type === 'video' ? [{ label: t('follow.menu'), icon: 'target' as const, onClick: () => followMenu(e, id) }] : []),
         // frozen, reversed, at another speed, ramping (plan L14)
         ...(hasSpeed(l.type) ? [{ label: t('speed.menu'), icon: 'clock' as const, onClick: () => speedMenu(e, id) }] : []),
         { label: t('markers.addOnClip'), icon: 'marker', disabled: at < tin || at > tout, onClick: () => commit(t('markers.addOnClip'), addClipMarkerOps(S.doc.peek().compositions[compId], compId, id, at, t('timeline.markerN', { n: (l.markers?.length ?? 0) + 1 }))) },
@@ -1465,6 +1468,30 @@ function axesMenu(e: MouseEvent, compId: string, id: string, name: string) {
 }
 
 /** a clip's speed: frozen at the playhead, reversed, at another speed (its length following), or ramping (plan L14) */
+/** how the frame follows its subject, kept while the editor is open (plan N4) */
+const following: Required<FollowOptions> & { whole: boolean } = { ...FOLLOW_DEFAULTS, whole: true };
+const STEADINESS = { still: { deadZone: 0.08, maxSpeed: 0.15 }, smooth: { deadZone: 0.04, maxSpeed: 0.35 }, quick: { deadZone: 0.02, maxSpeed: 0 } } as const;
+const whoLabel = (w: Who) => (w === 'left' ? t('follow.whoLeft') : w === 'right' ? t('follow.whoRight') : w === 'centre' ? t('follow.whoCentre') : t('follow.whoBiggest'));
+/** « Follow the subject »: whom, how steadily, a cut when they change, the clip whole over a blur when they don't fit; a person chosen runs it (plan N4) */
+function followMenu(at: { clientX: number; clientY: number }, id: string) {
+  const again = (patch: Partial<typeof following>) => { Object.assign(following, patch); followMenu(at, id); };
+  const steady = (Object.keys(STEADINESS) as (keyof typeof STEADINESS)[]).find((k) => STEADINESS[k].deadZone === following.deadZone && STEADINESS[k].maxSpeed === following.maxSpeed);
+  const run = (who: Who) => {
+    following.who = who;
+    const cmd = listCommands(S.registry.peek()).find((x) => x.name === 'follow-subject'), l = S.doc.peek().compositions[S.compId.peek()].layers[id];
+    if (cmd) void runToolCommand(cmd, { layer: id, who, on: following.on, deadZone: following.deadZone, maxSpeed: following.maxSpeed, cut: following.cut, whole: following.whole ? 'blur' : 'off' }, t('follow.said', { name: layerName(id, l) }));
+  };
+  openMenu(at, [
+    { section: t('follow.whom') },
+    ...WHO.map((w) => ({ label: whoLabel(w), check: following.who === w, onClick: () => run(w) })),
+    'sep',
+    { label: t('follow.onFace'), check: following.on === 'face', onClick: () => again({ on: following.on === 'face' ? 'body' : 'face' }) },
+    ...(Object.keys(STEADINESS) as (keyof typeof STEADINESS)[]).map((k) => ({ label: k === 'still' ? t('follow.steadyStill') : k === 'smooth' ? t('follow.steadySmooth') : t('follow.steadyQuick'), check: steady === k, onClick: () => again(STEADINESS[k]) })),
+    { label: t('follow.cut'), check: following.cut, onClick: () => again({ cut: !following.cut }) },
+    { label: t('follow.wholeOption'), check: following.whole, detail: t('follow.wholeHint'), onClick: () => again({ whole: !following.whole }) },
+  ]);
+}
+
 function speedMenu(at: { clientX: number; clientY: number }, id: string) {
   const compId = S.compId.peek(), d = S.doc.peek(), c = d.compositions[compId], l = c.layers[id], now = snap(S.time.peek(), c.fps);
   const rate = speedOf(d, compId, id), keep = l.props?.keepPitch === true, span = (l.out ?? c.duration) - (l.in ?? 0);
