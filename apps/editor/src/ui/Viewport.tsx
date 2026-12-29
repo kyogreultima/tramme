@@ -4,9 +4,10 @@
 // the inspector (a key at the current time when the property is animated).
 
 import { signal } from '@preact/signals';
+import { alignVertices, isCorner, moveVertices, pickedOn, pickedVertices, pickVertex, removeVertices, toggleSmooth, VERTEX_ALIGN } from '../vertices.ts';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { animatedProps, subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, movePathVertex, setPathTangent, insertPathVertex, removePathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
+import { animatedProps, subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, setPathTangent, insertPathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
 import { ALIGN_WAYS, alignSelection, alignToLabel, canPaste, distributeSelection, pasteHere, pasteInPlace, sameSizeSelection } from './layer-actions.ts';
 import { commandItem } from './command-actions.ts';
@@ -22,7 +23,7 @@ import { SNAP_PX, snapAngle, snapCorner, snapMove, snapPoint, snapTargets, type 
 import { commonBox, cornerScale, deltaIn, movedPositions, scaledAbout, transformManyOps, turnedAbout, type Affine, type Placed } from '../move-many.ts';
 import { comp, commit, draft, cancelDraft, S, select, viewDoc, previewDoc, toast, uiTime } from '../state.ts';
 import { decide } from '../ai/conversation.ts';
-import { editAtOps, freshId, flatTree, insertOps, layerColors, layerName, newLayer, parentOf, propPath, rawProp, topLayers } from '../model.ts';
+import { editAtOps, freshId, flatTree, layerPropPointer, insertOps, layerColors, layerName, newLayer, parentOf, propPath, rawProp, topLayers } from '../model.ts';
 import { DepthPanel } from './DepthPanel.tsx';
 import { CAMERA_DEFAULTS, pannedBy, zoomedBy, type Cam } from '../depth-view.ts';
 import { CLICK_PX, DRAW_TOOLS, dragBox, drawnLayer, intoLayer, lineShape, pencilPath, penPath, snap45, toolForKey, type Drawn, type DrawTool, type PenPoint } from '../draw-tools.ts';
@@ -250,25 +251,16 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
 
   const selected = S.selection.value.filter((id) => c.layers[id]);
   const geo = !bare && selected.length === 1 ? geometry(layerAt, c, selected[0], now) : null;
-  const [vertex, setVertexAt] = useState<number | null>(null);
-  /** the path the selected vertex belongs to: a node's path property, or a mask's ('masks.<id>.path') */
-  const [vertexPath, setVertexPath] = useState<string | null>(null);
-  const setVertex = (i: number | null, prop: string | null = null) => { setVertexAt(i); setVertexPath(i === null ? null : prop); };
+  // the chosen vertices (plan J7.2): shared with the inspector; the path they belong to, a node's path property or a
+  // mask's ('masks.<id>.path'), and the last one pressed, whose tangents show
+  const vp = pickedVertices.value;
+  const vertexPath = vp && geo && vp.layer === geo.layer.id ? vp.prop : null;
+  const vertex = vertexPath && vp ? vp.list[vp.list.length - 1] : null;
+  const setVertex = (i: number | null, prop: string | null = null) => pickVertex(selected[0] ?? '', prop ?? '', i);
   useEffect(() => { setVertex(null); }, [selected[0]]);
 
-  /** where a property lives in the document: a mask's ('masks.<id>.<prop>') by the mask's place in the layer's list */
-  const pathOf = (id: string, name: string) => {
-    // an effect's setting (its handles on the picture: plan H8.4)
-    const fx = /^effects\.([^.]+)\.(.+)$/.exec(name);
-    if (fx) {
-      const i = (S.doc.peek().compositions[compId]?.layers[id]?.effects ?? []).findIndex((x) => x.id === fx[1]);
-      return pointer('compositions', compId, 'layers', id, 'effects', i, 'props', fx[2]);
-    }
-    const mask = /^masks\.([^.]+)\.(.+)$/.exec(name);
-    if (!mask) return propPath(compId, id, name);
-    const i = (S.doc.peek().compositions[compId]?.layers[id]?.masks ?? []).findIndex((x) => x.id === mask[1]);
-    return pointer('compositions', compId, 'layers', id, 'masks', i, 'props', mask[2]);
-  };
+  /** where a property lives in the document */
+  const pathOf = (id: string, name: string) => layerPropPointer(S.doc.peek(), compId, id, name);
   /** a property's name for the undo list */
   const labelOf = (g: Geo, name: string) => (name.startsWith('masks.') ? t('inspector.masks') : t(g.layer.node.props[name]?.label ?? name));
   const canEdit = (id: string, name: string) => {
@@ -717,13 +709,29 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
     const id = selected[0];
     if (!canEdit(id, prop)) return;
     e.stopPropagation();
-    setVertex(i, prop);
+    // Shift: added to the chosen ones (or taken out), nothing moved
+    if (e.shiftKey) { pickVertex(id, prop, i, true); return; }
+    // Alt on a corner: its tangents pulled out of it, mirrored (plan J7.2)
+    if (e.altKey && isCorner(pv, i)) {
+      pickVertex(id, prop, i);
+      const inv0 = g.matrix.inverse(), a0 = inv0.transformPoint(new DOMPoint(...toComp(e)));
+      let out: PathValue | null = null;
+      track((ev2) => {
+        const q = inv0.transformPoint(new DOMPoint(...toComp(ev2)));
+        out = setPathTangent(pv, i, 'o', [q.x - a0.x, q.y - a0.y], true);
+        draft(opsFor(id, prop, out));
+      }, () => { if (out) commit(t('viewport.editName', { name: labelOf(g, prop) }), opsFor(id, prop, out)); else cancelDraft(); });
+      return;
+    }
+    // one of several chosen: they move together
+    const was = pickedOn(id, prop), list = was.length > 1 && was.includes(i) ? [...was.filter((k) => k !== i), i] : [i];
+    pickedVertices.value = { layer: id, prop, list };
     const inv = g.matrix.inverse();
     const a = inv.transformPoint(new DOMPoint(...toComp(e)));
     let last: PathValue | null = null;
     track((ev2) => {
       const q = inv.transformPoint(new DOMPoint(...toComp(ev2)));
-      last = movePathVertex(pv, i, [q.x - a.x, q.y - a.y]);
+      last = moveVertices(pv, list, [q.x - a.x, q.y - a.y]);
       draft(opsFor(id, prop, last));
     }, () => { if (last) commit(t('viewport.editName', { name: labelOf(g, prop) }), opsFor(id, prop, last)); else cancelDraft(); });
   };
@@ -768,6 +776,21 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
     }, () => { if (ops) commit(t('viewport.moveAnchor'), ops); else cancelDraft(); });
   };
 
+  /** a vertex's menu (plan J7.2): the chosen ones lined up, it turned smooth or a corner */
+  const vertexMenu = (e: MouseEvent, g: Geo, prop: string, pv: PathValue, i: number) => {
+    const id = selected[0];
+    e.preventDefault(); e.stopPropagation();
+    if (!canEdit(id, prop)) return;
+    if (!pickedOn(id, prop).includes(i)) pickVertex(id, prop, i);
+    const list = pickedOn(id, prop), edit = (next: PathValue) => commit(t('viewport.editName', { name: labelOf(g, prop) }), opsFor(id, prop, next));
+    const ALIGN = { left: m('viewport.alignVerticesLeft'), center: m('viewport.alignVerticesCenter'), right: m('viewport.alignVerticesRight'), top: m('viewport.alignVerticesTop'), middle: m('viewport.alignVerticesMiddle'), bottom: m('viewport.alignVerticesBottom') };
+    const ICON = { left: 'alignLeft', center: 'alignCenter', right: 'alignRight', top: 'alignTop', middle: 'alignMiddle', bottom: 'alignBottom' } as const;
+    openMenu({ clientX: e.clientX, clientY: e.clientY }, [
+      { label: isCorner(pv, i) ? t('viewport.vertexSmooth') : t('viewport.vertexCorner'), icon: 'curve', onClick: () => edit(toggleSmooth(pv, i)) },
+      ...(list.length > 1 ? VERTEX_ALIGN.map((how): MenuItem => ({ label: t(ALIGN[how]), icon: ICON[how], onClick: () => edit(alignVertices(pv, list, how)) })) : []),
+    ]);
+  };
+
   /** Alt+click on the path's stroke adds a vertex there; Delete takes the selected one out */
   const addVertex = (e: PointerEvent, g: Geo, prop: string, pv: PathValue) => {
     if (!canEdit(selected[0], prop)) return;
@@ -788,7 +811,7 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
       const [prop, pv] = pathsOf(geo).find(([name]) => name === vertexPath) ?? pathsOf(geo)[0] ?? [];
       if (!prop || !pv) return;
       e.stopPropagation();
-      commit(t('viewport.removeAVertex'), opsFor(selected[0], prop, removePathVertex(pv, vertex)));
+      commit(t('viewport.removeAVertex'), opsFor(selected[0], prop, removeVertices(pv, pickedOn(selected[0], prop))));
       setVertex(null);
     };
     addEventListener('keydown', key, true);
@@ -1315,11 +1338,7 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
                 <path d={pathD(pv)} transform={`matrix(${geo.matrix.a}, ${geo.matrix.b}, ${geo.matrix.c}, ${geo.matrix.d}, ${geo.matrix.e}, ${geo.matrix.f})`}
                   fill="none" stroke="transparent" stroke-width={12} style={{ pointerEvents: 'stroke', cursor: 'crosshair' }}
                   onPointerDown={(e) => { if (e.altKey) addVertex(e as unknown as PointerEvent, geo, prop, pv); }} />
-                {pv.v.map((pt, i) => {
-                  const p = apply(geo.matrix, pt);
-                  return <rect key={`v${i}`} class={`gizmo-handle path-handle${vertex === i && vertexPath === prop ? ' on' : ''}${prop.startsWith('masks.') ? ' mask-handle' : ''}`} x={p[0] - handleR} y={p[1] - handleR} width={handleR * 2} height={handleR * 2} transform={`rotate(45 ${p[0]} ${p[1]})`} style={{ cursor: 'move' }}
-                    onPointerDown={(e) => dragVertex(e as unknown as PointerEvent, geo, prop, pv, i)}><title>{`${prop} · ${i + 1}`}</title></rect>;
-                })}
+                {/* the tangents under the vertices: a corner's (none yet) is pulled out with Alt from its vertex */}
                 {vertex !== null && vertexPath === prop && pv.v[vertex] && (['i', 'o'] as const).map((which) => {
                   const t = (which === 'i' ? pv.i?.[vertex] : pv.o?.[vertex]) ?? [0, 0];
                   const from = apply(geo.matrix, pv.v[vertex]);
@@ -1329,6 +1348,13 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
                     <circle class="gizmo-handle tangent-handle" cx={to[0]} cy={to[1]} r={handleR * 0.8} style={{ cursor: 'move' }}
                       onPointerDown={(e) => dragTangent(e as unknown as PointerEvent, geo, prop, pv, vertex, which)} />
                   </g>;
+                })}
+                {pv.v.map((pt, i) => {
+                  const p = apply(geo.matrix, pt);
+                  return <rect key={`v${i}`} class={`gizmo-handle path-handle${pickedOn(geo.layer.id, prop).includes(i) ? ' on' : ''}${prop.startsWith('masks.') ? ' mask-handle' : ''}`} x={p[0] - handleR} y={p[1] - handleR} width={handleR * 2} height={handleR * 2} transform={`rotate(45 ${p[0]} ${p[1]})`} style={{ cursor: 'move' }}
+                    onPointerDown={(e) => { e.stopPropagation(); if (e.button === 0) dragVertex(e as unknown as PointerEvent, geo, prop, pv, i); }}
+                    onDblClick={(e) => { e.stopPropagation(); if (canEdit(selected[0], prop)) commit(t('viewport.editName', { name: labelOf(geo, prop) }), opsFor(selected[0], prop, toggleSmooth(pv, i))); }}
+                    onContextMenu={(e) => vertexMenu(e as unknown as MouseEvent, geo, prop, pv, i)} data-vertex={i}><title>{`${prop} · ${i + 1}`}</title></rect>;
                 })}
               </g>)}
               <g style={{ cursor: 'move' }} onPointerDown={(e) => dragAnchor(e as unknown as PointerEvent, geo, e.altKey)}>

@@ -1449,6 +1449,9 @@
     "none": "Aucune police"
   },
   "inspector": {
+    "vertexN": "Sommet {n}",
+    "vertexOfMany": "Sommet {n} ({count} choisis)",
+    "vertexKind": "Changer un sommet",
     "repeatSpacing": "Espacement",
     "repeatDirection": "Direction",
     "repeatColumns": "Colonnes",
@@ -2582,6 +2585,14 @@
     "hdrUnavailable": "HDR : le canevas de ce navigateur ne peut pas encore le tenir, l'export reste en SDR"
   },
   "viewport": {
+    "vertexSmooth": "Rendre lisse",
+    "vertexCorner": "Faire un angle",
+    "alignVerticesLeft": "Aligner à gauche",
+    "alignVerticesCenter": "Aligner au centre (en largeur)",
+    "alignVerticesRight": "Aligner à droite",
+    "alignVerticesTop": "Aligner en haut",
+    "alignVerticesMiddle": "Aligner au milieu (en hauteur)",
+    "alignVerticesBottom": "Aligner en bas",
     "penMask": "Dessiner un masque sur « {name} »",
     "push": "Pousser",
     "dropOnFrame": "Relâchez pour remplir l'écran",

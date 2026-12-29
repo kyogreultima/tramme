@@ -1425,14 +1425,16 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - Décalage (agrandir ou rétrécir le contour), zigzag, ondulation, torsion, gonflement, simplification, arrondi, rugosité, découpe par une ligne. Une liste sur la forme, dans l'ordre, chaque réglage animable.
   - **Fait** : effets de type « Tracé » (`path.offset`, `path.zigzag`, `path.wave`, `path.twist`, `path.inflate`, `path.simplify`, `path.round`, `path.roughen`, `path.cut`) appliqués dans l'ordre de la liste d'effets sur le contour de la forme (`packages/core/src/path-mods.ts`), chaque réglage animable ; la forme est dessinée, exportée en SVG et en Lottie (tracé tenu image par image) et combinée selon ce contour ; proposés seulement sur les formes ; au passage, styles de texte limités aux textes et bac à sable du serveur local allégé (`scripts/engine-pure.ts`) ; tests `packages/core/test/path-mods.test.ts`, `packages/cli/test/editor/path-mods.test.ts`.
 
-- [ ] **J7 · Outil plume** `fonction` `lu` `L`
+- [x] **J7 · Outil plume** `fonction` `lu` `L`
   - **Constat** : on peut déplacer, ajouter et retirer les sommets d'un tracé existant dans l'image (`Viewport.tsx`), pas en **dessiner** un nouveau.
   - **À faire** : `P` : un clic pose un point, un glisser tire les tangentes, un clic sur le premier point ferme, `Entrée` finit, `Échap` annule, `Alt` casse les tangentes, `Maj` contraint à 45°. Crayon à main levée (`N`), lissé (simplification de courbe). Sélection de plusieurs sommets, alignement, conversion angle/lisse, coordonnées dans l'inspecteur. Le même outil sert aux masques.
   - **Fini quand** : une forme de 8 points se dessine, se corrige et s'anime sans toucher à du JSON.
   - Découpée en 2 sous-cases (la plume pose déjà ses points, tire ses tangentes, ferme sur le premier point, finit à `Entrée`, annule à `Échap` ; le crayon `N` lisse déjà son tracé) :
     - [x] **J7.1** Plume : `Alt` casse les tangentes du point tiré, `Maj` contraint le point et sa poignée à 45°, la plume dessine aussi un masque du calque choisi.
       - **Fait** : `Alt` pendant le glisser casse la poignée du point (la courbe arrive droite), `Maj` pose le point à 45° du précédent et contraint sa poignée (`snap45`, partagé avec la ligne), bouton « Dessiner un masque sur « … » » dans la barre d'outils quand un calque est choisi : la forme fermée devient un masque du calque, dans son espace (`intoLayer`) ; tests `apps/editor/test/draw-tools.test.ts`, `packages/cli/test/editor/pen.test.ts`.
-    - [ ] **J7.2** Sommets : sélection de plusieurs sommets (`Maj`+clic), alignement, conversion angle/lisse, coordonnées du sommet dans l'inspecteur.
+    - [x] **J7.2** Sommets : sélection de plusieurs sommets (`Maj`+clic), alignement, conversion angle/lisse, coordonnées du sommet dans l'inspecteur.
+      - **Fait** : `Maj`+clic ajoute ou retire un sommet de la sélection (partagée avec l'inspecteur, `apps/editor/src/vertices.ts`), les sommets choisis se déplacent ensemble et s'effacent ensemble, menu du sommet (clic droit) : aligner à gauche, au centre, à droite, en haut, au milieu, en bas, et « Rendre lisse / Faire un angle », double-clic pour la même conversion, `Alt` tiré depuis un angle sort ses tangentes en miroir, section « Sommet » de l'inspecteur avec X, Y et la conversion ; adresse d'une propriété de calque partagée (`layerPropPointer`) ; tests `apps/editor/test/vertices.test.ts`, `packages/cli/test/editor/vertices.test.ts`.
+  - **Fait** : les deux sous-cases faites (J7.1, J7.2) ; la plume et le crayon lissé existaient déjà (plan K12).
 
 - [ ] **J8 · Passage d'une forme à une autre** `fonction` `mesuré` `M`
   - **Constat** : un tracé animé ne se déforme bien qu'entre deux tracés de même nombre de sommets ; `matter.morph` (pack) compense, à part.

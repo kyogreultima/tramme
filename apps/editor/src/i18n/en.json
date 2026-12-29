@@ -1449,6 +1449,9 @@
     "none": "No font"
   },
   "inspector": {
+    "vertexN": "Vertex {n}",
+    "vertexOfMany": "Vertex {n} (of {count} chosen)",
+    "vertexKind": "Change a vertex",
     "repeatSpacing": "Spacing",
     "repeatDirection": "Direction",
     "repeatColumns": "Columns",
@@ -2582,6 +2585,14 @@
     "hdrUnavailable": "HDR: this browser's canvas cannot hold it yet, the export stays SDR"
   },
   "viewport": {
+    "vertexSmooth": "Make smooth",
+    "vertexCorner": "Make a corner",
+    "alignVerticesLeft": "Line up on the left",
+    "alignVerticesCenter": "Line up on the middle (across)",
+    "alignVerticesRight": "Line up on the right",
+    "alignVerticesTop": "Line up at the top",
+    "alignVerticesMiddle": "Line up on the middle (down)",
+    "alignVerticesBottom": "Line up at the bottom",
     "penMask": "Draw a mask on “{name}”",
     "push": "Push",
     "dropOnFrame": "Drop to fill the screen",

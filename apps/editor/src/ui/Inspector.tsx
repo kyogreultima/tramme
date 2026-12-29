@@ -4,7 +4,7 @@
 
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { applyOps, takesPathMods, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue } from '@tramme/core';
+import { applyOps, takesPathMods, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue, type EvaluatedLayer, type Vec2 } from '@tramme/core';
 import { comp, commit, draft, cancelDraft, S, viewDoc, select, toast, uiTime } from '../state.ts';
 import { decomposeOps, defaultLayout, REPEAT_LAYOUTS, type RepeatLayout } from '../repeater.ts';
 import { assetData, previewReady } from '../preview.ts';
@@ -16,9 +16,10 @@ import { fileProject, sameFileProject } from '../files.ts';
 import { prefs } from '../settings.ts';
 import { lockOps, layerLocked } from '../layer-ops.ts';
 import { layerName } from '../model.ts';
+import { isCorner, pickedVertices, placeVertex, toggleSmooth } from '../vertices.ts';
 import { bakeOps, linkAddresses, addressType } from '../expressions.ts';
 import { ExprEditor, setWireType, startWire } from './ExprEditor.tsx';
-import { addModifierOps, editAtOps, fixedOps, joinOps, separateOps, folderOf, imagesIn, keyAtOps, keyIndexAt, keysOf, removeKeyOps, removeModifierOps, setAtOps, snap, freshId, cutEndOps, fmtSeconds } from '../model.ts';
+import { addModifierOps, editAtOps, layerPropPointer, fixedOps, joinOps, separateOps, folderOf, imagesIn, keyAtOps, keyIndexAt, keysOf, removeKeyOps, removeModifierOps, setAtOps, snap, freshId, cutEndOps, fmtSeconds } from '../model.ts';
 import { addressDef, componentOf, detachPlan, modsOf, modifierParams, paramDef, reactSignal, sceneParamDef, sceneParams, type ReactShape } from '@tramme/core';
 import { SceneSchema } from '@tramme/project';
 import { readProjectText } from '../plugins/read-project-text.ts';
@@ -311,13 +312,34 @@ function InstanceSection({ ctx, id }: { ctx: Ctx; id: string }) {
 }
 
 /** a setting that holds one value (no keyframes): a field of its type, written at `path` (plan J5) */
-function StaticRow({ ctx, label, def, value, path, name, wrap }: { ctx: Ctx; label: string; def: PropDef; value: unknown; path: string; name: string; wrap?: (v: unknown) => unknown }) {
-  const ops = (v: unknown): Op[] => [{ op: 'add', path, value: wrap ? wrap(v) : v }];
+function StaticRow({ ctx, label, def, value, path, name, wrap, opsOf }: { ctx: Ctx; label: string; def: PropDef; value: unknown; path: string; name: string; wrap?: (v: unknown) => unknown; opsOf?: (v: unknown) => Op[] }) {
+  const ops = (v: unknown): Op[] => (opsOf ? opsOf(v) : [{ op: 'add', path, value: wrap ? wrap(v) : v }]);
   return (
-    <div class="prop" data-repeat={name}>
+    <div class="prop" data-repeat={name} data-row={name}>
       <span /><span class="plabel static" title={tr(def.description)}>{label}</span>
       <div class="pvalue"><Field def={def} value={value ?? def.default} ctx={ctx} label={label} onDraft={(v) => draft(ops(v))} onCommit={(v) => commit(label, ops(v))} /></div>
     </div>
+  );
+}
+
+/** the chosen vertex of a path in the picture (plan J7.2): where it is, in the layer's own space, and whether it is a corner */
+function VertexRows({ ctx, id }: { ctx: Ctx; id: string }) {
+  const p = pickedVertices.value;
+  if (!p || p.layer !== id) return null;
+  let L: EvaluatedLayer;
+  try { L = ctx.ev.layerAt(id, ctx.t, ctx.compId); } catch { return null; }
+  const mk = /^masks\.([^.]+)\.path$/.exec(p.prop), i = p.list[p.list.length - 1];
+  const pv = (mk ? L.masks?.find((x) => x.id === mk[1])?.props.path : L.props[p.prop]) as PathValue | undefined;
+  if (!pv?.v?.[i]) return null;
+  const path = layerPropPointer(ctx.doc, ctx.compId, id, p.prop), at = (next: PathValue) => editAtOps(ctx.doc, path, next, ctx.t, ctx.fps);
+  const axis = (k: 0 | 1) => (v: unknown): Op[] => { const q = [...pv.v[i]] as Vec2; q[k] = Number(v); return at(placeVertex(pv, i, q)); };
+  const def: PropDef = { type: 'number', default: 0, step: 1, unit: 'px' };
+  return (
+    <Section id="vertex" title={p.list.length > 1 ? t('inspector.vertexOfMany', { n: i + 1, count: p.list.length }) : t('inspector.vertexN', { n: i + 1 })}>
+      <StaticRow ctx={ctx} label="X" def={def} value={pv.v[i][0]} path={path} name="vertex-x" opsOf={axis(0)} />
+      <StaticRow ctx={ctx} label="Y" def={def} value={pv.v[i][1]} path={path} name="vertex-y" opsOf={axis(1)} />
+      <div class="prop"><span /><span /><div class="pvalue"><button class="btn sm" data-vertex-kind onClick={() => commit(t('inspector.vertexKind'), at(toggleSmooth(pv, i)))}>{isCorner(pv, i) ? t('viewport.vertexSmooth') : t('viewport.vertexCorner')}</button></div></div>
+    </Section>
   );
 }
 
@@ -978,6 +1000,7 @@ function LayerInspector({ ctx, id }: { ctx: Ctx; id: string }) {
       {lookRows(id).length > 0 && <Section id="look" title={t('look.section')}><LookRows id={id} /></Section>}
       {layer.type === 'captions' && <Section id="caption-style" title={t('captionStyle.section')}><CaptionStyleRows id={id} /></Section>}
       {layer.type === 'comp' && <InstanceSection ctx={ctx} id={id} />}
+      <VertexRows ctx={ctx} id={id} />
       {layer.type === 'webscene' && <SceneParams ctx={ctx} id={id} />}
       {layer.type === 'webscene' && S.project.value && sceneFolder(staticValue(layer.props?.folder)) && (
         <Section id="scene-code" title={t('inspector.sceneFiles')}>

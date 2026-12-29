@@ -331,6 +331,16 @@ export function keyAtOps(doc: TrammeDoc, path: string, t: number, v: unknown, fp
 /** the record button (plan L5): while it is on, a change to a layer's property sets a key at the time, animated or not */
 export const autoKey = { on: false };
 
+/** where a layer's property lives in the document, by its name as the picture and the inspector give it: its own
+ * ('fill'), a mask's ('masks.<id>.path', by the mask's place in the list) or an effect's ('effects.<id>.<setting>') */
+export function layerPropPointer(doc: TrammeDoc, compId: string, id: string, name: string): string {
+  const inList = /^(effects|masks)\.([^.]+)\.(.+)$/.exec(name);
+  if (!inList) return propPath(compId, id, name);
+  const [, list, item, prop] = inList, layer = doc.compositions[compId]?.layers[id];
+  const i = ((list === 'masks' ? layer?.masks : layer?.effects) ?? []).findIndex((x) => x.id === item);
+  return pointer('compositions', compId, 'layers', id, list, i, 'props', prop);
+}
+
 /** edit at time t: a key when animated (or while recording), the static value otherwise (expressions and links are replaced) */
 export function editAtOps(doc: TrammeDoc, path: string, v: unknown, t: number, fps: number): Op[] {
   const cur = getAt(doc, path) as Prop | undefined;
