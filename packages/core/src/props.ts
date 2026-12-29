@@ -3,6 +3,7 @@
 // (a gradient, a path) never carries $k, $expr or $link.
 
 import { mixColor } from './color.ts';
+import { matchPaths } from './path-morph.ts';
 import { cubicBezier, lerp, linear, type EaseFn } from './math.ts';
 import { isShapedEase, shapedFn } from './eases.ts';
 import type { Paint, PathValue, PropType } from './registry.ts';
@@ -106,8 +107,10 @@ function lerpPaint(a: Paint, b: Paint, p: number, space: ColorSpace): Paint {
   return p < 1 ? a : b;
 }
 
-function lerpPath(a: PathValue, b: PathValue, p: number): PathValue {
-  if (a.v.length !== b.v.length) return p < 1 ? a : b;
+function lerpPath(a0: PathValue, b0: PathValue, p: number): PathValue {
+  // two shapes of different points: made alike first (plan J8)
+  const [a, b] = matchPaths(a0, b0);
+  if (a.v.length !== b.v.length) return p < 1 ? a0 : b0;
   const mix = (x?: Vec2[], y?: Vec2[]) => (x || y ? a.v.map((_, k) => lerpVec(x?.[k] ?? [0, 0], y?.[k] ?? [0, 0], p) as Vec2) : undefined);
   const out: PathValue = { v: a.v.map((v, k) => lerpVec(v, b.v[k], p) as Vec2), i: mix(a.i, b.i), o: mix(a.o, b.o), closed: a.closed };
   // the other contours, each with its pair when both have as many (plan I7); else the nearer end's

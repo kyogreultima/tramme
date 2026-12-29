@@ -155,3 +155,14 @@ describe('path modifiers exported (plan J6)', () => {
     expect(out.warnings.join(' ')).not.toMatch(/path\.wave/);
   });
 });
+
+describe('one shape into another exported (plan J8)', () => {
+  const reg = builtinRegistry();
+  it('gives a Lottie key the pair made alike, its end with it', () => {
+    const tri = { v: [[0, -50], [50, 40], [-50, 40]], closed: true }, sq = { v: [[50, 50], [-50, 50], [-50, -50], [50, -50]], closed: true };
+    const ks = (toLottie(doc('shape.path', { path: { $k: [{ t: 0, v: tri }, { t: 1, v: sq }] }, fill: '#ff0000' }), reg).lottie as any).layers[0].shapes[0].it[0].ks;
+    expect(ks.a).toBe(1);
+    expect(ks.k[0].s[0].v).toHaveLength(4);
+    expect(ks.k[0].e[0].v).toHaveLength(4);
+  });
+});

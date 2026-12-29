@@ -1837,6 +1837,9 @@
     "camera": "Caméra (2,5D)"
   },
   "panel": {
+    "morphInto": "Transformer en…",
+    "morphBasics": "Formes de base",
+    "morphInProject": "Dans le projet",
     "repeat": "Répéter",
     "combineShapes": "Combiner les formes",
     "applyShapeOp": "En faire un seul tracé",

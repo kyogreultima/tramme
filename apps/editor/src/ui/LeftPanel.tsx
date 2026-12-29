@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { canLink, linkLayersOps } from '../link-layers.ts';
 import { canDrawByHand, drawByHandOps } from '../hand-drawn.ts';
 import { applyCombineOps, canCombine, combineOps } from '../shape-ops.ts';
+import { canMorph, morphOps, morphTargets, type MorphTarget } from '../shape-morph.ts';
 import { canRepeat, repeatOps } from '../repeater.ts';
 import { addLayer, applyOps, presetLayerOf, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext , embeddable, fontNames } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
@@ -388,6 +389,16 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(l.type === 'shape.boolean' ? [{ label: t('panel.applyShapeOp'), icon: 'path' as const, onClick: () => {
       const made = applyCombineOps(S.doc.peek(), S.compId.peek(), id, S.registry.peek(), S.time.peek(), (k) => `${layerName(id, l)}${k ? ` ${k + 1}` : ''}`);
       if (made && commit(t('panel.applyShapeOp'), made.ops)) select(made.ids);
+    } }] : []),
+    // a shape turned into another (plan J8): the basic shapes, then the project's
+    ...(sel.length === 1 && canMorph(S.doc.peek(), S.compId.peek(), id, S.registry.peek()) ? [{ label: t('panel.morphInto'), icon: 'curve' as const, onClick: () => {
+      const doc = S.doc.peek(), compId = S.compId.peek(), reg = S.registry.peek(), all = morphTargets(doc, compId, id, reg);
+      const item = (x: MorphTarget): MenuItem => ({ label: x.kind === 'node' ? tr(x.title) : layerName(x.id, doc.compositions[compId].layers[x.id]), onClick: () => {
+        const ops = morphOps(S.doc.peek(), compId, id, reg, S.time.peek(), x);
+        if (ops) commit(t('panel.morphInto'), ops);
+      } });
+      const basics = all.filter((x) => x.kind === 'node'), mine = all.filter((x) => x.kind === 'layer');
+      openMenu(at, [{ section: t('panel.morphBasics') }, ...basics.map(item), ...(mine.length ? [{ section: t('panel.morphInProject') }, ...mine.map(item)] : [])]);
     } }] : []),
     // a shape drawn by hand, where the hand-made pack is there (plan J3.3)
     ...(canDrawByHand(S.doc.peek(), S.compId.peek(), id, S.registry.peek()) ? [{ label: t('panel.drawByHand'), icon: 'path' as const, onClick: () => { commit(t('panel.drawByHand'), drawByHandOps(S.doc.peek(), S.compId.peek(), id)); } }] : []),

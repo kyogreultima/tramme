@@ -1837,6 +1837,9 @@
     "camera": "Camera (2.5D)"
   },
   "panel": {
+    "morphInto": "Turn into…",
+    "morphBasics": "Basic shapes",
+    "morphInProject": "In the project",
     "repeat": "Repeat",
     "combineShapes": "Combine the shapes",
     "applyShapeOp": "Make it one path",

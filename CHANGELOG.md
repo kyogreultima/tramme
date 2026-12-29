@@ -237,6 +237,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Path modifiers on shapes: offset, zigzag, waves, twist, bloat and pucker, simplify, round corners, roughen and cut, applied in order, every setting animatable, and kept in SVG and Lottie exports.
 - The pen breaks a point's handle with Alt, lays points and handles at 45° with Shift, and can draw a mask on the chosen layer.
 - Choose several path vertices with Shift and move them together, line them up or turn them smooth or into corners from their menu or a double-click, pull a corner's tangents out with Alt, and set a vertex's coordinates in the inspector.
+- A path keyed between shapes of different points morphs smoothly (points added without changing the shapes, aligned, contours paired), in the preview and in Lottie, and Turn into… keys a shape into a basic shape or another shape of the composition.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

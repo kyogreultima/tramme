@@ -11,7 +11,7 @@
 // otherwise, the weight reported. What Lottie cannot express otherwise
 // (finishing effects, motion blur) is left out and reported in `warnings`.
 
-import { hasPathMods, cornersAsked, rectCornersOutline, withHeads, drawnPathOf, ellipseOutline, dashRuns, taperedStroke, trimRuns, type TrimProps, isShapedEase, drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, staticValue, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
+import { hasPathMods, matchPaths, pathsMatch, cornersAsked, rectCornersOutline, withHeads, drawnPathOf, ellipseOutline, dashRuns, taperedStroke, trimRuns, type TrimProps, isShapedEase, drawingAt, Evaluator, pathLength, physicalAlign, textDirection, textPathOf, fontSettings, isRuns, plainText, getAt, localFrame, modsOf, parseColor, pointer, propKind, resolveTokens, staticValue, type Composition, type TrammeDoc, type Keyframe, type Layer, type PathValue, type PropDef, type Registry, type TextAnimator } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, type CodeDrawing } from './code-drawing.ts';
 import { exportedTextBox, isBoxText } from './text-box.ts';
@@ -350,6 +350,9 @@ class Exporter {
       return {
         a: 1, k: kf.map((key, i) => {
           const out: Json = { t: r3(key.t * fps), s: [toL(key.v)] };
+          // two shapes of different points (plan J8): the pair made alike, its end given with the key
+          const next = kf[i + 1];
+          if (next && !pathsMatch(key.v as PathValue, next.v as PathValue)) { const [a, b] = matchPaths(key.v as PathValue, next.v as PathValue); out.s = [toL(a)]; out.e = [toL(b)]; }
           if (i < kf.length - 1) { const e = this.bezier(key.ease); if (e === 'hold') out.h = 1; else { out.o = { x: [e[0]], y: [e[1]] }; out.i = { x: [e[2]], y: [e[3]] }; } }
           return out;
         }),
