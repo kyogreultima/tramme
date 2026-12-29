@@ -187,7 +187,9 @@ false: frames it claims while the object is out of sight.
 Before N8.2 to N8.5. Moving, growing and changing look, it holds; hidden, it locks on the band and stays there, and
 once out of the frame it goes on claiming the edge. After N8.3 (looked for where its speed carries it, wider each frame, with its first
 look too; ended where it leaves the frame; a match counting only with most of it on the frame): occlusion 0.28 px,
-3 frames lost (half hidden), drift 0.21, nothing false; exit 0.13 px, 7 frames lost as it leaves, nothing false. Real footage (blur, noise, light) is harder than these: the bench
+3 frames lost (half hidden), drift 0.21, nothing false; exit 0.13 px, 7 frames lost as it leaves, nothing false. After N8.2 (a few degrees either way at each frame, and the scale read
+where it was found from a clear look only): turn and grow 2.13 → 0.51 px, its angle within 7° after a quarter turn
+and its size within 5 %; walk 0.21, car 0.39, profile 0.14, occlusion 0.20 (3 frames lost), exit 0.12 (7 lost). Real footage (blur, noise, light) is harder than these: the bench
 measures the method, a set of filmed shots would measure the rest.
 
 ## Notes of the montage work (2026-10-29)

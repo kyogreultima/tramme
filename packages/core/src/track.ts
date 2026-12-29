@@ -252,12 +252,13 @@ function unit(v: Float32Array): Float32Array | null {
   return v;
 }
 
-/** a box of a frame resampled to tw × th cells (four taps a cell), ready to compare */
-function patch(f: GrayFrame, b: Rect, tw: number, th: number): Float32Array | null {
-  const out = new Float32Array(tw * th), cw = b.w / tw, ch = b.h / th;
+/** a box of a frame resampled to tw × th cells (four taps a cell), turned by `angle` (radians) about its middle, ready to compare */
+function patch(f: GrayFrame, b: Rect, tw: number, th: number, angle = 0): Float32Array | null {
+  const out = new Float32Array(tw * th), cw = b.w / tw, ch = b.h / th, cx = b.x + b.w / 2, cy = b.y + b.h / 2, cos = Math.cos(angle), sin = Math.sin(angle);
+  const at = (x: number, y: number) => (angle ? lumaAt(f, cx + cos * (x - cx) - sin * (y - cy), cy + sin * (x - cx) + cos * (y - cy)) : lumaAt(f, x, y));
   for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) {
     const x = b.x + (i + 0.25) * cw, y = b.y + (j + 0.25) * ch;
-    out[j * tw + i] = (lumaAt(f, x, y) + lumaAt(f, x + cw / 2, y) + lumaAt(f, x, y + ch / 2) + lumaAt(f, x + cw / 2, y + ch / 2)) / 4;
+    out[j * tw + i] = (at(x, y) + at(x + cw / 2, y) + at(x, y + ch / 2) + at(x + cw / 2, y + ch / 2)) / 4;
   }
   return unit(out);
 }
@@ -285,15 +286,16 @@ function onFrame(b: Rect, f: GrayFrame): Rect {
  * does not lure the search a period away. A place is worth its match, a little
  * less far from where it was expected or at another scale.
  */
-function search(f: GrayFrame, b: Rect, tpl: Float32Array, v: Vec2, tw: number, th: number, widen: number): { box: Rect; score: number } {
+function search(f: GrayFrame, b: Rect, tpl: Float32Array, v: Vec2, tw: number, th: number, widen: number, angle = 0): { box: Rect; score: number; angle: number } {
   const [px, py] = middle(b), cx = px + v[0], cy = py + v[1];
   const reach = (Math.max(4, 0.5 * Math.max(b.w, b.h)) + Math.hypot(v[0], v[1])) * widen, step = Math.max(b.w / tw, reach / 8);
-  const at = (x: number, y: number, s: number) => {
-    const w = b.w * s, h = b.h * s, p = patch(f, { x: x - w / 2, y: y - h / 2, w, h }, tw, th), score = p ? dot(tpl, p) : -2;
-    return { x, y, s, score, worth: score - (0.05 * Math.hypot(x - cx, y - cy)) / reach - 0.3 * Math.abs(Math.log(s)) };
+  const at = (x: number, y: number, s: number, a = angle) => {
+    const w = b.w * s, h = b.h * s, p = patch(f, { x: x - w / 2, y: y - h / 2, w, h }, tw, th, a), score = p ? dot(tpl, p) : -2;
+    return { x, y, s, a, score, worth: score - (0.05 * Math.hypot(x - cx, y - cy)) / reach - 0.3 * Math.abs(Math.log(s)) - 0.2 * Math.abs(a - angle) };
   };
   const grid = [];
   for (const s of [0.94, 1, 1.06]) for (let dy = -reach; dy <= reach + 1e-9; dy += step) for (let dx = -reach; dx <= reach + 1e-9; dx += step) grid.push(at(cx + dx, cy + dy, s));
+  // the object turning (plan N8.2): the best places tried a few degrees either way
   grid.sort((p, q) => q.worth - p.worth);
   const seeds: typeof grid = [];
   for (const g of grid) {
@@ -302,18 +304,24 @@ function search(f: GrayFrame, b: Rect, tpl: Float32Array, v: Vec2, tw: number, t
   }
   let best = seeds[0];
   for (let c of seeds) {
+    for (const turn of [-TURN, TURN]) { const n = at(c.x, c.y, c.s, angle + turn); if (n.worth > c.worth) c = n; }
     for (let h = step / 2; h > 0.3; h /= 2) {
       let top = c;
-      for (const dy of [-h, 0, h]) for (const dx of [-h, 0, h]) { const n = at(c.x + dx, c.y + dy, c.s); if (n.worth > top.worth) top = n; }
+      for (const dy of [-h, 0, h]) for (const dx of [-h, 0, h]) { const n = at(c.x + dx, c.y + dy, c.s, c.a); if (n.worth > top.worth) top = n; }
+      for (const turn of [-TURN / 2, TURN / 2]) { const n = at(top.x, top.y, top.s, top.a + turn); if (n.worth > top.worth) top = n; }
       c = top;
     }
     if (c.worth > best.worth) best = c;
   }
   const w = b.w * best.s, h = b.h * best.s;
-  return { box: { x: best.x - w / 2, y: best.y - h / 2, w, h }, score: best.score };
+  return { box: { x: best.x - w / 2, y: best.y - h / 2, w, h }, score: best.score, angle: best.a };
 }
 
-export type Followed = ({ box: Rect; score: number } | null)[];
+/** how far the search turns the object either way, each frame (radians, about 3°) */
+const TURN = 0.05;
+
+/** each frame's box, its match and its turn (radians, from the first frame's: plan N8.2); null where it is lost */
+export type Followed = ({ box: Rect; score: number; angle?: number } | null)[];
 
 export interface FollowOptions {
   /** the least match that counts, 0..1 */
@@ -350,7 +358,7 @@ export function* following(frames: GrayFrame[], start: number, box: Rect, { minS
   if (!first) throw new Error('nothing to follow there: the area is flat');
   out[start] = { box: b0, score: 1 };
   for (const dir of [1, -1]) {
-    let b = b0, tpl = first, v: Vec2 = [0, 0], lost = 0, usual = 1;
+    let b = b0, tpl = first, v: Vec2 = [0, 0], lost = 0, usual = 1, angle = 0;
     for (let i = start + dir; i >= 0 && i < frames.length; i += dir) {
       yield done++;
       // a cut between this frame and the one before it in this direction: the object is in another shot, or gone
@@ -360,20 +368,30 @@ export function* following(frames: GrayFrame[], start: number, box: Rect, { minS
       const [mx, my] = middle(b);
       if (mx + ahead[0] < -b.w / 4 || mx + ahead[0] > f.width + b.w / 4 || my + ahead[1] < -b.h / 4 || my + ahead[1] > f.height + b.h / 4) break;
       // lost, it is looked for where its speed carries it, wider each frame, with its first look too (plan N8.3)
-      let found = search(f, b, tpl, ahead, tw, th, 1 + lost * 0.5);
-      if (lost) { const again = search(f, b, first, ahead, tw, th, 1 + lost * 0.5); if (again.score > found.score) found = again; }
+      let found = search(f, b, tpl, ahead, tw, th, 1 + lost * 0.5, angle);
+      if (lost) { const again = search(f, b, first, ahead, tw, th, 1 + lost * 0.5, angle); if (again.score > found.score) found = again; }
       if (found.score < Math.max(minScore, 0.75 * usual) || insideShare(found.box, f) < 0.6) { if (++lost > maxLost) break; continue; }
       usual = 0.8 * usual + 0.2 * found.score;
       const [x0, y0] = middle(b), [x1, y1] = middle(found.box);
       v = lost ? [0, 0] : [0.6 * v[0] + 0.4 * (x1 - x0), 0.6 * v[1] + 0.4 * (y1 - y0)];
-      // the size settles slowly: three scales are a coarse measure
-      const w = 0.7 * b.w + 0.3 * found.box.w, h = 0.7 * b.h + 0.3 * found.box.h;
+      // the size read where it was found, from a clear look only (a half-hidden object reads smaller or larger than it
+      // is): the scale that matches best, a few percent either way, taken in halfway (plan N8.2)
+      let size = found.box.w / b.w;
+      if (found.score >= 0.85) {
+        let top = -2;
+        for (const k of [0.97, 0.985, 1, 1.015, 1.03]) {
+          const s = size * k, w = b.w * s, h = b.h * s, p = patch(f, { x: x1 - w / 2, y: y1 - h / 2, w, h }, tw, th, found.angle), score = p ? dot(tpl, p) : -2;
+          if (score > top) { top = score; size = s; }
+        }
+      }
+      const w = b.w * (0.5 + 0.5 * size), h = b.h * (0.5 + 0.5 * size);
       b = onFrame({ x: x1 - w / 2, y: y1 - h / 2, w, h }, f);
-      out[i] = { box: b, score: Math.round(found.score * 1000) / 1000 };
+      angle = found.angle;
+      out[i] = { box: b, score: Math.round(found.score * 1000) / 1000, ...(Math.abs(angle) > 1e-4 ? { angle: Math.round(angle * 1e4) / 1e4 } : {}) };
       lost = 0;
       // the template takes in slow changes of look
       if (found.score > 0.7) {
-        const p = patch(f, b, tw, th);
+        const p = patch(f, b, tw, th, angle);
         if (p) tpl = unit(tpl.map((x, k) => 0.85 * x + 0.15 * p[k])) ?? tpl;
       }
     }
