@@ -39,6 +39,12 @@ export function assertVideoDimensions(width: number, height: number, maxPixels: 
   }
 }
 
+/**
+ * The frames kept of a block read for a backwards play (plan N5): about 120 million pixels, so 30 frames of 1080p
+ * and 14 of 4K, never fewer than a reader keeps forwards.
+ */
+export const backKeepFor = (w: number, h: number) => Math.max(KEEP, Math.min(30, Math.round(120e6 / Math.max(1, w * h))));
+
 export class VideoFrames implements VideoAsset {
   width = 0;
   height = 0;
@@ -69,7 +75,7 @@ export class VideoFrames implements VideoAsset {
       v.start = Math.max(0, await track.getFirstTimestamp());
       v.duration = Math.max(0, (await v.input.computeDuration()) - v.start);
       v.hasAudio = !!(await v.input.getPrimaryAudioTrack());
-      v.pool = new ReaderPool(() => readerOf(track, v.start), undefined, (f) => { if (typeof VideoFrame !== 'undefined' && f.picture instanceof VideoFrame) f.picture.close(); });
+      v.pool = new ReaderPool(() => readerOf(track, v.start), undefined, (f) => { if (typeof VideoFrame !== 'undefined' && f.picture instanceof VideoFrame) f.picture.close(); }, backKeepFor(v.width, v.height));
       return v;
     } catch (error) { v.input.dispose(); throw error; }
   }

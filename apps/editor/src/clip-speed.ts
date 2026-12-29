@@ -26,6 +26,8 @@ const propOp = (doc: TrammeDoc, compId: string, id: string, key: string, value: 
 export function speedOps(doc: TrammeDoc, compId: string, id: string, speed: number, keepPitch?: boolean): Op[] {
   const c = doc.compositions[compId], l = c?.layers[id], was = speedOf(doc, compId, id);
   if (!l || !hasSpeed(l.type) || was === null || speed <= 0 || was === 0) return [];
+  // forwards up to a time-lapse of ×100, backwards up to ×4 (the node's range, plan N5)
+  speed = Math.min(speed, was < 0 ? 4 : 100);
   const next = r4(Math.sign(was) * speed), from = l.in ?? 0, to = l.out ?? c.duration;
   const ops: Op[] = [propOp(doc, compId, id, 'rate', next)];
   ops.push({ op: 'add', path: pointer('compositions', compId, 'layers', id, 'out'), value: r4(from + ((to - from) * Math.abs(was)) / speed) });

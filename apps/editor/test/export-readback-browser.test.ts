@@ -15,7 +15,7 @@ import { readConfig, Server } from '../../../packages/cli/src/server.ts';
 
 import { beepWav, knownFilm } from './known-film.ts';
 
-type Read = { drift?: number; ext: string; type: string; w?: number; h?: number; frames?: number; duration?: number; onset?: number | null; check?: { ok: boolean; problems: string[] }; alpha?: number; entries?: number };
+type Read = { drift?: number; end?: number | null; ext: string; type: string; w?: number; h?: number; frames?: number; duration?: number; onset?: number | null; check?: { ok: boolean; problems: string[] }; alpha?: number; entries?: number };
 
 it.skipIf(!CHROME)('every format of the browser, read back', async () => {
   const files = await mkdtemp(path.join(tmpdir(), 'tramme-readback-'));
@@ -60,6 +60,8 @@ it.skipIf(!CHROME)('every format of the browser, read back', async () => {
           } else if (format === 'wav') {
             const buf = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await r.blob.arrayBuffer());
             out.duration = buf.duration; out.onset = onsetOf(buf.getChannelData(0), buf.sampleRate);
+            out.end = onsetOf(buf.getChannelData(0).slice().reverse(), buf.sampleRate);
+            if (out.end !== null) out.end = buf.duration - out.end;
           }
           return out;
         };
@@ -110,6 +112,11 @@ it.skipIf(!CHROME)('every format of the browser, read back', async () => {
     expectNear('image width', i.w, 320, 0); expectNear('image height', i.h, 180, 0);
     const w = await read(film, 'wav');
     expectNear('wav duration', w.duration, 2, 0.01); expectNear('wav beep', w.onset, 1, 0.005);
+    // played backwards from the file's end, the sound turned round: the beep first, ending at 1 s (plan N5)
+    const back = knownFilm();
+    Object.assign(back.compositions.main.layers.sound.props, { rate: -1, start: 2 });
+    const wb = await read(back, 'wav');
+    expectNear('backwards wav beep starts', wb.onset, 0, 0.01); expectNear('backwards wav beep ends', wb.end, 1, 0.005);
     expect(bad).toEqual([]);
   } finally {
     await browser?.close();

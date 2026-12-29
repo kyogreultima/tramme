@@ -1503,6 +1503,8 @@ function speedMenu(at: { clientX: number; clientY: number }, id: string) {
     { label: t('speed.reverse'), icon: 'loop', disabled: rate === null || rate === 0, onClick: () => commit(t('speed.reverse'), reverseOps(S.doc.peek(), compId, id)) },
     'sep',
     ...[0.25, 0.5, 1, 2, 4].map((n) => ({ label: `${n * 100} %`, check: rate !== null && Math.abs(Math.abs(rate) - n) < 1e-6, disabled: rate === null || rate === 0, onClick: () => set(n) })),
+    // past four times, a time-lapse: silent, and forwards only (plan N5)
+    ...[10, 100].map((n) => ({ label: t('speed.timeLapse', { n }), check: rate !== null && Math.abs(rate - n) < 1e-6, disabled: rate === null || rate <= 0, onClick: () => set(n) })),
     { label: t('speed.custom'), disabled: rate === null || rate === 0, onClick: () => openTextBox(at, { title: t('speed.customTitle'), value: `${Math.round(Math.abs(rate ?? 1) * 100)} %`, placeholder: t('speed.customHint'), done: (text) => { const n = readSpeed(text, span, rate ?? 1); if (n) set(n); else toast(t('speed.unread'), 'info', 3000); } }) },
     { label: t('speed.keepPitch'), check: keep, onClick: () => { const ops = speedOps(S.doc.peek(), compId, id, Math.abs(rate ?? 1), !keep); if (ops.length) commit(t('speed.keepPitch'), ops); } },
     'sep',

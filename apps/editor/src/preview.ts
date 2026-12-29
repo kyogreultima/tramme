@@ -667,7 +667,8 @@ class Preview {
     if (!this.audio || !this.renderer || !clips.length || !this.runs.live(run)) return;
     const r = this.renderer, ctx = this.audio, compId = compIdOf(doc);
     this.levelOf(doc, compId);
-    const sounds = clips.filter((c) => doc.assets[c.asset].type !== 'video');
+    // a video's sound played backwards is decoded whole, to be turned round (plan N5): an element only plays forwards
+    const sounds = clips.filter((c) => doc.assets[c.asset].type !== 'video' || c.reverse);
     const bufs = await Promise.all(sounds.map((c) => this.buffer(r.assets.url(c.asset))));
     // the pitch worklet, before the clock starts
     if (needsWorklets(doc, compIdOf(doc), clips)) await loadPitch(ctx).catch(() => {});
@@ -684,7 +685,7 @@ class Preview {
       if (src) this.sources.push(src);
     });
     // a video's sound streams from its file (never decoded whole): one element per cut, started and stopped on the clock
-    for (const c of clips.filter((x) => doc.assets[x.asset].type === 'video')) {
+    for (const c of clips.filter((x) => doc.assets[x.asset].type === 'video' && !x.reverse)) {
       const el = new Audio(r.assets.url(c.asset));
       el.preload = 'auto';
       el.playbackRate = Math.max(MIN_ELEMENT_RATE, c.rate);

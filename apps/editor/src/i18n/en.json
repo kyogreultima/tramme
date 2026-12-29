@@ -4413,6 +4413,7 @@
     "y": "Y"
   },
   "speed": {
+    "timeLapse": "Time-lapse ×{n} (silent)",
     "menu": "Speed",
     "now": "Speed {n} %",
     "ramping": "Speed ramping",

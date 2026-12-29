@@ -44,5 +44,5 @@ export const MIX_PROPS: PropSchema = {
 /** an audio layer's own: its playback speed, the pitch with it */
 export const RATE_PROP: PropSchema = {
   keepPitch: { type: 'bool', default: false, label: 'Keep the pitch', group, animatable: false, description: 'at another speed (or along a speed curve), the voice keeps its pitch' },
-  rate: { type: 'number', default: 1, min: -4, max: 4, step: 0.05, unit: 'x', label: 'Speed', group, integral: 'rateElapsed', description: 'playback speed, the pitch with it: under 1 lower and longer, over 1 higher and shorter; 0 holds the frame, under 0 plays backwards. Animated, it ramps (a speed curve): the file runs at the integral of the speed' },
+  rate: { type: 'number', default: 1, min: -4, max: 100, step: 0.05, unit: 'x', label: 'Speed', group, integral: 'rateElapsed', description: 'playback speed, the pitch with it: under 1 lower and longer, over 1 higher and shorter; 0 holds the frame, under 0 plays backwards, the sound turned round; past 4, a silent time-lapse (up to 100). Animated, it ramps (a speed curve): the file runs at the integral of the speed' },
 };

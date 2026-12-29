@@ -50,8 +50,18 @@ describe('the sound of a layer', () => {
     expect(gainAt(music(), 7)).toBeCloseTo(1, 4);
   });
   it('reads how it sounds: level, fades, speed, filters, reverb, within their ranges', () => {
-    const [c] = audioClips(doc({ gain: -6, fadeIn: 0.5, fadeOut: 9, rate: 9, lowCut: 120, highCut: 8000, reverb: 2, start: 1 }), 'main');
+    const [c] = audioClips(doc({ gain: -6, fadeIn: 0.5, fadeOut: 9, rate: 4, lowCut: 120, highCut: 8000, reverb: 2, start: 1 }), 'main');
     expect(c).toMatchObject({ at: 2, duration: 4, offset: 1, gainDb: -6, envelope: null, fadeIn: 0.5, fadeOut: 4, rate: 4, lowCut: 120, highCut: 8000, reverb: 1 });
+  });
+
+  it('plays backwards turned round, and a time-lapse past four times silent (plan N5)', () => {
+    // backwards from 3 s into the file: it reads towards its start, at the speed asked
+    const [back] = audioClips(doc({ rate: -2, start: 3 }), 'main');
+    expect(back).toMatchObject({ at: 2, rate: 2, reverse: true, offset: 3 });
+    expect(back.loopStart).toBeUndefined();
+    expect(audioClips(doc({ rate: 9 }), 'main')).toEqual([]);
+    expect(audioClips(doc({ rate: 100 }), 'main')).toEqual([]);
+    expect(audioClips(doc({ rate: 2 }), 'main')[0].reverse).toBeUndefined();
   });
 
   it('compresses a voice: the amount clamped, off by default', () => {

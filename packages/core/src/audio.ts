@@ -20,6 +20,9 @@ export const SOUND_ROLES: SoundRole[] = ['effect', 'music', 'voice', 'ambience']
 export type SoundVisual = 'cut' | 'move' | 'land' | 'appear';
 export const SOUND_VISUALS: SoundVisual[] = ['cut', 'move', 'land', 'appear'];
 
+/** the fastest a sound plays: a clip sped up past it (a time-lapse, plan N5) is silent */
+export const MAX_SOUND_RATE = 4;
+
 export interface AudioClip {
   layerId: string;
   role: SoundRole;
@@ -57,6 +60,8 @@ export interface AudioClip {
   keepPitch: boolean;
   /** playback speed, pitch with it: 1 as recorded (its value at `at` when it moves) */
   rate: number;
+  /** played backwards (a negative speed, plan N5): the file read from `offset` towards its start at `rate`; the player turns the sound round */
+  reverse?: boolean;
   /** the speed over time when it is animated (a speed curve): [composition time, speed] from the layer's in point to the clip's end, 0 and over (a sound does not play backwards) */
   rateCurve?: [number, number][] | null;
   /** looping: the section [loopStart, loopEnd] (file seconds) starts over while the clip runs */
@@ -106,7 +111,7 @@ export const LOOP_FADE = 0.01;
  * taken out changes nothing.
  */
 function edgeFades(clips: AudioClip[]) {
-  const steady = (c: AudioClip) => !c.rateCurve && c.loopStart === undefined;
+  const steady = (c: AudioClip) => !c.rateCurve && c.loopStart === undefined && !c.reverse;
   const fileEnd = (c: AudioClip) => clipFileTime(c, c.at + c.duration);
   const follows = (p: AudioClip, c: AudioClip) => p !== c && p.asset === c.asset && steady(p) && steady(c) && Math.abs(p.rate - c.rate) < 1e-9
     && Math.abs(p.at + p.duration - c.at) < 1e-6 && Math.abs(fileEnd(p) - c.offset) < 1e-5;
@@ -255,7 +260,10 @@ export function audioClips(doc: TrammeDoc, compId: string, seen: ReadonlySet<str
       if (end <= at) continue;
     }
     const rateCurve = envelopeOf(props.rate, layer.in ?? 0, end, doc)?.map(([t, v]) => [t, clamp(v, 0, 4)] as [number, number]) ?? null;
-    const duration = end - at, rate = rateCurve ? curveAt(rateCurve, at) : clamp(num(staticValue(props.rate), 1), 0, 4);
+    // backwards, the sound turned round; past four times, a time-lapse, silent (plan N5)
+    const steadyRate = num(staticValue(props.rate), 1), reverse = !rateCurve && steadyRate < 0;
+    if (!rateCurve && Math.abs(steadyRate) > MAX_SOUND_RATE) continue;
+    const duration = end - at, rate = rateCurve ? curveAt(rateCurve, at) : clamp(Math.abs(steadyRate), 0, MAX_SOUND_RATE);
     const own = envelopeOf(props.gain, at, end, doc), lowCutCurve = envelopeOf(props.lowCut, at, end, doc);
     // the fader of its track and of the bus it feeds, over its own gain
     const mixer = trackMixer(comp, layer, at, end, doc);
@@ -263,9 +271,9 @@ export function audioClips(doc: TrammeDoc, compId: string, seen: ReadonlySet<str
     const role = staticValue(props.role), visual = staticValue(props.visual);
     const start = Math.max(0, num(staticValue(props.start), 0));
     // looping: the section [start, loopEnd] wraps as long as the layer runs
-    const loopEnd = num(staticValue(props.loopEnd), 0), loops = staticValue(props.loop) === true && loopEnd > start + 0.01;
+    const loopEnd = num(staticValue(props.loopEnd), 0), loops = !reverse && staticValue(props.loop) === true && loopEnd > start + 0.01;
     // where the clip starts in its file: the video node's clock, so picture and sound agree
-    const offset = mediaTime({ start: before < 0 && plainRate ? before : start, rate, loop: loops, loopEnd, ...(rateCurve ? { rateElapsed: curveIntegral(rateCurve, layer.in ?? 0, at) } : {}) }, at, layer.in ?? 0);
+    const offset = mediaTime({ start: before < 0 && plainRate ? before : start, rate: reverse ? -rate : rate, loop: loops, loopEnd, ...(rateCurve ? { rateElapsed: curveIntegral(rateCurve, layer.in ?? 0, at) } : {}) }, at, layer.in ?? 0);
     // a cleaned voice beside its source: both play in step, mixed by the layer's clean amount
     const cleanAmount = clamp(num(staticValue(props.clean), 0), 0, 1), cleaned = doc.assets[asset].clean;
     const withClean = cleanAmount > 0 && !!cleaned && doc.assets[cleaned]?.type === 'audio';
@@ -296,6 +304,7 @@ export function audioClips(doc: TrammeDoc, compId: string, seen: ReadonlySet<str
       fadeOut: clamp(num(staticValue(props.fadeOut), 0), 0, duration),
       ...(FADE_CURVES.includes(staticValue(props.fadeCurve) as FadeCurve) && staticValue(props.fadeCurve) !== 'linear' ? { fadeCurve: staticValue(props.fadeCurve) as FadeCurve } : {}),
       rate,
+      ...(reverse ? { reverse: true } : {}),
       ...(rateCurve ? { rateCurve } : {}),
       voice: typeof staticValue(props.voice) === 'string' ? String(staticValue(props.voice)) : 'none',
       semitones: clamp(num(staticValue(props.semitones), 0), -12, 12),

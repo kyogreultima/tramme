@@ -5319,7 +5319,7 @@
     "peak": "sur le pic",
     "peak: the moment the sound lands on falls on the time (hits, whooshes, risers); start: its beginning does (music, voices, jingles)": "pic : le moment où le son frappe tombe sur le temps (impacts, whooshes, montées) ; début : c'est son début (musiques, voix, jingles)",
     "a video or sound layer whose file the transcript is in: the words keep its time, through its start, loop and speed curve (start is then unused)": "un calque vidéo ou son dont le fichier porte la transcription : les mots gardent son temps, avec son départ, sa boucle et sa courbe de vitesse (le départ ne sert alors plus)",
-    "playback speed, the pitch with it: under 1 lower and longer, over 1 higher and shorter; 0 holds the frame, under 0 plays backwards. Animated, it ramps (a speed curve): the file runs at the integral of the speed": "vitesse de lecture, la hauteur avec : sous 1 plus grave et plus long, au-dessus de 1 plus aigu et plus court ; 0 fige l'image, sous 0 lit à l'envers. Animée, elle accélère ou ralentit (une courbe de vitesse) : le fichier avance selon l'intégrale de la vitesse",
+    "playback speed, the pitch with it: under 1 lower and longer, over 1 higher and shorter; 0 holds the frame, under 0 plays backwards, the sound turned round; past 4, a silent time-lapse (up to 100). Animated, it ramps (a speed curve): the file runs at the integral of the speed": "vitesse de lecture, la hauteur avec : sous 1 plus grave et plus long, au-dessus de 1 plus aigu et plus court ; 0 fige l'image, sous 0 lit à l'envers, le son retourné ; au-delà de 4, un accéléré muet (jusqu'à 100). Animée, elle accélère ou ralentit (une courbe de vitesse) : le fichier avance selon l'intégrale de la vitesse",
     "sfx": "effet sonore",
     "sfx and music: what it sounds like (\"deep cinematic boom with a long tail\", \"calm lo-fi piano bed, 80 bpm\"); voice: the text to say": "effet et musique : à quoi il ressemble (« boom cinématique grave avec une longue queue », « fond lo-fi calme au piano, 80 bpm ») ; voix : le texte à dire",
     "sfx up to 30 s; music from 3 s": "effet jusqu'à 30 s ; musique à partir de 3 s",
@@ -6972,6 +6972,7 @@
     "y": "Y"
   },
   "speed": {
+    "timeLapse": "Accéléré ×{n} (muet)",
     "menu": "Vitesse",
     "now": "Vitesse {n} %",
     "ramping": "Vitesse en rampe",

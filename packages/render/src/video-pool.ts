@@ -13,6 +13,10 @@
 // hold every frame of the shot playing behind it). Requests from the side
 // (the timeline's thumbnails, all along the file) have a reader of their
 // own: they never carry off the one the preview is showing.
+//
+// Played backwards (plan N5), each frame asked is just before the ones kept: rather than a seek per frame (to the
+// keyframe before it, decoded forwards to it), a reader decodes a block ending at that frame and keeps it whole,
+// so the frames before it are there when they are asked.
 
 /** a decoded frame: its time span in the file and its picture */
 export interface PoolFrame<P = unknown> { timestamp: number; duration: number; picture: P }
@@ -22,6 +26,8 @@ export type OpenAt<F extends PoolFrame> = (t: number) => AsyncGenerator<F, void,
 
 /** frames kept per reader (motion blur sub-frames, small steps back) */
 export const KEEP = 6;
+/** frames a reader keeps of a block read for a backwards play, by default (VideoFrames sizes it to the picture) */
+export const BACK_KEEP = 24;
 /** readers per file at most */
 export const MAX_READERS = 3;
 /** a request this far ahead of a reader continues it rather than seeking */
@@ -49,6 +55,8 @@ interface Reader<F extends PoolFrame> {
   hi: number;
 }
 
+const earliest = <F extends PoolFrame>(frames: F[]) => frames.reduce((a, b) => (b.timestamp < a.timestamp ? b : a));
+
 export class ReaderPool<F extends PoolFrame> {
   private readers: Reader<F>[] = [];
   /** the reader of the requests from the side, apart from the others */
@@ -60,12 +68,14 @@ export class ReaderPool<F extends PoolFrame> {
   private newReader: () => OpenAt<F>;
   private max: number;
   private drop: (f: F) => void;
+  private backKeep: number;
 
-  /** newReader makes a reader's decoder: its own, so its kept frames are never overwritten by another's */
-  constructor(newReader: () => OpenAt<F>, max = MAX_READERS, drop: (f: F) => void = () => {}) {
+  /** newReader makes a reader's decoder: its own, so its kept frames are never overwritten by another's; backKeep: the frames of a backwards block */
+  constructor(newReader: () => OpenAt<F>, max = MAX_READERS, drop: (f: F) => void = () => {}, backKeep = BACK_KEEP) {
     this.newReader = newReader;
     this.max = max;
     this.drop = drop;
+    this.backKeep = Math.max(KEEP, backKeep);
   }
 
   /** the frame shown at t, if a reader has it */
@@ -84,10 +94,10 @@ export class ReaderPool<F extends PoolFrame> {
     return near;
   }
 
-  private keep(r: Reader<F>, f: F) {
+  private keep(r: Reader<F>, f: F, most = KEEP) {
     for (const x of r.frames) if (x.timestamp === f.timestamp) this.drop(x);
     r.frames = [...r.frames.filter((x) => x.timestamp !== f.timestamp), f];
-    if (r.frames.length > KEEP) this.drop(r.frames.shift()!);
+    while (r.frames.length > most) this.drop(r.frames.shift()!);
     r.at = f.timestamp + f.duration;
   }
 
@@ -118,6 +128,11 @@ export class ReaderPool<F extends PoolFrame> {
       // with find's tolerance: a time that lands on the end of the last frame (1/30 added in floating point) continues that reader rather than opening another there
       if ((r.it || r.pending) && t + 1e-6 >= lo && t - hi < gap && hi > bestHi) { best = r; bestHi = hi; }
     }
+    // just before what an idle reader keeps (a backwards play): that reader, to read the block ending there
+    if (!best) for (const r of this.readers) {
+      const first = r.pending || !r.frames.length ? undefined : earliest(r.frames);
+      if (first && t < first.timestamp - 1e-6 && first.timestamp - t < gap) { best = r; break; }
+    }
     if (best) {
       best.used = ++this.clock;
       best.hi = Math.max(best.pending ? best.hi : best.at, t);
@@ -140,6 +155,8 @@ export class ReaderPool<F extends PoolFrame> {
   /** the reader's work for t, once its earlier requests are done */
   private async advance(r: Reader<F>, t: number): Promise<void> {
     if (this.find(t)) return;
+    const kept = r.frames.length ? earliest(r.frames) : undefined;
+    if (kept && t < kept.timestamp - 1e-6 && kept.timestamp - t < AHEAD) return this.block(r, t, kept.duration || 1 / 30);
     if (r.it && t + 1e-6 >= r.at && t - r.at < AHEAD) {
       for (;;) {
         const next = await r.it.next();
@@ -157,6 +174,20 @@ export class ReaderPool<F extends PoolFrame> {
     const first = await r.it.next();
     if (first.done) { r.it = null; return; }
     this.keep(r, first.value);
+  }
+
+  /** a backwards play: the reader starts over a block's length before t and keeps every frame up to the one shown at t */
+  private async block(r: Reader<F>, t: number, step: number): Promise<void> {
+    await r.it?.return(undefined);
+    this.forget(r);
+    r.it = r.openAt(Math.max(0, t - (this.backKeep - 1) * step));
+    this.opened++;
+    for (;;) {
+      const next = await r.it.next();
+      if (next.done) { r.it = null; return; }
+      this.keep(r, next.value, this.backKeep);
+      if (next.value.timestamp + next.value.duration > t + 1e-6) return;
+    }
   }
 
   /** readers open now */

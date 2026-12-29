@@ -44,3 +44,20 @@ describe('clip speed (plan L14)', () => {
     expect([readSpeed('150 %', 4, 1), readSpeed('2x', 4, 1), readSpeed('8 s', 4, 1), readSpeed('nope', 4, 1)]).toEqual([1.5, 2, 0.5, null]);
   });
 });
+
+describe('a time-lapse (plan N5)', () => {
+  it('goes up to ×100 forwards, ×4 backwards', async () => {
+    const { applyOps } = await import('@tramme/core');
+    const { newProject } = await import('@tramme/project');
+    const { speedOps } = await import('../src/clip-speed.ts');
+    const d = newProject({ name: 'T', width: 100, height: 100, fps: 30, duration: 200 }).doc;
+    d.assets.v = { type: 'video', src: 'v.mp4' } as never;
+    d.compositions.main.layers.f = { type: 'video', in: 0, out: 100, props: { video: 'v' } } as never;
+    d.compositions.main.layers.b = { type: 'video', in: 0, out: 4, props: { video: 'v', rate: -1 } } as never;
+    d.compositions.main.order = ['f', 'b'];
+    const f = applyOps(d, speedOps(d, 'main', 'f', 100)).doc.compositions.main.layers.f;
+    expect([f.props!.rate, f.out]).toEqual([100, 1]);
+    const b = applyOps(d, speedOps(d, 'main', 'b', 100)).doc.compositions.main.layers.b;
+    expect([b.props!.rate, b.out]).toEqual([-4, 1]);
+  });
+});

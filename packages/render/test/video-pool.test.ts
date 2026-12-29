@@ -181,3 +181,34 @@ describe('the readers of one video file', () => {
     expect(pool.find(18)?.picture).toBe('frame 540');
   });
 });
+
+describe('a file played backwards (plan N5)', () => {
+  /** a decoder that, like a real one, decodes from the keyframe before t (one every 2 s), and yields from t */
+  function gopFile() {
+    const stats = { decoded: 0 };
+    const newReader = () => async function* (t: number): AsyncGenerator<PoolFrame<string>, void, unknown> {
+      const first = Math.floor(t * FPS + 1e-9), key = Math.floor(first / 60) * 60;
+      stats.decoded += first - key;
+      for (let i = first; i < LENGTH * FPS; i++) { stats.decoded++; yield { timestamp: i / FPS, duration: 1 / FPS, picture: `frame ${i}` }; }
+    };
+    return { newReader, stats };
+  }
+
+  it('reads blocks ending at the frame asked, not a seek for each frame', async () => {
+    const { newReader, stats } = gopFile();
+    const pool = new ReaderPool(newReader, MAX_READERS, () => {}, 24);
+    // three seconds backwards from 10 s, every frame
+    for (let k = 0; k < 90; k++) expect(await show(pool, 10 - k / FPS)).toBe(`frame ${300 - k}`);
+    // a block of 24 frames per open: 4 or 5 opens where a seek per frame made 90
+    expect(pool.opened).toBeLessThanOrEqual(5);
+    // each frame decoded about twice at most, keyframe runs included (a seek per frame decodes ~30 for each)
+    expect(stats.decoded).toBeLessThan(90 * 3);
+  });
+
+  it('keeps forwards play as it was', async () => {
+    const { newReader } = gopFile();
+    const pool = new ReaderPool(newReader, MAX_READERS, () => {}, 24);
+    for (let k = 0; k < 60; k++) await show(pool, 4 + k / FPS);
+    expect(pool.opened).toBe(1);
+  });
+});

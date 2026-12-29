@@ -456,8 +456,22 @@ export function loopBuffer(ctx: BaseAudioContext, buffer: AudioBuffer, loopStart
   return made;
 }
 
+/** each sound turned round, made once per buffer (a clip played backwards, plan N5) */
+const reversedBuffers = new WeakMap<AudioBuffer, AudioBuffer>();
+export function reversedBuffer(ctx: BaseAudioContext, buffer: AudioBuffer): AudioBuffer {
+  let r = reversedBuffers.get(buffer);
+  if (!r) {
+    r = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
+    for (let ch = 0; ch < buffer.numberOfChannels; ch++) r.getChannelData(ch).set(buffer.getChannelData(ch).slice().reverse());
+    reversedBuffers.set(buffer, r);
+  }
+  return r;
+}
+
 /** plays a decoded clip into `out`; null when it is over at `from` */
 export function playClip(ctx: BaseAudioContext, clip: AudioClip, buffer: AudioBuffer, out: AudioNode, startAt: number, from: number): AudioBufferSourceNode | null {
+  // backwards: the sound turned round, read forwards from where the file stands, counted from its end
+  if (clip.reverse) { buffer = reversedBuffer(ctx, buffer); clip = { ...clip, reverse: undefined, offset: Math.max(0, buffer.duration - clip.offset) }; }
   const skip = Math.max(0, from - clip.at);
   // the file goes by duration × rate, or by the integral of the speed curve
   const length = clipFileTime(clip, clip.at + clip.duration) - clipFileTime(clip, clip.at + skip);
