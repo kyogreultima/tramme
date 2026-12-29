@@ -1,4 +1,26 @@
 {
+  "foley": {
+    "all": "Tous",
+    "mine": "Les miens",
+    "which": "Quels sons",
+    "like": "Sons proches de {name}",
+    "allSounds": "Tous les sons",
+    "suggest": "Pour les mouvements",
+    "reading": "Lecture des mouvements du film…",
+    "none": "Aucun mouvement à sonoriser.",
+    "hear": "Écouter ce son",
+    "hero": "moment clé",
+    "tickAll": "Tout cocher",
+    "untickAll": "Tout décocher",
+    "place": "Ajouter {n} sons",
+    "said": "Sonoriser {n} mouvements",
+    "kind": {
+      "cut": "Coupe",
+      "move": "Mouvement",
+      "land": "Arrivée",
+      "appear": "Apparition"
+    }
+  },
   "recordSetup": {
     "open": "Réglages de l'enregistrement",
     "microphone": "Micro",
@@ -467,9 +489,6 @@
     "seconds": "{n} s",
     "pairSounds": "Sons avec les animations",
     "pairedSaid": "Le son de « {name} »",
-    "groupAmbiences": "Ambiances",
-    "groupMusic": "Lits de musique",
-    "groupEffectSounds": "Effets sonores",
     "groupTextStyles": "Styles de texte",
     "groupCaptionStyles": "Styles de sous-titres",
     "groupCards": "Cartes de titre",

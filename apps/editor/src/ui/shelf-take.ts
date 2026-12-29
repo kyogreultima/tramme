@@ -69,11 +69,9 @@ export async function takeShelf(e: ShelfEntry, input: Record<string, unknown> = 
   const pair = prefs.peek().pairSounds ? pairedSound(e, now) : null, sfx = pair && listCommands(reg).find((c) => c.name === 'sfx');
   if (pair && sfx) {
     // the box ticked is the person's yes: the sound's change is applied as soon as it is proposed
-    const before = S.proposal.peek()?.id, compId = S.compId.peek(), had = new Set(Object.keys(S.doc.peek().compositions[compId]?.layers ?? {}));
-    void runCommand(sfx, { sound: pair.sound, at: pair.times.join(', '), align: 'peak', vary: false, tune: false }, t('shelf.pairedSaid', { name: tr(e.title) }))
+    const compId = S.compId.peek(), had = new Set(Object.keys(S.doc.peek().compositions[compId]?.layers ?? {}));
+    void runAccepted(sfx, { sound: pair.sound, at: pair.times.join(', '), align: 'peak', vary: false, tune: false }, t('shelf.pairedSaid', { name: tr(e.title) }))
       .then(() => {
-        const p = S.proposal.peek();
-        if (p && p.id !== before && p.status === 'pending') decide(true);
         // a transition's sound effect linked to it: it goes when the transition goes (plan G7)
         const id = now.selection[0], doc = S.doc.peek(), laid = Object.keys(doc.compositions[compId]?.layers ?? {}).find((x) => !had.has(x) && doc.compositions[compId].layers[x].type === 'audio');
         if (a.kind === 'transition' && id && laid) { const ops = linkSfxOps(doc, compId, id, laid); if (ops.length) commit(t('shelf.pairedSaid', { name: tr(e.title) }), ops); }
@@ -82,6 +80,14 @@ export async function takeShelf(e: ShelfEntry, input: Record<string, unknown> = 
   shelfAsking.value = null;
   if (S.mobileTab.peek() === 'effects') S.mobileTab.value = 'viewport';
   return true;
+}
+
+/** a tool run the person already said yes to (a box ticked, a list chosen): its change applied as soon as it is proposed */
+export async function runAccepted(cmd: Parameters<typeof runCommand>[0], input: Record<string, unknown>, said?: string): Promise<void> {
+  const before = S.proposal.peek()?.id;
+  await runCommand(cmd, input, said);
+  const p = S.proposal.peek();
+  if (p && p.id !== before && p.status === 'pending') decide(true);
 }
 
 /** a drop on the picture: on a layer, what acts on layers goes on it; elsewhere a new layer is put at the point */

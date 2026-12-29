@@ -238,7 +238,7 @@ export function textAnimationOps(doc: TrammeDoc, compId: string, selection: read
 
 /** the sounds of the library (recorded, written as code, the user's), placed by the sfx tool */
 export function soundEntries(sounds: SoundEntry[]): ShelfEntry[] {
-  return withCategory(sounds.map((s) => ({ id: `sound:${s.id}`, category: 'sounds', title: s.title, detail: SOUND_KINDS[s.kind] ?? s.kind, words: words(s.title, s.kind, SOUND_KINDS[s.kind] ?? '', ...s.tags), seconds: s.duration, tags: s.tags, group: s.kind === 'ambience' ? m('shelf.groupAmbiences') : s.kind === 'music' ? m('shelf.groupMusic') : m('shelf.groupEffectSounds'), action: { kind: 'tool', tool: 'sfx', input: { sound: s.id }, required: [] } })));
+  return withCategory(sounds.map((s) => ({ id: `sound:${s.id}`, category: 'sounds', title: s.title, detail: SOUND_KINDS[s.kind] ?? s.kind, words: words(s.title, s.kind, SOUND_KINDS[s.kind] ?? '', ...s.tags), seconds: s.duration, tags: s.tags, group: SOUND_KINDS[s.kind] ?? s.kind, action: { kind: 'tool', tool: 'sfx', input: { sound: s.id }, required: [] } })));
 }
 
 /** each entry found by its tab's name too ("fond", "sons") */

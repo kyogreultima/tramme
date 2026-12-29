@@ -23,10 +23,12 @@ import { catalogue, publishPlugin } from '../market.ts';
 import { account } from '../accounts.ts';
 import { uninstall } from '../installed.ts';
 import { importPluginFiles } from '../plugin-install.ts';
-import { openMenu } from './controls.tsx';
+import { openMenu, Seg } from './controls.tsx';
 import { APP_VERSION } from '../version.ts';
 import { Icon, kindIcon } from './icons.tsx';
-import { SHELF_MIME, shelfAsking, shelfDragged, takeShelf, tryShelf, untryShelf } from './shelf-take.ts';
+import { runAccepted, SHELF_MIME, shelfAsking, shelfDragged, takeShelf, tryShelf, untryShelf } from './shelf-take.ts';
+import { foleyProposals, isMine, similarSounds, type FoleyProposal } from '../foley.ts';
+import { listCommands } from '../ai/commands.ts';
 import { MediaBar, MediaTiles } from './MediaShelf.tsx';
 import { TRANSITION_PACKS, wantedPacks, wantPacks } from '../packs.ts';
 import { choiceName, choiceOf, choiceOfWord, choiceWord, sameChoice, transitionOf } from '../transitions.ts';
@@ -57,6 +59,12 @@ const thumbs = () => queue ??= new ThumbQueue(APP_VERSION, () => S.playing.peek(
 const soundById = new Map<string, () => Promise<Thumb>>();
 /** the sounds of the library by their entry's id, heard on a tile (plan F13.1) */
 const soundOf = new Map<string, SoundEntry>();
+/** the sounds tab (plan M12): the sounds like one, only the user's own, the sounds proposed for the moves open */
+const soundsLike = signal<string | null>(null);
+const mineOnly = signal(false);
+const foleyOpen = signal(false);
+/** a sound tile's « sounds like this » */
+const likeOf = (e: ShelfEntry) => (e.category === 'sounds' && soundOf.has(e.id) ? () => { soundsLike.value = soundOf.get(e.id)!.id; } : undefined);
 
 /** the person's own picture the colour looks are shown on: the chosen video or image layer, at the playhead (plan F9.2) */
 let lastOn: LookSubject | null = null;
@@ -102,7 +110,11 @@ export function ShelfPanel() {
   // the Transitions tab reads the chosen transitions the first time it opens (plan G2.2)
   useEffect(() => { if (tab.value === 'transitions') loadPacks(TRANSITION_PACKS.chosen); }, [tab.value]);
   const all = entries.value, marks = shelfMarks.value;
-  const shown = shelfShown(all, { category: tab.value, query: query.value, shape: thisShape.value ? shapeOf(comp.value) : undefined, marks });
+  let shown = shelfShown(all, { category: tab.value, query: query.value, shape: thisShape.value ? shapeOf(comp.value) : undefined, marks });
+  // the sounds tab: like one sound, or only the user's own (plan M12)
+  const like = tab.value === 'sounds' ? soundsLike.value : null;
+  if (like) { const byId = new Map(all.map((e) => [e.id, e])); shown = similarSounds([...soundOf.values()], like).map((x) => byId.get(`sound:${x.id}`)).filter((e): e is ShelfEntry => !!e); }
+  else if (tab.value === 'sounds' && mineOnly.value) shown = shown.filter((e) => { const s = soundOf.get(e.id); return !!s && isMine(s); });
   // the tabs: favourites and recent once there are some, then each category that has an entry (my presets always: it says how to fill it)
   const tabs = [
     ...(marks.favourites.length ? [['favourites', m('shelf.favourites')] as [Tab, string]] : []),
@@ -163,6 +175,15 @@ export function ShelfPanel() {
         </div>
       )}
       {tab.value === 'media' && <MediaBar query={query.value} />}
+      {tab.value === 'sounds' && (
+        <div class="shelf-mine-bar shelf-sound-bar">
+          {like
+            ? <><span class="faint" data-sounds-like={like}>{t('foley.like', { name: soundOf.get(`sound:${like}`)?.title ?? like })}</span><button class="icon-btn xs" title={t('foley.allSounds')} aria-label={t('foley.allSounds')} onClick={() => { soundsLike.value = null; }}><Icon name="x" /></button></>
+            : <Seg size="sm" value={mineOnly.value ? 'mine' : 'all'} options={[['all', t('foley.all')], ['mine', t('foley.mine')]]} onChange={(v) => { mineOnly.value = v === 'mine'; }} ariaLabel={t('foley.which')} />}
+          <button class={`btn ghost sm${foleyOpen.value ? ' on' : ''}`} data-foley-open aria-pressed={foleyOpen.value} onClick={() => { foleyOpen.value = !foleyOpen.value; }}><Icon name="wand" />{t('foley.suggest')}</button>
+        </div>
+      )}
+      {tab.value === 'sounds' && foleyOpen.value && <FoleyList />}
       <div class="shelf-grid" role="list" ref={grid} onKeyDown={keys}>
         {tab.value === 'media' && <MediaTiles query={query.value} setQuery={(q) => { query.value = q; }} tile={(e, similar) => <Tile key={e.id} e={e} favourite={false} onTake={() => void takeShelf(e)} onSimilar={similar} />} />}
         {tab.value !== 'media' && !shown.length && <div class="empty">{tab.value === 'mine' && !query.value ? t('shelf.mineEmpty') : t('common.noMatch')}</div>}
@@ -175,9 +196,9 @@ export function ShelfPanel() {
               ? <div key={`folder:${folder}`} class="shelf-folder shelf-family"><span>{familyName(folder)}</span>
                 <button class="icon-btn xs" title={t('shelf.randomInFamily', { family: familyName(folder) })} aria-label={t('shelf.randomInFamily', { family: familyName(folder) })} onClick={() => { const e = randomIn(list); if (e) void takeShelf(e); }}><Icon name="shuffle" /></button></div>
               : <div key={`folder:${folder}`} class="shelf-folder" role="presentation">{tab.value === 'mine' ? folder || t('myPresets.noFolder') : tr(folder) || t('shelf.otherLooks')}</div>),
-            ...list.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} />),
+            ...list.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} onSimilar={likeOf(e)} />),
           ])
-          : shown.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} />)}
+          : shown.map((e) => <Tile key={e.id} e={e} favourite={marks.favourites.includes(e.id)} onTake={() => void takeShelf(e)} onSimilar={likeOf(e)} />)}
       </div>
     </div>
   );
@@ -262,9 +283,8 @@ function Tile({ e, favourite, onTake, onSimilar }: { e: ShelfEntry; favourite: b
         <span class="shelf-name">{name}</span>
         {e.category === 'sounds' && e.detail && <span class="shelf-sub">{tr(e.detail)}</span>}
       </button>
-      {onSimilar
-        ? <button class="icon-btn xs shelf-star" title={t('media.similarTo', { name })} aria-label={t('media.similarTo', { name })} onClick={onSimilar}><Icon name="search" /></button>
-        : <button class={`icon-btn xs shelf-star${favourite ? ' on' : ''}`} aria-pressed={favourite} title={favourite ? t('shelf.unfavourite') : t('shelf.favourite')} aria-label={`${favourite ? t('shelf.unfavourite') : t('shelf.favourite')} · ${name}`} onClick={() => toggleFavourite(e.id)}><Icon name="star" /></button>}
+      {onSimilar && <button class={`icon-btn xs shelf-star${e.category === 'sounds' ? ' shelf-like' : ''}`} data-similar title={t('media.similarTo', { name })} aria-label={t('media.similarTo', { name })} onClick={onSimilar}><Icon name="search" /></button>}
+      {(!onSimilar || e.category === 'sounds') && <button class={`icon-btn xs shelf-star${favourite ? ' on' : ''}`} aria-pressed={favourite} title={favourite ? t('shelf.unfavourite') : t('shelf.favourite')} aria-label={`${favourite ? t('shelf.unfavourite') : t('shelf.favourite')} · ${name}`} onClick={() => toggleFavourite(e.id)}><Icon name="star" /></button>}
     </div>
   );
 }
@@ -284,4 +304,70 @@ function presetMenu(at: MouseEvent, e: ShelfEntry) {
     'sep',
     { label: t('myPresets.remove'), icon: 'trash', onClick: () => { if (lib) void uninstall(lib).catch((err) => toast((err as Error).message, 'error')); else if ('project' in home) commit(t('myPresets.remove'), removeProjectPresetOps(S.doc.peek(), home.project)); } },
   ]);
+}
+
+const FOLEY_KIND: Record<FoleyProposal['kind'], string> = { cut: m('foley.kind.cut'), move: m('foley.kind.move'), land: m('foley.kind.land'), appear: m('foley.kind.appear') };
+
+/**
+ * A sound proposed for each visible move of the film (plan M12): read from
+ * the cues of the picture, each with its moment, what moves and the sound,
+ * heard on a press, ticked or not; the ticked ones are laid down together.
+ */
+function FoleyList() {
+  const [list, setList] = useState<(FoleyProposal & { on: boolean })[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const version = S.doc.value, compId = S.compId.value;
+  useEffect(() => {
+    let live = true;
+    const abort = new AbortController();
+    setList(null);
+    const timer = setTimeout(async () => {
+      try {
+        const [{ checkContext }, { cuesOf }] = await Promise.all([import('../export-checks.ts'), import('../sound.ts')]);
+        const doc = S.doc.peek(), base = new URL(S.docUrl.peek(), location.href);
+        const ctx = checkContext(doc, S.registry.peek(), compId, (src) => new URL(src, base).href, abort.signal);
+        const [cues, lib] = await Promise.all([cuesOf(ctx), soundLibrary()]);
+        if (live) setList(foleyProposals(cues, lib).map((x) => ({ ...x, on: x.weight === 'hero' || x.kind !== 'move' })));
+      } catch { if (live) setList([]); }
+    }, 300);
+    return () => { live = false; abort.abort(); clearTimeout(timer); };
+  }, [version, compId]);
+  const ticked = list?.filter((x) => x.on) ?? [];
+  const place = async () => {
+    const sfx = listCommands(S.registry.peek()).find((c) => c.name === 'sfx');
+    if (!sfx || !ticked.length) return;
+    setBusy(true);
+    try {
+      // one run of the sound tool for each sound, at all its moments
+      const bySound = new Map<string, number[]>();
+      for (const x of ticked) bySound.set(x.sound, [...(bySound.get(x.sound) ?? []), x.t]);
+      for (const [sound, times] of bySound) await runAccepted(sfx, { sound, at: times.join(', '), align: 'peak', vary: false }, t('foley.said', { n: times.length }));
+      foleyOpen.value = false;
+    } finally { setBusy(false); }
+  };
+  const name = (layer: string) => S.doc.peek().compositions[compId]?.layers[layer]?.name ?? layer;
+  return (
+    <div class="foley" data-foley>
+      {list === null && <div class="hint">{t('foley.reading')}</div>}
+      {list && !list.length && <div class="hint">{t('foley.none')}</div>}
+      {list && list.length > 0 && (
+        <>
+          <div class="foley-list">
+            {list.map((x, i) => (
+              <label class="foley-row" key={`${x.t}:${x.layer}`} data-foley-row={x.t.toFixed(2)}>
+                <input type="checkbox" checked={x.on} onChange={(ev) => setList(list.map((y, k) => (k === i ? { ...y, on: (ev.target as HTMLInputElement).checked } : y)))} />
+                <span class="mono faint">{num(x.t, 2)} s</span>
+                <span class="grow" title={name(x.layer)}>{t(FOLEY_KIND[x.kind])} · {name(x.layer)}{x.weight === 'hero' ? ` · ${t('foley.hero')}` : ''}</span>
+                <button type="button" class="link" title={t('foley.hear')} onClick={(ev) => { ev.preventDefault(); const s = soundOf.get(`sound:${x.sound}`); if (s) hear(s); }}>{x.title}</button>
+              </label>
+            ))}
+          </div>
+          <div class="shelf-ask-foot">
+            <button type="button" class="btn ghost sm" onClick={() => setList(list.map((y) => ({ ...y, on: !ticked.length })))}>{ticked.length ? t('foley.untickAll') : t('foley.tickAll')}</button>
+            <button type="button" class="btn solid sm" data-foley-place disabled={busy || !ticked.length} onClick={() => { void place(); }}>{t('foley.place', { n: ticked.length })}</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
 }

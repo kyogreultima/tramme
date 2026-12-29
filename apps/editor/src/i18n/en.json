@@ -1,4 +1,26 @@
 {
+  "foley": {
+    "all": "All",
+    "mine": "Mine",
+    "which": "Which sounds",
+    "like": "Sounds like {name}",
+    "allSounds": "Every sound",
+    "suggest": "For the moves",
+    "reading": "Reading the moves of the film…",
+    "none": "No move to give a sound to.",
+    "hear": "Hear this sound",
+    "hero": "a key moment",
+    "tickAll": "Tick all",
+    "untickAll": "Untick all",
+    "place": "Add {n} sounds",
+    "said": "Sound {n} moves",
+    "kind": {
+      "cut": "Cut",
+      "move": "Move",
+      "land": "Landing",
+      "appear": "Appearance"
+    }
+  },
   "recordSetup": {
     "open": "Recording settings",
     "microphone": "Microphone",
@@ -467,9 +489,6 @@
     "seconds": "{n} s",
     "pairSounds": "Sounds with animations",
     "pairedSaid": "The sound of {name}",
-    "groupAmbiences": "Ambiences",
-    "groupMusic": "Music beds",
-    "groupEffectSounds": "Sound effects",
     "groupTextStyles": "Text styles",
     "groupCaptionStyles": "Caption styles",
     "groupCards": "Title cards",
