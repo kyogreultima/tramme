@@ -1449,6 +1449,14 @@
     "none": "Aucune police"
   },
   "inspector": {
+    "pattern": "Motif (une image répétée)",
+    "patternNeedsImage": "Ajoutez d'abord une image au projet : un motif répète l'une de ses images.",
+    "patternRepeat": "Répétition",
+    "patternBoth": "Dans les deux sens",
+    "patternAcross": "En largeur",
+    "patternDown": "En hauteur",
+    "patternNone": "Une seule fois",
+    "patternScale": "Échelle de l'image",
     "meshGradient": "Dégradé maillé",
     "meshGrid": "Grille",
     "meshColumns": "Colonnes",

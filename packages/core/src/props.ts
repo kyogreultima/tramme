@@ -104,7 +104,12 @@ function lerpPaint(a: Paint, b: Paint, p: number, space: ColorSpace): Paint {
     if (a.columns !== b.columns || a.rows !== b.rows || a.colors.length !== b.colors.length) return p < 1 ? a : b;
     return { ...(p < 0.5 ? a : b), box: lerpVec(a.box, b.box, p) as [number, number, number, number], colors: a.colors.map((c, i) => mixColor(c, b.colors[i], p, space)) };
   }
-  if (isPlainObject(a) && isPlainObject(b) && a.type !== 'mesh' && b.type !== 'mesh' && a.type === b.type && a.stops.length === b.stops.length) {
+  // two patterns of one image: moved and scaled between them (plan J9.3)
+  if (isPlainObject(a) && isPlainObject(b) && a.type === 'pattern' && b.type === 'pattern') {
+    if (a.asset !== b.asset) return p < 1 ? a : b;
+    return { ...(p < 0.5 ? a : b), scale: lerp(a.scale, b.scale, p), offset: lerpVec(a.offset, b.offset, p) as Vec2 };
+  }
+  if (isPlainObject(a) && isPlainObject(b) && a.type !== 'mesh' && b.type !== 'mesh' && a.type !== 'pattern' && b.type !== 'pattern' && a.type === b.type && a.stops.length === b.stops.length) {
     const stops = a.stops.map(([o, c], i) => [lerp(o, b.stops[i][0], p), mixColor(c, b.stops[i][1], p, space)] as [number, string]);
     // the gradient keeps how it mixes its own stops
     const mixes = (p < 0.5 ? a.space : b.space) ? { space: (p < 0.5 ? a.space : b.space)! } : {};

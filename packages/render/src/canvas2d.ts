@@ -10,7 +10,7 @@
 // When the environment isolates errors (the editor's preview), a layer that
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
-import { applyMat, drawnAs, cameraPlace, effectCost, HEAVY_EFFECT, DEFAULT_PERSPECTIVE, failureOf, isTransitionType, transitionEdge, transitionOther, transitionProgress, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
+import { applyMat, drawnAs, withPaintAssets, cameraPlace, effectCost, HEAVY_EFFECT, DEFAULT_PERSPECTIVE, failureOf, isTransitionType, transitionEdge, transitionOther, transitionProgress, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
 import { effectSteps, glChain, maxTextureSize, nodeContext, resizeNode, seedOf, warpQuad, type LayerInfo } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
@@ -215,7 +215,8 @@ export function drawNode(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: 
   const as = drawnAs(env.registry, L.node, L.props), draw = as.node.render.canvas2d;
   if (draw) {
     ctx.save();
-    try { draw(ctx, as.props, env.host(L.id)); }
+    // a pattern paint's image found through the layer's host (plan J9.3)
+    try { const host = env.host(L.id); withPaintAssets((id) => host.asset<CanvasImageSource>(id), () => draw(ctx, as.props, host)); }
     catch (e) { ctx.restore(); ctx.save(); nodeFailed(ctx, L, env, e); }
     ctx.restore();
   }

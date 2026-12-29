@@ -106,12 +106,17 @@ export type Paint =
   | { type: 'conic'; center: Vec2; angle: number; stops: [number, string][]; space?: ColorSpace }
   /** a mesh gradient (plan J9.2): a grid of `columns` × `rows` colours (2 to 4 each way, row by row) spread over `box` [x, y, w, h], each colour mixed smoothly into its neighbours */
   | { type: 'mesh'; box: [number, number, number, number]; columns: number; rows: number; colors: string[]; space?: ColorSpace }
+  /** a pattern (plan J9.3): an image of the project repeated (`both` ways, `across`, `down` or `none`), `scale` times its own size, moved by `offset` */
+  | { type: 'pattern'; asset: string; scale: number; offset: Vec2; repeat?: PatternRepeat }
   | null;
+
+export const PATTERN_REPEATS = ['both', 'across', 'down', 'none'] as const;
+export type PatternRepeat = (typeof PATTERN_REPEATS)[number];
 
 /** a gradient made of stops (not a mesh) */
 export type StopGradient = Extract<Paint, { stops: [number, string][] }>;
-/** the colours a gradient is made of: its stops', or its mesh's (plan J9.2) */
-export const paintColors = (p: Exclude<Paint, string | null>): string[] => (p.type === 'mesh' ? p.colors : p.stops.map((s) => s[1]));
+/** the colours a gradient is made of: its stops', or its mesh's (plan J9.2); a pattern has none of its own */
+export const paintColors = (p: Exclude<Paint, string | null>): string[] => (p.type === 'mesh' ? p.colors : p.type === 'pattern' ? [] : p.stops.map((s) => s[1]));
 
 /** a path as in Lottie: vertices, in and out tangents relative to each vertex (optional: straight lines) */
 export interface PathValue {

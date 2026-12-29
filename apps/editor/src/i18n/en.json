@@ -1449,6 +1449,14 @@
     "none": "No font"
   },
   "inspector": {
+    "pattern": "Pattern (a repeated image)",
+    "patternNeedsImage": "Add an image to the project first: a pattern repeats one of its images.",
+    "patternRepeat": "How it repeats",
+    "patternBoth": "Both ways",
+    "patternAcross": "Across",
+    "patternDown": "Down",
+    "patternNone": "Once",
+    "patternScale": "Scale of the image",
     "meshGradient": "Mesh gradient",
     "meshGrid": "Grid",
     "meshColumns": "Columns",

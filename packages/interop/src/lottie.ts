@@ -413,6 +413,8 @@ class Exporter {
       return { ty: stroke ? 'st' : 'fl', c, o: { a: 0, k: r3(rgba01(value)[3] * 100) }, r: 1, ...strokeExtra };
     }
     if (propKind(raw) !== 'static') this.warn(`animated gradient of "${layer.name ?? id}": frozen at its first frame`);
+    // a pattern (plan J9.3): Lottie has none
+    if (value.type === 'pattern') { this.warn(`pattern of "${layer.name ?? id}": left out of Lottie, which has no image fill`); return null; }
     // a mesh (plan J9.2): Lottie has none, a linear gradient from its first colour (top left) to its last (bottom right)
     if (value.type === 'mesh') {
       this.warn(`mesh gradient of "${layer.name ?? id}": a linear gradient in Lottie, which has no mesh one`);

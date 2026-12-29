@@ -11,6 +11,7 @@ export * from './repeat.ts';
 export * from './path-mods.ts';
 export * from './path-morph.ts';
 export * from './mesh.ts';
+export * from './paint-assets.ts';
 export * from './transition-effects.ts';
 export * from './morph.ts';
 export * from './props.ts';

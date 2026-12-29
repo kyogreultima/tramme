@@ -4,7 +4,7 @@
 
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { applyOps, paintColors, takesPathMods, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue, type EvaluatedLayer, type Vec2 } from '@tramme/core';
+import { applyOps, paintColors, PATTERN_REPEATS, takesPathMods, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue, type EvaluatedLayer, type Vec2 } from '@tramme/core';
 import { comp, commit, draft, cancelDraft, S, viewDoc, select, toast, uiTime } from '../state.ts';
 import { decomposeOps, defaultLayout, REPEAT_LAYOUTS, type RepeatLayout } from '../repeater.ts';
 import { assetData, previewReady } from '../preview.ts';
@@ -850,6 +850,12 @@ function PaintField({ value, ctx, onCommit, onDraft, meshBox }: { value: Paint; 
     // a conic one comes round to its first colour (plan J9.1)
     else if (k === 'conic') onCommit({ type: 'conic', center: [0, 0], angle: 0, stops: [[0, base], [0.5, '#000000'], [1, base]], space: 'oklab' });
     // a mesh: three by three over the layer's box (plan J9.2), its colour in a corner and the middle
+    // a pattern: the project's first image, repeated at its own size (plan J9.3)
+    else if (k === 'pattern') {
+      const img = Object.entries(ctx.doc.assets).find(([, a]) => a.type === 'image' && !a.reference)?.[0];
+      if (!img) { toast(t('inspector.patternNeedsImage')); return; }
+      onCommit({ type: 'pattern', asset: img, scale: 1, offset: [0, 0], repeat: 'both' });
+    }
     else if (k === 'mesh') onCommit({ type: 'mesh', box: meshBox ?? [-100, -100, 200, 200], columns: 3, rows: 3, colors: [base, '#FFC857', base, '#2EC4B6', base, '#FF4F79', base, '#7B61FF', base], space: 'oklab' });
     else onCommit({ type: 'radial', center: [0, 0], radius: 100, stops: [[0, base], [1, '#000000']], space: 'oklab' });
   };
@@ -857,10 +863,12 @@ function PaintField({ value, ctx, onCommit, onDraft, meshBox }: { value: Paint; 
     { label: t('inspector.none'), onClick: () => switchTo('none') }, { label: t('inspector.color'), onClick: () => switchTo('color') },
     { label: t('inspector.linearGradient'), onClick: () => switchTo('linear') }, { label: t('inspector.radialGradient'), onClick: () => switchTo('radial') },
     { label: t('inspector.conicGradient'), onClick: () => switchTo('conic') }, { label: t('inspector.meshGradient'), onClick: () => switchTo('mesh') },
+    { label: t('inspector.pattern'), onClick: () => switchTo('pattern') },
   ]);
   if (kind === 'none') return <button class="btn sm ghost" style={{ justifyContent: 'flex-start' }} onClick={menu}>{t('inspector.none')}<Icon name="chevronDown" /></button>;
   if (kind === 'color') return <><ColorField value={value as string} tokens={ctx.tokens} onDraft={onDraft} onCommit={onCommit} /><button class="icon-btn sm" style={{ flex: 'none' }} title={t('inspector.fillType')} onClick={menu}><Icon name="chevronDown" /></button></>;
-  const g = value as Exclude<Paint, string | null>;
+  if (kind === 'pattern') return <PatternRows g={value as Extract<Paint, { type: 'pattern' }>} ctx={ctx} onCommit={onCommit} menu={menu} />;
+  const g = value as Exclude<Paint, string | null | Extract<Paint, { type: 'pattern' }>>;
   const shown = (c: string) => (c.startsWith('@') ? (ctx.tokens[c.slice(1)]?.value as string) : c);
   const css = g.type === 'mesh'
     ? `linear-gradient(90deg, ${g.colors.slice(0, g.columns).map(shown).join(', ')})`
@@ -895,6 +903,26 @@ function PaintField({ value, ctx, onCommit, onDraft, meshBox }: { value: Paint; 
         : g.type === 'conic'
         ? <div style={{ display: 'flex', gap: 4 }}><NumberField axis="X" value={g.center[0]} onCommit={(v) => onCommit({ ...g, center: [v, g.center[1]] })} /><NumberField axis="Y" value={g.center[1]} onCommit={(v) => onCommit({ ...g, center: [g.center[0], v] })} /><span data-conic-angle title={t('inspector.gradientAngle')} style={{ display: 'contents' }}><NumberField value={g.angle} step={1} unit="°" onCommit={(v) => onCommit({ ...g, angle: v })} /></span></div>
         : <div style={{ display: 'flex', gap: 4 }}><NumberField axis="X" value={g.center[0]} onCommit={(v) => onCommit({ ...g, center: [v, g.center[1]] })} /><NumberField axis="Y" value={g.center[1]} onCommit={(v) => onCommit({ ...g, center: [g.center[0], v] })} /><NumberField axis="R" value={g.radius} min={0} onCommit={(v) => onCommit({ ...g, radius: v })} /></div>}
+    </div>
+  );
+}
+
+/** a pattern's settings (plan J9.3): its image, how it repeats, its scale and offset */
+function PatternRows({ g, ctx, onCommit, menu }: { g: Extract<Paint, { type: 'pattern' }>; ctx: Ctx; onCommit: (v: unknown) => void; menu: (e: MouseEvent) => void }) {
+  const REPEAT = { both: m('inspector.patternBoth'), across: m('inspector.patternAcross'), down: m('inspector.patternDown'), none: m('inspector.patternNone') };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+        <div style={{ flex: 1, minWidth: 0 }}><Field def={{ type: 'asset', default: null, assetType: 'image' }} value={g.asset} ctx={ctx} label={t('inspector.pattern')} onDraft={() => {}} onCommit={(v) => { if (typeof v === 'string') onCommit({ ...g, asset: v }); }} /></div>
+        <button class="icon-btn sm" title={t('inspector.fillType')} onClick={menu}><Icon name="chevronDown" /></button>
+      </div>
+      <select data-pattern="repeat" value={g.repeat ?? 'both'} aria-label={t('inspector.patternRepeat')} onChange={(e) => onCommit({ ...g, repeat: (e.currentTarget as HTMLSelectElement).value })}>
+        {PATTERN_REPEATS.map((r) => <option key={r} value={r}>{t(REPEAT[r])}</option>)}
+      </select>
+      <div style={{ display: 'flex', gap: 4 }}>
+        <span data-pattern="scale" title={t('inspector.patternScale')} style={{ display: 'contents' }}><NumberField value={g.scale} step={0.05} min={0.01} unit="×" onCommit={(v) => onCommit({ ...g, scale: Math.max(0.01, v) })} /></span>
+        <NumberField axis="X" value={g.offset[0]} onCommit={(v) => onCommit({ ...g, offset: [v, g.offset[1]] })} /><NumberField axis="Y" value={g.offset[1]} onCommit={(v) => onCommit({ ...g, offset: [g.offset[0], v] })} />
+      </div>
     </div>
   );
 }

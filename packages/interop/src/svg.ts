@@ -93,6 +93,16 @@ export class SvgWriter {
     const id = this.id('g');
     if (p.type === 'conic') { this.defs.push(conicPattern(id, p)); return `${attr}="url(#${id})"`; }
     if (p.type === 'mesh') { this.defs.push(meshPattern(id, p)); return `${attr}="url(#${id})"`; }
+    // a pattern (plan J9.3): its image in a tile, the tile as large as the picture where it does not repeat
+    if (p.type === 'pattern') {
+      const file = this.opts.readAsset?.(p.asset);
+      if (!file) { this.warn(`pattern image "${p.asset}" not embedded`); return `${attr}="none"`; }
+      const w = file.width * p.scale, h = file.height * p.scale, rep = p.repeat ?? 'both', M = 1e4;
+      const across = rep === 'both' || rep === 'across', down = rep === 'both' || rep === 'down';
+      const x = across ? p.offset[0] : p.offset[0] - M, y = down ? p.offset[1] : p.offset[1] - M;
+      this.defs.push(`<pattern id="${id}" patternUnits="userSpaceOnUse" x="${n(x)}" y="${n(y)}" width="${n(across ? w : w + 2 * M)}" height="${n(down ? h : h + 2 * M)}"><image href="data:${file.mime};base64,${b64(file.data)}" x="${n(across ? 0 : M)}" y="${n(down ? 0 : M)}" width="${n(w)}" height="${n(h)}" preserveAspectRatio="none"/></pattern>`);
+      return `${attr}="url(#${id})"`;
+    }
     const stops = p.stops.map(([o, c]) => `<stop offset="${n(o)}" ${colorAttrs(c, 'stop-color')}/>`).join('');
     this.defs.push(p.type === 'linear'
       ? `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${n(p.from[0])}" y1="${n(p.from[1])}" x2="${n(p.to[0])}" y2="${n(p.to[1])}">${stops}</linearGradient>`
@@ -209,7 +219,7 @@ export class SvgWriter {
       return this.drawing({ ...L, props: { ...q, stroke: null } }, compId, t) + (body ? `<path d="${pathData(body)}" ${this.paint(q.stroke, 'fill')}/>` : '');
     }
     // a gradient along the stroke (plan J3.2): pieces of the outline, each of its colour, inside the trim and the dashes
-    const pv = q.strokeAlong && q.stroke && typeof q.stroke === 'object' && q.stroke.type !== 'mesh' && q.strokeWidth > 0 && this.isShape(L) ? this.shapePath(L) : null;
+    const pv = q.strokeAlong && q.stroke && typeof q.stroke === 'object' && q.stroke.type !== 'mesh' && q.stroke.type !== 'pattern' && q.strokeWidth > 0 && this.isShape(L) ? this.shapePath(L) : null;
     if (pv) {
       const L0 = pathLength(pv), runs = isTrimmed(q) ? trimRuns(q as TrimProps) : null;
       const kept = isDashed(q) ? dashRuns(L0, q.dash, q.dashGap ?? q.dash, q.dashOffset ?? 0, runs) : runs;

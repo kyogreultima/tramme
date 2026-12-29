@@ -133,6 +133,8 @@ A `conic` gradient turns round its `center`, its first stop at `angle` degrees (
 
 A `mesh` gradient (plan J9.2) is a grid of colours spread over a box: `{ "type": "mesh", "box": [x, y, w, h], "columns": 3, "rows": 3, "colors": [...] }`, 2 to 4 columns and rows, `columns × rows` colours row by row from the top left, each mixed smoothly into its neighbours in the gradient's `space`. Beyond its box the shape is left empty. Two keys of one grid move its box and mix each colour. SVG writes it as a pattern of 24 × 24 tiny squares; Lottie as a linear gradient from its first colour to its last, with a warning.
 
+A `pattern` (plan J9.3) repeats an image of the project: `{ "type": "pattern", "asset": "tile", "scale": 1, "offset": [0, 0], "repeat": "both" }`, the image at `scale` times its own size from `offset` in the layer's space, repeated `both` ways (the default), `across`, `down` or `none`. Two keys of one image move and scale it. SVG writes it as a `<pattern>` holding the image; Lottie has no image fill: it is left out, with a warning.
+
 A gradient's `space` says where its colours are mixed between stops: `srgb` (the default, as documents made before had it; blue to yellow goes through grey), `oklab` (the lightness even; what the editor sets on a new gradient) or `oklch` (the colour kept too, the hue around the shorter way). A colour keyframe takes `space` the same way for the segment it starts (`{ "t": 0, "v": "#0000FF", "space": "oklch" }`), as `ease` does.
 
 ### Expressions

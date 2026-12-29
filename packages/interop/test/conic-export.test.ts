@@ -38,3 +38,19 @@ describe('a mesh gradient exported (plan J9.2)', () => {
     expect(out.warnings.join(' ')).toMatch(/mesh/);
   });
 });
+
+describe('a pattern exported (plan J9.3)', () => {
+  const reg = builtinRegistry();
+  const withPic = (fill: unknown) => { const d = doc(fill); d.assets = { pic: { type: 'image', src: 'p.png' } }; return d; };
+  const readAsset = (id: string) => (id === 'pic' ? { data: new Uint8Array([1, 2, 3]), mime: 'image/png', width: 40, height: 20 } : null);
+  it('is a tile of its image in an SVG, at its scale and offset', () => {
+    const svg = toSvg(withPic({ type: 'pattern', asset: 'pic', scale: 2, offset: [5, 6] }), reg, 0, { readAsset }).svg;
+    expect(svg).toMatch(/<pattern id="[^"]+" patternUnits="userSpaceOnUse" x="5" y="6" width="80" height="40"><image href="data:image\/png;base64,AQID" x="0" y="0" width="80" height="40"/);
+    const once = toSvg(withPic({ type: 'pattern', asset: 'pic', scale: 1, offset: [0, 0], repeat: 'none' }), reg, 0, { readAsset }).svg;
+    expect(once).toMatch(/width="20040" height="20020"/);
+  });
+  it('is left out of Lottie, with a warning', () => {
+    const out = toLottie(withPic({ type: 'pattern', asset: 'pic', scale: 1, offset: [0, 0] }), reg);
+    expect(out.warnings.join(' ')).toMatch(/pattern/);
+  });
+});

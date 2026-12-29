@@ -2,7 +2,7 @@
 // layer's local space (pixels), and Lottie-style paths.
 
 import type { Host, Paint, PathValue, PropSchema, StrokeStyleProps } from '@tramme/core';
-import { alongPieces, meshColorAt, taperedStroke, WIDTH_PROFILES, dashRuns, isDashed, mixColor, parseColor, type MeshPaint, pathD, pathLength, runsDash, trimRuns, type ColorSpace } from '@tramme/core';
+import { alongPieces, meshColorAt, paintAssetOf, taperedStroke, WIDTH_PROFILES, dashRuns, isDashed, mixColor, parseColor, type MeshPaint, pathD, pathLength, runsDash, trimRuns, type ColorSpace } from '@tramme/core';
 import type { TrimProps } from '@tramme/core';
 
 /** how many stops at most between two of a gradient's, mixed in its colour space: the canvas then only joins near colours in sRGB (plan B23) */
@@ -47,9 +47,18 @@ function meshPicture(p: MeshPaint): OffscreenCanvas | null {
   return pic;
 }
 
+const PATTERN_MODE = { both: 'repeat', across: 'repeat-x', down: 'repeat-y', none: 'no-repeat' } as const;
+
 export function canvasPaint(ctx: CanvasRenderingContext2D, paint: Paint): string | CanvasGradient | CanvasPattern | null {
   if (paint === null || paint === undefined) return null;
   if (typeof paint === 'string') return paint;
+  if (paint.type === 'pattern') {
+    const img = paintAssetOf<CanvasImageSource>(paint.asset);
+    const pat = img && ctx.createPattern(img, PATTERN_MODE[paint.repeat ?? 'both']);
+    if (!pat) return null;
+    pat.setTransform(new DOMMatrix([paint.scale, 0, 0, paint.scale, paint.offset[0], paint.offset[1]]));
+    return pat;
+  }
   if (paint.type === 'mesh') {
     const pic = meshPicture(paint), pat = pic && ctx.createPattern(pic, 'no-repeat');
     if (!pat) return paint.colors[0] ?? null;
@@ -128,7 +137,7 @@ export function fillStroke(ctx: CanvasRenderingContext2D, path: Path2D, p: { fil
     return;
   }
   // a gradient along the stroke: short pieces each of its colour, inside the trim and the dashes
-  if (p.strokeAlong && p.stroke && typeof p.stroke === 'object' && p.stroke.type !== 'mesh' && p.strokeWidth > 0 && shape) {
+  if (p.strokeAlong && p.stroke && typeof p.stroke === 'object' && p.stroke.type !== 'mesh' && p.stroke.type !== 'pattern' && p.strokeWidth > 0 && shape) {
     const pv = shape(), runs = trim ? trimRuns(trim) : null, L = trim?.total ?? total?.() ?? pathLength(pv);
     const kept = isDashed(p) ? dashRuns(L, p.dash!, p.dashGap ?? p.dash!, p.dashOffset ?? 0, runs) : runs;
     ctx.lineWidth = p.strokeWidth;
