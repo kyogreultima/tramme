@@ -6882,6 +6882,9 @@
     "groupTimeline": "Timeline"
   },
   "colour": {
+    "othersUse": "{n} autres emplois de sa couleur d'avant",
+    "replaceAll": "Remplacer partout",
+    "replaceAllDone": "Remplacer {from} par {to} partout",
     "linkedTo": "Liée à {name}",
     "unlink": "Délier",
     "inProject": "Dans le projet",

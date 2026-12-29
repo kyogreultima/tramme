@@ -58,3 +58,27 @@ describe('palettes (plan J14.2)', () => {
     expect(harmony('#3366CC', 'square')).toHaveLength(4);
   });
 });
+
+describe('one colour replaced everywhere (plan J14.3)', () => {
+  it('changes properties, keys, gradients, effects, backgrounds and tokens, each keeping its own opacity', async () => {
+    const { replaceColourOps, colourUses } = await import('../src/colours.ts');
+    const { applyOps } = await import('@tramme/core');
+    const doc = { schema: 'tramme/1', meta: {}, assets: {}, root: 'm', tokens: { brand: { type: 'color', value: '#ff0000' }, ink: { type: 'color', value: '#000000' } }, compositions: { m: { name: 'm', width: 10, height: 10, fps: 25, duration: 1, background: '#FF0000', order: ['a', 'b', 'c'], layers: {
+      a: { type: 'shape.rect', props: { fill: '#FF0000', stroke: '@brand' }, effects: [{ id: 'e', type: 'fx.shadow', props: { color: 'rgba(255,0,0,0.5)' } }] },
+      b: { type: 'shape.rect', props: { fill: { type: 'linear', from: [0, 0], to: [1, 0], stops: [[0, '#ff0000'], [1, '#00FF00']] } } },
+      c: { type: 'text', props: { color: { $k: [{ t: 0, v: '#FF0000' }, { t: 1, v: '#0000FF' }] }, text: 'red #ff0000 stays words' } },
+    } } } } as unknown as TrammeDoc;
+    const ops = replaceColourOps(doc, '#FF0000', '#123456');
+    const next = applyOps(doc, ops).doc as any, L = next.compositions.m.layers;
+    expect(next.compositions.m.background).toBe('#123456');
+    expect(L.a.props).toEqual({ fill: '#123456', stroke: '@brand' }); // the token reference follows its token
+    expect(L.a.effects[0].props.color).toBe('rgba(18,52,86,0.5)');
+    expect(L.b.props.fill.stops).toEqual([[0, '#123456'], [1, '#00FF00']]);
+    expect(L.c.props.color.$k.map((k: any) => k.v)).toEqual(['#123456', '#0000FF']);
+    expect(L.c.props.text).toBe('red #ff0000 stays words');
+    expect(next.tokens.brand.value).toBe('#123456');
+    expect(next.tokens.ink.value).toBe('#000000');
+    expect(colourUses(doc, '#FF0000')).toBe(ops.length);
+    expect(ops).toHaveLength(6);
+  });
+});

@@ -1,7 +1,7 @@
 // Colours as people choose them (plan J14): hue, saturation and brightness for the picker's square, OKLCH for even
 // steps of lightness, the colours used last, and the colour under a layer, which its contrast is read against.
 
-import { contrastRatio, fromOklab, parseColor, staticValue, toCss, toOklab, type Composition, type TrammeDoc } from '@tramme/core';
+import { contrastRatio, fromOklab, parseColor, pointer, staticValue, toCss, toOklab, type Composition, type Op, type TrammeDoc } from '@tramme/core';
 
 /** hue (0 to 360), saturation and brightness (0 to 1) of an sRGB colour (0 to 255) */
 export function rgbToHsv(r: number, g: number, b: number): [number, number, number] {
@@ -119,3 +119,46 @@ export function harmony(css: string, kind: Harmony): string[] {
   const own = cssOf(...(parseColor(css).slice(0, 3) as [number, number, number]), a);
   return turns[kind].map((d) => (d === 0 ? own : fromOklch(L, C, (H + d + 360) % 360, a)));
 }
+
+// ── one colour replaced everywhere (plan J14.3) ─────────────────
+/** whether two colours are the same but for their opacity */
+const sameRgb = (a: string, b: string) => { try { const p = parseColor(a), q = parseColor(b); return Math.round(p[0]) === Math.round(q[0]) && Math.round(p[1]) === Math.round(q[1]) && Math.round(p[2]) === Math.round(q[2]); } catch { return false; } };
+
+/** a value with every colour that is `from` (whatever its opacity) made `to`, each keeping its own opacity; the same value when none is */
+function swapped(x: unknown, from: string, to: string, depth = 0): unknown {
+  if (depth > 12) return x;
+  if (typeof x === 'string') {
+    if (!/^(#|rgba?\()/i.test(x.trim()) || !sameRgb(x, from)) return x;
+    const [r, g, b, a] = parseColor(to), own = parseColor(x)[3];
+    return cssOf(r, g, b, own * a);
+  }
+  if (Array.isArray(x)) { const out = x.map((y) => swapped(y, from, to, depth + 1)); return out.some((y, k) => y !== x[k]) ? out : x; }
+  if (x && typeof x === 'object') {
+    let changed = false;
+    const out: Record<string, unknown> = {};
+    for (const [k, y] of Object.entries(x)) { const z = swapped(y, from, to, depth + 1); if (z !== y) changed = true; out[k] = z; }
+    return changed ? out : x;
+  }
+  return x;
+}
+
+/**
+ * The changes that make a colour another everywhere: layers' properties (their keys and gradients included), effects
+ * and masks, compositions' backgrounds, colour tokens. A reference to a token is left as it is: it follows its token.
+ */
+export function replaceColourOps(doc: TrammeDoc, from: string, to: string): Op[] {
+  const ops: Op[] = [];
+  const put = (path: string, was: unknown) => { const now = swapped(was, from, to); if (now !== was) ops.push({ op: 'replace', path, value: now }); };
+  for (const [cid, c] of Object.entries(doc.compositions)) {
+    if (c.background !== undefined && c.background !== null) put(pointer('compositions', cid, 'background'), c.background);
+    for (const [id, l] of Object.entries(c.layers)) {
+      for (const [k, v] of Object.entries(l.props ?? {})) put(pointer('compositions', cid, 'layers', id, 'props', k), v);
+      (l.effects ?? []).forEach((e, n) => { for (const [k, v] of Object.entries(e.props ?? {})) put(pointer('compositions', cid, 'layers', id, 'effects', String(n), 'props', k), v); });
+    }
+  }
+  for (const [name, tk] of Object.entries(doc.tokens ?? {})) if (tk.type === 'color') put(pointer('tokens', name, 'value'), tk.value);
+  return ops;
+}
+
+/** how many places use a colour (whatever its opacity), as replaceColourOps would change them */
+export const colourUses = (doc: TrammeDoc, css: string): number => replaceColourOps(doc, css, css === '#000000' ? '#000001' : '#000000').length;

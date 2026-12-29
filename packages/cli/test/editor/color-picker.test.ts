@@ -141,4 +141,40 @@ describe.skipIf(!CHROME)('the colour picker', () => {
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 180_000);
+
+  it('replaces the colour it had everywhere, in one change (plan J14.3)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 4 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'fr' })); localStorage.setItem('tramme.colourMode', 'hex'); });
+      await p.open();
+      await page.addStyleTag({ content: '.toast { display: none !important; }' });
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, c = T.S.compId.peek();
+        T.commit('setup', [
+          { op: 'add', path: `/compositions/${c}/layers/sq`, value: { type: 'shape.rect', name: 'Carré', transform: { position: [400, 360] }, props: { size: [200, 200], fill: '#FFFFFF' } } },
+          { op: 'add', path: `/compositions/${c}/layers/disc`, value: { type: 'shape.ellipse', name: 'Disque', transform: { position: [800, 360] }, props: { size: [200, 200], fill: '#ffffff', stroke: 'rgba(255,255,255,0.5)' } } },
+          { op: 'add', path: `/compositions/${c}/order/-`, value: 'sq' },
+          { op: 'add', path: `/compositions/${c}/order/-`, value: 'disc' },
+        ]);
+        T.select(['sq']);
+      });
+      await new Promise((r) => setTimeout(r, 400));
+      const row = await page.waitForSelector('[data-link-address="sq.fill"]');
+      await row!.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await (await row!.$('.swatch'))!.click();
+      const hex = await page.waitForSelector('.color-picker .row input');
+      await hex!.click({ count: 3 }); await hex!.type('#E63946'); await hex!.press('Enter');
+      await page.waitForSelector('[data-replace]');
+      expect(await page.$eval('[data-replace]', (el) => el.getAttribute('data-replace'))).toBe('2'); // the disc's fill and its stroke
+      await page.click('[data-replace-all]');
+      await new Promise((r) => setTimeout(r, 200));
+      const disc = () => page.evaluate(() => { const T = (window as any).__tramme; return T.S.doc.peek().compositions[T.S.compId.peek()].layers.disc.props; });
+      expect(await disc()).toMatchObject({ fill: '#E63946', stroke: 'rgba(230,57,70,0.5)' });
+      // one change: one undo brings both back
+      await page.evaluate(() => (window as any).__tramme.undo());
+      expect(await disc()).toMatchObject({ fill: '#ffffff', stroke: 'rgba(255,255,255,0.5)' });
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 180_000);
 });

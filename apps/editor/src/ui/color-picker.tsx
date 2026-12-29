@@ -3,9 +3,9 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { dominant, isColor, parseColor, type Token } from '@tramme/core';
-import { S } from '../state.ts';
+import { commit as commitDoc, S } from '../state.ts';
 import { m, t } from '../i18n/index.ts';
-import { contrastLevel, contrastOver, cssOf, fromOklch, harmony, HARMONIES, hsvToRgb, projectColours, recentColours, rememberColour, rgbToHsv, toOklch, type Harmony } from '../colours.ts';
+import { colourUses, contrastLevel, contrastOver, cssOf, fromOklch, harmony, HARMONIES, hsvToRgb, projectColours, recentColours, rememberColour, replaceColourOps, rgbToHsv, toOklch, type Harmony } from '../colours.ts';
 import { Icon } from './icons.tsx';
 import { NumberField, openMenu, resolveColor, Seg, Select, TextInput } from './controls.tsx';
 
@@ -15,6 +15,7 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const LEVEL = { AAA: m('colour.level_AAA'), AA: m('colour.level_AA'), large: m('colour.level_large'), low: m('colour.level_low') };
 const HARMONY_LABEL: Record<Harmony, string> = { complementary: m('colour.harmonyComplementary'), analogous: m('colour.harmonyAnalogous'), triadic: m('colour.harmonyTriadic'), split: m('colour.harmonySplit'), square: m('colour.harmonySquare') };
 const HARMONY_KEY = 'tramme.colourHarmony';
+const sameColour = (a: string, b: string) => { try { return cssOf(...parseColor(a)) === cssOf(...parseColor(b)); } catch { return a === b; } };
 
 /** the main colours of an image of the project (plan J14.2), as the palette tool reads them */
 async function imageColours(src: string): Promise<string[]> {
@@ -79,6 +80,9 @@ export function ColorPicker({ value, tokens, under: underOf, onDraft, onCommit, 
   const images = Object.entries(S.doc.peek().assets).filter(([, x]) => x.type === 'image');
   const pickImage = (e: MouseEvent) => openMenu((e.currentTarget as HTMLElement).getBoundingClientRect(), images.map(([id, x]) => ({ label: x.name ?? id, onClick: () => { void imageColours(x.src).then((colours) => setFromImage({ name: x.name ?? id, colours })).catch(() => setFromImage({ name: x.name ?? id, colours: [] })); } })));
   const token = value?.startsWith('@') ? value.slice(1) : null;
+  // the colour it had when the picker opened: once changed, its other uses can follow it (plan J14.3)
+  const [was] = useState(() => (value?.startsWith('@') ? null : resolved));
+  const others = was && !sameColour(was, resolved) ? colourUses(S.doc.peek(), was) : 0;
   const ratio = under ? contrastOver(resolved, under) : 0;
   const level = contrastLevel(ratio);
   return (
@@ -128,6 +132,10 @@ export function ColorPicker({ value, tokens, under: underOf, onDraft, onCommit, 
         <div class="faint cp-head">{t('colour.recent')}</div>
         <div class="tokens cp-recent">{recent.map((c) => <button key={c} title={c} style={{ background: c }} onClick={() => commit(c)} />)}</div>
       </>}
+      {was && others > 0 && <div class="row cp-replace" data-replace={others}>
+        <i style={{ background: was }} /><span>{t('colour.othersUse', { n: others })}</span>
+        <button class="btn sm" data-replace-all onClick={() => commitDoc(t('colour.replaceAllDone', { from: was, to: cssOf(r, g, b, a) }), replaceColourOps(S.doc.peek(), was, cssOf(r, g, b, a)))}>{t('colour.replaceAll')}</button>
+      </div>}
       {used.length > 0 && <>
         <div class="faint cp-head">{t('colour.inProject')}</div>
         <Swatches colours={used} onPick={commit} cls="cp-used" />

@@ -653,6 +653,9 @@ svg.i.flip { transform: rotate(180deg); }
 .cp-contrast.low span:not(.faint) { color: var(--danger, #d33); }
 .cp-head { font-size: 10.5px; }
 .cp-token { justify-content: space-between; font-size: 11px; }
+.cp-replace { font-size: 11px; }
+.cp-replace i { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.cp-replace span { flex: 1; min-width: 0; }
 .cp-image { align-self: flex-start; display: inline-flex; gap: 4px; align-items: center; }
 .color-pop .tokens { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .color-pop .tokens button { aspect-ratio: 1; border-radius: var(--r-xs); border: 0; box-shadow: inset 0 0 0 1px var(--line-strong); }

@@ -4379,6 +4379,9 @@
     "groupTimeline": "Timeline"
   },
   "colour": {
+    "othersUse": "{n} other uses of the colour it had",
+    "replaceAll": "Replace everywhere",
+    "replaceAllDone": "Replace {from} with {to} everywhere",
     "linkedTo": "Linked to {name}",
     "unlink": "Unlink",
     "inProject": "In the project",
