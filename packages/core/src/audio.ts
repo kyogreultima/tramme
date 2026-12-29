@@ -80,8 +80,16 @@ export interface AudioClip {
   dynamics?: Dynamics;
   /** share of reverb, 0 (dry) to 1 */
   reverb: number;
-  /** left (-1) to right (1), from the mixer's pan of its track; absent: centred */
+  /** left (-1) to right (1): its own pan and the mixer's pan of its track added; absent: centred */
   pan?: number;
+  /** the pan as it moves (plan M9): animated, or following a layer across the frame, [time, pan] */
+  panCurve?: [number, number][];
+  /** the stereo width (plan M9): 0 mono, 1 as recorded, up to 2 wider; absent: 1 */
+  width?: number;
+  /** which channels play (plan M9): both summed to mono, swapped, or one microphone of two on both sides; absent: as recorded */
+  channels?: SoundChannels;
+  /** the room of its reverb (plan M9); absent: the short room it always had */
+  space?: SoundSpace;
   /** seconds of a micro-fade at its start and its end where it cuts its file in the middle (plan M1): no click; absent where it starts or ends with its file, or goes on from (or into) the clip that plays the same file next to it */
   edgeIn?: number;
   edgeOut?: number;
@@ -274,7 +282,16 @@ export function audioClips(doc: TrammeDoc, compId: string, seen: ReadonlySet<str
       ...(loops ? { loopStart: start, loopEnd } : {}),
       gainDb: envelope ? envelope[0][1] : num(staticValue(props.gain), 0) + mixer.db,
       envelope,
-      ...(mixer.pan ? { pan: mixer.pan } : {}),
+      ...(() => {
+        const p = panOf(comp, props, mixer.pan, at, end, doc);
+        const channels = staticValue(props.channels), space = staticValue(props.space), width = clamp(num(staticValue(props.width), 1), 0, 2);
+        return {
+          ...(p.pan ? { pan: p.pan } : {}), ...(p.curve && p.curve.some(([, v]) => v !== p.pan) ? { panCurve: p.curve } : {}),
+          ...(width !== 1 ? { width } : {}),
+          ...(SOUND_CHANNELS.includes(channels as never) && channels !== 'stereo' ? { channels: channels as SoundChannels } : {}),
+          ...(SOUND_SPACES.includes(space as never) && space !== 'default' ? { space: space as SoundSpace } : {}),
+        };
+      })(),
       fadeIn: clamp(num(staticValue(props.fadeIn), 0), 0, duration),
       fadeOut: clamp(num(staticValue(props.fadeOut), 0), 0, duration),
       ...(FADE_CURVES.includes(staticValue(props.fadeCurve) as FadeCurve) && staticValue(props.fadeCurve) !== 'linear' ? { fadeCurve: staticValue(props.fadeCurve) as FadeCurve } : {}),
@@ -360,6 +377,7 @@ function nestedClips(doc: TrammeDoc, comp: Composition, layerId: string, layer: 
         envelope: remapCurve(c.envelope),
         ...(c.rateCurve ? { rateCurve: remapCurve(c.rateCurve, speed) } : {}),
         ...(c.lowCutCurve ? { lowCutCurve: remapCurve(c.lowCutCurve) } : {}),
+        ...(c.panCurve ? { panCurve: remapCurve(c.panCurve)! } : {}),
         fadeIn: from > at ? 0 : Math.min(c.fadeIn / speed, to - from),
         fadeOut: to < end ? 0 : Math.min(c.fadeOut / speed, to - from),
       });
@@ -414,6 +432,41 @@ function crossfades(comp: Composition, clips: AudioClip[]) {
       }
     }
   }
+}
+
+/** the channels a sound plays (plan M9) and the rooms of its reverb */
+export const SOUND_CHANNELS = ['stereo', 'mono', 'swap', 'left', 'right'] as const;
+export type SoundChannels = Exclude<(typeof SOUND_CHANNELS)[number], 'stereo'>;
+export const SOUND_SPACES = ['default', 'room', 'hall', 'plate', 'spring', 'outdoor'] as const;
+export type SoundSpace = Exclude<(typeof SOUND_SPACES)[number], 'default'>;
+
+/**
+ * Where a sound sits, left (-1) to right (1), over [at, end] (plan M9): its
+ * own pan, keyed or still, or the place of the layer it follows across the
+ * frame (its x from the left edge to the right one), with the track's pan
+ * added. A still pan comes back as `pan`, a moving one as `curve` too.
+ */
+function panOf(comp: Composition, props: Record<string, unknown>, mixerPan: number, at: number, end: number, doc: TrammeDoc): { pan: number; curve?: [number, number][] } {
+  const followId = staticValue(props.panFollow), followed = typeof followId === 'string' ? comp.layers[followId] : undefined;
+  let curve: [number, number][] | null = null, still = num(staticValue(props.pan), 0);
+  if (followed) {
+    const pos = followed.transform?.position, keys = propKind(pos) === 'keyframes' ? (pos as { $k: Keyframe[] }).$k : null;
+    const xAt = (t: number) => {
+      const v = keys ? sampleKeyframes('vec2', keys, t, doc.tokens ?? {}) : staticValue(pos);
+      return Array.isArray(v) ? num(v[0], comp.width / 2) : comp.width / 2;
+    };
+    const toPan = (x: number) => clamp((x / Math.max(1, comp.width)) * 2 - 1, -1, 1);
+    if (keys) {
+      const times = new Set<number>([at, end]);
+      for (let t = at; t < end; t += 1 / ENVELOPE_RATE) times.add(+t.toFixed(4));
+      curve = [...times].sort((a, b) => a - b).map((t) => [t, toPan(xAt(t))]);
+    } else still = toPan(xAt(at));
+  } else curve = envelopeOf(props.pan, at, end, doc);
+  if (curve) {
+    const moved = curve.map(([t, v]): [number, number] => [t, clamp(v + mixerPan, -1, 1)]);
+    return { pan: moved[0][1], curve: moved };
+  }
+  return { pan: clamp(still + mixerPan, -1, 1) };
 }
 
 /** how a transition's sounds cross (plan G7) */

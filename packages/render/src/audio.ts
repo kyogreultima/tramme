@@ -6,7 +6,7 @@
 // composition's loudness, its true peak held under -1 dBTP. Also: the WAV
 // encoder, and the synth that turns a sound's code into samples.
 
-import { audioClips, clipFileTime, curveAt, LOOP_FADE, delayTimeSeconds, gainAt, gainMoves, needsPitch, pitchRatio, integratedLoudness, master, soundMix, type AudioClip, type AudioEffect, type EqBand, type Dynamics, defaultDynamics, type SoundMix, type TrammeDoc } from '@tramme/core';
+import { audioClips, clipFileTime, curveAt, LOOP_FADE, delayTimeSeconds, gainAt, gainMoves, needsPitch, pitchRatio, integratedLoudness, master, soundMix, type AudioClip, type AudioEffect, type EqBand, type Dynamics, defaultDynamics, type SoundSpace, type SoundMix, type TrammeDoc } from '@tramme/core';
 import { loadPitch } from './pitch.ts';
 
 export const MIX_RATE = 48000;
@@ -45,6 +45,64 @@ function room(ctx: BaseAudioContext): AudioBuffer {
     rooms.set(ctx, b);
   }
   return b;
+}
+
+/**
+ * The rooms a sound's reverb can take (plan M9), each a seeded impulse, the
+ * same everywhere: a room (0.5 s), a hall (2.4 s, darker, its first
+ * reflections 30 ms late), a plate (1.4 s, dense and bright, at once), a
+ * spring (1.1 s, its metal ringing in a sweep), outdoors (two echoes off far
+ * walls and little else).
+ */
+const spaces = new WeakMap<BaseAudioContext, Map<SoundSpace, AudioBuffer>>();
+export function spaceOf(ctx: BaseAudioContext, space: SoundSpace): AudioBuffer {
+  let m = spaces.get(ctx);
+  if (!m) { m = new Map(); spaces.set(ctx, m); }
+  let b = m.get(space);
+  if (b) return b;
+  const rate = ctx.sampleRate, spec = { room: [0.5, 0.008, 0.6], hall: [2.4, 0.03, 0.35], plate: [1.4, 0, 0.9], spring: [1.1, 0.004, 0.6], outdoor: [0.35, 0.015, 0.5] }[space];
+  const [decay, pre, bright] = spec, n = Math.round(rate * (space === 'outdoor' ? 0.6 : decay + pre)), p0 = Math.round(rate * pre), rnd = seeded(23 + space.length);
+  b = ctx.createBuffer(2, n, rate);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c);
+    let lp = 0;
+    for (let i = p0; i < n; i++) {
+      const t = (i - p0) / rate, env = Math.exp((-6.9 * t) / decay);
+      // brightness: a one-pole low-pass on the noise, more closed in a hall
+      lp += ((rnd() * 2 - 1) - lp) * bright;
+      let v = lp * env * 0.4;
+      // a spring: its ringing, a tone sweeping down with the decay
+      if (space === 'spring') v += 0.25 * env * Math.sin(2 * Math.PI * (2200 - 1400 * Math.min(1, t / decay)) * t) * (rnd() * 0.5 + 0.5);
+      d[i] = v;
+    }
+    // outdoors: two echoes off far walls, later and softer on one side
+    if (space === 'outdoor') for (const [s, g] of [[0.12 + c * 0.01, 0.5], [0.26 + c * 0.015, 0.3]] as const) { const k = Math.round(rate * s); for (let j = 0; j < 240 && k + j < n; j++) d[k + j] += g * Math.exp(-j / 40) * (rnd() * 2 - 1); }
+  }
+  m.set(space, b);
+  return b;
+}
+
+/**
+ * A clip's channels and width (plan M9), between its gain and its pan: both
+ * summed to mono, swapped, one microphone of two on both sides, or the side
+ * (the difference of its channels) scaled for a narrower or wider image. Null
+ * when it plays as recorded.
+ */
+function stereoStage(ctx: BaseAudioContext, clip: AudioClip): { input: AudioNode; output: AudioNode } | null {
+  const width = clip.channels === 'mono' ? 0 : clip.width ?? 1;
+  if (!clip.channels && width === 1) return null;
+  const input = ctx.createGain(), split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
+  input.channelCount = 2; input.channelCountMode = 'explicit'; input.channelInterpretation = 'speakers';
+  input.connect(split);
+  const g = (from: 0 | 1, to: 0 | 1, k: number) => { if (!k) return; const n = ctx.createGain(); n.gain.value = k; split.connect(n, from); n.connect(merge, 0, to); };
+  if (clip.channels === 'left' || clip.channels === 'right') { const c = clip.channels === 'left' ? 0 : 1; g(c, 0, 1); g(c, 1, 1); }
+  else {
+    const [l, r] = clip.channels === 'swap' ? [1, 0] as const : [0, 1] as const;
+    // mid = (L + R) / 2, side = (L − R) / 2 × width: L' = mid + side, R' = mid − side
+    const a = (1 + width) / 2, b = (1 - width) / 2;
+    g(l, 0, a); g(r, 0, b); g(r, 1, a); g(l, 1, b);
+  }
+  return { input, output: merge };
 }
 
 /** the short room the effects share: 12 ms before its first reflection, 0.6 s to fade 60 dB */
@@ -273,14 +331,21 @@ export function clipChain(ctx: BaseAudioContext, clip: AudioClip, out: AudioNode
   const gain = ctx.createGain();
   stages.push(gain);
   stages.reduce((a, b) => (outOf.get(a) ?? a).connect(b));
-  // the pan of the clip's track in the mixer (a centred clip builds no panner)
+  // its channels and its width (plan M9), then its pan, its own and its track's (a centred, still clip builds no panner)
   let dry: AudioNode = out;
-  if (clip.pan) { const p = ctx.createStereoPanner(); p.pan.value = clip.pan; p.connect(out); dry = p; }
+  if (clip.pan || clip.panCurve) {
+    const p = ctx.createStereoPanner();
+    p.pan.value = clip.pan ?? 0;
+    if (clip.panCurve && end > begin) follow(p.pan, (t) => curveAt(clip.panCurve!, t));
+    p.connect(out); dry = p;
+  }
+  const stereo = stereoStage(ctx, clip);
+  if (stereo) { stereo.output.connect(dry); dry = stereo.input; }
   gain.connect(dry);
   if (clip.reverb > 0) {
     const send = ctx.createGain(), conv = ctx.createConvolver();
     send.gain.value = clip.reverb;
-    conv.buffer = room(ctx);
+    conv.buffer = clip.space ? spaceOf(ctx, clip.space) : room(ctx);
     gain.connect(send).connect(conv).connect(out);
   }
   if (!gainMoves(clip)) gain.gain.value = gainAt(clip, begin);

@@ -1450,6 +1450,14 @@
     "none": "No font"
   },
   "inspector": {
+    "stereo": "Stereo",
+    "swapChannels": "Left and right swapped",
+    "spaceDefault": "Short (as before)",
+    "spaceRoom": "Room",
+    "spaceHall": "Hall",
+    "spacePlate": "Plate",
+    "spaceSpring": "Spring",
+    "spaceOutdoor": "Outdoors",
     "fadeLog": "Logarithmic",
     "blendColorDodge": "Color dodge",
     "blendColorBurn": "Color burn",

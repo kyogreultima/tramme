@@ -294,6 +294,8 @@ A sound's `eq` is its graphic equaliser (plan M3): six bands `{ type, frequency,
 
 A sound's `dynamics` (plan M4) holds a `gate`, an `expander`, a `deesser`, a `compressor` (with `mix` under 1 for parallel compression) and a `limiter`, run in that order by one AudioWorklet in the preview and in the exports; levels are in dB, times in ms. Once set, it takes over the older `compress` amount. A sequence track's chain can also hold a `limiter` effect `{ ceiling, release }`, after which no sample of the track passes the ceiling.
 
+A sound sits where its `pan` says (-1 left to 1 right, animatable, added to its track's pan), or where the layer named by `panFollow` is across the frame (plan M9). `width` (0 mono, 1 as recorded, up to 2) scales the difference of its channels, `channels` plays them as recorded, summed (`mono`), swapped (`swap`) or one microphone on both sides (`left`, `right`), and `space` picks the room of its `reverb`: the short one it always had (`default`), `room`, `hall`, `plate`, `spring` or `outdoor`.
+
 
 Two keys of a path need not have as many points (plan J8): between them the one with fewer gets more, each splitting its longest stretch so its shape does not change, a closed outline's points are turned round (and the outline reversed if need be) so each goes to the nearest of the other's, and contours are paired by how near their middles are, one without a pair growing from or shrinking to the middle of its nearest. Keys of as many points mix as they always did. In Lottie, such a key carries both shapes made alike (`s` and `e`). The editor's Turn into… (a shape's menu) keys a shape into a basic shape at its size or into another shape of the composition over 0.6 s, the shape becoming a `shape.path` where it was not one.
 
