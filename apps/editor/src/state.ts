@@ -396,5 +396,5 @@ export async function resumeSaving() {
   await saveNow();
 }
 
-/** unsaved changes when leaving the page */
-addEventListener('beforeunload', (e) => { if (S.ready.peek() && S.save.peek() !== 'saved') e.preventDefault(); });
+/** unsaved changes when leaving the page (in a page: a module read by the tests runs without one) */
+if (typeof addEventListener === 'function') addEventListener('beforeunload', (e) => { if (S.ready.peek() && S.save.peek() !== 'saved') e.preventDefault(); });
