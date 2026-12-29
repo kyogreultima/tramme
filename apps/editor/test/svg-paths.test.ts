@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyOps, validate, type TrammeDoc } from '@tramme/core';
+import { applyOps, toolInputIssues, validate, type TrammeDoc } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { SVG_TOOLS } from '../src/svgpaths.ts';
 
@@ -60,5 +60,12 @@ describe('SVG to paths, the rest of the drawing (plan J12.3)', () => {
     const group = Object.values(L).find((l) => l.type === 'group' && l.clip)!;
     expect(L[group.clip!].visible).toBe(false);
     expect(r.text).toMatch(/1 text\(s\), 1 picture\(s\)/);
+  });
+});
+
+describe('SVG to paths, its input (plan J12.4)', () => {
+  it('takes a draw-on of true, false or auto', () => {
+    for (const drawOn of [true, false, 'auto']) expect(toolInputIssues(SVG_TOOLS[0].input, { asset: 'logo', drawOn })).toEqual([]);
+    expect(toolInputIssues(SVG_TOOLS[0].input, { asset: 'logo', drawOn: 'sometimes' })).not.toEqual([]);
   });
 });

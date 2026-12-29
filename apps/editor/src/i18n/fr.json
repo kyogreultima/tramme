@@ -2703,6 +2703,7 @@
     "tool_hand": "Main",
     "pasteHere": "Coller ici",
     "pasteText": "Coller un texte",
+    "pasteSvg": "Coller un dessin",
     "rotateHint": "Glissez pour tourner le calque",
     "tool_dropper": "Pipette (Maj : donner la couleur aux calques choisis)",
     "colourCopied": "Couleur {hex} copiée",

@@ -2703,6 +2703,7 @@
     "tool_hand": "Hand",
     "pasteHere": "Paste here",
     "pasteText": "Paste a text",
+    "pasteSvg": "Paste a drawing",
     "rotateHint": "Drag to turn the layer",
     "tool_dropper": "Pipette (Shift: give the colour to the chosen layers)",
     "colourCopied": "Colour {hex} copied",

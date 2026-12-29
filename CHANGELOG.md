@@ -247,6 +247,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - SVG import keeps the drawing's groups, names and opacities, a filled shape's holes, the internal style sheet, use and symbol copies, units and preserveAspectRatio, dashes and scaled strokes.
 - SVG import reads linear and radial gradients (stops, opacities, units, transforms, href) as the project's gradients.
 - SVG import keeps clip paths, masks, texts (as text layers), embedded pictures (as image layers), blurs and drop shadows.
+- Pasting an SVG (Ctrl+V) brings it in as layers, its file kept in the project; thirty free drawings are checked against the browser's own rendering.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -351,6 +352,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Text styles are laid on text layers only again, not on shapes, which now have a second stroke too.
 - The local server's plugin sandbox is built as small as the editor's, so project plugins load again in exports.
 - SVG import applied a list of transforms (translate then scale) in the wrong order.
+- SVG to paths refused a draw-on of false; a group's opacity in an imported SVG now applies to the group as one, and a drawing that overflows its frame is clipped to it.
 
 ## [0.39.1] - 2026-12-07
 

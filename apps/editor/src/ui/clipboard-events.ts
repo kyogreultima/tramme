@@ -1,6 +1,7 @@
 // The system's clipboard (plan K13.2): the browser's copy and cut events put the layers copied there as text, its
 // paste event reads layers copied in another tab or project (their files brought in), and otherwise pastes the copy of
-// this session. What is pasted from elsewhere (a picture, a text, a link) is plan K13.3's.
+// this session. What is pasted from elsewhere (a picture, a text, a link) is plan K13.3's; a drawing written as SVG
+// comes in as its shapes (plan J12.4).
 
 import { applyOps, pointer, type Asset, type Op } from '@tramme/core';
 import { t } from '../i18n/index.ts';
@@ -63,6 +64,31 @@ export async function pasteEnvelopeText(text: string, inPlace: boolean, at?: [nu
   return true;
 }
 
+/**
+ * A drawing copied as SVG (from a drawing program, plan J12.4): its file kept as an asset, its shapes, texts and
+ * pictures made into layers by SVG to paths, the group chosen; a drawing it cannot read comes in as a picture.
+ */
+export async function pasteSvg(svg: string, at: [number, number]): Promise<void> {
+  const asPicture = () => { const d2 = new DataTransfer(); d2.items.add(new File([svg], 'pasted.svg', { type: 'image/svg+xml' })); return dropOnPicture(d2, at); };
+  const [asset] = await importFiles([new File([svg], 'pasted.svg', { type: 'image/svg+xml' })]);
+  if (!asset) return;
+  const { callTool, decided } = await import('../ai/index.ts');
+  // drawn as it was copied: no stroke drawing itself
+  const run = callTool('use_tool', { name: 'svg-paths', input: { asset, drawOn: false } });
+  let made = false;
+  for (let r = await run.next(); ; r = await run.next()) {
+    if (r.done) { if (r.value.isError && !made) await asPicture(); break; }
+    const ev = r.value;
+    if (ev.type !== 'proposal') continue;
+    made = true;
+    const order = [...ev.ops].reverse().find((o) => o.op === 'replace' && o.path.endsWith('/order'));
+    const top = order && 'value' in order && Array.isArray(order.value) ? (order.value as string[]).at(-1) : undefined;
+    // the change made at once (the user pasted it), not left as a proposal
+    decided(ev.id);
+    if (commit(t('viewport.pasteSvg'), ev.ops) && top) select([top]);
+  }
+}
+
 /** when the session's copy was last made, and when the page was last left (another window, another tab) */
 let copiedAt = 0, leftAt = 0;
 effect(() => { if (clipboard.value) copiedAt = performance.now(); });
@@ -95,7 +121,7 @@ export function installClipboardEvents(): () => void {
     const dt = e.clipboardData, what = pastedOf({ files: dt?.files.length ?? 0, text });
     const c = comp.peek(), mid: [number, number] = [c.width / 2, c.height / 2];
     if (what.kind === 'files' && dt) { void dropOnPicture(dt, mid); return; }
-    if (what.kind === 'svg') { const d2 = new DataTransfer(); d2.items.add(new File([what.svg], 'pasted.svg', { type: 'image/svg+xml' })); void dropOnPicture(d2, mid); return; }
+    if (what.kind === 'svg') { pasteSvg(what.svg, mid).catch((x) => toast((x as Error).message, 'error')); return; }
     if (what.kind === 'link' || what.kind === 'text') {
       const doc = S.doc.peek(), compId = S.compId.peek(), reg = S.registry.peek(), base = newLayer(doc, compId, reg.node('text'));
       const layer = { ...base, name: pastedName(what), transform: { ...(base.transform ?? {}), position: mid }, props: { ...(base.props ?? {}), text: what.kind === 'link' ? what.url : what.text } };

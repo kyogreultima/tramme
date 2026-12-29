@@ -1,5 +1,5 @@
-// Pasting what comes from elsewhere (plan K13.3): a picture copied, a drawing written as SVG, words and a link, each
-// a layer in the middle of the picture, as the browser's paste event brings them. Contributors without Chrome skip it.
+// Pasting what comes from elsewhere (plan K13.3): a picture copied, a drawing written as SVG (its shapes, plan J12.4),
+// words and a link, each a layer in the middle of the picture, as the browser's paste event brings them. Contributors without Chrome skip it.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHROME } from '../../src/browser.ts';
@@ -47,10 +47,12 @@ describe.skipIf(!CHROME)('pasting from elsewhere', () => {
       n = await count();
       await paste({ text: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="#2EC4B6"/></svg>' });
       await grows(n);
+      // its shapes as path layers in a group (plan J12.4), the file kept in the project
       l = await last();
-      expect(l.type).toBe('image');
-      expect(l.asset.src).toMatch(/\.svg$/);
-      // a picture copied
+      expect(l.type).toBe('group');
+      expect(await page.evaluate((ids: string[]) => { const T = (window as any).__tramme, doc = T.S.doc.peek(), c = doc.compositions[T.S.compId.peek()]; return { kids: ids.map((id) => [c.layers[id].type, c.layers[id].props.fill]), svg: Object.values(doc.assets).some((a: any) => /\.svg$/.test(a.src)), chosen: T.S.selection.peek() }; }, l.children), l.name).toMatchObject({ kids: [['shape.path', '#2EC4B6']], svg: true });
+      // a picture copied (the drawing's group let go first: a new layer goes into a chosen group)
+      await page.evaluate(() => (window as any).__tramme.select([]));
       n = await count();
       await paste({ png: true });
       await grows(n);

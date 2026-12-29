@@ -27,7 +27,7 @@ const svgPaths: ToolType<{
       at: { type: 'number', minimum: 0, title: 'Start (s)', description: 'when the draw-on begins' },
       scale: { type: 'number', minimum: 0.01, title: 'Scale' },
       width: { type: 'number', minimum: 8, title: 'Fit width (px)', description: 'the drawing is scaled to this width in the composition' },
-      drawOn: { type: ['boolean', 'string'], enum: ['auto'], title: 'Draw on', description: 'auto (the default): the strokes without a fill draw themselves; true: every stroke does; false: none' },
+      drawOn: { type: ['boolean', 'string'], enum: [true, false, 'auto'], title: 'Draw on', description: 'auto (the default): the strokes without a fill draw themselves; true: every stroke does; false: none' },
       name: { type: 'string', title: 'Name' },
     },
     required: ['asset'],
@@ -112,7 +112,8 @@ const svgPaths: ToolType<{
             if (pic) id = add('svg-image', dressed(it, { type: 'image', name: im.name ?? 'Image', in: at, transform: { position: im.center, ...(im.rotation ? { rotation: im.rotation } : {}), ...(im.opacity !== undefined ? { opacity: r(im.opacity) } : {}) }, props: { image: pic, size: im.size, fit: im.fit } }), false);
           } else {
             const children = await build(it.children), k = ++groups;
-            id = add(`svg-group-${k}`, dressed(it, { type: 'group', name: it.name ?? `Group ${k}`, ...(it.opacity < 1 ? { transform: { opacity: r(it.opacity) } } : {}), children }), false);
+            // a group's opacity is the whole group's, as SVG composes it: its layers put together first
+            id = add(`svg-group-${k}`, dressed(it, { type: 'group', name: it.name ?? `Group ${k}`, ...(it.opacity < 1 ? { transform: { opacity: r(it.opacity) }, props: { isolate: true } } : {}), children }), false);
           }
           if (!id) continue;
           if (clip) {

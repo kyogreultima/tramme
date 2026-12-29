@@ -497,7 +497,7 @@ export function readSvg(text: string): SvgRead {
     if (el.tag === 'svg') { // a nested viewport
       const w = len(el.attrs.width, at.vw, at.vw, font), h = len(el.attrs.height, at.vh, at.vh, font), box = viewBoxOf(el.attrs.viewbox);
       const inner = matMul(matMul(m, [1, 0, 0, 1, x, y]), viewMat(box, w, h, el.attrs.preserveaspectratio));
-      return group(el, opacity, kidsOf(el, { ...at, m: inner, style, vw: box ? box[2] : w, vh: box ? box[3] : h }));
+      return viewport(group(el, opacity, kidsOf(el, { ...at, m: inner, style, vw: box ? box[2] : w, vh: box ? box[3] : h })), matMul(m, [1, 0, 0, 1, x, y]), w, h);
     }
     if (el.tag === 'use') {
       const ref = byId.get((el.attrs.href ?? el.attrs['xlink:href'] ?? '').replace(/^#/, ''));
@@ -757,6 +757,17 @@ export function readSvg(text: string): SvgRead {
     return [{ kind: 'shape', shape: { path: rest.length ? { ...first, contours: rest } : first, ...base } }];
   }
 
+  /** what a viewport holds, clipped to it when it reaches beyond (a viewBox sliced, a drawing larger than its frame), as the browser clips it */
+  function viewport(items: SvgItem[], m: Mat, w: number, h: number): SvgItem[] {
+    if (!items.length) return items;
+    const corners = ([[0, 0], [w, 0], [w, h], [0, h]] as [number, number][]).map((q) => apply(m, q).map(r3) as [number, number]);
+    const b = boxOf(items), xs = corners.map((q) => q[0]), ys = corners.map((q) => q[1]);
+    const within = b[0] >= Math.min(...xs) - 0.5 && b[1] >= Math.min(...ys) - 0.5 && b[0] + b[2] <= Math.max(...xs) + 0.5 && b[1] + b[3] <= Math.max(...ys) + 0.5;
+    if (within) return items;
+    if (items.length === 1 && items[0].kind === 'group' && !items[0].clip) return [{ ...items[0], clip: { v: corners, closed: true } }];
+    return [{ kind: 'group', opacity: 1, children: items, clip: { v: corners, closed: true } }];
+  }
+
   /** a gradient's attribute, its own or one it inherits through href */
   const chainOf = (g: El): El[] => {
     const out: El[] = [];
@@ -812,7 +823,7 @@ export function readSvg(text: string): SvgRead {
     return { type: 'radial', center: pt(c[0], c[1]), radius: r3(rr * Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2]))), stops };
   }
 
-  const tree = kidsOf(svg, root);
+  const tree = viewport(kidsOf(svg, root), IDENTITY, width, height);
   const shapes: SvgShape[] = [];
   const collect = (items: SvgItem[]) => { for (const it of items) if (it.kind === 'shape') shapes.push(it.shape); else if (it.kind === 'group') collect(it.children); };
   collect(tree);
