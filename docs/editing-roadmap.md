@@ -167,6 +167,27 @@ What a model needs here: weights under a licence that allows commercial use, sma
 
 **Not measured.** `scripts/measure-stems.ts` reads HTDemucs' spectrogram layout; MRX takes a different STFT (its own window and hop) and three outputs, so the script needs its frames before it can judge MRX. The network where this survey ran could not reach Hugging Face, so no weight was downloaded and nothing was integrated. Next step once the owner says yes: give the script MRX's STFT, measure a talk alone and a talk over music at an equal level (the gain in signal-to-distortion, dB), then the time for a minute of sound in Chrome on WebGPU and on WASM.
 
+## The tracker measured (plan N8)
+
+`packages/core/test/track-bench.ts` draws six shots of 60 frames at 320 × 180 (the size the tracker looks at), so where
+the object is at every frame is known exactly: a truth no hand traces better, and the same on every machine. The
+object is followed from its first frame by `followBox`. Error: the mean distance (px) between the middles of the
+track and the truth; gaps: frames lost while the object shows; drift: the error at the last frame it was found;
+false: frames it claims while the object is out of sight.
+
+| Shot | Error | Gaps | Drift | False |
+|---|---|---|---|---|
+| walk (2 px a frame, a bob) | 0.16 | 0 | 0.32 | 0 |
+| car (4.5 px a frame) | 0.52 | 0 | 0.81 | 0 |
+| turn and grow (1.5° and +0.7 % a frame) | 2.13 | 0 | 4.65 | 0 |
+| profile (its look changes whole) | 0.26 | 0 | 0.42 | 0 |
+| occlusion (a band hides it 17 frames) | 10.56 | 0 | 68.29 | 9 |
+| exit (it leaves the frame) | 2.43 | 1 | 51.57 | 12 |
+
+Before N8.2 to N8.5. Moving, growing and changing look, it holds; hidden, it locks on the band and stays there, and
+once out of the frame it goes on claiming the edge. Real footage (blur, noise, light) is harder than these: the bench
+measures the method, a set of filmed shots would measure the rest.
+
 ## Notes of the montage work (2026-10-29)
 
 What the work on a track-based timeline did about this file's open boxes:

@@ -1879,6 +1879,12 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **N8 · Suivi et stabilisation** `audit` `idée` `L`
   - Jamais jugés par l'audit. Mesurer sur 10 plans libres de droits (marche, voiture, visage de profil, occlusion, sujet qui sort) : écart au pixel avec une vérité tracée à la main toutes les 10 images, trous, dérive. Puis : suivi de plan (4 coins, pour remplacer un écran), suivi avec rotation et échelle, reprise après occlusion, correction à la main d'une image qui réentraîne le suivi.
+    - [x] **N8.1** Mesure : un banc de plans dont la vérité est connue à chaque image (marche, voiture rapide, rotation et échelle, profil qui change d'aspect, occlusion, sujet qui sort, caméra qui tremble pour la stabilisation) ; écart au pixel, trous, dérive, écrits dans `docs/editing-roadmap.md`.
+      - **Fait** : banc `packages/core/test/track-bench.ts` : six plans dessinés dont la vérité est connue à chaque image (marche, voiture, rotation et échelle, profil qui change d'aspect, occlusion, sortie du cadre), mesurés par `track-bench.test.ts` ; tableau dans `docs/editing-roadmap.md` (« The tracker measured ») : bon en mouvement, échelle et aspect ; caché, il s'accroche à la bande (dérive 68 px) ; sorti du cadre, il réclame le bord 12 images. Plans filmés libres de droits et stabilisation : non mesurés ici (pas de téléchargement), le banc mesure la méthode.
+    - [ ] **N8.2** Rotation et échelle : la recherche essaie aussi des angles, le cadre suivi porte son angle.
+    - [ ] **N8.3** Reprise après occlusion : perdu, le suivi cherche plus large avec le premier modèle, plus longtemps, avant d'abandonner.
+    - [ ] **N8.4** Correction à la main : un cadre redessiné sur une image relance le suivi de là, dans les deux sens, en gardant le reste.
+    - [ ] **N8.5** Suivi de plan : quatre coins suivis chacun, pour poser une image sur un écran.
 
 - [ ] **N9 · Détourage propre** `amélioration` `lu` `L`
   - Bords des cheveux, tremblement d'une image à l'autre (lissage temporel), pinceau pour ajouter ou enlever, choix de la personne, débordement de la couleur du fond retiré (H13), aperçu rapide avant la longue passe. Mesurer sur des vidéos avec masque connu.

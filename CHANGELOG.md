@@ -276,6 +276,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Clips play backwards with their sound turned round and far fewer seeks, and speed up to ×100 for a silent time-lapse.
 - Hide the faces of a clip, every one or all but one, pixelated or blurred, with a check for any face left showing.
 - Correct the colour of a shot in one click (neutral colours, a middle exposure, highlights kept), and match every shot to one.
+- A bench measures the tracker on shots whose truth is known at every frame.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
