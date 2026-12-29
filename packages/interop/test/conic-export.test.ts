@@ -66,3 +66,20 @@ describe('an image fill exported (plan J10)', () => {
     expect(svg).toMatch(/<image href="data:image\/png;base64,AQID" x="9900" y="10000" width="400" height="200"/);
   });
 });
+
+describe('blend modes exported (plan J11)', () => {
+  const reg = builtinRegistry();
+  const blended = (blend: string) => { const d = doc('#ff0000'); d.compositions.main.layers.s.blend = blend; return d; };
+  it('writes the CSS ones in an SVG, warns for the others', () => {
+    expect(toSvg(blended('difference'), reg, 0).svg).toMatch(/mix-blend-mode:difference/);
+    const sub = toSvg(blended('subtract'), reg, 0);
+    expect(sub.svg).not.toMatch(/mix-blend-mode/);
+    expect(sub.warnings.join(' ')).toMatch(/subtract/);
+  });
+  it('writes Lottie\'s own codes, warns for the others', () => {
+    expect((toLottie(blended('luminosity'), reg).lottie as any).layers[0].bm).toBe(15);
+    const div = toLottie(blended('divide'), reg);
+    expect((div.lottie as any).layers[0].bm).toBe(0);
+    expect(div.warnings.join(' ')).toMatch(/divide/);
+  });
+});

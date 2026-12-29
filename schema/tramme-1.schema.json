@@ -727,7 +727,23 @@
                     "overlay",
                     "darken",
                     "lighten",
-                    "add"
+                    "add",
+                    "color-dodge",
+                    "color-burn",
+                    "hard-light",
+                    "soft-light",
+                    "difference",
+                    "exclusion",
+                    "hue",
+                    "saturation",
+                    "color",
+                    "luminosity",
+                    "subtract",
+                    "divide",
+                    "linear-light",
+                    "vivid-light",
+                    "pin-light",
+                    "dissolve"
                   ]
                 },
                 "transform": {

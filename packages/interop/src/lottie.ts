@@ -164,6 +164,7 @@ class Exporter {
   base(compId: string, id: string, layer: Layer, range: [number, number], ind: number, ty: number): Json {
     const fps = this.doc.compositions[compId].fps;
     const out: Json = { ddd: 0, ind, ty, nm: layer.name ?? id, sr: 1, ao: layer.transform?.orient ? 1 : 0, ip: r3(range[0] * fps), op: r3(range[1] * fps), st: 0, bm: BLEND[layer.blend ?? 'normal'] ?? 0 };
+    if (layer.blend && BLEND[layer.blend] === undefined) this.warn(`"${layer.name ?? id}": blend mode ${layer.blend} has no Lottie equivalent, drawn normally`);
     const fx = this.effects(compId, id, layer, range);
     if (fx.length) out.ef = fx;
     return out;
@@ -619,7 +620,11 @@ function pictureKey(rgba: Uint8Array | Uint8ClampedArray): string {
   return `${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
 }
 
-const BLEND: Record<string, number> = { normal: 0, multiply: 1, screen: 2, overlay: 3, darken: 4, lighten: 5, add: 16 };
+const BLEND: Record<string, number> = {
+  normal: 0, multiply: 1, screen: 2, overlay: 3, darken: 4, lighten: 5, add: 16,
+  // plan J11: Lottie's own codes; subtract, divide, linear, vivid and pin light, dissolve have none
+  'color-dodge': 6, 'color-burn': 7, 'hard-light': 8, 'soft-light': 9, difference: 10, exclusion: 11, hue: 12, saturation: 13, color: 14, luminosity: 15,
+};
 
 function toHex(color: unknown, doc: TrammeDoc): string {
   const c = resolveTokens('color', color, doc.tokens) as string;

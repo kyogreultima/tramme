@@ -143,7 +143,11 @@ export interface Camera {
   blur?: Prop<number>;
 }
 
-export type BlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'add';
+export type BlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'add'
+  // plan J11: the canvas's own
+  | 'color-dodge' | 'color-burn' | 'hard-light' | 'soft-light' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity'
+  // plan J11: mixed by the renderer
+  | 'subtract' | 'divide' | 'linear-light' | 'vivid-light' | 'pin-light' | 'dissolve';
 
 export interface Effect {
   id: string;

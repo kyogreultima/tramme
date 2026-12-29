@@ -48,12 +48,14 @@ A project is a JSON file `*.tramme.json`. It is the source of truth: the editor,
   "in": 2, "out": 6,             // visible from in (included) to out (excluded); default: the whole composition
   "visible": false,              // hidden; can still be used as a clip
   "clip": "mask",                // id of a layer with an outline that clips this one (same parent)
-  "blend": "multiply",           // normal multiply screen overlay darken lighten add
+  "blend": "multiply",           // one of the 23 blend modes below
   "transform": { "anchor": [0, 0], "position": [540, 960], "scale": [1, 1], "rotation": 0, "opacity": 1 },
   "props": { "size": [1080, 1920], "fill": "@ink" },
   "children": []                 // groups only
 }
 ```
+
+A layer's `blend` (plan J11) is one of 23 modes: `normal`, `multiply`, `screen`, `overlay`, `darken`, `lighten`, `add`, `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference`, `exclusion`, `hue`, `saturation`, `color`, `luminosity` (the canvas's own, the W3C compositing modes), and `subtract`, `divide`, `linear-light`, `vivid-light`, `pin-light`, `dissolve` (mixed by the renderer pixel by pixel; dissolve shows the layer whole or not at all, by pixel, as often as its opacity; drawn normally where the layer is turned in perspective). SVG writes the CSS ones as `mix-blend-mode` and Lottie its own codes; the others are drawn normally there, with a warning.
 
 Local matrix: `translate(position) · rotate(rotation) · scale(scale) · translate(-anchor)`. A group's children are drawn in the group's local space. Rectangles, ellipses and image frames are **centered on the layer's origin**; text has its origin on the baseline.
 

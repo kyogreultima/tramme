@@ -4,6 +4,7 @@
 // registry and are checked by validate.ts.
 
 import { z } from 'zod';
+import { BLEND_MODES } from './blend.ts';
 import { SCHEMA_VERSION } from './types.ts';
 import { AudioEffectSchema } from './audio-effects.ts';
 
@@ -129,7 +130,7 @@ const layer = z.strictObject({
   visible: z.boolean().optional(),
   locked: z.boolean().optional(),
   clip: id.optional(),
-  blend: z.enum(['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'add']).optional(),
+  blend: z.enum(BLEND_MODES).optional(),
   transform: transform.optional(),
   props: z.record(z.string(), prop).optional(),
   effects: z.array(effect).optional(),

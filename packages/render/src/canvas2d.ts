@@ -10,13 +10,40 @@
 // When the environment isolates errors (the editor's preview), a layer that
 // fails is drawn as a red frame and reported; the rest of the frame renders.
 
-import { applyMat, drawnAs, withPaintAssets, cameraPlace, effectCost, HEAVY_EFFECT, DEFAULT_PERSPECTIVE, failureOf, isTransitionType, transitionEdge, transitionOther, transitionProgress, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
+import { applyMat, compositePixel, drawnAs, PASS_BLENDS, withPaintAssets, cameraPlace, effectCost, HEAVY_EFFECT, DEFAULT_PERSPECTIVE, failureOf, isTransitionType, transitionEdge, transitionOther, transitionProgress, LayerError, linearToSrgb, srgbToLinear, type Mat2D, isTilted, layerMatrix, pathD, tiltPoint, type BlendMode, type Quad, type Lut3D, type EffectType, type PathValue, type EvaluatedFrame, type EvaluatedLayer, type EvaluatedTransform, type Host, type Registry } from '@tramme/core';
 import { effectSteps, glChain, maxTextureSize, nodeContext, resizeNode, seedOf, warpQuad, type LayerInfo } from './gpu.ts';
 
 const BLEND: Record<BlendMode, GlobalCompositeOperation> = {
   normal: 'source-over', multiply: 'multiply', screen: 'screen', overlay: 'overlay',
   darken: 'darken', lighten: 'lighten', add: 'lighter',
+  // plan J11: the canvas's own
+  'color-dodge': 'color-dodge', 'color-burn': 'color-burn', 'hard-light': 'hard-light', 'soft-light': 'soft-light', difference: 'difference',
+  exclusion: 'exclusion', hue: 'hue', saturation: 'saturation', color: 'color', luminosity: 'luminosity',
+  // mixed by the renderer (mixPass); laid down plainly where it cannot (a layer turned in perspective)
+  subtract: 'source-over', divide: 'source-over', 'linear-light': 'source-over', 'vivid-light': 'source-over', 'pin-light': 'source-over', dissolve: 'source-over',
 };
+
+/**
+ * A layer drawn apart (`src`) laid over the frame with a mode the canvas cannot do (plan J11): the frame's pixels
+ * under it read, each mixed with the layer's by compositePixel at the frame's current opacity, and written back.
+ * Coordinates in the canvas's own pixels; `seed` gives a dissolving layer its own grain.
+ */
+function mixPass(ctx: CanvasRenderingContext2D, src: CanvasRenderingContext2D, sx: number, sy: number, dx: number, dy: number, w: number, h: number, mode: BlendMode, seed: number) {
+  const x0 = Math.max(0, Math.floor(dx)), y0 = Math.max(0, Math.floor(dy));
+  const x1 = Math.min(ctx.canvas.width, Math.ceil(dx + w)), y1 = Math.min(ctx.canvas.height, Math.ceil(dy + h));
+  if (x1 <= x0 || y1 <= y0) return;
+  const W = x1 - x0, H = y1 - y0, under = ctx.getImageData(x0, y0, W, H), over = src.getImageData(Math.round(sx + x0 - dx), Math.round(sy + y0 - dy), W, H);
+  const a = ctx.globalAlpha, u = under.data, o = over.data;
+  for (let k = 0, n = W * H; k < n; k++) {
+    const i = k * 4;
+    if (o[i + 3] === 0) continue;
+    const px = compositePixel(mode, o.subarray(i, i + 4), u.subarray(i, i + 4), a, x0 + (k % W), y0 + Math.floor(k / W), seed);
+    u[i] = px[0]; u[i + 1] = px[1]; u[i + 2] = px[2]; u[i + 3] = px[3];
+  }
+  ctx.putImageData(under, x0, y0);
+}
+const passBlend = (L: EvaluatedLayer) => !!L.layer.blend && PASS_BLENDS.has(L.layer.blend);
+
 
 export const localMatrix = (tr: EvaluatedTransform): DOMMatrix => new DOMMatrix(layerMatrix(tr));
 
@@ -712,8 +739,12 @@ function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
     else if (warp !== 'flat') warpQuad(ctx, off.canvas, warp.from, warp.to);
     else if (box) {
       // clipped too: the filter's own layer is as large as the clip
-      if (box.w > 0 && box.h > 0) { ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip(); ctx.drawImage(off.canvas, box.x, box.y, box.w, box.h, box.x, box.y, box.w, box.h); }
+      if (box.w > 0 && box.h > 0) {
+        if (passBlend(L) && !filter) mixPass(ctx, off, box.x, box.y, box.x, box.y, box.w, box.h, L.layer.blend!, seedOf(L.id));
+        else { ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip(); ctx.drawImage(off.canvas, box.x, box.y, box.w, box.h, box.x, box.y, box.w, box.h); }
+      }
     }
+    else if (passBlend(L) && !filter) mixPass(ctx, off, 0, 0, x, y, off.canvas.width, off.canvas.height, L.layer.blend!, seedOf(L.id));
     else ctx.drawImage(off.canvas, x, y);
     env.pool.release(off);
   } else if (asOne(L)) {
@@ -728,8 +759,11 @@ function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
       drawContent(off, L, env);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha *= L.transform.opacity;
-      if (L.layer.blend && L.layer.blend !== 'normal') ctx.globalCompositeOperation = BLEND[L.layer.blend];
-      ctx.drawImage(off.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+      if (passBlend(L)) mixPass(ctx, off, x0, y0, x0, y0, x1 - x0, y1 - y0, L.layer.blend!, seedOf(L.id));
+      else {
+        if (L.layer.blend && L.layer.blend !== 'normal') ctx.globalCompositeOperation = BLEND[L.layer.blend];
+        ctx.drawImage(off.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+      }
       env.pool.release(off);
     }
   } else {
@@ -744,6 +778,7 @@ function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
 /** whether a layer is drawn whole before its opacity and blend apply: a node of several coats, a group blended as one ("isolate") */
 function asOne(L: EvaluatedLayer): boolean {
   const blended = !!L.layer.blend && L.layer.blend !== 'normal';
+  if (passBlend(L)) return true;
   if (L.children.length) return L.node.container === true && L.props.isolate === true && (L.transform.opacity < 1 || blended);
   return (L.transform.opacity < 1 || blended) && !flatNode(L);
 }

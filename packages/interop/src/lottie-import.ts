@@ -236,7 +236,7 @@ class Importer {
     const base: Partial<Layer> = { name: ly.nm, ...((ly.op ?? 0) > (ly.ip ?? 0) ? { in: this.t(ly.ip), out: this.t(ly.op) } : {}) };
     if (ly.hd) base.visible = false;
     if (ly.td) base.visible = false;
-    if (ly.bm) base.blend = ({ 1: 'multiply', 2: 'screen', 3: 'overlay', 4: 'darken', 5: 'lighten', 16: 'add' } as Record<number, Layer['blend']>)[ly.bm] ?? 'normal';
+    if (ly.bm) base.blend = ({ 1: 'multiply', 2: 'screen', 3: 'overlay', 4: 'darken', 5: 'lighten', 6: 'color-dodge', 7: 'color-burn', 8: 'hard-light', 9: 'soft-light', 10: 'difference', 11: 'exclusion', 12: 'hue', 13: 'saturation', 14: 'color', 15: 'luminosity', 16: 'add' } as Record<number, Layer['blend']>)[ly.bm] ?? 'normal';
     if (ly.ddd) this.warn('3D layers: converted flat');
     if (ly.hasMask || ly.masksProperties?.length) this.warn(`masks of "${ly.nm ?? id}" not converted`);
     const effects = this.effects(ly);

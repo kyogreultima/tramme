@@ -75,7 +75,12 @@ function pictureMarkup(pic: LayerPicture): string {
   return `<image href="data:image/png;base64,${b64(pngFile(pic.rgba, pic.width, pic.height))}" x="${n(pic.box.x)}" y="${n(pic.box.y)}" width="${n(pic.box.w)}" height="${n(pic.box.h)}" preserveAspectRatio="none"/>`;
 }
 
-export const BLEND: Record<string, string> = { multiply: 'multiply', screen: 'screen', overlay: 'overlay', darken: 'darken', lighten: 'lighten', add: 'plus-lighter' };
+export const BLEND: Record<string, string> = {
+  multiply: 'multiply', screen: 'screen', overlay: 'overlay', darken: 'darken', lighten: 'lighten', add: 'plus-lighter',
+  // plan J11: the CSS ones; subtract, divide, linear, vivid and pin light, dissolve have none (a warning, drawn normally)
+  'color-dodge': 'color-dodge', 'color-burn': 'color-burn', 'hard-light': 'hard-light', 'soft-light': 'soft-light', difference: 'difference',
+  exclusion: 'exclusion', hue: 'hue', saturation: 'saturation', color: 'color', luminosity: 'luminosity',
+};
 
 export class SvgWriter {
   doc: TrammeDoc; ev: Evaluator; reg: Registry; opts: SvgOptions;
@@ -540,6 +545,7 @@ export class SvgWriter {
       clip = ` clip-path="url(#${id})"`;
     }
     const style = L.layer.blend && BLEND[L.layer.blend] ? ` style="mix-blend-mode:${BLEND[L.layer.blend]}"` : '';
+    if (L.layer.blend && L.layer.blend !== 'normal' && !BLEND[L.layer.blend]) this.warn(`"${L.layer.name ?? L.id}": blend mode ${L.layer.blend} has no SVG equivalent, drawn normally`);
     const op = L.transform.opacity < 1 ? ` opacity="${n(L.transform.opacity)}"` : '';
     const inner = `<g transform="${matrix(L.transform)}">${this.content(L, compId, t)}${L.node.shapeChildren ? '' : L.children.map((c) => this.layer(c, compId, t)).join('')}</g>`;
     const name = esc(L.layer.name ?? L.id);

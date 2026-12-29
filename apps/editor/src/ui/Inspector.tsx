@@ -4,7 +4,7 @@
 
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { applyOps, IMAGE_FITS, paintColors, PATTERN_REPEATS, takesPathMods, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue, type EvaluatedLayer, type Vec2 } from '@tramme/core';
+import { applyOps, BLEND_MODES, IMAGE_FITS, paintColors, PATTERN_REPEATS, takesPathMods, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue, type EvaluatedLayer, type Vec2 } from '@tramme/core';
 import { comp, commit, draft, cancelDraft, S, viewDoc, select, toast, uiTime } from '../state.ts';
 import { decomposeOps, defaultLayout, REPEAT_LAYOUTS, type RepeatLayout } from '../repeater.ts';
 import { assetData, previewReady } from '../preview.ts';
@@ -707,6 +707,11 @@ const ENUM_LABEL: Record<string, string> = {
   left: m('inspector.left'), center: m('inspector.center'), right: m('inspector.right'), cover: m('inspector.cover'), contain: m('inspector.contain'), fill: m('inspector.stretch'), none: m('inspector.none'),
   butt: m('inspector.butt'), round: m('inspector.round'), square: m('common.square'), miter: m('inspector.miter'), bevel: m('inspector.bevel'), alphabetic: m('inspector.alphabetic'), top: m('inspector.top'), middle: m('inspector.middle'), bottom: m('inspector.bottom'),
   normal: m('inspector.normal'), multiply: m('inspector.multiply'), screen: m('inspector.screen'), overlay: m('inspector.overlay'), darken: m('inspector.darken'), lighten: m('inspector.lighten'), add: m('inspector.additive'),
+  // the blend modes of plan J11 (subtract, divide and dissolve share the labels of a mask, a shape operation and a wipe)
+  'color-dodge': m('inspector.blendColorDodge'), 'color-burn': m('inspector.blendColorBurn'), 'hard-light': m('inspector.blendHardLight'), 'soft-light': m('inspector.blendSoftLight'),
+  difference: m('inspector.blendDifference'), exclusion: m('inspector.blendExclusion'), hue: m('inspector.blendHue'), saturation: m('inspector.blendSaturation'),
+  color: m('inspector.blendColor'), luminosity: m('inspector.blendLuminosity'), 'linear-light': m('inspector.blendLinearLight'),
+  'vivid-light': m('inspector.blendVividLight'), 'pin-light': m('inspector.blendPinLight'),
   both: m('inspector.both'), lift: m('inspector.lift'), push: m('inspector.push'),
   // the footage a grade reads, and the views of a selection
   rec709: m('inspector.sourceRec709'), slog3: m('inspector.sourceSlog3'), vlog: m('inspector.sourceVlog'), logc3: m('inspector.sourceLogc3'), applelog: m('inspector.sourceApplelog'), clog3: m('inspector.sourceClog3'), hlg: m('inspector.sourceHlg'),
@@ -1077,7 +1082,7 @@ function LayerInspector({ ctx, id }: { ctx: Ctx; id: string }) {
         </div><span /></div>
         <div class="prop"><span /><span class="plabel static" title={t('inspector.visible')}>{t('inspector.visible')}</span><div class="pvalue"><div style={{ display: 'flex' }}><Toggle on={layer.visible !== false} onChange={(v) => setField('visible', v ? undefined : false, v ? t('common.show') : t('common.hide'))} /></div></div><span /></div>
         <div class="prop"><span /><span class="plabel static" title={t('inspector.blend')}>{t('inspector.blend')}</span><div class="pvalue">
-          <Select value={layer.blend ?? 'normal'} options={['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'add'].map((b) => [b, t(ENUM_LABEL[b])])} onChange={(v) => setField('blend', v === 'normal' ? undefined : v, t('inspector.blendMode'))} />
+          <Select value={layer.blend ?? 'normal'} options={BLEND_MODES.map((b) => [b, t(ENUM_LABEL[b])])} onChange={(v) => setField('blend', v === 'normal' ? undefined : v, t('inspector.blendMode'))} />
         </div><span /></div>
         <div class="prop"><span /><span class="plabel static" title={t('inspector.clip')}>{t('inspector.clip')}</span><div class="pvalue">
           <Select value={layer.clip ?? ''} options={[['', t('inspector.none')], ...clipCandidates.map(([lid, l]) => [lid, l.name || lid] as [string, string])]} onChange={(v) => setField('clip', v || undefined, t('inspector.clip'))} />
