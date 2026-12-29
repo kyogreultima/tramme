@@ -152,6 +152,21 @@ Each of these runs on the machine, at authoring time, and saves a new asset; eac
 - [x] HDR (PQ or HLG) only after the whole pipeline is at more than 8 bits, Canvas2D included; until then exports stay SDR, at 10 bits where possible.
   Done 2026-12-01 on the command line. Chrome now draws a 2D canvas in half floats (`colorType: 'float16'`): at 10 bits the layers are drawn on such canvases and the compositor takes them into a half-float texture (`RendererOptions.deep`), so a gradient from #1a1a1a to #262626 keeps 359 levels across a row where it had 13. `tramme render --hdr pq|hlg` then writes the frame as an HDR signal in BT.2020 (H.265 Main 10, ProRes 4444 or VP9 profile 2), SDR white at the reference white of BT.2408: 203 cd/m² in PQ, with the HDR10 metadata, 75 % of the signal in HLG. Measured on the decoded files, a white frame reads 575 in PQ (573 expected) and 723 in HLG (721 expected) (`packages/cli/test/deep.test.ts`). Left out: nothing is made brighter than the film's white (the finish clamps the frame to it), GLSL layer effects and a project drawn in its sandbox still reach the frame at 8 bits, and the browser's export stays SDR. **To check on a device:** the PQ and HLG files on an HDR screen.
 
+## Voice and music apart: the survey of 2026-12 (plan M15)
+
+What a model needs here: weights under a licence that allows commercial use, small enough to download once into the browser's cache, fast enough on WebGPU or WASM for a minute of sound in a minute or two, and good on speech, the case HTDemucs failed (a talk over music must come out in one stem, the music in the other).
+
+| Model | Splits into | Weights | Trained on | Size (int8 ONNX) |
+|---|---|---|---|---|
+| MRX (MERL, Cocktail Fork) | dialogue, music, effects | MIT (MERL, 2023) | Divide and Remaster v2: speech from LibriSpeech, music from FMA, effects from FSD50K, some clips under non-commercial licences | 31.3 MB (122 MB in float32), 30.5 M parameters |
+| HTDemucs | drums, bass, other, vocals | tagged MIT on the Hub in 2026-07, but the author wrote earlier that the weights were "for research purpose"; asked again on the Hub, unanswered | MUSDB18 and internal songs | about 80 MB |
+| SCNet | drums, bass, other, vocals | MIT, redistribution confirmed by its author | MUSDB18-HQ (educational use) | 12.9 MB |
+| Open-Unmix UMX-HQ | the same four | MIT | MUSDB18-HQ | about 35 MB |
+
+**Result.** MRX is the only one made for this case: a film's sound into dialogue, music and effects, and the only one whose task is speech rather than singing. Its weights are MIT; its training data mixes licences, some non-commercial, which is a question for the owner, not a technical one (the work plan's question M15). The music models (HTDemucs, SCNet, Open-Unmix) separate singing, not speech over a bed, and their weights rest on MUSDB18's educational licence.
+
+**Not measured.** `scripts/measure-stems.ts` reads HTDemucs' spectrogram layout; MRX takes a different STFT (its own window and hop) and three outputs, so the script needs its frames before it can judge MRX. The network where this survey ran could not reach Hugging Face, so no weight was downloaded and nothing was integrated. Next step once the owner says yes: give the script MRX's STFT, measure a talk alone and a talk over music at an equal level (the gain in signal-to-distortion, dB), then the time for a minute of sound in Chrome on WebGPU and on WASM.
+
 ## Notes of the montage work (2026-10-29)
 
 What the work on a track-based timeline did about this file's open boxes:

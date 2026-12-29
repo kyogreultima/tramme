@@ -265,6 +265,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The sound library shows sounds by family, finds sounds like one, filters your own sounds, and proposes a sound for each move of the film, each with a box to tick, laid down together.
 - Voice-over by scene: the words of each shot made sentence by sentence by the voice provider, with speed, tone, pronunciations and pauses, each sentence heard alone first, the cost told, captions following, and one sentence made again without touching the others.
 - Sound export lines up elsewhere: a sync beep before the film or the markers as WAV cue points in every stem, and films can carry each stem as a sound track of its own after the mix.
+- A survey of voice and music separation models with their weights' licences, written in the editing roadmap; none is integrated yet.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
