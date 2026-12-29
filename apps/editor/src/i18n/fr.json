@@ -1873,6 +1873,12 @@
     "camera": "Caméra (2,5D)"
   },
   "panel": {
+    "vectorize": "Transformer en formes",
+    "vectorizeColours": "{n} couleurs",
+    "detailSimple": "Contours simples",
+    "detailMedium": "Détail moyen",
+    "detailFine": "Détail fin",
+    "vectorizeSaid": "Transformer « {name} » en formes, en {n} couleurs",
     "putInShape": "Mettre dans une forme",
     "shapeOfName": "Forme de {name}",
     "morphInto": "Transformer en…",

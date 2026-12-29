@@ -1873,6 +1873,12 @@
     "camera": "Camera (2.5D)"
   },
   "panel": {
+    "vectorize": "Turn into shapes",
+    "vectorizeColours": "{n} colours",
+    "detailSimple": "Simple outlines",
+    "detailMedium": "Medium detail",
+    "detailFine": "Fine detail",
+    "vectorizeSaid": "Turn “{name}” into shapes, in {n} colours",
     "putInShape": "Put in a shape",
     "shapeOfName": "Shape of {name}",
     "morphInto": "Turn into…",

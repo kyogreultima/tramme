@@ -399,6 +399,15 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
         if (made && commit(t('panel.putInShape'), made.ops)) select([made.group]);
       } })));
     } }] : []),
+    // a logo or a drawing traced into shapes (plan J13): how many colours, then how much detail; the shapes come as a proposal over the picture
+    ...(sel.length === 1 && l.type === 'image' && l.props?.image ? [{ label: t('panel.vectorize'), icon: 'bezier' as const, onClick: () => {
+      openMenu(at, [2, 3, 4, 6, 8, 12].map((n): MenuItem => ({ label: t('panel.vectorizeColours', { n }), onClick: () => {
+        openMenu(at, ([[m('panel.detailSimple'), 0.2], [m('panel.detailMedium'), 0.5], [m('panel.detailFine'), 0.85]] as const).map(([key, detail]): MenuItem => ({ label: t(key), onClick: () => {
+          const cmd = listCommands(S.registry.peek()).find((x) => x.name === 'vectorize');
+          if (cmd) void runCommand(cmd, { layer: id, colours: n, detail }, t('panel.vectorizeSaid', { name: layerName(id, l), n }));
+        } })));
+      } })));
+    } }] : []),
     // a shape turned into another (plan J8): the basic shapes, then the project's
     ...(sel.length === 1 && canMorph(S.doc.peek(), S.compId.peek(), id, S.registry.peek()) ? [{ label: t('panel.morphInto'), icon: 'curve' as const, onClick: () => {
       const doc = S.doc.peek(), compId = S.compId.peek(), reg = S.registry.peek(), all = morphTargets(doc, compId, id, reg);

@@ -8,6 +8,7 @@ import { pointer, type Op, type ToolType } from '@tramme/core';
 import { readSvg, type SvgItem, type SvgShape } from '@tramme/interop';
 import { adder } from './templates.ts';
 import { freshId } from './model.ts';
+import { VECTORIZE_TOOLS } from './vectorize.ts';
 import { compOf, r, style } from './recipes.ts';
 
 const svgPaths: ToolType<{
@@ -143,4 +144,4 @@ const svgPaths: ToolType<{
   },
 };
 
-export const SVG_TOOLS: ToolType[] = [svgPaths];
+export const SVG_TOOLS: ToolType[] = [svgPaths, ...VECTORIZE_TOOLS];
