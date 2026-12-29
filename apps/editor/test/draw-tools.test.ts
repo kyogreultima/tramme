@@ -1,7 +1,7 @@
 // Drawing tools (plan K12): keys, boxes dragged, lines and arrows, a stroke by hand made smooth, the pen's points.
 
 import { describe, expect, it } from 'vitest';
-import { dragBox, drawnLayer, lineShape, pencilPath, penPath, toolForKey } from '../src/draw-tools.ts';
+import { dragBox, drawnLayer, intoLayer, lineShape, pencilPath, penPath, snap45, toolForKey } from '../src/draw-tools.ts';
 
 const k = (key: string, o: { shift?: boolean; ctrl?: boolean } = {}) => ({ key, shiftKey: !!o.shift, ctrlKey: !!o.ctrl, metaKey: false, altKey: false });
 
@@ -51,5 +51,28 @@ describe('drawing tools (plan K12)', () => {
     expect(open.transform!.position).toEqual([10, 20]);
     const rect = drawnLayer({ type: 'shape.rect', props: { size: [10, 10] } }, { node: 'shape.rect', position: [5, 5], size: [80.4, 40.6] }, '#000');
     expect(rect.props!.size).toEqual([80, 41]);
+  });
+});
+
+describe('the pen (plan J7.1)', () => {
+  it('snaps a point or a handle to the nearest 45°, as far away', () => {
+    expect(snap45([0, 0], [100, 8])).toEqual([100.3195, 0]);
+    const d = snap45([10, 10], [60, 70]);
+    expect(d[0] - 10).toBeCloseTo(d[1] - 10, 3);
+  });
+  it('breaks a point\'s handle with Alt: the curve comes in straight', () => {
+    const smooth = penPath([{ p: [0, 0] }, { p: [100, 0], out: [130, 30] }, { p: [100, 100] }], false).path;
+    const broken = penPath([{ p: [0, 0] }, { p: [100, 0], out: [130, 30], broken: true }, { p: [100, 100] }], false).path;
+    expect(smooth.i?.[1]).toEqual([-30, -30]);
+    expect(broken.i?.[1]).toEqual([0, 0]);
+    expect(broken.o?.[1]).toEqual([30, 30]);
+  });
+  it('carries a drawn path into a layer\'s own space, closed', () => {
+    // a layer at (200, 100), turned a quarter: its inverse
+    const m = { a: 0, b: -1, c: 1, d: 0, e: -100, f: 200 };
+    const out = intoLayer({ v: [[-10, 0], [10, 0], [0, 10]], o: [[5, 0], [0, 0], [0, 0]], closed: false }, [200, 100], m);
+    expect(out.closed).toBe(true);
+    expect(out.v[0]).toEqual([0, 10]);
+    expect(out.o?.[0]).toEqual([0, -5]);
   });
 });

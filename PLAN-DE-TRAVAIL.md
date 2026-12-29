@@ -1429,6 +1429,10 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - **Constat** : on peut déplacer, ajouter et retirer les sommets d'un tracé existant dans l'image (`Viewport.tsx`), pas en **dessiner** un nouveau.
   - **À faire** : `P` : un clic pose un point, un glisser tire les tangentes, un clic sur le premier point ferme, `Entrée` finit, `Échap` annule, `Alt` casse les tangentes, `Maj` contraint à 45°. Crayon à main levée (`N`), lissé (simplification de courbe). Sélection de plusieurs sommets, alignement, conversion angle/lisse, coordonnées dans l'inspecteur. Le même outil sert aux masques.
   - **Fini quand** : une forme de 8 points se dessine, se corrige et s'anime sans toucher à du JSON.
+  - Découpée en 2 sous-cases (la plume pose déjà ses points, tire ses tangentes, ferme sur le premier point, finit à `Entrée`, annule à `Échap` ; le crayon `N` lisse déjà son tracé) :
+    - [x] **J7.1** Plume : `Alt` casse les tangentes du point tiré, `Maj` contraint le point et sa poignée à 45°, la plume dessine aussi un masque du calque choisi.
+      - **Fait** : `Alt` pendant le glisser casse la poignée du point (la courbe arrive droite), `Maj` pose le point à 45° du précédent et contraint sa poignée (`snap45`, partagé avec la ligne), bouton « Dessiner un masque sur « … » » dans la barre d'outils quand un calque est choisi : la forme fermée devient un masque du calque, dans son espace (`intoLayer`) ; tests `apps/editor/test/draw-tools.test.ts`, `packages/cli/test/editor/pen.test.ts`.
+    - [ ] **J7.2** Sommets : sélection de plusieurs sommets (`Maj`+clic), alignement, conversion angle/lisse, coordonnées du sommet dans l'inspecteur.
 
 - [ ] **J8 · Passage d'une forme à une autre** `fonction` `mesuré` `M`
   - **Constat** : un tracé animé ne se déforme bien qu'entre deux tracés de même nombre de sommets ; `matter.morph` (pack) compense, à part.

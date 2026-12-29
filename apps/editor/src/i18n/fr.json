@@ -2582,6 +2582,7 @@
     "hdrUnavailable": "HDR : le canevas de ce navigateur ne peut pas encore le tenir, l'export reste en SDR"
   },
   "viewport": {
+    "penMask": "Dessiner un masque sur « {name} »",
     "push": "Pousser",
     "dropOnFrame": "Relâchez pour remplir l'écran",
     "frameFilled": "{name} remplit l'écran",

@@ -2582,6 +2582,7 @@
     "hdrUnavailable": "HDR: this browser's canvas cannot hold it yet, the export stays SDR"
   },
   "viewport": {
+    "penMask": "Draw a mask on “{name}”",
     "push": "Push",
     "dropOnFrame": "Drop to fill the screen",
     "frameFilled": "{name} fills the screen",

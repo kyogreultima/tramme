@@ -22,10 +22,10 @@ import { SNAP_PX, snapAngle, snapCorner, snapMove, snapPoint, snapTargets, type 
 import { commonBox, cornerScale, deltaIn, movedPositions, scaledAbout, transformManyOps, turnedAbout, type Affine, type Placed } from '../move-many.ts';
 import { comp, commit, draft, cancelDraft, S, select, viewDoc, previewDoc, toast, uiTime } from '../state.ts';
 import { decide } from '../ai/conversation.ts';
-import { editAtOps, flatTree, insertOps, layerColors, layerName, newLayer, parentOf, propPath, rawProp, topLayers } from '../model.ts';
+import { editAtOps, freshId, flatTree, insertOps, layerColors, layerName, newLayer, parentOf, propPath, rawProp, topLayers } from '../model.ts';
 import { DepthPanel } from './DepthPanel.tsx';
 import { CAMERA_DEFAULTS, pannedBy, zoomedBy, type Cam } from '../depth-view.ts';
-import { CLICK_PX, DRAW_TOOLS, dragBox, drawnLayer, lineShape, pencilPath, penPath, toolForKey, type Drawn, type DrawTool, type PenPoint } from '../draw-tools.ts';
+import { CLICK_PX, DRAW_TOOLS, dragBox, drawnLayer, intoLayer, lineShape, pencilPath, penPath, snap45, toolForKey, type Drawn, type DrawTool, type PenPoint } from '../draw-tools.ts';
 import { assetData, preview, previewInfo, previewReady } from '../preview.ts';
 import { prefs, setPrefs, settingsOpen, type Preferences } from '../settings.ts';
 import { boxPoints, onionTimes } from '../onion.ts';
@@ -144,6 +144,8 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
   /** the stroke the pencil is drawing, and the points the pen has laid with where the pointer is (plan K12) */
   const [stroke, setStroke] = useState<Vec2[] | null>(null);
   const [pen, setPen] = useState<{ points: PenPoint[]; at: Vec2 | null } | null>(null);
+  /** the pen draws a mask of the chosen layer instead of a new shape (plan J7.1) */
+  const [penMask, setPenMask] = useState(false);
   const c = comp.value, doc = viewDoc.value, now = uiTime.value, playing = S.playing.value, compId = S.compId.value;
   const projectId = S.project.value?.id, docUrl = S.docUrl.value;
   const reg = S.registry.value;
@@ -929,22 +931,35 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
     });
   };
   /** the pen: each press lays a point (dragged, its handle), a press on the first point closes the shape */
-  const penDown = (e: PointerEvent, a: Vec2) => {
+  const penDown = (e: PointerEvent, pressed: Vec2) => {
     const cur = pen?.points ?? [];
-    if (cur.length >= 3 && Math.hypot(a[0] - cur[0].p[0], a[1] - cur[0].p[1]) * scale < 8) { finishPen(true); return; }
+    if (cur.length >= 3 && Math.hypot(pressed[0] - cur[0].p[0], pressed[1] - cur[0].p[1]) * scale < 8) { finishPen(true); return; }
+    // Shift: at a multiple of 45° from the point before
+    const a = e.shiftKey && cur.length ? snap45(cur[cur.length - 1].p, pressed) : pressed;
     const pt: PenPoint = { p: a };
     const next = [...cur, pt];
     setPen({ points: next, at: a });
     track((ev2) => {
-      const b = toComp(ev2);
-      if (Math.hypot(b[0] - a[0], b[1] - a[1]) * scale < CLICK_PX) return;
-      pt.out = b;
-      setPen({ points: [...next], at: b });
+      const raw = toComp(ev2);
+      if (Math.hypot(raw[0] - a[0], raw[1] - a[1]) * scale < CLICK_PX) return;
+      // the handle at 45° with Shift; Alt breaks it from the curve coming in
+      pt.out = ev2.shiftKey ? snap45(a, raw) : raw;
+      pt.broken = ev2.altKey || pt.broken;
+      setPen({ points: [...next], at: pt.out });
     }, () => {});
   };
   const finishPen = (closed: boolean) => {
     const pts = pen?.points ?? [];
     setPen(null);
+    // a mask of the chosen layer: the shape closed, in the layer's own space
+    if (penMask && geo && pts.length >= 3) {
+      const { position, path } = penPath(pts, true), inv = geo.matrix.inverse();
+      const masks = c.layers[geo.layer.id]?.masks ?? [], mid = freshId(Object.fromEntries(masks.map((x) => [x.id, 1])), 'mask');
+      const value = { id: mid, props: { path: intoLayer(path, position, inv) } }, base = pointer('compositions', compId, 'layers', geo.layer.id);
+      S.tool.value = 'select';
+      commit(t('inspector.addAMask'), masks.length ? [{ op: 'add', path: `${base}/masks/-`, value }] : [{ op: 'add', path: `${base}/masks`, value: [value] }]);
+      return;
+    }
     if (pts.length < 2) { S.tool.value = 'select'; return; }
     keepDrawn({ node: 'shape.path', ...penPath(pts, closed), filled: closed }, toolLabel('pen'));
   };
@@ -1184,6 +1199,8 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
       {(picking.value || (!bare && S.tool.value === 'dropper')) && <Loupe canvas={() => preview.canvas} render={() => preview.renderer?.render(uiTime.peek())} />}
       {!bare && <div class="draw-bar" role="toolbar" aria-label={t('viewport.tools')}>
         {DRAW_TOOLS.map((x) => <button key={x.id} type="button" class={`icon-btn${S.tool.value === x.id ? ' on' : ''}`} data-tool={x.id} aria-pressed={S.tool.value === x.id} title={`${toolLabel(x.id)} (${shownKey(`${x.shift ? 'Shift+' : ''}${x.key.toUpperCase()}`)})`} onClick={() => { setPen(null); S.tool.value = x.id; }}><Icon name={({ select: 'cursor', text: 'text', rect: 'rect', ellipse: 'ellipse', line: 'line', arrow: 'arrow', pen: 'bezier', pencil: 'pencil', hand: 'hand', camera: 'film', dropper: 'dropper' } as const)[x.id]} /></button>)}
+        {/* the pen on the chosen layer: a mask of it (plan J7.1) */}
+        {S.tool.value === 'pen' && geo && <button type="button" class={`icon-btn${penMask ? ' on' : ''}`} data-pen-mask aria-pressed={penMask} title={t('viewport.penMask', { name: c.layers[geo.layer.id]?.name ?? geo.layer.id })} onClick={() => setPenMask(!penMask)}><Icon name="frame" /></button>}
       </div>}
       <div class={`stage${picking.value ? ' picking' : ''}${scale * (window.devicePixelRatio || 1) >= 2 ? ' pixels' : ''}${!bare && S.tool.value !== 'select' ? ` drawing tool-${S.tool.value}` : ''}`} ref={stageRef} style={{ left, top, width: sw, height: sh }} onContextMenu={onContextMenu} onDblClick={onDblClick} onPointerDown={onPointerDown} onPointerMove={onMove} onPointerLeave={() => { setHover(null); pointerAt.value = null; }}>
         <WebSceneFrames doc={doc} compId={compId} now={now} scale={scale} projectId={projectId} layerAt={layerAt} />
@@ -1234,7 +1251,7 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
           </g>}
           {stroke && stroke.length > 1 && <polyline class="draw-stroke" points={stroke.map((q) => q.join(',')).join(' ')} style={{ strokeWidth: 2 / scale }} />}
           {pen && pen.points.length > 0 && (() => {
-            const d = pen.points.map((q, i) => { if (!i) return `M${q.p[0]},${q.p[1]}`; const pr = pen.points[i - 1], o = pr.out ?? pr.p, back: Vec2 = q.out ? [2 * q.p[0] - q.out[0], 2 * q.p[1] - q.out[1]] : q.p; return `C${o[0]},${o[1]} ${back[0]},${back[1]} ${q.p[0]},${q.p[1]}`; }).join(' ');
+            const d = pen.points.map((q, i) => { if (!i) return `M${q.p[0]},${q.p[1]}`; const pr = pen.points[i - 1], o = pr.out ?? pr.p, back: Vec2 = q.out && !q.broken ? [2 * q.p[0] - q.out[0], 2 * q.p[1] - q.out[1]] : q.p; return `C${o[0]},${o[1]} ${back[0]},${back[1]} ${q.p[0]},${q.p[1]}`; }).join(' ');
             const lastP = pen.points[pen.points.length - 1];
             return <g class="pen-draft">
               <path class="draw-stroke" d={d} style={{ strokeWidth: 2 / scale }} />

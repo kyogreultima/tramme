@@ -44,13 +44,15 @@ export function openPath(points: Vec2[], tangents?: { i: Vec2; o: Vec2 }[], clos
   return { position: [cx, cy], path: { v, ...(tangents ? { i: tangents.map((x) => x.i), o: tangents.map((x) => x.o) } : {}), closed } };
 }
 
+/** b moved round a to the nearest multiple of 45°, as far from it (Shift on a line, a pen point and its handle) */
+export function snap45(a: Vec2, b: Vec2): Vec2 {
+  const ang = Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) / (Math.PI / 4)) * (Math.PI / 4), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return [+(a[0] + Math.cos(ang) * len).toFixed(4), +(a[1] + Math.sin(ang) * len).toFixed(4)];
+}
+
 /** a line from a to b (Shift: at a multiple of 45°); an arrow adds its head at b */
 export function lineShape(a: Vec2, b: Vec2, o: { arrow?: boolean; snap?: boolean; head?: number } = {}): { position: Vec2; path: PathValue } {
-  let end = b;
-  if (o.snap) {
-    const ang = Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) / (Math.PI / 4)) * (Math.PI / 4), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    end = [a[0] + Math.cos(ang) * len, a[1] + Math.sin(ang) * len];
-  }
+  const end = o.snap ? snap45(a, b) : b;
   if (!o.arrow) return openPath([a, end]);
   // the head: two wings back from the tip, drawn as one stroke (tail, tip, a wing, the tip, the other wing)
   const ang = Math.atan2(end[1] - a[1], end[0] - a[0]), len = Math.hypot(end[0] - a[0], end[1] - a[1]), h = o.head ?? Math.min(36, Math.max(10, len * 0.25));
@@ -77,13 +79,22 @@ export function pencilPath(points: Vec2[], o: { eps?: number; max?: number; clos
   return openPath(v, tangents, closed);
 }
 
-/** a point of a shape drawn with the pen: where it was pressed and, when dragged, its outgoing handle */
-export interface PenPoint { p: Vec2; out?: Vec2 }
+/** a point of a shape drawn with the pen: where it was pressed and, when dragged, its outgoing handle; `broken`
+ * (Alt held while dragging): the handle goes out alone, the curve comes in straight (a corner) */
+export interface PenPoint { p: Vec2; out?: Vec2; broken?: boolean }
 
-/** the pen's points made into a path; the handle dragged out, its opposite in (a smooth point) */
+/** the pen's points made into a path; the handle dragged out, its opposite in (a smooth point), none in where broken */
 export function penPath(points: PenPoint[], closed: boolean): { position: Vec2; path: PathValue } {
-  const tangents = points.map((x) => { const o = x.out ? ([x.out[0] - x.p[0], x.out[1] - x.p[1]] as Vec2) : ([0, 0] as Vec2); return { i: [-o[0], -o[1]] as Vec2, o }; });
+  const tangents = points.map((x) => { const o = x.out ? ([x.out[0] - x.p[0], x.out[1] - x.p[1]] as Vec2) : ([0, 0] as Vec2); return { i: (x.broken ? [0, 0] : [-o[0], -o[1]]) as Vec2, o }; });
   return openPath(points.map((x) => x.p), tangents, closed);
+}
+
+/** a path drawn in the composition's space carried into a layer's own (the inverse of its world matrix): a mask the
+ * pen draws on it (plan J7.1) */
+export function intoLayer(pv: PathValue, at: Vec2, inverse: { a: number; b: number; c: number; d: number; e: number; f: number }): PathValue {
+  const pt = ([x, y]: Vec2): Vec2 => { const X = x + at[0], Y = y + at[1]; return [+(inverse.a * X + inverse.c * Y + inverse.e).toFixed(2), +(inverse.b * X + inverse.d * Y + inverse.f).toFixed(2)]; };
+  const lin = ([x, y]: Vec2): Vec2 => [+(inverse.a * x + inverse.c * y).toFixed(2), +(inverse.b * x + inverse.d * y).toFixed(2)];
+  return { v: pv.v.map(pt), ...(pv.i ? { i: pv.i.map(lin) } : {}), ...(pv.o ? { o: pv.o.map(lin) } : {}), closed: true };
 }
 
 /** what a tool draws, as a layer's kind, place and settings (the colours chosen by the caller) */
