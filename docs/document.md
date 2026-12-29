@@ -135,6 +135,8 @@ A `mesh` gradient (plan J9.2) is a grid of colours spread over a box: `{ "type":
 
 A `pattern` (plan J9.3) repeats an image of the project: `{ "type": "pattern", "asset": "tile", "scale": 1, "offset": [0, 0], "repeat": "both" }`, the image at `scale` times its own size from `offset` in the layer's space, repeated `both` ways (the default), `across`, `down` or `none`. Two keys of one image move and scale it. SVG writes it as a `<pattern>` holding the image; Lottie has no image fill: it is left out, with a warning.
 
+The browser dithers its own linear, radial and conic gradients; a mesh's picture is dithered the same way (plan J9.4), so soft gradients show no bands. The editor shows a gradient's ends or centre, its radius or angle and its inner stops on the picture to be dragged (the target button by a fill or a stroke), and offers forty ready gradients laid over the layer's own box.
+
 A gradient's `space` says where its colours are mixed between stops: `srgb` (the default, as documents made before had it; blue to yellow goes through grey), `oklab` (the lightness even; what the editor sets on a new gradient) or `oklch` (the colour kept too, the hue around the shorter way). A colour keyframe takes `space` the same way for the segment it starts (`{ "t": 0, "v": "#0000FF", "space": "oklch" }`), as `ease` does.
 
 ### Expressions

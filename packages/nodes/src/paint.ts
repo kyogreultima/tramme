@@ -30,6 +30,12 @@ export function gradientStops(stops: [number, string][], space: ColorSpace = 'sr
 
 /** a mesh gradient's picture (plan J9.2): small, each pixel its colour, kept by its settings; drawn stretched over its box */
 const MESH_PX = 96, meshPictures = new Map<string, OffscreenCanvas>();
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+/** a mixed colour's channels, read without keeping it (thousands per mesh picture: parseColor would keep each) */
+const channels = (css: string): [number, number, number, number] => {
+  const m = /^rgba?\(([\d.]+),([\d.]+),([\d.]+)(?:,([\d.]+))?\)$/.exec(css);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])] : parseColor(css);
+};
 function meshPicture(p: MeshPaint): OffscreenCanvas | null {
   if (typeof OffscreenCanvas === 'undefined') return null;
   const key = JSON.stringify([p.columns, p.rows, p.colors, p.space]);
@@ -37,9 +43,11 @@ function meshPicture(p: MeshPaint): OffscreenCanvas | null {
   if (pic) return pic;
   pic = new OffscreenCanvas(MESH_PX, MESH_PX);
   const g = pic.getContext('2d')!, img = g.createImageData(MESH_PX, MESH_PX);
+  // dithered (plan J9.4): under a step of 8-bit colour, shifted in a 4 × 4 pattern, so a soft mesh shows no bands,
+  // as the browser does for its own gradients
   for (let y = 0; y < MESH_PX; y++) for (let x = 0; x < MESH_PX; x++) {
-    const [r, gr, b, a] = parseColor(meshColorAt(p, x / (MESH_PX - 1), y / (MESH_PX - 1))), k = (y * MESH_PX + x) * 4;
-    img.data[k] = r; img.data[k + 1] = gr; img.data[k + 2] = b; img.data[k + 3] = Math.round(a * 255);
+    const [r, gr, b, a] = channels(meshColorAt(p, x / (MESH_PX - 1), y / (MESH_PX - 1))), k = (y * MESH_PX + x) * 4, d = BAYER[(y % 4) * 4 + (x % 4)] / 16 - 0.47;
+    img.data[k] = Math.round(r + d); img.data[k + 1] = Math.round(gr + d); img.data[k + 2] = Math.round(b + d); img.data[k + 3] = Math.round(a * 255);
   }
   g.putImageData(img, 0, 0);
   if (meshPictures.size > 64) meshPictures.delete(meshPictures.keys().next().value!);

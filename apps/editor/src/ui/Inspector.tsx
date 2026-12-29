@@ -17,6 +17,8 @@ import { prefs } from '../settings.ts';
 import { lockOps, layerLocked } from '../layer-ops.ts';
 import { layerName } from '../model.ts';
 import { isCorner, pickedVertices, placeVertex, toggleSmooth } from '../vertices.ts';
+import { paintEdit } from '../paint-handles.ts';
+import { GRADIENT_PRESETS, presetPaint } from '../gradient-presets.ts';
 import { bakeOps, linkAddresses, addressType } from '../expressions.ts';
 import { ExprEditor, setWireType, startWire } from './ExprEditor.tsx';
 import { addModifierOps, editAtOps, layerPropPointer, fixedOps, joinOps, separateOps, folderOf, imagesIn, keyAtOps, keyIndexAt, keysOf, removeKeyOps, removeModifierOps, setAtOps, snap, freshId, cutEndOps, fmtSeconds } from '../model.ts';
@@ -678,7 +680,7 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: {
     case 'color':
       return value === null ? <NullPaint onSet={() => onCommit('#FFFFFF')} /> : <ColorField value={rawColor(value)} tokens={ctx.tokens} onDraft={onDraft} onCommit={onCommit} onPick={onPick} />;
     case 'paint':
-      return <PaintField value={value as Paint} ctx={ctx} onCommit={onCommit} onDraft={onDraft} meshBox={address ? layerBox(ctx, address.split('.')[0]) : undefined} />;
+      return <PaintField value={value as Paint} ctx={ctx} onCommit={onCommit} onDraft={onDraft} meshBox={address ? layerBox(ctx, address.split('.')[0]) : undefined} address={address} />;
     case 'assets':
       return <AssetsField def={def} value={value} ctx={ctx} onCommit={onCommit} />;
     case 'asset': {
@@ -838,7 +840,8 @@ function CurveField({ value, rest, hue, onDraft, onCommit }: { value: PathValue 
   );
 }
 
-function PaintField({ value, ctx, onCommit, onDraft, meshBox }: { value: Paint; ctx: Ctx; onCommit: (v: unknown) => void; onDraft: (v: unknown) => void; meshBox?: [number, number, number, number] }) {
+function PaintField({ value, ctx, onCommit, onDraft, meshBox, address }: { value: Paint; ctx: Ctx; onCommit: (v: unknown) => void; onDraft: (v: unknown) => void; meshBox?: [number, number, number, number]; address?: string }) {
+  const pe = paintEdit.value, editing = !!address && !!pe && `${pe.layer}.${pe.prop}` === address;
   const kind = value === null || value === undefined ? 'none' : typeof value === 'string' ? 'color' : value.type;
   const switchTo = (k: string) => {
     if (k === kind) return;
@@ -864,6 +867,8 @@ function PaintField({ value, ctx, onCommit, onDraft, meshBox }: { value: Paint; 
     { label: t('inspector.linearGradient'), onClick: () => switchTo('linear') }, { label: t('inspector.radialGradient'), onClick: () => switchTo('radial') },
     { label: t('inspector.conicGradient'), onClick: () => switchTo('conic') }, { label: t('inspector.meshGradient'), onClick: () => switchTo('mesh') },
     { label: t('inspector.pattern'), onClick: () => switchTo('pattern') },
+    // forty ready, laid over the layer's box (plan J9.4)
+    { label: t('inspector.readyGradients'), icon: 'palette', onClick: () => openMenu(e, GRADIENT_PRESETS.map((g) => ({ label: t(g.name), onClick: () => { const b = meshBox ?? [-100, -100, 200, 200]; onCommit(presetPaint(g, { x: b[0], y: b[1], w: b[2], h: b[3] })); } }))) },
   ]);
   if (kind === 'none') return <button class="btn sm ghost" style={{ justifyContent: 'flex-start' }} onClick={menu}>{t('inspector.none')}<Icon name="chevronDown" /></button>;
   if (kind === 'color') return <><ColorField value={value as string} tokens={ctx.tokens} onDraft={onDraft} onCommit={onCommit} /><button class="icon-btn sm" style={{ flex: 'none' }} title={t('inspector.fillType')} onClick={menu}><Icon name="chevronDown" /></button></>;
@@ -877,6 +882,7 @@ function PaintField({ value, ctx, onCommit, onDraft, meshBox }: { value: Paint; 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
         <div style={{ flex: 1, height: 18, borderRadius: 4, background: css, boxShadow: 'inset 0 0 0 1px var(--line-strong)' }} />
+        {address && !address.startsWith('$') && <button class={`icon-btn sm${editing ? ' on' : ''}`} data-paint-edit aria-pressed={editing} title={t('inspector.editGradientInPicture')} onClick={() => { paintEdit.value = editing ? null : { layer: address.split('.')[0], prop: address.split('.').slice(1).join('.') }; }}><Icon name="target" /></button>}
         <button class="icon-btn sm" title={t('inspector.fillType')} onClick={menu}><Icon name="chevronDown" /></button>
       </div>
       <label class="field" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>

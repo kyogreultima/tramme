@@ -4,10 +4,11 @@
 // the inspector (a key at the current time when the property is animated).
 
 import { signal } from '@preact/signals';
+import { movePaintHandle, paintEdit, paintGuide, paintHandles } from '../paint-handles.ts';
 import { alignVertices, isCorner, moveVertices, pickedOn, pickedVertices, pickVertex, removeVertices, toggleSmooth, VERTEX_ALIGN } from '../vertices.ts';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { animatedProps, subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, setPathTangent, insertPathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
+import { animatedProps, subtree, actionArea, Evaluator, safeArea, getAt, layerActive, pointer, propKind, anchorShift, setPathTangent, insertPathVertex, nearestOnPath, pathD, localFrame, neighbourDrawings, type Composition, type TrammeDoc, type EvaluatedLayer, type Handle, type Paint, type PathValue, type Prop, type Rect, type Vec2 } from '@tramme/core';
 import { drawingRect } from '@tramme/nodes';
 import { ALIGN_WAYS, alignSelection, alignToLabel, canPaste, distributeSelection, pasteHere, pasteInPlace, sameSizeSelection } from './layer-actions.ts';
 import { commandItem } from './command-actions.ts';
@@ -257,7 +258,7 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
   const vertexPath = vp && geo && vp.layer === geo.layer.id ? vp.prop : null;
   const vertex = vertexPath && vp ? vp.list[vp.list.length - 1] : null;
   const setVertex = (i: number | null, prop: string | null = null) => pickVertex(selected[0] ?? '', prop ?? '', i);
-  useEffect(() => { setVertex(null); }, [selected[0]]);
+  useEffect(() => { setVertex(null); if (paintEdit.peek() && paintEdit.peek()!.layer !== selected[0]) paintEdit.value = null; }, [selected[0]]);
 
   /** where a property lives in the document */
   const pathOf = (id: string, name: string) => layerPropPointer(S.doc.peek(), compId, id, name);
@@ -640,6 +641,20 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
       last = h.kind === 'distance' ? Math.max(h.min ?? -Infinity, Math.round(d * (h.factor ?? 1) * k) / k) : [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10];
       draft(opsFor(id, h.prop, last));
     }, () => { if (last !== null) commit(t('viewport.editName', { name: t(g.layer.node.props[h.prop]?.label ?? h.prop) }), opsFor(id, h.prop, last)); else cancelDraft(); });
+  };
+
+  /** a gradient's point dragged (plan J9.4): in the layer's own space */
+  const dragPaint = (e: PointerEvent, g: Geo, prop: string, paint: Exclude<Paint, string | null>, key: string) => {
+    const id = selected[0];
+    if (!canEdit(id, prop)) return;
+    e.stopPropagation();
+    const inv = g.matrix.inverse();
+    let last: Paint | null = null;
+    track((ev2) => {
+      const q = inv.transformPoint(new DOMPoint(...toComp(ev2)));
+      last = movePaintHandle(paint, key, [q.x, q.y]);
+      draft(opsFor(id, prop, last));
+    }, () => { if (last) commit(t('viewport.editName', { name: t(g.layer.node.props[prop]?.label ?? prop) }), opsFor(id, prop, last)); else cancelDraft(); });
   };
 
   // ── an effect's points on the picture (plan H8.4): in fractions of the layer's box on the canvas ──
@@ -1332,6 +1347,19 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
                 const p = apply(geo.matrix, h.at);
                 return <rect key={`h${i}`} class="gizmo-handle node-handle" data-handle-prop={h.prop} x={p[0] - handleR} y={p[1] - handleR} width={handleR * 2} height={handleR * 2} transform={`rotate(45 ${p[0]} ${p[1]})`} style={{ cursor: 'move' }} onPointerDown={(e) => dragHandle(e as unknown as PointerEvent, geo, h)}><title>{t(geo.layer.node.props[h.prop]?.label ?? h.prop)}</title></rect>;
               })}
+              {/* the gradient edited in the picture (plan J9.4): its line or circle, its points, its stops */}
+              {(() => {
+                const pe = paintEdit.value;
+                if (!pe || pe.layer !== geo.layer.id) return null;
+                const paint = geo.layer.props[pe.prop] as Paint;
+                if (!paint || typeof paint === 'string') return null;
+                const guide = paintGuide(paint), M = geo.matrix;
+                return <g class="paint-gizmo">
+                  {guide?.line && (() => { const a = apply(M, guide.line[0]), b = apply(M, guide.line[1]); return <line class="gizmo-tangent" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />; })()}
+                  {guide?.circle && (() => { const ctr = apply(M, guide.circle.c), r = Math.hypot(M.a, M.b) * guide.circle.r; return <circle class="gizmo-tangent" cx={ctr[0]} cy={ctr[1]} r={r} fill="none" />; })()}
+                  {paintHandles(paint).map((h) => { const p = apply(M, h.at); return <circle key={h.key} class={`gizmo-handle paint-handle${h.stop ? ' stop' : ''}`} data-paint-handle={h.key} cx={p[0]} cy={p[1]} r={handleR * (h.stop ? 0.8 : 1)} style={{ cursor: 'move' }} onPointerDown={(e) => { if (e.button === 0) dragPaint(e as unknown as PointerEvent, geo, pe.prop, paint, h.key); }} />; })}
+                </g>;
+              })()}
               {pathsOf(geo).map(([prop, pv]) => <g key={prop}>
                 {/* the outline itself; a fat invisible stroke over it catches the Alt+click that adds a vertex */}
                 <path class="gizmo-outline" d={pathD(pv)} transform={`matrix(${geo.matrix.a}, ${geo.matrix.b}, ${geo.matrix.c}, ${geo.matrix.d}, ${geo.matrix.e}, ${geo.matrix.f})`} />
