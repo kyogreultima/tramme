@@ -5,7 +5,7 @@
 
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { integratedLoudness, pointer, sampleKeyframes, soundMix, staticValue, type Composition, type Keyframe, type SequenceTrack } from '@tramme/core';
+import { loudnessReport, pointer, type LoudnessReport, sampleKeyframes, soundMix, staticValue, type Composition, type Keyframe, type SequenceTrack } from '@tramme/core';
 import { mixComposition } from '@tramme/render';
 import { cancelDraft, comp, commit, draft, S, toast, uiTime } from '../state.ts';
 import { preview } from '../preview.ts';
@@ -14,7 +14,7 @@ import { Icon } from './icons.tsx';
 import { changeTrack } from './timeline/Tracks.tsx';
 import { addBusOps, duckTrackOps, faderMoveOps, trackBusOps, trackPanOps, trackVolumeOps } from './timeline/mixer.ts';
 import { clipsOn, soloOf } from './timeline/tracks.ts';
-import { MASTER_METER_ID, METER_FLOOR, type LevelReading } from '../audio-meters.ts';
+import { MASTER_METER_ID, METER_FLOOR, previewMeters, type LevelReading } from '../audio-meters.ts';
 import { EffectSlots } from './EffectSlots.tsx';
 import { Popover } from './controls.tsx';
 
@@ -105,18 +105,21 @@ function Strip({ compId, c, track }: { compId: string; c: Composition; track: Se
 
 /** the loudness the composition aims at, and what its mix measures */
 function Master({ compId, c }: { compId: string; c: Composition }) {
-  const [measured, setMeasured] = useState<number | null>(null);
+  const [measured, setMeasured] = useState<LoudnessReport | null>(null);
   const [busy, setBusy] = useState(false);
   const target = soundMix(c).loudness;
-  const playing = S.playing.value, live = levels.value[MASTER_METER_ID];
-  const shown = playing ? live?.lufs ?? null : measured;
+  const playing = S.playing.value, live = levels.value[MASTER_METER_ID], range = S.loopRange.value;
+  const shown = playing ? live?.lufs ?? null : measured?.integrated ?? null;
+  // the integrated loudness counts from where playing begins
+  useEffect(() => { if (playing) previewMeters.reset(MASTER_METER_ID); }, [playing]);
+  /** the whole mix, or the passage between the loop's marks (plan M10) */
   const measure = async () => {
     const r = preview.renderer;
     if (!r) return;
     setBusy(true);
     try {
-      const buf = await mixComposition(S.doc.peek(), compId, (id) => r.assets.url(id), { master: false });
-      setMeasured(buf ? integratedLoudness([buf.getChannelData(0), buf.getChannelData(1)], buf.sampleRate) : null);
+      const buf = await mixComposition(S.doc.peek(), compId, (id) => r.assets.url(id), { master: false, ...(range ? { from: range[0], to: range[1] } : {}) });
+      setMeasured(buf ? loudnessReport([buf.getChannelData(0), buf.getChannelData(1)], buf.sampleRate) : null);
       if (!buf) toast(t('timeline.noSoundToMeasure'), 'info');
     } catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(false); }
   };
@@ -134,11 +137,13 @@ function Master({ compId, c }: { compId: string; c: Composition }) {
           {shown !== null && Number.isFinite(shown) && <i class="level" style={{ width: `${Math.max(0, Math.min(100, ((shown + 40) / 40) * 100))}%` }} />}
         </div>
         {playing && <div class="master-figures">
+          <span class="momentary" data-momentary>{t('timeline.momentaryLoudness')}: {live?.momentary != null ? `${live.momentary.toFixed(1)} LUFS` : t('timeline.measuring')}</span>
           <span class="short-term">{t('timeline.shortTermLoudness')}: {live?.lufs != null ? `${live.lufs.toFixed(1)} LUFS` : t('timeline.measuring')}</span>
+          <span class="integrated" data-integrated>{t('timeline.integratedLoudness')}: {live?.integrated != null ? `${live.integrated.toFixed(1)} LUFS` : t('timeline.measuring')}</span>
           <span>{t('timeline.truePeak')}: {(live?.truePeak ?? METER_FLOOR).toFixed(1)} dBTP</span>
         </div>}
-        <button class="btn sm" disabled={busy || playing} onClick={() => void measure()}>{busy ? t('timeline.measuring') : t('timeline.measure')}</button>
-        {!playing && measured !== null && Number.isFinite(measured) && <span class="mono">{measured.toFixed(1)} LUFS</span>}
+        <button class="btn sm" data-measure disabled={busy || playing} onClick={() => void measure()}>{busy ? t('timeline.measuring') : range ? t('timeline.measurePassage', { from: range[0].toFixed(1), to: range[1].toFixed(1) }) : t('timeline.measure')}</button>
+        {!playing && measured !== null && Number.isFinite(measured.integrated) && <span class="mono" data-measured>{measured.integrated.toFixed(1)} LUFS · {t('timeline.truePeak')} {measured.truePeak.toFixed(1)} dBTP · {t('timeline.loudestMoment')} {measured.momentaryMax.toFixed(1)} LUFS</span>}
       </div>
     </div>
   );

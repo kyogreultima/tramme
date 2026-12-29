@@ -333,6 +333,15 @@
 .fade-curve.l { left: 0; }
 .fade-curve.r { right: 0; }
 .fade-curve .cut { fill: color-mix(in oklab, var(--bg, #000) 45%, transparent); }
+.loudness-check { display: flex; flex-direction: column; gap: 4px; }
+.loudness-platforms { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.loudness-platforms li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.loudness-platforms .name { min-width: 120px; }
+.loudness-platforms .verdict { flex: 1; }
+.loudness-ok .verdict { color: var(--ok, #3fb950); }
+.loudness-loud .verdict, .loudness-quiet .verdict { color: var(--warn, #e8a33b); }
+.wave-clip { fill: var(--danger, #e5484d); opacity: .85; }
+canvas.spectrogram { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: auto; pointer-events: none; }
 .studio { display: flex; gap: 6px; flex-wrap: wrap; padding: 2px 0 6px; }
 .studio .btn.on { background: var(--warn, #e8a33b); color: var(--on-accent, #fff); }
 .music-fit { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; min-width: min(420px, 86vw); }

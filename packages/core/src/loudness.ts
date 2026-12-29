@@ -166,3 +166,37 @@ export function master(channels: Float32Array[], rate: number, target = -14, cei
   }
   return { lufs: +measured.toFixed(2), truePeak: +truePeak(channels).toFixed(2), gainDb: +gainDb.toFixed(2) };
 }
+
+/** what a mix or a passage measures (plan M10): its integrated loudness, its loudest momentary and short-term moments (LUFS), its true peak (dBTP) */
+export interface LoudnessReport { integrated: number; momentaryMax: number; shortTermMax: number; truePeak: number }
+export function loudnessReport(channels: Float32Array[], rate: number): LoudnessReport {
+  const top = (s: { lufs: number }[]) => s.reduce((m, b) => Math.max(m, b.lufs), -Infinity);
+  return {
+    integrated: integratedLoudness(channels, rate),
+    momentaryMax: top(loudnessSeries(channels, rate, 'momentary')),
+    shortTermMax: top(loudnessSeries(channels, rate, 'short-term')),
+    truePeak: truePeak(channels),
+  };
+}
+
+/** where a film plays, and the loudness it is brought to there (LUFS) with the true peak it allows (dBTP) */
+export const PLATFORM_TARGETS = [
+  { id: 'youtube', lufs: -14, peak: -1 },
+  { id: 'tiktok', lufs: -14, peak: -1 },
+  { id: 'instagram', lufs: -14, peak: -1 },
+  { id: 'spotify', lufs: -14, peak: -1 },
+  { id: 'podcast', lufs: -16, peak: -1 },
+  { id: 'tv', lufs: -23, peak: -1 },
+] as const;
+export type PlatformId = (typeof PLATFORM_TARGETS)[number]['id'];
+
+/**
+ * A mix against a platform: within a loudness unit of its target, too loud
+ * (it will be turned down, and its peaks with it) or too quiet (it will
+ * sound weak, or be lifted into its own peaks); `peak` when its true peak
+ * goes over what the platform allows. `by` is how far from the target (LU).
+ */
+export function platformVerdict(r: Pick<LoudnessReport, 'integrated' | 'truePeak'>, target: { lufs: number; peak: number }): { level: 'ok' | 'loud' | 'quiet'; by: number; peak: boolean } {
+  const by = Number.isFinite(r.integrated) ? r.integrated - target.lufs : -Infinity;
+  return { level: Math.abs(by) <= 1 ? 'ok' : by > 0 ? 'loud' : 'quiet', by: +by.toFixed(1), peak: r.truePeak > target.peak };
+}

@@ -5,6 +5,8 @@
 // breaths between the sentences brought down. Each is a pure function of
 // the samples.
 
+import { fft } from './spectrum.ts';
+
 const TAU = 2 * Math.PI;
 
 /** the energy of one frequency over the samples (Goertzel) */
@@ -164,28 +166,13 @@ export function declick(x: Float32Array, rate: number): { samples: Float32Array;
   return { samples: y, clicks };
 }
 
-/** a real FFT of a frame, in place (re, im), radix 2 */
+/** the FFT of a frame in place, or its inverse (the forward one on the conjugate, conjugated and scaled) */
 function fftInPlace(re: Float64Array, im: Float64Array, inverse = false) {
+  if (!inverse) { fft(re, im); return; }
   const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
-  }
-  for (let len = 2; len <= n; len <<= 1) {
-    const ang = ((inverse ? 1 : -1) * TAU) / len, wr = Math.cos(ang), wi = Math.sin(ang);
-    for (let i = 0; i < n; i += len) {
-      let cr = 1, ci = 0;
-      for (let k = 0; k < len / 2; k++) {
-        const ar = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci, ai = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
-        re[i + k + len / 2] = re[i + k] - ar; im[i + k + len / 2] = im[i + k] - ai;
-        re[i + k] += ar; im[i + k] += ai;
-        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
-      }
-    }
-  }
-  if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+  for (let i = 0; i < n; i++) im[i] = -im[i];
+  fft(re, im);
+  for (let i = 0; i < n; i++) { re[i] /= n; im[i] = -im[i] / n; }
 }
 
 /**

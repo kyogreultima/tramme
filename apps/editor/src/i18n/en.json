@@ -2113,6 +2113,11 @@
     "cliDefault": "Its default model"
   },
   "settings": {
+    "waveView": "Sound clips",
+    "waveViewHint": "How a sound shows in the timeline: its waveform, the same in decibels (the quiet parts show), or its spectrogram. Clipped parts are red.",
+    "waveLinear": "Waveform",
+    "waveLog": "Decibels",
+    "waveSpectrogram": "Spectrogram",
     "fadeSeconds": "Fade length",
     "fadeSecondsHint": "The fade a double-click on a sound's edge puts in the timeline.",
     "fadeCurve": "Fade shape",
@@ -2360,6 +2365,10 @@
     "jklPlaybackHint": "L plays forwards (faster each time), J backwards, K stops. J and K then no longer go to the keys, and L no longer links clips."
   },
   "timeline": {
+    "momentaryLoudness": "Momentary",
+    "integratedLoudness": "Since play",
+    "measurePassage": "Measure {from}–{to} s",
+    "loudestMoment": "loudest moment",
     "gainKey": "Move a volume key",
     "fadeShape": "Fade shape",
     "fadeShapeName": "Set the fade shape",
@@ -4454,6 +4463,23 @@
     "choose": "Choose",
     "label": "Fit the music",
     "done": "Music fitted: {name}"
+  },
+  "loudness": {
+    "title": "Loudness",
+    "measure": "Measure the sound",
+    "measured": "The export measures {lufs} LUFS, true peak {peak} dBTP",
+    "aimed": "brought to {lufs} LUFS",
+    "youtube": "YouTube",
+    "tiktok": "TikTok",
+    "instagram": "Instagram",
+    "spotify": "Spotify",
+    "podcast": "Podcast",
+    "tv": "Television (EBU)",
+    "ok": "right",
+    "loud": "{by} LU too loud: it will be turned down",
+    "quiet": "{by} LU too quiet",
+    "peaks": "peaks over -1 dBTP",
+    "aim": "Aim here"
   },
   "eq": {
     "section": "Equaliser",

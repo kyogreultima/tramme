@@ -1,6 +1,7 @@
 import { loudnessSeries, truePeakEnvelope } from '@tramme/core';
 
-export interface MasterReading { lufs: number | null; truePeak: number }
+/** short-term (3 s) loudness, and since playing began (plan M10): the momentary (400 ms) loudness and the integrated one, gated as BS.1770 gates it */
+export interface MasterReading { lufs: number | null; truePeak: number; momentary?: number | null; integrated?: number | null }
 
 /** A bounded, contiguous three-second stereo window; no frame is counted twice. */
 export class MasterMeter {
@@ -12,6 +13,8 @@ export class MasterMeter {
   private sinceMeasure = 0;
   private frame: number;
   reading: MasterReading = { lufs: null, truePeak: -80 };
+  /** the mean squares of the 400 ms blocks heard since the last reset (one every 100 ms), for the integrated loudness */
+  private blocks: number[] = [];
 
   constructor(rate: number, frame = 0) {
     this.rate = rate;
@@ -23,6 +26,7 @@ export class MasterMeter {
     this.channels.forEach((channel) => channel.fill(0));
     this.tails.forEach((channel) => channel.fill(0));
     this.write = this.filled = this.sinceMeasure = 0;
+    this.blocks = [];
     this.reading = { lufs: null, truePeak: -80 };
   }
 
@@ -80,7 +84,25 @@ export class MasterMeter {
       lufs = loudnessSeries(ordered, this.rate, 'short-term')[0].lufs;
       this.sinceMeasure %= Math.round(this.rate / 10);
     }
-    this.reading = { lufs, truePeak };
+    // the momentary loudness, as soon as 400 ms are heard, and the integrated one from the blocks so far
+    let momentary = this.reading.momentary ?? null, integrated = this.reading.integrated ?? null;
+    const last = Math.round(this.rate * 0.4);
+    if (this.filled >= last && (this.sinceMeasure === 0 || momentary === null)) {
+      const recent = this.channels.map((channel) => {
+        const out = new Float32Array(last);
+        for (let i = 0; i < last; i++) out[i] = channel[(this.write - last + i + size) % size];
+        return out;
+      });
+      momentary = loudnessSeries(recent, this.rate, 'momentary')[0]?.lufs ?? null;
+      if (momentary !== null && momentary > -70) {
+        this.blocks.push(Math.pow(10, (momentary + 0.691) / 10));
+        if (this.blocks.length > 36000) this.blocks.shift();
+        const z = (xs: number[]) => xs.reduce((s, v) => s + v, 0) / xs.length, l = (v: number) => -0.691 + 10 * Math.log10(v);
+        const gate = l(z(this.blocks)) - 10, kept = this.blocks.filter((b) => l(b) > gate);
+        integrated = kept.length ? l(z(kept)) : null;
+      }
+    }
+    this.reading = { lufs, truePeak, momentary, integrated };
     return this.reading;
   }
 }

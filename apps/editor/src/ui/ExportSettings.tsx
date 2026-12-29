@@ -3,6 +3,7 @@
 // advanced part (the codec, a bitrate or a weight not to pass, the rate, the
 // sound's bitrate, the key frames, and the 10 bits the caller puts there).
 
+import { LoudnessCheck } from './LoudnessCheck.tsx';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { EXPORT_LEVELS, type Composition } from '@tramme/core';
@@ -174,6 +175,7 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
           <Select value={String(s.fps ?? 'own')} options={[['own', t('export.fps.own', { n: target?.fps ?? c.fps })], ...[10, 12, 15, 24, 25, 30].map((f) => [String(f), t('common.nFps', { n: f })] as [string, string])]} onChange={(v) => set({ fps: v === 'own' ? undefined : Number(v) })} title={t('common.frameRate')} />
         </div>
       </>}
+      {sound && <LoudnessCheck c={c} />}
       {estimate !== null && <div class="faint export-estimate">{t('export.estimate', { size: `${o.width}×${o.height}`, fps, weight: mb(estimate), length: fmtSeconds(seconds) })}</div>}
       {bitrated && (
         <details class="export-advanced">

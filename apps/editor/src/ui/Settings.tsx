@@ -295,6 +295,9 @@ function Sound() {
       <Row label={t('settings.duckDb')} hint={t('settings.duckDbHint')}>
         <Level value={p.duckDb} min={-40} max={-1} onChange={(v) => setPrefs({ duckDb: v })} />
       </Row>
+      <Row label={t('settings.waveView')} hint={t('settings.waveViewHint')}>
+        <Seg size="sm" value={p.waveView} options={[['linear', t('settings.waveLinear')], ['log', t('settings.waveLog')], ['spectrogram', t('settings.waveSpectrogram')]]} onChange={(v) => setPrefs({ waveView: v as Preferences['waveView'] })} />
+      </Row>
       <Row label={t('settings.fadeSeconds')} hint={t('settings.fadeSecondsHint')}>
         <Level value={p.fadeSeconds} min={0.05} max={5} step={0.05} unit="s" onChange={(v) => setPrefs({ fadeSeconds: v })} />
       </Row>

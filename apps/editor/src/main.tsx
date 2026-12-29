@@ -20,6 +20,7 @@ import { comp, commit, hooks, load, S, screenDoc, select, setTime, undo } from '
 import { measureRhythm } from './critic/rhythm.ts';
 import { transcribeAsset } from './speech.ts';
 import { aiRoute, callTool, chat, chatId, decided, loadChats, runTool, watchCompanion } from './ai/index.ts';
+import { setPrefs } from './settings.ts';
 import { running, send, stop } from './ai/conversation.ts';
 import { App } from './ui/App.tsx';
 import { Home } from './ui/Home.tsx';
@@ -122,7 +123,7 @@ async function openProject(id: string) {
     const { mixComposition } = await import('@tramme/render');
     return mixComposition(S.doc.peek(), S.compId.peek(), (id) => new URL(S.doc.peek().assets[id].src, new URL(S.docUrl.peek(), location.href)).href, o);
   };
-  (window as any).__tramme = { S, screenDoc, preview, select, setTime, undo, commit, runTool, callTool, decided, transcribe: transcribeAsset, exportQueue, send, running, chat, chatId, stop, aiRoute, rhythm, mixAudio };
+  (window as any).__tramme = { S, screenDoc, preview, select, setTime, undo, commit, setPrefs, runTool, callTool, decided, transcribe: transcribeAsset, exportQueue, send, running, chat, chatId, stop, aiRoute, rhythm, mixAudio };
 }
 
 const query = new URLSearchParams(location.search);

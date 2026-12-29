@@ -5,7 +5,7 @@ import { MasterMeter } from './master-meter.ts';
 export const METER_FLOOR = -80;
 /** Cannot collide with a document track id. */
 export const MASTER_METER_ID = '$master';
-export interface LevelReading { peak: number; rms: number; hold: number; clipped: boolean; lufs?: number | null; truePeak?: number }
+export interface LevelReading { peak: number; rms: number; hold: number; clipped: boolean; lufs?: number | null; truePeak?: number; momentary?: number | null; integrated?: number | null }
 const db = (amplitude: number) => Math.max(METER_FLOOR, 20 * Math.log10(amplitude));
 
 export class LevelMeter {
@@ -107,7 +107,7 @@ export class MeterTaps {
     return readings;
   }
 
-  reset(id: string) { this.clipped.delete(id); this.taps.get(id)?.meter.reset(); }
+  reset(id: string) { this.clipped.delete(id); this.taps.get(id)?.meter.reset(); this.taps.get(id)?.master?.reset(); }
   clear(newProject = false) { this.detach(); this.sources.clear(); if (newProject) this.clipped.clear(); }
 }
 

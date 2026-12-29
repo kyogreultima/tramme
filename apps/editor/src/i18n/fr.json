@@ -2113,6 +2113,11 @@
     "cliDefault": "Son modèle par défaut"
   },
   "settings": {
+    "waveView": "Clips de son",
+    "waveViewHint": "Comment un son apparaît dans la timeline : sa forme d'onde, la même en décibels (les passages faibles se voient) ou son spectrogramme. Les passages écrêtés sont en rouge.",
+    "waveLinear": "Forme d'onde",
+    "waveLog": "Décibels",
+    "waveSpectrogram": "Spectrogramme",
     "fadeSeconds": "Durée des fondus",
     "fadeSecondsHint": "Le fondu qu'un double-clic sur le bord d'un son pose dans la timeline.",
     "fadeCurve": "Forme des fondus",
@@ -2360,6 +2365,10 @@
     "jklPlaybackHint": "L lit en avant (plus vite à chaque fois), J en arrière, K arrête. J et K ne vont alors plus aux clés, et L ne lie plus les clips."
   },
   "timeline": {
+    "momentaryLoudness": "Momentané",
+    "integratedLoudness": "Depuis la lecture",
+    "measurePassage": "Mesurer {from}–{to} s",
+    "loudestMoment": "moment le plus fort",
     "gainKey": "Déplacer une clé de volume",
     "fadeShape": "Forme du fondu",
     "fadeShapeName": "Régler la forme du fondu",
@@ -7011,6 +7020,23 @@
     "choose": "Choisir",
     "label": "Ajuster la musique",
     "done": "Musique ajustée : {name}"
+  },
+  "loudness": {
+    "title": "Niveau sonore",
+    "measure": "Mesurer le son",
+    "measured": "L'export mesure {lufs} LUFS, crête vraie {peak} dBTP",
+    "aimed": "amené à {lufs} LUFS",
+    "youtube": "YouTube",
+    "tiktok": "TikTok",
+    "instagram": "Instagram",
+    "spotify": "Spotify",
+    "podcast": "Podcast",
+    "tv": "Télévision (EBU)",
+    "ok": "juste",
+    "loud": "trop fort de {by} LU : il sera baissé",
+    "quiet": "trop faible de {by} LU",
+    "peaks": "crêtes au-dessus de -1 dBTP",
+    "aim": "Viser"
   },
   "eq": {
     "section": "Égaliseur",

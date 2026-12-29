@@ -40,7 +40,7 @@ import { timeCurveSamples } from '../nesting.ts';
 import { freezeOps, hasSpeed, rampOps, readSpeed, reverseOps, speedOf, speedOps } from '../clip-speed.ts';
 import { openTextBox } from './LayerNote.tsx';
 import { followScroll, frameSpan, inWindow, selectionSpan, thinKeys, viewWindow, visibleRows, zoomKeeping } from '../timeline-view.ts';
-import { peaksOf, wavePath, wavesReady } from '../waveforms.ts';
+import { clipMarks, drawSpectrogram, peaksOf, spectrogramOf, wavePath, wavesReady } from '../waveforms.ts';
 import { m, t, tr } from '../i18n/index.ts';
 import { choiceFits, choiceName, choiceOf, choiceOfWord, cutFraction, cutNear, loneTransitionOf, lonePlan, outgoingOf, withoutLoneOps, sameChoice, transitionChoices, transitionOf, transitionPlan, type TransitionChoice } from '../transitions.ts';
 import { laneHeight, TrackHeader } from './timeline/Tracks.tsx';
@@ -896,9 +896,28 @@ export function Wave({ asset, offset, seconds, rate, width, class: cls }: { asse
   if (!r || width < 8) return null;
   let url: string;
   try { url = r.assets.url(asset); } catch { return null; }
+  const view = prefs.value.waveView;
+  if (view === 'spectrogram') return <ClipSpectrogram url={url} offset={offset} seconds={seconds} rate={rate} width={width} class={cls} />;
   const p = peaksOf(url);
   if (!p) return null;
-  return <svg class={cls} viewBox={`0 0 ${width} 100`} preserveAspectRatio="none" aria-hidden="true"><path d={wavePath(p, offset, seconds, rate, width)} /></svg>;
+  // the parts of the file at full scale, in red (plan M10)
+  const clips = clipMarks(p, offset, seconds, rate, width);
+  return <svg class={cls} viewBox={`0 0 ${width} 100`} preserveAspectRatio="none" aria-hidden="true" data-wave={view}>
+    <path d={wavePath(p, offset, seconds, rate, width, view)} />
+    {clips.map(([a, b], i) => <rect key={i} class="wave-clip" x={a} y={0} width={b - a} height={100} />)}
+  </svg>;
+}
+
+/** a clip's spectrogram (plan M10): its frequencies over time, the low ones at the bottom */
+function ClipSpectrogram({ url, offset, seconds, rate, width, class: cls }: { url: string; offset: number; seconds: number; rate: number; width: number; class?: string }) {
+  void wavesReady.value;
+  const canvas = useRef<HTMLCanvasElement>(null), sp = spectrogramOf(url), w = Math.min(4096, Math.max(1, Math.round(width)));
+  useLayoutEffect(() => {
+    const c = canvas.current;
+    if (c && sp) drawSpectrogram(c.getContext('2d')!, sp, offset, seconds, rate, c.width, c.height);
+  });
+  if (!sp) return null;
+  return <canvas ref={canvas} class={`${cls ?? ''} spectrogram`} width={w} height={48} aria-hidden="true" data-spectrogram />;
 }
 
 /** the waveform of an audio clip */
