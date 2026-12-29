@@ -117,7 +117,12 @@ async function openProject(id: string) {
   // send, running, chat and stop drive a turn of the assistant as the message box does; rhythm measures the composition on screen as the critic does
   const rhythm = () => measureRhythm(comp.peek().duration, (t) => preview.thumbnail(t, 480));
   // transcribe starts a media's transcription as its Transcribe button does (the proofs, scripts/proofs.ts); callTool runs one of the assistant's own tools as a model calls it
-  (window as any).__tramme = { S, screenDoc, preview, select, setTime, undo, commit, runTool, callTool, transcribe: transcribeAsset, exportQueue, send, running, chat, chatId, stop, aiRoute, rhythm };
+  // mixAudio: the composition's sound as the export mixes it (plan M1's checks read its samples)
+  const mixAudio = async (o: Record<string, unknown> = {}) => {
+    const { mixComposition } = await import('@tramme/render');
+    return mixComposition(S.doc.peek(), S.compId.peek(), (id) => new URL(S.doc.peek().assets[id].src, new URL(S.docUrl.peek(), location.href)).href, o);
+  };
+  (window as any).__tramme = { S, screenDoc, preview, select, setTime, undo, commit, runTool, callTool, transcribe: transcribeAsset, exportQueue, send, running, chat, chatId, stop, aiRoute, rhythm, mixAudio };
 }
 
 const query = new URLSearchParams(location.search);

@@ -6,7 +6,7 @@
 // composition's loudness, its true peak held under -1 dBTP. Also: the WAV
 // encoder, and the synth that turns a sound's code into samples.
 
-import { audioClips, clipFileTime, curveAt, delayTimeSeconds, gainAt, gainMoves, needsPitch, pitchRatio, integratedLoudness, master, soundMix, type AudioClip, type AudioEffect, type SoundMix, type TrammeDoc } from '@tramme/core';
+import { audioClips, clipFileTime, curveAt, LOOP_FADE, delayTimeSeconds, gainAt, gainMoves, needsPitch, pitchRatio, integratedLoudness, master, soundMix, type AudioClip, type AudioEffect, type SoundMix, type TrammeDoc } from '@tramme/core';
 import { loadPitch } from './pitch.ts';
 
 export const MIX_RATE = 48000;
@@ -213,6 +213,23 @@ export function clipChain(ctx: BaseAudioContext, clip: AudioClip, out: AudioNode
   stages.push(...eqStages(ctx, clip.eqLow, clip.eqMid, clip.eqMidFreq, 0.9, clip.eqHigh));
   // the compressor: the loud moments brought down (a voice kept level), harder as `compress` grows
   if (clip.compress > 0) stages.push(compressor(ctx, clip.compress));
+  // the micro-fades where the clip cuts its file (plan M1), as exact ramps: a gain curve sampled 100 times a second
+  // would smear 3 ms
+  if (clip.edgeIn || clip.edgeOut) {
+    const edge = ctx.createGain(), at = (t: number) => startAt + (t - from);
+    // its value before the first event is its value: the first sample, a fraction of a sample early, stays faded
+    const k = clip.edgeIn && begin < clip.at + clip.edgeIn ? Math.max(0, (begin - clip.at) / clip.edgeIn) : 1;
+    edge.gain.value = k;
+    if (k < 1) {
+      edge.gain.setValueAtTime(k, at(begin));
+      edge.gain.linearRampToValueAtTime(1, at(clip.at + (clip.edgeIn ?? 0)));
+    }
+    if (clip.edgeOut && end - clip.edgeOut > begin) {
+      edge.gain.setValueAtTime(1, at(end - clip.edgeOut));
+      edge.gain.linearRampToValueAtTime(0, at(end));
+    }
+    stages.push(edge);
+  }
   const gain = ctx.createGain();
   stages.push(gain);
   stages.reduce((a, b) => (outOf.get(a) ?? a).connect(b));
@@ -296,6 +313,44 @@ function voiceStages(ctx: BaseAudioContext, clip: AudioClip, stages: AudioNode[]
   }
 }
 
+const looped = new WeakMap<AudioBuffer, Map<string, { buffer: AudioBuffer; start: number; end: number }>>();
+/**
+ * A file whose looped section wraps without a click (plan M1): the last 10 ms before the loop's end mixed into
+ * what comes just before its start (equal power), so the wave at the wrap is the wave at the start. A loop that
+ * starts at the file's start has nothing before it: its first 10 ms take in the 10 ms before its end instead, and
+ * the loop ends 10 ms earlier.
+ */
+export function loopBuffer(ctx: BaseAudioContext, buffer: AudioBuffer, loopStart: number, loopEnd: number): { buffer: AudioBuffer; start: number; end: number } {
+  const key = `${loopStart}:${loopEnd}`, cache = looped.get(buffer) ?? new Map<string, { buffer: AudioBuffer; start: number; end: number }>();
+  looped.set(buffer, cache);
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const rate = buffer.sampleRate, s0 = Math.round(loopStart * rate), s1 = Math.round(loopEnd * rate);
+  const n = Math.min(Math.round(LOOP_FADE * rate), Math.floor((s1 - s0) / 2));
+  const out = ctx.createBuffer(buffer.numberOfChannels, buffer.length, rate);
+  let end = loopEnd;
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+    const src = buffer.getChannelData(ch), dst = out.getChannelData(ch);
+    dst.set(src);
+    if (n < 2) continue;
+    if (s0 >= n) {
+      // the tail turns into what precedes the start
+      for (let i = 0; i < n; i++) { const u = (i + 1) / n; dst[s1 - n + i] = src[s1 - n + i] * Math.cos((Math.PI / 2) * u) + src[s0 - n + i] * Math.sin((Math.PI / 2) * u); }
+      // the few samples past the end, which the player reads between two samples at the wrap, already the start's
+      for (let k = 0; k < 4 && s1 + k < dst.length; k++) dst[s1 + k] = src[s0 + k];
+    } else {
+      // the head starts as the tail goes on, then becomes itself; the loop ends where that tail began
+      for (let i = 0; i < n; i++) { const u = i / n; dst[s0 + i] = src[s1 - n + i] * Math.cos((Math.PI / 2) * u) + src[s0 + i] * Math.sin((Math.PI / 2) * u); }
+      end = (s1 - n) / rate;
+      for (let k = 0; k < 4 && s1 - n + k < dst.length; k++) dst[s1 - n + k] = dst[s0 + k];
+    }
+  }
+  // the loop's points on whole samples, where the blend was made
+  const made = { buffer: out, start: s0 / rate, end: end === loopEnd ? s1 / rate : end };
+  cache.set(key, made);
+  return made;
+}
+
 /** plays a decoded clip into `out`; null when it is over at `from` */
 export function playClip(ctx: BaseAudioContext, clip: AudioClip, buffer: AudioBuffer, out: AudioNode, startAt: number, from: number): AudioBufferSourceNode | null {
   const skip = Math.max(0, from - clip.at);
@@ -308,8 +363,11 @@ export function playClip(ctx: BaseAudioContext, clip: AudioClip, buffer: AudioBu
   const raw = clipFileTime(clip, clip.at + skip);
   const offset = loops && raw > loopStart ? loopStart + ((raw - loopStart) % (loopEnd - loopStart)) : raw;
   if (length <= 0 || offset >= buffer.duration) return null;
+  // a clip that ends with its file needs no fade there (plan M1)
+  if (clip.edgeOut && !loops && clipFileTime(clip, clip.at + clip.duration) >= buffer.duration - 1e-4) clip = { ...clip, edgeOut: undefined };
   const src = ctx.createBufferSource();
-  src.buffer = buffer;
+  const looped = loops ? loopBuffer(ctx, buffer, loopStart, loopEnd) : null;
+  src.buffer = looped?.buffer ?? buffer;
   src.playbackRate.value = clip.rate;
   if (clip.rateCurve) {
     // the speed curve, sampled as the gain curves are: the same live and offline
@@ -319,7 +377,7 @@ export function playClip(ctx: BaseAudioContext, clip: AudioClip, buffer: AudioBu
     src.playbackRate.value = values[0];
     if (end > begin) src.playbackRate.setValueCurveAtTime(values, startAt + Math.max(0, clip.at - from), end - begin);
   }
-  if (loops) { src.loop = true; src.loopStart = loopStart; src.loopEnd = loopEnd; }
+  if (loops) { src.loop = true; src.loopStart = looped?.start ?? loopStart; src.loopEnd = looped?.end ?? loopEnd; }
   src.connect(clipChain(ctx, clip, out, startAt, from));
   src.start(startAt + Math.max(0, clip.at - from), offset, length);
   return src;

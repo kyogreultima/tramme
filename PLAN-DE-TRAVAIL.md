@@ -1758,10 +1758,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 **Où** : `packages/render/src/audio.ts` (`clipChain`), `packages/core/src/audio.ts` (`gainAt` l. 371), `packages/core/src/audio-effects.ts`, `apps/editor/src/ui/Mixer.tsx`, `apps/editor/src/sound.ts`.
 **Règle du lot** : aperçu et export passent par la **même** chaîne ; chaque réglage est vérifié sur le fichier exporté (niveau, crête, spectre), pas seulement à l'oreille.
 
-- [ ] **M1 · Un clic à chaque coupe** `bug` `mesuré` `S`
+- [x] **M1 · Un clic à chaque coupe** `bug` `mesuré` `S`
   - **Constat** : un son coupé au milieu de son onde commence et finit d'un coup : saut de 0,221 contre 0,0069 pour le son lui-même (32 fois plus), audible comme un clic. `gainAt` ne met un fondu que si `fadeIn` ou `fadeOut` est réglé.
   - **À faire** : un micro-fondu de 3 ms à chaque bord de clip **qui n'est pas le début ou la fin du fichier**, sauf si le clip voisin continue exactement le même fichier au même endroit (une coupe sans retrait ne doit rien changer : deux moitiés recollées = l'original, à 1/32 768 près). Même règle pour une boucle (fondu enchaîné de 10 ms) et pour `muted`.
   - **Fini quand** : un test coupe une sinusoïde à 20 endroits : aucun saut supérieur à 1,5 fois la pente du signal ; un clip coupé puis recollé est identique.
+  - **Fait** : micro-fondu de 3 ms à chaque bord de clip qui coupe son fichier (`edgeIn`/`edgeOut` dans `audioClips`, rampes exactes dans `clipChain`), aucun au début du fichier, à sa fin (le moteur la connaît) ni quand le clip voisin reprend le même fichier au même endroit ; boucle enchaînée sur 10 ms (`loopBuffer`, points de boucle sur des échantillons entiers) ; aperçu et export par la même chaîne ; `muted` coupe le clip entier (pas de bord au milieu) ; tests `packages/cli/test/editor/audio-cuts.test.ts` (sinusoïde coupée à 20 endroits : saut ≤ 1,5 fois la pente ; deux moitiés recollées identiques, écart 0 ; boucle sans saut), `apps/editor/test/mix-references-browser.test.ts` (cas « coupe au milieu d'une onde » désormais mesuré), `packages/render/test/audio.test.ts`.
 
 - [ ] **M2 · Fondus à la souris** `amélioration` `lu` `S`
   - Les poignées de fondu existent (`ClipFades`, `Timeline.tsx:708`). Ajouter la forme (linéaire, puissance égale, logarithmique, en S), le fondu enchaîné automatique quand deux sons se chevauchent, des valeurs par défaut réglables, l'affichage de la courbe sur la forme d'onde.

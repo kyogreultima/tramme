@@ -74,6 +74,33 @@ export interface AudioClip {
   reverb: number;
   /** left (-1) to right (1), from the mixer's pan of its track; absent: centred */
   pan?: number;
+  /** seconds of a micro-fade at its start and its end where it cuts its file in the middle (plan M1): no click; absent where it starts or ends with its file, or goes on from (or into) the clip that plays the same file next to it */
+  edgeIn?: number;
+  edgeOut?: number;
+}
+
+/** the length of the micro-fade at a cut (plan M1): short enough not to be heard as a fade, long enough to hide the jump */
+export const EDGE_FADE = 0.003;
+/** the crossfade at a loop's wrap (plan M1) */
+export const LOOP_FADE = 0.01;
+
+/**
+ * Where each clip cuts its file in the middle: a micro-fade there, unless the clip starts at the file's start (or
+ * ends at its end), or the clip beside it plays on the same file from exactly where it stops, so a cut with nothing
+ * taken out changes nothing.
+ */
+function edgeFades(clips: AudioClip[]) {
+  const steady = (c: AudioClip) => !c.rateCurve && c.loopStart === undefined;
+  const fileEnd = (c: AudioClip) => clipFileTime(c, c.at + c.duration);
+  const follows = (p: AudioClip, c: AudioClip) => p !== c && p.asset === c.asset && steady(p) && steady(c) && Math.abs(p.rate - c.rate) < 1e-9
+    && Math.abs(p.at + p.duration - c.at) < 1e-6 && Math.abs(fileEnd(p) - c.offset) < 1e-5;
+  for (const c of clips) {
+    // the file's end is the renderer's to know (it has the file): it drops the fade there
+    const startsFile = c.offset <= 1e-6, endsFile = false;
+    const edge = Math.min(EDGE_FADE, c.duration / 2);
+    if (!startsFile && !clips.some((p) => follows(p, c))) c.edgeIn = edge; else delete c.edgeIn;
+    if (!endsFile && !clips.some((n) => follows(c, n))) c.edgeOut = edge; else delete c.edgeOut;
+  }
 }
 
 /** what a sound's names say it is, when its layer does not say its role (a layer's length says nothing: an effect often runs to the end) */
@@ -267,6 +294,7 @@ export function audioClips(doc: TrammeDoc, compId: string, seen: ReadonlySet<str
     }
   }
   crossfades(comp, clips);
+  edgeFades(clips);
   return clips.sort((a, b) => a.at - b.at);
 }
 

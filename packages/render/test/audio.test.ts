@@ -139,3 +139,26 @@ describe('clipChain', () => {
     expect([compressors[0].threshold.value, compressors[0].ratio.value, compressors[0].knee.value]).toEqual([-21, 7, 24]);
   });
 });
+
+describe('the cuts in a file (plan M1)', () => {
+  const two = (b: Record<string, unknown>) => {
+    const doc = withSound({});
+    const c = doc.compositions[doc.root];
+    c.layers.a = { type: 'audio', in: 0, out: 1, props: { audio: 'snd' } } as never;
+    c.layers.b = { type: 'audio', in: 1, out: 2, props: { audio: 'snd', ...b } } as never;
+    c.order = ['a', 'b'];
+    return audioClips(doc, doc.root);
+  };
+  it('fades where a clip cuts its file in the middle, not where it starts with the file', () => {
+    const [a, b] = two({ start: 3 });
+    expect(a.edgeIn).toBeUndefined();
+    expect(a.edgeOut).toBe(0.003);
+    expect(b.edgeIn).toBe(0.003);
+  });
+  it('leaves a cut with nothing taken out as it was', () => {
+    const [a, b] = two({ start: 1 });
+    expect(a.edgeOut).toBeUndefined();
+    expect(b.edgeIn).toBeUndefined();
+    expect(b.edgeOut).toBe(0.003); // its end is the renderer's to judge, with the file in hand
+  });
+});

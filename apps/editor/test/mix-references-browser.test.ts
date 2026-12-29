@@ -36,8 +36,8 @@ const MIXES: Mix[] = [
   { name: 'one tone, quieter', duration: 3, clips: [{ src: 'low', in: 0.5, out: 2.5, gain: -6 }], edges: [] },
   { name: 'two tones overlapping', duration: 3, clips: [{ src: 'low', in: 0, out: 2 }, { src: 'high', in: 1, out: 3, gain: -3 }], edges: [] },
   { name: 'a fade in and out', duration: 3, clips: [{ src: 'low', in: 0.5, out: 2.5, fadeIn: 0.5, fadeOut: 0.5 }], edges: [] },
-  // a tone cut in the middle of its wave: its start and its end jump (a micro-fade at each edge is plan M1)
-  { name: 'a cut in the middle of a wave', duration: 3, clips: [{ src: 'low', in: 1, out: 2.0011, start: 0.0011 }], edges: [], awaits: 'M1' },
+  // a tone cut in the middle of its wave: a micro-fade at each edge (plan M1)
+  { name: 'a cut in the middle of a wave', duration: 3, clips: [{ src: 'low', in: 1, out: 2.0011, start: 0.0011 }], edges: [] },
   // the master as a composition finishes it when its sound says nothing: -14 LUFS, the true peak under -1 dB
   { name: 'mastered', duration: 3, clips: [{ src: 'low', in: 0, out: 3 }, { src: 'high', in: 1, out: 2 }], edges: [], master: true },
 ];
@@ -55,7 +55,8 @@ function expected(m: Mix): Float32Array {
   }
   return out;
 }
-const onsets = (x: Float32Array) => { const out: number[] = []; let quiet = true; for (let i = 0; i < x.length; i++) { const loud = Math.abs(x[i]) > 0.02; if (loud && quiet) out.push(i / RATE); if (loud) quiet = false; else if (i % 480 === 0) { let any = false; for (let j = i; j < Math.min(x.length, i + 480); j++) if (Math.abs(x[j]) > 0.02) any = true; quiet = !any; } } return out; };
+/** where each sound starts: a loud sample after 10 ms of quiet (looked at behind, so a start that fades in for a few samples still counts) */
+const onsets = (x: Float32Array) => { const out: number[] = []; let last = -Infinity; for (let i = 0; i < x.length; i++) { if (Math.abs(x[i]) <= 0.02) continue; if (i - last > 480) out.push(i / RATE); last = i; } return out; };
 /** the worst jump around an edge, against the slope of the source there (the most a tone of its pitch and level moves in a sample) */
 function click(x: Float32Array, at: number, slope: number): number {
   const i = Math.round(at * RATE);
