@@ -52,6 +52,8 @@ export interface Preferences {
   micId: string;
   micNoiseSuppression: boolean;
   preRoll: number;
+  /** timecodes at 29.97 and 59.94 drop frame numbers at the minutes, to follow the clock (plan N3) */
+  dropFrame: boolean;
   /** the project's script scrolled with the shots while a voice-over records */
   voiceScript: boolean;
   /** family ids the user does not want to hear or see again in searches */
@@ -141,7 +143,7 @@ export interface Preferences {
 
 export const DEFAULT_PREFERENCES: Preferences = {
   language: 'auto', theme: DEFAULT_THEME, view: 'studio', motion: 'auto', still: 'display', blur: 'document', exactFrames: true, scrubAudio: true, sandboxPreview: false,
-  effectsDb: -8, musicDb: -14, duckDb: -12, varySounds: true, pairSounds: false, defaultTransition: 'crossfade', defaultTransitionSeconds: 0.5, fadeSeconds: 0.5, fadeCurve: 'linear', waveView: 'linear', micId: '', micNoiseSuppression: false, preRoll: 0, voiceScript: true, bannedSounds: [], confirmPaid: true, paidPerTurn: 10, voiceProvider: 'auto', voiceShortlist: {}, voice: '', voiceModel: '', previewVolume: 1, previewMuted: false, proxies: true, prepare: true, lightEffects: true, quickMarks: false, fontFavourites: [], curveFavourites: [], fontRecent: [], models: {}, pluginsOff: [], grants: [], areaConfirm: 'always', assistantTranscribes: false, assistantFetchesReal: false, acceptReadings: false, checkUpdates: true, lastUpdateCheck: 0, updateNotified: '', recentCommands: [], recentSearch: [], quickLauncher: false,
+  effectsDb: -8, musicDb: -14, duckDb: -12, varySounds: true, pairSounds: false, defaultTransition: 'crossfade', defaultTransitionSeconds: 0.5, fadeSeconds: 0.5, fadeCurve: 'linear', waveView: 'linear', micId: '', micNoiseSuppression: false, preRoll: 0, voiceScript: true, dropFrame: true, bannedSounds: [], confirmPaid: true, paidPerTurn: 10, voiceProvider: 'auto', voiceShortlist: {}, voice: '', voiceModel: '', previewVolume: 1, previewMuted: false, proxies: true, prepare: true, lightEffects: true, quickMarks: false, fontFavourites: [], curveFavourites: [], fontRecent: [], models: {}, pluginsOff: [], grants: [], areaConfirm: 'always', assistantTranscribes: false, assistantFetchesReal: false, acceptReadings: false, checkUpdates: true, lastUpdateCheck: 0, updateNotified: '', recentCommands: [], recentSearch: [], quickLauncher: false,
   pictureProvider: 'auto', pictureQuality: 'auto', pictureSize: 'large', styleFrames: 2,
   videoProvider: 'auto', videoSeconds: 8, dictation: 'auto', dictationPicked: false, watermark: true, watermarkTold: false, recordTold: false, beatGrid: 0, timelineFollow: 'page', jklPlayback: false, onion: ONION_DEFAULT, shortcuts: { profile: 'tramme', keys: {} },
 };
@@ -220,6 +222,7 @@ export function checked(saved: Partial<Preferences>): Preferences {
     p.micNoiseSuppression = p.micNoiseSuppression === true;
     p.preRoll = within(p.preRoll, d.preRoll, 0, 10);
     p.voiceScript = p.voiceScript !== false;
+    p.dropFrame = p.dropFrame !== false;
     p.bannedSounds = Array.isArray(p.bannedSounds) ? [...new Set(p.bannedSounds.filter((x) => typeof x === 'string'))] : [];
     p.confirmPaid = p.confirmPaid !== false;
     p.paidPerTurn = Math.round(within(p.paidPerTurn, d.paidPerTurn, 0, 100));

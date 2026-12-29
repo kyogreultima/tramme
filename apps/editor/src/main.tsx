@@ -20,7 +20,8 @@ import { comp, commit, hooks, load, S, screenDoc, select, setTime, undo } from '
 import { measureRhythm } from './critic/rhythm.ts';
 import { transcribeAsset } from './speech.ts';
 import { aiRoute, callTool, chat, chatId, decided, loadChats, runTool, watchCompanion } from './ai/index.ts';
-import { setPrefs } from './settings.ts';
+import { prefs, setPrefs } from './settings.ts';
+import { setDropFrame } from './model.ts';
 import { running, send, stop } from './ai/conversation.ts';
 import { App } from './ui/App.tsx';
 import { Home } from './ui/Home.tsx';
@@ -198,6 +199,8 @@ boot().then(() => {
     startRouter();
     // each page of the home and the account, as the router changes them
     effect(() => trackPage(route.value.path));
+    // the timecode drops frame numbers at 29.97 and 59.94 as the settings say (plan N3)
+    effect(() => setDropFrame(prefs.value.dropFrame));
     render(<Pages />, root);
     lift();
     void answerNotices(query);

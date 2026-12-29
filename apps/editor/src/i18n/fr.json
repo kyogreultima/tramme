@@ -2184,6 +2184,8 @@
     "cliDefault": "Son modèle par défaut"
   },
   "settings": {
+    "dropFrame": "Timecode à images sautées",
+    "dropFrameHint": "À 29,97 et 59,94 i/s, le timecode saute des numéros d'image à chaque minute (sauf toutes les dix) pour suivre l'horloge, écrit 00:01:00;02.",
     "waveView": "Clips de son",
     "waveViewHint": "Comment un son apparaît dans la timeline : sa forme d'onde, la même en décibels (les passages faibles se voient) ou son spectrogramme. Les passages écrêtés sont en rouge.",
     "waveLinear": "Forme d'onde",

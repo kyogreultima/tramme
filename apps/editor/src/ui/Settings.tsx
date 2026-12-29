@@ -126,6 +126,9 @@ function Preview() {
       <Row label={t('settings.playAtTheComposition')} hint={t('settings.likeTheExport24')}>
         <Toggle on={p.exactFrames} onChange={(v) => setPrefs({ exactFrames: v })} />
       </Row>
+      <Row label={t('settings.dropFrame')} hint={t('settings.dropFrameHint')}>
+        <Toggle on={p.dropFrame} onChange={(v) => setPrefs({ dropFrame: v })} />
+      </Row>
       <Row label={t('settings.timelineFollow')} hint={t('settings.timelineFollowHint')}>
         <Seg value={p.timelineFollow} options={[['page', t('settings.followPage')], ['smooth', t('settings.followSmooth')], ['off', t('common.off')]]} onChange={(v) => setPrefs({ timelineFollow: v as Preferences['timelineFollow'] })} />
       </Row>

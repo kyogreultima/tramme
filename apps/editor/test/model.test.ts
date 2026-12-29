@@ -280,3 +280,18 @@ describe('a media layer', () => {
     expect((out.ops[0] as { value: unknown }).value).toMatchObject({ type: 'image', name: 'Sea', in: 1, out: 3, transform: { position: [640, 360] }, props: { image: 'image-sea', size: [1280, 720], fit: 'cover' } });
   });
 });
+
+describe('timecode at camera rates (plan N3)', () => {
+  it('counts frames at the nominal rate, dropping frame numbers at 29.97 when asked', async () => {
+    const { timecode, rulerLabel, parseTime } = await import('../src/model.ts');
+    const fps = 30000 / 1001;
+    expect(timecode(1800 / fps, fps, false)).toBe('01:00:00');
+    expect(timecode(1800 / fps, fps, true)).toBe('01:00;02');
+    expect(timecode(3, 25, true)).toBe('00:03:00');
+    expect(rulerLabel(31 / fps, fps)).toBe('1:01');
+    expect(parseTime('01:00;02', fps)! * fps).toBeCloseTo(1800, 6);
+    expect(parseTime('01:00:00', fps)! * fps).toBeCloseTo(1800, 6);
+    expect(parseTime('1:15', fps)! * fps).toBeCloseTo(45, 6);
+    expect(parseTime('255f', 25)).toBe(10.2);
+  });
+});

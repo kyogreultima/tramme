@@ -1,7 +1,7 @@
 // Pure helpers over the document for the editor: tree order, parents,
 // keyframes, time formatting, and the ops of common edits.
 
-import { addLayer, animatedProps, backdropOf, carriedStart, colourOf, contrastRatio, luminance, readableColor, type NodeType, getAt, keysOf, parentOf, propKind, pointer, propPath, rawProp, setKeyframe, setProp, joinProp, shiftLayerOps, snap, splitLayerOps, splitProp, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type Registry, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
+import { addLayer, frameTimecode, timecodeFrame, animatedProps, backdropOf, carriedStart, colourOf, contrastRatio, luminance, readableColor, type NodeType, getAt, keysOf, parentOf, propKind, pointer, propPath, rawProp, setKeyframe, setProp, joinProp, shiftLayerOps, snap, splitLayerOps, splitProp, staticValue, subtree, trimInOps, type AudioEffect, type Composition, type Registry, type TrammeDoc, type Keyframe, type Layer, type Op, type Prop } from '@tramme/core';
 import { locale, t } from './i18n/index.ts';
 import { chainText } from './effect-chain.ts';
 
@@ -120,15 +120,19 @@ export const slug = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, 
 
 // ── time ─────────────────────────────────────────────────────
 const p2 = (n: number) => String(n).padStart(2, '0');
-/** MM:SS:FF, minutes, seconds and frames */
-export function timecode(t: number, fps: number): string {
-  const f = Math.round(t * fps), total = Math.floor(f / fps), ff = f - total * fps;
-  return `${p2(Math.floor(total / 60))}:${p2(total % 60)}:${p2(ff)}`;
+/** timecodes at 29.97 and 59.94 drop frame numbers to follow the clock, as the settings say (plan N3) */
+let dropFrame = true;
+export const setDropFrame = (on: boolean) => { dropFrame = on; };
+
+/** MM:SS:FF, minutes, seconds and frames counted at the nominal rate; MM:SS;FF where frame numbers are dropped */
+export function timecode(t: number, fps: number, drop = dropFrame): string {
+  const tc = frameTimecode(Math.round(t * fps), fps, drop);
+  return `${p2(tc.h * 60 + tc.m)}:${p2(tc.s)}${tc.drop ? ';' : ':'}${p2(tc.f)}`;
 }
 /** short label for rulers: '2 s' on whole seconds, '2:15' (seconds:frames) otherwise */
 export function rulerLabel(t: number, fps: number): string {
-  const f = Math.round(t * fps), s = Math.floor(f / fps), ff = f - s * fps;
-  return ff ? `${s}:${p2(ff)}` : `${s} s`;
+  const tc = frameTimecode(Math.round(t * fps), fps), s = tc.h * 3600 + tc.m * 60 + tc.s;
+  return tc.f ? `${s}:${p2(tc.f)}` : `${s} s`;
 }
 
 /** parse '8.5' (seconds), '255f' (frames), '08:15' (seconds:frames) or '00:08:15' (minutes:seconds:frames) */
@@ -136,10 +140,11 @@ export function parseTime(text: string, fps: number): number | null {
   const s = text.trim().replace(',', '.');
   if (/^\d+f$/i.test(s)) return parseInt(s, 10) / fps;
   if (/^\d+(\.\d+)?s?$/.test(s)) return parseFloat(s);
-  const parts = s.split(':').map(Number);
+  // timecode, its frames counted at the nominal rate; a ';' before the frames means frame numbers dropped (plan N3)
+  const drop = s.includes(';'), parts = s.split(/[:;]/).map(Number);
   if (parts.some((n) => !Number.isFinite(n))) return null;
-  if (parts.length === 2) return parts[0] + parts[1] / fps;
-  if (parts.length === 3) return parts[0] * 60 + parts[1] + parts[2] / fps;
+  if (parts.length === 2) return timecodeFrame({ h: 0, m: 0, s: parts[0], f: parts[1] }, fps) / fps;
+  if (parts.length === 3) return timecodeFrame({ h: 0, m: parts[0], s: parts[1], f: parts[2] }, fps, drop) / fps;
   return null;
 }
 

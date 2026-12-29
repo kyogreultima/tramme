@@ -2184,6 +2184,8 @@
     "cliDefault": "Its default model"
   },
   "settings": {
+    "dropFrame": "Drop-frame timecode",
+    "dropFrameHint": "At 29.97 and 59.94 fps, the timecode skips frame numbers at each minute (but every tenth) to follow the clock, written 00:01:00;02.",
     "waveView": "Sound clips",
     "waveViewHint": "How a sound shows in the timeline: its waveform, the same in decibels (the quiet parts show), or its spectrogram. Clipped parts are red.",
     "waveLinear": "Waveform",

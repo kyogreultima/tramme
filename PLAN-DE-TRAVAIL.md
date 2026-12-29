@@ -1855,7 +1855,8 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - Découpée en 3 sous-cases :
     - [x] **N3.1** Cadences : 23,976, 29,97 et 59,94 gardées exactes (24000/1001, 30000/1001, 60000/1001) dans le document, proposées partout où une cadence se choisit (accueil, format, export), acceptées par le serveur, et prises d'une vidéo à la création d'un projet.
       - **Fait** : `packages/core/src/rates.ts` : 23,976, 29,97 et 59,94 gardées exactes (`exactRate`, 24000/1001…), écrites pour une personne (`rateLabel`), en fraction pour les fichiers (`rateFraction`, `rateArg`), une cadence mesurée ramenée à la plus proche usuelle à 1 % près (`nearestRate`) ; les huit cadences proposées à l'accueil, dans le menu du format, l'inspecteur de composition et l'export (`rateOptions`) ; le serveur accepte une cadence non entière et `newProject` la rend exacte ; un projet fait d'une vidéo prend sa cadence (29,97 n'est plus arrondi à 30) ; test `packages/core/test/rates.test.ts`.
-    - [ ] **N3.2** Timecode : compté en images entières à la cadence nominale, avec ou sans images sautées (réglage), saisi de même.
+    - [x] **N3.2** Timecode : compté en images entières à la cadence nominale, avec ou sans images sautées (réglage), saisi de même.
+      - **Fait** : timecode compté en images entières à la cadence nominale (`frameTimecode`, `timecodeFrame` dans `rates.ts`), à 29,97 et 59,94 avec images sautées (écrit `00:01:00;02`) ou non selon le réglage « Timecode à images sautées » (oui par défaut) ; règle de la timeline et saisie (`parseTime` lit `;`) de même ; tests dans `rates.test.ts` (une heure lit 01:00:00;00, aller-retour exact) et `model.test.ts`.
     - [ ] **N3.3** Export : le navigateur et la ligne de commande écrivent 30000/1001 ; une mire à 29,97 exportée puis relue sans décalage d'image.
 
 - [ ] **N4 · Recadrer pour chaque format** `amélioration` `lu` `M`
