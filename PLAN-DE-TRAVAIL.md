@@ -1443,6 +1443,12 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **J9 · Dégradés** `fonction` `lu` `M`
   - `Paint` (`packages/core/src/registry.ts`) n'a que `linear` et `radial`. Ajouter `conic` (angulaire), `mesh` (grille de couleurs, 2×2 à 4×4) et `pattern` (image répétée : carreau, échelle, décalage). Poignées dans l'image pour l'angle, le centre et les arrêts ; arrêts animables ; interpolation en OKLab au choix (pas de gris au milieu) ; tramage contre les bandes (`uDither` existe pour les effets) ; 40 dégradés prêts.
+  - Découpée en 4 sous-cases (le mélange en OKLab existe déjà, plan B23) :
+    - [x] **J9.1** Dégradé conique (angulaire) : type, validation, interpolation, aperçu, SVG, Lottie (repli), inspecteur.
+      - **Fait** : type `conic` (`center`, `angle` depuis le haut, sens horaire) : validation, interpolation entre deux clés, aperçu (`createConicGradient`), SVG en motif de 180 coins fins mélangés comme l'aperçu, Lottie en dégradé radial avec un avertissement, « Dégradé conique » dans l'inspecteur avec centre et angle ; tests `packages/core/test/conic.test.ts`, `packages/interop/test/conic-export.test.ts`, `packages/cli/test/editor/conic.test.ts`.
+    - [ ] **J9.2** Dégradé maillé : grille de couleurs de 2×2 à 4×4 sur une boîte, aperçu, exports, inspecteur.
+    - [ ] **J9.3** Motif : une image répétée (carreau, échelle, décalage), chargée comme les autres images, aperçu, SVG, inspecteur.
+    - [ ] **J9.4** Poignées dans l'image pour l'angle, le centre et les arrêts, tramage contre les bandes, 40 dégradés prêts.
 
 - [ ] **J10 · Remplir une forme avec une image ou une vidéo** `fonction` `lu` `S`
   - Aujourd'hui : un calque et un `clip`. Proposer « Mettre dans une forme » (crée la découpe), et `Paint` de type image avec cadrage (`fit`, `focus`), comme le calque Image.

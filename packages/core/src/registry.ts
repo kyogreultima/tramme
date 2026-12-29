@@ -102,6 +102,8 @@ export type Paint =
   | string
   | { type: 'linear'; from: Vec2; to: Vec2; stops: [number, string][]; space?: ColorSpace }
   | { type: 'radial'; center: Vec2; radius: number; stops: [number, string][]; space?: ColorSpace }
+  /** a conic (angular) gradient round `center`, its first stop at `angle` degrees (0: straight up), clockwise (plan J9.1) */
+  | { type: 'conic'; center: Vec2; angle: number; stops: [number, string][]; space?: ColorSpace }
   | null;
 
 /** a path as in Lottie: vertices, in and out tangents relative to each vertex (optional: straight lines) */

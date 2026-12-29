@@ -1449,6 +1449,8 @@
     "none": "Aucune police"
   },
   "inspector": {
+    "conicGradient": "Dégradé conique",
+    "gradientAngle": "Angle de la première couleur (0 : vers le haut)",
     "vertexN": "Sommet {n}",
     "vertexOfMany": "Sommet {n} ({count} choisis)",
     "vertexKind": "Changer un sommet",

@@ -417,7 +417,9 @@ class Exporter {
     const cols = stops.flatMap(([o, c]) => [r3(o), ...rgba01(c).slice(0, 3)]);
     const alphas = stops.flatMap(([o, c]) => [r3(o), rgba01(c)[3]]);
     const g = { p: stops.length, k: { a: 0, k: [...cols, ...alphas] } };
-    const [s, e] = value.type === 'linear' ? [value.from, value.to] : [value.center, [value.center[0] + value.radius, value.center[1]]];
+    // a conic gradient (plan J9.1): Lottie has none, a radial one with its stops instead
+    if (value.type === 'conic') this.warn(`conic gradient of "${layer.name ?? id}": a radial gradient in Lottie, which has no conic one`);
+    const [s, e] = value.type === 'linear' ? [value.from, value.to] : value.type === 'conic' ? [value.center, [value.center[0] + 100, value.center[1]]] : [value.center, [value.center[0] + value.radius, value.center[1]]];
     return { ty: stroke ? 'gs' : 'gf', o: { a: 0, k: 100 }, r: 1, s: { a: 0, k: s.map(r3) }, e: { a: 0, k: e.map(r3) }, t: value.type === 'linear' ? 1 : 2, g, ...strokeExtra };
   }
 

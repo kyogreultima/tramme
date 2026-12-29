@@ -468,7 +468,8 @@ class Checker {
         if (!isObj(v) || !Array.isArray(v.stops)) return 'color or gradient expected';
         if (v.type === 'linear' && !(isVec2(v.from) && isVec2(v.to))) return 'linear gradient: from and to [x, y]';
         if (v.type === 'radial' && !(isVec2(v.center) && isNum(v.radius))) return 'radial gradient: center [x, y] and radius';
-        if (v.type !== 'linear' && v.type !== 'radial') return "gradient: type 'linear' or 'radial'";
+        if (v.type === 'conic' && !(isVec2(v.center) && isNum(v.angle))) return 'conic gradient: center [x, y] and angle';
+        if (v.type !== 'linear' && v.type !== 'radial' && v.type !== 'conic') return "gradient: type 'linear', 'radial' or 'conic'";
         if (v.space !== undefined && !COLOR_SPACES.includes(v.space as ColorSpace)) return "gradient: space 'srgb', 'oklab' or 'oklch'";
         for (const s of v.stops) {
           if (!Array.isArray(s) || !isNum(s[0])) return 'stops [position, color] expected';

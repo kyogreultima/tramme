@@ -847,16 +847,19 @@ function PaintField({ value, ctx, onCommit, onDraft }: { value: Paint; ctx: Ctx;
     else if (k === 'color') onCommit(base);
     // a new gradient mixes in OKLab: no grey in the middle (plan B23); one already there keeps how it mixed
     else if (k === 'linear') onCommit({ type: 'linear', from: [-100, 0], to: [100, 0], stops: [[0, base], [1, '#000000']], space: 'oklab' });
+    // a conic one comes round to its first colour (plan J9.1)
+    else if (k === 'conic') onCommit({ type: 'conic', center: [0, 0], angle: 0, stops: [[0, base], [0.5, '#000000'], [1, base]], space: 'oklab' });
     else onCommit({ type: 'radial', center: [0, 0], radius: 100, stops: [[0, base], [1, '#000000']], space: 'oklab' });
   };
   const menu = (e: MouseEvent) => openMenu(e, [
     { label: t('inspector.none'), onClick: () => switchTo('none') }, { label: t('inspector.color'), onClick: () => switchTo('color') },
     { label: t('inspector.linearGradient'), onClick: () => switchTo('linear') }, { label: t('inspector.radialGradient'), onClick: () => switchTo('radial') },
+    { label: t('inspector.conicGradient'), onClick: () => switchTo('conic') },
   ]);
   if (kind === 'none') return <button class="btn sm ghost" style={{ justifyContent: 'flex-start' }} onClick={menu}>{t('inspector.none')}<Icon name="chevronDown" /></button>;
   if (kind === 'color') return <><ColorField value={value as string} tokens={ctx.tokens} onDraft={onDraft} onCommit={onCommit} /><button class="icon-btn sm" style={{ flex: 'none' }} title={t('inspector.fillType')} onClick={menu}><Icon name="chevronDown" /></button></>;
   const g = value as Exclude<Paint, string | null>;
-  const css = `linear-gradient(${g.space && g.space !== 'srgb' ? `in ${g.space} ` : ''}90deg, ${g.stops.map(([o, c]) => `${c.startsWith('@') ? (ctx.tokens[c.slice(1)]?.value as string) : c} ${o * 100}%`).join(', ')})`;
+  const css = `${g.type === 'conic' ? 'conic' : 'linear'}-gradient(${g.space && g.space !== 'srgb' ? `in ${g.space} ` : ''}${g.type === 'conic' ? `from ${g.angle}deg` : '90deg'}, ${g.stops.map(([o, c]) => `${c.startsWith('@') ? (ctx.tokens[c.slice(1)]?.value as string) : c} ${o * 100}%`).join(', ')})`;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -882,6 +885,8 @@ function PaintField({ value, ctx, onCommit, onDraft }: { value: Paint; ctx: Ctx;
           <div style={{ display: 'flex', gap: 4 }}><span class="faint" style={{ width: 28 }}>{t('inspector.from')}</span><NumberField axis="X" value={g.from[0]} onCommit={(v) => onCommit({ ...g, from: [v, g.from[1]] })} /><NumberField axis="Y" value={g.from[1]} onCommit={(v) => onCommit({ ...g, from: [g.from[0], v] })} /></div>
           <div style={{ display: 'flex', gap: 4 }}><span class="faint" style={{ width: 28 }}>{t('inspector.to')}</span><NumberField axis="X" value={g.to[0]} onCommit={(v) => onCommit({ ...g, to: [v, g.to[1]] })} /><NumberField axis="Y" value={g.to[1]} onCommit={(v) => onCommit({ ...g, to: [g.to[0], v] })} /></div>
         </>
+        : g.type === 'conic'
+        ? <div style={{ display: 'flex', gap: 4 }}><NumberField axis="X" value={g.center[0]} onCommit={(v) => onCommit({ ...g, center: [v, g.center[1]] })} /><NumberField axis="Y" value={g.center[1]} onCommit={(v) => onCommit({ ...g, center: [g.center[0], v] })} /><span data-conic-angle title={t('inspector.gradientAngle')} style={{ display: 'contents' }}><NumberField value={g.angle} step={1} unit="°" onCommit={(v) => onCommit({ ...g, angle: v })} /></span></div>
         : <div style={{ display: 'flex', gap: 4 }}><NumberField axis="X" value={g.center[0]} onCommit={(v) => onCommit({ ...g, center: [v, g.center[1]] })} /><NumberField axis="Y" value={g.center[1]} onCommit={(v) => onCommit({ ...g, center: [g.center[0], v] })} /><NumberField axis="R" value={g.radius} min={0} onCommit={(v) => onCommit({ ...g, radius: v })} /></div>}
     </div>
   );

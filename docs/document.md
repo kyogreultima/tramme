@@ -126,7 +126,10 @@ Wherever a color is expected (gradient stops included), `"@name"` refers to the 
 ```json
 { "type": "linear", "from": [-540, -960], "to": [-162, 960], "stops": [[0, "@goldA"], [1, "@goldB"]] }
 { "type": "radial", "center": [0, 0], "radius": 300, "stops": [[0, "#FFFFFF"], [1, "#00000000"]] }
+{ "type": "conic", "center": [0, 0], "angle": 0, "stops": [[0, "#FF4F79"], [0.5, "#2EC4B6"], [1, "#FF4F79"]] }
 ```
+
+A `conic` gradient turns round its `center`, its first stop at `angle` degrees (0: straight up), clockwise (plan J9.1). SVG has none: it is written as a pattern of 180 thin wedges; Lottie has none either: it becomes a radial gradient with its stops, with a warning.
 
 A gradient's `space` says where its colours are mixed between stops: `srgb` (the default, as documents made before had it; blue to yellow goes through grey), `oklab` (the lightness even; what the editor sets on a new gradient) or `oklch` (the colour kept too, the hue around the shorter way). A colour keyframe takes `space` the same way for the segment it starts (`{ "t": 0, "v": "#0000FF", "space": "oklch" }`), as `ease` does.
 

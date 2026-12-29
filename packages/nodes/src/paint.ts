@@ -33,6 +33,8 @@ export function canvasPaint(ctx: CanvasRenderingContext2D, paint: Paint): string
   if (typeof paint === 'string') return paint;
   const g = paint.type === 'linear'
     ? ctx.createLinearGradient(paint.from[0], paint.from[1], paint.to[0], paint.to[1])
+    // a conic gradient's angle from straight up (the canvas starts at 3 o'clock), clockwise (plan J9.1)
+    : paint.type === 'conic' ? ctx.createConicGradient(((paint.angle - 90) * Math.PI) / 180, paint.center[0], paint.center[1])
     : ctx.createRadialGradient(paint.center[0], paint.center[1], 0, paint.center[0], paint.center[1], paint.radius);
   for (const [offset, color] of gradientStops(paint.stops, paint.space)) g.addColorStop(Math.min(1, Math.max(0, offset)), color);
   return g;

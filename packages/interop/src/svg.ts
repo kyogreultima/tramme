@@ -8,7 +8,7 @@
 // fonts left out (text-outline.ts). Finishing effects (grain, bloom) and
 // motion blur are not part of a vector frame.
 
-import { drawnAs, alongPieces, taperedStroke, drawnPathOf, ellipseOutline, dashRuns, isDashed, runsDash, cornersAsked, rectCornersOutline, type CornerProps, layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
+import { drawnAs, mixColor, alongPieces, taperedStroke, drawnPathOf, ellipseOutline, dashRuns, isDashed, runsDash, cornersAsked, rectCornersOutline, type CornerProps, layerMatrix, applyMat, cameraPlace, physicalAlign, textDirection, pathD, pathLength, textPathOf, fontSettings, isRuns, plainText, runChunks, estimateLineWidth, lineWords, textBackgrounds, textDecorations, type LaidLine, type Layer, drawingAt, Evaluator, invertMat, matMul, type Mat2D, isTilted, isTrimmed, localFrame, parseColor, trimRuns, type TrammeDoc, type EvaluatedLayer, type Paint, type PathValue, type Registry, type SvgHost, type TrimProps } from '@tramme/core';
 import { toBase64 } from './bytes.ts';
 import { frameInLayer, jsonData, plainHost, worldMatrix, type CodeDrawing, type LayerPicture } from './code-drawing.ts';
 import { exportedTextBox, fontOf, isBoxText, runAdvanceOf, runTypeOf } from './text-box.ts';
@@ -91,6 +91,7 @@ export class SvgWriter {
     if (p === null || p === undefined) return `${attr}="none"`;
     if (typeof p === 'string') return colorAttrs(p, attr);
     const id = this.id('g');
+    if (p.type === 'conic') { this.defs.push(conicPattern(id, p)); return `${attr}="url(#${id})"`; }
     const stops = p.stops.map(([o, c]) => `<stop offset="${n(o)}" ${colorAttrs(c, 'stop-color')}/>`).join('');
     this.defs.push(p.type === 'linear'
       ? `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${n(p.from[0])}" y1="${n(p.from[1])}" x2="${n(p.to[0])}" y2="${n(p.to[1])}">${stops}</linearGradient>`
@@ -950,4 +951,24 @@ function rectContours(x: number, y: number, w: number, h: number, rx: number, ry
     i: [[-ox, 0], [0, 0], [0, -oy], [0, 0], [ox, 0], [0, 0], [0, oy], [0, 0]],
     closed: true,
   }];
+}
+
+/** SVG has no conic gradient (plan J9.1): a pattern of 180 thin wedges round its centre, each the colour its middle has, mixed as the preview mixes */
+function conicPattern(id: string, p: Extract<Paint, { type: 'conic' }>): string {
+  const N = 180, R = 1e4, [cx, cy] = p.center, sorted = [...p.stops].sort((a, b) => a[0] - b[0]);
+  const colourAt = (u: number): string => {
+    if (u <= sorted[0][0]) return sorted[0][1];
+    for (let k = 0; k < sorted.length - 1; k++) {
+      const [o0, c0] = sorted[k], [o1, c1] = sorted[k + 1];
+      if (u <= o1) return mixColor(c0, c1, o1 > o0 ? (u - o0) / (o1 - o0) : 0, p.space ?? 'srgb', true);
+    }
+    return sorted[sorted.length - 1][1];
+  };
+  const at = (a: number) => { const r = ((p.angle - 90 + a) * Math.PI) / 180; return `${n(cx + Math.cos(r) * R)} ${n(cy + Math.sin(r) * R)}`; };
+  const wedges = Array.from({ length: N }, (_, k) => {
+    // a hair wider than its share, so no seam shows between two
+    const a0 = (k * 360) / N, a1 = ((k + 1) * 360) / N + 0.2;
+    return `<path d="M${n(cx)} ${n(cy)}L${at(a0)}L${at(a1)}Z" ${colorAttrs(colourAt((k + 0.5) / N), 'fill')}/>`;
+  }).join('');
+  return `<pattern id="${id}" patternUnits="userSpaceOnUse" x="${n(cx - R)}" y="${n(cy - R)}" width="${2 * R}" height="${2 * R}"><g transform="translate(${n(R - cx)} ${n(R - cy)})">${wedges}</g></pattern>`;
 }

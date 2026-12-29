@@ -103,6 +103,7 @@ function lerpPaint(a: Paint, b: Paint, p: number, space: ColorSpace): Paint {
     const mixes = (p < 0.5 ? a.space : b.space) ? { space: (p < 0.5 ? a.space : b.space)! } : {};
     if (a.type === 'linear' && b.type === 'linear') return { type: 'linear', from: lerpVec(a.from, b.from, p) as Vec2, to: lerpVec(a.to, b.to, p) as Vec2, stops, ...mixes };
     if (a.type === 'radial' && b.type === 'radial') return { type: 'radial', center: lerpVec(a.center, b.center, p) as Vec2, radius: lerp(a.radius, b.radius, p), stops, ...mixes };
+    if (a.type === 'conic' && b.type === 'conic') return { type: 'conic', center: lerpVec(a.center, b.center, p) as Vec2, angle: lerp(a.angle, b.angle, p), stops, ...mixes };
   }
   return p < 1 ? a : b;
 }

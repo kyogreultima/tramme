@@ -1449,6 +1449,8 @@
     "none": "No font"
   },
   "inspector": {
+    "conicGradient": "Conic gradient",
+    "gradientAngle": "Angle of the first colour (0: straight up)",
     "vertexN": "Vertex {n}",
     "vertexOfMany": "Vertex {n} (of {count} chosen)",
     "vertexKind": "Change a vertex",
