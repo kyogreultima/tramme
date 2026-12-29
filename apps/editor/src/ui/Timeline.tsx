@@ -534,6 +534,8 @@ export function Timeline() {
         ...(l.type === 'video' ? [{ label: t('timeline.nameScenes'), icon: 'marker' as const, onClick: () => { const cmd = listCommands(S.registry.peek()).find((x) => x.name === 'scenes'); if (cmd) void runToolCommand(cmd, { layer: id }, t('timeline.nameScenesSaid', { name: layerName(id, l) })); } }] : []),
         // the frame kept on a person, for a wide shot in a cropped frame (plan N4)
         ...(l.type === 'video' ? [{ label: t('follow.menu'), icon: 'target' as const, onClick: () => followMenu(e, id) }] : []),
+        // the faces hidden, every one or all but one (plan N6)
+        ...(l.type === 'video' ? [{ label: t('hideFaces.menu'), icon: 'eye' as const, onClick: () => hideFacesMenu(e, id) }] : []),
         // frozen, reversed, at another speed, ramping (plan L14)
         ...(hasSpeed(l.type) ? [{ label: t('speed.menu'), icon: 'clock' as const, onClick: () => speedMenu(e, id) }] : []),
         { label: t('markers.addOnClip'), icon: 'marker', disabled: at < tin || at > tout, onClick: () => commit(t('markers.addOnClip'), addClipMarkerOps(S.doc.peek().compositions[compId], compId, id, at, t('timeline.markerN', { n: (l.markers?.length ?? 0) + 1 }))) },
@@ -1489,6 +1491,24 @@ function followMenu(at: { clientX: number; clientY: number }, id: string) {
     ...(Object.keys(STEADINESS) as (keyof typeof STEADINESS)[]).map((k) => ({ label: k === 'still' ? t('follow.steadyStill') : k === 'smooth' ? t('follow.steadySmooth') : t('follow.steadyQuick'), check: steady === k, onClick: () => again(STEADINESS[k]) })),
     { label: t('follow.cut'), check: following.cut, onClick: () => again({ cut: !following.cut }) },
     { label: t('follow.wholeOption'), check: following.whole, detail: t('follow.wholeHint'), onClick: () => again({ whole: !following.whole }) },
+  ]);
+}
+
+/** pixelated or blurred, kept while the editor is open (plan N6) */
+let hiding: 'pixelate' | 'blur' = 'pixelate';
+/** « Hide the faces »: every one, or every one but one person; a choice runs it (plan N6) */
+function hideFacesMenu(at: { clientX: number; clientY: number }, id: string) {
+  const run = (spare: Who | 'none') => {
+    const cmd = listCommands(S.registry.peek()).find((x) => x.name === 'hide-faces'), l = S.doc.peek().compositions[S.compId.peek()].layers[id];
+    if (cmd) void runToolCommand(cmd, { layer: id, spare, style: hiding }, t('hideFaces.saidRun', { name: layerName(id, l) }));
+  };
+  openMenu(at, [
+    { section: t('hideFaces.menu') },
+    { label: t('hideFaces.all'), onClick: () => run('none') },
+    ...WHO.map((w) => ({ label: t('hideFaces.allBut', { who: whoLabel(w).toLowerCase() }), onClick: () => run(w) })),
+    'sep',
+    { label: t('hideFaces.pixelate'), check: hiding === 'pixelate', onClick: () => { hiding = 'pixelate'; hideFacesMenu(at, id); } },
+    { label: t('hideFaces.blur'), check: hiding === 'blur', onClick: () => { hiding = 'blur'; hideFacesMenu(at, id); } },
   ]);
 }
 

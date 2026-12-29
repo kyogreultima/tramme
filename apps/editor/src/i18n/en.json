@@ -888,6 +888,17 @@
     "wholeSaid": "The person doesn’t fit in the cropped frame: the clip is shown whole over a blurred copy.",
     "ground": "blurred"
   },
+  "hideFaces": {
+    "menu": "Hide the faces",
+    "all": "Every face",
+    "allBut": "Every face but {who}",
+    "pixelate": "Pixelated",
+    "blur": "Blurred",
+    "saidRun": "Hide the faces in {name}",
+    "done": "Hide the faces",
+    "said": "{n} face(s) hidden. The check says where one still shows.",
+    "copyName": "{name} · faces hidden"
+  },
   "faceFollow": {
     "findFirst": "Find the people in this video first.",
     "nobody": "Nobody was found in this clip.",

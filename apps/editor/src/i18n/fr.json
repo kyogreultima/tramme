@@ -888,6 +888,17 @@
     "wholeSaid": "La personne ne tient pas dans le cadre recadré : le clip est montré entier sur une copie floutée.",
     "ground": "flou"
   },
+  "hideFaces": {
+    "menu": "Cacher les visages",
+    "all": "Tous les visages",
+    "allBut": "Tous les visages sauf {who}",
+    "pixelate": "Pixelisés",
+    "blur": "Floutés",
+    "saidRun": "Cacher les visages dans {name}",
+    "done": "Cacher les visages",
+    "said": "{n} visage(s) caché(s). Le contrôle signale où un visage se voit encore.",
+    "copyName": "{name} · visages cachés"
+  },
   "faceFollow": {
     "findFirst": "Cherchez d'abord les personnes dans cette vidéo.",
     "nobody": "Personne n'a été trouvé dans ce plan.",
@@ -3298,6 +3309,18 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Follow the subject": "Suivre le sujet",
+    "Hide the faces": "Cacher les visages",
+    "A face left showing": "Un visage qui se voit",
+    "a face found by the subjects tool not under a mask of the copy hiding the faces of its clip": "un visage trouvé par l'outil des personnes qui n'est sous aucun masque de la copie qui cache les visages de son clip",
+    "A face shows in \"{name}\" at {t} s": "Un visage se voit dans « {name} » à {t} s",
+    "Whom": "Qui",
+    "Dead zone": "Zone morte",
+    "Fastest move": "Mouvement le plus rapide",
+    "Cut when the subject changes": "Couper quand le sujet change",
+    "When they do not fit": "S'il ne tient pas",
+    "Leave one": "En laisser un",
+    "Held (s)": "Tenu (s)",
     "Other takes": "Autres prises",
     "the other takes recorded over this passage (plan M11), newest first: [{ asset, duration }], one used in its place from the inspector": "les autres prises enregistrées sur ce passage (plan M11), la plus récente d'abord : [{ asset, duration }], l'une utilisée à sa place depuis l'inspecteur",
     "where the sound sits, left (-1) to right (1); animate it to move the sound across": "où se place le son, de gauche (-1) à droite (1) ; animez-le pour faire traverser le son",

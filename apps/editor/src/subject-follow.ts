@@ -79,3 +79,29 @@ export function subjectFits(path: ReturnType<typeof subjectPath>, crop: [number,
   return over <= path.length / 2;
 }
 
+
+/**
+ * Everyone seen over a passage, each followed from look to look (plan N6): a box joins the person whose last place
+ * is nearest (a fifth of the picture at most), the closest pairs first; one nobody claims is someone new.
+ */
+export function peopleTracks(subjects: Subjects, from: number, to: number): { t: number; box: Box }[][] {
+  const tracks: { t: number; box: Box }[][] = [];
+  for (const f of subjects.frames.filter((x) => x.t >= from - 1e-6 && x.t <= to + 1e-6)) {
+    const boxes = f.boxes.filter((b) => b.label === 'person');
+    const pairs = boxes.flatMap((b, i) => tracks.map((tr, k) => ({ i, k, d: Math.hypot(centreOf(b)[0] - centreOf(tr[tr.length - 1].box)[0], centreOf(b)[1] - centreOf(tr[tr.length - 1].box)[1]) }))).filter((p) => p.d <= 0.2).sort((a, b) => a.d - b.d);
+    const usedBox = new Set<number>(), usedTrack = new Set<number>();
+    for (const p of pairs) {
+      if (usedBox.has(p.i) || usedTrack.has(p.k) || tracks[p.k][tracks[p.k].length - 1].t >= f.t) continue;
+      tracks[p.k].push({ t: f.t, box: boxes[p.i] }); usedBox.add(p.i); usedTrack.add(p.k);
+    }
+    boxes.forEach((b, i) => { if (!usedBox.has(i)) tracks.push([{ t: f.t, box: b }]); });
+  }
+  return tracks;
+}
+
+/** which of the people followed `who` names, by their middle look: the biggest, the one on the left, on the right, nearest the middle; -1 when nobody */
+export function pickTrack(tracks: { t: number; box: Box }[][], who: Who): number {
+  const middles = tracks.map((tr) => tr[Math.floor(tr.length / 2)].box);
+  const best = pickBy(middles, who);
+  return best ? middles.indexOf(best) : -1;
+}
