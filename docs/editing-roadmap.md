@@ -185,7 +185,9 @@ false: frames it claims while the object is out of sight.
 | exit (it leaves the frame) | 2.43 | 1 | 51.57 | 12 |
 
 Before N8.2 to N8.5. Moving, growing and changing look, it holds; hidden, it locks on the band and stays there, and
-once out of the frame it goes on claiming the edge. Real footage (blur, noise, light) is harder than these: the bench
+once out of the frame it goes on claiming the edge. After N8.3 (looked for where its speed carries it, wider each frame, with its first
+look too; ended where it leaves the frame; a match counting only with most of it on the frame): occlusion 0.28 px,
+3 frames lost (half hidden), drift 0.21, nothing false; exit 0.13 px, 7 frames lost as it leaves, nothing false. Real footage (blur, noise, light) is harder than these: the bench
 measures the method, a set of filmed shots would measure the rest.
 
 ## Notes of the montage work (2026-10-29)

@@ -19,5 +19,11 @@ describe('the tracker on the bench', () => {
     expect(by.car.error).toBeLessThan(1);
     expect(by.profile.error).toBeLessThan(1);
     expect(by['turn and grow'].error).toBeLessThan(3);
+    // hidden, then seen again: found again where its speed carries it, nothing claimed meanwhile (plan N8.3)
+    expect(by.occlusion).toMatchObject({ false: 0 });
+    expect(by.occlusion.drift).toBeLessThan(1);
+    expect(by.occlusion.gaps).toBeLessThanOrEqual(4);
+    // out of the frame: the track ends, the edge never claimed
+    expect(by.exit.false).toBe(0);
   }, 120_000);
 });

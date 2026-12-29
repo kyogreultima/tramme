@@ -265,6 +265,12 @@ function patch(f: GrayFrame, b: Rect, tw: number, th: number): Float32Array | nu
 const dot = (a: Float32Array, b: Float32Array) => { let s = 0; for (let k = 0; k < a.length; k++) s += a[k] * b[k]; return s; };
 const middle = (b: Rect): Vec2 => [b.x + b.w / 2, b.y + b.h / 2];
 
+/** how much of a box lies on the frame, 0..1 */
+function insideShare(b: Rect, f: GrayFrame): number {
+  const w = Math.max(0, Math.min(f.width, b.x + b.w) - Math.max(0, b.x)), h = Math.max(0, Math.min(f.height, b.y + b.h) - Math.max(0, b.y));
+  return (w * h) / Math.max(1e-6, b.w * b.h);
+}
+
 /** a box kept on the frame: its middle inside, its size between 4 px and the frame's */
 function onFrame(b: Rect, f: GrayFrame): Rect {
   const w = Math.min(f.width, Math.max(4, b.w)), h = Math.min(f.height, Math.max(4, b.h));
@@ -335,7 +341,7 @@ export function followBox(frames: GrayFrame[], start: number, box: Rect, opts: F
 }
 
 /** followBox a frame at a time, so a long track can leave the page room to breathe: yields the frames done */
-export function* following(frames: GrayFrame[], start: number, box: Rect, { minScore = 0.5, maxLost = 12, cuts }: FollowOptions = {}): Generator<number, Followed> {
+export function* following(frames: GrayFrame[], start: number, box: Rect, { minScore = 0.5, maxLost = 24, cuts }: FollowOptions = {}): Generator<number, Followed> {
   const out: Followed = frames.map(() => null), b0 = onFrame(box, frames[start]);
   let done = 1;
   // about 20 cells on the long side, in the box's proportions
@@ -349,8 +355,14 @@ export function* following(frames: GrayFrame[], start: number, box: Rect, { minS
       yield done++;
       // a cut between this frame and the one before it in this direction: the object is in another shot, or gone
       if (cuts?.[dir > 0 ? i : i + 1]) break;
-      const f = frames[i], found = search(f, b, tpl, v, tw, th, 1 + lost * 0.5);
-      if (found.score < Math.max(minScore, 0.7 * usual)) { if (++lost > maxLost) break; continue; }
+      const f = frames[i], ahead: Vec2 = [v[0] * (lost + 1), v[1] * (lost + 1)];
+      // gone out of the frame where it was heading: the track ends there (plan N8.3)
+      const [mx, my] = middle(b);
+      if (mx + ahead[0] < -b.w / 4 || mx + ahead[0] > f.width + b.w / 4 || my + ahead[1] < -b.h / 4 || my + ahead[1] > f.height + b.h / 4) break;
+      // lost, it is looked for where its speed carries it, wider each frame, with its first look too (plan N8.3)
+      let found = search(f, b, tpl, ahead, tw, th, 1 + lost * 0.5);
+      if (lost) { const again = search(f, b, first, ahead, tw, th, 1 + lost * 0.5); if (again.score > found.score) found = again; }
+      if (found.score < Math.max(minScore, 0.75 * usual) || insideShare(found.box, f) < 0.6) { if (++lost > maxLost) break; continue; }
       usual = 0.8 * usual + 0.2 * found.score;
       const [x0, y0] = middle(b), [x1, y1] = middle(found.box);
       v = lost ? [0, 0] : [0.6 * v[0] + 0.4 * (x1 - x0), 0.6 * v[1] + 0.4 * (y1 - y0)];
