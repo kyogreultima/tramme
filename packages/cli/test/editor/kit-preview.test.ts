@@ -19,7 +19,7 @@ describe.skipIf(!CHROME)('a change of kit, previewed', () => {
       await p.open();
       const accent = () => page.evaluate(() => (window as any).__tramme.S.doc.peek().tokens?.accent?.value ?? null);
       const before = await accent();
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')].at(-1)?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-library"]')?.click(); });
       await page.waitForSelector('.shelf-pick', { timeout: 20_000 });
       await page.type('.shelf-head input', 'Luxury');
       await page.waitForFunction(() => [...document.querySelectorAll('.shelf-name')].some((x) => x.textContent === 'Luxury'), { timeout: 20_000 });

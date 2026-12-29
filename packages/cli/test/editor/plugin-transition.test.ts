@@ -62,14 +62,14 @@ describe.skipIf(!CHROME)('a transition of a plugin', () => {
       expect(await fx()).toMatchObject({ type: 'fx.transition', props: { from: 'one', duration: 0.5, kind: 'push' } });
       // the Library's Transitions tab: its tile puts it on the chosen clip
       await page.evaluate(() => (window as any).__tramme.select(['two']));
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')].at(-1)?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-library"]')?.click(); });
       await page.waitForSelector('.shelf-tabs', { timeout: 20_000 });
       await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.shelf-tabs .chip')].find((x) => x.textContent?.trim() === 'Transitions')!.click());
       await page.waitForFunction(() => [...document.querySelectorAll('.shelf-name')].some((x) => x.textContent === 'Iris'), { timeout: 20_000 });
       await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.shelf-pick')].find((x) => x.querySelector('.shelf-name')?.textContent === 'Iris')!.click());
       await page.waitForFunction(() => { const T = (window as any).__tramme; return T.S.doc.peek().compositions[T.S.compId.peek()].layers.two.effects?.[0]?.type === 'demo.iris'; }, { timeout: 10_000 });
       // stretched by its band: longer, still the iris
-      const edge = await page.waitForSelector('.timeline [data-layer="two"] .tr-edge', { timeout: 10_000 });
+      const edge = await page.waitForSelector('.timeline [data-layer="two"] .tr-edge:not(.left)', { timeout: 10_000 });
       const b = (await edge!.boundingBox())!;
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
       await page.mouse.down();

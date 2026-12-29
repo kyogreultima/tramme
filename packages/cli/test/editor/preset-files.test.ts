@@ -12,7 +12,7 @@ import { openProject, startEditor, type Editor } from './editor.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const myPresets = async (page: import('puppeteer-core').Page) => {
-  await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')].at(-1)?.click(); });
+  await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-library"]')?.click(); });
   await page.waitForFunction(() => [...document.querySelectorAll('.shelf-tabs [role=tab]')].some((x) => x.textContent?.trim() === 'My presets'), { timeout: 30_000 });
   await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.shelf-tabs [role=tab]')].find((x) => x.textContent?.trim() === 'My presets')?.click(); });
 };

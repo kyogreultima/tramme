@@ -54,7 +54,7 @@ describe.skipIf(!CHROME)('the Media tab', () => {
       };
       const tile = (name: string) => page.waitForFunction((n) => [...document.querySelectorAll<HTMLElement>('.shelf-pick')].find((x) => x.querySelector('.shelf-name')?.textContent === n) ?? null, { timeout: 20_000 }, name);
 
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')].at(-1)?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-library"]')?.click(); });
       await page.waitForSelector('.shelf-tabs', { timeout: 20_000 });
       await chip('Media');
       // a photo, found with French words (put in English for the libraries), kept with the mouse

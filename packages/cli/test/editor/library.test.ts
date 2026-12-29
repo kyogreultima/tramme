@@ -28,7 +28,7 @@ describe.skipIf(!CHROME)('the Library tab', () => {
       await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
       await p.open();
       // the left panel's Library tab
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')].at(-1)?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-library"]')?.click(); });
       await page.waitForSelector('.shelf-pick', { timeout: 20_000 });
       // thumbnails come in, one at a time
       await page.waitForFunction(() => document.querySelectorAll('.shelf-thumb img').length >= 3, { timeout: 90_000 });
@@ -122,7 +122,7 @@ describe.skipIf(!CHROME)('the Library tab', () => {
       const { page } = p;
       await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
       await p.open();
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')].at(-1)?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-library"]')?.click(); });
       await page.waitForSelector('.shelf-pick', { timeout: 20_000 });
       const doc = () => page.evaluate(() => { const T = (window as any).__tramme; const d = T.S.doc.peek(); return d.compositions[T.S.compId.peek()]; });
       // a rectangle dropped at a point of the picture: there

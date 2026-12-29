@@ -28,7 +28,7 @@ describe.skipIf(!CHROME)('the sounds of the gallery', () => {
       });
       await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
       await p.open();
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')].at(-1)?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-library"]')?.click(); });
       await page.waitForSelector('.shelf-pick', { timeout: 20_000 });
       await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.shelf-tabs [role=tab]')].find((x) => x.textContent?.trim() === 'Sounds')?.click(); });
       await page.type('.shelf-head input', 'Reverse swell');
@@ -59,7 +59,7 @@ describe.skipIf(!CHROME)('the sounds of the gallery', () => {
       await p.open();
       const audio = () => page.evaluate(() => { const d = (window as any).__tramme.S.doc.peek(); return Object.values(d.compositions[d.root].layers as Record<string, any>).filter((l) => l.type === 'audio').map((l) => ({ in: l.in, asset: l.props?.src ?? l.props?.asset })); });
       const id = await page.evaluate(() => { const T = (window as any).__tramme, d = T.S.doc.peek(); T.commit('rect', [{ op: 'add', path: `/compositions/${d.root}/layers/box`, value: { type: 'shape.rect', in: 1, out: 4, props: { size: [200, 200], fill: '#ffffff' }, transform: { position: [640, 360] } } }, { op: 'add', path: `/compositions/${d.root}/order/-`, value: 'box' }]); T.select(['box']); return 'box'; });
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')].at(-1)?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-library"]')?.click(); });
       await page.waitForSelector('.shelf-pick', { timeout: 20_000 });
       await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.shelf-tabs [role=tab]')].find((x) => x.textContent?.trim() === 'Animations')?.click(); });
       await page.waitForSelector('.shelf-pair input', { timeout: 5000 });
@@ -103,7 +103,7 @@ describe.skipIf(!CHROME)('the sounds of the gallery', () => {
         ]);
         T.select(['two']);
       });
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')].at(-1)?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-library"]')?.click(); });
       await page.waitForSelector('.shelf-pick', { timeout: 20_000 });
       await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.shelf-tabs [role=tab]')].find((x) => x.textContent?.trim() === 'Transitions')?.click(); });
       await page.waitForFunction(() => [...document.querySelectorAll('.shelf-name')].some((x) => x.textContent === 'Push'), { timeout: 20_000 });

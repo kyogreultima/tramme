@@ -42,7 +42,7 @@ describe.skipIf(!CHROME)('the Look section', () => {
         T.select(['one']);
       });
       // the look from the library's Colours tab
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')].at(-1)?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-library"]')?.click(); });
       await page.waitForSelector('.shelf-pick', { timeout: 20_000 });
       expect(await tabTo(page, 'Colours')).toBe(true);
       await sleep(300);

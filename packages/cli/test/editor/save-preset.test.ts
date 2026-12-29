@@ -51,7 +51,7 @@ describe.skipIf(!CHROME)('Save as preset', () => {
       // the badge itself, kept in this project
       await saveFrom(page, 'badge', { name: 'Badge here', folder: 'Shapes', kind: 'The layer', where: 'This project' });
       // both under My presets, each in its folder
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')].at(-1)?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-library"]')?.click(); });
       await page.waitForSelector('.shelf-pick', { timeout: 20_000 });
       await page.waitForFunction(() => [...document.querySelectorAll('.shelf-tabs [role=tab]')].some((x) => x.textContent?.trim() === 'My presets'), { timeout: 20_000 });
       await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.shelf-tabs [role=tab]')].find((x) => x.textContent?.trim() === 'My presets')?.click(); });
