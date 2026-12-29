@@ -36,7 +36,9 @@ import { FontField } from './FontField.tsx';
 import { effectAdvice } from '../effect-advice.ts';
 import { GLSL_EXAMPLES } from '../glsl.ts';
 import { distributionVolume, modifierVolume } from '../field-volume.ts';
-import { ColorField, fmtNum, NumberField, openMenu, Popover, scrub, Select, Seg, TextInput, Toggle, type MenuItem } from './controls.tsx';
+import { ColorField, fmtNum, NumberField, openMenu, Popover, resolveColor, scrub, Select, Seg, TextInput, Toggle, type MenuItem } from './controls.tsx';
+import { worldBox } from './geometry.ts';
+import { colourUnder } from '../colours.ts';
 import { applyEdit, common, parseEdit, sharedSchema } from '../multi-edit.ts';
 import { JsonEditor } from './JsonEditor.tsx';
 import { AnimationRows } from './AnimationSection.tsx';
@@ -678,7 +680,7 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: {
       if (def.format === 'curve' || def.format === 'hue-curve') return <CurveField value={value as PathValue | null} rest={def.default as PathValue | undefined} hue={def.format === 'hue-curve'} onDraft={onDraft} onCommit={onCommit} />;
       return <JsonEditor def={def} value={value} tokens={ctx.tokens} onCommit={onCommit} />;
     case 'color':
-      return value === null ? <NullPaint onSet={() => onCommit('#FFFFFF')} /> : <ColorField value={rawColor(value)} tokens={ctx.tokens} onDraft={onDraft} onCommit={onCommit} onPick={onPick} />;
+      return value === null ? <NullPaint onSet={() => onCommit('#FFFFFF')} /> : <ColorField value={rawColor(value)} tokens={ctx.tokens} onDraft={onDraft} onCommit={onCommit} onPick={onPick} under={() => underOf(ctx, address)} />;
     case 'paint':
       return <PaintField value={value as Paint} ctx={ctx} onCommit={onCommit} onDraft={onDraft} meshBox={address ? layerBox(ctx, address.split('.')[0]) : undefined} address={address} />;
     case 'assets':
@@ -876,7 +878,7 @@ function PaintField({ value, ctx, onCommit, onDraft, meshBox, address }: { value
     { label: t('inspector.readyGradients'), icon: 'palette', onClick: () => openMenu(e, GRADIENT_PRESETS.map((g) => ({ label: t(g.name), onClick: () => { const b = meshBox ?? [-100, -100, 200, 200]; onCommit(presetPaint(g, { x: b[0], y: b[1], w: b[2], h: b[3] })); } }))) },
   ]);
   if (kind === 'none') return <button class="btn sm ghost" style={{ justifyContent: 'flex-start' }} onClick={menu}>{t('inspector.none')}<Icon name="chevronDown" /></button>;
-  if (kind === 'color') return <><ColorField value={value as string} tokens={ctx.tokens} onDraft={onDraft} onCommit={onCommit} /><button class="icon-btn sm" style={{ flex: 'none' }} title={t('inspector.fillType')} onClick={menu}><Icon name="chevronDown" /></button></>;
+  if (kind === 'color') return <><ColorField value={value as string} tokens={ctx.tokens} onDraft={onDraft} onCommit={onCommit} under={() => underOf(ctx, address)} /><button class="icon-btn sm" style={{ flex: 'none' }} title={t('inspector.fillType')} onClick={menu}><Icon name="chevronDown" /></button></>;
   if (kind === 'image') return <ImageFillRows g={value as Extract<Paint, { type: 'image' }>} ctx={ctx} onCommit={onCommit} menu={menu} />;
   if (kind === 'pattern') return <PatternRows g={value as Extract<Paint, { type: 'pattern' }>} ctx={ctx} onCommit={onCommit} menu={menu} />;
   const g = value as Exclude<Paint, string | null | Extract<Paint, { type: 'pattern' | 'image' }>>;
@@ -959,6 +961,14 @@ function PatternRows({ g, ctx, onCommit, menu }: { g: Extract<Paint, { type: 'pa
 }
 
 /** a layer's own box now, where a new mesh gradient spreads (plan J9.2) */
+/** the colour under the layer an address belongs to (plan J14.1): what its colour's contrast is read against */
+function underOf(ctx: Ctx, address?: string): string | undefined {
+  const id = address?.split('.')[0], c = ctx.doc.compositions[ctx.compId];
+  if (!id || id.startsWith('$') || !c?.layers[id]) return undefined;
+  const at = (x: string) => { try { return ctx.ev.layerAt(x, ctx.t, ctx.compId); } catch { return null; } };
+  return colourUnder(ctx.doc, ctx.compId, id, (x) => worldBox(at, c, x, ctx.t), (v) => resolveColor(v, ctx.tokens));
+}
+
 function layerBox(ctx: Ctx, id: string): [number, number, number, number] | undefined {
   if (!id || id.startsWith('$')) return undefined;
   try {

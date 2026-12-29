@@ -6881,6 +6881,28 @@
     "groupTool": "Outils",
     "groupTimeline": "Timeline"
   },
+  "colour": {
+    "square": "Saturation et luminosité",
+    "hue": "Teinte",
+    "opacity": "Opacité",
+    "modeHex": "Hex",
+    "modeRgb": "RVB",
+    "dropper": "Prendre une couleur à l'écran",
+    "red": "Rouge",
+    "green": "Vert",
+    "blue": "Bleu",
+    "redShort": "R",
+    "greenShort": "V",
+    "blueShort": "B",
+    "lightness": "Luminosité",
+    "chroma": "Chroma",
+    "contrast": "{ratio}:1 sur le dessous",
+    "level_AAA": "Lisible en petit texte (AAA)",
+    "level_AA": "Lisible en texte (AA)",
+    "level_large": "Grands textes seulement",
+    "level_low": "Trop faible pour un texte",
+    "recent": "Récentes"
+  },
   "gradients": {
     "sunset": "Coucher de soleil",
     "dawn": "Aube",

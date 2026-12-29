@@ -1,0 +1,90 @@
+// Colours as people choose them (plan J14): hue, saturation and brightness for the picker's square, OKLCH for even
+// steps of lightness, the colours used last, and the colour under a layer, which its contrast is read against.
+
+import { contrastRatio, fromOklab, parseColor, staticValue, toCss, toOklab, type Composition, type TrammeDoc } from '@tramme/core';
+
+/** hue (0 to 360), saturation and brightness (0 to 1) of an sRGB colour (0 to 255) */
+export function rgbToHsv(r: number, g: number, b: number): [number, number, number] {
+  const R = r / 255, G = g / 255, B = b / 255, max = Math.max(R, G, B), min = Math.min(R, G, B), d = max - min;
+  let h = 0;
+  if (d > 0) h = max === R ? ((G - B) / d) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
+  return [(h * 60 + 360) % 360, max ? d / max : 0, max];
+}
+
+/** an sRGB colour (0 to 255) from its hue, saturation and brightness */
+export function hsvToRgb(h: number, s: number, v: number): [number, number, number] {
+  const f = (n: number) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return [f(5) * 255, f(3) * 255, f(1) * 255];
+}
+
+/** a colour as the document writes it: #RRGGBB, or rgba() when it lets the picture through */
+export function cssOf(r: number, g: number, b: number, a = 1): string {
+  const out = toCss([r, g, b, a]);
+  return out.startsWith('#') ? out.toUpperCase() : out;
+}
+
+/** lightness (0 to 1), chroma and hue (degrees) in OKLCH */
+export function toOklch(css: string): [number, number, number] {
+  const [r, g, b] = parseColor(css), [L, A, B] = toOklab(r, g, b);
+  const C = Math.hypot(A, B);
+  return [L, C, C < 1e-4 ? 0 : (Math.atan2(B, A) * 180 / Math.PI + 360) % 360];
+}
+
+/** a colour from OKLCH, brought into the screen's colours */
+export function fromOklch(L: number, C: number, H: number, a = 1): string {
+  const h = (H * Math.PI) / 180, [r, g, b] = fromOklab(L, C * Math.cos(h), C * Math.sin(h));
+  return cssOf(r, g, b, a);
+}
+
+// ── the colours used last ───────────────────────────────────────
+const RECENT_KEY = 'tramme.recentColours', RECENT_MAX = 12;
+export function recentColours(): string[] {
+  try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, RECENT_MAX) : []; } catch { return []; }
+}
+/** a colour chosen: first of the recent ones, once */
+export function rememberColour(css: string) {
+  if (!css || css.startsWith('@')) return;
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify([css, ...recentColours().filter((c) => c.toLowerCase() !== css.toLowerCase())].slice(0, RECENT_MAX))); } catch { /* private mode */ }
+}
+
+// ── contrast ────────────────────────────────────────────────────
+/** how readable a colour is over another, as WCAG grades it */
+export function contrastLevel(ratio: number): 'AAA' | 'AA' | 'large' | 'low' {
+  return ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : ratio >= 3 ? 'large' : 'low';
+}
+
+interface Box { x: number; y: number; w: number; h: number }
+
+/**
+ * The colour under a layer: the nearest layer drawn before it, in its own composition, with a solid fill that covers
+ * its middle, else the composition's background (black when it has none).
+ */
+export function colourUnder(doc: TrammeDoc, compId: string, id: string, boxOf: (id: string) => Box | null, resolve: (v: string) => string): string {
+  const c: Composition | undefined = doc.compositions[compId];
+  const plate = () => { const bg = c ? staticValue(c.background as never) : null; return typeof bg === 'string' ? resolve(bg) : '#000000'; };
+  if (!c?.layers[id]) return plate();
+  // the layers in drawing order, groups opened where they stand
+  const drawn: string[] = [];
+  const walk = (ids: string[]) => { for (const x of ids) { drawn.push(x); if (c.layers[x]?.children) walk(c.layers[x].children!); } };
+  walk(c.order);
+  const box = boxOf(id), mid = box ? [box.x + box.w / 2, box.y + box.h / 2] : null;
+  const inside = (x: string) => { const l = c.layers[x]; return !!l?.children?.includes(id) || (!!l?.children && l.children.some(inside)); };
+  for (let k = drawn.indexOf(id) - 1; k >= 0; k--) {
+    const x = drawn[k], l = c.layers[x];
+    if (!l || l.visible === false || l.children || inside(x)) continue;
+    const fill = staticValue(l.props?.fill as never);
+    if (typeof fill !== 'string') continue;
+    const colour = resolve(fill);
+    try { if (parseColor(colour)[3] < 0.95) continue; } catch { continue; }
+    const b = boxOf(x);
+    if (mid && b && (mid[0] < b.x || mid[0] > b.x + b.w || mid[1] < b.y || mid[1] > b.y + b.h)) continue;
+    return colour;
+  }
+  return plate();
+}
+
+/** the contrast between a colour and what is under it, its alpha laid over that */
+export function contrastOver(css: string, under: string): number {
+  const [r, g, b, a] = parseColor(css), [R, G, B] = parseColor(under);
+  return contrastRatio(cssOf(r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a)), under);
+}

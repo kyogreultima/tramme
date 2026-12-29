@@ -6,8 +6,9 @@ import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { isColor, parseColor, toCss, type Token } from '@tramme/core';
+import { isColor, type Token } from '@tramme/core';
 import { Icon, type IconName } from './icons.tsx';
+import { ColorPicker } from './color-picker.tsx';
 import { t } from '../i18n/index.ts';
 
 // ── context menu ─────────────────────────────────────────────
@@ -499,17 +500,15 @@ export function resolveColor(v: string, tokens: Record<string, Token>): string {
   if (v?.startsWith('@')) { const t = tokens[v.slice(1)]; return typeof t?.value === 'string' ? resolveColor(t.value, tokens) : '#000000'; }
   return isColor(v) ? v : '#000000';
 }
-const toHex6 = (css: string) => { try { const [r, g, b] = parseColor(css); return toCss([r, g, b, 1]); } catch { return '#000000'; } };
 
 export function Swatch({ color, onClick, title }: { color: string; onClick?: (e: MouseEvent) => void; title?: string }) {
   return <button class="swatch" title={title} onClick={(e) => onClick?.(e as unknown as MouseEvent)}><i style={{ background: color }} /></button>;
 }
 
-/** a colour value: hex, rgba or '@token' */
-export function ColorField({ value, tokens, onCommit, onDraft, onPick }: { value: string; tokens: Record<string, Token>; onCommit: (v: string) => void; onDraft?: (v: string) => void; onPick?: () => void }) {
+/** a colour value: hex, rgba or '@token'; `under`, the colour under it, shows how it reads (plan J14.1) */
+export function ColorField({ value, tokens, onCommit, onDraft, onPick, under }: { value: string; tokens: Record<string, Token>; onCommit: (v: string) => void; onDraft?: (v: string) => void; onPick?: () => void; under?: string | (() => string | undefined) }) {
   const [open, setOpen] = useState<HTMLElement | null>(null);
   const resolved = resolveColor(value, tokens);
-  const isToken = value?.startsWith('@');
   return (
     <>
       <Swatch color={resolved} onClick={(e) => setOpen(open ? null : (e.currentTarget as HTMLElement))} title={t('common.pickAColor')} />
@@ -517,18 +516,16 @@ export function ColorField({ value, tokens, onCommit, onDraft, onPick }: { value
       {onPick && <button class="icon-btn sm" style={{ flex: 'none' }} title={t('common.pickInViewport')} onClick={onPick}><Icon name="target" /></button>}
       {open && (
         <Popover anchor={open} onClose={() => setOpen(null)} class="color-pop">
-          <div class="row">
-            <input type="color" value={toHex6(resolved)} onInput={(e) => onDraft?.((e.target as HTMLInputElement).value.toUpperCase())} onChange={(e) => onCommit((e.target as HTMLInputElement).value.toUpperCase())} />
-            <TextInput value={isToken ? resolved : value} mono onCommit={(v) => isColor(v.trim()) && onCommit(v.trim())} />
-          </div>
-          {Object.entries(tokens).some(([, t]) => t.type === 'color') && <>
-            <div class="faint" style={{ fontSize: '10.5px' }}>{t('common.colorTokens')}</div>
-            <div class="tokens">
-              {Object.entries(tokens).filter(([, t]) => t.type === 'color').map(([name]) => (
-                <button key={name} title={`@${name}`} class={value === `@${name}` ? 'on' : ''} style={{ background: resolveColor(`@${name}`, tokens) }} onClick={() => { onCommit(`@${name}`); setOpen(null); }} />
-              ))}
-            </div>
-          </>}
+          <ColorPicker value={value} tokens={tokens} under={under} onDraft={onDraft} onCommit={onCommit} onPick={onPick ? () => { setOpen(null); onPick(); } : undefined}>
+            {Object.entries(tokens).some(([, t]) => t.type === 'color') && <>
+              <div class="faint" style={{ fontSize: '10.5px' }}>{t('common.colorTokens')}</div>
+              <div class="tokens">
+                {Object.entries(tokens).filter(([, t]) => t.type === 'color').map(([name]) => (
+                  <button key={name} title={`@${name}`} class={value === `@${name}` ? 'on' : ''} style={{ background: resolveColor(`@${name}`, tokens) }} onClick={() => { onCommit(`@${name}`); setOpen(null); }} />
+                ))}
+              </div>
+            </>}
+          </ColorPicker>
         </Popover>
       )}
     </>

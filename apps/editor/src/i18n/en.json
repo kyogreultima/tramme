@@ -4378,6 +4378,28 @@
     "groupTool": "Tools",
     "groupTimeline": "Timeline"
   },
+  "colour": {
+    "square": "Saturation and brightness",
+    "hue": "Hue",
+    "opacity": "Opacity",
+    "modeHex": "Hex",
+    "modeRgb": "RGB",
+    "dropper": "Take a colour from the screen",
+    "red": "Red",
+    "green": "Green",
+    "blue": "Blue",
+    "redShort": "R",
+    "greenShort": "G",
+    "blueShort": "B",
+    "lightness": "Lightness",
+    "chroma": "Chroma",
+    "contrast": "{ratio}:1 over what is under",
+    "level_AAA": "Readable as small text (AAA)",
+    "level_AA": "Readable as text (AA)",
+    "level_large": "Large text only",
+    "level_low": "Too faint for text",
+    "recent": "Recent"
+  },
   "gradients": {
     "sunset": "Sunset",
     "dawn": "Dawn",

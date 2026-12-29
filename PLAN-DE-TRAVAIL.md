@@ -1484,6 +1484,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **J14 · Couleurs du projet** `amélioration` `lu` `M`
   - Sélecteur : teinte/saturation, OKLCH, hexadécimal, RVB, pipette (`EyeDropper` quand le navigateur l'a, sinon lecture du pixel de l'aperçu), récentes, palette du projet, palette tirée d'une image (`palette` existe), contraste affiché avec la couleur du dessous. « Remplacer cette couleur partout ». Palettes harmoniques proposées. Une couleur liée à un token le montre, et se délie d'un clic.
+  - Découpée en 3 sous-cases :
+    - [x] **J14.1** Le sélecteur : carré teinte/saturation et curseurs (teinte, opacité), champs hexadécimal, RVB et OKLCH, pipette (`EyeDropper` quand le navigateur l'a, sinon le pixel de l'aperçu), couleurs récentes, contraste affiché avec la couleur du dessous.
+      - **Fait** : nouveau sélecteur (`apps/editor/src/ui/color-picker.tsx`, calculs dans `apps/editor/src/colours.ts`) : carré saturation/luminosité (souris, toucher, flèches), curseurs teinte et opacité, champs hexadécimal, RVB et OKLCH (OKLab du moteur, pas de dépendance), pipette `EyeDropper` sinon le pixel de l'aperçu, 12 couleurs récentes, contraste WCAG avec la couleur du dessous (calque plein le plus proche qui le couvre, sinon le fond), noté AAA, AA, grands textes ou trop faible ; tests `apps/editor/test/colours.test.ts`, `packages/cli/test/editor/color-picker.test.ts`.
+    - [ ] **J14.2** Palettes : couleurs du projet, palette tirée d'une image (`palette`), palettes harmoniques proposées (OKLCH) ; une couleur liée à un token le montre et se délie d'un clic.
+    - [ ] **J14.3** « Remplacer cette couleur partout » : propriétés, clés, dégradés et tokens, en une modification.
 
 ## K. Manipuler dans l'image
 

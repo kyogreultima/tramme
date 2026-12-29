@@ -249,6 +249,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - SVG import keeps clip paths, masks, texts (as text layers), embedded pictures (as image layers), blurs and drop shadows.
 - Pasting an SVG (Ctrl+V) brings it in as layers, its file kept in the project; thirty free drawings are checked against the browser's own rendering.
 - Image to shapes: a logo or a drawing traced into one path layer per colour (number of colours and detail to choose), previewed over the picture, from the image layer's menu or the vectorize tool.
+- A new colour picker: saturation and brightness square, hue and opacity sliders, hex, RGB and OKLCH fields, a screen dropper, recent colours, and the contrast with what is under the layer.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
