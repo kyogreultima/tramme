@@ -4379,6 +4379,17 @@
     "groupTimeline": "Timeline"
   },
   "colour": {
+    "linkedTo": "Linked to {name}",
+    "unlink": "Unlink",
+    "inProject": "In the project",
+    "harmonies": "Colours that go with it",
+    "harmonyComplementary": "Opposite",
+    "harmonyAnalogous": "Neighbours",
+    "harmonyTriadic": "Triad",
+    "harmonySplit": "Split opposite",
+    "harmonySquare": "Square",
+    "fromImage": "Colours of an image…",
+    "ofImage": "From “{name}”",
     "square": "Saturation and brightness",
     "hue": "Hue",
     "opacity": "Opacity",

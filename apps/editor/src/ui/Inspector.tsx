@@ -211,7 +211,8 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
         onDblClick={editable && (typeof def.default === 'number' || Array.isArray(def.default)) ? () => set(structuredClone(def.default)) : undefined}>{label}</span>
       <div class="pvalue">
         {editable
-          ? <Field def={def} value={value} ctx={ctx} label={label} address={address} onDraft={live} onCommit={set} onPick={def.type === 'color' ? async () => {
+          // a colour linked to a token shows the link (plan J14.2): the picker says so and unlinks it
+          ? <Field def={def} value={typeof raw === 'string' && raw.startsWith('@') && (def.type === 'color' || def.type === 'paint') ? raw : value} ctx={ctx} label={label} address={address} onDraft={live} onCommit={set} onPick={def.type === 'color' ? async () => {
             // an effect's colour is picked with the effect off: a key picks the screen as filmed
             const fx = /^(.*\/effects\/\d+)\/props\/[^/]+$/.exec(path)?.[1];
             const hex = await pickColor(fx ? [{ op: 'add', path: `${fx}/enabled`, value: false }] : []);

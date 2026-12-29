@@ -88,3 +88,34 @@ export function contrastOver(css: string, under: string): number {
   const [r, g, b, a] = parseColor(css), [R, G, B] = parseColor(under);
   return contrastRatio(cssOf(r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a)), under);
 }
+
+// ── palettes (plan J14.2) ───────────────────────────────────────
+/** the colours a project uses (its layers' properties, keys and gradients, its colour tokens), the most used first */
+export function projectColours(doc: TrammeDoc, max = 12): string[] {
+  const count = new Map<string, number>();
+  const seen = (v: string) => {
+    if (!/^(#|rgba?\()/i.test(v.trim())) return;
+    let css: string;
+    try { const [r, g, b, a] = parseColor(v); css = cssOf(r, g, b, a); } catch { return; }
+    count.set(css, (count.get(css) ?? 0) + 1);
+  };
+  const walk = (x: unknown, depth: number) => {
+    if (depth > 12) return;
+    if (typeof x === 'string') seen(x);
+    else if (Array.isArray(x)) for (const y of x) walk(y, depth + 1);
+    else if (x && typeof x === 'object') for (const y of Object.values(x)) walk(y, depth + 1);
+  };
+  for (const c of Object.values(doc.compositions)) { walk(c.background, 0); for (const l of Object.values(c.layers)) { walk(l.props, 0); walk(l.effects, 0); } }
+  for (const t of Object.values(doc.tokens ?? {})) if (t.type === 'color' && typeof t.value === 'string') seen(t.value);
+  return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, max).map(([c]) => c);
+}
+
+export const HARMONIES = ['complementary', 'analogous', 'triadic', 'split', 'square'] as const;
+export type Harmony = (typeof HARMONIES)[number];
+/** colours that go with one, by turning its hue in OKLCH (its lightness and chroma kept): the colour itself first */
+export function harmony(css: string, kind: Harmony): string[] {
+  const [L, C, H] = toOklch(css), [, , , a] = parseColor(css);
+  const turns: Record<Harmony, number[]> = { complementary: [0, 180], analogous: [-30, 0, 30], triadic: [0, 120, 240], split: [0, 150, 210], square: [0, 90, 180, 270] };
+  const own = cssOf(...(parseColor(css).slice(0, 3) as [number, number, number]), a);
+  return turns[kind].map((d) => (d === 0 ? own : fromOklch(L, C, (H + d + 360) % 360, a)));
+}

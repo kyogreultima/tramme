@@ -2,16 +2,34 @@
 // as hexadecimal, RGB or OKLCH, a dropper, the colours used last, and how it reads over what is under it.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { isColor, parseColor, type Token } from '@tramme/core';
+import { dominant, isColor, parseColor, type Token } from '@tramme/core';
+import { S } from '../state.ts';
 import { m, t } from '../i18n/index.ts';
-import { contrastLevel, contrastOver, cssOf, fromOklch, hsvToRgb, recentColours, rememberColour, rgbToHsv, toOklch } from '../colours.ts';
+import { contrastLevel, contrastOver, cssOf, fromOklch, harmony, HARMONIES, hsvToRgb, projectColours, recentColours, rememberColour, rgbToHsv, toOklch, type Harmony } from '../colours.ts';
 import { Icon } from './icons.tsx';
-import { NumberField, resolveColor, Seg, TextInput } from './controls.tsx';
+import { NumberField, openMenu, resolveColor, Seg, Select, TextInput } from './controls.tsx';
 
 type Mode = 'hex' | 'rgb' | 'oklch';
 const MODE_KEY = 'tramme.colourMode';
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const LEVEL = { AAA: m('colour.level_AAA'), AA: m('colour.level_AA'), large: m('colour.level_large'), low: m('colour.level_low') };
+const HARMONY_LABEL: Record<Harmony, string> = { complementary: m('colour.harmonyComplementary'), analogous: m('colour.harmonyAnalogous'), triadic: m('colour.harmonyTriadic'), split: m('colour.harmonySplit'), square: m('colour.harmonySquare') };
+const HARMONY_KEY = 'tramme.colourHarmony';
+
+/** the main colours of an image of the project (plan J14.2), as the palette tool reads them */
+async function imageColours(src: string): Promise<string[]> {
+  const img = new Image();
+  img.src = new URL(src, new URL(S.docUrl.peek(), location.href)).href;
+  await img.decode();
+  const cv = new OffscreenCanvas(96, 96), g = cv.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0, 96, 96);
+  return dominant(g.getImageData(0, 0, 96, 96).data, 6).map((c) => cssOf(...c.rgb));
+}
+
+/** a row of swatches that each choose their colour */
+const Swatches = ({ colours, onPick, cls = '' }: { colours: string[]; onPick: (c: string) => void; cls?: string }) =>
+  <div class={`tokens ${cls}`}>{colours.map((c, i) => <button key={`${c}${i}`} title={c} style={{ background: c }} onClick={() => onPick(c)} />)}</div>;
+
 const CHANNELS = [[m('colour.red'), m('colour.redShort')], [m('colour.green'), m('colour.greenShort')], [m('colour.blue'), m('colour.blueShort')]] as const;
 
 export function ColorPicker({ value, tokens, under: underOf, onDraft, onCommit, onPick, children }: {
@@ -55,10 +73,20 @@ export function ColorPicker({ value, tokens, under: underOf, onDraft, onCommit, 
   };
   const [L, C, H] = toOklch(cssOf(r, g, b));
   const recent = recentColours();
+  const used = projectColours(S.doc.peek());
+  const [kind, setKind] = useState<Harmony>(() => { try { const k = localStorage.getItem(HARMONY_KEY) as Harmony; return HARMONIES.includes(k) ? k : 'complementary'; } catch { return 'complementary'; } });
+  const [fromImage, setFromImage] = useState<{ name: string; colours: string[] } | null>(null);
+  const images = Object.entries(S.doc.peek().assets).filter(([, x]) => x.type === 'image');
+  const pickImage = (e: MouseEvent) => openMenu((e.currentTarget as HTMLElement).getBoundingClientRect(), images.map(([id, x]) => ({ label: x.name ?? id, onClick: () => { void imageColours(x.src).then((colours) => setFromImage({ name: x.name ?? id, colours })).catch(() => setFromImage({ name: x.name ?? id, colours: [] })); } })));
+  const token = value?.startsWith('@') ? value.slice(1) : null;
   const ratio = under ? contrastOver(resolved, under) : 0;
   const level = contrastLevel(ratio);
   return (
     <div class="color-picker">
+      {token && <div class="row cp-token" data-token={token}>
+        <span>{t('colour.linkedTo', { name: `@${token}` })}</span>
+        <button class="btn sm" data-unlink onClick={() => commit(resolved)}>{t('colour.unlink')}</button>
+      </div>}
       <div class="cp-square" ref={square} role="slider" aria-label={t('colour.square')} aria-valuetext={`${Math.round(hsv[1] * 100)} % ${Math.round(hsv[2] * 100)} %`} tabindex={0}
         style={{ backgroundColor: `hsl(${hsv[0]} 100% 50%)` }} onPointerDown={(e) => drag(e as unknown as PointerEvent)}
         onKeyDown={(e) => {
@@ -99,6 +127,18 @@ export function ColorPicker({ value, tokens, under: underOf, onDraft, onCommit, 
       {recent.length > 0 && <>
         <div class="faint cp-head">{t('colour.recent')}</div>
         <div class="tokens cp-recent">{recent.map((c) => <button key={c} title={c} style={{ background: c }} onClick={() => commit(c)} />)}</div>
+      </>}
+      {used.length > 0 && <>
+        <div class="faint cp-head">{t('colour.inProject')}</div>
+        <Swatches colours={used} onPick={commit} cls="cp-used" />
+      </>}
+      <div class="faint cp-head">{t('colour.harmonies')}</div>
+      <Select value={kind} options={HARMONIES.map((k) => [k, t(HARMONY_LABEL[k])] as [string, string])} onChange={(k) => { setKind(k as Harmony); try { localStorage.setItem(HARMONY_KEY, k); } catch { /* private mode */ } }} />
+      <Swatches colours={harmony(cssOf(r, g, b, a), kind)} onPick={commit} cls="cp-harmony" />
+      {images.length > 0 && <button class="btn sm cp-image" data-from-image onClick={(e) => pickImage(e as unknown as MouseEvent)}><Icon name="image" />{t('colour.fromImage')}</button>}
+      {fromImage && <>
+        <div class="faint cp-head">{t('colour.ofImage', { name: fromImage.name })}</div>
+        <Swatches colours={fromImage.colours} onPick={commit} cls="cp-of-image" />
       </>}
       {children}
     </div>

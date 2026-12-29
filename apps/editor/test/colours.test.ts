@@ -36,3 +36,25 @@ describe('colours as people choose them (plan J14.1)', () => {
     expect(colourUnder(doc, 'm', 'bg', (id) => boxes[id] ?? null, resolve)).toBe('#FAFAFA');
   });
 });
+
+describe('palettes (plan J14.2)', () => {
+  it('lists the colours a project uses, the most used first', async () => {
+    const { projectColours } = await import('../src/colours.ts');
+    const doc = { compositions: { m: { background: '#000000', layers: {
+      a: { type: 'shape.rect', props: { fill: '#ff0000', stroke: '#00FF00' } },
+      b: { type: 'shape.rect', props: { fill: { type: 'linear', from: [0, 0], to: [1, 0], stops: [[0, '#FF0000'], [1, 'rgba(0,0,255,0.5)']] } } },
+      c: { type: 'text', props: { color: { $k: [{ t: 0, v: '#ff0000' }, { t: 1, v: '#ffffff' }] }, text: 'red' } },
+    } } }, tokens: { ink: { type: 'color', value: '#FFFFFF' }, gap: { type: 'number', value: 4 } } } as unknown as TrammeDoc;
+    expect(projectColours(doc)).toEqual(['#FF0000', '#FFFFFF', '#000000', '#00FF00', 'rgba(0,0,255,0.5)']);
+  });
+  it('offers colours that go together, turning the hue in OKLCH', async () => {
+    const { harmony, toOklch: lch } = await import('../src/colours.ts');
+    const h = harmony('#3366CC', 'triadic');
+    expect(h[0]).toBe('#3366CC');
+    expect(h).toHaveLength(3);
+    const hues = h.map((c) => lch(c)[2]);
+    expect(((hues[1] - hues[0] + 360) % 360)).toBeCloseTo(120, -1);
+    expect(lch(h[1])[0]).toBeCloseTo(lch(h[0])[0], 1); // the lightness kept
+    expect(harmony('#3366CC', 'square')).toHaveLength(4);
+  });
+});

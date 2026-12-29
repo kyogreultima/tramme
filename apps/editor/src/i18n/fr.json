@@ -6882,6 +6882,17 @@
     "groupTimeline": "Timeline"
   },
   "colour": {
+    "linkedTo": "Liée à {name}",
+    "unlink": "Délier",
+    "inProject": "Dans le projet",
+    "harmonies": "Couleurs qui vont avec",
+    "harmonyComplementary": "Opposée",
+    "harmonyAnalogous": "Voisines",
+    "harmonyTriadic": "Triade",
+    "harmonySplit": "Opposées partagées",
+    "harmonySquare": "Carré",
+    "fromImage": "Couleurs d'une image…",
+    "ofImage": "De « {name} »",
     "square": "Saturation et luminosité",
     "hue": "Teinte",
     "opacity": "Opacité",

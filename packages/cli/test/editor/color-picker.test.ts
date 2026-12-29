@@ -84,4 +84,61 @@ describe.skipIf(!CHROME)('the colour picker', () => {
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 180_000);
+
+  it('offers the project\'s colours, colours that go together, an image\'s, and unlinks a token (plan J14.2)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 4 }, { width: 1400, height: 900, touch: false });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'fr' })); localStorage.removeItem('tramme.colourHarmony'); });
+      await p.open();
+      await page.addStyleTag({ content: '.toast { display: none !important; }' });
+      // a picture of two colours, kept in the project
+      const png = await page.evaluate(async () => {
+        const cv = new OffscreenCanvas(40, 40), g = cv.getContext('2d')!;
+        g.fillStyle = '#E63946'; g.fillRect(0, 0, 40, 30); g.fillStyle = '#2A9D8F'; g.fillRect(0, 30, 40, 10);
+        const b = await cv.convertToBlob({ type: 'image/png' });
+        return await new Promise<string>((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.readAsDataURL(b); });
+      });
+      await page.evaluate((png) => {
+        const T = (window as any).__tramme, c = T.S.compId.peek();
+        T.commit('setup', [
+          { op: 'add', path: '/tokens/ink', value: { type: 'color', value: '#123456' } },
+          { op: 'add', path: '/assets/pic', value: { type: 'image', src: png, name: 'Affiche' } },
+          { op: 'add', path: `/compositions/${c}/layers/plate`, value: { type: 'shape.rect', name: 'Plaque', transform: { position: [640, 360] }, props: { size: [1280, 720], fill: '#FFB703' } } },
+          { op: 'add', path: `/compositions/${c}/layers/sq`, value: { type: 'shape.rect', name: 'Carré', transform: { position: [640, 360] }, props: { size: [300, 300], fill: '@ink' } } },
+          { op: 'add', path: `/compositions/${c}/order/-`, value: 'plate' },
+          { op: 'add', path: `/compositions/${c}/order/-`, value: 'sq' },
+        ]);
+        T.select(['sq']);
+      }, png);
+      await sleep(400);
+      const fill = () => page.evaluate(() => { const T = (window as any).__tramme; return T.S.doc.peek().compositions[T.S.compId.peek()].layers.sq.props.fill; });
+      const row = await page.waitForSelector('[data-link-address="sq.fill"]');
+      await row!.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await (await row!.$('.swatch'))!.click();
+      await page.waitForSelector('.color-picker');
+      // the project's colours, the most used first
+      expect(await page.$$eval('.cp-used button', (bs) => bs.map((b) => b.getAttribute('title')))).toEqual(expect.arrayContaining(['#FFB703', '#123456']));
+      // colours that go together: a triad of the linked colour
+      await page.evaluate(() => (document.querySelector('.color-picker .field.select') as HTMLElement).click());
+      await page.evaluate(() => ([...document.querySelectorAll('.menu-item')].find((x) => x.textContent?.trim() === 'Triade') as HTMLElement).click());
+      expect(await page.$$eval('.cp-harmony button', (bs) => bs.length)).toBe(3);
+      expect(await page.$eval('.cp-harmony button', (b) => b.getAttribute('title'))).toBe('#123456');
+      // the image's colours
+      await page.click('[data-from-image]');
+      await page.waitForSelector('.menu .menu-item');
+      await page.evaluate(() => ([...document.querySelectorAll('.menu .menu-item')].find((x) => x.textContent?.trim() === 'Affiche') as HTMLElement).click());
+      await page.waitForSelector('.cp-of-image button');
+      // its two colours among them, as the palette tool reads them (averaged over a small copy of the picture)
+      const ofImage = await page.$$eval('.cp-of-image button', (bs) => bs.map((b) => b.getAttribute('title')!));
+      const near = (want: string) => ofImage.some((c) => [1, 3, 5].every((i) => Math.abs(parseInt(c.slice(i, i + 2), 16) - parseInt(want.slice(i, i + 2), 16)) <= 8));
+      expect([near('#E63946'), near('#2A9D8F')]).toEqual([true, true]);
+      // linked to the token, unlinked in one click: its colour stays
+      expect(await page.$eval('[data-token]', (el) => el.getAttribute('data-token'))).toBe('ink');
+      await page.click('[data-unlink]');
+      await sleep(200);
+      expect(await fill()).toBe('#123456');
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 180_000);
 });
