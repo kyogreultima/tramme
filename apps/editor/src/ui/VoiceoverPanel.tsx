@@ -18,6 +18,7 @@ import { docLanguage } from '@tramme/core';
 import { firstTakeOps, sampleName, shortlistFor, type ShortVoice, type Tone } from '../voice-shortlist.ts';
 import { Icon } from './icons.tsx';
 import { useListen } from './listen.ts';
+import { voiceScriptOpen } from './VoiceScript.tsx';
 
 const TONE: Record<Tone, string> = { warm: m('voiceover.tone.warm'), narrator: m('voiceover.tone.narrator'), lively: m('voiceover.tone.lively'), soft: m('voiceover.tone.soft'), clear: m('voiceover.tone.clear') };
 
@@ -30,21 +31,17 @@ async function speaker(): Promise<string | null> {
 }
 
 /** a sound's length in seconds */
-async function secondsOf(blob: Blob): Promise<number> {
+export async function secondsOf(blob: Blob): Promise<number> {
   const buf = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await blob.arrayBuffer());
   return Math.round(buf.duration * 1000) / 1000;
 }
 
-const extOf = (type: string) => (/wav/.test(type) ? 'wav' : /ogg|opus/.test(type) ? 'ogg' : 'mp3');
+export const extOf = (type: string) => (/wav/.test(type) ? 'wav' : /ogg|opus/.test(type) ? 'ogg' : 'mp3');
 
-export function VoiceoverPanel({ onDone }: { onDone: () => void }) {
+/** the provider that speaks, its voices, and the short list of them shown (the panel's and the script's) */
+export function useVoices(): { provider: string | null | undefined; available: Voice[] | null; list: ShortVoice[] } {
   const [provider, setProvider] = useState<string | null | undefined>(undefined);
   const [available, setAvailable] = useState<Voice[] | null>(null);
-  const [words, setWords] = useState('');
-  const [voice, setVoice] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const { playing, play } = useListen();
-
   useEffect(() => {
     let live = true;
     void speaker().then(async (p) => {
@@ -57,7 +54,15 @@ export function VoiceoverPanel({ onDone }: { onDone: () => void }) {
     });
     return () => { live = false; };
   }, []);
-  const list: ShortVoice[] = provider ? shortlistFor(provider, prefs.value.voiceShortlist, available) : [];
+  return { provider, available, list: provider ? shortlistFor(provider, prefs.value.voiceShortlist, available) : [] };
+}
+
+export function VoiceoverPanel({ onDone }: { onDone: () => void }) {
+  const { provider, available, list } = useVoices();
+  const [words, setWords] = useState('');
+  const [voice, setVoice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const { playing, play } = useListen();
   useEffect(() => { if (!voice && list.length) setVoice(list.find((v) => v.id === prefs.peek().voice)?.id ?? list[0].id); }, [list.length]);
 
   /** a voice heard on the sample sentence: the provider's own sample in English, else one made once and kept in the sound library */
@@ -115,6 +120,7 @@ export function VoiceoverPanel({ onDone }: { onDone: () => void }) {
       )}
       <div class="voiceover-foot">
         <button class="btn sm ghost" onClick={() => { onDone(); openSettings('sound'); }}><Icon name="search" />{t('voiceover.library')}</button>
+        <button class="btn sm ghost" data-voice-script-open onClick={() => { onDone(); voiceScriptOpen.value = true; }}><Icon name="doc" />{t('voiceScript.open')}</button>
         <button class="btn sm primary" disabled={!provider || !voice || !words.trim() || busy !== null} onClick={() => { void make(); }}>
           <Icon name={busy === 'take' ? 'spinner' : 'check'} />{t('voiceover.make')}
         </button>

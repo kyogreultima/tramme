@@ -28,6 +28,7 @@ import { Mixer } from './Mixer.tsx';
 import { recording, toggleVoiceover } from '../voiceover-run.ts';
 import { PrompterButton } from './Prompter.tsx';
 import { RecordScript, RecordSetup } from './RecordSetup.tsx';
+import { VoiceScriptHost } from './VoiceScript.tsx';
 import { clearRangeOps, setRangeOps } from '../exportspan.ts';
 import { syncClips } from '../sync.ts';
 import { makeMulticam } from './Multicam.tsx';
@@ -132,6 +133,7 @@ export function Transport() {
         <button class={`icon-btn record-setup-btn${recordSetup ? ' on' : ''}`} data-record-setup-open title={t('recordSetup.open')} aria-label={t('recordSetup.open')} onClick={(e) => setRecordSetup(recordSetup ? null : (e.currentTarget as HTMLElement))}><Icon name="chevronDown" size={12} /></button>
         {recordSetup && <Popover anchor={recordSetup} onClose={() => setRecordSetup(null)} class="record-setup-pop"><RecordSetup /></Popover>}
         <RecordScript />
+        <VoiceScriptHost />
         <button class={`icon-btn${voiceover ? ' on' : ''}`} title={t('voiceover.open')} aria-label={t('voiceover.open')} onClick={(e) => setVoiceover(voiceover ? null : (e.currentTarget as HTMLElement))}><Icon name="chat" /></button>
         <PrompterButton />
         {voiceover && <Popover anchor={voiceover} onClose={() => setVoiceover(null)} class="voiceover-pop"><VoiceoverPanel onDone={() => setVoiceover(null)} /></Popover>}

@@ -79,12 +79,17 @@ export function musicTracks(doc: TrammeDoc, compId: string): string[] {
  * Null when the take cannot be placed.
  */
 export function firstTakeOps(doc: TrammeDoc, compId: string, assetId: string, take: Take, at: number): { ops: Op[]; layer: string; track: string } | null {
+  const track = voiceTrackOps(doc, compId);
+  const placed = takeOps(applyOps(doc, track.ops).doc, compId, assetId, take, at, track.id);
+  if (!placed) return null;
+  return { ops: [...track.ops, ...placed.ops], layer: placed.id, track: track.id };
+}
+
+/** a new voice track: the voice cleanup on it, the music ducked under it */
+export function voiceTrackOps(doc: TrammeDoc, compId: string): { ops: Op[]; id: string } {
   const ducked = musicTracks(doc, compId);
   const track = addTrackOps(doc.compositions[compId], compId, 'audio');
   let d = applyOps(doc, track.ops).doc;
-  const placed = takeOps(d, compId, assetId, take, at, track.id);
-  if (!placed) return null;
-  d = applyOps(d, placed.ops).doc;
   const chain = appendTrackEffectsOps(d.compositions[compId], compId, track.id, EFFECT_PRESETS['voice-cleanup']);
   d = applyOps(d, chain).doc;
   const ducks: Op[] = [];
@@ -93,5 +98,5 @@ export function firstTakeOps(doc: TrammeDoc, compId: string, assetId: string, ta
     d = applyOps(d, ops).doc;
     ducks.push(...ops);
   }
-  return { ops: [...track.ops, ...placed.ops, ...chain, ...ducks], layer: placed.id, track: track.id };
+  return { ops: [...track.ops, ...chain, ...ducks], id: track.id };
 }
