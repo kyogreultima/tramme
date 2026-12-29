@@ -253,6 +253,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The colour picker offers the project's colours, colours that go together, the colours of an image, and shows and unlinks a colour linked to a token.
 - Replace a colour everywhere from the colour picker: properties, keys, gradients, effects, backgrounds and tokens follow, in one change.
 - Fades with the mouse: four fade shapes (linear, equal power, logarithmic, S) chosen with a right click, a double-click for a default fade, the curve drawn over the waveform, adjustable defaults, and an automatic equal-power crossfade where two sounds overlap on a sequence track.
+- A graphic equaliser for sounds: six bands drawn over the live spectrum and dragged with the mouse, a band heard alone, and presets (Clear voice, Warm voice, Remove the rumble, Make room for the voice); the curve drawn is the sound the mixer plays.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

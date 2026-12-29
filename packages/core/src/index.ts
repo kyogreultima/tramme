@@ -44,6 +44,7 @@ export * from './sequence.ts';
 export * from './lipsync.ts';
 export * from './space.ts';
 export * from './audio.ts';
+export * from './eq.ts';
 export * from './loudness.ts';
 export * from './spectrum.ts';
 export * from './tonality.ts';

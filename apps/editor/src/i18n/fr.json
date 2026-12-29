@@ -3171,6 +3171,8 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Equaliser": "Égaliseur",
+    "the graphic equaliser (plan M3): six bands, each { type: highpass | lowshelf | bell | highshelf | lowpass, frequency (Hz), gain (dB, -24 to 12), q, on }, in that order: a high-pass, a low shelf, two bells, a high shelf, a low-pass; null leaves the sound as recorded (with the Low, Mid and High amounts, which it takes over when set)": "l'égaliseur graphique (plan M3) : six bandes, chacune { type: highpass | lowshelf | bell | highshelf | lowpass, frequency (Hz), gain (dB, de -24 à 12), q, on }, dans cet ordre : un passe-haut, un plateau grave, deux cloches, un plateau aigu, un passe-bas ; null laisse le son tel qu'enregistré (avec les réglages Grave, Médium et Aigu, qu'il reprend une fois réglé)",
     "Fade shape": "Forme des fondus",
     "the shape of both fades: straight in volume, equal power (a crossfade that keeps the level), logarithmic (even to the ear), or an S": "la forme des deux fondus : droite en volume, à puissance égale (un fondu enchaîné qui garde le niveau), logarithmique (régulière à l'oreille) ou en S",
     "Offset path": "Décaler le tracé",
@@ -6891,6 +6893,29 @@
     "groupView": "Vue",
     "groupTool": "Outils",
     "groupTimeline": "Timeline"
+  },
+  "eq": {
+    "section": "Égaliseur",
+    "highpass": "Passe-haut",
+    "lowshelf": "Plateau grave",
+    "bell": "Cloche",
+    "highshelf": "Plateau aigu",
+    "lowpass": "Passe-bas",
+    "clearVoice": "Voix claire",
+    "warmVoice": "Voix chaude",
+    "noRumble": "Enlever le grondement",
+    "roomForVoice": "Laisser la place à la voix",
+    "moveBand": "Régler une bande de l'égaliseur",
+    "width": "Régler la largeur d'une bande",
+    "onOff": "Activer ou couper une bande de l'égaliseur",
+    "listen": "Écouter",
+    "listenHint": "N'entendre que ce sur quoi cette bande agit ; à nouveau pour tout entendre",
+    "frequency": "Fréquence",
+    "gain": "Gain",
+    "q": "Largeur (Q)",
+    "presets": "Préréglages…",
+    "preset": "Égaliseur : {name}",
+    "flat": "À plat"
   },
   "colour": {
     "othersUse": "{n} autres emplois de sa couleur d'avant",

@@ -5,6 +5,7 @@
 // reverb) is read here once; the preview, the exports and the command line
 // mix the same clips with one mixer (@tramme/render, audio.ts).
 
+import { activeBands, bandsOf, type EqBand } from './eq.ts';
 import { propKind, sampleKeyframes, staticValue } from './props.ts';
 import { integrate, mediaTime } from './track.ts';
 import { trackOff } from './montage.ts';
@@ -70,6 +71,8 @@ export interface AudioClip {
   eqMid: number;
   eqMidFreq: number;
   eqHigh: number;
+  /** the graphic equaliser's bands that change the sound (plan M3); with it, the three sliders above are folded into its bands and read 0 */
+  eq?: EqBand[];
   /** how hard the loud moments are brought down, 0 (as recorded) to 1 (tight) */
   compress: number;
   /** share of reverb, 0 (dry) to 1 */
@@ -280,10 +283,14 @@ export function audioClips(doc: TrammeDoc, compId: string, seen: ReadonlySet<str
       lowCut: Math.max(0, lowCutCurve ? lowCutCurve[0][1] : num(staticValue(props.lowCut), 0)),
       lowCutCurve,
       highCut: Math.max(0, num(staticValue(props.highCut), 0)),
-      eqLow: clamp(num(staticValue(props.eqLow), 0), -24, 12),
-      eqMid: clamp(num(staticValue(props.eqMid), 0), -24, 12),
-      eqMidFreq: clamp(num(staticValue(props.eqMidFreq), 1000), 200, 8000),
-      eqHigh: clamp(num(staticValue(props.eqHigh), 0), -24, 12),
+      ...(Array.isArray(staticValue(props.eq))
+        ? { eqLow: 0, eqMid: 0, eqMidFreq: 1000, eqHigh: 0, ...(activeBands(bandsOf(props, staticValue)).length ? { eq: activeBands(bandsOf(props, staticValue)) } : {}) }
+        : {
+          eqLow: clamp(num(staticValue(props.eqLow), 0), -24, 12),
+          eqMid: clamp(num(staticValue(props.eqMid), 0), -24, 12),
+          eqMidFreq: clamp(num(staticValue(props.eqMidFreq), 1000), 200, 8000),
+          eqHigh: clamp(num(staticValue(props.eqHigh), 0), -24, 12),
+        }),
       compress: clamp(num(staticValue(props.compress), 0), 0, 1),
       reverb: clamp(num(staticValue(props.reverb), 0), 0, 1),
     });

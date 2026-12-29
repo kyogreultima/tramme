@@ -6,7 +6,7 @@
 // composition's loudness, its true peak held under -1 dBTP. Also: the WAV
 // encoder, and the synth that turns a sound's code into samples.
 
-import { audioClips, clipFileTime, curveAt, LOOP_FADE, delayTimeSeconds, gainAt, gainMoves, needsPitch, pitchRatio, integratedLoudness, master, soundMix, type AudioClip, type AudioEffect, type SoundMix, type TrammeDoc } from '@tramme/core';
+import { audioClips, clipFileTime, curveAt, LOOP_FADE, delayTimeSeconds, gainAt, gainMoves, needsPitch, pitchRatio, integratedLoudness, master, soundMix, type AudioClip, type AudioEffect, type EqBand, type SoundMix, type TrammeDoc } from '@tramme/core';
 import { loadPitch } from './pitch.ts';
 
 export const MIX_RATE = 48000;
@@ -84,6 +84,19 @@ function eqStages(ctx: BaseAudioContext, low: number, mid: number, frequency: nu
   if (mid) { const node = ctx.createBiquadFilter(); node.type = 'peaking'; node.frequency.value = frequency; node.Q.value = q; node.gain.value = mid; nodes.push(node); }
   if (high) { const node = ctx.createBiquadFilter(); node.type = 'highshelf'; node.frequency.value = 8000; node.gain.value = high; nodes.push(node); }
   return nodes;
+}
+
+/** the graphic equaliser's bands (plan M3) as Web Audio biquads, their Q as the panel draws it (a pass filter's Q is in dB for Web Audio) */
+export function bandStages(ctx: BaseAudioContext, bands: readonly EqBand[]): BiquadFilterNode[] {
+  return bands.filter((b) => b.on).map((b) => {
+    const node = ctx.createBiquadFilter();
+    node.type = b.type === 'bell' ? 'peaking' : b.type;
+    node.frequency.value = b.frequency;
+    if (b.type === 'bell') { node.Q.value = b.q; node.gain.value = b.gain; }
+    else if (b.type === 'lowpass' || b.type === 'highpass') node.Q.value = 20 * Math.log10(b.q);
+    else node.gain.value = b.gain;
+    return node;
+  });
 }
 
 function compressor(ctx: BaseAudioContext, amount: number): DynamicsCompressorNode {
@@ -210,7 +223,7 @@ export function clipChain(ctx: BaseAudioContext, clip: AudioClip, out: AudioNode
   }
   if (clip.highCut > 0) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = clip.highCut; stages.push(f); }
   // the equaliser: one biquad per band set, nothing at 0 dB (an uneq'd clip builds the same chain as before)
-  stages.push(...eqStages(ctx, clip.eqLow, clip.eqMid, clip.eqMidFreq, 0.9, clip.eqHigh));
+  stages.push(...eqStages(ctx, clip.eqLow, clip.eqMid, clip.eqMidFreq, 0.9, clip.eqHigh), ...bandStages(ctx, clip.eq ?? []));
   // the compressor: the loud moments brought down (a voice kept level), harder as `compress` grows
   if (clip.compress > 0) stages.push(compressor(ctx, clip.compress));
   // the micro-fades where the clip cuts its file (plan M1), as exact ramps: a gain curve sampled 100 times a second

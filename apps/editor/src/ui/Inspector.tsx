@@ -43,6 +43,7 @@ import { applyEdit, common, parseEdit, sharedSchema } from '../multi-edit.ts';
 import { JsonEditor } from './JsonEditor.tsx';
 import { AnimationRows } from './AnimationSection.tsx';
 import { LookRows, lookRows } from './LookSection.tsx';
+import { EqPanel } from './EqPanel.tsx';
 import { VariablesRows } from './VariablesSection.tsx';
 import { CaptionStyleRows } from './CaptionStyleSection.tsx';
 import { layoutGridOps } from '../guides.ts';
@@ -1109,6 +1110,7 @@ function LayerInspector({ ctx, id }: { ctx: Ctx; id: string }) {
       {(node?.render.canvas2d || node?.container) && layer.type !== 'audio' ? (
         <Section id="animation" title={t('motion.section')}><AnimationRows id={id} /></Section>
       ) : null}
+      {(layer.type === 'audio' || layer.type === 'video') && <Section id="eq" title={t('eq.section')}><EqPanel key={id} id={id} /></Section>}
       {lookRows(id).length > 0 && <Section id="look" title={t('look.section')}><LookRows id={id} /></Section>}
       {layer.type === 'captions' && <Section id="caption-style" title={t('captionStyle.section')}><CaptionStyleRows id={id} /></Section>}
       {layer.type === 'comp' && <InstanceSection ctx={ctx} id={id} />}

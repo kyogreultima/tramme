@@ -751,6 +751,20 @@ class Preview {
     }
   }
 
+  private analyser: AnalyserNode | null = null;
+  /** the levels of what plays now, dB per frequency bin, into `out` (plan M3); the sample rate, 0 before any sound */
+  spectrum(out: Float32Array<ArrayBuffer>): number {
+    if (!this.audio || !this.meterOut) return 0;
+    if (!this.analyser) {
+      this.analyser = this.audio.createAnalyser();
+      this.analyser.fftSize = 4096;
+      this.analyser.smoothingTimeConstant = 0.8;
+      this.meterOut.connect(this.analyser);
+    }
+    this.analyser.getFloatFrequencyData(out.subarray(0, this.analyser.frequencyBinCount));
+    return this.audio.sampleRate;
+  }
+
   /** the audio graph, made on the first sound: the master volume, a limiter, the level the loudness sets */
   private ensureAudio() {
     if (this.audio) return;

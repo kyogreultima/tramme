@@ -290,6 +290,8 @@ Where a sound clip cuts its file in the middle (it does not start at the file's 
 
 A sound's `fadeCurve` shapes both its fades (plan M2): `linear` (the default, straight in gain), `equalPower`, `log` (even in decibels over 60 dB) or `sCurve`. In a sequence, two sounds that overlap on one track cross over the overlap at equal power, unless a transition between them already says how they cross.
 
+A sound's `eq` is its graphic equaliser (plan M3): six bands `{ type, frequency, gain, q, on }`, in order a `highpass`, a `lowshelf`, two `bell`s, a `highshelf` and a `lowpass`, each played as a Web Audio biquad (a pass filter's `q` is the plain Q, 0.707 for no resonance). Once `eq` is set, the older `eqLow`, `eqMid` and `eqHigh` amounts are folded into its shelves and first bell; without it they play as before. The editor's panel draws the bands' summed response over the live spectrum, and its presets are Clear voice, Warm voice, Remove the rumble and Make room for the voice.
+
 
 Two keys of a path need not have as many points (plan J8): between them the one with fewer gets more, each splitting its longest stretch so its shape does not change, a closed outline's points are turned round (and the outline reversed if need be) so each goes to the nearest of the other's, and contours are paired by how near their middles are, one without a pair growing from or shrinking to the middle of its nearest. Keys of as many points mix as they always did. In Lottie, such a key carries both shapes made alike (`s` and `e`). The editor's Turn into… (a shape's menu) keys a shape into a basic shape at its size or into another shape of the composition over 0.6 s, the shape becoming a `shape.path` where it was not one.
 
