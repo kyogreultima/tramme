@@ -31,6 +31,8 @@ describe.skipIf(!CHROME)('several layers in the inspector', () => {
       const layers = () => page.evaluate(() => { const T = (window as any).__tramme, c = T.S.doc.peek().compositions[T.S.compId.peek()]; return [c.layers.a, c.layers.b]; });
       const inputOf = (name: string) => page.$(`.inspector [data-multi="${name}"] input`);
       const typeIn = async (name: string, text: string) => {
+        // brought into view first: the transform's rows (skew since plan K16) push the later ones down
+        await (await inputOf(name))?.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         const box = await (await inputOf(name))?.boundingBox();
         if (!box) throw new Error(`no field ${name}`);
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
