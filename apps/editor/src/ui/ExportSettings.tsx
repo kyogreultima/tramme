@@ -6,7 +6,7 @@
 import { LoudnessCheck } from './LoudnessCheck.tsx';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { EXPORT_LEVELS, type Composition } from '@tramme/core';
+import { type Composition, EXPORT_LEVELS, rateLabel } from '@tramme/core';
 import { CODEC_CHOICES, keepsAlpha, estimateOf, exportOptionsOf, exportSettings, FPS_CHOICES, saveExportSettings, SIZE_CHOICES, type ExportSettings as Settings, type RateBy } from '../export-settings.ts';
 import { encodableAudio, encodableVideo } from '../encoders.ts';
 import { fmtSeconds } from '../model.ts';
@@ -176,7 +176,7 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
           <Select value={String(s.gifMaxMb ?? 'none')} options={[['none', t('export.gifMaxNone')], ...[2, 5, 8, 15, 25].map((n) => [String(n), t('topbar.nMb', { n })] as [string, string])]} onChange={(v) => set({ gifMaxMb: v === 'none' ? undefined : Number(v) })} title={t('export.gifMax')} />
         </div>
         <div class="row"><span class="muted">{t('common.frameRate')}</span>
-          <Select value={String(s.fps ?? 'own')} options={[['own', t('export.fps.own', { n: target?.fps ?? c.fps })], ...[10, 12, 15, 24, 25, 30].map((f) => [String(f), t('common.nFps', { n: f })] as [string, string])]} onChange={(v) => set({ fps: v === 'own' ? undefined : Number(v) })} title={t('common.frameRate')} />
+          <Select value={String(s.fps ?? 'own')} options={[['own', t('export.fps.own', { n: rateLabel(target?.fps ?? c.fps) })], ...[10, 12, 15, 24, 25, 30].map((f) => [String(f), t('common.nFps', { n: f })] as [string, string])]} onChange={(v) => set({ fps: v === 'own' ? undefined : Number(v) })} title={t('common.frameRate')} />
         </div>
       </>}
       {sound && <LoudnessCheck c={c} />}
@@ -193,7 +193,7 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
           {s.rateBy === 'bitrate' && <div class="row"><span class="muted">{t('export.mbps')}</span><NumberField value={s.mbps ?? 8} step={0.5} min={0.1} max={500} unit="Mb/s" disabled={disabled} onCommit={(v) => set({ mbps: +v.toFixed(2) })} /></div>}
           {s.rateBy === 'weight' && <div class="row"><span class="muted">{t('export.maxWeight')}</span><NumberField value={s.maxMb ?? 25} step={1} min={0.1} unit={t('export.mbUnit')} disabled={disabled} onCommit={(v) => set({ maxMb: +v.toFixed(1) })} /></div>}
           <div class="row"><span class="muted">{t('common.frameRate')}</span>
-            <Select value={String(s.fps ?? 'own')} options={[['own', t('export.fps.own', { n: target?.fps ?? c.fps })], ...FPS_CHOICES.map((f) => [String(f), t('common.nFps', { n: f })] as [string, string])]} onChange={(v) => set({ fps: v === 'own' ? undefined : Number(v) })} title={t('common.frameRate')} />
+            <Select value={String(s.fps ?? 'own')} options={[['own', t('export.fps.own', { n: rateLabel(target?.fps ?? c.fps) })], ...FPS_CHOICES.map((f) => [String(f.fps), t('common.nFps', { n: f.label })] as [string, string])]} onChange={(v) => set({ fps: v === 'own' ? undefined : Number(v) })} title={t('common.frameRate')} />
           </div>
           {sound && <div class="row"><span class="muted">{t('export.audioBitrate')}</span>
             <Select value={String(s.audioKbps ?? 'auto')} options={[['auto', t('export.audioAuto')], ...[96, 128, 160, 192].map((k) => [String(k), `${k} kb/s`] as [string, string])]} onChange={(v) => set({ audioKbps: v === 'auto' ? undefined : Number(v) })} title={t('export.audioBitrate')} />

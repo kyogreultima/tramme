@@ -4,7 +4,7 @@
 // make, come from the same settings.
 
 import { signal } from '@preact/signals';
-import { audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, exportSizeOf, isExportLevel, readCloudSettings, videoBitrate, type CloudSettings, type Composition, type ExportLevel } from '@tramme/core';
+import { audioBitrate, bitrateForBytes, type CloudSettings, type Composition, DEFAULT_EXPORT_LEVEL, estimateBytes, type ExportLevel, exportSizeOf, FRAME_RATES, isExportLevel, readCloudSettings, videoBitrate } from '@tramme/core';
 import type { VideoCodec } from 'mediabunny';
 import type { WebFormat } from './formats.ts';
 import type { GifDither } from './gif/encoder.ts';
@@ -70,7 +70,7 @@ export const DEFAULT_EXPORT_SETTINGS: ExportSettings = { level: DEFAULT_EXPORT_L
 
 /** the sizes the panel offers, by their short side, then percentages */
 export const SIZE_CHOICES = ['own', '2160p', '1440p', '1080p', '720p', '480p', '200%', '150%', '75%', '50%', '25%'] as const;
-export const FPS_CHOICES = [24, 25, 30, 50, 60] as const;
+export const FPS_CHOICES = FRAME_RATES;
 export const CODEC_CHOICES: { codec: VideoCodec; label: string; containers: WebFormat[] }[] = [
   { codec: 'avc', label: 'H.264', containers: ['mp4'] },
   { codec: 'hevc', label: 'HEVC (H.265)', containers: ['mp4'] },

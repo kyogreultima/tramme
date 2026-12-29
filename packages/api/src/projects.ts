@@ -94,7 +94,7 @@ export async function createProject(bucket: Bucket, req: Request) {
   const name = (b.name ?? '').trim();
   if (!name || name.length > 200) throw new HttpError(400, 'project name required (200 characters at most)');
   const int = (v: unknown, d: number, max: number) => (Number.isInteger(v) && (v as number) > 0 && (v as number) <= max ? (v as number) : d);
-  const width = int(b.width, 1920, 8192), height = int(b.height, 1080, 8192), fps = int(b.fps, 30, 240);
+  const width = int(b.width, 1920, 8192), height = int(b.height, 1080, 8192), fps = typeof b.fps === 'number' && b.fps > 0 && b.fps <= 240 ? b.fps : 30;
   const duration = typeof b.duration === 'number' && b.duration > 0 && b.duration <= 3600 ? b.duration : 5;
   if (b.id !== undefined) {
     checkId(b.id);

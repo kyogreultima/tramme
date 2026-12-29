@@ -74,6 +74,7 @@ export * from './hesitations.ts';
 export * from './faces.ts';
 export * from './interpolate.ts';
 export * from './timing.ts';
+export * from './rates.ts';
 export * from './fit-content.ts';
 export * from './export-levels.ts';
 export * from './export-settings.ts';

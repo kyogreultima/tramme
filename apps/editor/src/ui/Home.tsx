@@ -7,6 +7,7 @@
 // animation are a menu away; each card opens its project, its menu renames,
 // duplicates, saves the archive on the computer or deletes.
 
+import { FRAME_RATES } from '@tramme/core';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { acceptOf, type Manifest } from '@tramme/project';
 import { api, ApiError } from '../api.ts';
@@ -113,7 +114,7 @@ function NewProject({ onClose }: { onClose: () => void }) {
         )}
         {/* no duration asked: the assistant sets it to the content it builds, the inspector changes it */}
         <label class="lbl">{t('common.frameRate')}</label>
-        <Seg value={String(fps)} options={[24, 25, 30, 50, 60].map((f) => [String(f), String(f)] as [string, string])} onChange={(v) => setFps(Number(v))} />
+        <Seg value={String(fps)} options={FRAME_RATES.map((r) => [String(r.fps), r.label] as [string, string])} onChange={(v) => setFps(Number(v))} />
         <div class="modal-foot">
           <button type="button" class="btn ghost" onClick={onClose}>{t('common.cancel')}</button>
           <button type="submit" class="btn primary" disabled={!valid || busy}><Icon name={busy ? 'spinner' : 'plus'} />{t('home.createProject')}</button>

@@ -11,7 +11,8 @@
     "./ops": "./src/ops.ts",
     "./doc-version": "./src/doc-version.ts",
     "./schema": "./src/schema.ts",
-    "./types": "./src/types.ts"
+    "./types": "./src/types.ts",
+    "./rates": "./src/rates.ts"
   },
   "dependencies": {
     "polygon-clipping": "^0.15.7",

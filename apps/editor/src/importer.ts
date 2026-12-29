@@ -4,7 +4,7 @@
 // video to make (pictures, footage, sounds, documents, a whole folder with
 // its kit). Nothing reaches storage before the checks pass.
 
-import { stringifyDoc, validate, type EffectType, type ModifierType, type NodeType, type TrammeDoc, type Registry } from '@tramme/core';
+import { type EffectType, type ModifierType, nearestRate, type NodeType, type Registry, stringifyDoc, type TrammeDoc, validate } from '@tramme/core';
 import { fromLottie } from '@tramme/interop';
 import { builtinRegistry } from '@tramme/nodes';
 import { checkProject, codeInventory, DOCUMENT, MANIFEST, newProject, pathIssue, SceneSchema, srcPath, unpackProject, type CodeInventory, type Issue, type Manifest, type PluginCode, type Scene, formatOf } from '@tramme/project';
@@ -216,7 +216,8 @@ export async function importVideo(file: File, progress?: Progress, opts: { promp
   if (!(info.duration > 0)) throw new ImportError(t('importer.nameUnreadableDuration', { name: file.name }));
   const even = (n: number) => Math.max(16, Math.min(8192, Math.round(n / 2) * 2));
   const width = even(info.width), height = even(info.height);
-  const fps = Math.max(1, Math.min(120, Math.round(info.fps) || 30));
+  // the video's own rate: a camera's 29.97 kept exact, not rounded to 30 (plan N3)
+  const fps = Math.min(120, nearestRate(info.fps));
   const duration = Math.min(3600, Math.round(info.duration * 1000) / 1000);
   const name = file.name.replace(/\.[^.]+$/, '').trim() || t('importer.video');
   const project = await api.create({ name, width, height, fps, duration, empty: true });

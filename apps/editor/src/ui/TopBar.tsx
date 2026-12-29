@@ -1,8 +1,9 @@
 // Top bar: project, the view (studio or atelier), history, format, frame rate, export.
 
+import { rateOptions } from '../rates.ts';
 import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
-import { audioClips, exportSizeOf, pointer, type TrammeDoc } from '@tramme/core';
+import { audioClips, exportSizeOf, FRAME_RATES, pointer, rateLabel, type TrammeDoc } from '@tramme/core';
 import { DOCUMENT } from '@tramme/project';
 import { api } from '../api.ts';
 import { addVersion, listVersions, VERSIONS_INDEX, type Snap } from '../versions.ts';
@@ -303,7 +304,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
           </button>
         ))}
       </div>
-      <div class="row"><span class="muted">{t('common.image')}</span><span class="mono">{chosen.width}×{chosen.height} · {t('common.nFps', { n: fps })} · {fmtSeconds(c.duration)}</span></div>
+      <div class="row"><span class="muted">{t('common.image')}</span><span class="mono">{chosen.width}×{chosen.height} · {t('common.nFps', { n: rateLabel(fps) })} · {fmtSeconds(c.duration)}</span></div>
       {target && <div class="faint" style={{ fontSize: 11 }}>{t('publish.renderedAt', { size: `${target.width}×${target.height}`, fps: target.fps })} <button class="btn ghost sm" onClick={() => { expTarget.value = null; }}>{t('publish.ownSize')}</button></div>}
       <ExportSettings c={c} format={format} projectId={projectId} target={target} seconds={range ? range[1] - range[0] : c.duration} sound={audioClips(S.doc.value, S.compId.value).length > 0} filmed={Object.values(c.layers).some((l) => l.type === 'video')} onFormat={setFormat} at={S.time.value} disabled={running()}>
         {deepable && <div class="row"><span class="muted">{t('topbar.tenBit')}</span>
@@ -406,7 +407,6 @@ export async function rename(value: string) {
   } catch (e) { if (sameFileProject(project)) toast(t('common.couldNotRenameError', { error: (e as Error).message }), 'error'); }
 }
 
-const FPS = [24, 25, 30, 50, 60];
 
 interface FormatChoice { fmt: string; fps: number; setFormat: (id: string) => void; setFps: (n: number) => void; comps: [string, string][] }
 
@@ -415,7 +415,7 @@ function formatItems(o: FormatChoice): MenuItem[] {
   const items: MenuItem[] = [];
   if (o.comps.length) items.push({ section: t('common.composition') }, ...o.comps.map(([id, name]): MenuItem => ({ label: name, icon: id === S.compId.peek() ? 'check' : undefined, onClick: () => { S.compId.value = id; S.selection.value = []; } })), 'sep');
   items.push({ section: t('common.format') }, ...FORMATS.map(([id, label]): MenuItem => ({ label, icon: id === o.fmt ? 'check' : undefined, onClick: () => o.setFormat(id) })));
-  items.push('sep', { section: t('common.frameRate') }, ...FPS.map((n): MenuItem => ({ label: t('common.nFps', { n }), icon: n === o.fps ? 'check' : undefined, onClick: () => o.setFps(n) })));
+  items.push('sep', { section: t('common.frameRate') }, ...FRAME_RATES.map((r): MenuItem => ({ label: t('common.nFps', { n: r.label }), icon: Math.abs(r.fps - o.fps) < 1e-6 ? 'check' : undefined, onClick: () => o.setFps(r.fps) })));
   return items;
 }
 
@@ -487,7 +487,7 @@ export function TopBar() {
           <Select value={fmt} options={[...FORMATS.map(([id, label]) => [id, label] as [string, string]), ...(fmt === 'custom' ? [['custom', `${c.width}×${c.height}`] as [string, string]] : [])]} onChange={setFormat} />
         </div>
         <div style={{ width: 84 }}>
-          <Select value={String(c.fps)} options={['24', '25', '30', '50', '60'].map((f) => [f, t('common.nFps', { n: f })])} onChange={(v) => choice.setFps(Number(v))} />
+          <Select value={String(c.fps)} options={rateOptions(c.fps)} onChange={(v) => choice.setFps(Number(v))} />
         </div>
       </div>
       <HelpButton page="editor" />

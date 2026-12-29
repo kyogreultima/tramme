@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { DocSchema } from '@tramme/core/schema';
 import { fromLaterVersion } from '@tramme/core/doc-version';
 import { upgradeDoc, type TrammeDoc } from '@tramme/core/types';
+import { exactRate } from '@tramme/core/rates';
 import { SceneSchema } from './scene.ts';
 import { ASSET_FORMATS, isAudioOrVideo } from './media-formats.ts';
 
@@ -244,7 +245,7 @@ export function newProject(opts: { name: string; width: number; height: number; 
     root: 'main',
     compositions: {
       main: {
-        name: opts.name, width: opts.width, height: opts.height, fps: opts.fps, duration: opts.duration,
+        name: opts.name, width: opts.width, height: opts.height, fps: exactRate(opts.fps), duration: opts.duration,
         background: '@background', motionBlur: { samples: 8, shutter: 0.5 }, layers: {}, order: [],
       },
     },

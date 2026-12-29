@@ -6,7 +6,7 @@
 
 import { effect, signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { FADE_CURVES, type FadeCurve, chapterList, chaptersOf, cutsOf, getAt, isLocked, propKind, type Prop, layerActive, pointer, rippleTrimOps, rollOps, slideOps, slipOps, staticValue, toSequenceOps, type ColorSpace, type Composition, type Keyframe, type Layer, type Marker, type Op, type SequenceTrack, type TextAnimator } from '@tramme/core';
+import { chapterList, chaptersOf, type ColorSpace, type Composition, cutsOf, FADE_CURVES, type FadeCurve, getAt, isLocked, type Keyframe, type Layer, layerActive, type Marker, type Op, pointer, type Prop, propKind, rateLabel, rippleTrimOps, rollOps, type SequenceTrack, slideOps, slipOps, staticValue, type TextAnimator, toSequenceOps } from '@tramme/core';
 import { animatorBands, animatorsOp, movedAnimators, type AnimatorBand } from '../animator-bands.ts';
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { clickSelect, comp, commit, draft, cancelDraft, S, select, selectAll, setTime, frameStep, toast, toggleFold, uiTime, viewDoc } from '../state.ts';
@@ -101,7 +101,7 @@ function TransportTimecode({ c }: { c: Composition }) {
         onInput={(e) => setText((e.target as HTMLInputElement).value)}
         onBlur={() => { if (text !== null) { const v = parseTime(text, c.fps); if (v !== null) setTime(v); } setText(null); }}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') setText(null); (e.target as HTMLInputElement).blur(); } }} />
-      <span class="total">{t('common.frameDoneTotal', { done: Math.min(frames, Math.round(now * c.fps) + 1), total: frames })}<span class="fps"> · {t('common.nFps', { n: c.fps })}</span></span>
+      <span class="total">{t('common.frameDoneTotal', { done: Math.min(frames, Math.round(now * c.fps) + 1), total: frames })}<span class="fps"> · {t('common.nFps', { n: rateLabel(c.fps) })}</span></span>
     </div>
   );
 }

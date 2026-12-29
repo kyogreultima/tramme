@@ -2,9 +2,10 @@
 // by type, and the property's state (static, keyframes, expression, link)
 // shown by colour and switched from its menu.
 
+import { rateOptions } from '../rates.ts';
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { applyOps, BLEND_MODES, IMAGE_FITS, paintColors, PATTERN_REPEATS, takesPathMods, propPath, Evaluator, docLanguage, docTypography, typesetValue, fitContentOps, getAt, pointer, propKind, staticValue, sheetIssues, TRANSFORM_SCHEMA, MOTION_BLUR_SCHEMA, CAMERA_SCHEMA, SOUND_MIX_SCHEMA, type TrammeDoc, type Op, type ColorSpace, type Paint, type Prop, type PropDef, type PropSchema, type Token, MASK_SCHEMA, curveTable, type PathValue, type EvaluatedLayer, type Vec2 } from '@tramme/core';
+import { applyOps, BLEND_MODES, CAMERA_SCHEMA, type ColorSpace, curveTable, docLanguage, docTypography, type EvaluatedLayer, Evaluator, fitContentOps, getAt, IMAGE_FITS, MASK_SCHEMA, MOTION_BLUR_SCHEMA, type Op, type Paint, paintColors, type PathValue, PATTERN_REPEATS, pointer, type Prop, type PropDef, propKind, propPath, type PropSchema, rateLabel, sheetIssues, SOUND_MIX_SCHEMA, staticValue, takesPathMods, type Token, type TrammeDoc, TRANSFORM_SCHEMA, typesetValue, type Vec2 } from '@tramme/core';
 import { comp, commit, draft, cancelDraft, S, viewDoc, select, toast, uiTime } from '../state.ts';
 import { decomposeOps, defaultLayout, REPEAT_LAYOUTS, type RepeatLayout } from '../repeater.ts';
 import { assetData, previewReady } from '../preview.ts';
@@ -1397,7 +1398,7 @@ function CompInspector({ ctx }: { ctx: Ctx }) {
         <div class="kind"><Icon name="film" /></div>
         <div class="names">
           <input class="lname" value={c.name} spellcheck={false} onChange={(e) => setComp('name', (e.target as HTMLInputElement).value, t('inspector.renameComposition'))} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
-          <div class="type">{t('common.composition')} · {c.width}×{c.height} · {t('common.nFps', { n: c.fps })} · {fmtSeconds(c.duration)}</div>
+          <div class="type">{t('common.composition')} · {c.width}×{c.height} · {t('common.nFps', { n: rateLabel(c.fps) })} · {fmtSeconds(c.duration)}</div>
         </div>
       </div>
       <Section id="language" title={t('inspector.languageSection')}>
@@ -1423,7 +1424,7 @@ function CompInspector({ ctx }: { ctx: Ctx }) {
             <button class="btn ghost sm" onClick={() => setResize(null)}>{t('common.cancel')}</button>
           </div><span /></div>
         )}
-        <div class="prop"><span /><span class="plabel static" title={t('common.frameRate')}>{t('common.frameRate')}</span><div class="pvalue"><Select value={String(c.fps)} options={['24', '25', '30', '50', '60'].map((f) => [f, t('common.nFps', { n: f })])} onChange={(v) => setComp('fps', Number(v), t('common.frameRate'))} /></div><span /></div>
+        <div class="prop"><span /><span class="plabel static" title={t('common.frameRate')}>{t('common.frameRate')}</span><div class="pvalue"><Select value={String(c.fps)} options={rateOptions(c.fps)} onChange={(v) => setComp('fps', Number(v), t('common.frameRate'))} /></div><span /></div>
         <div class="prop"><span /><span class="plabel static" title={t('common.duration')}>{t('common.duration')}</span><div class="pvalue"><NumberField value={c.duration} step={1 / c.fps} min={1 / c.fps} unit="s" onCommit={(v) => setComp('duration', +v.toFixed(4), t('common.duration'))} /></div><span /></div>
         <PropRow ctx={ctx} label={t('inspector.background')} def={{ type: 'color', default: null, nullable: true }} path={`${cp}/background`} address="$comp.background" />
       </Section>
