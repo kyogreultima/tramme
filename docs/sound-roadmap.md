@@ -84,6 +84,7 @@ Shared with the plugins roadmap (step 10, audio processing).
 
 - [x] Gain curves (keyframes on `gain`), fades, low and high cut, reverb, speed: in the preview and every export.
 - [x] `duck` tool: the music lowered under each stretch of a transcript's speech, back between sentences.
+- [x] `duck` without a transcript (plan M5): the voice layers (role `voice`, or given) listened to by the voice detector, in any language; `lead` lowers the music ahead of the voice; the volume curve it leaves is drawn on each clip in the timeline, its keys dragged.
 - [x] Buses (`role`): the effects through one short room the composition sets (`sound.room`), the bed under them.
 - [x] The master brought to the composition's loudness (`sound.loudness`, -14 LUFS by default, BS.1770) with a look-ahead true-peak limiter at -1 dBTP, in every export; the preview applies the same gain, measured ahead, and a limiter.
 - [x] `mix` tool: each effect's gain set against the bed band by band (a support sound 3.5 dB over it in its easiest band, a hero 5 dB in its main one), capped in the bright band and under the bed's peaks, a sound crowding the one before brought down, one sound kept within 2 dB of itself.

@@ -2352,6 +2352,7 @@
     "jklPlaybackHint": "L lit en avant (plus vite à chaque fois), J en arrière, K arrête. J et K ne vont alors plus aux clés, et L ne lie plus les clips."
   },
   "timeline": {
+    "gainKey": "Déplacer une clé de volume",
     "fadeShape": "Forme du fondu",
     "fadeShapeName": "Régler la forme du fondu",
     "fadeToggle": "Double-cliquez pour un fondu de {seconds} s, ou aucun",
@@ -3172,6 +3173,10 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "lowers music or ambience while someone speaks and brings it back between sentences (an animated volume); where the voice is heard comes from its transcript, or, with none, from the voice detector listening to the voice layers (any language)": "baisse la musique ou l'ambiance pendant que quelqu'un parle et la remonte entre les phrases (un volume animé) ; où la voix se fait entendre vient de sa transcription ou, sans elle, du détecteur de voix qui écoute les calques de voix (toute langue)",
+    "the layers that speak, listened to when there is no transcript (plan M5): the sound layers whose role is voice by default": "les calques qui parlent, écoutés quand il n'y a pas de transcription (plan M5) : par défaut, les calques son dont le rôle est voix",
+    "Ahead (s)": "En avance (s)",
+    "how long before the voice the music is already down (0 by default: down as the first word starts)": "combien de temps avant la voix la musique est déjà baissée (0 par défaut : baissée quand le premier mot commence)",
     "Dynamics": "Dynamique",
     "the dynamics (plan M4): { gate: { on, threshold, range, attack, release }, expander: { on, threshold, ratio, attack, release }, deesser: { on, frequency, threshold, amount }, compressor: { on, threshold, ratio, attack, release, knee, makeup, mix }, limiter: { on, ceiling, release } }, levels in dB, times in ms, mix the compressed share (under 1: parallel); null leaves the sound as recorded (with the Compress amount, which it takes over when set)": "la dynamique (plan M4) : { gate: { on, threshold, range, attack, release }, expander: { on, threshold, ratio, attack, release }, deesser: { on, frequency, threshold, amount }, compressor: { on, threshold, ratio, attack, release, knee, makeup, mix }, limiter: { on, ceiling, release } }, niveaux en dB, durées en ms, mix la part compressée (sous 1 : en parallèle) ; null laisse le son tel qu'enregistré (avec le réglage Compression, qu'elle reprend une fois réglée)",
     "Equaliser": "Égaliseur",

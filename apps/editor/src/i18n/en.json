@@ -2352,6 +2352,7 @@
     "jklPlaybackHint": "L plays forwards (faster each time), J backwards, K stops. J and K then no longer go to the keys, and L no longer links clips."
   },
   "timeline": {
+    "gainKey": "Move a volume key",
     "fadeShape": "Fade shape",
     "fadeShapeName": "Set the fade shape",
     "fadeToggle": "Double-click for a fade of {seconds} s, or none",

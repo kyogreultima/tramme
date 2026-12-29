@@ -255,6 +255,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Fades with the mouse: four fade shapes (linear, equal power, logarithmic, S) chosen with a right click, a double-click for a default fade, the curve drawn over the waveform, adjustable defaults, and an automatic equal-power crossfade where two sounds overlap on a sequence track.
 - A graphic equaliser for sounds: six bands drawn over the live spectrum and dragged with the mouse, a band heard alone, and presets (Clear voice, Warm voice, Remove the rumble, Make room for the voice); the curve drawn is the sound the mixer plays.
 - Full dynamics for sounds: a compressor with its reduction shown live and parallel mixing, a noise gate, an expander, a de-esser and a limiter, plus a limiter for each sequence track; the preview and the export run the same processor.
+- Ducking music under a voice no longer needs a transcript: the voice layers are listened to in any language, the dip can start ahead of the voice, and the volume curve is drawn on the clip with keys to drag.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

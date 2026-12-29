@@ -9,7 +9,7 @@
 
 import { licenceOf, openverse } from './openverse.ts';
 import { audioVector, catalogVectors, clapEntry, clapReady, cosine, fetchClap, packVector, textVector, unpackVector } from './clap.ts';
-import { analyseAudio, audioClips, banKey, isAudioAnalysis, keyOf, pitchOf, pointer, scaleOf, searchSounds, soundCues, soundFigures, soundFlaws, staticValue, variantsOf, volumeBlockKeys, type Layer, type MusicKey, type Op, type SoundCue, type SoundEntry, type SoundFigures, type SoundRole, type SoundVisual, type ToolContext, type ToolType } from '@tramme/core';
+import { analyseAudio, audioClips, banKey, isAudioAnalysis, keyOf, pitchOf, pointer, scaleOf, searchSounds, soundCues, soundFigures, soundFlaws, staticValue, variantsOf, volumeBlockKeys, type Layer, type MusicKey, type Op, type SoundCue, type SoundEntry, type SoundFigures, type SoundRole, type SoundVisual, type ToolContext, type ToolOutput, type ToolType } from '@tramme/core';
 import { editorEvaluator } from './evaluator.ts';
 import { sampleLayerClock } from './isolated-clock.ts';
 import { sandboxedDoc } from './installed.ts';
@@ -20,6 +20,7 @@ import { encodeWav, renderSynth, SYNTH_MAX } from '@tramme/render';
 import { api } from './api.ts';
 import { payFor } from './confirm.ts';
 import { clip, freshId, SOUND_GROUP, soundGroupOf, transcriptOfDoc } from './model.ts';
+import { speechOf } from './fillers.ts';
 import { prefs, setPrefs } from './settings.ts';
 import { analyses } from './perception.ts';
 import { SOUND_PRESETS } from './sound-presets.ts';
@@ -665,23 +666,25 @@ const soundKeep: ToolType<{ asset: string; title?: string; kind?: string; tags?:
   },
 };
 
-const duck: ToolType<{ layers?: unknown; under?: string; depth?: number; attack?: number; release?: number }> = {
-  name: 'duck', title: 'Duck under the voice', description: 'lowers music or ambience while someone speaks and brings it back between sentences (an animated volume)',
+const duck: ToolType<{ layers?: unknown; under?: string; voice?: unknown; depth?: number; attack?: number; release?: number; lead?: number }> = {
+  name: 'duck', title: 'Duck under the voice', description: 'lowers music or ambience while someone speaks and brings it back between sentences (an animated volume); where the voice is heard comes from its transcript, or, with none, from the voice detector listening to the voice layers (any language)',
   input: {
     type: 'object',
     properties: {
       layers: { type: ['array', 'string'], format: 'layer', title: 'Layers', description: 'the sounds to lower (every audio layer that is not the voice by default)' },
-      under: { type: 'string', format: 'asset', assetType: 'json', title: 'Voice', description: 'the transcript of the voice (the one of the edit by default)' },
+      under: { type: 'string', format: 'asset', assetType: 'json', title: 'Transcript', description: 'the transcript of the voice (the one of the edit by default)' },
+      voice: { type: ['array', 'string'], format: 'layer', title: 'Voice', description: 'the layers that speak, listened to when there is no transcript (plan M5): the sound layers whose role is voice by default' },
       depth: { type: 'number', minimum: -40, maximum: -1, title: 'Depth (dB)', description: 'the depth of the Sound settings by default (-12 dB unless changed)' },
       attack: { type: 'number', minimum: 0.02, maximum: 2, title: 'Down in (s)', description: '0.15 by default' },
       release: { type: 'number', minimum: 0.05, maximum: 4, title: 'Back in (s)', description: '0.5 by default' },
+      lead: { type: 'number', minimum: 0, maximum: 1, title: 'Ahead (s)', description: 'how long before the voice the music is already down (0 by default: down as the first word starts)' },
     },
   },
-  ai: { when: 'music or an ambience plays under someone speaking: always, so the voice stays clear' },
-  async run({ layers, under, depth = prefs.peek().duckDb, attack = 0.15, release = 0.5 }, ctx) {
+  ai: { when: 'music or an ambience plays under someone speaking: always, so the voice stays clear; no transcript is needed' },
+  async run({ layers, under, voice, depth = prefs.peek().duckDb, attack = 0.15, release = 0.5, lead = 0 }, ctx) {
     const c = ctx.doc.compositions[ctx.compId];
-    const voiceId = under ?? transcriptOfDoc(ctx.doc);
-    if (!voiceId) throw new Error('no transcript of a voice: read one first (get_transcript), or give under');
+    const voiceId = listOf(voice).length ? undefined : under ?? transcriptOfDoc(ctx.doc);
+    if (!voiceId) return duckBy(await heardSpeech(ctx, listOf(voice)), { layers, depth, attack, release, lead }, ctx);
     const tr = await ctx.transcript(voiceId);
     // composition times of the speech: the edit's transcript is in composition time, a file's goes through its layers
     const source = tr.source && !tr.keeps ? tr.source : null;
@@ -704,6 +707,46 @@ const duck: ToolType<{ layers?: unknown; under?: string; depth?: number; attack?
     spans.sort((a, b) => a[0] - b[0]);
     if (!spans.length) throw new Error('no speech from this transcript in the current composition: place the voice here or choose the composition that contains it before ducking');
     const voiceLayers = new Set((Object.entries(c.layers) as [string, Layer][]).filter(([, l]) => source && staticValue(l.props?.[l.type]) === source).map(([id]) => id));
+    return duckBy({ spans, voices: voiceLayers, by: voiceId }, { layers, depth, attack, release, lead }, ctx);
+  },
+};
+
+/**
+ * Where the voice layers speak, in composition time (plan M5): each one's
+ * file listened to by the voice detector (Silero, the sound's energy
+ * without it), its spans placed where the layer plays them, words closer
+ * than 0.6 s one stretch.
+ */
+async function heardSpeech(ctx: ToolContext, asked: string[]): Promise<{ spans: [number, number][]; voices: Set<string>; by: string }> {
+  const c = ctx.doc.compositions[ctx.compId];
+  const ids = asked.length ? asked : (Object.entries(c.layers) as [string, Layer][]).filter(([, l]) => (l.type === 'audio' || l.type === 'video') && staticValue(l.props?.role) === 'voice').map(([id]) => id);
+  if (!ids.length) throw new Error('no voice to listen to and no transcript: give the voice layers (voice), set a sound\'s role to voice, or read a transcript first');
+  const spans: [number, number][] = [];
+  let by = '';
+  for (const id of ids) {
+    const l = c.layers[id];
+    if (!l || (l.type !== 'audio' && l.type !== 'video')) throw new Error(`${id} is not a sound layer`);
+    const asset = staticValue(l.props?.[l.type]);
+    if (typeof asset !== 'string') continue;
+    const heard = await speechOf(ctx, asset);
+    by = heard.by;
+    const start = Number(staticValue(l.props?.start) ?? 0) || 0, rate = Number(staticValue(l.props?.rate) ?? 1) || 1, lin = l.in ?? 0, lout = l.out ?? c.duration;
+    for (const s of heard.spans) {
+      const a = Math.max(lin, lin + (s.from - start) / rate), b = Math.min(lout, lin + (s.to - start) / rate);
+      if (b > a) spans.push([a, b]);
+    }
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  const merged: [number, number][] = [];
+  for (const s of spans) { const last = merged.at(-1); if (last && s[0] - last[1] < 0.6) last[1] = Math.max(last[1], s[1]); else merged.push([...s]); }
+  if (!merged.length) throw new Error('no speech heard in the voice layers');
+  return { spans: merged, voices: new Set(ids), by: by || 'the voice detector' };
+}
+
+/** the sounds lowered under the stretches of speech: a volume block on their track, or keys on their own gain */
+function duckBy(heard: { spans: [number, number][]; voices: Set<string>; by: string }, o: { layers?: unknown; depth: number; attack: number; release: number; lead: number }, ctx: ToolContext): ToolOutput {
+    const { spans, voices: voiceLayers } = heard, { layers, depth, attack, release, lead } = o, voiceId = heard.by;
+    const c = ctx.doc.compositions[ctx.compId];
     const targets = listOf(layers).length ? listOf(layers) : (Object.entries(c.layers) as [string, Layer][]).filter(([id, l]) => l.type === 'audio' && !voiceLayers.has(id)).map(([id]) => id);
     if (!targets.length) throw new Error('no sound to duck: give its layers');
     const ops: Op[] = [], writtenTracks = new Set<string>();
@@ -711,7 +754,7 @@ const duck: ToolType<{ layers?: unknown; under?: string; depth?: number; attack?
       const l = c.layers[id];
       if (!l || (l.type !== 'audio' && l.type !== 'video')) throw new Error(`${id} is not a sound layer`);
       const trackIndex = c.tracks?.findIndex((track) => track.id === l.track && track.kind === 'audio' && !track.bus && !track.locked) ?? -1;
-      const blockKeys = trackIndex >= 0 ? spans.map(([start, end]) => volumeBlockKeys(start, end, depth, attack, release, c.duration)) : [];
+      const blockKeys = trackIndex >= 0 ? spans.map(([start, end]) => volumeBlockKeys(Math.max(0, start - lead), end, depth, attack, release, c.duration)) : [];
       if (trackIndex >= 0 && blockKeys.every((keys) => keys !== null)) {
         const track = c.tracks![trackIndex];
         if (writtenTracks.has(track.id)) continue;
@@ -730,8 +773,8 @@ const duck: ToolType<{ layers?: unknown; under?: string; depth?: number; attack?
       const clip = audioClips(ctx.doc, ctx.compId).find((x) => x.layerId === id);
       const base = Number((clip?.gainDb ?? 0) - (clip?.share ?? 0));
       const keys: { t: number; v: number }[] = [];
-      for (const [s, e] of spans) {
-        const down = Math.max(0, s - attack), up = e + release;
+      for (const [s0, e] of spans) {
+        const s = Math.max(0, s0 - lead), down = Math.max(0, s - attack), up = e + release;
         if (keys.length && keys.at(-1)!.t >= down) keys.splice(-1, 1);
         else keys.push({ t: +down.toFixed(3), v: base });
         keys.push({ t: +s.toFixed(3), v: base + depth }, { t: +e.toFixed(3), v: base + depth }, { t: +up.toFixed(3), v: base });
@@ -741,11 +784,10 @@ const duck: ToolType<{ layers?: unknown; under?: string; depth?: number; attack?
     }
     return {
       ops, label: 'Ducking',
-      text: `Ducked ${targets.join(', ')} by ${depth} dB under ${spans.length} stretch(es) of speech (${voiceId}), down in ${attack} s, back in ${release} s.`,
+      text: `Ducked ${targets.join(', ')} by ${depth} dB under ${spans.length} stretch(es) of speech (${voiceId}), down in ${attack} s${lead ? ` and ${lead} s ahead` : ''}, back in ${release} s; the volume is a curve on each sound, to drag in the timeline.`,
       notice: t('sound.ducked', { n: spans.length }),
     };
-  },
-};
+}
 
 const voices: ToolType<{ provider?: string; search?: string; language?: string; accent?: string; gender?: string; age?: string }> = {
   name: 'voices', title: 'Voices', description: "lists the voices a voice-over can take: the account's and the shared library's for ElevenLabs (filtered by language, accent, gender, age), the fixed sets of OpenAI and Gemini",

@@ -691,6 +691,7 @@ export function Timeline() {
       {l.type === 'video' && !S.playing.value && <ClipFilm layer={l} from={a} seconds={b - a} width={(b - a) * k} />}
       {l.type === 'webscene' && !S.playing.value && <SceneFilm layer={l} from={a} seconds={b - a} width={(b - a) * k} />}
       {(l.type === 'audio' || l.type === 'video') && (b - a) * k > 60 && <ClipFades compId={compId} id={id} layer={l} seconds={b - a} k={k} />}
+      {(l.type === 'audio' || l.type === 'video') && <GainLine compId={compId} id={id} layer={l} from={a} to={b} k={k} />}
       <TransitionBand compId={compId} id={id} layer={l} k={k} />
       <LoneBand compId={compId} id={id} layer={l} k={k} edge="in" />
       <LoneBand compId={compId} id={id} layer={l} k={k} edge="out" />
@@ -1172,6 +1173,43 @@ function ClipFades({ compId, id, layer, seconds, k }: { compId: string; id: stri
     <span class={`fade-h l${fi > 0.001 ? ' set' : ''}`} data-fade="in" style={{ width: width(fi) }} title={title(t('common.fadeIn'))} onPointerDown={drag('in')} onDblClick={toggle('in')} onContextMenu={shapes} />
     <span class={`fade-h r${fo > 0.001 ? ' set' : ''}`} data-fade="out" style={{ width: width(fo) }} title={title(t('common.fadeOut'))} onPointerDown={drag('out')} onDblClick={toggle('out')} onContextMenu={shapes} />
   </>;
+}
+
+/** a sound's volume when it moves (a ducking under a voice, plan M5): its line over the clip, each key dragged up or down (dB) and along */
+const GAIN_TOP = 12, GAIN_SPAN = 52;
+function GainLine({ compId, id, layer, from, to, k }: { compId: string; id: string; layer: Layer; from: number; to: number; k: number }) {
+  const raw = layer.props?.gain as { $k?: { t: number; v: number }[] } | undefined;
+  const keys = raw && typeof raw === 'object' && Array.isArray(raw.$k) ? raw.$k : null;
+  if (!keys || keys.length < 2 || to <= from) return null;
+  const x = (t: number) => ((t - from) / (to - from)) * 100, y = (v: number) => (Math.min(GAIN_SPAN, Math.max(0, GAIN_TOP - v)) / GAIN_SPAN) * 100;
+  const path = keys.map((key, i) => `${i ? 'L' : 'M'}${x(key.t).toFixed(2)} ${y(key.v).toFixed(2)}`).join(' ');
+  const drag = (i: number) => (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const h = ((e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect().height) || 30, fps = comp.peek().fps;
+    const x0 = e.clientX, y0 = e.clientY, k0 = keys[i];
+    const lo = i > 0 ? keys[i - 1].t + 1 / fps : -Infinity, hi = i < keys.length - 1 ? keys[i + 1].t - 1 / fps : Infinity;
+    let ops: Op[] = [];
+    const move = (ev: PointerEvent) => {
+      const t = snap(Math.min(hi, Math.max(lo, k0.t + (ev.clientX - x0) / k)), fps);
+      const v = Math.round(Math.min(GAIN_TOP, Math.max(GAIN_TOP - GAIN_SPAN, k0.v - ((ev.clientY - y0) / h) * GAIN_SPAN)) * 2) / 2;
+      const next = keys.map((key, j) => (j === i ? { ...key, t: +t.toFixed(4), v } : key));
+      ops = t === k0.t && v === k0.v ? [] : [{ op: 'replace', path: pointer('compositions', compId, 'layers', id, 'props', 'gain'), value: { ...raw, $k: next } }];
+      if (ops.length) draft(ops); else cancelDraft();
+    };
+    const up = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      if (ops.length) commit(t('timeline.gainKey'), ops); else cancelDraft();
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+  };
+  return <div class="gain-line" data-gain-line>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={path} /></svg>
+    {keys.map((key, i) => <span key={i} class="gain-key" data-gain-key={i} style={{ left: `${x(key.t)}%`, top: `${y(key.v)}%` }} title={`${key.v > 0 ? '+' : ''}${key.v} dB`} onPointerDown={drag(i)} />)}
+  </div>;
 }
 
 function FadeDrawing({ curve, side }: { curve: FadeCurve; side: 'in' | 'out' }) {
