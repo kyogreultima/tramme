@@ -46,7 +46,7 @@ import { m, t, tr } from '../i18n/index.ts';
 import { listCommands } from '../ai/commands.ts';
 import { projectAssetUrl } from '../project-asset-url.ts';
 import { runCommand } from '../ai/conversation.ts';
-import { animatedPicture, animatedToVideo, checkMedia } from '../file-checks.ts';
+import { animatedPicture, animatedToVideo, checkMedia, knownName } from '../file-checks.ts';
 import { similarLayers } from '../select-picture.ts';
 import { followPathOps, positionKeys } from '../motion-path.ts';
 import { commandItem } from './command-actions.ts';
@@ -715,7 +715,7 @@ export async function importFiles(picked: FileList | File[] | Picked[]): Promise
   const folder = stem ? `assets/${safeName(stem)}` : 'assets';
   // a file already in the project (or twice in this import) is answered with its asset, nothing written
   const added = new Map<string, string>(), already: string[] = [], documents: string[] = [];
-  for (const f of Array.from(files)) {
+  for (let f of Array.from(files)) {
     if (!sameFileProject(project)) return [];
     // a PDF or markdown document is material for the assistant, not an asset a layer shows:
     // it joins the project's sources, where the Direction tab lists it and the sources tool reads it
@@ -732,6 +732,8 @@ export async function importFiles(picked: FileList | File[] | Picked[]): Promise
       try { await importLottie(f, project); } catch (e) { toast(t('panel.couldNotImportLottie', { error: (e as Error).message }), 'error'); }
       continue;
     }
+    // a name that says nothing a project takes: the file read by its first bytes, kept under its container's extension (plan N1)
+    f = await knownName(f);
     const type = typeOfFile(f.name);
     if (!type) { toast(unsupported(f.name), 'error'); continue; }
     // a font: its own family name, and only when its licence lets it travel in a project (plan I4)

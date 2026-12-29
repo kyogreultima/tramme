@@ -44,6 +44,8 @@ export class VideoFrames implements VideoAsset {
   height = 0;
   duration = 0;
   hasAudio = false;
+  /** the file's first picture's time: a stream that does not start at zero (MPEG-TS, plan N1.2) is read from it */
+  start = 0;
   private input: Input;
   private pool!: ReaderPool<PoolFrame<CanvasImageSource>>;
   /** requests on their way, by time (ms): asked again, the same wait */
@@ -64,9 +66,10 @@ export class VideoFrames implements VideoAsset {
       if (!(await track.canDecode())) throw new Error(`video codec not supported by this browser (${track.codec ?? 'unknown'})`);
       v.width = track.displayWidth;
       v.height = track.displayHeight;
-      v.duration = await v.input.computeDuration();
+      v.start = Math.max(0, await track.getFirstTimestamp());
+      v.duration = Math.max(0, (await v.input.computeDuration()) - v.start);
       v.hasAudio = !!(await v.input.getPrimaryAudioTrack());
-      v.pool = new ReaderPool(() => readerOf(track), undefined, (f) => { if (typeof VideoFrame !== 'undefined' && f.picture instanceof VideoFrame) f.picture.close(); });
+      v.pool = new ReaderPool(() => readerOf(track, v.start), undefined, (f) => { if (typeof VideoFrame !== 'undefined' && f.picture instanceof VideoFrame) f.picture.close(); });
       return v;
     } catch (error) { v.input.dispose(); throw error; }
   }
@@ -120,18 +123,18 @@ export class VideoFrames implements VideoAsset {
  * upright) is drawn turned into a canvas, its canvases a ring larger than the
  * frames kept, so a kept canvas is never reused under us.
  */
-function readerOf(track: InputVideoTrack): (t: number) => AsyncGenerator<PoolFrame<CanvasImageSource>, void, unknown> {
+function readerOf(track: InputVideoTrack, start = 0): (t: number) => AsyncGenerator<PoolFrame<CanvasImageSource>, void, unknown> {
   if (track.rotation) {
     const turned = new CanvasSink(track, { poolSize: KEEP + 3 });
     return async function* (t) {
-      for await (const c of turned.canvases(t)) yield { timestamp: c.timestamp, duration: c.duration, picture: c.canvas as CanvasImageSource };
+      for await (const c of turned.canvases(t + start)) yield { timestamp: c.timestamp - start, duration: c.duration, picture: c.canvas as CanvasImageSource };
     };
   }
   const sink = new VideoSampleSink(track);
   return async function* (t) {
-    for await (const sample of sink.samples(t)) {
+    for await (const sample of sink.samples(t + start)) {
       const picture = sample.toVideoFrame();
-      const frame = { timestamp: sample.timestamp, duration: sample.duration, picture };
+      const frame = { timestamp: sample.timestamp - start, duration: sample.duration, picture };
       sample.close();
       yield frame;
     }
@@ -148,7 +151,7 @@ export async function probeVideo(file: Blob): Promise<{ width: number; height: n
     return {
       width: track.displayWidth,
       height: track.displayHeight,
-      duration: await input.computeDuration(),
+      duration: (await input.computeDuration()) - Math.max(0, await track.getFirstTimestamp()),
       fps: stats.averagePacketRate,
       hasAudio: !!(await input.getPrimaryAudioTrack()),
       decodable: await track.canDecode(),

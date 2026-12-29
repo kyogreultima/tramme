@@ -20,7 +20,7 @@ import { applyKit, briefOfKit, FONT_FILE, KIT_PATH, namesOf, readKit, relink, ty
 import { kindOf, SOURCES_DIR } from './sources.ts';
 import { freshId, mediaLayer, slug } from './model.ts';
 import { t } from './i18n/index.ts';
-import { checkMedia } from './file-checks.ts';
+import { checkMedia, knownName } from './file-checks.ts';
 
 export class ImportError extends Error {
   issues: Issue[];
@@ -347,7 +347,9 @@ async function kitAmong(items: Picked[]): Promise<{ kit: Kit; from: Picked } | n
  */
 export async function importSources(items: Picked[], progress?: Progress, opts: { prompt?: string; format?: { width: number; height: number } } = {}): Promise<Manifest> {
   // web scene folders come in as scenes (scenes/<id>/), the rest as sources
-  const { scenes, rest: visible } = sceneFoldersOf(items.filter((it) => !it.path.split('/').some((part) => part.startsWith('.'))));
+  const { scenes, rest: named } = sceneFoldersOf(items.filter((it) => !it.path.split('/').some((part) => part.startsWith('.'))));
+  // a file whose name says nothing: read by its first bytes (plan N1)
+  const visible = await Promise.all(named.map(async (it) => ({ ...it, file: await knownName(it.file) })));
   const found = await kitAmong(visible);
   const fonts = new Set(found?.kit.fonts.map((f) => f.file?.split('/').pop()?.toLowerCase()).filter(Boolean));
   const usable = visible.filter((it) => isSourceFile(it.file) || (FONT_FILE.test(it.file.name) && fonts.has(it.file.name.toLowerCase())));

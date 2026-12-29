@@ -29,12 +29,21 @@ export const ASSET_FORMATS: Readonly<Record<string, FileFormat>> = {
   ogg: { kind: 'audio', mime: 'audio/ogg', packed: true },
   m4a: { kind: 'audio', mime: 'audio/mp4', packed: true },
   flac: { kind: 'audio', mime: 'audio/flac' },
+  // read by the browser, or by the editor's player when it does not (plan N1)
+  opus: { kind: 'audio', mime: 'audio/ogg', packed: true },
+  oga: { kind: 'audio', mime: 'audio/ogg', packed: true },
+  aac: { kind: 'audio', mime: 'audio/aac', packed: true },
+  m4b: { kind: 'audio', mime: 'audio/mp4', packed: true },
+  weba: { kind: 'audio', mime: 'audio/webm', packed: true },
   mp4: { kind: 'video', mime: 'video/mp4', packed: true },
   m4v: { kind: 'video', mime: 'video/mp4', packed: true },
   webm: { kind: 'video', mime: 'video/webm', packed: true },
   mov: { kind: 'video', mime: 'video/quicktime', packed: true },
   // read by the editor's own player (mediabunny), not by the browser's
   mkv: { kind: 'video', mime: 'video/x-matroska', packed: true },
+  ts: { kind: 'video', mime: 'video/mp2t', packed: true },
+  mts: { kind: 'video', mime: 'video/mp2t', packed: true },
+  m2ts: { kind: 'video', mime: 'video/mp2t', packed: true },
   glb: { kind: 'model', mime: 'model/gltf-binary' },
   gltf: { kind: 'model', mime: 'model/gltf+json' },
   js: { kind: 'module', mime: 'text/javascript; charset=utf-8' },
@@ -47,7 +56,7 @@ export const ASSET_FORMATS: Readonly<Record<string, FileFormat>> = {
 };
 
 /** videos and sounds no browser reads and the editor's player neither (AVI, WMV…): refused, with what to do instead */
-export const VIDEO_ELSEWHERE: readonly string[] = ['ogv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', 'm2ts', 'mts', '3gp', 'vob'];
+export const VIDEO_ELSEWHERE: readonly string[] = ['ogv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', '3gp', 'vob'];
 export const AUDIO_ELSEWHERE: readonly string[] = ['aif', 'aiff', 'wma', 'amr', 'ac3'];
 
 /** a file name's or a path's extension, lower case ('' when it has none) */

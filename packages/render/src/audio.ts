@@ -547,7 +547,7 @@ export async function mixComposition(doc: TrammeDoc, compId: string, url: (asset
       p = Promise.resolve().then(() => fetch(url(c.asset))).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.arrayBuffer();
-      }).then((d) => ctx.decodeAudioData(d)).catch((error) => {
+      }).then((d) => decodeSound(ctx, d)).catch((error) => {
         if (opts.strict) throw new ExportAudioError(doc.assets[c.asset]?.name ?? c.asset, error);
         return null;
       });
@@ -683,4 +683,34 @@ export async function renderSynth(code: string, opts: { duration: number; seed?:
   const k = Math.pow(10, -1 / 20) / peak;
   for (let c = 0; c < out.numberOfChannels; c++) { const d = out.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= k; }
   return out;
+}
+
+/**
+ * A file's sound: the browser's decoder first; a container it does not read
+ * (MPEG-TS, Matroska on some browsers, plan N1) read by the editor's player
+ * instead, from the first sound's time so it lines up with the pictures.
+ */
+export async function decodeSound(ctx: BaseAudioContext, bytes: ArrayBuffer): Promise<AudioBuffer> {
+  try { return await ctx.decodeAudioData(bytes.slice(0)); } catch (first) {
+    const { ALL_FORMATS, AudioBufferSink, BufferSource, Input } = await import('mediabunny');
+    const input = new Input({ source: new BufferSource(bytes), formats: ALL_FORMATS });
+    try {
+      const track = await input.getPrimaryAudioTrack();
+      if (!track || !(await track.canDecode())) throw first;
+      const video = await input.getPrimaryVideoTrack();
+      // the film's start: its first picture when it has one, so the sound keeps its place against it
+      const start = Math.max(0, video ? Math.min(await video.getFirstTimestamp(), await track.getFirstTimestamp()) : await track.getFirstTimestamp());
+      const parts: AudioBuffer[] = [];
+      for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers()) { (buffer as AudioBuffer & { at?: number }).at = timestamp - start; parts.push(buffer); }
+      if (!parts.length) throw first;
+      const rate = parts[0].sampleRate, channels = parts[0].numberOfChannels;
+      const end = Math.max(...parts.map((b) => Math.round(((b as AudioBuffer & { at?: number }).at ?? 0) * rate) + b.length));
+      const out = new AudioBuffer({ length: Math.max(1, end), numberOfChannels: channels, sampleRate: rate });
+      for (const b of parts) {
+        const at = Math.max(0, Math.round(((b as AudioBuffer & { at?: number }).at ?? 0) * rate));
+        for (let c = 0; c < channels; c++) out.getChannelData(c).set(b.getChannelData(Math.min(c, b.numberOfChannels - 1)).subarray(0, Math.max(0, out.length - at)), at);
+      }
+      return out;
+    } finally { input.dispose(); }
+  }
 }

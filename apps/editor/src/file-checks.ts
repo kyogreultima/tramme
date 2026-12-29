@@ -5,7 +5,7 @@
 
 import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat, Output, Quality } from 'mediabunny';
 import { encodableVideo } from './encoders.ts';
-import { extensionOf } from '@tramme/project';
+import { extensionOf, formatOf } from '@tramme/project';
 import { AVC_FROM_STREAM } from './avc.ts';
 import { canvas } from './perception.ts';
 import { t } from './i18n/index.ts';
@@ -32,6 +32,35 @@ export async function probeMedia(file: Blob): Promise<MediaProbe | null> {
   } catch {
     return { unreadable: true };
   } finally { input?.dispose(); }
+}
+
+/** the extension a container is kept under, by the type the player reads in it */
+const EXT_OF_MIME: Record<string, string> = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/x-matroska': 'mkv', 'video/MP2T': 'ts', 'video/mp2t': 'ts', 'audio/mp4': 'm4a', 'audio/webm': 'weba', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/wave': 'wav', 'audio/x-wav': 'wav', 'audio/mpeg': 'mp3', 'audio/flac': 'flac', 'audio/aac': 'aac' };
+
+/**
+ * A file whose name says nothing a project takes (no extension, a wrong one)
+ * read by its first bytes (plan N1): a video when the player finds pictures
+ * in it, a sound when it finds sound alone, with the extension its container
+ * is kept under; null when it holds neither.
+ */
+export async function mediaByContent(file: Blob): Promise<{ kind: 'video' | 'audio'; ext: string } | null> {
+  let input: Input | undefined;
+  try {
+    input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+    const mime = (await input.getFormat()).mimeType.split(';')[0], v = await input.getPrimaryVideoTrack(), a = await input.getPrimaryAudioTrack();
+    if (!v && !a) return null;
+    const kind = v ? 'video' : 'audio';
+    const ext = EXT_OF_MIME[mime] ?? EXT_OF_MIME[mime.toLowerCase()] ?? (kind === 'video' ? 'mp4' : 'm4a');
+    // a sound alone in a video's container is kept under the sound's extension
+    return { kind, ext: kind === 'audio' && ext === 'mp4' ? 'm4a' : kind === 'audio' && ext === 'webm' ? 'weba' : kind === 'audio' && ext === 'mkv' ? 'weba' : ext };
+  } catch { return null; } finally { input?.dispose(); }
+}
+
+/** a file brought in, renamed after what it holds when its name says nothing a project takes and its bytes are a video or a sound; as it was otherwise */
+export async function knownName(file: File): Promise<File> {
+  if (formatOf(file.name)) return file;
+  const found = await mediaByContent(file);
+  return found ? new File([file], `${file.name.replace(/\.[^./]*$/, '') || 'media'}.${found.ext}`, { type: file.type, lastModified: file.lastModified }) : file;
 }
 
 /** what to say of a media file before it is imported: a refusal (and why, and what to do), a warning it is imported with, or nothing */

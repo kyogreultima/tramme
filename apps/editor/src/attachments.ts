@@ -18,7 +18,7 @@ import { freshId } from './model.ts';
 import { transcriptIdOf, transcriptions } from './speech.ts';
 import { commit, S, toast } from './state.ts';
 import { t } from './i18n/index.ts';
-import { checkMedia } from './file-checks.ts';
+import { checkMedia, knownName } from './file-checks.ts';
 
 export interface Attachment {
   path: string;
@@ -46,8 +46,9 @@ export async function attachFiles(files: File[]) {
   const project = `${S.project.peek()?.id ?? ''}\n${S.docUrl.peek()}`;
   const current = () => `${S.project.peek()?.id ?? ''}\n${S.docUrl.peek()}` === project;
   const taken = await takenPaths();
-  for (const f of files) {
+  for (let f of files) {
     if (!current()) break;
+    f = await knownName(f);
     const kind = kindOf(f);
     if (kind === 'file' && !/\.(json|svg|js|mjs)$/i.test(f.name)) { toast(t('attachments.nameImageSoundVideo', { name: f.name }), 'error'); continue; }
     attaching.value++;

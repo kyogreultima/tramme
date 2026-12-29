@@ -19,7 +19,7 @@ export const previewReady = signal(false);
 import { effect, signal } from '@preact/signals';
 import { audioClips, clipFileTime, curveAt, needsPitch, soundMix, type TrammeDoc, type EvaluatedFrame } from '@tramme/core';
 import { editorRegistry } from './vocabulary.ts';
-import { clipChain, liveMaster, loadPitch, masterGainDb, mixTracks, needsWorklets, playClip, Renderer } from '@tramme/render';
+import { clipChain, decodeSound, liveMaster, loadPitch, masterGainDb, mixTracks, needsWorklets, playClip, Renderer } from '@tramme/render';
 import { comp, compIdOf, S, screenDoc, setRegistry, setTime, toast } from './state.ts';
 import { attachInstalled, attachIsolated, onSandboxStopped, pluginHost, pluginToolHost, SandboxClosed } from './plugins/index.ts';
 import { copiesIn, copyId, counted, installed, installedFor, installedTypes, offIn, permitted, sandboxedDoc, stopped, STRIKES } from './installed.ts';
@@ -811,7 +811,7 @@ class Preview {
   private buffer(url: string) {
     let p = this.buffers.get(url);
     if (!p) {
-      p = fetch(url).then((r) => r.arrayBuffer()).then((b) => this.audio!.decodeAudioData(b)).catch(() => null);
+      p = fetch(url).then((r) => r.arrayBuffer()).then((b) => decodeSound(this.audio!, b)).catch(() => null);
       this.buffers.set(url, p);
     }
     return p;

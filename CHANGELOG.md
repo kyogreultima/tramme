@@ -266,6 +266,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Voice-over by scene: the words of each shot made sentence by sentence by the voice provider, with speed, tone, pronunciations and pauses, each sentence heard alone first, the cost told, captions following, and one sentence made again without touching the others.
 - Sound export lines up elsewhere: a sync beep before the film or the markers as WAV cue points in every stem, and films can carry each stem as a sound track of its own after the mix.
 - A survey of voice and music separation models with their weights' licences, written in the editing roadmap; none is integrated yet.
+- Matroska, MPEG-TS (.ts, .mts, .m2ts), Opus, AAC, M4B, OGA and WebM audio files are imported, a file with no extension is read by its content, and a stream that does not start at zero plays from its first picture.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
