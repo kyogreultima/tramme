@@ -6,6 +6,7 @@
 import { SHORTCUT_PROFILES, type ShortcutProfile, type ShortcutSettings } from './shortcut-profiles.ts';
 import { ONION_DEFAULT, type OnionSettings } from './onion.ts';
 import { effect, signal } from '@preact/signals';
+import { FADE_CURVES, type FadeCurve } from '@tramme/core';
 import { MODEL_TASKS, resolveModel, type ModelEntry, type ModelTask } from './models.ts';
 import type { DictationSource } from './speech.ts';
 import { DEFAULT_THEME, FORMER_PREFERENCES_KEY, GLASS_THEMES, PREFERENCES_KEY, savedTheme, showTheme, VIEWS, type ThemeId, type View } from './theme/pref.ts';
@@ -42,6 +43,9 @@ export interface Preferences {
   /** the transition Shift+T and « every cut » put (plan G4): a built-in kind or an effect's type, and its length (s) */
   defaultTransition: string;
   defaultTransitionSeconds: number;
+  /** the fade a double-click on a sound clip's edge puts (s), and the shape of the fades added in the timeline (plan M2) */
+  fadeSeconds: number;
+  fadeCurve: FadeCurve;
   /** family ids the user does not want to hear or see again in searches */
   bannedSounds: string[];
   /** a sound made by a provider (it costs money) waits for the user's yes */
@@ -129,7 +133,7 @@ export interface Preferences {
 
 export const DEFAULT_PREFERENCES: Preferences = {
   language: 'auto', theme: DEFAULT_THEME, view: 'studio', motion: 'auto', still: 'display', blur: 'document', exactFrames: true, scrubAudio: true, sandboxPreview: false,
-  effectsDb: -8, musicDb: -14, duckDb: -12, varySounds: true, pairSounds: false, defaultTransition: 'crossfade', defaultTransitionSeconds: 0.5, bannedSounds: [], confirmPaid: true, paidPerTurn: 10, voiceProvider: 'auto', voiceShortlist: {}, voice: '', voiceModel: '', previewVolume: 1, previewMuted: false, proxies: true, prepare: true, lightEffects: true, quickMarks: false, fontFavourites: [], curveFavourites: [], fontRecent: [], models: {}, pluginsOff: [], grants: [], areaConfirm: 'always', assistantTranscribes: false, assistantFetchesReal: false, acceptReadings: false, checkUpdates: true, lastUpdateCheck: 0, updateNotified: '', recentCommands: [], recentSearch: [], quickLauncher: false,
+  effectsDb: -8, musicDb: -14, duckDb: -12, varySounds: true, pairSounds: false, defaultTransition: 'crossfade', defaultTransitionSeconds: 0.5, fadeSeconds: 0.5, fadeCurve: 'linear', bannedSounds: [], confirmPaid: true, paidPerTurn: 10, voiceProvider: 'auto', voiceShortlist: {}, voice: '', voiceModel: '', previewVolume: 1, previewMuted: false, proxies: true, prepare: true, lightEffects: true, quickMarks: false, fontFavourites: [], curveFavourites: [], fontRecent: [], models: {}, pluginsOff: [], grants: [], areaConfirm: 'always', assistantTranscribes: false, assistantFetchesReal: false, acceptReadings: false, checkUpdates: true, lastUpdateCheck: 0, updateNotified: '', recentCommands: [], recentSearch: [], quickLauncher: false,
   pictureProvider: 'auto', pictureQuality: 'auto', pictureSize: 'large', styleFrames: 2,
   videoProvider: 'auto', videoSeconds: 8, dictation: 'auto', dictationPicked: false, watermark: true, watermarkTold: false, recordTold: false, beatGrid: 0, timelineFollow: 'page', jklPlayback: false, onion: ONION_DEFAULT, shortcuts: { profile: 'tramme', keys: {} },
 };
@@ -201,6 +205,8 @@ export function checked(saved: Partial<Preferences>): Preferences {
     p.pairSounds = p.pairSounds === true;
     if (typeof p.defaultTransition !== 'string' || !p.defaultTransition) p.defaultTransition = d.defaultTransition;
     p.defaultTransitionSeconds = within(p.defaultTransitionSeconds, d.defaultTransitionSeconds, 0.04, 10);
+    p.fadeSeconds = within(p.fadeSeconds, d.fadeSeconds, 0.01, 10);
+    if (!FADE_CURVES.includes(p.fadeCurve)) p.fadeCurve = d.fadeCurve;
     p.bannedSounds = Array.isArray(p.bannedSounds) ? [...new Set(p.bannedSounds.filter((x) => typeof x === 'string'))] : [];
     p.confirmPaid = p.confirmPaid !== false;
     p.paidPerTurn = Math.round(within(p.paidPerTurn, d.paidPerTurn, 0, 100));

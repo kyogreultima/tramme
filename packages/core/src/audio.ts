@@ -42,6 +42,8 @@ export interface AudioClip {
   /** seconds of fade at each end */
   fadeIn: number;
   fadeOut: number;
+  /** the shape of those fades (plan M2): straight in gain (the default), equal power, logarithmic (even in loudness), or an S */
+  fadeCurve?: FadeCurve;
   /** its share of a voice played with its cleaned copy (dB, already in gainDb and the envelope); none when it plays alone */
   share?: number;
   /** a transition's crossfade (composition times): in, the clip rises over the window; out, it falls and stays silent after; how it crosses (plan G7) */
@@ -269,6 +271,7 @@ export function audioClips(doc: TrammeDoc, compId: string, seen: ReadonlySet<str
       ...(mixer.pan ? { pan: mixer.pan } : {}),
       fadeIn: clamp(num(staticValue(props.fadeIn), 0), 0, duration),
       fadeOut: clamp(num(staticValue(props.fadeOut), 0), 0, duration),
+      ...(FADE_CURVES.includes(staticValue(props.fadeCurve) as FadeCurve) && staticValue(props.fadeCurve) !== 'linear' ? { fadeCurve: staticValue(props.fadeCurve) as FadeCurve } : {}),
       rate,
       ...(rateCurve ? { rateCurve } : {}),
       voice: typeof staticValue(props.voice) === 'string' ? String(staticValue(props.voice)) : 'none',
@@ -294,6 +297,7 @@ export function audioClips(doc: TrammeDoc, compId: string, seen: ReadonlySet<str
     }
   }
   crossfades(comp, clips);
+  trackCrossfades(comp, clips);
   edgeFades(clips);
   return clips.sort((a, b) => a.at - b.at);
 }
@@ -353,6 +357,24 @@ function nestedClips(doc: TrammeDoc, comp: Composition, layerId: string, layer: 
 }
 
 /**
+ * Two sounds that overlap on one track of a sequence cross over their overlap (plan M2): the first falls as the
+ * second rises, at equal power, unless a transition already says how they cross.
+ */
+function trackCrossfades(comp: Composition, clips: AudioClip[]) {
+  if (comp.kind !== 'sequence') return;
+  const trackOf = (c: AudioClip) => (c.layerId.includes('/') ? undefined : comp.layers[c.layerId]?.track);
+  const sorted = clips.filter((c) => trackOf(c) !== undefined).sort((a, b) => a.at - b.at);
+  for (let i = 0; i < sorted.length; i++) for (let j = i + 1; j < sorted.length; j++) {
+    const a = sorted[i], b = sorted[j];
+    if (trackOf(a) !== trackOf(b) || a.asset === b.asset && a.layerId === b.layerId) continue;
+    const from = b.at, to = Math.min(a.at + a.duration, b.at + b.duration);
+    if (to - from < 0.01 || b.at <= a.at) continue;
+    if (!a.cross?.out) a.cross = { ...a.cross, out: [from, to], curve: a.cross?.curve ?? 'equalPower' };
+    if (!b.cross?.in) b.cross = { ...b.cross, in: [from, to], curve: b.cross?.curve ?? 'equalPower' };
+  }
+}
+
+/**
  * The sounds of two shots joined by a transition cross with the picture, by
  * default: over the transition's window, the incoming clip rises and the
  * outgoing one falls (equal power), the outgoing silent after it.
@@ -385,6 +407,19 @@ function crossfades(comp: Composition, clips: AudioClip[]) {
 /** how a transition's sounds cross (plan G7) */
 export type SoundCurve = 'equalPower' | 'linear' | 'sCurve' | 'cut';
 export const SOUND_CURVES: readonly SoundCurve[] = ['equalPower', 'linear', 'sCurve', 'cut'];
+/** the shapes of a clip's fades (plan M2) */
+export const FADE_CURVES = ['linear', 'equalPower', 'log', 'sCurve'] as const;
+export type FadeCurve = (typeof FADE_CURVES)[number];
+/** a fade's gain at u (0: silent, 1: full) in its shape: the logarithmic one even in decibels over 60 dB */
+export function fadeShape(u: number, curve: FadeCurve | undefined): number {
+  const x = Math.min(1, Math.max(0, u));
+  switch (curve) {
+    case 'equalPower': return Math.sin((Math.PI / 2) * x);
+    case 'log': return x <= 0 ? 0 : Math.pow(10, (-60 * (1 - x)) / 20) * Math.min(1, x * 50);
+    case 'sCurve': return x * x * (3 - 2 * x);
+    default: return x;
+  }
+}
 
 /** how a composition's sound is finished (its `sound` settings): the loudness of the master, null as mixed; the share of the room the effects have in common */
 export interface SoundMix { loudness: number | null; room: number }
@@ -423,7 +458,7 @@ export function gainAt(c: AudioClip, t: number): number {
   const dB = c.envelope ? curveAt(c.envelope, t) : c.gainDb;
   const end = c.at + c.duration;
   const fade = Math.min(1, c.fadeIn > 0 ? (t - c.at) / c.fadeIn : 1, c.fadeOut > 0 ? (end - t) / c.fadeOut : 1);
-  return Math.pow(10, dB / 20) * Math.max(0, fade) * crossAt(c, t);
+  return Math.pow(10, dB / 20) * fadeShape(fade, c.fadeCurve) * crossAt(c, t);
 }
 
 /** a crossfade's share of the clip at t: equal power by default, so the two clips keep the level between them; straight, in an S, or a cut in the middle as the transition says (plan G7) */

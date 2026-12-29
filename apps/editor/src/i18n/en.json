@@ -1449,6 +1449,7 @@
     "none": "No font"
   },
   "inspector": {
+    "fadeLog": "Logarithmic",
     "blendColorDodge": "Color dodge",
     "blendColorBurn": "Color burn",
     "blendHardLight": "Hard light",
@@ -2103,6 +2104,10 @@
     "cliDefault": "Its default model"
   },
   "settings": {
+    "fadeSeconds": "Fade length",
+    "fadeSecondsHint": "The fade a double-click on a sound's edge puts in the timeline.",
+    "fadeCurve": "Fade shape",
+    "fadeCurveHint": "The shape of the fades you add in the timeline; each clip can change its own.",
     "quickMarks": "Styles typed with marks",
     "quickMarksHint": "In a text, **bold**, _italic_ and ==highlight== become styles when you leave the text",
     "lightEffects": "Heavy effects lighter while playing",
@@ -2346,6 +2351,10 @@
     "jklPlaybackHint": "L plays forwards (faster each time), J backwards, K stops. J and K then no longer go to the keys, and L no longer links clips."
   },
   "timeline": {
+    "fadeShape": "Fade shape",
+    "fadeShapeName": "Set the fade shape",
+    "fadeToggle": "Double-click for a fade of {seconds} s, or none",
+    "fadeOverlap": "Crossfade: the two sounds cross where they overlap",
     "textAnimationBand": "{name}: {seconds} s. Drag to move, drag its edge to change its length",
     "textAnimation": "Text animation",
     "textAnimationChanged": "Change the text animation",

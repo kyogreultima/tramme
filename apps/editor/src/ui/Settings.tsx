@@ -10,7 +10,8 @@
 import { Plugins } from './PluginsSettings.tsx';
 import type { FunctionComponent } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
-import type { SoundEntry } from '@tramme/core';
+import { FADE_CURVES, type FadeCurve, type SoundEntry } from '@tramme/core';
+import { fadeCurveName } from '../fades.ts';
 import { ELEVEN_VOICE_MODELS, HYDRACEPT_VOICE_MODELS } from '@tramme/api';
 import { api, type Voice } from '../api.ts';
 import { EffortPicker, ModelPicker } from './ModelPicker.tsx';
@@ -293,6 +294,12 @@ function Sound() {
       </Row>
       <Row label={t('settings.duckDb')} hint={t('settings.duckDbHint')}>
         <Level value={p.duckDb} min={-40} max={-1} onChange={(v) => setPrefs({ duckDb: v })} />
+      </Row>
+      <Row label={t('settings.fadeSeconds')} hint={t('settings.fadeSecondsHint')}>
+        <Level value={p.fadeSeconds} min={0.05} max={5} step={0.05} unit="s" onChange={(v) => setPrefs({ fadeSeconds: v })} />
+      </Row>
+      <Row label={t('settings.fadeCurve')} hint={t('settings.fadeCurveHint')}>
+        <Select value={p.fadeCurve} options={FADE_CURVES.map((c) => [c, fadeCurveName(c)] as [string, string])} onChange={(v) => setPrefs({ fadeCurve: v as FadeCurve })} />
       </Row>
       <Row label={t('settings.varySounds')} hint={t('settings.varySoundsHint')}>
         <Toggle on={p.varySounds} onChange={(v) => setPrefs({ varySounds: v })} />

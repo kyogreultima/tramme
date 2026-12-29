@@ -10,6 +10,7 @@ export const SOUND_PROPS: PropSchema = {
   gain: { type: 'number', default: 0, step: 0.5, unit: 'dB', label: 'Volume', group, description: 'animate it for a fade or to duck the sound under a voice' },
   fadeIn: { type: 'number', default: 0, min: 0, step: 0.05, unit: 's', label: 'Fade in', group, animatable: false },
   fadeOut: { type: 'number', default: 0, min: 0, step: 0.05, unit: 's', label: 'Fade out', group, animatable: false },
+  fadeCurve: { type: 'enum', default: 'linear', options: ['linear', 'equalPower', 'log', 'sCurve'], label: 'Fade shape', group, animatable: false, description: 'the shape of both fades: straight in volume, equal power (a crossfade that keeps the level), logarithmic (even to the ear), or an S' },
   lowCut: { type: 'number', default: 0, min: 0, max: 20000, step: 10, label: 'Low cut', group, description: 'Hz: removes the sound under it (rumble, a thinner sound); 0 for none; animate it to thin a music out before a hit (a build)' },
   highCut: { type: 'number', default: 0, min: 0, max: 20000, step: 100, label: 'High cut', group, animatable: false, description: 'Hz: removes the sound over it (muffled, far away); 0 for none' },
   eqLow: { type: 'number', default: 0, min: -24, max: 12, step: 0.5, unit: 'dB', label: 'Low', group, animatable: false, description: 'warms the bass, or thins it out (a voice\'s rumble lives there); 0 leaves it as recorded' },

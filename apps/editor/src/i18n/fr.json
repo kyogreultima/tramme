@@ -1449,6 +1449,7 @@
     "none": "Aucune police"
   },
   "inspector": {
+    "fadeLog": "Logarithmique",
     "blendColorDodge": "Densité couleur −",
     "blendColorBurn": "Densité couleur +",
     "blendHardLight": "Lumière crue",
@@ -2103,6 +2104,10 @@
     "cliDefault": "Son modèle par défaut"
   },
   "settings": {
+    "fadeSeconds": "Durée des fondus",
+    "fadeSecondsHint": "Le fondu qu'un double-clic sur le bord d'un son pose dans la timeline.",
+    "fadeCurve": "Forme des fondus",
+    "fadeCurveHint": "La forme des fondus que vous ajoutez dans la timeline ; chaque clip peut changer la sienne.",
     "quickMarks": "Styles tapés avec des marques",
     "quickMarksHint": "Dans un texte, **gras**, _italique_ et ==surligné== deviennent des styles quand vous quittez le texte",
     "lightEffects": "Effets lourds allégés pendant la lecture",
@@ -2346,6 +2351,10 @@
     "jklPlaybackHint": "L lit en avant (plus vite à chaque fois), J en arrière, K arrête. J et K ne vont alors plus aux clés, et L ne lie plus les clips."
   },
   "timeline": {
+    "fadeShape": "Forme du fondu",
+    "fadeShapeName": "Régler la forme du fondu",
+    "fadeToggle": "Double-cliquez pour un fondu de {seconds} s, ou aucun",
+    "fadeOverlap": "Fondu enchaîné : les deux sons se croisent là où ils se chevauchent",
     "textAnimationBand": "{name} : {seconds} s. Glissez pour la déplacer, glissez son bord pour changer sa durée",
     "textAnimation": "Animation de texte",
     "textAnimationChanged": "Modifier l’animation de texte",
@@ -3162,6 +3171,8 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Fade shape": "Forme des fondus",
+    "the shape of both fades: straight in volume, equal power (a crossfade that keeps the level), logarithmic (even to the ear), or an S": "la forme des deux fondus : droite en volume, à puissance égale (un fondu enchaîné qui garde le niveau), logarithmique (régulière à l'oreille) ou en S",
     "Offset path": "Décaler le tracé",
     "Grows or shrinks the outline": "Agrandit ou rétrécit le contour",
     "Zigzag": "Zigzag",

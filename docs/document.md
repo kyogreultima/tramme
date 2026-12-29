@@ -288,6 +288,8 @@ Each layer type declares its property schema; the inspector and the validator us
 
 Where a sound clip cuts its file in the middle (it does not start at the file's start or end at its end), the mixer fades it in and out over 3 ms, so the cut does not click; a clip that goes on from the one before it in the same file, from exactly where that one stops, gets no fade there, so a cut with nothing taken out sounds as the whole did. A looped section wraps with a 10 ms crossfade (plan M1). The preview and the export mix through the same chain.
 
+A sound's `fadeCurve` shapes both its fades (plan M2): `linear` (the default, straight in gain), `equalPower`, `log` (even in decibels over 60 dB) or `sCurve`. In a sequence, two sounds that overlap on one track cross over the overlap at equal power, unless a transition between them already says how they cross.
+
 
 Two keys of a path need not have as many points (plan J8): between them the one with fewer gets more, each splitting its longest stretch so its shape does not change, a closed outline's points are turned round (and the outline reversed if need be) so each goes to the nearest of the other's, and contours are paired by how near their middles are, one without a pair growing from or shrinking to the middle of its nearest. Keys of as many points mix as they always did. In Lottie, such a key carries both shapes made alike (`s` and `e`). The editor's Turn into… (a shape's menu) keys a shape into a basic shape at its size or into another shape of the composition over 0.6 s, the shape becoming a `shape.path` where it was not one.
 

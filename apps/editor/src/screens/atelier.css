@@ -310,7 +310,7 @@
 .clip canvas.film { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .8; pointer-events: none; }
 /* the fades: a handle strip at each top corner, its width the fade's length; a diagonal marks a set fade */
 .stage.picking, .stage.picking * { cursor: crosshair !important; }
-.fade-h { position: absolute; top: 0; height: 7px; cursor: ew-resize; z-index: 2; }
+.fade-h { position: absolute; top: 0; height: 7px; min-width: 8px; cursor: ew-resize; z-index: 2; }
 /* a transition over the start of the incoming clip, its right edge dragged for its length */
 .tr-band { position: absolute; left: 0; bottom: 0; height: 9px; background: repeating-linear-gradient(135deg, var(--c) 0 4px, transparent 4px 8px); opacity: .8; border-radius: 0 0 0 var(--r-xs); z-index: 2; cursor: pointer; }
 .tr-band .tr-edge { position: absolute; right: -4px; top: -2px; bottom: -2px; width: 8px; cursor: ew-resize; pointer-events: auto; border-radius: 2px; background: var(--c); }
@@ -328,6 +328,13 @@
 .fade-h.set { background: linear-gradient(to right, var(--c, var(--t-audio)), transparent); opacity: .5; }
 .fade-h.r.set { background: linear-gradient(to left, var(--c, var(--t-audio)), transparent); }
 .fade-h:hover { background: var(--c, var(--t-audio)); opacity: .65; }
+/* the shape of a fade over the waveform: what it takes away is shaded, its edge drawn (plan M2) */
+.fade-curve { position: absolute; top: 0; bottom: 0; pointer-events: none; z-index: 1; overflow: visible; }
+.fade-curve.l { left: 0; }
+.fade-curve.r { right: 0; }
+.fade-curve .cut { fill: color-mix(in oklab, var(--bg, #000) 45%, transparent); }
+.fade-curve.lap .edge { stroke-dasharray: 3 2; }
+.fade-curve .edge { fill: none; stroke: var(--c, var(--t-audio)); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 /* play a sound alone in the preview */
 .tl-name .solo { flex: none; width: 18px; height: 16px; margin-left: auto; padding: 0; border: 1px solid var(--line); border-radius: var(--r-xs); background: none; color: var(--text-3); font: 600 9.5px var(--mono); }
 .tl-name .solo:hover { color: var(--text); border-color: var(--line-strong); }

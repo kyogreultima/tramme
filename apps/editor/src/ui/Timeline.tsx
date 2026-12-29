@@ -6,7 +6,7 @@
 
 import { effect, signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { chapterList, chaptersOf, cutsOf, getAt, isLocked, propKind, type Prop, layerActive, pointer, rippleTrimOps, rollOps, slideOps, slipOps, staticValue, toSequenceOps, type ColorSpace, type Composition, type Keyframe, type Layer, type Marker, type Op, type SequenceTrack, type TextAnimator } from '@tramme/core';
+import { FADE_CURVES, type FadeCurve, chapterList, chaptersOf, cutsOf, getAt, isLocked, propKind, type Prop, layerActive, pointer, rippleTrimOps, rollOps, slideOps, slipOps, staticValue, toSequenceOps, type ColorSpace, type Composition, type Keyframe, type Layer, type Marker, type Op, type SequenceTrack, type TextAnimator } from '@tramme/core';
 import { animatorBands, animatorsOp, movedAnimators, type AnimatorBand } from '../animator-bands.ts';
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { clickSelect, comp, commit, draft, cancelDraft, S, select, selectAll, setTime, frameStep, toast, toggleFold, uiTime, viewDoc } from '../state.ts';
@@ -53,6 +53,7 @@ import { carriesFiles, draggedCount, dropHint, dropOnTrack, takeDrag } from './f
 import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged, takeAtMoment } from './shelf-take.ts';
 import { showLibrary } from './LeftPanel.tsx';
 import { prefs, setPrefs } from '../settings.ts';
+import { fadeCurveName, fadeCurveOf, fadeCurveOps, fadePath, overlapIn, toggleFadeOps } from '../fades.ts';
 import { bladeOps, closeGapsOps, followingIds } from '../blade.ts';
 import { BEAT_EVERY, musicBed, nearestBeat, type BeatEvery } from '../beat-grid.ts';
 import { beatCache, beatsOf, snapSelectionToBeats } from './beat-actions.ts';
@@ -1124,16 +1125,20 @@ function LoneBand({ compId, id, layer, k, edge }: { compId: string; id: string; 
 function ClipFades({ compId, id, layer, seconds, k }: { compId: string; id: string; layer: Layer; seconds: number; k: number }) {
   const fi = Number(staticValue(layer.props?.fadeIn) ?? 0) || 0;
   const fo = Number(staticValue(layer.props?.fadeOut) ?? 0) || 0;
+  const curve = fadeCurveOf(layer);
+  const lap = overlapIn(comp.value, id);
   const drag = (which: 'in' | 'out') => (e: PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || e.detail > 1) return;
     e.preventDefault();
     e.stopPropagation();
     const fps = comp.peek().fps, max = Math.max(0.05, seconds / 2);
     const name = which === 'in' ? 'fadeIn' : 'fadeOut', v0 = which === 'in' ? fi : fo, x0 = e.clientX, dir = which === 'in' ? 1 : -1;
+    // a first fade takes the shape chosen in the settings, when the clip has none of its own
+    const shape = !(layer.props && 'fadeCurve' in layer.props) && fi <= 0.001 && fo <= 0.001 ? fadeCurveOps(compId, id, layer, prefs.peek().fadeCurve) : [];
     let ops: Op[] = [];
     const move = (ev: PointerEvent) => {
       const v = snap(Math.min(max, Math.max(0, v0 + dir * (ev.clientX - x0) / k)), fps);
-      ops = v === v0 ? [] : [{ op: 'add', path: pointer('compositions', compId, 'layers', id, 'props', name), value: +v.toFixed(3) }];
+      ops = v === v0 ? [] : [{ op: 'add', path: pointer('compositions', compId, 'layers', id, 'props', name), value: +v.toFixed(3) }, ...(v > 0 ? shape : [])];
       if (ops.length) draft(ops); else cancelDraft();
     };
     const up = () => {
@@ -1144,11 +1149,34 @@ function ClipFades({ compId, id, layer, seconds, k }: { compId: string; id: stri
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
   };
+  // a double-click puts the fade of the settings, or takes the one there away
+  const toggle = (which: 'in' | 'out') => (e: MouseEvent) => {
+    e.stopPropagation();
+    const shape = !(layer.props && 'fadeCurve' in layer.props) && fi <= 0.001 && fo <= 0.001 ? fadeCurveOps(compId, id, layer, prefs.peek().fadeCurve) : [];
+    const ops = toggleFadeOps(compId, id, layer, which, prefs.peek().fadeSeconds, seconds);
+    commit(t('timeline.fadeName', { name: which === 'in' ? t('common.fadeIn') : t('common.fadeOut') }), [...ops, ...((ops[0] as { value: number }).value > 0 ? shape : [])]);
+  };
+  // a right click chooses the shape of both fades
+  const shapes = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openMenu(e, [{ section: t('timeline.fadeShape') }, ...FADE_CURVES.map((c) => ({ label: fadeCurveName(c), check: c === curve, onClick: () => { const ops = fadeCurveOps(compId, id, layer, c); if (ops.length) commit(t('timeline.fadeShapeName'), ops); } }))]);
+  };
   const max = Math.max(0.05, seconds / 2);
+  const width = (v: number) => Math.min(100, (Math.min(v, max) / seconds) * 100) + '%';
+  const title = (name: string) => `${name} · ${fadeCurveName(curve)}\n${t('timeline.fadeToggle', { seconds: prefs.value.fadeSeconds })}`;
   return <>
-    <span class={`fade-h l${fi > 0.001 ? ' set' : ''}`} style={{ width: Math.min(100, (Math.min(fi, max) / seconds) * 100) + '%' }} title={t('common.fadeIn')} onPointerDown={drag('in')} />
-    <span class={`fade-h r${fo > 0.001 ? ' set' : ''}`} style={{ width: Math.min(100, (Math.min(fo, max) / seconds) * 100) + '%' }} title={t('common.fadeOut')} onPointerDown={drag('out')} />
+    {lap > 0.001 && <svg class="fade-curve l lap" data-crossfade={lap.toFixed(3)} style={{ width: width(lap) }} viewBox="0 0 100 100" preserveAspectRatio="none"><title>{t('timeline.fadeOverlap')}</title><FadeDrawing curve="equalPower" side="in" /><path class="edge" d={fadePath('equalPower', 'out').line} /></svg>}
+    {fi > 0.001 && <svg class="fade-curve l" data-fade-curve={curve} style={{ width: width(fi) }} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><FadeDrawing curve={curve} side="in" /></svg>}
+    {fo > 0.001 && <svg class="fade-curve r" data-fade-curve={curve} style={{ width: width(fo) }} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><FadeDrawing curve={curve} side="out" /></svg>}
+    <span class={`fade-h l${fi > 0.001 ? ' set' : ''}`} data-fade="in" style={{ width: width(fi) }} title={title(t('common.fadeIn'))} onPointerDown={drag('in')} onDblClick={toggle('in')} onContextMenu={shapes} />
+    <span class={`fade-h r${fo > 0.001 ? ' set' : ''}`} data-fade="out" style={{ width: width(fo) }} title={title(t('common.fadeOut'))} onPointerDown={drag('out')} onDblClick={toggle('out')} onContextMenu={shapes} />
   </>;
+}
+
+function FadeDrawing({ curve, side }: { curve: FadeCurve; side: 'in' | 'out' }) {
+  const { area, line } = fadePath(curve, side);
+  return <><path class="cut" d={area} /><path class="edge" d={line} /></>;
 }
 
 /** locks a layer, or unlocks it (plan K9): shown always on a locked one, on hover otherwise */
