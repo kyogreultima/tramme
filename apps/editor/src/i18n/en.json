@@ -1957,6 +1957,7 @@
     "camera": "Camera (2.5D)"
   },
   "panel": {
+    "animatedPlays": "{name} plays as a video without sound, each frame at its own pace, looping.",
     "videoConvertName": "{name}: this video format does not play in a browser. Save it as MP4 or WebM, then add it again. With FFmpeg: {command}",
     "audioConvertName": "{name}: this sound format does not play in a browser. Save it as WAV, MP3 or M4A, then add it again. With FFmpeg: {command}",
     "pictureUnreadName": "{name}: this picture could not be read here. Save it as PNG or JPEG, then add it again.",
@@ -2101,12 +2102,6 @@
     "videoSilentName": "{name}: its sound is in {codec}, which this browser cannot decode, so the picture plays silent. Export it with AAC sound to hear it.",
     "soundUnreadableName": "{name}: this sound cannot be read. Export it as WAV or MP3, then import that file.",
     "soundCodecName": "{name}: it is in {codec}, which this browser cannot decode. Export it as WAV or MP3, then import that file.",
-    "animatedName": "{name} is animated: as a picture it shows its first frame only.",
-    "animatedAlphaName": "{name} is animated: as a picture it shows its first frame only. As a video, its transparent parts become black.",
-    "makeItVideo": "Make it a video",
-    "makingVideoName": "Making {name} into a video…",
-    "couldNotMakeVideo": "{name} could not be made into a video: {error}",
-    "cannotMakeVideoHere": "this browser cannot make a video (WebCodecs)",
     "documentsAsMaterial": "Added to the project material (Direction tab), read by the assistant: {list}",
     "importFolder": "Import a folder",
     "scenesImported": "Web scene imported: {list}",

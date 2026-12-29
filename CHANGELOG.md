@@ -268,6 +268,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A survey of voice and music separation models with their weights' licences, written in the editing roadmap; none is integrated yet.
 - Matroska, MPEG-TS (.ts, .mts, .m2ts), Opus, AAC, M4B, OGA and WebM audio files are imported, a file with no extension is read by its content, and a stream that does not start at zero plays from its first picture.
 - TIFF pictures are read in the page and BMP and HEIC ones through the browser when it can, all kept as PNG; formats a browser cannot play are refused with the FFmpeg command that converts them.
+- Animated GIF, WebP, APNG and AVIF pictures play as videos without sound, each frame at its own pace, looping, with their transparency.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

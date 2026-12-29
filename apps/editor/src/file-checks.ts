@@ -1,14 +1,10 @@
 // What a file brought into a project is checked for on the way in (plan C17), so it never fails
 // later in silence: a video or a sound whose codec this browser cannot decode (ProRes, H.265 on
-// some machines…) is refused at once with what to do; an animated GIF or WebP, which a picture
-// layer shows still, is offered as a video, made here from its frames.
+// some machines…) is refused at once with what to do; an animated picture plays as a video (plan N2).
 
-import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat, Output, Quality } from 'mediabunny';
-import { encodableVideo } from './encoders.ts';
+import { ALL_FORMATS, BlobSource, Input } from 'mediabunny';
 import { extensionOf, formatOf, PICTURES_CONVERTED } from '@tramme/project';
 import { readTiff } from '@tramme/interop';
-import { AVC_FROM_STREAM } from './avc.ts';
-import { canvas } from './perception.ts';
 import { t } from './i18n/index.ts';
 
 /** what the player finds in a media file: its picture and its sound, each with its codec and whether this browser decodes it */
@@ -121,6 +117,29 @@ export function animationOf(b: Uint8Array): { frames: number; alpha: boolean } |
   const ascii = (at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
   if (ascii(0, 3) === 'GIF') return gifAnimation(b);
   if (ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') return webpAnimation(b, ascii);
+  if (b[0] === 0x89 && ascii(1, 3) === 'PNG') return apngAnimation(b, ascii);
+  if (ascii(4, 4) === 'ftyp') return avifAnimation(b, ascii);
+  return null;
+}
+
+/** an APNG: its animation control chunk (acTL) before the picture data, with its count of frames (plan N2) */
+function apngAnimation(b: Uint8Array, ascii: (at: number, n: number) => string): { frames: number; alpha: boolean } | null {
+  let i = 8, alpha = false;
+  while (i + 8 <= b.length) {
+    const size = ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0, tag = ascii(i + 4, 4);
+    if (tag === 'IHDR') alpha = b[i + 17] === 6 || b[i + 17] === 4;
+    if (tag === 'tRNS') alpha = true;
+    if (tag === 'acTL') { const frames = ((b[i + 8] << 24) | (b[i + 9] << 16) | (b[i + 10] << 8) | b[i + 11]) >>> 0; return frames > 1 ? { frames, alpha } : null; }
+    if (tag === 'IDAT') return null;
+    i += 12 + size;
+  }
+  return null;
+}
+
+/** an AVIF that is a sequence: its brands say avis (its frames are counted when it is decoded) */
+function avifAnimation(b: Uint8Array, ascii: (at: number, n: number) => string): { frames: number; alpha: boolean } | null {
+  const size = ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0;
+  for (let i = 8; i + 4 <= Math.min(size, b.length); i += 4) if (ascii(i, 4) === 'avis') return { frames: 2, alpha: false };
   return null;
 }
 
@@ -160,48 +179,6 @@ function webpAnimation(b: Uint8Array, ascii: (at: number, n: number) => string):
 /** an animated picture's first bytes, enough to tell (a GIF's second picture comes early, a WebP says so in its header) */
 export async function animatedPicture(file: File): Promise<{ frames: number; alpha: boolean } | null> {
   const ext = extensionOf(file.name);
-  if (ext !== 'gif' && ext !== 'webp') return null;
+  if (!['gif', 'webp', 'png', 'apng', 'avif'].includes(ext)) return null;
   return animationOf(new Uint8Array(await file.slice(0, Math.min(file.size, 8 << 20)).arrayBuffer()));
-}
-
-/**
- * An animated GIF or WebP made into an MP4 video, frame for frame at its own pace (WebCodecs: the
- * browser decodes the picture and encodes the video). Its transparent parts come out black.
- */
-export async function animatedToVideo(file: File, progress?: (done: number, total: number) => void): Promise<File> {
-  if (typeof ImageDecoder === 'undefined' || typeof VideoEncoder === 'undefined') throw new Error(t('panel.cannotMakeVideoHere'));
-  const type = file.type || (extensionOf(file.name) === 'gif' ? 'image/gif' : 'image/webp');
-  const decoder = new ImageDecoder({ data: await file.arrayBuffer(), type });
-  try {
-    await decoder.tracks.ready;
-    const total = decoder.tracks.selectedTrack?.frameCount ?? 1;
-    const first = (await decoder.decode({ frameIndex: 0 })).image;
-    const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
-    const W = even(first.displayWidth), H = even(first.displayHeight);
-    first.close();
-    const codec = await encodableVideo(['avc', 'vp9', 'av1'], { width: W, height: H });
-    if (!codec) throw new Error(t('panel.cannotMakeVideoHere'));
-    const out = canvas(W, H), target = new BufferTarget();
-    const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
-    const video = new CanvasSource(out.c, { codec, quality: new Quality('high'), ...(codec === 'avc' ? AVC_FROM_STREAM : {}) });
-    output.addVideoTrack(video);
-    await output.start();
-    try {
-      let at = 0;
-      for (let i = 0; i < total; i++) {
-        const frame = (await decoder.decode({ frameIndex: i })).image;
-        // a frame of no length plays for a tenth of a second, as browsers show it
-        const seconds = (frame.duration ?? 0) / 1e6 >= 0.02 ? (frame.duration ?? 0) / 1e6 : 0.1;
-        out.g.fillStyle = '#000';
-        out.g.fillRect(0, 0, W, H);
-        out.g.drawImage(frame, 0, 0, W, H);
-        frame.close();
-        await video.add(at, seconds);
-        at += seconds;
-        progress?.(i + 1, total);
-      }
-      await output.finalize();
-    } catch (e) { await output.cancel(); throw e; }
-    return new File([target.buffer!], file.name.replace(/\.[^.]+$/, '') + '.mp4', { type: 'video/mp4' });
-  } finally { decoder.close(); }
 }

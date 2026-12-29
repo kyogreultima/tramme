@@ -46,7 +46,7 @@ import { m, t, tr } from '../i18n/index.ts';
 import { listCommands } from '../ai/commands.ts';
 import { projectAssetUrl } from '../project-asset-url.ts';
 import { runCommand } from '../ai/conversation.ts';
-import { animatedPicture, animatedToVideo, checkMedia, knownName } from '../file-checks.ts';
+import { animatedPicture, checkMedia, knownName } from '../file-checks.ts';
 import { similarLayers } from '../select-picture.ts';
 import { followPathOps, positionKeys } from '../motion-path.ts';
 import { commandItem } from './command-actions.ts';
@@ -638,19 +638,6 @@ const unsupported = (name: string) => {
   return t('panel.unsupportedFormatName', { name });
 };
 
-/** an animated picture just imported: said so, and offered as a video made from its frames */
-async function offerAnimatedAsVideo(f: File) {
-  const anim = await animatedPicture(f).catch(() => null);
-  if (!anim) return;
-  toast(anim.alpha ? t('panel.animatedAlphaName', { name: f.name }) : t('panel.animatedName', { name: f.name }), 'info', 15000, {
-    label: t('panel.makeItVideo'),
-    run: () => {
-      toast(t('panel.makingVideoName', { name: f.name }), 'info');
-      animatedToVideo(f).then((video) => importFiles([video])).catch((e) => toast(t('panel.couldNotMakeVideo', { name: f.name, error: (e as Error).message }), 'error', 9000));
-    },
-  });
-}
-
 /** merge an imported document (Lottie) into this one: its compositions and assets, ids made unique */
 async function importLottie(f: File, project: FileProject) {
   const { doc: src, files, warnings } = fromLottie(JSON.parse(await f.text()));
@@ -736,8 +723,11 @@ export async function importFiles(picked: FileList | File[] | Picked[]): Promise
     }
     // a name that says nothing a project takes: the file read by its first bytes, kept under its container's extension (plan N1)
     f = await knownName(f);
-    const type = typeOfFile(f.name);
+    let type = typeOfFile(f.name);
     if (!type) { toast(unsupported(f.name), 'error'); continue; }
+    // an animated picture plays as a video without sound, at each frame's own pace, its transparency kept (plan N2)
+    const animated = type === 'image' ? await animatedPicture(f).catch(() => null) : null;
+    if (animated && typeof ImageDecoder !== 'undefined') type = 'video';
     // a font: its own family name, and only when its licence lets it travel in a project (plan I4)
     let named: string | null = null;
     if (type === 'font') {
@@ -746,7 +736,7 @@ export async function importFiles(picked: FileList | File[] | Picked[]): Promise
       named = n?.family ?? null;
     }
     // a video or a sound this browser cannot decode: refused now, with what to do, not imported to fail later (plan C17)
-    if (type === 'video' || type === 'audio') {
+    if ((type === 'video' && !animated) || type === 'audio') {
       const verdict = await checkMedia(f, type);
       if (verdict && 'refuse' in verdict) { toast(verdict.refuse, 'error', 12000); continue; }
       if (verdict) toast(verdict.warn, 'info', 10000);
@@ -768,8 +758,7 @@ export async function importFiles(picked: FileList | File[] | Picked[]): Promise
     const asset: Asset = { type, src, name: f.name.replace(/\.[^.]+$/, ''), hash };
     if (type === 'font') asset.family = named ?? asset.name;
     ops.push({ op: 'add' as const, path: pointer('assets', id), value: asset });
-    // an animated GIF or WebP shows still as a picture: offered as a video (plan C17)
-    if (type === 'image') void offerAnimatedAsVideo(f);
+    if (animated && type === 'video') toast(t('panel.animatedPlays', { name: f.name }), 'info', 8000);
   }
   if (!sameFileProject(project)) return [];
   if (ops.length && commit(ops.length > 1 ? t('panel.importNFiles', { n: ops.length }) : t('panel.importName', { name: (ops[0].value as Asset).name ?? '' }), ops) && stem) {

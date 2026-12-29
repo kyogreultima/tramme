@@ -1957,6 +1957,7 @@
     "camera": "Caméra (2,5D)"
   },
   "panel": {
+    "animatedPlays": "{name} se lit comme une vidéo sans son, chaque image à son rythme, en boucle.",
     "videoConvertName": "{name} : ce format vidéo ne se lit pas dans un navigateur. Enregistrez-le en MP4 ou en WebM, puis ajoutez-le de nouveau. Avec FFmpeg : {command}",
     "audioConvertName": "{name} : ce format de son ne se lit pas dans un navigateur. Enregistrez-le en WAV, MP3 ou M4A, puis ajoutez-le de nouveau. Avec FFmpeg : {command}",
     "pictureUnreadName": "{name} : cette image n'a pas pu être lue ici. Enregistrez-la en PNG ou en JPEG, puis ajoutez-la de nouveau.",
@@ -2101,12 +2102,6 @@
     "videoSilentName": "{name} : son son est en {codec}, que ce navigateur ne sait pas décoder ; l'image sera muette. Exportez-la avec un son AAC pour l'entendre.",
     "soundUnreadableName": "{name} : ce son ne peut pas être lu. Exportez-le en WAV ou en MP3, puis importez ce fichier.",
     "soundCodecName": "{name} : il est en {codec}, que ce navigateur ne sait pas décoder. Exportez-le en WAV ou en MP3, puis importez ce fichier.",
-    "animatedName": "{name} est animée : comme image, seule sa première vue s'affiche.",
-    "animatedAlphaName": "{name} est animée : comme image, seule sa première vue s'affiche. En vidéo, ses parties transparentes deviennent noires.",
-    "makeItVideo": "En faire une vidéo",
-    "makingVideoName": "Création d'une vidéo à partir de {name}…",
-    "couldNotMakeVideo": "Impossible de faire une vidéo de {name} : {error}",
-    "cannotMakeVideoHere": "ce navigateur ne sait pas créer de vidéo (WebCodecs)",
     "documentsAsMaterial": "Ajouté à la matière du projet (onglet Direction), lu par l’assistant : {list}",
     "importFolder": "Importer un dossier",
     "scenesImported": "Scène web importée : {list}",

@@ -4,6 +4,10 @@
 
 import { faceWeight, FileLoading, FileMissing, keepFontSource, parseCube, readBounded, type Asset, type TrammeDoc } from '@tramme/core';
 import { VideoFrames } from './video.ts';
+import { AnimatedPictureFrames } from './animated-picture.ts';
+
+/** a video asset that is an animated picture (plan N2) */
+const ANIMATED_PICTURE = /\.(gif|webp|png|apng|avif)$/i;
 
 /** the longest side, in pixels, of an SVG drawn without a size of its own */
 const SVG_RASTER = 2048;
@@ -372,6 +376,8 @@ export class AssetStore {
         const cache = this.useProxies && (!!proxy || Object.values(this.doc.assets).some((asset) => asset.type === 'video' && asset.proxy === id));
         const source = proxy ? this.url(proxy) : url;
         this.assertProjectUrl(source);
+        // an animated picture kept as a video: decoded by the browser, frame by frame (plan N2)
+        if (ANIMATED_PICTURE.test(a.src)) return AnimatedPictureFrames.open(source);
         return VideoFrames.open(source, { cache, maxPixels: this.sandboxModules ? MAX_IMAGE_PIXELS : undefined });
       }
       case 'json': {
