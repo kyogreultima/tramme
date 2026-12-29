@@ -14,7 +14,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
-import { audioBitrate, ffmetadata, videoBitrate, type Chapter, type ExportLevel } from '@tramme/core';
+import { audioBitrate, ffmetadata, rateArg, videoBitrate, type Chapter, type ExportLevel } from '@tramme/core';
 import type { HardwareEncoder } from './hardware.ts';
 
 export const FFMPEG = ffmpegPath as unknown as string;
@@ -91,7 +91,7 @@ export function encoderArgs({ format, W, H, fps, frames, out, audio, crf, startN
   // a quality: the bitrate the editor gives it, held within a buffer of two seconds' worth (a CRF given wins)
   const rated = level && crf === undefined ? (codec: string) => { const b = videoBitrate(level, W, H, fps, codec); return ['-b:v', String(b), '-maxrate', String(Math.round(b * 1.5)), '-bufsize', String(b * 2)]; } : null;
   const sound = (container: 'mp4' | 'webm') => (level ? [...AUDIO_CODEC[container]!.filter((_, i, a) => a[i - 1] !== '-b:a' && a[i] !== '-b:a'), '-b:a', `${audioBitrate(level, container === 'webm' ? 'opus' : 'aac') / 1000}k`] : AUDIO_CODEC[container]!);
-  const args = ['-y', '-hide_banner', '-loglevel', 'error', ...(accelerated?.inputArgs ?? []), '-f', 'rawvideo', ...pix, '-s', `${W}x${H}`, '-r', String(fps), '-i', '-'];
+  const args = ['-y', '-hide_banner', '-loglevel', 'error', ...(accelerated?.inputArgs ?? []), '-f', 'rawvideo', ...pix, '-s', `${W}x${H}`, '-r', rateArg(fps), '-i', '-'];
   const withAudio = !!audio && (format === 'mp4' || format === 'mov' || format === 'webm');
   if (withAudio) args.push('-i', audio, '-map', '0:v', '-map', '1:a');
   else if (format !== 'gif') args.push('-map', '0:v');

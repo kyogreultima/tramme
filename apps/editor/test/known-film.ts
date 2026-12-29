@@ -10,11 +10,11 @@ export function beepWav(at = 1, seconds = 2): Buffer {
   return out;
 }
 /** the known film: a square crossing the frame over a background, the beep under it */
-export function knownFilm(background: string | null = '#203040') {
+export function knownFilm(background: string | null = '#203040', fps = 30) {
   return {
     schema: 'tramme/1', meta: { title: 'known' }, tokens: {}, root: 'main',
     assets: { beep: { type: 'audio', src: 'beep.wav' } },
-    compositions: { main: { name: 'main', width: 320, height: 180, fps: 30, duration: 2, background, motionBlur: { samples: 1, shutter: 0 },
+    compositions: { main: { name: 'main', width: 320, height: 180, fps, duration: 2, background, motionBlur: { samples: 1, shutter: 0 },
       order: ['sound', 'sq'],
       layers: {
         sound: { type: 'audio', props: { audio: 'beep' } },

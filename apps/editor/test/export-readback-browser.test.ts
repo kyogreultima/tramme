@@ -15,7 +15,7 @@ import { readConfig, Server } from '../../../packages/cli/src/server.ts';
 
 import { beepWav, knownFilm } from './known-film.ts';
 
-type Read = { ext: string; type: string; w?: number; h?: number; frames?: number; duration?: number; onset?: number | null; check?: { ok: boolean; problems: string[] }; alpha?: number; entries?: number };
+type Read = { drift?: number; ext: string; type: string; w?: number; h?: number; frames?: number; duration?: number; onset?: number | null; check?: { ok: boolean; problems: string[] }; alpha?: number; entries?: number };
 
 it.skipIf(!CHROME)('every format of the browser, read back', async () => {
   const files = await mkdtemp(path.join(tmpdir(), 'tramme-readback-'));
@@ -36,7 +36,8 @@ it.skipIf(!CHROME)('every format of the browser, read back', async () => {
           if (format === 'mp4' || format === 'webm') {
             const input = new Input({ source: new BlobSource(r.blob), formats: ALL_FORMATS });
             const v = await input.getPrimaryVideoTrack(), a = await input.getPrimaryAudioTrack();
-            let frames = 0; for await (const _p of new EncodedPacketSink(v).packets()) frames++;
+            let frames = 0; const times = []; for await (const pk of new EncodedPacketSink(v).packets()) { frames++; times.push(pk.timestamp); }
+            times.sort((x, y) => x - y); out.drift = Math.max(0, ...times.map((t, k) => Math.abs(t - times[0] - k / doc.compositions[doc.root].fps)));
             out.w = v.displayWidth; out.h = v.displayHeight; out.frames = frames; out.duration = await input.computeDuration();
             if (a) { const parts = []; let rate = 0, first = null; for await (const { buffer, timestamp } of new AudioBufferSink(a).buffers()) { rate = buffer.sampleRate; first ??= timestamp; parts.push(buffer.getChannelData(0)); }
               const all = new Float32Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
@@ -88,6 +89,13 @@ it.skipIf(!CHROME)('every format of the browser, read back', async () => {
       expectNear(`${format} width`, r.w, 320, 0); expectNear(`${format} height`, r.h, 180, 0);
       expectNear(`${format} frames`, r.frames, 60, 0); expectNear(`${format} duration`, r.duration, 2, 0.05);
       expectNear(`${format} beep`, r.onset, 1, 0.005);
+    }
+    // a camera's 29.97 (30000/1001) kept to the frame: each frame within a millisecond (a WebM's precision) of k × 1001/30000 s, no drift, the beep still at 1 s (plan N3)
+    for (const format of ['mp4', 'webm']) {
+      const r = await read(knownFilm('#203040', 30000 / 1001), format);
+      expectNear(`${format} at 29.97, frame times off by`, r.drift, 0, 0.001);
+      expectNear(`${format} at 29.97, frames`, r.frames, 60, 0);
+      expectNear(`${format} at 29.97, beep`, r.onset, 1, 0.005);
     }
     // a WebM keeps its transparency: read back by the export's own check (and export-transparent-browser.test.ts)
     const g = await read(film, 'gif');

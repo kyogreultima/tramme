@@ -44,6 +44,16 @@ it.skipIf(!CHROME)('every film format of the command line, read back', async () 
       const at = onset(film);
       if (at === null || Math.abs(at - 1) > 0.005) bad.push(`${format}: the beep at ${at} s (1 ± 0.005 expected)`);
     }
+    // a camera's 29.97 written as 30000/1001, read back at that rate and in step with its sound (plan N3)
+    const ntsc = path.join(dir, 'ntsc.tramme.json');
+    fs.writeFileSync(ntsc, JSON.stringify(knownFilm('#203040', 30000 / 1001)));
+    for (const format of ['mp4', 'mov']) {
+      const film = render(ntsc, format, path.join(dir, `ntsc.${format}`));
+      const check = await verifyMedia(film, { width: 320, height: 180, fps: 30000 / 1001, frames: 60 });
+      if (!check.ok) bad.push(`${format} at 29.97: ${mediaReport(check)}`);
+      const at = onset(film);
+      if (at === null || Math.abs(at - 1) > 0.005) bad.push(`${format} at 29.97: the beep at ${at} s (1 ± 0.005 expected)`);
+    }
     const gif = render(doc, 'gif', path.join(dir, 'film.gif'));
     const length = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', gif], { encoding: 'utf8' }).stdout);
     if (Math.abs(length - 2) > 0.05) bad.push(`gif: ${length} s long (2 expected)`);

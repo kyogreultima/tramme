@@ -271,6 +271,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Animated GIF, WebP, APNG and AVIF pictures play as videos without sound, each frame at its own pace, looping, with their transparency.
 - Frame rates of 23.976, 29.97 and 59.94 are kept exact, offered wherever a rate is chosen, and taken from a camera's video.
 - Drop-frame timecode at 29.97 and 59.94, a setting, with the ruler and typed times following it.
+- Exports at 29.97 and the like are written at 30000/1001 and read back in step with their sound.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
