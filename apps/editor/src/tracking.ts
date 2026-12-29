@@ -143,7 +143,7 @@ function strip(kept: Map<number, HTMLCanvasElement>, boxes: (Box | null)[], labe
   return sheetOf(cells, cells[0].image.width, cells[0].image.height, cells.length);
 }
 
-interface TrackArgs { video?: string; rectangle?: string; region?: string | unknown[]; object?: string; name?: string; from?: number; to?: number; every?: number }
+interface TrackArgs { video?: string; rectangle?: string; region?: string | unknown[]; object?: string; name?: string; from?: number; to?: number; every?: number; correct?: boolean }
 
 const track: ToolType<TrackArgs> = {
   name: 'track', title: 'Track an object', description: 'follows something filmed through a video (a car, a person, a product) from a rectangle drawn over it at the current time, a region of the picture or its name, and saves where it is over time: callouts and expressions follow it',
@@ -158,6 +158,7 @@ const track: ToolType<TrackArgs> = {
       from: { type: 'number', minimum: 0, title: 'From (s)', description: 'composition time; the start of the video layer by default' },
       to: { type: 'number', minimum: 0, title: 'To (s)', description: 'composition time; the end of the video layer by default' },
       every: { type: 'number', minimum: 0.04, maximum: 1, title: 'Every (s)', description: 'time between two looks (0.1 s by default; shorter for fast motion, but slower)' },
+      correct: { type: 'boolean', title: 'Correct', description: 'the track of that name corrected rather than replaced: followed again from the frame drawn now, both ways, as far as it holds; the rest of the earlier track kept' },
     },
   },
   ai: { when: 'a label, brackets or a pointer that must stay on something moving in the footage: look at the frame first (media_frame), give the object (person, car, dog…) or its region in % of the picture at a moment where it shows clearly, then check the strip it returns and add a callout', avoid: 'objects smaller than about 3 % of the picture, or hidden for long stretches; tracking a whole long video when one shot is enough (from, to)' },
@@ -215,9 +216,18 @@ const track: ToolType<TrackArgs> = {
         }
         s = steps.next();
       }
-      const boxes = s.value.map((f) => (f ? ([f.box.x / sw, f.box.y / sh, f.box.w / sw, f.box.h / sh].map((x) => Math.round(x * 1e4) / 1e4) as Box) : null));
+      const fresh = s.value.map((f) => (f ? ([f.box.x / sw, f.box.y / sh, f.box.w / sw, f.box.h / sh].map((x) => Math.round(x * 1e4) / 1e4) as Box) : null));
       const mapped = (await sampleLayerClock(ctx, videoId, [], times)).moments;
       const name = slug(a.name || what || 'object').slice(0, 24) || 'object', id = trackId(asset, name);
+      // corrected by hand (plan N8.4): the earlier track kept where the new one does not reach, read at the same times
+      let boxes = fresh;
+      if (a.correct && ctx.doc.assets[id]?.type === 'json') {
+        const earlier = await readJson(ctx, id);
+        if (isTrack(earlier)) {
+          const near = (at: number) => earlier.frames.reduce<{ d: number; box: Box | null }>((best, f) => (Math.abs(f.t - at) < best.d ? { d: Math.abs(f.t - at), box: f.box } : best), { d: every / 2 + 1e-6, box: null }).box;
+          boxes = fresh.map((b, i) => b ?? near(times[i]));
+        }
+      }
       const data: Track = { version: 1, kind: 'track', source: asset, name, width: W, height: H, frames: times.map((at, i) => ({ t: at, box: boxes[i] })) };
       const seen = mapped.filter((_, i) => boxes[i]).flat().sort((x, y) => x - y).map(r), share = Math.round((100 * times.filter((_, i) => boxes[i]).length) / times.length);
       const image = strip(kept, boxes, (i) => `${(mapped[i]?.[0] ?? vin).toFixed(2)} s`);

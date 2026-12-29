@@ -1885,7 +1885,8 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : la recherche essaie aussi quelques degrés de chaque côté à chaque image et le suivi porte son angle (`angle`, en radians, dans chaque image suivie) ; l'échelle est lue là où l'objet est trouvé, sur un aspect net seulement (un objet à moitié caché paraît plus petit ou plus grand) ; banc « rotation et échelle » : 2,13 → 0,51 px, angle à 7° près après un quart de tour, taille à 5 % près ; les autres plans gardent leurs chiffres.
     - [x] **N8.3** Reprise après occlusion : perdu, le suivi cherche plus large avec le premier modèle, plus longtemps, avant d'abandonner.
       - **Fait** : perdu, le suivi est cherché là où sa vitesse le porte, plus large à chaque image, avec son premier aspect aussi, jusqu'à 24 images ; il s'arrête quand l'objet sort du cadre là où il allait, et une correspondance ne compte que si l'essentiel du cadre est dans l'image ; banc : occlusion 10,56 → 0,28 px d'écart, dérive 68 → 0,2 px, 9 → 0 image fausse ; sortie : 12 → 0 image fausse.
-    - [ ] **N8.4** Correction à la main : un cadre redessiné sur une image relance le suivi de là, dans les deux sens, en gardant le reste.
+    - [x] **N8.4** Correction à la main : un cadre redessiné sur une image relance le suivi de là, dans les deux sens, en gardant le reste.
+      - **Fait** : `refollow` (cœur) : le cadre redessiné sur une image est suivi de là dans les deux sens aussi loin qu'il tient, le reste du suivi précédent est gardé (`mergeFollowed`) ; l'outil `track` prend `correct` (« Corriger ») et fusionne avec la piste du même nom, lue aux mêmes instants ; test dans `track-bench.test.ts` (un suivi faux partout redevient juste depuis l'image corrigée, une coupe garde les images d'avant).
     - [ ] **N8.5** Suivi de plan : quatre coins suivis chacun, pour poser une image sur un écran.
 
 - [ ] **N9 · Détourage propre** `amélioration` `lu` `L`

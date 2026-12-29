@@ -2,7 +2,7 @@
 // first frame; the numbers are written in docs/editing-roadmap.md. The limits below are what it does now, held.
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { followBox } from '../src/index.ts';
+import { followBox, refollow } from '../src/index.ts';
 import { FRAMES, SHOTS, frameOf, measure, truthOf, type Measure } from './track-bench.ts';
 
 const run = (): Measure[] => SHOTS.map((shot) => {
@@ -35,4 +35,21 @@ describe('the tracker on the bench', () => {
     // out of the frame: the track ends, the edge never claimed
     expect(by.exit.false).toBe(0);
   }, 120_000);
+});
+
+describe('a track corrected by hand (plan N8.4)', () => {
+  it('follows again from the frame corrected, both ways, and keeps the rest', () => {
+    const shot = SHOTS.find((x) => x.name === 'walk')!, frames = Array.from({ length: FRAMES }, (_, i) => frameOf(shot, i));
+    // a track started on the ground beside the object: wrong all along
+    const t0 = truthOf(shot, 0)!, wrong = followBox(frames, 0, { ...t0, x: t0.x + 120 });
+    expect(measure(shot, wrong).error).toBeGreaterThan(20);
+    // drawn again on the object at frame 30: right everywhere
+    const fixed = refollow(frames, wrong, 30, truthOf(shot, 30)!);
+    expect(measure(shot, fixed).error).toBeLessThan(1);
+    // a cut at frame 10 stops the new track going back past it: the earlier frames stay as they were
+    const cuts = Array.from({ length: FRAMES }, (_, i) => i === 10);
+    const kept = refollow(frames, wrong, 30, truthOf(shot, 30)!, { cuts });
+    expect(kept.slice(0, 10)).toEqual(wrong.slice(0, 10));
+    expect(measure(shot, kept.map((f, i) => (i >= 10 ? f : null))).error).toBeLessThan(1);
+  }, 60_000);
 });

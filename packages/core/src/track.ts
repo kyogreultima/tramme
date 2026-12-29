@@ -348,6 +348,17 @@ export function followBox(frames: GrayFrame[], start: number, box: Rect, opts: F
   return s.value;
 }
 
+/**
+ * A track corrected by hand (plan N8.4): the box drawn again on frame `at` is followed from there, both ways, as far
+ * as it holds; the earlier track stays where the new one does not reach (lost, or past a cut).
+ */
+export function refollow(frames: GrayFrame[], old: Followed, at: number, box: Rect, opts: FollowOptions = {}): Followed {
+  return mergeFollowed(followBox(frames, at, box, opts), old);
+}
+
+/** a new track over an old one: the new one's frames where it has them, the old one's elsewhere */
+export const mergeFollowed = (fresh: Followed, old: Followed): Followed => fresh.map((f, i) => f ?? old[i] ?? null);
+
 /** followBox a frame at a time, so a long track can leave the page room to breathe: yields the frames done */
 export function* following(frames: GrayFrame[], start: number, box: Rect, { minScore = 0.5, maxLost = 24, cuts }: FollowOptions = {}): Generator<number, Followed> {
   const out: Followed = frames.map(() => null), b0 = onFrame(box, frames[start]);

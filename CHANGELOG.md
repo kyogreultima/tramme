@@ -278,6 +278,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Correct the colour of a shot in one click (neutral colours, a middle exposure, highlights kept), and match every shot to one.
 - A bench measures the tracker on shots whose truth is known at every frame.
 - The tracker follows an object that turns and grows, and records its angle.
+- A track can be corrected by drawing its frame again on one picture: it is followed again from there, the rest kept.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

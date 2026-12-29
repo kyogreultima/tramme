@@ -3311,6 +3311,7 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Correct": "Corriger",
     "Follow the subject": "Suivre le sujet",
     "Hide the faces": "Cacher les visages",
     "A face left showing": "Un visage qui se voit",
