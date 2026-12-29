@@ -33,7 +33,7 @@ const svgPaths: ToolType<{
   },
   ai: {
     when: 'a logo or an icon given as an SVG that has to move: each contour becomes its own layer, so parts can enter one after another and strokes can draw themselves; the layers keep the SVG\'s colours',
-    avoid: 'an SVG of gradients or embedded pictures (they are left out and reported); a very large file: hundreds of contours make hundreds of layers',
+    avoid: 'an SVG of patterns or embedded pictures (they are left out and reported); a very large file: hundreds of contours make hundreds of layers',
     example: { asset: 'logo', width: 480, drawOn: 'auto' },
   },
   run(a, ctx) {

@@ -7,14 +7,14 @@
 // into one contour per shape, so each can draw itself. Arcs become cubic
 // Béziers. What it cannot carry is left out and reported (plan J12).
 
-import { applyMat, matMul, parseColor, reversedPath, type Mat2D, type PathValue } from '@tramme/core';
+import { applyMat, invertMat, matMul, parseColor, reversedPath, type Mat2D, type Paint, type PathValue } from '@tramme/core';
 
 export interface SvgShape {
   /** one contour, its other contours (holes) under `contours`, in the SVG's root coordinates */
   path: PathValue;
-  /** CSS colour, or null for none */
-  fill: string | null;
-  stroke: string | null;
+  /** a colour, a gradient in root coordinates (plan J12.2), or null for none */
+  fill: Paint;
+  stroke: Paint;
   /** the stroke's width in root coordinates (the transforms' scale applied); null without a stroke */
   strokeWidth: number | null;
   lineCap?: 'butt' | 'round' | 'square';
@@ -71,7 +71,7 @@ function parseTransform(s: string): Mat {
       if (v.length >= 3) f = matMul(matMul([1, 0, 0, 1, v[1], v[2]], f), [1, 0, 0, 1, -v[1], -v[2]]);
     } else if (name === 'skewX') f = [1, 0, Math.tan(((v[0] || 0) * Math.PI) / 180), 1, 0, 0];
     else if (name === 'skewY') f = [1, Math.tan(((v[0] || 0) * Math.PI) / 180), 0, 1, 0, 0];
-    m = matMul(f, m); // the list reads left to right, the rightmost applies first
+    m = matMul(m, f); // the list reads left to right, the rightmost applies first (it was the other way round before plan J12.2)
   }
   return m;
 }
@@ -498,6 +498,10 @@ export function readSvg(text: string): SvgRead {
       }
       if (pts.length >= 2) contours = [{ v: pts.map((q) => [r3(q[0]), r3(q[1])] as [number, number]), closed: el.tag === 'polygon' }];
     }
+    // the shape's own box, before its transforms: an objectBoundingBox gradient's frame
+    const own = contours.flatMap(samples);
+    const xs = own.map((q) => q[0]), ys = own.map((q) => q[1]);
+    const box = own.length ? [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] : [0, 0, 0, 0];
     contours = contours.map((p) => ({
       v: p.v.map((q) => apply(m, q).map(r3) as [number, number]),
       // one tangent per vertex, as the document wants them (a missing one is straight)
@@ -509,8 +513,18 @@ export function readSvg(text: string): SvgRead {
     // the presentation: currentColor is the colour property, SVG's fill black unless said otherwise
     const color = style.color ?? '#000000';
     const paint = (v: string | undefined) => (v?.trim() === 'currentColor' ? color : v);
-    const fill = paintOf(paint(style.fill ?? '#000000'), frac(style['fill-opacity']), 'fill', say);
-    const stroke = paintOf(paint(style.stroke), frac(style['stroke-opacity']), 'stroke', say);
+    const paintIn = (raw: string | undefined, a: number, which: 'fill' | 'stroke'): Paint => {
+      const v = (raw ?? '').trim();
+      const ref = v.match(/^url\(\s*['"]?#([^)'"]+)['"]?\s*\)\s*(.*)$/);
+      if (!ref) return paintOf(v, a, which, say);
+      const target = byId.get(ref[1]);
+      if (target && (target.tag === 'lineargradient' || target.tag === 'radialgradient')) return gradientOf(target, m, box, a, color, at);
+      // a pattern, or a reference the file does not hold: the fallback colour after it, else none
+      say(`a ${which} by reference (${v.slice(0, 44)}): ${ref[2] ? 'its fallback colour drawn' : 'left out'}`);
+      return ref[2] ? paintOf(paint(ref[2]), a, which, say) : null;
+    };
+    const fill = paintIn(paint(style.fill ?? '#000000'), frac(style['fill-opacity']), 'fill');
+    const stroke = paintIn(paint(style.stroke), frac(style['stroke-opacity']), 'stroke');
     const scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
     const sw = len(style['stroke-width'], 1, diag, font);
     const dashes = (style['stroke-dasharray'] ?? '').split(/[\s,]+/).filter(Boolean).map((d) => len(d, NaN, diag, font)).filter((d) => Number.isFinite(d) && d >= 0);
@@ -529,6 +543,61 @@ export function readSvg(text: string): SvgRead {
     const all = style['fill-rule'] === 'evenodd' && contours.length > 1 ? evenOdd(contours) : contours;
     const [first, ...rest] = all;
     return [{ kind: 'shape', shape: { path: rest.length ? { ...first, contours: rest } : first, ...base } }];
+  }
+
+  /** a gradient's attribute, its own or one it inherits through href */
+  const chainOf = (g: El): El[] => {
+    const out: El[] = [];
+    for (let at: El | undefined = g; at && !out.includes(at) && out.length < 16; at = byId.get((at.attrs.href ?? at.attrs['xlink:href'] ?? '').replace(/^#/, ''))) out.push(at);
+    return out;
+  };
+  /** an SVG gradient as the document's: its stops, its points mapped through the shape's transforms into root coordinates */
+  function gradientOf(g: El, m: Mat, box: number[], alpha: number, color: string, at: Place): Paint {
+    const chain = chainOf(g);
+    const attr = (k: string) => chain.find((e) => e.attrs[k] !== undefined)?.attrs[k];
+    const stopsEl = chain.find((e) => elements(e).some((k) => k.tag === 'stop'));
+    let last = 0;
+    const stops: [number, string][] = (stopsEl ? elements(stopsEl).filter((k) => k.tag === 'stop') : []).map((st) => {
+      const sty = styleOf(st, {}, rules);
+      const raw = (sty['stop-color'] ?? '#000000').trim();
+      const off = st.attrs.offset ?? '0';
+      last = Math.max(last, Math.min(1, Math.max(0, off.trim().endsWith('%') ? Number.parseFloat(off) / 100 : Number.parseFloat(off) || 0)));
+      const a = alpha * frac(sty['stop-opacity']);
+      const c = cssColor(raw === 'currentColor' ? color : raw);
+      return [r3(last), a >= 1 ? c : withAlpha(c, a, say)];
+    });
+    if (!stops.length) return null; // no stop: nothing is painted
+    if (stops.length === 1) return stops[0][1]; // one stop: its colour
+    const spread = attr('spreadmethod');
+    if (spread && spread !== 'pad') say(`a gradient's ${spread} spread drawn as pad`);
+    const bbox = attr('gradientunits') !== 'userSpaceOnUse';
+    // a coordinate: a fraction of the box (a % or a number), or a length of the viewport
+    const coord = (k: string, dflt: string, ref: number) => {
+      const v = attr(k) ?? dflt;
+      if (bbox) return v.trim().endsWith('%') ? Number.parseFloat(v) / 100 : Number.parseFloat(v) || 0;
+      return len(v, 0, ref);
+    };
+    const frame: Mat = bbox ? [box[2], 0, 0, box[3], box[0], box[1]] : IDENTITY;
+    const own = attr('gradienttransform');
+    const M = matMul(matMul(m, frame), own ? parseTransform(own) : IDENTITY);
+    const pt = (x: number, y: number) => apply(M, [x, y]).map(r3) as [number, number];
+    if (g.tag === 'lineargradient') {
+      const p1: [number, number] = [coord('x1', '0%', at.vw), coord('y1', '0%', at.vh)], p2: [number, number] = [coord('x2', '100%', at.vw), coord('y2', '0%', at.vh)];
+      const d = [p2[0] - p1[0], p2[1] - p1[1]], dd = d[0] * d[0] + d[1] * d[1];
+      const inv = invertMat(M);
+      if (!inv || !dd) return stops[stops.length - 1][1];
+      // the gradient's value is affine in the plane: its gradient vector in root coordinates, so skews and stretches stay exact
+      const gx = (inv[0] * d[0] + inv[1] * d[1]) / dd, gy = (inv[2] * d[0] + inv[3] * d[1]) / dd, gg = gx * gx + gy * gy;
+      const from = pt(p1[0], p1[1]);
+      return { type: 'linear', from, to: [r3(from[0] + gx / gg), r3(from[1] + gy / gg)], stops };
+    }
+    const diag = Math.sqrt((at.vw * at.vw + at.vh * at.vh) / 2);
+    const c: [number, number] = [coord('cx', '50%', at.vw), coord('cy', '50%', at.vh)], rr = coord('r', '50%', diag);
+    const fx = attr('fx'), fy = attr('fy');
+    if ((fx !== undefined && coord('fx', '50%', at.vw) !== c[0]) || (fy !== undefined && coord('fy', '50%', at.vh) !== c[1])) say('a radial gradient\'s focal point drawn at its centre');
+    const sx = Math.hypot(M[0], M[1]), sy = Math.hypot(M[2], M[3]);
+    if (Math.abs(sx - sy) > 0.01 * Math.max(sx, sy)) say('an elliptical radial gradient drawn round');
+    return { type: 'radial', center: pt(c[0], c[1]), radius: r3(rr * Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2]))), stops };
   }
 
   const tree = kidsOf(svg, root);

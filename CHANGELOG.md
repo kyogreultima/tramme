@@ -245,6 +245,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Put an image or a video in a shape from its menu, and fill any shape with an image framed like an image layer (cover, contain, fill or its own size, with a focal point).
 - Sixteen more blend modes (23 in all): the canvas's colour dodge and burn, hard and soft light, difference, exclusion, hue, saturation, color and luminosity, and subtract, divide, linear, vivid and pin light and dissolve mixed by the renderer; kept in SVG and Lottie where they exist.
 - SVG import keeps the drawing's groups, names and opacities, a filled shape's holes, the internal style sheet, use and symbol copies, units and preserveAspectRatio, dashes and scaled strokes.
+- SVG import reads linear and radial gradients (stops, opacities, units, transforms, href) as the project's gradients.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -348,6 +349,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Property rows in the timeline's names no longer drift 2 px from their tracks
 - Text styles are laid on text layers only again, not on shapes, which now have a second stroke too.
 - The local server's plugin sandbox is built as small as the editor's, so project plugins load again in exports.
+- SVG import applied a list of transforms (translate then scale) in the wrong order.
 
 ## [0.39.1] - 2026-12-07
 

@@ -117,7 +117,7 @@ describe('the SVG reader', () => {
     const r = readSvg(svg);
     expect(r.width).toBe(200);
     expect(r.height).toBe(100);
-    expect(r.shapes).toHaveLength(5); // the hidden rect and the defs are out; the referenced fill leaves its shape with none
+    expect(r.shapes).toHaveLength(5); // the hidden rect and the defs are out; a gradient of one stop is its colour
     const [box, dot, line, , open] = r.shapes;
     expect(box.id).toBe('box');
     expect(box.fill).toBe('#ff0000'); // a colour name as its hex
@@ -134,8 +134,14 @@ describe('the SVG reader', () => {
   });
 
   it('reports the paints it cannot carry', () => {
-    const r = readSvg(svg);
+    const r = readSvg('<svg width="10" height="10"><defs><pattern id="p"/></defs><rect width="5" height="5" fill="url(#p)"/><rect width="5" height="5" fill="url(#p) red"/></svg>');
     expect(r.warnings.join(' ')).toContain('by reference');
+    expect(r.shapes.map((s) => s.fill)).toEqual([null, '#ff0000']); // a pattern left out, its fallback colour drawn
+  });
+
+  it('applies a list of transforms right to left', () => {
+    const r = readSvg('<svg width="10" height="10"><rect transform="translate(5 0) scale(2)" x="1" y="1" width="2" height="2"/></svg>');
+    expect(r.shapes[0].path.v[0]).toEqual([7, 2]);
   });
 
   it('nests transforms down the groups', () => {
@@ -195,5 +201,35 @@ describe('the SVG reader, structure and styles (plan J12.1)', () => {
   it('keeps a filled path\'s contours together, an outline\'s apart', () => {
     expect(readSvg('<svg width="10" height="10"><path d="M0 0H9V9Z M2 2H4V4Z"/></svg>').shapes).toHaveLength(1);
     expect(readSvg('<svg width="10" height="10"><path d="M0 0H9V9Z M2 2H4V4Z" fill="none" stroke="red"/></svg>').shapes).toHaveLength(2);
+  });
+});
+
+describe('the SVG reader, gradients (plan J12.2)', () => {
+  it('reads a linear gradient over the shape\'s box, with its stops and their opacities', () => {
+    const { shapes } = readSvg(`<svg width="200" height="100"><defs><linearGradient id="g"><stop offset="0" stop-color="red"/><stop offset="50%" style="stop-color:#00f;stop-opacity:.5"/><stop offset="0.3" stop-color="lime"/></linearGradient></defs>
+      <rect x="20" y="10" width="100" height="50" fill="url(#g)" fill-opacity="0.5"/></svg>`);
+    expect(shapes[0].fill).toEqual({ type: 'linear', from: [20, 10], to: [120, 10], stops: [[0, 'rgba(255, 0, 0, 0.5)'], [0.5, 'rgba(0, 0, 255, 0.25)'], [0.5, 'rgba(0, 255, 0, 0.5)']] });
+  });
+  it('follows href for stops and attributes, maps user space through the transforms', () => {
+    const { shapes } = readSvg(`<svg width="100" height="100"><linearGradient id="base"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>
+      <linearGradient id="g" href="#base" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="10"/>
+      <g transform="translate(5 5) scale(2)"><rect width="10" height="10" fill="url(#g)" stroke="url('#g')"/></g></svg>`);
+    expect(shapes[0].fill).toEqual({ type: 'linear', from: [5, 5], to: [5, 25], stops: [[0, '#000'], [1, '#fff']] });
+    expect(shapes[0].stroke).toEqual(shapes[0].fill);
+  });
+  it('keeps a skewed linear gradient exact: its isolines follow the transform', () => {
+    const { shapes } = readSvg(`<svg width="100" height="100"><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="10" y2="0" gradientTransform="skewX(45)"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><rect width="10" height="10" fill="url(#g)"/></svg>`);
+    const g = shapes[0].fill as { from: number[]; to: number[] };
+    // the value at a point: its projection on from→to; (10, 10) is where (0, 10) was skewed from, so it has value 0
+    const at = (x: number, y: number) => ((x - g.from[0]) * (g.to[0] - g.from[0]) + (y - g.from[1]) * (g.to[1] - g.from[1])) / ((g.to[0] - g.from[0]) ** 2 + (g.to[1] - g.from[1]) ** 2);
+    expect(at(10, 10)).toBeCloseTo(0, 5);
+    expect(at(20, 10)).toBeCloseTo(1, 5);
+  });
+  it('reads a radial gradient, its centre and radius in root coordinates, and warns for what it rounds', () => {
+    const r = readSvg(`<svg width="100" height="100"><radialGradient id="g" cx="0.5" cy="0.5" r="0.5" fx="0.2"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+      <rect x="0" y="0" width="40" height="40" fill="url(#g)"/><rect x="0" y="0" width="80" height="40" fill="url(#g)"/></svg>`);
+    expect(r.shapes[0].fill).toEqual({ type: 'radial', center: [20, 20], radius: 20, stops: [[0, '#fff'], [1, '#000']] });
+    expect(r.warnings.join(' ')).toMatch(/focal/);
+    expect(r.warnings.join(' ')).toMatch(/elliptical/);
   });
 });
