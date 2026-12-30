@@ -18,7 +18,8 @@ interface Shrinker {
   u: { texel: WebGLUniformLocation | null; foot: WebGLUniformLocation | null; taps: WebGLUniformLocation | null };
 }
 
-const VERT = `#version 300 es
+/** a triangle that covers the canvas, the picture's top row at uv.y 1 */
+export const VERT = `#version 300 es
 out vec2 uv;
 void main() {
   vec2 q = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));

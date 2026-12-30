@@ -12,6 +12,7 @@ import { combScore, grayFrame, INTERLACED, type VideoAsset } from '@tramme/core'
 import { KEEP, ReaderPool, type PoolFrame, type ReadKind } from './video-pool.ts';
 import { previewVideoBlob, RANGE_PIECE } from './video-cache.ts';
 import { shrinkFrame } from './frame-shrink.ts';
+import { hdrToSdr, hdrTransferOf, type HdrTransfer } from './hdr-frame.ts';
 
 /** Finish range responses of bounded size so paused decoders do not hold HTTP connections. */
 export const fetchVideoRange: typeof fetch = async (input, init) => {
@@ -52,6 +53,8 @@ export class VideoFrames implements VideoAsset {
   hasAudio = false;
   /** the file's first picture's time: a stream that does not start at zero (MPEG-TS, plan N1.2) is read from it */
   start = 0;
+  /** the HDR curve the file is written with (a phone's HLG, PQ), its frames shown in SDR (plan N12.3); null for SDR */
+  hdr: HdrTransfer | null = null;
   private input: Input;
   private pool!: ReaderPool<PoolFrame<CanvasImageSource>>;
   /** requests on their way, by time (ms): asked again, the same wait */
@@ -75,7 +78,8 @@ export class VideoFrames implements VideoAsset {
       v.start = Math.max(0, await track.getFirstTimestamp());
       v.duration = Math.max(0, (await v.input.computeDuration()) - v.start);
       v.hasAudio = !!(await v.input.getPrimaryAudioTrack());
-      v.pool = new ReaderPool(() => readerOf(track, v.start), undefined, (f) => { if (typeof VideoFrame !== 'undefined' && f.picture instanceof VideoFrame) f.picture.close(); }, backKeepFor(v.width, v.height));
+      v.hdr = hdrTransferOf((await track.getColorSpace().catch(() => null))?.transfer);
+      v.pool = new ReaderPool(() => readerOf(track, v.start, v.hdr), undefined, (f) => { if (typeof VideoFrame !== 'undefined' && f.picture instanceof VideoFrame) f.picture.close(); }, backKeepFor(v.width, v.height));
       return v;
     } catch (error) { v.input.dispose(); throw error; }
   }
@@ -127,19 +131,26 @@ export class VideoFrames implements VideoAsset {
  * A reader's decoder: a sink of its own, yielding the decoder's frames from t,
  * each with its span in the file. A file turned by its metadata (a phone held
  * upright) is drawn turned into a canvas, its canvases a ring larger than the
- * frames kept, so a kept canvas is never reused under us.
+ * frames kept, so a kept canvas is never reused under us. An HDR file's frames
+ * are shown in SDR (hdr-frame.ts), each a frame of its own.
  */
-function readerOf(track: InputVideoTrack, start = 0): (t: number) => AsyncGenerator<PoolFrame<CanvasImageSource>, void, unknown> {
+function readerOf(track: InputVideoTrack, start = 0, hdr: HdrTransfer | null = null): (t: number) => AsyncGenerator<PoolFrame<CanvasImageSource>, void, unknown> {
+  const sdr = <P extends VideoFrame | HTMLCanvasElement | OffscreenCanvas>(picture: P, timestamp: number): CanvasImageSource => {
+    const shown = hdr ? hdrToSdr(picture, hdr, timestamp * 1e6) : null;
+    if (!shown) return picture as CanvasImageSource;
+    if (picture instanceof VideoFrame) picture.close();
+    return shown;
+  };
   if (track.rotation) {
     const turned = new CanvasSink(track, { poolSize: KEEP + 3 });
     return async function* (t) {
-      for await (const c of turned.canvases(t + start)) yield { timestamp: c.timestamp - start, duration: c.duration, picture: c.canvas as CanvasImageSource };
+      for await (const c of turned.canvases(t + start)) yield { timestamp: c.timestamp - start, duration: c.duration, picture: sdr(c.canvas, c.timestamp) };
     };
   }
   const sink = new VideoSampleSink(track);
   return async function* (t) {
     for await (const sample of sink.samples(t + start)) {
-      const picture = sample.toVideoFrame();
+      const picture = sdr(sample.toVideoFrame(), sample.timestamp);
       const frame = { timestamp: sample.timestamp - start, duration: sample.duration, picture };
       sample.close();
       yield frame;

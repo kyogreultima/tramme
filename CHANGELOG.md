@@ -288,6 +288,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Record the screen, the camera or both at once: laid on the timeline in step, the camera in a corner over the screen.
 - Turned videos, non-square pixels and full-range files are checked in the preview and the export.
 - Interlaced videos are recognised at import and deinterlaced with the new Deinterlace effect.
+- HDR videos from phones (HLG, PQ) are shown in SDR in the preview and the export, their reference white kept white and brighter light eased in.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -154,21 +154,13 @@ void main(){
 // reference white of BT.2408 (203 cd/m² in PQ, 75 % of the signal in HLG); uMode 1 is PQ, 2 is HLG
 const FS_RGBA_HDR = HEAD + `
 uniform sampler2D uImg; uniform ivec2 uSize; uniform int uMode;
-const mat3 TO2020 = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0114, 0.8956);
-vec3 pq(vec3 nits){
-  vec3 y = pow(clamp(nits / 10000., 0., 1.), vec3(0.1593017578125));
-  return pow((0.8359375 + 18.8515625*y) / (1. + 18.6875*y), vec3(78.84375));
-}
-vec3 hlg(vec3 e){
-  e = max(e, 0.);
-  return mix(sqrt(3.*e), 0.17883277*log(max(12.*e - 0.28466892, 1e-6)) + 0.55991073, step(1./12., e));
-}
+${HDR_GLSL}
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec4 c = clamp(texelFetch(uImg, ivec2(p.x, uSize.y - 1 - p.y), 0), 0., 1.);
   vec3 lin = TO2020 * toLin(c.rgb);
   // HLG: the scene light whose signal is 75 % for white (0.2647), as BT.2408 places SDR white
-  o = vec4(uMode == 1 ? pq(lin * 203.) : hlg(lin * 0.2647), c.a);
+  o = vec4(uMode == 1 ? pq(lin * 203.) : hlg(lin * HLG_WHITE), c.a);
 }`;
 
 // straight RGBA8, top row first (ffmpeg rawvideo rgba, PNG)
@@ -182,6 +174,7 @@ void main(){
 }`;
 
 import { noteGpuLoss, type PropSchema } from '@tramme/core';
+import { HDR_GLSL } from './hdr-glsl.ts';
 import { fragmentOf, program as customProgram, setUniforms } from './gpu.ts';
 
 /** a finishing effect written in GLSL, run on the accumulated frame (linear light, premultiplied) */
