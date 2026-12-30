@@ -5,7 +5,7 @@
 // and however long the words, as a group of ordinary layers in the project's colours and font, its
 // parts entering one after the other with the animations of plan F2 and leaving with a fade.
 
-import { applyOps, motionOps, motionSettings, motionTarget, pointer, readableSize, safeArea, type Layer, type MotionKind, type Op, type Registry, type ToolType, type TrammeDoc } from '@tramme/core';
+import { applyOps, motionOps, motionSettings, motionTarget, pointer, readableColor, readableSize, safeArea, type Layer, type MotionKind, type Op, type Registry, type ToolType, type TrammeDoc } from '@tramme/core';
 import { fit } from './fit.ts';
 import { m, t } from './i18n/index.ts';
 import { freshId } from './model.ts';
@@ -222,9 +222,12 @@ export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: strin
   const words = { ...CARD_SAMPLES[card.kind], ...Object.fromEntries(Object.entries(fields).filter(([, v]) => typeof v === 'string' && v.trim())) } as CardFields;
   const pad = card.plate ? Math.round(u * 0.035) : 0, barW = card.bar === 'left' ? Math.round(u * 0.012) : 0, barGap = barW ? Math.round(u * 0.03) : 0;
   const W = Math.round(area.w * card.width), inner = W - pad * 2 - barW - barGap;
-  const colour = (cl: Colour | undefined) => (cl === 'accent' ? col.accent : cl === 'soft' ? col.soft : cl === 'onAccent' ? col.onAccent : cl === 'plateInk' ? col.plateInk : col.ink);
+  // words in the accent read on the frame: an accent too pale for it (a sage on sand) gives way to the next colour of the brand that reads (3:1, the ratio of large type; plan S1.2)
+  const accentText = card.plate ? col.accent : readableColor(doc, compId, ['accent', 'accent2', 'ink'], 3, col.accent);
+  const colour = (cl: Colour | undefined) => (cl === 'accent' ? accentText : cl === 'soft' ? col.soft : cl === 'onAccent' ? col.onAccent : cl === 'plateInk' ? col.plateInk : col.ink);
   /** the parts, in the block's own space (origin: its top left), each a layer and its place in the order of entrance */
-  const parts: { base: string; layer: Layer }[] = [];
+  /** col: the column a part belongs to, counted from 1 (a before and after, a price table), none for the rest */
+  const parts: { base: string; layer: Layer; col?: number }[] = [];
   // the block's own space: its top left at the origin, the text from cx0 across and from pad (and the top bar) down
   const cx0 = pad + barW + barGap, topBar = card.bar === 'top' ? Math.max(3, Math.round(u * 0.007)) : 0, topGap = topBar ? Math.round(u * 0.03) : 0;
   let y = pad + topBar + topGap, gapAfter = 0;
@@ -299,18 +302,18 @@ export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: strin
     const laid = cols.map((cl, k) => {
       const x = k * (cw + gap) + cpad, w = cw - cpad * 2;
       y = top + cpad;
-      const out: { base: string; layer: Layer }[] = [];
+      const out: { base: string; layer: Layer; col: number }[] = [];
       for (const [field, value] of [['head', cl.head], ['price', (cl as { price?: string }).price ?? ''], ['body', cl.body]] as const) {
         if (!value) continue;
         const r = sizes[field], f = fitted(field === 'body' ? value.replace(/\s*\n\s*/g, ' · ') : value, r, w), size = Math.round(f.size);
-        out.push({ base: field, layer: textAt(f.text, size, r.weight, { x, width: w, align: 'center', colour: field === 'head' ? (k === n - 1 && card.items === 'columns' ? 'accent' : 'soft') : field === 'price' ? 'accent' : 'ink' }) });
+        out.push({ base: field, col: k + 1, layer: textAt(f.text, size, r.weight, { x, width: w, align: 'center', colour: field === 'head' ? (k === n - 1 && card.items === 'columns' ? 'accent' : 'soft') : field === 'price' ? 'accent' : 'ink' }) });
         y += Math.round(size * (1 + (f.lines.length - 1) * LH) + size * 0.5);
       }
       tallest = Math.max(tallest, y - top + cpad);
-      return { x: k * (cw + gap), out };
+      return { x: k * (cw + gap), out, col: k + 1 };
     });
-    for (const { x, out } of laid) {
-      if (cpad) parts.push({ base: 'column', layer: { type: 'shape.rect', name: t('cards.column'), transform: { anchor: [-cw / 2, -tallest / 2], position: [cx0 + x, top] }, props: { size: [cw, tallest], radius: Math.round(u * 0.015), ...(card.plate === 'outline' ? { fill: null, stroke: col.accent, strokeWidth: Math.max(2, Math.round(u * 0.003)) } : { fill: 'rgba(255,255,255,0.08)' }) } } as unknown as Layer });
+    for (const { x, out, col: k } of laid) {
+      if (cpad) parts.push({ base: 'column', col: k, layer: { type: 'shape.rect', name: t('cards.column'), transform: { anchor: [-cw / 2, -tallest / 2], position: [cx0 + x, top] }, props: { size: [cw, tallest], radius: Math.round(u * 0.015), ...(card.plate === 'outline' ? { fill: null, stroke: col.accent, strokeWidth: Math.max(2, Math.round(u * 0.003)) } : { fill: 'rgba(255,255,255,0.08)' }) } } as unknown as Layer });
       parts.push(...out);
     }
     gapAfter = 0;
@@ -335,13 +338,14 @@ export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: strin
   const fresh = (base: string) => { const k = freshId(taken, `${id}-${base}`); taken[k] = 1; return k; };
   const group = fresh('card');
   const ox = Math.round(gx), oy = Math.round(gy);
-  const children: string[] = [];
+  const children: string[] = [], columnOf: (number | undefined)[] = [];
   let ops: Op[] = [];
   let staged = doc;
   const all = [...behind, ...parts];
   for (const p of all) {
     const k = fresh(p.base);
     children.push(k);
+    columnOf.push((p as { col?: number }).col);
     ops.push({ op: 'add', path: pointer('compositions', compId, 'layers', k), value: { ...p.layer, in: at, out: end } });
   }
   ops.push({ op: 'add', path: pointer('compositions', compId, 'layers', group), value: { type: 'group', name: t('cards.named', { name: t(CARD_NAMES[id]) }), in: at, out: end, transform: { position: [ox, oy] }, children } as unknown as Layer });
@@ -354,12 +358,36 @@ export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: strin
   // a list or credits are read item by item: their items come in turn, 0.3 s apart at least, whatever the entrance (plan S1.1)
   const inTurn = (card.kind === 'list' || card.kind === 'credits') && n > 2;
   const stagger = inTurn ? Math.max(card.stagger ?? 0.08, 0.3) : moves && n > 1 ? Math.min(card.stagger ?? 0.08, (SETTLE - d) / (n - 1)) : card.stagger ?? 0.08;
-  // a slide comes from inside the frame: a card set against the left of the safe area slides in from its right, and the other way round
+  // a slide comes from inside the frame: a card set against the left of the safe area slides in from its right, and the other way round;
+  // a column's parts rise a little within their column (sideways, or from far, they would cross the next one or their own plate)
   const inward = card.enter === 'slide' ? { direction: card.align === 'right' ? 'left' as const : 'right' as const } : {};
   const motion: Op[] = [];
+  // columns side by side (a before and after, a price table) that appear in place (a fade, a wipe) are read one by one, after the title:
+  // each column after the one before, its own parts 0.15 s apart; never all the parts at once, nor two of them alike (plan S1.2)
+  const lead = columnOf.filter((x) => x === undefined).length, inColumn = new Map<number, number>(), ahead = Math.max(stagger, 0.2);
+  // where each column starts: after the parts of the ones before it and a pause of 0.25 s
+  const starts: number[] = [];
+  for (let col = 1, at = lead * ahead + 0.2; columnOf.includes(col); col++) { starts[col] = at; at += columnOf.filter((x) => x === col).length * 0.15 + 0.25; }
+  const delayOf = (i: number) => {
+    const col = columnOf[i];
+    // what moves or grows keeps landing within half a second (the rule above): the column order, at the card's own pace
+    if (lead === children.length || moves) return i * stagger;
+    if (col === undefined) return i * ahead;
+    const nth = inColumn.get(col) ?? 0;
+    inColumn.set(col, nth + 1);
+    return starts[col] + nth * 0.15;
+  };
   children.forEach((k, i) => {
+    let delay = Math.round(delayOf(i) * 1000) / 1000;
+    // a column's part in place from its own entrance on (a wiped part waiting under its mask would count as there all along)
+    if (columnOf[i] !== undefined && !moves && delay > 0) {
+      const from = +(at + delay).toFixed(3), add = ops.find((o) => o.op === 'add' && o.path === pointer('compositions', compId, 'layers', k)) as { value: Layer } | undefined;
+      if (add) add.value = { ...add.value, in: from };
+      staged = applyLocal(staged, [{ op: 'replace', path: pointer('compositions', compId, 'layers', k, 'in'), value: from }]);
+      delay = 0;
+    }
     const layer = staged.compositions[compId].layers[k];
-    const one = motionOps(staged, compId, k, 'in', { kind: card.enter, settings: { delay: Math.round(i * stagger * 1000) / 1000, ...(moves && card.enter !== 'slam' ? { duration: d } : {}), ...inward } }, motionTarget(reg, layer), c.fps);
+    const one = motionOps(staged, compId, k, 'in', { kind: card.enter, settings: { delay, ...(moves && card.enter !== 'slam' ? { duration: d } : {}), ...(columnOf[i] !== undefined && card.enter === 'slide' ? { direction: 'down' as const, distance: Math.round(u * 0.03) } : inward) } }, motionTarget(reg, layer), c.fps);
     staged = applyLocal(staged, one);
     const out = motionOps(staged, compId, k, 'out', { kind: 'fade', settings: { duration: 0.35 } }, motionTarget(reg, staged.compositions[compId].layers[k]), c.fps);
     staged = applyLocal(staged, out);

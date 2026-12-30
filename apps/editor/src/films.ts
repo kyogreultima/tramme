@@ -2,7 +2,8 @@
 // editor already has (a kit for the look, an introduction, title cards, recipes, an end screen), laid one after
 // the other on one composition, in 16:9, 9:16 or 1:1. Its words are placeholders in the person's language, its
 // music is synthesised when the project is made (music.ts), and nothing in it is a brand, a face or a picture
-// with doubtful rights: the only picture is a plain geometric mark standing for a logo.
+// with doubtful rights: its pictures are flat drawings of what each slot is for (film-pictures.ts), and its logo
+// a plain geometric mark.
 
 import { applyOps, pointer, stringifyDoc, type Op, type Registry, type ToolContext, type TrammeDoc } from '@tramme/core';
 import { DOCUMENT, MANIFEST, newProject, packProject } from '@tramme/project';
@@ -10,6 +11,7 @@ import { cardOps, type CardFields } from './title-cards.ts';
 import { INTROS, introOps } from './intros.ts';
 import { endScreenOps, type EndFields } from './end-screens.ts';
 import { musicWav, type Mood } from './music.ts';
+import { pictureId, picturePath, pictureSvg, PICTURE_H, PICTURE_W, type PictureKind } from './film-pictures.ts';
 import { t } from './i18n/index.ts';
 
 export type FilmFormat = '16:9' | '9:16' | '1:1';
@@ -37,6 +39,8 @@ export interface FilmTemplate {
   still?: number;
   /** a plain mark stands for the logo (the person puts theirs in its place) */
   logo?: boolean;
+  /** the drawings standing for the person's pictures, in the order the film shows them */
+  pictures?: PictureKind[];
   scenes: () => FilmScene[];
 }
 
@@ -70,6 +74,27 @@ export const counting = (from: number, to: number, fields: () => CardFields): Fi
       // the counter stands on its baseline, the card's text hangs from its top: moved down by the counter's window top
       return { ...o, value: { ...layer, type: 'text.counter', transform: { ...layer.transform, position: [layer.transform.position[0], Math.round(layer.transform.position[1] + size * 0.86)] }, props: { ...type, from: String(from), to: String(to), direction: 'down', turns: 0, progress: { $k: keys } } } };
     });
+  },
+});
+/** two to four of the template's pictures at once, their panels sliding in one after the other (the split screen recipe) */
+export const shots = (seconds: number, kinds: PictureKind[], layout: 'auto' | 'grid' = 'auto'): FilmScene =>
+  recipe('split-screen', seconds, (c) => {
+    const comp = c.doc.compositions[c.doc.root];
+    return { assets: kinds.map(pictureId), layout, gap: Math.round(Math.min(comp.width, comp.height) * 0.02), radius: 18, at: c.at, duration: c.seconds };
+  });
+/** one picture filling the frame, pushed in slowly (eased both ends, never at a constant speed) */
+export const picture = (kind: PictureKind, seconds: number): FilmScene => ({
+  seconds,
+  build: (c) => {
+    const comp = c.doc.compositions[c.doc.root], id = `${pictureId(kind)}-shot`, end = +(c.at + c.seconds).toFixed(3);
+    const cover = Math.max(comp.width / PICTURE_W, comp.height / PICTURE_H), size: [number, number] = [Math.round(PICTURE_W * cover), Math.round(PICTURE_H * cover)];
+    const ease: [number, number, number, number] = [0.45, 0, 0.55, 1];
+    const layer = {
+      type: 'image', name: t('films.pictureShot'), in: c.at, out: end,
+      transform: { position: [comp.width / 2, comp.height / 2], scale: { $k: [{ t: c.at, v: [1, 1], ease }, { t: end, v: [1.08, 1.08] }] }, opacity: { $k: [{ t: c.at, v: 0, ease: [0.25, 0.1, 0.25, 1] }, { t: +(c.at + 0.4).toFixed(3), v: 1 }] } },
+      props: { image: pictureId(kind), size, fit: 'cover' },
+    };
+    return [{ op: 'add', path: pointer('compositions', c.doc.root, 'layers', id), value: layer }, { op: 'add', path: pointer('compositions', c.doc.root, 'order', '-'), value: id }] as Op[];
   },
 });
 /** an end screen held `seconds` (5 at least) */
@@ -121,6 +146,91 @@ export const FILMS: FilmTemplate[] = [
       ending('thanks-logo', 5, () => ({ text: t('films.logo.tagline'), logo: LOGO })),
     ],
   },
+
+  // ── selling (plan S1.2)
+  {
+    id: 'promo', title: () => t('films.promo.title'), description: () => t('films.promo.description'), usage: 'sell', kit: 'punchy', scheme: 'dark', mood: 'festive', still: 4,
+    scenes: () => [
+      intro('giant-slam', () => ({ text: t('films.promo.name') })),
+      card('stat-plate', 3.5, () => ({ value: t('films.promo.figure'), text: t('films.promo.figureText') })),
+      card('list-center', 4.5, () => ({ text: t('films.promo.when'), items: [t('films.promo.item1'), t('films.promo.item2'), t('films.promo.item3')].join('\n') })),
+      ending('links-list', 5, () => ({ text: t('films.promo.go'), items: [t('films.promo.link1'), t('films.promo.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'limited', title: () => t('films.limited.title'), description: () => t('films.limited.description'), usage: 'sell', kit: 'sport', scheme: 'dark', mood: 'tense', still: 4,
+    scenes: () => [
+      card('open-kicker', 3, () => ({ kicker: t('films.limited.kicker'), text: t('films.limited.name') })),
+      card('stat-kicker', 3.5, () => ({ kicker: t('films.limited.endsIn'), value: t('films.limited.figure'), text: t('films.limited.figureText') })),
+      card('price-outline', 6, () => ({ text: t('films.limited.choose'), items: [t('films.limited.plan1'), t('films.limited.plan2'), t('films.limited.plan3')].join('\n') })),
+      ending('social-handles', 5, () => ({ text: t('films.limited.go'), items: [t('films.limited.link1'), t('films.limited.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'event', title: () => t('films.event.title'), description: () => t('films.event.description'), usage: 'sell', kit: 'music', scheme: 'dark', mood: 'festive', still: 3, pictures: ['stage'],
+    scenes: () => [
+      intro('cinema-bars', () => ({ text: t('films.event.name'), subtitle: t('films.event.when') })),
+      picture('stage', 3.5),
+      card('list-numbers', 5, () => ({ text: t('films.event.programme'), items: [t('films.event.item1'), t('films.event.item2'), t('films.event.item3')].join('\n') })),
+      ending('links-list', 5, () => ({ text: t('films.event.tickets'), items: [t('films.event.link1'), t('films.event.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'app', title: () => t('films.app.title'), description: () => t('films.app.description'), usage: 'sell', kit: 'finance', scheme: 'light', mood: 'bright', still: 5, pictures: ['phone'],
+    scenes: () => [
+      intro('split-reveal', () => ({ text: t('films.app.name'), subtitle: t('films.app.tagline') })),
+      picture('phone', 3.5),
+      card('list-numbers', 5, () => ({ text: t('films.app.how'), items: [t('films.app.step1'), t('films.app.step2'), t('films.app.step3')].join('\n') })),
+      ending('links-list', 5, () => ({ text: t('films.app.get'), items: [t('films.app.link1'), t('films.app.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'makeover', title: () => t('films.makeover.title'), description: () => t('films.makeover.description'), usage: 'sell', kit: 'wellness', scheme: 'light', mood: 'calm', still: 5, pictures: ['before', 'after'],
+    scenes: () => [
+      card('open-classic', 3, () => ({ text: t('films.makeover.name'), subtitle: t('films.makeover.tagline') })),
+      shots(5, ['before', 'after']),
+      card('compare-boxed', 5, () => ({ text: t('films.makeover.changed'), before: t('films.makeover.before'), after: t('films.makeover.after') })),
+      ending('social-handles', 5, () => ({ text: t('films.makeover.go'), items: [t('films.makeover.link1'), t('films.makeover.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'property', title: () => t('films.property.title'), description: () => t('films.property.description'), usage: 'sell', kit: 'real-estate', scheme: 'light', mood: 'calm', still: 7, pictures: ['house', 'room', 'garden'],
+    scenes: () => [
+      intro('aurora-calm', () => ({ text: t('films.property.name'), subtitle: t('films.property.tagline') })),
+      shots(5, ['house', 'room', 'garden']),
+      card('list-dashes', 5, () => ({ text: t('films.property.brief'), items: [t('films.property.item1'), t('films.property.item2'), t('films.property.item3')].join('\n') })),
+      card('stat-plate', 3.5, () => ({ value: t('films.property.price'), text: t('films.property.visits') })),
+      ending('links-list', 5, () => ({ text: t('films.property.contact'), items: [t('films.property.link1'), t('films.property.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'restaurant', title: () => t('films.restaurant.title'), description: () => t('films.restaurant.description'), usage: 'sell', kit: 'food', scheme: 'light', mood: 'warm', still: 5, pictures: ['dish', 'table'],
+    scenes: () => [
+      intro('paper-cut', () => ({ text: t('films.restaurant.name'), subtitle: t('films.restaurant.tagline') })),
+      picture('dish', 3.5),
+      card('list-center', 5, () => ({ text: t('films.restaurant.tonight'), items: [t('films.restaurant.item1'), t('films.restaurant.item2'), t('films.restaurant.item3')].join('\n') })),
+      picture('table', 3),
+      ending('social-handles', 5, () => ({ text: t('films.restaurant.book'), items: [t('films.restaurant.link1'), t('films.restaurant.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'fashion', title: () => t('films.fashion.title'), description: () => t('films.fashion.description'), usage: 'sell', kit: 'fashion', scheme: 'light', mood: 'drive', still: 5, pictures: ['figure', 'outfit'],
+    scenes: () => [
+      intro('gradient-rise', () => ({ text: t('films.fashion.name'), subtitle: t('films.fashion.tagline') })),
+      shots(4.5, ['figure', 'outfit']),
+      card('quote-left', 4.5, () => ({ text: t('films.fashion.quote'), author: t('films.fashion.author') })),
+      ending('social-handles', 5, () => ({ text: t('films.fashion.go'), items: [t('films.fashion.link1'), t('films.fashion.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'portfolio', title: () => t('films.portfolio.title'), description: () => t('films.portfolio.description'), usage: 'sell', kit: 'hairline', scheme: 'light', mood: 'calm', still: 5, pictures: ['work1', 'work2', 'work3', 'work4'],
+    scenes: () => [
+      card('open-left', 3, () => ({ text: t('films.portfolio.name'), subtitle: t('films.portfolio.tagline') })),
+      shots(5.5, ['work1', 'work2', 'work3', 'work4'], 'grid'),
+      card('list-dashes', 5, () => ({ text: t('films.portfolio.clients'), items: [t('films.portfolio.item1'), t('films.portfolio.item2'), t('films.portfolio.item3')].join('\n') })),
+      ending('links-list', 5, () => ({ text: t('films.portfolio.contact'), items: [t('films.portfolio.link1'), t('films.portfolio.link2')].join('\n') })),
+    ],
+  },
 ];
 
 /** a template's length: its scenes one after the other */
@@ -140,6 +250,7 @@ export async function buildFilm(f: FilmTemplate, format: FilmFormat, reg: Regist
   let { doc } = newProject({ name: f.title(), width, height, fps: 30, duration: total });
   doc.meta = { ...doc.meta, description: f.description(), ...(f.still !== undefined ? { thumbnailTime: f.still } : {}) };
   if (f.logo) doc.assets[LOGO] = { type: 'image', src: 'assets/logo.svg', name: t('films.logoName') };
+  (f.pictures ?? []).forEach((kind, i) => { doc.assets[pictureId(kind)] = { type: 'image', src: picturePath(kind), name: t('films.pictureName', { n: i + 1 }) }; });
   const apply = (ops: Op[]) => { doc = applyOps(doc, ops).doc; };
   apply(((await reg.tool('kit').tool.run({ kit: f.kit, scheme: f.scheme }, toolContext(doc, reg, 0))) as { ops: Op[] }).ops);
   // a soft light in the accent colour behind everything, breathing slowly: the film never sits still, whatever the scenes hold
@@ -183,6 +294,7 @@ export async function previewFilm(f: FilmTemplate, format: FilmFormat, reg: Regi
   delete c.layers[MUSIC];
   c.order = c.order.filter((id) => id !== MUSIC);
   if (doc.assets[LOGO]) doc.assets[LOGO] = { ...doc.assets[LOGO], src: `data:image/svg+xml;utf8,${encodeURIComponent(LOGO_SVG)}` };
+  for (const kind of f.pictures ?? []) doc.assets[pictureId(kind)] = { ...doc.assets[pictureId(kind)], src: `data:image/svg+xml;utf8,${encodeURIComponent(pictureSvg(kind))}` };
   return doc;
 }
 
@@ -197,5 +309,6 @@ export async function filmArchive(f: FilmTemplate, format: FilmFormat, reg: Regi
   files.set(DOCUMENT, text(stringifyDoc(doc)));
   files.set(`assets/music/${f.mood}.wav`, await musicWav(f.mood, root.duration, FILMS.indexOf(f) + 1));
   if (f.logo) files.set('assets/logo.svg', text(LOGO_SVG));
+  for (const kind of f.pictures ?? []) files.set(picturePath(kind), text(pictureSvg(kind)));
   return new Blob([packProject(files) as BlobPart]);
 }

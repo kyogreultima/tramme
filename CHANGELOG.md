@@ -340,6 +340,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Code view: a series of versions played one change after another, and the code-screen tool reads a text file of the project in place of pasted code.
 - Code view: an asciinema recording (version 2 or 3) replays in the terminal at its own times, long pauses shortened, colours and progress bars as recorded.
 - Film templates on the home screen (plan S1.1): whole films built from the kit, intros, title cards and end screens, sorted by use, in 16:9, 9:16 or 1:1, previewed by the engine on hover, with music synthesised in the browser from a seed; first four: product launch, quote, countdown, animated logo.
+- Nine selling film templates (plan S1.2): promotion, limited-time offer, event, app, before and after, property, restaurant, fashion, portfolio, with flat drawn placeholder pictures.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -459,6 +460,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Code view: the SVG still of code being typed no longer fails.
 - Code view: line numbers of ten and more no longer run past the panel's left edge.
 - End screens and an intro's logo now play their entrance: the exit animation was computed before the entrance was written and replaced it.
+- Title cards: before-and-after and price columns appear column by column, accent words switch to a readable brand colour on pale grounds; split screens of three panels or more stagger their entrances; the constant-speed check samples short entrances densely enough.
 
 ## [0.39.1] - 2026-12-07
 

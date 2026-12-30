@@ -648,7 +648,8 @@ const splitScreen: ToolType<{ assets?: string[]; layout?: SplitLayout; place?: P
     const heard = Math.min(Math.max(1, Math.round(a.sound ?? 1)), n) - 1;
     const { add, done } = adder(doc, ctx.compId);
     add('split-bg', { type: 'shape.rect', name: 'Split · background', in: at, out: end, transform: { position: [r(c.width / 2), r(c.height / 2)] }, props: { size: [c.width, c.height], fill: s.plate ?? '#000000' } });
-    const every = r(Math.max(s.stagger * 2, 0.12));
+    // three panels or more come in 0.3 s apart at least: the eye follows each (plan S1.2)
+    const every = r(Math.max(s.stagger * 2, ids.length > 2 ? 0.3 : 0.12));
     ids.forEach((id, i) => {
       const kind = (doc.assets[id]?.type ?? 'image') as 'image' | 'video', cell = cells[i], t0 = r(at + i * every);
       // each panel comes in from the nearest edge: the sides for columns and grids, the top or the bottom for bands
@@ -667,7 +668,8 @@ const splitScreen: ToolType<{ assets?: string[]; layout?: SplitLayout; place?: P
       const shaped = inset ? panelMask(cell.w, cell.h, round ? 'circle' : 'rect', radius) : panelMask(cell.w, cell.h, 'rect', radius);
       if (inset && border > 0) add('split-border', { type: 'shape.rect', name: 'Split · border', in: at, out: end, transform: structuredClone(transform), props: { size: [cell.w + 2 * border, cell.h + 2 * border], fill: s.ink, ...(round ? { radius: r(cell.w / 2 + border) } : radius > 0 ? { radius: radius + border } : {}) }, ...(shadowed ? { effects: [shadow] } : {}) });
       const shadowHere = (inset && shadowed && !(border > 0)) || everyShadow;
-      add(`split-panel-${i + 1}`, { type: kind, name: doc.assets[id]?.name ?? id, in: at, out: end, transform, props, ...(shadowHere ? { effects: [shadow] } : {}), ...(shaped ? { masks: [shaped] } : {}) });
+      // each panel there from its own entrance (the picture in the picture's main panel from the start)
+      add(`split-panel-${i + 1}`, { type: kind, name: doc.assets[id]?.name ?? id, in: layout === 'pip' ? at : t0, out: end, transform, props, ...(shadowHere ? { effects: [shadow] } : {}), ...(shaped ? { masks: [shaped] } : {}) });
     });
     const words = { reaction: 'as a reaction, the first in a band on top and the second under it', columns: 'side by side', rows: 'in bands', grid: 'in a grid', mainLeft: 'the first large on the left, the others stacked on the right', mainRight: 'the first large on the right, the others stacked on the left', mainTop: 'the first large on top, the others in a row under it', mainBottom: 'the first large at the bottom, the others in a row above it', triptych: 'as a triptych, the middle one wider', pip: `the second over the first (${a.place ?? 'bottomRight'})` }[layout];
     const out = left.length ? ` Left out (a split screen holds ${room === SPLIT_MAX ? 'six' : room} at most${layout === 'pip' ? ' with a picture in the picture' : ''}): ${left.join(', ')}.` : '';

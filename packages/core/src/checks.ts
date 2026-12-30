@@ -722,7 +722,9 @@ const linearTravel: CheckType = {
       // and points inside each segment: a short move in a long-lived layer is sampled where it happens, not jumped over
       const kt = propKind(raw) === 'keyframes' ? asKeyframed(raw).$k.map((k) => k.t) : [];
       const keys = kt.flatMap((t, i) => (i === 0 ? [t] : Array.from({ length: 8 }, (_, j) => kt[i - 1] + ((t - kt[i - 1]) * (j + 1)) / 8)));
-      const s = sampleAddress(ctx.evaluator, address, ctx.compId, from, to, 32, keys);
+      // a point every 40 ms at least (200 at most): a short entrance in a long-lived layer, written as a modifier with no keyframes to sample at,
+      // read from two or three points looked even whatever its ease (plan S1.2)
+      const s = sampleAddress(ctx.evaluator, address, ctx.compId, from, to, Math.min(200, Math.max(32, Math.ceil((to - from) / 0.04))), keys);
       if (!s) continue;
       // the move itself, holds left out: a layer that lives longer than its move is judged on the move
       const stretch = motionStretches(s.times, s.values).find((st) => st.to - st.from >= 0.3 && st.figures.evenness >= 0.92 && st.figures.turns === 0);

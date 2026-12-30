@@ -20,10 +20,11 @@ describe.skipIf(!CHROME)('the templates of the home screen', () => {
       await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), language: 'en' })); });
       await page.goto(`${editor.url}/`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
       await page.waitForSelector('.template[data-film="launch"]', { timeout: 60_000 });
-      expect(await page.$$eval('.template', (l) => l.map((b) => (b as HTMLElement).dataset.film))).toEqual(['launch', 'quote', 'countdown', 'logo']);
+      expect(await page.$$eval('.template', (l) => l.map((b) => (b as HTMLElement).dataset.film))).toEqual(['launch', 'quote', 'countdown', 'logo', 'promo', 'limited', 'event', 'app', 'makeover', 'property', 'restaurant', 'fashion', 'portfolio']);
 
       // each still drawn by the engine: a picture, not a plain fill
-      await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>('.template')].every((b) => b.dataset.state === 'still'), { timeout: 120_000 });
+      // the first four, in view (the others are drawn when they come into view)
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>('.template')].slice(0, 4).every((b) => b.dataset.state === 'still'), { timeout: 120_000 });
       const pixels = () => page.$eval('.template[data-film="launch"] canvas', (c) => {
         const el = c as HTMLCanvasElement, g = document.createElement('canvas');
         g.width = el.width; g.height = el.height;
@@ -33,7 +34,13 @@ describe.skipIf(!CHROME)('the templates of the home screen', () => {
         return { w: el.width, h: el.height, colours: seen.size, print: el.toDataURL() };
       });
       const still = await pixels();
-      if (process.env.LOOK) { await page.evaluate(() => document.querySelector('.templates')!.scrollIntoView()); await page.screenshot({ path: '/tmp/templates.png' }); }
+      if (process.env.LOOK) {
+        await page.setViewport({ width: 1400, height: 1500 });
+        await page.evaluate(() => document.querySelector('.templates')!.scrollIntoView());
+        await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>('.template')].every((b) => b.dataset.state === 'still'), { timeout: 240_000 });
+        await page.screenshot({ path: '/tmp/templates.png' });
+        await page.setViewport({ width: 1400, height: 900 });
+      }
       // drawn small: the film's longer side at 360 px
       expect(still.w).toBe(360);
       expect(Math.abs(still.h - 203)).toBeLessThanOrEqual(2);
