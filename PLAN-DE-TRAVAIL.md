@@ -2319,6 +2319,8 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **S6 · Premier film en deux minutes** `amélioration` `lu` `M`
   - Un parcours joué par un navigateur sans compte ni IA : choisir un modèle, changer un texte et une image, exporter. Compter les clics et les mots lus ; supprimer ce qui ne sert pas. Un état vide utile dans chaque panneau (« Aucun calque : ajoutez un texte, une forme, une vidéo »). Mode « Simple » par défaut pour un nouveau venu, le Studio et l'Atelier restent à un clic.
+  - [ ] **S6.1** La vue Simple : le film, sa lecture et ce qu'on y change (ses textes, ses images, sa durée : le panneau Remplir de S2, sur les champs du modèle ou ceux que le film montre), l'export en haut ; vue par défaut d'un nouveau venu, le Studio et l'Atelier à un clic ; un film vide y propose « Ajouter un texte, une forme, une image ou une vidéo », comme le panneau des calques ; testé dans Chrome.
+  - [ ] **S6.2** Le premier film en deux minutes : un parcours joué dans Chrome sans compte ni IA, de l'accueil au fichier exporté (un modèle, un texte, une image, l'export), les clics et les mots lus comptés et tenus sous un plafond ; ce qui ne sert pas sur ce chemin retiré.
 
 - [ ] **S7 · Douze exemples commentés** `amélioration` `mesuré` `M`
   - Trois aujourd'hui sur l'accueil (quatre dossiers dans `examples/`). Un par grand usage, court, qui s'ouvre vite, avec des notes dans la timeline expliquant comment c'est fait.
