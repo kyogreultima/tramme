@@ -44,6 +44,7 @@ import { AccountMenu } from './AccountMenu.tsx';
 import { m, t } from '../i18n/index.ts';
 import { go } from '../nav.ts';
 import { lastProjects, noteOpened, recentProjects } from '../project-list.ts';
+import { FormatsPop } from './FormatsPop.tsx';
 import { encodableDeep, warmEncoder } from '../encoders.ts';
 import { cloudRequestOf, exportOptionsOf, exportSettings, keepsAlpha, loadExportSettings, saveExportSettings, transparentDoc } from '../export-settings.ts';
 import { ExportSettings } from './ExportSettings.tsx';
@@ -463,6 +464,7 @@ export function TopBar() {
   const [exp, setExp] = useState<HTMLElement | null>(null);
   const [ver, setVer] = useState<HTMLElement | null>(null);
   const [hist, setHist] = useState<HTMLElement | null>(null);
+  const [fmts, setFmts] = useState<HTMLElement | null>(null);
   const panel = panelState(), doneWaiting = panel !== null && 'blob' in panel && !panel.saved, progressing = queueProgress();
   // this project first of those last opened (plan S3.3)
   useEffect(() => { noteOpened(project.id); }, [project.id]);
@@ -517,6 +519,8 @@ export function TopBar() {
           <Select value={String(c.fps)} options={rateOptions(c.fps)} onChange={(v) => choice.setFps(Number(v))} />
         </div>
       </div>
+      <button class="icon-btn" data-formats title={t('formats.title')} aria-label={t('formats.title')} onClick={(e) => setFmts(fmts ? null : (e.currentTarget as HTMLElement))}><Icon name="frame" /></button>
+      {fmts && <FormatsPop anchor={fmts} onClose={() => setFmts(null)} />}
       <HelpButton page="editor" />
       <button class="icon-btn" data-tour="settings" title={t('common.settingsCtrl')} onClick={() => { settingsOpen.value = true; }}><Icon name="gear" /></button>
       {/* an export goes on with the popover closed (plan D11): the button says how far, and a finished file waits for the next open */}

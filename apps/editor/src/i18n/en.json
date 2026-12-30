@@ -294,7 +294,18 @@
     "svgOfTheCurrent": "SVG",
     "vectorImage": "the frame shown as a vector image, or a simple film animated",
     "soundWav": "Sound",
-    "theMixOfThe": "the mix (WAV, M4A), or a file per kind of sound"
+    "theMixOfThe": "the mix (WAV, M4A), or a file per kind of sound",
+    "title": "Formats of the film",
+    "hint": "Each format keeps the film's texts and pictures; their place and size are its own.",
+    "fine": "Nothing goes past the frame",
+    "cut": "{n} text(s) cut",
+    "unsafe": "{n} text(s) out of the safe area",
+    "small": "{n} text(s) too small for a phone",
+    "faces": "{n} face(s) out of frame",
+    "makeIn": "Make in",
+    "make": "Make {n}",
+    "made": "Formats: {list}",
+    "madeToast": "{n} format(s) made, linked to the film."
   },
   "importer": {
     "pluginIdNotFound": "plugin \"{id}\" not found in the archive",
@@ -3105,6 +3116,7 @@
     "batch.markers": "Section between markers ({n})",
     "batch.scenes": "Scene ({n})",
     "batch.comps": "Composition ({n})",
+    "batch.formats": "Format of the film ({n})",
     "batch.languages": "Language ({n})",
     "batch.rows": "Row of the versions table ({n})",
     "batch.pattern": "File names",
@@ -3920,7 +3932,7 @@
     "several": "{n} destinations: {ready} ready, {versions} need a version of their own",
     "queueAll": "Put {n} exports in the queue",
     "queued": "{n} exports put in the queue",
-    "versionsMade": "A version whole over a blurred copy made for: {names}",
+    "versionsMade": "A linked format of the film made for: {names}",
     "saveMine": "Save as my destination",
     "mineName": "Name of this destination",
     "forget": "Forget",
@@ -3948,7 +3960,10 @@
     "chaptersNote": "The file does not carry the chapters of this export: paste them in the description",
     "issue.long": "The film lasts {seconds} s, this format takes {max} s at most: cut it to {max} s",
     "issue.aspect": "The film is {from}, this format is {to}",
-    "issue.loudness": "The loudness aimed at is {from}, this format wants {to} LUFS"
+    "issue.loudness": "The loudness aimed at is {from}, this format wants {to} LUFS",
+    "format": "Linked format",
+    "formatHint": "The film placed for this frame: its texts and pictures stay the film's, their places are this format's own",
+    "formatOpened": "{name} is open: its texts and pictures follow the film's."
   },
   "account": {
     "signIn": "Sign in",

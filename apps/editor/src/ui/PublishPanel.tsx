@@ -16,6 +16,9 @@ import { exportQueue } from '../export-queue.ts';
 import { m, t } from '../i18n/index.ts';
 import { Icon } from './icons.tsx';
 import type { WebFormat } from '../formats.ts';
+import { checkContext } from '../export-checks.ts';
+import { formatOfSize, formatOps } from '../film-formats.ts';
+import { checkData } from '../picture-reading.ts';
 
 
 const ISSUE_TEXT: Record<PublishIssue['code'], string> = {
@@ -74,24 +77,44 @@ export function PublishPanel({ c, compId, disabled, onFormat }: { c: Composition
     aim(S.doc.peek().compositions[r.compId], r.compId, p);
     toast(t('publish.versionMade', { name: S.doc.peek().compositions[r.compId].name }), 'info', 6000);
   };
+  /** the film in the place's proportions as a linked format (plan S5.3): the one it has, or a new one placed for it; its id */
+  const formatFor = async (p: PublishPreset, from: string): Promise<string | null> => {
+    const doc = S.doc.peek(), src = doc.compositions[from];
+    const frame = { width: p.width, height: p.height ?? Math.round((p.width * src.height) / src.width / 2) * 2 };
+    const have = formatOfSize(doc, from, frame.width, frame.height);
+    if (have) return have;
+    const base = new URL(S.docUrl.peek(), location.href).href;
+    const data = await checkData(checkContext(doc, S.registry.peek(), from, (s) => new URL(s, base).href)).catch(() => () => undefined);
+    const r = formatOps(doc, S.registry.peek(), from, frame.width, frame.height, data);
+    return commit(t('formats.made', { list: ratioLabel(frame.width, frame.height) }), r.ops) ? r.compId : null;
+  };
+  const reformat = async (p: PublishPreset) => {
+    const id = await formatFor(p, compId);
+    if (!id) return;
+    S.compId.value = id;
+    select([]);
+    aim(S.doc.peek().compositions[id], id, p);
+    toast(t('publish.formatOpened', { name: S.doc.peek().compositions[id].name }), 'info', 6000);
+  };
   const fixAll = (p: PublishPreset) => {
     // one after another, each on the film the one before left (the document is the same one)
     const ops = issues.filter((i) => i.fix === 'trim' || i.fix === 'loudness').flatMap((i) => fixOps(S.doc.peek().compositions[compId], compId, p, i.fix!));
     if (ops.length) commit(t('publish.fixAll'), ops);
   };
-  // several places: those of the film's proportions exported as they are, a version (whole over a blurred copy) made for the others
+  // several places: those of the film's proportions exported as they are, the film's linked format for the others (plan S5.3), made where it has none
   const chosen = several.map((x) => all.find((p) => p.id === x)).filter((p): p is PublishPreset => !!p);
-  const queueAll = () => {
+  const queueAll = async () => {
     const made: string[] = [];
     let jobs = 0;
     for (const p of chosen) {
       let doc = S.doc.peek(), at = compId, film = doc.compositions[compId];
       if (!exportTargetOf(film, p)) {
-        const frame = { width: p.width, height: p.height ?? Math.round((p.width * film.height) / film.width / 2) * 2 };
-        const r = reframeOps(doc, compId, frame, 'blur', film.name);
-        if (!commit(t('publish.reframed', { ratio: ratioLabel(frame.width, frame.height) }), r.ops)) continue;
-        doc = S.doc.peek(); at = r.compId; film = doc.compositions[at];
-        made.push(nameOf(p));
+        // the film's format of the place's proportions (plan S5.3), made where it has none
+        const had = formatOfSize(doc, compId, p.width, p.height ?? Math.round((p.width * film.height) / film.width / 2) * 2);
+        const id = had ?? await formatFor(p, compId);
+        if (!id) continue;
+        doc = S.doc.peek(); at = id; film = doc.compositions[at];
+        if (!had) made.push(nameOf(p));
       }
       const target = exportTargetOf(film, p)!;
       exportQueue.add({
@@ -150,6 +173,7 @@ export function PublishPanel({ c, compId, disabled, onFormat }: { c: Composition
                 <span>{said(i)}</span>
                 {i.code === 'aspect'
                   ? <span class="publish-reframe">
+                      <button class="btn sm primary" data-publish-format disabled={disabled} title={t('publish.formatHint')} onClick={() => void reformat(preset)}>{t('publish.format')}</button>
                       <button class="btn sm" disabled={disabled} title={t('publish.fillHint')} onClick={() => reframe(preset, 'fill')}>{t('publish.fill')}</button>
                       <button class="btn sm" disabled={disabled} title={t('publish.blurHint')} onClick={() => reframe(preset, 'blur')}>{t('publish.blurGround')}</button>
                       <button class="btn sm" disabled={disabled} title={t('publish.plateHint')} onClick={() => reframe(preset, 'plate')}>{t('publish.plate')}</button>

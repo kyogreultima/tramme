@@ -257,3 +257,10 @@ export function formatIssues(doc: TrammeDoc, reg: Registry, compId: string, data
   }
   return [...seen.values()];
 }
+
+/** the format of this size the film already has (itself, or one linked to it), if any */
+export function formatOfSize(doc: TrammeDoc, compId: string, W: number, H: number): string | null {
+  const head = doc.compositions[compId]?.linked ?? compId;
+  const all = [head, ...Object.entries(doc.compositions).filter(([, x]) => x.linked === head).map(([id]) => id)];
+  return all.find((id) => doc.compositions[id]?.width === W && doc.compositions[id]?.height === H) ?? null;
+}

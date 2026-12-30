@@ -1,5 +1,5 @@
 // Several files from one export (plan D14): a file per section between two
-// markers, per scene, per composition, or per language (the compositions the
+// markers, per scene, per composition, per format of the film (plan S5.3), or per language (the compositions the
 // localize pack made for each language). Each file is named from a pattern,
 // {project}-{composition}-{format}-{size}-{language}-{date}-{n}, shown before
 // the export, and made a name every system takes (Windows' forbidden characters
@@ -7,9 +7,10 @@
 
 import { rowLabel, versionsSetting, type TrammeDoc } from '@tramme/core';
 import { scenesOf } from './scenes.ts';
+import { familyOf } from './format-links.ts';
 
-export type BatchBy = 'markers' | 'scenes' | 'comps' | 'languages' | 'rows';
-export const BATCH_BY: BatchBy[] = ['markers', 'scenes', 'comps', 'languages', 'rows'];
+export type BatchBy = 'markers' | 'scenes' | 'comps' | 'formats' | 'languages' | 'rows';
+export const BATCH_BY: BatchBy[] = ['markers', 'scenes', 'comps', 'formats', 'languages', 'rows'];
 
 export interface BatchItem {
   /** what the list shows, and the {section} of the name */
@@ -48,6 +49,8 @@ export function batchItems(doc: TrammeDoc, compId: string, by: BatchBy, rows: Re
     return scenes.map((s) => (s.comp && doc.compositions[s.comp] ? { label: s.name, compId: s.comp } : { label: s.name, compId, range: [s.from, s.to] as [number, number] }));
   }
   if (by === 'comps') return Object.entries(doc.compositions).map(([id, x]) => ({ label: x.name || id, compId: id }));
+  // the film and its linked formats (plan S5.3)
+  if (by === 'formats') return familyOf(doc, compId).map((id) => ({ label: doc.compositions[id].name || id, compId: id }));
   // the language versions: "Film · Español", made as <id>-<code> beside the original
   const versions = Object.entries(doc.compositions).filter(([id, x]) => id.startsWith(`${compId}-`) && (x.name ?? '').startsWith(`${c.name} · `));
   if (!versions.length) return [];

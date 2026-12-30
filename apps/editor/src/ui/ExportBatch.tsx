@@ -10,7 +10,7 @@ import { S } from '../state.ts';
 import { Select } from './controls.tsx';
 import { Icon } from './icons.tsx';
 
-const BY_TEXT: Record<BatchBy, string> = { markers: m('export.batch.markers'), scenes: m('export.batch.scenes'), comps: m('export.batch.comps'), languages: m('export.batch.languages'), rows: m('export.batch.rows') };
+const BY_TEXT: Record<BatchBy, string> = { markers: m('export.batch.markers'), scenes: m('export.batch.scenes'), comps: m('export.batch.comps'), formats: m('export.batch.formats'), languages: m('export.batch.languages'), rows: m('export.batch.rows') };
 
 export interface BatchFile { item: BatchItem; name: string }
 

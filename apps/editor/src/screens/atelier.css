@@ -1266,3 +1266,13 @@ svg.i.flip { transform: rotate(180deg); }
 .table-grid-edit { width: 100%; min-width: 60px; box-sizing: border-box; border: 0; background: var(--surface-1); color: var(--text); font: inherit; padding: 0; outline: none; }
 .table-grid-hint { font-size: var(--fs-xs); }
 .table-grid-new td { color: var(--text-3); background: color-mix(in srgb, var(--surface-2) 40%, transparent); }
+
+/* the formats of the film (plan S5.3) */
+.formats-pop { display: flex; flex-direction: column; gap: 6px; width: min(340px, calc(100vw - 24px)); }
+.formats-list { display: flex; flex-direction: column; gap: 2px; }
+.formats-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 6px 8px; border-radius: var(--r-sm); text-align: left; background: none; color: var(--text); }
+.formats-row:hover { background: var(--hover); }
+.formats-row.on { background: var(--accent-soft); }
+.formats-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.formats-said { grid-column: 1 / -1; font-size: 11px; color: var(--text-3); }
+.formats-said.warn { color: var(--danger); }

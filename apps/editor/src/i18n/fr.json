@@ -294,7 +294,18 @@
     "svgOfTheCurrent": "SVG",
     "vectorImage": "l’image affichée en vectoriel, ou un film simple animé",
     "soundWav": "Son",
-    "theMixOfThe": "le mixage (WAV, M4A), ou un fichier par type de son"
+    "theMixOfThe": "le mixage (WAV, M4A), ou un fichier par type de son",
+    "title": "Formats du film",
+    "hint": "Chaque format garde les textes et les images du film ; leur place et leur taille sont les siennes.",
+    "fine": "Rien ne dépasse du cadre",
+    "cut": "{n} texte(s) coupé(s)",
+    "unsafe": "{n} texte(s) hors de la zone sûre",
+    "small": "{n} texte(s) trop petit(s) pour un téléphone",
+    "faces": "{n} visage(s) hors cadre",
+    "makeIn": "Décliner en",
+    "make": "En faire {n}",
+    "made": "Formats : {list}",
+    "madeToast": "{n} format(s) faits, liés au film."
   },
   "importer": {
     "pluginIdNotFound": "plugin « {id} » introuvable dans l'archive",
@@ -3105,6 +3116,7 @@
     "batch.markers": "Section entre marqueurs ({n})",
     "batch.scenes": "Scène ({n})",
     "batch.comps": "Composition ({n})",
+    "batch.formats": "Format du film ({n})",
     "batch.languages": "Langue ({n})",
     "batch.rows": "Ligne du tableau des versions ({n})",
     "batch.pattern": "Noms des fichiers",
@@ -3447,7 +3459,7 @@
     "several": "{n} destinations : {ready} prêtes, {versions} demandent une version à elles",
     "queueAll": "Mettre {n} exports en file",
     "queued": "{n} exports mis en file",
-    "versionsMade": "Une version entière sur une copie floue faite pour : {names}",
+    "versionsMade": "Un format lié du film fait pour : {names}",
     "saveMine": "Enregistrer comme destination",
     "mineName": "Nom de cette destination",
     "forget": "Oublier",
@@ -3475,7 +3487,10 @@
     "chaptersNote": "Le fichier de cet export ne porte pas les chapitres : collez-les dans la description",
     "issue.long": "Le film dure {seconds} s, ce format en accepte {max} au plus : le couper à {max} s",
     "issue.aspect": "Le film est en {from}, ce format est en {to}",
-    "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
+    "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS",
+    "format": "Format lié",
+    "formatHint": "Le film placé pour ce cadre : ses textes et ses images restent ceux du film, leurs places sont celles de ce format",
+    "formatOpened": "{name} est ouvert : ses textes et ses images suivent ceux du film."
   },
   "content": {
     "Remove black bars": "Retirer les bandes noires",
