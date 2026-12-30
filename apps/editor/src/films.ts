@@ -231,6 +231,92 @@ export const FILMS: FilmTemplate[] = [
       ending('links-list', 5, () => ({ text: t('films.portfolio.contact'), items: [t('films.portfolio.link1'), t('films.portfolio.link2')].join('\n') })),
     ],
   },
+  // ── informing (plan S1.3)
+  {
+    id: 'highlight', title: () => t('films.highlight.title'), description: () => t('films.highlight.description'), usage: 'inform', kit: 'news', scheme: 'light', mood: 'tense', still: 5,
+    scenes: () => [
+      card('open-kicker', 3, () => ({ kicker: t('films.highlight.kicker'), text: t('films.highlight.name') })),
+      recipe('stat', 4, (c) => ({ value: t('films.highlight.figure'), label: t('films.highlight.figureText'), at: c.at, duration: c.seconds })),
+      card('list-dashes', 5, () => ({ text: t('films.highlight.why'), items: [t('films.highlight.item1'), t('films.highlight.item2'), t('films.highlight.item3')].join('\n') })),
+      ending('links-list', 5, () => ({ text: t('films.highlight.more'), items: [t('films.highlight.link1'), t('films.highlight.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'news5', title: () => t('films.news5.title'), description: () => t('films.news5.description'), usage: 'inform', kit: 'news', scheme: 'dark', mood: 'drive', still: 5,
+    scenes: () => [
+      card('open-left', 3, () => ({ text: t('films.news5.name'), subtitle: t('films.news5.date') })),
+      card('list-numbers', 8, () => ({ text: t('films.news5.points'), items: [t('films.news5.item1'), t('films.news5.item2'), t('films.news5.item3'), t('films.news5.item4'), t('films.news5.item5')].join('\n') })),
+      ending('social-handles', 5, () => ({ text: t('films.news5.follow'), items: [t('films.news5.link1'), t('films.news5.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'results', title: () => t('films.results.title'), description: () => t('films.results.description'), usage: 'inform', kit: 'finance', scheme: 'light', mood: 'bright', still: 6,
+    scenes: () => [
+      card('open-classic', 3, () => ({ text: t('films.results.name'), subtitle: t('films.results.tagline') })),
+      recipe('bar-chart', 5.5, (c) => ({ title: t('films.results.chart'), data: [t('films.results.q1'), t('films.results.q2'), t('films.results.q3'), t('films.results.q4')].join(', '), unit: t('films.results.unit'), at: c.at, duration: c.seconds })),
+      card('stat-kicker', 3.5, () => ({ kicker: t('films.results.kicker'), value: t('films.results.figure'), text: t('films.results.figureText') })),
+      ending('links-list', 5, () => ({ text: t('films.results.more'), items: [t('films.results.link1'), t('films.results.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'annual', title: () => t('films.annual.title'), description: () => t('films.annual.description'), usage: 'inform', kit: 'editorial', scheme: 'light', mood: 'calm', still: 6, logo: true,
+    scenes: () => [
+      intro('type-on', () => ({ text: t('films.annual.name'), subtitle: t('films.annual.tagline') })),
+      recipe('timeline', 7.5, (c) => ({ title: t('films.annual.year'), data: [t('films.annual.e1'), t('films.annual.e2'), t('films.annual.e3'), t('films.annual.e4')].join(', '), at: c.at, duration: c.seconds })),
+      recipe('stat', 3.5, (c) => ({ value: t('films.annual.figure'), label: t('films.annual.figureText'), at: c.at, duration: c.seconds })),
+      card('quote-classic', 6, () => ({ text: t('films.annual.quote'), author: t('films.annual.author') })),
+      ending('thanks-logo', 5, () => ({ text: t('films.annual.thanks'), logo: LOGO })),
+    ],
+  },
+  {
+    id: 'infographic', title: () => t('films.infographic.title'), description: () => t('films.infographic.description'), usage: 'inform', kit: 'education', scheme: 'light', mood: 'bright', still: 6,
+    scenes: () => [
+      card('open-boxed', 3, () => ({ text: t('films.infographic.name') })),
+      recipe('bar-chart', 5.5, (c) => ({ title: t('films.infographic.chart'), data: [t('films.infographic.d1'), t('films.infographic.d2'), t('films.infographic.d3'), t('films.infographic.d4')].join(', '), unit: t('films.infographic.unit'), at: c.at, duration: c.seconds })),
+      card('stat-boxed', 3.5, () => ({ value: t('films.infographic.figure'), text: t('films.infographic.figureText') })),
+      card('list-ticks', 5, () => ({ text: t('films.infographic.remember'), items: [t('films.infographic.item1'), t('films.infographic.item2'), t('films.infographic.item3')].join('\n') })),
+      ending('social-handles', 5, () => ({ text: t('films.infographic.share'), items: [t('films.infographic.link1'), t('films.infographic.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'explainer', title: () => t('films.explainer.title'), description: () => t('films.explainer.description'), usage: 'inform', kit: 'calm', scheme: 'light', mood: 'calm', still: 5,
+    scenes: () => [
+      intro('gradient-rise', () => ({ text: t('films.explainer.name') })),
+      card('chapter-number', 3, () => ({ kicker: t('films.explainer.k1'), text: t('films.explainer.problem') })),
+      card('list-numbers', 5.5, () => ({ text: t('films.explainer.how'), items: [t('films.explainer.step1'), t('films.explainer.step2'), t('films.explainer.step3')].join('\n') })),
+      card('chapter-left', 3, () => ({ kicker: t('films.explainer.k2'), text: t('films.explainer.result') })),
+      ending('links-list', 5, () => ({ text: t('films.explainer.more'), items: [t('films.explainer.link1'), t('films.explainer.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'press', title: () => t('films.press.title'), description: () => t('films.press.description'), usage: 'inform', kit: 'nonprofit', scheme: 'light', mood: 'warm', still: 4,
+    scenes: () => [
+      card('open-plate', 3, () => ({ text: t('films.press.name'), subtitle: t('films.press.tagline') })),
+      card('stat-big', 3.5, () => ({ value: t('films.press.figure'), text: t('films.press.figureText') })),
+      card('quote-plate', 6, () => ({ text: t('films.press.quote'), author: t('films.press.author') })),
+      card('list-dashes', 5, () => ({ text: t('films.press.facts'), items: [t('films.press.item1'), t('films.press.item2'), t('films.press.item3')].join('\n') })),
+      ending('links-list', 5, () => ({ text: t('films.press.contact'), items: [t('films.press.link1'), t('films.press.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'poll', title: () => t('films.poll.title'), description: () => t('films.poll.description'), usage: 'inform', kit: 'travel', scheme: 'light', mood: 'bright', still: 6,
+    scenes: () => [
+      card('open-kicker', 3.5, () => ({ kicker: t('films.poll.kicker'), text: t('films.poll.question') })),
+      recipe('bar-chart', 5.5, (c) => ({ title: t('films.poll.answers'), data: [t('films.poll.a1'), t('films.poll.a2'), t('films.poll.a3')].join(', '), unit: '%', at: c.at, duration: c.seconds })),
+      card('stat-plate', 3.5, () => ({ value: t('films.poll.figure'), text: t('films.poll.figureText') })),
+      ending('social-handles', 5, () => ({ text: t('films.poll.yours'), items: [t('films.poll.link1'), t('films.poll.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'quiz', title: () => t('films.quiz.title'), description: () => t('films.quiz.description'), usage: 'inform', kit: 'gaming', scheme: 'dark', mood: 'tense', still: 4,
+    scenes: () => [
+      card('open-glitch', 2.5, () => ({ text: t('films.quiz.name') })),
+      card('list-center', 5, () => ({ text: t('films.quiz.question'), items: [t('films.quiz.a'), t('films.quiz.b'), t('films.quiz.c')].join('\n') })),
+      counting(3, 1, () => ({ text: t('films.quiz.think') })),
+      card('open-giant', 3, () => ({ text: t('films.quiz.answer') })),
+      ending('social-handles', 5, () => ({ text: t('films.quiz.next'), items: [t('films.quiz.link1'), t('films.quiz.link2')].join('\n') })),
+    ],
+  },
 ];
 
 /** a template's length: its scenes one after the other */

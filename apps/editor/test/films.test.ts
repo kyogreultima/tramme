@@ -33,8 +33,13 @@ describe('the film templates', () => {
       // a series by design: a list's items, an end screen's links, the columns of a before and after or a price table, a split screen's
       // panels. Each is a line or a picture of its own the person replaces, never two alike
       const series = /^(list-[a-z]+-(text|item\d*)|end-(title|link\d*)|(compare|price)-[a-z]+-(text|head|price|body|column)\d*|split-panel-\d+)$/;
+      // a chart or a timeline is drawn as a whole: its bars, values and labels, its dots and their words, rise together and alike by design
+      // (the hints that would part them, to make a component of them or to stagger them, are advice its recipe answers once for every film)
+      const chart = /^(bar-(\d+|value-\d+|unit-\d+|label-\d+)|chart-(axis|title)|timeline-[a-z]+(-\d+)?)$/;
+      const hint = (i: { check: string; severity: string; layers?: string[] }) => i.severity === 'info'
+        && ((i.check === 'repeated' && !!i.layers?.every((id) => series.test(id) || chart.test(id))) || (['crowd', 'twin-motion'].includes(i.check) && !!i.layers?.every((id) => chart.test(id))));
       const issues = await runChecks(doc, reg, doc.root);
-      expect(issues.filter((i) => !(i.check === 'repeated' && i.severity === 'info' && i.layers?.every((id) => series.test(id)))).map((i) => `${i.check}: ${i.message}`)).toEqual([]);
+      expect(issues.filter((i) => !hint(i)).map((i) => `${i.check}: ${i.message}`)).toEqual([]);
       // each layer within the film, the music from start to end
       for (const [id, l] of Object.entries(c.layers)) expect((l.out ?? c.duration) <= c.duration + 1e-6, id).toBe(true);
       expect(c.layers.music).toMatchObject({ type: 'audio', in: 0, out: c.duration, props: { audio: 'music' } });

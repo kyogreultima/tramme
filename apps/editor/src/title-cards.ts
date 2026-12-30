@@ -224,7 +224,9 @@ export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: strin
   const W = Math.round(area.w * card.width), inner = W - pad * 2 - barW - barGap;
   // words in the accent read on the frame: an accent too pale for it (a sage on sand) gives way to the next colour of the brand that reads (3:1, the ratio of large type; plan S1.2)
   const accentText = card.plate ? col.accent : readableColor(doc, compId, ['accent', 'accent2', 'ink'], 3, col.accent);
-  const colour = (cl: Colour | undefined) => (cl === 'accent' ? accentText : cl === 'soft' ? col.soft : cl === 'onAccent' ? col.onAccent : cl === 'plateInk' ? col.plateInk : col.ink);
+  // and words on the accent (a boxed title, a boxed figure) read on it: the plate's colour when it does, the ink or white otherwise
+  const onAccent = readableColor(doc, compId, ['plate', 'ink'], 3, col.onAccent, col.accent);
+  const colour = (cl: Colour | undefined) => (cl === 'accent' ? accentText : cl === 'soft' ? col.soft : cl === 'onAccent' ? onAccent : cl === 'plateInk' ? col.plateInk : col.ink);
   /** the parts, in the block's own space (origin: its top left), each a layer and its place in the order of entrance */
   /** col: the column a part belongs to, counted from 1 (a before and after, a price table), none for the rest */
   const parts: { base: string; layer: Layer; col?: number }[] = [];
