@@ -2086,6 +2086,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **P8 · Une vidéo par ligne** `fonction` `idée` `L`
   - Une composition avec des variables (I13) et un tableau : une version par ligne (prénom, produit, prix, photo, voix). Aperçu ligne par ligne, contrôle de débordement sur toutes, export en lot (D14), nom de fichier modelé. En ligne de commande : `tramme render film.tramme --data clients.csv`.
+  - [x] **P8.1** Versions par ligne : un tableau choisi pour les versions, chaque colonne lue comme une variable, une image, une vidéo ou un son de remplacement changé par ligne ; aperçu ligne par ligne.
+    - **Fait** : core row-versions.ts : meta.versions choisit le tableau des versions ; docForRow donne le document qu'une ligne fait (chaque colonne une variable du projet, sa valeur d'essai gardée ; une image, une vidéo ou un son nommé comme une colonne, la doublure, prend le fichier de la ligne : un asset nommé, un nom de fichier, un chemin), sans toucher au film ; section « Une vidéo par ligne » dans l'inspecteur de la composition : le tableau, ‹ ligne n sur N : nom ›, les colonnes et les doublures qu'elles remplacent ; l'aperçu seul dessine la version de la ligne (screenDoc), le film édité garde ses essais. Vérifié dans Chrome : Ben/Lyon puis Chloé/Dakar à l'aperçu, le film resté à Ada/Paris.
+  - [ ] **P8.2** Contrôle de toutes les lignes : les vérifications du texte (champ vide, zone sûre, chevauchement, taille) lancées sur chaque version, les lignes en défaut nommées.
+  - [ ] **P8.3** Export en lot par ligne : « Un fichier par ligne » dans l'export, nom de fichier modelé avec les colonnes ({prénom}).
+  - [ ] **P8.4** En ligne de commande : `tramme render film.tramme --data clients.csv`, un fichier par ligne.
 
 - [ ] **P9 · Schémas** `amélioration` `mesuré` `M`
   - Après C4 : écrire en Mermaid ou en liste indentée ; organigramme, séquence, arbre, cycle, matrice, pyramide, frise ; formes et icônes par nœud ; flèches coudées et courbes ; surligner un chemin ; mise en page par `@dagrejs/dagre` (MIT ; `elkjs` est en EPL : à écarter).

@@ -99,3 +99,4 @@ export * from './typography.ts';
 export * from './direction.ts';
 export * from './number-format.ts';
 export * from './text-fields.ts';
+export * from './row-versions.ts';

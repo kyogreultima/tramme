@@ -6801,6 +6801,21 @@
     "translationName": "Traduction",
     "addTranslation": "Ajouter une traduction"
   },
+  "versions": {
+    "title": "Une vidéo par ligne",
+    "table": "Lignes",
+    "tableHint": "un tableau du projet : chaque ligne une version du film, ses colonnes lues comme des variables, une colonne nommée comme une image, une vidéo ou un son mettant le fichier de la ligne à sa place",
+    "none": "Aucun",
+    "choose": "Choisir les lignes des versions",
+    "previous": "Ligne précédente",
+    "next": "Ligne suivante",
+    "film": "Le film (essais)",
+    "filmHint": "Revenir au film avec ses valeurs d’essai",
+    "row": "Ligne {n} sur {of} : {name}",
+    "columns": "{n} lignes. Colonnes : {columns}.",
+    "standIn": "{column} (à la place de « {asset} »)",
+    "empty": "Ce tableau n’a pas encore de ligne."
+  },
   "variables": {
     "title": "Variables",
     "name": "Nom",

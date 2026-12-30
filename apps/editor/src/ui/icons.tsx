@@ -34,6 +34,7 @@ const P: Record<string, string> = {
   unlock: 'M4.5 7.5h7v5.5h-7zM6 7.5V5.5a2 2 0 0 1 3.9-.6',
   user: 'M8 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 13.5a5 5 0 0 1 10 0',
   chevron: 'M6 4l4 4-4 4',
+  chevronLeft: 'M10 4l-4 4 4 4',
   chevronDown: 'M4 6l4 4 4-4',
   chevronUp: 'M4 10l4-4 4 4',
   foldAll: 'M5 2.5l3 3 3-3M5 13.5l3-3 3 3M3 8h10',

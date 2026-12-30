@@ -4178,6 +4178,21 @@
     "translationName": "Translation",
     "addTranslation": "Add a translation"
   },
+  "versions": {
+    "title": "A video per row",
+    "table": "Rows",
+    "tableHint": "a table of the project: each row one version of the film, its columns read as variables, a column named like a picture, a video or a sound putting the row’s file in its place",
+    "none": "None",
+    "choose": "Choose the rows of the versions",
+    "previous": "Previous row",
+    "next": "Next row",
+    "film": "The film (samples)",
+    "filmHint": "Back to the film with its samples",
+    "row": "Row {n} of {of}: {name}",
+    "columns": "{n} rows. Columns: {columns}.",
+    "standIn": "{column} (in place of “{asset}”)",
+    "empty": "This table has no rows yet."
+  },
   "variables": {
     "title": "Variables",
     "name": "Name",

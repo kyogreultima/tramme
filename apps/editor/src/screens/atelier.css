@@ -1047,6 +1047,10 @@ svg.i.flip { transform: rotate(180deg); }
 .variable-row.head { font-size: 11px; color: var(--text-2); }
 .variables-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
 .variables-foot .hint { font-size: 11px; color: var(--text-2); }
+/* a video per row (plan P8): the row the preview shows, stepped through */
+.versions-step { display: flex; align-items: center; gap: 4px; margin: 4px 0; }
+.versions-step .btn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.versions .hint { font-size: 11px; color: var(--text-2); overflow-wrap: anywhere; }
 
 /* the Texts panel (plan I15): find and replace, then every text of the film with its moment */
 .texts-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; min-height: 0; }

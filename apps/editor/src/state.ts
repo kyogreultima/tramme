@@ -118,12 +118,16 @@ export const previewDoc = computed(() => {
   try { return applyOps(S.doc.value, p.ops).doc; } catch { return null; }
 });
 export const viewDoc = computed<TrammeDoc>(() => S.draft.value ?? (S.showProposal.value ? previewDoc.value : null) ?? S.doc.value);
+/** what turns the document on screen into the version of a row (row-versions.ts sets it, plan P8), so state needs no import of it */
+export const screenRow = signal<((doc: TrammeDoc) => TrammeDoc) | null>(null);
 /** the preview shows the composition without its background, as an export with a transparent background makes it (plan D15) */
 export const transparentView = signal(false);
 /** the document the preview draws: the one on screen, its background left out while the export asks for transparency */
 export const screenDoc = computed<TrammeDoc>(() => {
   const id0 = viewDoc.value.compositions[S.compId.value] ? S.compId.value : viewDoc.value.root, alone = S.isolate.value;
-  const doc = alone?.length ? isolatedDoc(viewDoc.value, id0, alone) : viewDoc.value, id = id0;
+  // a row of the versions' table picked for the preview (plan P8): its version drawn
+  const shown = screenRow.value ? screenRow.value(viewDoc.value) : viewDoc.value;
+  const doc = alone?.length ? isolatedDoc(shown, id0, alone) : shown, id = id0;
   if (!transparentView.value || !doc.compositions[id]?.background) return doc;
   return { ...doc, compositions: { ...doc.compositions, [id]: { ...doc.compositions[id], background: null } } };
 });

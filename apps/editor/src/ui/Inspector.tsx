@@ -49,6 +49,7 @@ import { DynamicsPanel } from './DynamicsPanel.tsx';
 import { VoiceStudio } from './VoiceStudio.tsx';
 import { VoiceTakes } from './RecordSetup.tsx';
 import { VariablesRows } from './VariablesSection.tsx';
+import { VersionsRows } from './VersionsSection.tsx';
 import { CaptionStyleRows } from './CaptionStyleSection.tsx';
 import { layoutGridOps } from '../guides.ts';
 import { Icon, kindColor, kindIcon } from './icons.tsx';
@@ -1437,6 +1438,9 @@ function CompInspector({ ctx }: { ctx: Ctx }) {
       </Section>
       <Section id="variables" title={t('variables.title')}>
         <VariablesRows doc={ctx.doc} commit={commit} />
+      </Section>
+      <Section id="versions" title={t('versions.title')}>
+        <VersionsRows doc={ctx.doc} commit={commit} />
       </Section>
       <Section id="comp" title={t('common.composition')}>
         <div class="prop"><span /><span class="plabel static" title={t('inspector.size')}>{t('inspector.size')}</span><div class="pvalue">
