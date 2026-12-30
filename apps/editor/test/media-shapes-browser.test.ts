@@ -2,13 +2,16 @@
 // that are not square, in full range rather than limited. One test file of each made by FFmpeg, read by the
 // preview's frames and drawn by the export, its bands checked where they should be. Contributors without Chrome
 // skip it. An interlaced film is told from a progressive one at import, and its comb blended away (plan N12.2). A phone's HLG
-// video is shown in SDR, its reference white (75 % of the signal) white, brighter eased in under it (plan N12.3).
+// video is shown in SDR, its reference white (75 % of the signal) white, brighter eased in under it (plan N12.3), and
+// so is a Dolby Vision profile 8 file, read by its HEVC base layer (plan N12.4) where this browser decodes HEVC.
 
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { build } from 'esbuild';
+import { ALL_FORMATS, BufferSource, Input } from 'mediabunny';
+import { hdrTransferOf } from '../../../packages/render/src/hdr-frame.ts';
 import { expect, it } from 'vitest';
 import { CHROME, launch } from '../../../packages/cli/src/browser.ts';
 import { FFMPEG } from '../../../packages/cli/src/media.ts';
@@ -16,6 +19,29 @@ import { readConfig, Server } from '../../../packages/cli/src/server.ts';
 
 type Read = { w: number; h: number; frame: number[][]; drawn: number[][] };
 type Combs = { interlaced: boolean; raw: number; blended: number };
+
+/**
+ * An MP4 made a Dolby Vision profile 8.4 file: a 'dvvC' box (profile 8, level 4, a base layer HLG-compatible, the
+ * RPU present) put in its HEVC sample entry, the boxes around it grown. The moov is written last, so no offset moves.
+ */
+function asDolbyVision(mp4: Buffer): Buffer {
+  const dvvC = Buffer.alloc(32);
+  dvvC.writeUInt32BE(32, 0); dvvC.write('dvvC', 4, 'latin1');
+  dvvC[8] = 1; dvvC[9] = 0; dvvC.writeUInt16BE((8 << 9) | (4 << 3) | (1 << 2) | 1, 10); dvvC[12] = 4 << 4;
+  const path = ['moov', 'trak', 'mdia', 'minf', 'stbl', 'stsd', 'hvc1'], grown: number[] = [];
+  let at = 0, end = mp4.length;
+  for (const name of path) {
+    let found = -1;
+    for (let p = at; p + 8 <= end; p += mp4.readUInt32BE(p)) if (mp4.toString('latin1', p + 4, p + 8) === name) { found = p; break; }
+    if (found < 0) throw new Error(`no ${name} box`);
+    grown.push(found);
+    // inside: after the header, stsd's count, or a visual sample entry's 78 bytes
+    at = found + 8 + (name === 'stsd' ? 8 : name === 'hvc1' ? 78 : 0);
+    end = found + mp4.readUInt32BE(found);
+  }
+  for (const p of grown) mp4.writeUInt32BE(mp4.readUInt32BE(p) + dvvC.length, p);
+  return Buffer.concat([mp4.subarray(0, end), dvvC, mp4.subarray(end)]);
+}
 
 it.skipIf(!CHROME)('reads a turned file, square-less pixels and full range, in the preview and the export', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'tramme-shapes-'));
@@ -35,6 +61,17 @@ it.skipIf(!CHROME)('reads a turned file, square-less pixels and full range, in t
     // HLG at 10 bits: a 75 % band (BT.2408's reference white) on the left, 50 % in the middle, the signal's top on the right
     ff('-f', 'lavfi', '-i', 'color=c=0x808080:s=320x180:d=1:r=25,drawbox=x=0:y=0:w=80:h=180:c=0xC0C0C0:t=fill,drawbox=x=240:y=0:w=80:h=180:c=white:t=fill',
       '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p10le', '-profile:v', '2', '-color_primaries', 'bt2020', '-color_trc', 'arib-std-b67', '-colorspace', 'bt2020nc', path.join(dir, 'hlg.webm'));
+    // the same picture in HEVC, made a Dolby Vision 8.4 file
+    ff('-f', 'lavfi', '-i', 'color=c=0x808080:s=320x180:d=1:r=25,drawbox=x=0:y=0:w=80:h=180:c=0xC0C0C0:t=fill,drawbox=x=240:y=0:w=80:h=180:c=white:t=fill',
+      '-c:v', 'libx265', '-x265-params', 'log-level=error', '-pix_fmt', 'yuv420p10le', '-tag:v', 'hvc1', '-color_primaries', 'bt2020', '-color_trc', 'arib-std-b67', '-colorspace', 'bt2020nc', path.join(dir, 'hevc.mp4'));
+    const dolby = asDolbyVision(await readFile(path.join(dir, 'hevc.mp4')));
+    await writeFile(path.join(dir, 'dolby-vision.mp4'), dolby);
+    // read as HEVC with its base layer's curve, so its frames go through the HLG conversion wherever HEVC decodes
+    const input = new Input({ source: new BufferSource(dolby), formats: ALL_FORMATS });
+    const track = (await input.getPrimaryVideoTrack())!;
+    expect(track.codec).toBe('hevc');
+    expect(hdrTransferOf((await track.getColorSpace()).transfer)).toBe('hlg');
+    input.dispose();
     // a bright square crossing a dark ground, filmed at 50 pictures a second and woven into 25 interlaced frames
     const moving = 'color=c=0x202020:s=320x240:d=2:r=50[g];color=c=0xE0E0E0:s=60x160:d=2:r=50[b];[g][b]overlay=x=mod(t*600\\,260):y=40';
     ff('-f', 'lavfi', '-i', `${moving},interlace=scan=tff`, '-c:v', 'libx264', '-flags', '+ilme+ildct', '-pix_fmt', 'yuv420p', path.join(dir, 'interlaced.mp4'));
@@ -46,6 +83,7 @@ it.skipIf(!CHROME)('reads a turned file, square-less pixels and full range, in t
         import { builtinRegistry } from '@tramme/nodes';
         import { probeVideo } from '../../../packages/render/src/video.ts';
         import { combScore, grayFrame } from '@tramme/core';
+        globalThis.hevc = async () => (await VideoDecoder.isConfigSupported({ codec: 'hvc1.2.4.L93.B0' })).supported;
         globalThis.combs = async (src) => {
           const { interlaced } = await probeVideo(await (await fetch(src)).blob());
           const comb = async (effects) => {
@@ -100,6 +138,10 @@ it.skipIf(!CHROME)('reads a turned file, square-less pixels and full range, in t
       expect(grey[0], all).toBeGreaterThan(135); expect(grey[0], all).toBeLessThan(170);
       expect(Math.min(...top), all).toBeGreaterThanOrEqual(Math.min(...white));
     }
+    if (await launched.page.evaluate(() => (globalThis as unknown as { hevc: () => Promise<boolean> }).hevc())) {
+      const dv = await read('dolby-vision.mp4');
+      for (const [white, grey] of [dv.frame, dv.drawn]) { expect(Math.min(...white)).toBeGreaterThan(240); expect(grey[0]).toBeGreaterThan(135); expect(grey[0]).toBeLessThan(170); }
+    } else console.info('[media-shapes] this browser decodes no HEVC: the Dolby Vision file is not read');
     const combs = (name: string) => launched.page.evaluate((u) => (globalThis as unknown as { combs: (u: string) => Promise<Combs> }).combs(u), name);
     const woven = await combs('interlaced.mp4'), plain = await combs('progressive.mp4');
     expect(woven.interlaced, JSON.stringify(woven)).toBe(true);

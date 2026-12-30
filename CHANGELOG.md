@@ -289,6 +289,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Turned videos, non-square pixels and full-range files are checked in the preview and the export.
 - Interlaced videos are recognised at import and deinterlaced with the new Deinterlace effect.
 - HDR videos from phones (HLG, PQ) are shown in SDR in the preview and the export, their reference white kept white and brighter light eased in.
+- Dolby Vision profile 8 files are read by their HEVC base layer, shown in SDR like any HLG video.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
