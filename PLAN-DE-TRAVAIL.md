@@ -2383,6 +2383,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **S14 · La miniature de la vidéo** `fonction` `lu` `M`
   - Un film publié a besoin d'une image de couverture, et rien n'aide à la faire. « Créer la miniature » : trois images du film proposées (nettes, visage visible ; `moments` et `faces` existent), ouvertes dans une composition liée de 1280 × 720 (ou 9:16, 1:1), 12 modèles (gros titre, personne détourée avec contour, avant/après, chiffre), texte vérifié à la taille où il sera vu (168 px de large), trois versions comparées côte à côte en petit, sur fond clair et sombre, export JPEG ou PNG de moins de 2 Mo (D6).
+  - Découpée en quatre sous-cases :
+  - [ ] **S14.1** Trois images proposées : des instants du film notés (netteté, visage visible d'après les personnes trouvées, lumière), les trois meilleurs, éloignés les uns des autres, et « Créer la miniature » qui en ouvre un dans une composition de couverture liée au film (1280 × 720, 9:16 ou 1:1).
+  - [ ] **S14.2** Douze modèles de miniature (gros titre, personne détourée avec contour, avant/après, chiffre…) posés sur l'image choisie, chacun fait de calques ordinaires.
+  - [ ] **S14.3** Lisible en petit : le texte vérifié à la taille où il sera vu (168 px de large), et trois versions comparées côte à côte, en petit, sur fond clair et sur fond sombre.
+  - [ ] **S14.4** Export de la miniature en JPEG ou PNG de moins de 2 Mo (sur l'export d'image de D6).
 
 ## T. Accessibilité et langues
 
