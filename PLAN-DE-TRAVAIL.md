@@ -1891,7 +1891,7 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : `followCorners` (cœur) : quatre points suivis dans le plan, au tiers de chaque coin vers le milieu, la perspective qui les porte (la `homography` existante) place les coins ; un point perdu, les trois autres suffisent (carte affine) ; l'outil `pin` (coin à coin, `fx.pin`) prend `screen` : les quatre coins en % à l'instant courant, suivis dans la vidéo et posés en clés (`followScreen`, `fromPicture`, `parseCorners`, lecture des images partagée avec `track` par `readLooks`) ; banc : un coin à 2 px près en moyenne, moins de 8 px au pire, sur un carré qui tourne d'un quart de tour et grandit de 40 %.
   - **Fait** : banc de mesure à vérité connue (N8.1) ; rotation et échelle (N8.2) ; reprise après occlusion et fin à la sortie du cadre (N8.3) ; correction à la main (N8.4) ; suivi de plan à quatre coins pour épingler sur un écran (N8.5). Chiffres dans `docs/editing-roadmap.md`.
 
-- [ ] **N9 · Détourage propre** `amélioration` `lu` `L`
+- [x] **N9 · Détourage propre** `amélioration` `lu` `L`
   - Bords des cheveux, tremblement d'une image à l'autre (lissage temporel), pinceau pour ajouter ou enlever, choix de la personne, débordement de la couleur du fond retiré (H13), aperçu rapide avant la longue passe. Mesurer sur des vidéos avec masque connu.
     - [x] **N9.1** Choix de la personne : toutes, ou une seule (la plus grande, à gauche, à droite, au milieu), suivie d'un regard à l'autre.
       - **Fait** : l'outil `cutout` prend `who` (« Qui ») : tout le monde par défaut, ou une seule personne (la plus grande, à gauche, à droite, au milieu), suivie d'un regard à l'autre dans chaque plan (`onlyOne`, sur `peopleTracks` et `pickTrack` de `subject-follow.ts`) ; test dans `cutout.test.ts`.
@@ -1901,7 +1901,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : le calque détouré reçoit `fx.matteChoke` (H13) après le masque : bord resserré d'un demi-pixel et adouci, tenu sur les trois images d'avant (`smooth` 0,5) et redonné de la couleur du sujet autour plutôt que celle du fond ; chaque réglage reste à changer ; test dans `cutout.test.ts`.
     - [x] **N9.4** Pinceau : ajouter ou enlever à la main, image par image ou sur une durée.
       - **Fait** : outil `cutout-touch` (« Retoucher un détourage ») : un rectangle du cadre ajouté au détourage ou retiré, d'un instant à un autre (de l'instant courant à la fin du détourage par défaut) ; retiré : un masque en soustraction sur le calque détouré, allumé seulement sur cette durée ; ajouté : la même vidéo sans son masque, vue par ce seul rectangle, juste au-dessus, sur cette durée (`touchCutoutOps`, `cutoutOf`) ; les masques dessinés existants servent ensuite à reprendre la forme à la main ; test dans `cutout.test.ts`.
-    - [ ] **N9.5** Mesure sur des vidéos dont le masque est connu (bords de cheveux, tremblement).
+    - [ ] ⛔ **N9.5** Mesure sur des vidéos dont le masque est connu (bords de cheveux, tremblement).
+      - Bloqué : les modèles de détourage (Hugging Face) ne se téléchargent pas dans l'environnement de travail ; il faut une machine qui les atteint et quelques vidéos avec leur masque (jeux publics de matting vidéo, à vérifier pour leur licence).
+  - **Fait** : une seule personne au choix (N9.1), aperçu rapide sur damier (N9.2), bord tenu dans le temps et redonné de la couleur du sujet (N9.3), retouche à la main par zones et durées (N9.4) ; N9.5 (mesure sur des vidéos à masque connu) bloquée : les modèles ne se téléchargent pas ici.
 
 - [ ] **N10 · Sous-titres venus d'ailleurs** `fonction` `mesuré` `S`
   - Importer `.srt`, `.vtt`, `.ass`, `.sbv`, `.ttml` (aucun n'est accepté) : vers une transcription du projet (mots répartis dans la ligne quand il n'y a pas de temps par mot), styles et positions ASS repris au mieux. Glisser le fichier sur une vidéo le rattache.
@@ -3863,6 +3865,7 @@ La session écrit ici ce qu'elle ne peut pas trancher : la question, les choix p
 
 Une ligne par case : son numéro, la raison, ce qu'il faudrait pour la débloquer.
 
+- **N9.5 (mesure du détourage)** : les modèles ne se téléchargent pas ici ; il faut une machine qui atteint Hugging Face et des vidéos dont le masque est connu, de licence vérifiée.
 - **E16 (la part des tours réels)** : le rejeu est fait et tourne sur dix tours écrits comme un modèle les fait ; des tours réels demandent soit un passage du banc (il dépense le quota du propriétaire), soit des conversations de ses projets. Pour en ajouter un : `node bench/run.ts logo-sting --series replay --cap 6` (serveur d'essai et compagnon lancés comme le dit `bench/README.md`), puis `node scripts/assistant/record-turn.ts out/bench/replay/logo-sting-1/<transcription>.jsonl <document du départ> <conversation .json> logo-sting`, puis `TRAMME_TURNS_ACCEPT=1 pnpm vitest run packages/cli/test/assistant-turn-pictures.test.ts` pour ses images.
 
 ## Journal
