@@ -204,6 +204,34 @@ export function placeLabels(points, measure, size) {
 /** the share of the progress each route draws in: route i from i/n to (i+1)/n */
 export const routeShare = (progress, i, n) => Math.max(0, Math.min(1, progress * Math.max(1, n) - i));
 
+/** a colour between two hex colours, t from 0 to 1 */
+export function mix(a, b, t) {
+  const h = (c) => [1, 3, 5].map((i) => parseInt(String(c).slice(i, i + 2), 16) || 0);
+  const [x, y] = [h(a), h(b)], k = Math.max(0, Math.min(1, t));
+  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`;
+}
+
+/**
+ * The countries coloured by a value (plan P4.6): a table's rows matched to the countries by their ISO code or their
+ * name, each filled between the lowest and the highest colour by where its value stands; the range, for a legend.
+ */
+export function valuesByCountry(table, p, countries) {
+  const rows = Array.isArray(table) ? table : Array.isArray(table?.rows) ? table.rows : [];
+  const cols = Array.isArray(table?.columns) ? table.columns.map((c) => c.key) : [...new Set(rows.flatMap((r) => Object.keys(r ?? {})))];
+  const named = (k) => cols.find((c) => c.toLowerCase() === String(k ?? '').trim().toLowerCase());
+  const code = named(p.codeColumn) ?? named('iso') ?? named('country') ?? cols.find((c) => rows.some((r) => typeof r[c] === 'string'));
+  const value = named(p.valueColumn) ?? named('value') ?? cols.find((c) => rows.some((r) => typeof r[c] === 'number'));
+  const out = new Map();
+  if (!code || !value) return { fill: out, lo: 0, hi: 0 };
+  const byKey = new Map();
+  for (const c of countries ?? []) { byKey.set(String(c.iso ?? '').toLowerCase(), c.name); byKey.set(String(c.name).toLowerCase(), c.name); }
+  const found = [];
+  for (const r of rows) { const name = byKey.get(String(r?.[code] ?? '').trim().toLowerCase()); if (name && typeof r[value] === 'number') found.push([name, r[value]]); }
+  const lo = Math.min(...found.map((f) => f[1])), hi = Math.max(...found.map((f) => f[1]));
+  for (const [name, v] of found) out.set(name, mix(p.low, p.high, hi > lo ? (v - lo) / (hi - lo) : 1));
+  return { fill: out, lo: found.length ? lo : 0, hi: found.length ? hi : 0, matched: found.length, rows: rows.length };
+}
+
 /** what a map draws at its props: the countries' rings, the routes so far with their heads, the pins and their labels, in frame pixels */
 function sceneOf(p, shapes, w, measure, labelSize) {
   const center = [p.centerX, p.centerY], zoom = p.zoom;
@@ -247,6 +275,12 @@ const mapView = {
     accent: { type: 'paint', default: '@accent', label: 'Accent' },
     ink: { type: 'paint', default: '@text', label: 'Labels' },
     labels: { type: 'bool', default: true, label: 'Pin labels', animatable: false },
+    data: { type: 'asset', assetType: 'json', default: null, nullable: true, label: 'Values', group: 'Values', animatable: false, description: 'a table of the project: a value for some countries, which colours them' },
+    codeColumn: { type: 'string', format: 'column', columnsOf: 'data', default: '', label: 'Country column', group: 'Values', animatable: false, description: 'the column of the countries (ISO code such as FR, or English name); empty: the first column of words' },
+    valueColumn: { type: 'string', format: 'column', columnsOf: 'data', default: '', label: 'Value column', group: 'Values', animatable: false, description: 'the column of the numbers; empty: the first column of numbers' },
+    low: { type: 'color', default: '#1D3A55', label: 'Lowest', group: 'Values', animatable: false },
+    high: { type: 'color', default: '#2EC4B6', label: 'Highest', group: 'Values', animatable: false },
+    legend: { type: 'bool', default: true, label: 'Legend', group: 'Values', animatable: false },
     font: { type: 'asset', assetType: 'font', default: null, nullable: true, label: 'Font', animatable: false },
   },
   bounds(p, host) { return { x: -host.width / 2, y: -host.height / 2, w: host.width, h: host.height }; },
@@ -261,6 +295,9 @@ const mapView = {
       const labelSize = Math.max(14, Math.min(w, h) * 0.034);
       ctx.font = `600 ${Math.round(labelSize)}px ${family}system-ui, sans-serif`;
       const scene = sceneOf(p, shapes, w, (s) => ctx.measureText(s).width, labelSize);
+      let table = null;
+      if (p.data) { try { table = host.asset(p.data); } catch { table = null; } }
+      const values = table ? valuesByCountry(table, p, shapes?.countries) : null;
       const radius = Math.min(24, w * 0.03);
       ctx.fillStyle = p.plate;
       ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, radius); ctx.fill();
@@ -271,7 +308,7 @@ const mapView = {
         if (!c.rings.length) continue;
         ctx.beginPath();
         for (const r of c.rings) { r.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.closePath(); }
-        ctx.fillStyle = c.hi ? p.accent : p.land; ctx.fill('evenodd');
+        ctx.fillStyle = values?.fill.get(c.name) ?? (c.hi ? p.accent : p.land); ctx.fill('evenodd');
         ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.stroke();
       }
       // the routes: great circles drawn on, a dot at their head
@@ -297,6 +334,15 @@ const mapView = {
         ctx.fillText(pin.name, l.x, l.y);
       });
       ctx.restore();
+      // the legend of the values: a band from the lowest to the highest colour, its two ends written
+      if (values && p.legend && values.matched) {
+        const lw = Math.min(w * 0.28, 320), lh = Math.max(10, h * 0.018), x = -w / 2 + w * 0.04, y = h / 2 - h * 0.06 - lh;
+        const grad = ctx.createLinearGradient(x, 0, x + lw, 0); grad.addColorStop(0, p.low); grad.addColorStop(1, p.high);
+        ctx.fillStyle = grad; ctx.fillRect(x, y, lw, lh);
+        ctx.fillStyle = p.ink; ctx.textBaseline = 'bottom'; ctx.font = `600 ${Math.round(labelSize * 0.8)}px ${family}system-ui, sans-serif`;
+        const n = (v) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10));
+        ctx.textAlign = 'left'; ctx.fillText(n(values.lo), x, y - 4); ctx.textAlign = 'right'; ctx.fillText(n(values.hi), x + lw, y - 4);
+      }
     },
   },
   export: {
@@ -308,10 +354,11 @@ const mapView = {
       const r1 = (v) => Math.round(v * 10) / 10;
       const labelSize = Math.max(14, Math.min(w, h) * 0.034);
       const scene = sceneOf(p, shapes, w, (s) => s.length * labelSize * 0.56, labelSize);
+      const table = p.data ? host?.json?.(p.data) : null, values = table ? valuesByCountry(table, p, shapes?.countries) : null;
       const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const d = (pts, close) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${r1(x)},${r1(y)}`).join('') + (close ? 'Z' : '');
       const parts = [`<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${r1(Math.min(24, w * 0.03))}" fill="${colour(p.plate, '#0E1420')}"/>`];
-      for (const c of scene.countries) if (c.rings.length) parts.push(`<path d="${c.rings.map((r) => d(r, true)).join('')}" fill="${colour(c.hi ? p.accent : p.land, '#2B3440')}" fill-rule="evenodd" stroke="#000" stroke-opacity="0.25" stroke-width="1"/>`);
+      for (const c of scene.countries) if (c.rings.length) parts.push(`<path d="${c.rings.map((r) => d(r, true)).join('')}" fill="${values?.fill.get(c.name) ?? colour(c.hi ? p.accent : p.land, '#2B3440')}" fill-rule="evenodd" stroke="#000" stroke-opacity="0.25" stroke-width="1"/>`);
       for (const r of scene.routes) parts.push(`<path d="${d(r, false)}" fill="none" stroke="${colour(p.accent, '#2EC4B6')}" stroke-width="${r1(Math.max(2, w * 0.004))}" stroke-linecap="round" stroke-linejoin="round"/>`);
       scene.pins.forEach((pin, i) => {
         parts.push(`<circle cx="${r1(pin.x)}" cy="${r1(pin.y)}" r="${r1(Math.max(4, w * 0.007))}" fill="${colour(p.accent, '#2EC4B6')}"/>`);
@@ -504,7 +551,7 @@ const mapLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/maps', name: 'maps', version: '1.0.2', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
+export const meta = { id: 'tramme/maps', name: 'maps', version: '1.1.0', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
 export const nodes = [mapView];
 export const tools = [map];
 export const checks = [mapLegibility];
@@ -520,6 +567,10 @@ export const messages = {
     'Route': 'Route', 'Detail': 'Détail', 'Seconds': 'Secondes',
     'the asset the tool writes: the countries this map shows': 'l’asset que l’outil écrit : les pays que cette carte montre',
     '1: the whole world fits the frame': '1 : le monde entier tient dans le cadre',
+    'Values': 'Valeurs', 'Country column': 'Colonne des pays', 'Value column': 'Colonne des valeurs', 'Lowest': 'Le plus bas', 'Highest': 'Le plus haut', 'Legend': 'Légende',
+    'a table of the project: a value for some countries, which colours them': 'un tableau du projet : une valeur pour des pays, qui les colore',
+    'the column of the countries (ISO code such as FR, or English name); empty: the first column of words': 'la colonne des pays (code ISO comme FR, ou nom anglais) ; vide : la première colonne de mots',
+    'the column of the numbers; empty: the first column of numbers': 'la colonne des nombres ; vide : la première colonne de nombres',
     'the countries filled in the accent': 'les pays remplis à l’accent',
     '[{ name, lon, lat }]': '[{ name, lon, lat }]',
     '[{ from: [lon, lat], to: [lon, lat] }], drawn on with the progress': '[{ from: [lon, lat], to: [lon, lat] }], tracées avec la progression',

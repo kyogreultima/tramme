@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
-import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks } from '../../../plugins/charts.js';
+import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout } from '../../../plugins/charts.js';
+import { valuesByCountry } from '../../../plugins/maps.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
@@ -1138,6 +1139,21 @@ describe('charts', () => {
     // the tallest column fills the height with its gaps
     expect(nodes[1].h + nodes[2].h + 10).toBeCloseTo(500, 6);
     expect(bumpRanks([{ values: [30, 45, 60] }, { values: [50, 40, 38] }, { values: [20, 35, NaN] }])).toEqual([[2, 1, 1], [1, 2, 2], [3, 3, null]]);
+  });
+
+  it('places a word cloud without overlaps, and colours countries by their values (plan P4.6)', () => {
+    const words = [80, 60, 50, 40, 30, 30, 24, 20, 18, 16].map((size, i) => ({ text: `word${i}`, size }));
+    const placed = cloudLayout(words, 800, 450, (t: string, size: number) => t.length * size * 0.55) as ({ box: { x: number; y: number; w: number; h: number } } | null)[];
+    const boxes = placed.filter((x): x is NonNullable<typeof x> => !!x).map((x) => x.box);
+    expect(boxes.length).toBeGreaterThan(6);
+    boxes.forEach((a, i) => {
+      expect(a.x).toBeGreaterThanOrEqual(-400); expect(a.x + a.w).toBeLessThanOrEqual(400);
+      boxes.slice(i + 1).forEach((b) => expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false));
+    });
+    const countries = [{ name: 'France', iso: 'FR' }, { name: 'Benin', iso: 'BJ' }, { name: 'Togo', iso: 'TG' }];
+    const v = valuesByCountry({ columns: [{ key: 'Pays', type: 'string' }, { key: 'Taux', type: 'number' }], rows: [{ Pays: 'fr', Taux: 10 }, { Pays: 'Benin', Taux: 0 }, { Pays: 'Atlantis', Taux: 4 }, { Pays: 'TG', Taux: 5 }] }, { low: '#000000', high: '#FF0000' }, countries);
+    expect(Object.fromEntries(v.fill)).toEqual({ France: 'rgb(255,0,0)', Benin: 'rgb(0,0,0)', Togo: 'rgb(128,0,0)' });
+    expect(v).toMatchObject({ lo: 0, hi: 10, matched: 3, rows: 4 });
   });
 
   it('1.1: reads a CSV the way spreadsheets write them', () => {

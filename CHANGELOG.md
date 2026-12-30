@@ -307,6 +307,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Heat map, calendar heat map, treemap and bubble charts.
 - Histogram, box plot, population pyramid and pictogram charts.
 - Sankey, Gantt and bump charts.
+- Map coloured by values, word cloud and animated table.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

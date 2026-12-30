@@ -1867,8 +1867,127 @@ const bumpNode = {
   },
 };
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.10.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
-export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, sankeyNode, ganttNode, bumpNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
+
+/* ---------- word cloud, animated table (plan P4.6) ---------- */
+
+/**
+ * The words of a cloud placed: the biggest first at the centre, each next one along a spiral out from it to the first
+ * place where its box touches no other; a word with no room is left out (null), never drawn over another.
+ */
+export function cloudLayout(words, w, h, measure, turn = false) {
+  const boxes = [];
+  return words.map((word, i) => {
+    const tw = measure(word.text, word.size), th = word.size * 1.05;
+    const upright = turn && i % 3 === 2;
+    const bw = upright ? th : tw, bh = upright ? tw : th;
+    for (let k = 0; k < 3000; k++) {
+      const a = k * 0.25, r = 2 * Math.sqrt(k) * Math.max(4, word.size * 0.12);
+      const x = Math.cos(a) * r * (w / Math.max(w, h)) - bw / 2, y = Math.sin(a) * r * (h / Math.max(w, h)) - bh / 2;
+      if (x < -w / 2 || y < -h / 2 || x + bw > w / 2 || y + bh > h / 2) continue;
+      if (boxes.some((b) => x < b.x + b.w && b.x < x + bw && y < b.y + b.h && b.y < y + bh)) continue;
+      const box = { x, y, w: bw, h: bh };
+      boxes.push(box);
+      return { ...word, x: x + bw / 2, y: y + bh / 2, upright, box };
+    }
+    return null;
+  });
+}
+
+const cloudNode = {
+  type: 'chart.wordcloud', title: 'Word cloud', category: 'Charts', ...BOX,
+  ai: { when: 'the words that come back most (answers to an open question, the topics of comments)', avoid: 'figures to compare: the size of a word misleads' },
+  props: sized({
+    data: DATA, ...BINDING,
+    values: { type: 'json', default: [{ label: 'speed', value: 40 }, { label: 'price', value: 28 }, { label: 'design', value: 22 }, { label: 'support', value: 15 }, { label: 'battery', value: 12 }, { label: 'screen', value: 9 }, { label: 'sound', value: 6 }], label: 'Values', animatable: false, description: '[{ label, value }, …]: each word and how often it comes' },
+    colors: { type: 'json', shape: 'colors', items: { type: 'color', default: '#2EC4B6' }, default: [], label: 'Colours', animatable: false, description: 'one per part, in order; empty: the chart\'s own' },
+    smallest: { type: 'number', default: 0, min: 0, unit: 'px', label: 'Smallest', animatable: false, description: '0: from the chart\'s size' },
+    biggest: { type: 'number', default: 0, min: 0, unit: 'px', label: 'Biggest', animatable: false, description: '0: from the chart\'s size' },
+    turn: { type: 'bool', default: false, label: 'Some upright', animatable: false },
+    size: { type: 'vec2', default: [800, 450], label: 'Size', unit: 'px' },
+  }),
+  render: {
+    canvas2d(ctx, p, host) {
+      const data = bindTable(rawOf(p, host), { ...p, sort: 'down' }).filter((d) => d.value > 0 && d.label);
+      const [w, h] = p.size;
+      if (!data.length || w <= 0 || h <= 0) return;
+      const big = p.biggest || Math.round(Math.min(w, h) * 0.2), small = p.smallest || Math.round(big * 0.22);
+      const lo = Math.min(...data.map((d) => d.value)), hi = Math.max(...data.map((d) => d.value));
+      // the font size grows with the square root of the count: the word's area with its count
+      const sizeOf = (v) => Math.round(small + (big - small) * (hi > lo ? Math.sqrt((v - lo) / (hi - lo)) : 1));
+      const measure = (text, size) => { ctx.font = FONT(p, host, size, 700); return ctx.measureText(text).width; };
+      const placed = cloudLayout(data.map((d) => ({ text: d.label, size: sizeOf(d.value), value: d.value })), w, h, measure, p.turn);
+      const g = grown(host, 1.2);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      placed.forEach((word, i) => {
+        if (!word || g < i / placed.length) return;
+        ctx.save(); ctx.translate(word.x, word.y); if (word.upright) ctx.rotate(-Math.PI / 2);
+        ctx.font = FONT(p, host, word.size, 700); ctx.fillStyle = (Array.isArray(p.colors) && p.colors[i]) || SERIES_COLOURS[i % SERIES_COLOURS.length];
+        ctx.fillText(word.text, 0, 0); ctx.restore();
+      });
+    },
+  },
+};
+
+/** a cell of a table as text: numbers in the language's way (1 234,5 in French), dates as written */
+const cellText_ = (v, lang) => (typeof v === 'number' ? v.toLocaleString(lang || 'en', { maximumFractionDigits: 2 }) : typeof v === 'boolean' ? (v ? '✓' : '–') : v === null || v === undefined ? '' : String(v));
+
+const tableNode = {
+  type: 'chart.table', title: 'Animated table', category: 'Charts', ...BOX,
+  ai: { when: 'a few rows read in order (a ranking, prices, results), each coming in, the row that matters lit', avoid: 'more than 10 rows or 5 columns on screen' },
+  props: sized({
+    data: DATA,
+    valueColumns: { type: 'string', default: '', label: 'Columns', group: 'Data', animatable: false, description: 'the columns shown, separated by commas; empty: all of them' },
+    filter: BINDING.filter,
+    sort: { type: 'enum', default: 'none', options: ['none', 'down', 'up'], label: 'Order', group: 'Data', animatable: false, description: 'as the table has them, or by the last column shown, biggest or smallest first' },
+    top: { type: 'number', default: 8, min: 0, step: 1, label: 'Rows shown', group: 'Data', animatable: false, description: '0: every row' },
+    values: { type: 'json', default: [{ Rank: 1, Team: 'Lions', Points: 42 }, { Rank: 2, Team: 'Eagles', Points: 39 }, { Rank: 3, Team: 'Sharks', Points: 35 }], label: 'Values', animatable: false, description: '[{ column: value, … }, …] used when there is no data set' },
+    highlight: { type: 'string', default: '', label: 'Lit rows', animatable: false, description: 'the rows lit, as a filter: « Team = Lions »' },
+    each: { type: 'number', default: 0.18, min: 0, max: 2, unit: 's', label: 'Each row after', animatable: false },
+    count: { type: 'bool', default: true, label: 'Numbers count up', animatable: false },
+    accent: { type: 'paint', default: '#2EC4B6', label: 'Accent' },
+    size: { type: 'vec2', default: [800, 400], label: 'Size', unit: 'px' },
+  }),
+  render: {
+    canvas2d(ctx, p, host) {
+      const { rows, columns } = tableOf_(rawOf(p, host));
+      const named = (k) => columns.find((c) => c.key.toLowerCase() === String(k ?? '').trim().toLowerCase());
+      const wanted = String(p.valueColumns ?? '').split(',').map(named).filter(Boolean);
+      const cols = wanted.length ? wanted : columns;
+      const [w, h] = p.size;
+      if (!cols.length || w <= 0 || h <= 0) return;
+      let list = rows.filter((r) => rowPasses(r, p.filter));
+      const last = cols[cols.length - 1];
+      if (p.sort === 'down' || p.sort === 'up') list = list.slice().sort((a, b) => ((Number(a[last.key]) || 0) - (Number(b[last.key]) || 0)) * (p.sort === 'down' ? -1 : 1));
+      if (p.top > 0) list = list.slice(0, Math.floor(p.top));
+      if (!list.length) return;
+      const row = h / (list.length + 1), size = p.labelSize || Math.round(row * 0.42), t = host.t - (host.layerIn ?? 0), lang = host.lang ?? 'en';
+      const widths = cols.map((c) => Math.max(c.key.length, ...list.map((r) => cellText_(r[c.key], lang).length)) + 2), total = widths.reduce((a, b) => a + b, 0);
+      ctx.save(); ctx.translate(-w / 2, -h / 2); ctx.font = FONT(p, host, size, 700); ctx.textBaseline = 'middle';
+      let x = 0;
+      const xs = widths.map((cw) => { const at = x; x += (cw / total) * w; return at; });
+      cols.forEach((c, j) => { ctx.fillStyle = 'rgba(160,160,160,0.95)'; ctx.textAlign = c.type === 'number' ? 'right' : 'left'; ctx.fillText(c.key, c.type === 'number' ? xs[j] + (widths[j] / total) * w - size * 0.5 : xs[j] + size * 0.5, row / 2); });
+      ctx.font = FONT(p, host, size, 500);
+      list.forEach((r, i) => {
+        const k = ease_(Math.max(0, Math.min(1, (t - i * p.each) / 0.4)));
+        if (k <= 0) return;
+        const y = row * (i + 1) + (1 - k) * row * 0.4;
+        ctx.globalAlpha = k;
+        if (p.highlight && rowPasses(r, p.highlight)) { ctx.fillStyle = p.accent; ctx.globalAlpha = k * 0.3; ctx.fillRect(0, y + row * 0.06, w, row * 0.88); ctx.globalAlpha = k; }
+        else if (i % 2 === 0) { ctx.fillStyle = 'rgba(128,128,128,0.08)'; ctx.fillRect(0, y + row * 0.06, w, row * 0.88); }
+        cols.forEach((c, j) => {
+          const v = r[c.key], shown = typeof v === 'number' && p.count ? (Number.isInteger(v) ? Math.round(v * k) : v * k) : v;
+          ctx.fillStyle = LABEL; ctx.textAlign = c.type === 'number' ? 'right' : 'left';
+          ctx.fillText(cellText_(shown, lang), c.type === 'number' ? xs[j] + (widths[j] / total) * w - size * 0.5 : xs[j] + size * 0.5, y + row / 2);
+        });
+        ctx.globalAlpha = 1;
+      });
+      ctx.restore();
+    },
+  },
+};
+
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.11.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, sankeyNode, ganttNode, bumpNode, cloudNode, tableNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chartTool];
 export const checks = [chartCheck];
 export const presets = [
@@ -1895,6 +2014,14 @@ export const messages = {
     'Curve': 'Courbure', 'Fill under': 'Remplir dessous', 'Dots': 'Points', 'Draw over': 'Tracé en', 'Text colour': 'Couleur du texte',
     'Thickness': 'Épaisseur', 'Centre text': 'Texte central', 'Percents': 'Pourcentages',
     'Data set': 'Jeu de données', 'Chart title': 'Titre du graphique', 'Add a chart': 'Ajouter un graphique',
+    'Word cloud': 'Nuage de mots', 'Animated table': 'Tableau animé', 'Smallest': 'Le plus petit', 'Biggest': 'Le plus grand', 'Some upright': 'Quelques mots debout', 'Columns': 'Colonnes', 'Rows shown': 'Lignes montrées',
+    'Lit rows': 'Lignes éclairées', 'Each row after': 'Chaque ligne après', 'Numbers count up': 'Les nombres défilent', 'Accent': 'Accent',
+    '[{ label, value }, …]: each word and how often it comes': '[{ label, value }, …] : chaque mot et combien de fois il revient',
+    'the columns shown, separated by commas; empty: all of them': 'les colonnes montrées, séparées par des virgules ; vide : toutes',
+    'as the table has them, or by the last column shown, biggest or smallest first': 'comme dans le tableau, ou selon la dernière colonne montrée, du plus grand ou du plus petit',
+    '0: every row': '0 : toutes les lignes',
+    '[{ column: value, … }, …] used when there is no data set': '[{ colonne : valeur, … }, …] utilisées quand il n’y a pas de jeu de données',
+    'the rows lit, as a filter: « Team = Lions »': 'les lignes éclairées, comme un filtre : « Équipe = Lions »',
     'Sankey': 'Sankey', 'Gantt': 'Gantt', 'Bump chart': 'Classement', 'From column': 'Colonne de départ', 'To column': 'Colonne d’arrivée', 'Start column': 'Colonne des débuts', 'End column': 'Colonne des fins', 'Today': 'Aujourd’hui',
     'the column of where each flow comes from; empty: the first column of words': 'la colonne d’où vient chaque flux ; vide : la première colonne de mots',
     'the column of where it goes; empty: the second column of words': 'la colonne où il va ; vide : la deuxième colonne de mots',
