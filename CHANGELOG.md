@@ -398,6 +398,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - SVG to paths refused a draw-on of false; a group's opacity in an imported SVG now applies to the group as one, and a drawing that overflows its frame is clipped to it.
 - A sound cut in the middle of its file no longer clicks: a 3 ms micro-fade at each cut (none where a cut takes nothing out), and loops wrap with a 10 ms crossfade.
 - The tracker finds an object again after it was hidden and stops once it leaves the frame.
+- Waveforms and spectrograms of long files are read a piece at a time instead of decoding the whole sound in memory.
 
 ## [0.39.1] - 2026-12-07
 

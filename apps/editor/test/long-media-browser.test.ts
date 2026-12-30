@@ -13,6 +13,7 @@ import { expect, it } from 'vitest';
 import { CHROME, launch } from '../../../packages/cli/src/browser.ts';
 import { FFMPEG } from '../../../packages/cli/src/media.ts';
 import { readConfig, Server } from '../../../packages/cli/src/server.ts';
+import { GC_ARGS } from '../../../packages/cli/test/live-objects.ts';
 
 /** the memory (MB) of a process and all it started */
 function treeMb(pid: number): number {
@@ -51,7 +52,7 @@ it.skipIf(!CHROME)('opens, jumps through, draws and mixes an hour of 4K within i
       stdin: { resolveDir: path.resolve(import.meta.dirname, '../src'), contents: `
         import { VideoFrames, mixComposition } from '@tramme/render';
         import { decodeRate } from './proxy.ts';
-        import { peaksOf, wavesReady } from './waveforms.ts';
+        import { peaksOf, spectrogramOf, wavesReady } from './waveforms.ts';
         const url = '/project/hour.mp4';
         globalThis.steps = {
           open: async () => { const v = await VideoFrames.open(url); globalThis.v = v; return { width: v.width, duration: v.duration }; },
@@ -62,7 +63,17 @@ it.skipIf(!CHROME)('opens, jumps through, draws and mixes an hour of 4K within i
             const at = wavesReady.peek();
             peaksOf(url);
             await new Promise((done) => { const t = setInterval(() => { if (wavesReady.peek() !== at) { clearInterval(t); done(); } }, 100); setTimeout(() => { clearInterval(t); done(); }, 240000); });
-            const p = peaksOf(url); return { peaks: p ? p.length : 0 };
+            const p = peaksOf(url); return { peaks: p ? p.length : 0, level: p ? p[180050] : 0 };
+          },
+          spectrum: async () => {
+            const at = wavesReady.peek();
+            spectrogramOf(url);
+            await new Promise((done) => { const t = setInterval(() => { if (wavesReady.peek() !== at) { clearInterval(t); done(); } }, 100); setTimeout(() => { clearInterval(t); done(); }, 300000); });
+            const s = spectrogramOf(url);
+            // the band that holds 440 Hz, loudest of all, half an hour in
+            let most = 0, band = -1;
+            if (s) for (let b = 0; b < s.bands; b++) { const v = s.levels[36000 * s.bands + b]; if (v > most) { most = v; band = b; } }
+            return { frames: s ? s.frames : 0, band };
           },
           mix: async () => {
             const doc = { schema: 'tramme/1', meta: { title: 'l' }, tokens: {}, root: 'main', assets: { v: { type: 'video', src: url } },
@@ -81,13 +92,15 @@ it.skipIf(!CHROME)('opens, jumps through, draws and mixes an hour of 4K within i
       return false;
     });
     const port = await server.start();
-    const launched = await launch();
+    const launched = await launch({ args: GC_ARGS });
     browser = launched.browser;
     const pid = browser.process()!.pid!;
     await launched.page.goto(`http://127.0.0.1:${port}/project/document.tramme.json`);
     await launched.page.waitForFunction(() => 'steps' in globalThis);
     const measures: LongMeasures = {};
-    for (const step of ['open', 'first', 'jump', 'light', 'wave', 'mix']) {
+    for (const step of ['open', 'first', 'jump', 'light', 'wave', 'spectrum', 'mix']) {
+      // what the step before left for the collector gathered first, so each step starts from what is really held
+      await launched.page.evaluate(() => (globalThis as unknown as { gc: () => void }).gc());
       const { value, addedMb } = await peakOf(pid, () => launched.page.evaluate((s) => (globalThis as unknown as { steps: Record<string, () => Promise<object>> }).steps[s](), step));
       measures[step] = { addedMb, ...value };
     }
@@ -95,9 +108,19 @@ it.skipIf(!CHROME)('opens, jumps through, draws and mixes an hour of 4K within i
     expect(measures.open.duration).toBeCloseTo(3600, 0);
     expect(measures.first.shown && measures.jump.shown).toBe(true);
     expect(measures.wave.peaks).toBeGreaterThan(359_000);
+    // the sine's peak, -20.8 dB as FFmpeg reads it
+    expect(measures.wave.level as number).toBeCloseTo(0.091, 2);
+    expect(measures.spectrum.frames).toBeGreaterThan(71_900);
+    // 440 Hz in the band of the 48 from 50 Hz to 12 kHz that holds it
+    expect(measures.spectrum.band).toBe(Math.floor((48 * Math.log(440 / 50)) / Math.log(12000 / 50)));
     expect(measures.mix.loud).toBeGreaterThan(0.1);
-    // the budget: a few seconds' worth of 4K pictures (a decoded 4K picture is 33 MB), never the hour
-    for (const step of ['open', 'first', 'jump', 'light']) expect(measures[step].addedMb, `${step} ${JSON.stringify(measures)}`).toBeLessThan(800);
+    // the budget: a few seconds' worth of 4K pictures (a decoded 4K picture is 33 MB), never the hour; the light copy's
+    // decision decodes a whole second in software here (580 to 940 MB from one run to the next)
+    for (const step of ['open', 'first', 'jump']) expect(measures[step].addedMb, `${step} ${JSON.stringify(measures)}`).toBeLessThan(800);
+    expect(measures.light.addedMb, JSON.stringify(measures)).toBeLessThan(1500);
+    // the waveform and the spectrogram read the sound a piece at a time (N13.2): well under the 1.4 GB the hour's sound
+    // weighs decoded, the pieces read and not yet collected included
+    for (const step of ['wave', 'spectrum']) expect(measures[step].addedMb, `${step} ${JSON.stringify(measures)}`).toBeLessThan(800);
   } finally {
     await browser?.close();
     server.close();

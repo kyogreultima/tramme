@@ -711,9 +711,8 @@ export async function decodeSound(ctx: BaseAudioContext, bytes: ArrayBuffer): Pr
     try {
       const track = await input.getPrimaryAudioTrack();
       if (!track || !(await track.canDecode())) throw first;
-      const video = await input.getPrimaryVideoTrack();
-      // the film's start: its first picture when it has one, so the sound keeps its place against it
-      const start = Math.max(0, video ? Math.min(await video.getFirstTimestamp(), await track.getFirstTimestamp()) : await track.getFirstTimestamp());
+      const { soundStart } = await import('./sound-pieces.ts');
+      const start = await soundStart(track, await input.getPrimaryVideoTrack());
       const parts: AudioBuffer[] = [];
       for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers()) { (buffer as AudioBuffer & { at?: number }).at = timestamp - start; parts.push(buffer); }
       if (!parts.length) throw first;
