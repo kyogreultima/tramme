@@ -2657,7 +2657,9 @@
     "groupProject": "Ce projet",
     "project": "Projet",
     "projectHint": "Gardés dans le projet : ils le suivent sur un autre ordinateur. Toutes les autres sections sont celles de cet ordinateur.",
-    "projectEdit": "Les changer dans l’inspecteur"
+    "projectEdit": "Les changer dans l’inspecteur",
+    "refractionSlow": "Le verre reste dépoli sur cet ordinateur : courber l’image derrière lui ralentissait l’interface.",
+    "refractionRetry": "Mesurer de nouveau"
   },
   "timeline": {
     "echoHeard": "Le son du film s'entend dans la prise. Utilisez un casque pour la suivante.",

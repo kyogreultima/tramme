@@ -20,7 +20,7 @@ import { aiSettings, type AiSettings, defaultAiSettings, aiStatus, connectProvid
 import { allowNotifications, notificationState } from '../notify.ts';
 import { planFreesWatermark } from '../watermark.ts';
 import { preview, previewInfo } from '../preview.ts';
-import { DEFAULT_PREFERENCES, preferencesFile, prefs, readPreferencesFile, resetPrefs, setLanguage, setPrefs, settingsOpen, settingsSection, THEMES, type Preferences, type SettingsSection, type ThemeInfo } from '../settings.ts';
+import { DEFAULT_PREFERENCES, preferencesFile, prefs, readPreferencesFile, refractionOff, resetPrefs, retryRefraction, setLanguage, setPrefs, settingsOpen, settingsSection, THEMES, type Preferences, type SettingsSection, type ThemeInfo } from '../settings.ts';
 import { S, toast } from '../state.ts';
 import { Modal, NumberField, pickTextFile, saveTextFile, Select, Seg, Toggle } from './controls.tsx';
 import { Icon } from './icons.tsx';
@@ -104,6 +104,9 @@ function Appearance() {
       <Row label={t('settings.theme')} hint={t('settings.themeHint')} stack pref="theme" defaultWords={t(THEME_NAME[DEFAULT_PREFERENCES.theme] ?? DEFAULT_PREFERENCES.theme)}>
         <ThemeCards value={p.theme} onPick={(id) => setPrefs({ theme: id })} />
       </Row>
+      {p.theme === 'liquid-glass' && refractionOff.value && (
+        <div class="set-row" data-refraction-off><span class="faint">{t('settings.refractionSlow')}</span><button class="btn ghost sm" onClick={retryRefraction}>{t('settings.refractionRetry')}</button></div>
+      )}
       <Row label={t('settings.view')} hint={t('settings.viewHint')}>
         <ViewSwitch />
       </Row>

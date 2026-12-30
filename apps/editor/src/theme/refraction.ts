@@ -85,10 +85,54 @@ export function canRefract(win: Window & typeof globalThis): boolean {
   return !!brands?.some((b) => b.brand === 'Chromium') && typeof win.ResizeObserver === 'function';
 }
 
-/** Start refracting the surfaces; the returned function stops it and takes everything it added away. */
-export function installRefraction(doc: Document): () => void {
+// ── what refraction costs this computer (plan S11.1) ──
+/** where this computer's verdict is kept: slow when bending the picture cost the interface its frames */
+export const REFRACTION_KEY = 'tramme.refraction';
+/** the share of the frosted look's frames refraction may cost; past it the frosted look stays (measured: a software-drawn page lost 45 %) */
+export const REFRACTION_COST = 0.25;
+/** slow when the refracted page drew fewer than three quarters of the frosted one's frames */
+export const refractionVerdict = (frosted: number, refracted: number): 'slow' | 'ok' => (refracted < frosted * (1 - REFRACTION_COST) ? 'slow' : 'ok');
+export const refractionSlow = (store: Pick<Storage, 'getItem'> | undefined) => { try { return store?.getItem(REFRACTION_KEY) === 'slow'; } catch { return false; } };
+
+/**
+ * Frames drawn with and without the bend, in turns of 600 ms, a few seconds after it starts: the verdict is kept for
+ * this computer. A page hidden meanwhile draws no frames, so it gives no verdict and the next start measures again.
+ */
+function weighFrames(win: Window & typeof globalThis, doc: Document, done: (verdict: 'slow' | 'ok') => void): () => void {
+  let stopped = false, timer = 0, frame = 0;
+  const counts = { frosted: 0, refracted: 0 };
+  const turns: ('frosted' | 'refracted')[] = ['frosted', 'refracted', 'frosted', 'refracted'];
+  const turn = (i: number) => {
+    if (stopped) return;
+    if (i === turns.length) {
+      doc.documentElement.dataset.refraction = '';
+      if (doc.visibilityState === 'visible') done(refractionVerdict(counts.frosted, counts.refracted));
+      return;
+    }
+    const kind = turns[i];
+    if (kind === 'frosted') delete doc.documentElement.dataset.refraction; else doc.documentElement.dataset.refraction = '';
+    const start = win.performance.now();
+    const tick = (now: number) => {
+      if (stopped) return;
+      if (now - start < 600) { counts[kind]++; frame = win.requestAnimationFrame(tick); } else turn(i + 1);
+    };
+    // the first frame after the switch carries the new style's cost
+    frame = win.requestAnimationFrame(tick);
+  };
+  timer = win.setTimeout(() => { if (doc.visibilityState === 'visible') turn(0); }, 4000);
+  return () => { stopped = true; win.clearTimeout(timer); win.cancelAnimationFrame(frame); };
+}
+
+/**
+ * Start refracting the surfaces; the returned function stops it and takes everything it added away. On a computer
+ * where it was found to cost too many frames it does not start, and the first time it measures that: slow, it stops
+ * and says so through onSlow (the frosted look stays, the same colours).
+ */
+export function installRefraction(doc: Document, onSlow?: () => void): () => void {
   const win = doc.defaultView;
   if (!win || !canRefract(win)) return () => {};
+  const store = (() => { try { return win.localStorage; } catch { return undefined; } })();
+  if (refractionSlow(store)) return () => {};
   const canvas = doc.createElement('canvas');
   const context = canvas.getContext('2d');
   if (!context) return () => {};
@@ -157,7 +201,15 @@ export function installRefraction(doc: Document): () => void {
   mutations.observe(doc.body, { childList: true, subtree: true });
   scan();
 
+  let measured = false;
+  const stopWeighing = store?.getItem(REFRACTION_KEY) ? () => {} : weighFrames(win, doc, (verdict) => {
+    measured = true;
+    try { store?.setItem(REFRACTION_KEY, verdict); } catch { /* kept for this visit only */ }
+    if (verdict === 'slow') onSlow?.();
+  });
+
   return () => {
+    if (!measured) stopWeighing();
     if (frame) win.cancelAnimationFrame(frame);
     mutations.disconnect();
     observer.disconnect();

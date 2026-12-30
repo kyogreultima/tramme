@@ -11,7 +11,7 @@ import { MODEL_TASKS, resolveModel, type ModelEntry, type ModelTask } from './mo
 import type { DictationSource } from './speech.ts';
 import { DEFAULT_THEME, FORMER_PREFERENCES_KEY, GLASS_THEMES, NEWCOMER_VIEW, PREFERENCES_KEY, savedTheme, showTheme, VIEWS, type ThemeId, type View } from './theme/pref.ts';
 import { installGlassLight } from './theme/liquid-glass.ts';
-import { installRefraction } from './theme/refraction.ts';
+import { installRefraction, REFRACTION_KEY, refractionSlow } from './theme/refraction.ts';
 
 export interface Preferences {
   /** interface language: the browser's (French or English), or chosen */
@@ -357,9 +357,17 @@ effect(() => {
   if (typeof document !== 'undefined' && GLASS_THEMES.includes(prefs.value.theme)) return installGlassLight(document);
 });
 
-/** Liquid Glass alone bends the picture behind its surfaces. */
+/** the bend left off on this computer: it cost the interface too many frames (plan S11.1); the frosted look stays */
+export const refractionOff = signal(typeof localStorage !== 'undefined' && refractionSlow(localStorage));
+/** measure again, from the appearance settings */
+export function retryRefraction() {
+  try { localStorage.removeItem(REFRACTION_KEY); } catch { /* nothing kept */ }
+  refractionOff.value = false;
+}
+
+/** Liquid Glass alone bends the picture behind its surfaces, where this computer draws it fast enough. */
 effect(() => {
-  if (typeof document !== 'undefined' && prefs.value.theme === 'liquid-glass') return installRefraction(document);
+  if (typeof document !== 'undefined' && prefs.value.theme === 'liquid-glass' && !refractionOff.value) return installRefraction(document, () => { refractionOff.value = true; });
 });
 
 /** the settings dialog, opened from the top bar, the home screen or Ctrl+, */
