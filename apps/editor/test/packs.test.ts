@@ -8,7 +8,7 @@ import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, valida
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
 import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel, labelPlan, outsideLabels, marksOf, contrast as chartContrast, inkOn, lookOf, STYLES, tweenSeries, revealRank, focusAlpha, rectOutline, sliceOutline } from '../../../plugins/charts.js';
-import { valuesByCountry } from '../../../plugins/maps.js';
+import { valuesByCountry, unpackRing, regionNamed, regionId } from '../../../plugins/maps.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
@@ -745,6 +745,38 @@ describe('emoji', () => {
 describe('maps', () => {
   const places = JSON.parse(readFileSync(new URL('../../../plugins/maps/places.json', import.meta.url), 'utf8')).places;
   const countries = JSON.parse(readFileSync(new URL('../../../plugins/maps/countries-110m.json', import.meta.url), 'utf8')).countries;
+
+  it('reads the regions of a country, packed small, and names them by name, code or group (plan P7.1)', async () => {
+    expect(unpackRing([2000, 48000, 500, -250, -500, 250])).toEqual([[2, 48], [2.5, 47.75], [2, 48]]);
+    expect(unpackRing({ pts: [[1, 2]] })).toEqual([[1, 2]]);
+    const fr = JSON.parse(readFileSync(new URL('../../../plugins/maps/regions/FR.json', import.meta.url), 'utf8'));
+    const index = JSON.parse(readFileSync(new URL('../../../plugins/maps/regions/index.json', import.meta.url), 'utf8'));
+    expect(index.FR.count).toBe(fr.regions.length);
+    expect(fr.regions.length).toBe(101);
+    const finistere = fr.regions.find((r: any) => r.code === 'FR-29');
+    expect(regionNamed(finistere, ['bretagne'])).toBe(true);
+    expect(regionNamed(finistere, ['FR-29'])).toBe(true);
+    expect(regionNamed(finistere, ['Normandie'])).toBe(false);
+    // its outline sits where Finistère is: about 4° west, 48° north
+    const pts = finistere.rings.map(unpackRing).flat();
+    const lon = pts.reduce((a: number, q: number[]) => a + q[0], 0) / pts.length, lat = pts.reduce((a: number, q: number[]) => a + q[1], 0) / pts.length;
+    expect(Math.abs(lon + 4.2)).toBeLessThan(0.8);
+    expect(Math.abs(lat - 48.2)).toBeLessThan(0.6);
+    // values by a region's code, kept apart from a country of the same name
+    const v = valuesByCountry([{ code: 'FR-29', v: 3 }, { code: 'France', v: 9 }], { low: '#000000', high: '#FFFFFF' }, [{ name: 'France', iso: 'FR' }], [{ ...finistere, country: 'France' }]);
+    expect(v.fill.get(regionId(finistere))).toBe('rgb(0,0,0)');
+    expect(v.fill.get('France')).toBe('rgb(255,255,255)');
+    // the tool keeps the regions of the countries shown, and highlights a group named among them
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 6 });
+    const written = new Map<string, string>();
+    const out = await runTool(maps.tools[0], doc, { places: 'Rennes, Bretagne', regions: true }, { extra: { writeFile: async (p: string, d: string) => { written.set(p, d); return p; } } });
+    const atlas = JSON.parse([...written.values()][0]);
+    expect(atlas.regions).toHaveLength(101);
+    expect(atlas.regions[0].rings[0].pts[0]).toHaveLength(2);
+    const layer: any = Object.values((out.ops as any[]).find((o) => o.path.startsWith('/compositions/') && o.value.layers)!.value.layers)[0];
+    expect(layer.props.highlight).toEqual(['Bretagne']);
+    await expect(runTool(maps.tools[0], doc, { places: 'Rennes, Atlantis', regions: true })).rejects.toThrow(/Atlantis/);
+  });
 
   it('projects the world it says, the globe refusing its far side', () => {
     expect(project('equirect', [0, 0])).toEqual([0, 0]);

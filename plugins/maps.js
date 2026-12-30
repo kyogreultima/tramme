@@ -215,7 +215,7 @@ export function mix(a, b, t) {
  * The countries coloured by a value (plan P4.6): a table's rows matched to the countries by their ISO code or their
  * name, each filled between the lowest and the highest colour by where its value stands; the range, for a legend.
  */
-export function valuesByCountry(table, p, countries) {
+export function valuesByCountry(table, p, countries, regions = []) {
   const rows = Array.isArray(table) ? table : Array.isArray(table?.rows) ? table.rows : [];
   const cols = Array.isArray(table?.columns) ? table.columns.map((c) => c.key) : [...new Set(rows.flatMap((r) => Object.keys(r ?? {})))];
   const named = (k) => cols.find((c) => c.toLowerCase() === String(k ?? '').trim().toLowerCase());
@@ -225,12 +225,27 @@ export function valuesByCountry(table, p, countries) {
   if (!code || !value) return { fill: out, lo: 0, hi: 0 };
   const byKey = new Map();
   for (const c of countries ?? []) { byKey.set(String(c.iso ?? '').toLowerCase(), c.name); byKey.set(String(c.name).toLowerCase(), c.name); }
+  // a region (plan P7.1) by its code (FR-29, US-TX) or its name, kept apart from a country of the same name
+  for (const r of regions ?? []) { const id = regionId(r); if (r.code) byKey.set(String(r.code).toLowerCase(), id); if (!byKey.has(String(r.name).toLowerCase())) byKey.set(String(r.name).toLowerCase(), id); }
   const found = [];
   for (const r of rows) { const name = byKey.get(String(r?.[code] ?? '').trim().toLowerCase()); if (name && typeof r[value] === 'number') found.push([name, r[value]]); }
   const lo = Math.min(...found.map((f) => f[1])), hi = Math.max(...found.map((f) => f[1]));
   for (const [name, v] of found) out.set(name, mix(p.low, p.high, hi > lo ? (v - lo) / (hi - lo) : 1));
   return { fill: out, lo: found.length ? lo : 0, hi: found.length ? hi : 0, matched: found.length, rows: rows.length };
 }
+
+/** a region's own key among the values and the highlights: its code, else its country and its name */
+export const regionId = (r) => `region:${r.code || `${r.country}/${r.name}`}`;
+/** a region packed small by the atlas (whole numbers at 1e-3°, each point the step from the one before) to its points */
+export function unpackRing(list) {
+  if (!Array.isArray(list) || typeof list[0] !== 'number') return list?.pts ?? list;
+  const out = [];
+  let x = 0, y = 0;
+  for (let i = 0; i + 1 < list.length; i += 2) { x += list[i]; y += list[i + 1]; out.push([x / 1000, y / 1000]); }
+  return out;
+}
+/** whether a region is named among the highlights: by its name, its code or the group it belongs to (Bretagne: its four départements) */
+export const regionNamed = (r, names) => (names ?? []).some((n) => { const f = fold(n); return f && (f === fold(r.name) || f === fold(r.code) || (r.group && f === fold(r.group))); });
 
 /** what a map draws at its props: the countries' rings, the routes so far with their heads, the pins and their labels, in frame pixels */
 function sceneOf(p, shapes, w, measure, labelSize) {
@@ -239,6 +254,10 @@ function sceneOf(p, shapes, w, measure, labelSize) {
     name: c.name,
     hi: (p.highlight ?? []).some((n) => String(n).toLowerCase() === String(c.name).toLowerCase()),
     rings: (c.rings ?? []).map((r) => ringToFrame(r.pts ?? r, p.projection, center, zoom, w)).filter(Boolean),
+  }));
+  const regions = (shapes?.regions ?? []).map((r) => ({
+    id: regionId(r), name: r.name, code: r.code, hi: regionNamed(r, p.highlight),
+    rings: (r.rings ?? []).map((q) => ringToFrame(unpackRing(q), p.projection, center, zoom, w)).filter(Boolean),
   }));
   const routes = (Array.isArray(p.routes) ? p.routes : []).map((r, i, all) => {
     const line = greatCircle(r.from, r.to, 64);
@@ -252,7 +271,7 @@ function sceneOf(p, shapes, w, measure, labelSize) {
     return at ? { name: String(pin.name ?? ''), x: at[0], y: at[1] } : null;
   }).filter(Boolean);
   const labels = p.labels ? placeLabels(pins, measure, labelSize) : pins.map(() => null);
-  return { countries, routes, pins, labels };
+  return { countries, regions, routes, pins, labels };
 }
 
 // ── the node ─────────────────────────────────────────────────
@@ -266,7 +285,7 @@ const mapView = {
     centerX: { type: 'number', default: 0, min: -180, max: 180, unit: '°', label: 'Centre lon' },
     centerY: { type: 'number', default: 20, min: -90, max: 90, unit: '°', label: 'Centre lat' },
     zoom: { type: 'number', default: 1, min: 0.5, max: 64, step: 0.01, unit: 'x', label: 'Zoom', description: '1: the whole world fits the frame' },
-    highlight: { type: 'json', shape: 'list', items: { type: 'string', default: '' }, default: [], label: 'Highlight', animatable: false, description: 'the countries filled in the accent' },
+    highlight: { type: 'json', shape: 'list', items: { type: 'string', default: '' }, default: [], label: 'Highlight', animatable: false, description: 'the countries, regions (by name, code or group) filled in the accent' },
     pins: { type: 'json', shape: 'table', items: { name: { type: 'string', default: '' }, lon: { type: 'number', default: 0 }, lat: { type: 'number', default: 0 } }, default: [], label: 'Pins', animatable: false, description: '[{ name, lon, lat }]' },
     routes: { type: 'json', shape: 'list', items: { from: { type: 'json', default: [0, 0] }, to: { type: 'json', default: [0, 0] } }, default: [], label: 'Routes', animatable: false, description: '[{ from: [lon, lat], to: [lon, lat] }], drawn on with the progress' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'the routes draw themselves on, one after the other' },
@@ -297,7 +316,7 @@ const mapView = {
       const scene = sceneOf(p, shapes, w, (s) => ctx.measureText(s).width, labelSize);
       let table = null;
       if (p.data) { try { table = host.asset(p.data); } catch { table = null; } }
-      const values = table ? valuesByCountry(table, p, shapes?.countries) : null;
+      const values = table ? valuesByCountry(table, p, shapes?.countries, shapes?.regions) : null;
       const radius = Math.min(24, w * 0.03);
       ctx.fillStyle = p.plate;
       ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, radius); ctx.fill();
@@ -310,6 +329,15 @@ const mapView = {
         for (const r of c.rings) { r.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.closePath(); }
         ctx.fillStyle = values?.fill.get(c.name) ?? (c.hi ? p.accent : p.land); ctx.fill('evenodd');
         ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.stroke();
+      }
+      // the regions over their countries (plan P7.1): each filled by its value or its highlight, its border fine
+      for (const r of scene.regions) {
+        if (!r.rings.length) continue;
+        ctx.beginPath();
+        for (const ring of r.rings) { ring.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.closePath(); }
+        const fill = values?.fill.get(r.id) ?? (r.hi ? p.accent : null);
+        if (fill) { ctx.fillStyle = fill; ctx.fill('evenodd'); }
+        ctx.strokeStyle = p.plate; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(0.6, w * 0.0006); ctx.stroke(); ctx.globalAlpha = 1;
       }
       // the routes: great circles drawn on, a dot at their head
       ctx.strokeStyle = p.accent; ctx.fillStyle = p.accent;
@@ -354,11 +382,12 @@ const mapView = {
       const r1 = (v) => Math.round(v * 10) / 10;
       const labelSize = Math.max(14, Math.min(w, h) * 0.034);
       const scene = sceneOf(p, shapes, w, (s) => s.length * labelSize * 0.56, labelSize);
-      const table = p.data ? host?.json?.(p.data) : null, values = table ? valuesByCountry(table, p, shapes?.countries) : null;
+      const table = p.data ? host?.json?.(p.data) : null, values = table ? valuesByCountry(table, p, shapes?.countries, shapes?.regions) : null;
       const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const d = (pts, close) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${r1(x)},${r1(y)}`).join('') + (close ? 'Z' : '');
       const parts = [`<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${r1(Math.min(24, w * 0.03))}" fill="${colour(p.plate, '#0E1420')}"/>`];
       for (const c of scene.countries) if (c.rings.length) parts.push(`<path d="${c.rings.map((r) => d(r, true)).join('')}" fill="${values?.fill.get(c.name) ?? colour(c.hi ? p.accent : p.land, '#2B3440')}" fill-rule="evenodd" stroke="#000" stroke-opacity="0.25" stroke-width="1"/>`);
+      for (const r of scene.regions) if (r.rings.length) { const fill = values?.fill.get(r.id) ?? (r.hi ? colour(p.accent, '#2EC4B6') : 'none'); parts.push(`<path d="${r.rings.map((q) => d(q, true)).join('')}" fill="${fill}" fill-rule="evenodd" stroke="${colour(p.plate, '#0E1420')}" stroke-opacity="0.55" stroke-width="${r1(Math.max(0.6, w * 0.0006))}"/>`); }
       for (const r of scene.routes) parts.push(`<path d="${d(r, false)}" fill="none" stroke="${colour(p.accent, '#2EC4B6')}" stroke-width="${r1(Math.max(2, w * 0.004))}" stroke-linecap="round" stroke-linejoin="round"/>`);
       scene.pins.forEach((pin, i) => {
         parts.push(`<circle cx="${r1(pin.x)}" cy="${r1(pin.y)}" r="${r1(Math.max(4, w * 0.007))}" fill="${colour(p.accent, '#2EC4B6')}"/>`);
@@ -421,6 +450,7 @@ const map = {
     properties: {
       places: { type: 'string', title: 'Places', description: 'the places or countries to show, separated with commas ("Lyon, Montreal, Dakar", "Brazil", "NYC")' },
       route: { type: 'boolean', title: 'Route', description: 'the places joined as great circles, drawn on in order, the camera flying from one to the next' },
+      regions: { type: 'boolean', title: 'Regions', description: 'the states, provinces or départements of the countries shown, each drawn with its border; a name among them (or a group, such as Bretagne) is highlighted' },
       detail: { enum: ['110m', '50m'], title: 'Detail', description: 'the small world at 110m, the cities at 50m; picked from the zoom by default' },
       projection: { enum: ['equirect', 'naturalEarth', 'mercator', 'ortho'], title: 'Projection', description: 'picked from what is shown by default: a globe for the world, Mercator for a city' },
       seconds: { type: 'number', title: 'Seconds', description: 'how long the map holds; a flight takes its time from it' },
@@ -435,9 +465,11 @@ const map = {
     const placesData = JSON.parse(await ctx.packFile('places.json'));
     const countries110 = JSON.parse(await ctx.packFile('countries-110m.json'));
     // an ambiguous name is a question, never a guess
-    const found = [];
+    const found = [], later = [];
     for (const ask of asks) {
       const hits = findPlace(placesData.places, countries110.countries, ask);
+      // with the regions asked, a name the atlas does not hold may be one of them, looked up once the countries are known
+      if (!hits.length && a.regions) { later.push(ask); continue; }
       if (!hits.length) throw new Error(`"${ask}" is in no place or country of the atlas — check the spelling, or say the country after it`);
       if (hits.length > 1 && fold(hits[0].name) === fold(hits[1].name) && hits[0].kind === hits[1].kind) {
         return { ops: [], text: `"${ask}" is ambiguous: ${hits.slice(0, 4).map((x) => `${x.name}${x.country ? ` (${x.country})` : ''}`).join(', ')}. Say which one (a country after the name: "Paris, France").` };
@@ -450,6 +482,25 @@ const map = {
     const keep = new Set();
     for (const f of found) if (f.kind === 'country') keep.add(fold(f.name)); else if (f.country) keep.add(fold(f.country));
     const used = countriesData.countries.filter((c) => keep.has(fold(c.name)));
+    // the regions of the countries shown (plan P7.1), from their own files, unpacked into the shapes the map keeps
+    let regions = [];
+    const regionNames = [];
+    if (a.regions) {
+      const index = JSON.parse(await ctx.packFile('regions/index.json'));
+      // by its code, or its name where the atlas has no code for it (Natural Earth writes -99 for France and Norway)
+      const isos = [...keep].map((name) => Object.keys(index).find((iso) => fold(index[iso].country) === name) ?? countries110.countries.find((c) => fold(c.name) === name && index[c.iso])?.iso).filter(Boolean);
+      for (const iso of isos) {
+        const file = JSON.parse(await ctx.packFile(`regions/${iso}.json`));
+        regions.push(...file.regions.map((r) => ({ name: r.name, code: r.code, ...(r.group ? { group: r.group } : {}), country: file.country, rings: r.rings.map(unpackRing).map((pts) => ({ pts })) })));
+      }
+      for (const ask of later) {
+        const hit = regions.filter((r) => regionNamed(r, [ask]));
+        if (!hit.length) throw new Error(`"${ask}" is in no place, country or region of the countries shown — check the spelling, or name its country too ("Bretagne, France")`);
+        regionNames.push(ask);
+      }
+      if (!regions.length) throw new Error('the atlas holds no regions for the countries shown');
+    }
+    if (!found.length) throw new Error('name a place or a country, so the map knows where to look');
     // the frame: what is shown (the pins, the whole of a country named), fitted in the projection chosen
     const lons = found.map((f) => f.lon), lats = found.map((f) => f.lat);
     const shown = [...found.map((f) => [f.lon, f.lat]), ...used.filter((c) => found.some((f) => f.kind === 'country' && fold(f.name) === fold(c.name))).flatMap((c) => c.rings.flatMap((r) => r.pts ?? r))];
@@ -462,7 +513,7 @@ const map = {
     const pins = found.map((f) => ({ name: f.name, lon: f.lon, lat: f.lat }));
     const routes = a.route && pins.length > 1 ? pins.slice(0, -1).map((p, i) => ({ from: [p.lon, p.lat], to: [pins[i + 1].lon, pins[i + 1].lat] })) : [];
     // the asset holds only the shapes shown
-    const data = { source: 'natural-earth', detail, countries: used.slice(0, SHOWN_MAX).map((c) => ({ name: c.name, rings: c.rings })), places: pins };
+    const data = { source: 'natural-earth', detail, countries: used.slice(0, SHOWN_MAX).map((c) => ({ name: c.name, rings: c.rings })), ...(regions.length ? { regions } : {}), places: pins };
     const path = await ctx.writeFile(`assets/maps/atlas-${Date.now().toString(36)}.json`, JSON.stringify(data));
     const cid = `map-${Date.now().toString(36)}`;
     const ops = [];
@@ -491,7 +542,7 @@ const map = {
       transform: { position: [Math.round(comp.width / 2), Math.round(comp.height / 2)] },
       props: {
         shapes: sid, projection, ...camera,
-        highlight: found.filter((f) => f.kind === 'country').map((f) => f.name),
+        highlight: regionNames.length ? regionNames : found.filter((f) => f.kind === 'country').map((f) => f.name),
         pins, routes, ...progress,
       },
     };
@@ -551,12 +602,15 @@ const mapLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/maps', name: 'maps', version: '1.1.0', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
+export const meta = { id: 'tramme/maps', name: 'maps', version: '1.2.0', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
 export const nodes = [mapView];
 export const tools = [map];
 export const checks = [mapLegibility];
 export const messages = {
   fr: {
+    "Regions": "Régions",
+    "the states, provinces or départements of the countries shown, each drawn with its border; a name among them (or a group, such as Bretagne) is highlighted": "les États, provinces ou départements des pays montrés, chacun avec sa frontière ; un nom parmi eux (ou un groupe, comme Bretagne) est mis en avant",
+    "the countries, regions (by name, code or group) filled in the accent": "les pays et régions (par leur nom, leur code ou leur groupe) remplis de la couleur d’accent",
     "the routes draw themselves on, one after the other": "les routes se tracent seules, l’une après l’autre",
     "the places joined as great circles, drawn on in order, the camera flying from one to the next": "les lieux joints en arcs de grand cercle, tracés dans l’ordre, la caméra volant de l’un à l’autre",
     "highlighted countries too small to see at their zoom, labels with no room to stand apart, a flight faster than the eye follows (the camera doubling in under 0.6 s)": "des pays à l’accent trop petits à leur zoom, des étiquettes sans place pour se tenir à part, un vol plus vite que l’œil ne suit (le zoom qui double en moins de 0,6 s)",
@@ -571,7 +625,6 @@ export const messages = {
     'a table of the project: a value for some countries, which colours them': 'un tableau du projet : une valeur pour des pays, qui les colore',
     'the column of the countries (ISO code such as FR, or English name); empty: the first column of words': 'la colonne des pays (code ISO comme FR, ou nom anglais) ; vide : la première colonne de mots',
     'the column of the numbers; empty: the first column of numbers': 'la colonne des nombres ; vide : la première colonne de nombres',
-    'the countries filled in the accent': 'les pays remplis à l’accent',
     '[{ name, lon, lat }]': '[{ name, lon, lat }]',
     '[{ from: [lon, lat], to: [lon, lat] }], drawn on with the progress': '[{ from: [lon, lat], to: [lon, lat] }], tracées avec la progression',
     'the routes draw themselves on': 'les routes se tracent seules',

@@ -313,6 +313,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Chart marks: goal line, mean, coloured zone and a note hooked to a point.
 - Chart looks: six styles, corners, gradients, pictures in bars, the project's colours, and label ink chosen for contrast.
 - Charts in motion: move to the next data set by label, bars into a donut, put one item forward, zoom a line on a period, a live point, and a reveal order; numbers roll with the shapes.
+- Maps: first-level regions (states, provinces, départements) for every country, highlighted by name, code or group and coloured by value.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

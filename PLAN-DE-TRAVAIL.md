@@ -2072,6 +2072,12 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **P7 · Cartes** `amélioration` `lu` `L`
   - `map.view` a le monde à deux niveaux de détail. Ajouter : régions, départements et États (Natural Earth, domaine public ; IGN sous licence ouverte Etalab), villes et noms en français, coloration par valeur avec légende, bulles, itinéraire importé (GPX, KML, GeoJSON), rotation du globe, relief, plan de rues avec l'attribution que demande OpenStreetMap, encarts (outre-mer).
+  - [x] **P7.1** Régions, départements et États : les subdivisions de premier niveau de Natural Earth 1:10m, un fichier par pays, dessinées par `map.view`, mises en avant et colorées par valeur.
+    - **Fait** : les subdivisions de premier niveau de Natural Earth 1:10m (domaine public ; les 101 départements français, les États, provinces…) converties par scripts/packs/maps.ts en un fichier par pays (plugins/maps/regions/<ISO>.json, Douglas-Peucker à environ 1 km, points à 1e-3° écrits en pas, 3,0 Mo pour 239 pays ; l'ancien regions-50m.json, inutilisé et limité à 9 pays, retiré) ; l'outil « Dessiner une carte » prend « Régions » : il garde les régions des pays montrés, trouve un nom, un code (FR-29) ou un groupe (Bretagne) parmi elles et le met en avant ; map.view dessine les régions avec leur frontière, mises en avant ou colorées par valeur (le code ou le nom d'une région dans le tableau), aussi en SVG. Lu sur les pixels : la Bretagne remplie à l'ouest, Bouches-du-Rhône et Nord colorés chacun à sa place. IGN non nécessaire : Natural Earth donne déjà les départements.
+  - [ ] **P7.2** Noms en français : pays et villes dans la langue du projet, trouvés aussi par leur nom français.
+  - [ ] **P7.3** Bulles et itinéraire importé : cercles proportionnels à une valeur, tracé lu dans un GPX, un KML ou un GeoJSON.
+  - [ ] **P7.4** Globe et relief : rotation du globe, relief ombré.
+  - [ ] **P7.5** Plan de rues et encarts : rues lues dans un export OpenStreetMap avec son attribution, encarts (outre-mer).
 
 - [ ] **P8 · Une vidéo par ligne** `fonction` `idée` `L`
   - Une composition avec des variables (I13) et un tableau : une version par ligne (prénom, produit, prix, photo, voix). Aperçu ligne par ligne, contrôle de débordement sur toutes, export en lot (D14), nom de fichier modelé. En ligne de commande : `tramme render film.tramme --data clients.csv`.
