@@ -69,7 +69,8 @@ describe('quality checks', () => {
   });
 
   it('find nothing to say on a clean composition', async () => {
-    expect(await checks(doc({ title: text('A clear title', { in: 0.5 }) }))).toEqual(['stillness:']);
+    // two notes, no warning: nothing moves, and a title on a flat background is a flat plate
+    expect(await checks(doc({ title: text('A clear title', { in: 0.5 }) }))).toEqual(['stillness:', 'flat-plate:']);
   });
 
   it('find text too small, too brief, past the edges, and overlapping', async () => {
@@ -104,7 +105,7 @@ describe('quality checks', () => {
     const d = doc({ scene: { type: 'comp', transform: { position: [540, 960] }, props: { comp: 'inner' } } });
     d.compositions.inner = { name: 'Inner', width: 1080, height: 1920, fps: 30, duration: 6, layers: { dot: { type: 'shape.ellipse', transform: { position: [540, 960] } } }, order: ['dot'] };
     expect(await checks(d)).toEqual([]);
-    expect((await runChecks(d, builtinRegistry(), 'inner')).map((i) => i.check)).toEqual(['stillness']);
+    expect((await runChecks(d, builtinRegistry(), 'inner')).map((i) => i.check)).toEqual(['stillness', 'flat-plate']);
   });
 
   it('find text over a face once the people are known, through the framing of the video', async () => {

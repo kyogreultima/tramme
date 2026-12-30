@@ -25,6 +25,7 @@ import { layoutDirection, mirrorCanvas } from './direction.ts';
 import { layoutTextBox, linesHeight, type TextBoxProps } from './text-wrap.ts';
 import { speakerIn, TALKING_CHECKS } from './talking-checks.ts';
 import { PICTURE_CHECKS, pictureOf } from './picture-checks.ts';
+import { TASTE_CHECKS } from './taste-checks.ts';
 import type { Composition, Layer, TrammeDoc, Vec2 } from './types.ts';
 
 export interface QualityIssue {
@@ -1018,7 +1019,7 @@ const textFields: CheckType = {
   },
 };
 
-export const BUILTIN_CHECKS: CheckType[] = [textFields, textSize, textOverflow, textTime, safeZone, overlap, crossing, overSubject, overDetail, textContrast, coverage, crowd, stillness, linearTravel, springSettle, twinMotion, abruptEntrance, straightTravel, uniformStagger, repeated, sequenceCheck, transitionsCheck, ...TALKING_CHECKS, ...PICTURE_CHECKS];
+export const BUILTIN_CHECKS: CheckType[] = [textFields, textSize, textOverflow, textTime, safeZone, overlap, crossing, overSubject, overDetail, textContrast, coverage, crowd, stillness, linearTravel, springSettle, twinMotion, abruptEntrance, straightTravel, uniformStagger, repeated, sequenceCheck, transitionsCheck, ...TALKING_CHECKS, ...PICTURE_CHECKS, ...TASTE_CHECKS];
 
 /** every check of the registry on one composition, the failures of a check reported as issues */
 export async function runChecks(doc: TrammeDoc, registry: Registry, compId = doc.root, { step = 0.25, only, data = () => undefined, allowExpressions }: { step?: number; only?: string[]; data?: (assetId: string) => unknown; allowExpressions?: boolean } = {}): Promise<QualityIssue[]> {

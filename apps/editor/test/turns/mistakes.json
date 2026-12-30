@@ -142,7 +142,7 @@
     ]
    },
    "result": {
-    "text": "Proposal \"Texte\" ready (2 operations in all). The user sees it as a preview.\nChecks of \"main\" with it: 3 warning(s), 0 note(s).\n- [warning] \"words\" moves at a constant speed from 0 to 2 s (words.transform.position): ease it (ease out on an entrance, ease in on an exit). (layers: words)\n- [warning] \"words\" enters at full speed at 0 s (words.transform.position): ease it in (start gently, land softly), about 300 ms. (layers: words)\n- [warning] \"words\" goes past the safe zone at 1.5 s: box x 860..1188, y 283..379; the safe area is x 128..1152, y 72..648 in a 1280x720 frame. (layers: words)"
+    "text": "Proposal \"Texte\" ready (2 operations in all). The user sees it as a preview.\nChecks of \"main\" with it: 3 warning(s), 1 note(s).\n- [warning] \"words\" moves at a constant speed from 0 to 2 s (words.transform.position): ease it (ease out on an entrance, ease in on an exit). (layers: words)\n- [warning] \"words\" enters at full speed at 0 s (words.transform.position): ease it in (start gently, land softly), about 300 ms. (layers: words)\n- [warning] \"words\" goes past the safe zone at 1.5 s: box x 860..1188, y 283..379; the safe area is x 128..1152, y 72..648 in a 1280x720 frame. (layers: words)"
    }
   }
  ],

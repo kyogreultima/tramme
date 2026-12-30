@@ -74,24 +74,4 @@ export function cutTimes(doc: TrammeDoc, compId: string): number[] {
   return [...new Set(Object.values(c.layers).flatMap((l) => [l.in ?? 0, l.out ?? c.duration]).filter((x) => x > 0 && x < c.duration))];
 }
 
-/** each layer's entrance, by its kind: a motion of the transform or a motion effect */
-export function entrances(doc: TrammeDoc, compId: string): Map<string, string[]> {
-  const c = doc.compositions[compId], out = new Map<string, string[]>();
-  if (!c) return out;
-  for (const [id, l] of Object.entries(c.layers)) {
-    let kind: string | undefined;
-    for (const p of Object.values<unknown>((l.transform ?? {}) as Record<string, unknown>)) {
-      for (const m of ((p as { $mod?: { type: string; role?: string; kind?: string }[] } | null)?.$mod ?? [])) if (m.type === 'motion' && m.role === 'in') kind ??= m.kind;
-    }
-    for (const e of (l.effects ?? []) as { id?: string; props?: { kind?: string } }[]) if (e.id === 'motion-in') kind ??= e.props?.kind;
-    if (kind) out.set(kind, [...(out.get(kind) ?? []), id]);
-  }
-  return out;
-}
-
-/** the same entrance on most of the layers that have one: four of them or more, seven in ten or more */
-export function repeatedEntrance(doc: TrammeDoc, compId: string): { kind: string; layers: string[]; of: number } | null {
-  const all = entrances(doc, compId), of = [...all.values()].reduce((n, l) => n + l.length, 0);
-  const [kind, layers] = [...all].sort((a, b) => b[1].length - a[1].length)[0] ?? [];
-  return kind && layers.length >= 4 && layers.length / of >= 0.7 ? { kind, layers, of } : null;
-}
+export { entrances, repeatedEntrance } from '@tramme/core';

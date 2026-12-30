@@ -88,6 +88,7 @@ export * from './segments.ts';
 export * from './spoken.ts';
 export * from './talking-checks.ts';
 export * from './picture-checks.ts';
+export * from './taste-checks.ts';
 export * from './text-lines.ts';
 export * from './time-volume.ts';
 export * from './text-animator.ts';

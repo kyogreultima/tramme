@@ -87,7 +87,7 @@
     ]
    },
    "result": {
-    "text": "Proposal \"Bandeau\" ready (2 operations in all). The user sees it as a preview.\nChecks of \"main\" with it: 0 warning(s), 1 note(s)."
+    "text": "Proposal \"Bandeau\" ready (2 operations in all). The user sees it as a preview.\nChecks of \"main\" with it: 0 warning(s), 2 note(s)."
    }
   },
   {
@@ -112,7 +112,7 @@
     ]
    },
    "result": {
-    "text": "Proposal \"Bandeau · Bandeau orange\" ready (3 operations in all). The user sees it as a preview.\nChecks of \"main\" with it: 0 warning(s), 1 note(s)."
+    "text": "Proposal \"Bandeau · Bandeau orange\" ready (3 operations in all). The user sees it as a preview.\nChecks of \"main\" with it: 0 warning(s), 2 note(s)."
    }
   }
  ],

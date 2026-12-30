@@ -87,7 +87,7 @@
     ]
    },
    "result": {
-    "text": "Proposal \"Carré\" ready (2 operations in all). The user sees it as a preview.\nChecks of \"main\" with it: 0 warning(s), 1 note(s)."
+    "text": "Proposal \"Carré\" ready (2 operations in all). The user sees it as a preview.\nChecks of \"main\" with it: 0 warning(s), 2 note(s)."
    }
   },
   {
@@ -125,7 +125,7 @@
     ]
    },
    "result": {
-    "text": "Proposal \"Cercle\" ready (2 operations in all). The user sees it as a preview.\nChecks of \"main\" with it: 0 warning(s), 1 note(s)."
+    "text": "Proposal \"Cercle\" ready (2 operations in all). The user sees it as a preview.\nChecks of \"main\" with it: 0 warning(s), 2 note(s)."
    }
   }
  ],

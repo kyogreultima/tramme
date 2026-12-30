@@ -39,8 +39,9 @@ describe('the film templates', () => {
       // the words of the line, rise together and alike by design (the hints that would part them, to make a component of them or to stagger
       // them, are advice its recipe answers once for every film)
       const chart = /^(bar-(\d+|value-\d+|unit-\d+|label-\d+)|chart-(axis|title)|timeline-[a-z]+(-\d+)?|journey-[a-z]+(-\d+)?|word-\d+)$/;
+      // the templates still enter most layers the same way, and the travel one holds three accents: the taste notes of R10 stay on them until they are varied (the handoff of the plan)
       const hint = (i: { check: string; severity: string; layers?: string[] }) => i.severity === 'info'
-        && ((i.check === 'repeated' && !!i.layers?.every((id) => series.test(id) || chart.test(id))) || (['crowd', 'twin-motion'].includes(i.check) && !!i.layers?.every((id) => chart.test(id))));
+        && (i.check === 'same-entrance' || i.check === 'palette-sprawl' || (i.check === 'repeated' && !!i.layers?.every((id) => series.test(id) || chart.test(id))) || (['crowd', 'twin-motion'].includes(i.check) && !!i.layers?.every((id) => chart.test(id))));
       const issues = await runChecks(doc, reg, doc.root);
       expect(issues.filter((i) => !hint(i)).map((i) => `${i.check}: ${i.message}`)).toEqual([]);
       // each layer within the film, the music from start to end
