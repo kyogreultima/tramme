@@ -8,46 +8,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { isAssetFile } from '@tramme/project';
 import { FFMPEG } from './media.ts';
 
-export interface SceneMedia {
-  /** the order among the scene's <video> and <audio> elements */
-  index: number;
-  tag: 'video' | 'audio';
-  /** the project path of the file */
-  path: string;
-  /** when it begins in the scene (data-start, s) */
-  start: number;
-  muted: boolean;
-}
-
-const TAG = /<(video|audio)\b[^>]*>/gi;
-const attr = (tag: string, name: string) => {
-  const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag);
-  return m ? (m[1] ?? m[2] ?? m[3]) : null;
-};
-
-/** the media of a scene page: local files of the scene folder or of assets/, in page order */
-export function scanSceneMedia(html: string, folder: string): SceneMedia[] {
-  const out: SceneMedia[] = [];
-  let index = -1;
-  for (const m of html.matchAll(TAG)) {
-    index++;
-    const src = attr(m[0], 'src');
-    if (!src || /^([a-z][a-z0-9+.-]*:|\/\/)/i.test(src)) continue;
-    let decoded: string;
-    try { decoded = decodeURIComponent(src.split(/[?#]/)[0]); } catch { continue; }
-    const parts = decoded.startsWith('/') ? decoded.slice(1).split('/') : `${folder}/${decoded}`.split('/');
-    const resolved: string[] = [];
-    for (const part of parts) { if (part === '' || part === '.') continue; if (part === '..') resolved.pop(); else resolved.push(part); }
-    const file = resolved.join('/');
-    if (!file.startsWith(`${folder}/`) && !isAssetFile(file)) continue;
-    const start = Number(attr(m[0], 'data-start') ?? 0);
-    out.push({ index, tag: m[1].toLowerCase() as 'video' | 'audio', path: file, start: Number.isFinite(start) && start >= 0 ? start : 0, muted: /\smuted(\s|=|>|\/)/i.test(m[0]) });
-  }
-  return out;
-}
+export { scanSceneMedia, type SceneMedia } from '@tramme/project';
+import { TAG } from '@tramme/project';
 
 /** each <video> of the page marked with where its extracted pictures are served from */
 export function annotateVideos(html: string, extracted: { index: number; count: number; fps: number }[]): string {

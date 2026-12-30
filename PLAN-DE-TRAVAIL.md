@@ -1962,6 +1962,13 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - **Constat** (README, « Known limits ») : le son propre d'une scène manque dans un film exporté par l'éditeur, alors que la ligne de commande l'ajoute (`packages/cli/src/webscene.ts:145`) ; un projet isolé refuse d'exporter une scène ; les flous d'arrière-plan sont approchés. Et seul l'assistant sait créer une scène : ajoutée par le menu, elle reste vide.
   - **À faire** : les mêmes calques de son que la ligne de commande, par le même code ; l'export d'un projet isolé ; « Nouvelle scène web » avec 12 départs (CSS, SVG, canvas, WebGL) et leurs réglages déclarés ; importer un dossier ou un `.zip` ; erreurs à la ligne dans l'éditeur de code, rechargement à chaque enregistrement.
   - **Fini quand** : un film avec une scène sonore a la même bande-son par l'éditeur et par `tramme render`. Voir Z11.
+  - [x] **N17.1** Le son des médias d'une scène dans l'export de l'éditeur, par le même code que la ligne de commande.
+    - **Fait** : la lecture des `<video>` et `<audio>` d'une scène (`scanSceneMedia`) passe de la ligne de commande à `@tramme/project` (`scene-media.ts`), avec `addSceneSounds` qui ajoute leur son comme calques audio ; la ligne de commande et l'éditeur l'appellent tous deux, chacun avec sa façon de lire un fichier (ffmpeg, ou le lecteur du navigateur par plages). L'éditeur l'applique avant d'exporter un film qui a une scène (`withSceneSounds`). Corrigé au passage : le son partait du début du film au lieu du point d'entrée du calque de la scène. Test : `packages/project/test/scene-media.test.ts`.
+  - [x] **N17.2** L'export d'un projet isolé qui a une scène (ses images capturées d'abord, enregistrées comme celles de la ligne de commande).
+    - **Fait** : un projet isolé n'est plus refusé : chaque image de ses scènes est demandée à la scène (`snapshotScene`, ses paramètres à cet instant), enregistrée sous `renders/webscene/editor-<calque>/frame_00001.png` (le dossier de la ligne de commande) et listée par le calque, puis le bac à sable dessine des images (`withSceneFrames`). Test : `apps/editor/test/webscene-isolated.test.ts`.
+  - [ ] **N17.3** « Nouvelle scène web » : 12 départs (CSS, SVG, canvas, WebGL) avec leurs réglages déclarés.
+  - [ ] **N17.4** Importer une scène depuis un dossier ou un `.zip`.
+  - [ ] **N17.5** Dans l'éditeur de code d'une scène : les erreurs à leur ligne, la scène rechargée à chaque enregistrement.
 
 ## O. 3D, particules et physique
 

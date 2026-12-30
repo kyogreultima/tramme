@@ -8,7 +8,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { fontFaceCss, injectCss, isAssetFile, mimeOf, SceneSchema, tokenCss } from '@tramme/project';
+import { addSceneSounds, fontFaceCss, injectCss, isAssetFile, mimeOf, SceneSchema, tokenCss } from '@tramme/project';
 import { CHROME } from './browser.ts';
 import { annotateVideos, extractFrames, probeMedia, scanSceneMedia } from './webscene-media.ts';
 import { Evaluator, sceneParams, type Registry, type TrammeDoc } from '@tramme/core';
@@ -142,17 +142,8 @@ export async function prepareWebScenes(file: string, doc: TrammeDoc, capture: Sc
       return assetId;
     });
     layer.props.frames = ids;
-    // the sound of the scene's media goes to the film as ordinary audio layers: the mixer treats it like any other sound
-    const comp = next.compositions[compId];
-    for (const item of scanSceneMedia(fs.readFileSync(path.join(dir, manifest.entry), 'utf8'), folder).filter((m) => !m.muted)) {
-      const info = await probeMedia(path.join(projectDir, item.path));
-      const end = Math.min(comp.duration, item.start + info.duration);
-      if (!info.audio || end <= item.start) continue;
-      const assetId = `webscene-media-${key}-${item.index}`;
-      next.assets[assetId] = { type: item.tag === 'video' ? 'video' : 'audio', src: item.path } as never;
-      comp.layers[`${assetId}-sound`] = { type: 'audio', name: `Sound of ${folder}`, in: item.start, out: end, props: { audio: assetId, start: 0 } } as never;
-      comp.order.unshift(`${assetId}-sound`);
-    }
+    // the sound of the scene's media goes to the film as ordinary audio layers, by the code the editor shares (plan N17.1)
+    await addSceneSounds(next, compId, layerId, key, folder, fs.readFileSync(path.join(dir, manifest.entry), 'utf8'), (file) => probeMedia(path.join(projectDir, file)));
   }
   const derived = path.join(projectDir, `.${path.basename(file).replace(/\.json$/, '')}.webscene.json`);
   fs.writeFileSync(derived, JSON.stringify(next));

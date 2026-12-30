@@ -5,11 +5,11 @@
 // SVG come from @tramme/interop.
 
 import { frameSpan } from './exportspan.ts';
-import { ALL_FORMATS, AudioBufferSource, BufferSource as MemorySource, BufferTarget, CanvasSource, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp3OutputFormat, StreamTarget, Mp4OutputFormat, type EncodedPacket, Output, Quality, TextSubtitleSource, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSource, BufferSource as MemorySource, BufferTarget, CanvasSource, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp3OutputFormat, StreamTarget, Mp4OutputFormat, type EncodedPacket, Output, Quality, TextSubtitleSource, UrlSource, VideoSample, VideoSampleSource, WebMOutputFormat, type VideoCodec } from 'mediabunny';
 import { encodableAudio, encodableDeep, encodableVideo, encoderKnown, videoCodecsOf } from './encoders.ts';
 import { SOUND_ROLES, audioBitrate, bitrateForBytes, DEFAULT_EXPORT_LEVEL, estimateBytes, videoBitrate, type ExportLevel } from '@tramme/core';
-import { LayerError, type TrammeDoc, type Registry } from '@tramme/core';
-import { drawExact, encodeWav, ExportAudioError, exportFrames, FrameNeverReady, readFrame as readRendered, resampleAudio, GpuLostError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, type FrameKind, type RenderProfileName } from '@tramme/render';
+import { Evaluator, LayerError, type TrammeDoc, type Registry } from '@tramme/core';
+import { drawExact, encodeWav, ExportAudioError, exportFrames, FrameNeverReady, readFrame as readRendered, resampleAudio, GpuLostError, i420p10, mixExportAudio, profileFrameOptions, Renderer, SETTLE_LIMIT, fetchVideoRange, type FrameKind, type RenderProfileName } from '@tramme/render';
 
 import { AVC_FROM_STREAM } from './avc.ts';
 import { deviceTarget, keepAwake } from './device.ts';
@@ -26,7 +26,9 @@ import { cuesOf, wavWithCues, withPop } from './sound-sync.ts';
 import { sampledFrames, thumbOf, verifyExport, type ExportCheck, type ExportThumb } from './verify-export.ts';
 import { openSegments, type SegmentStore } from './export-resume.ts';
 import { watermarkStamp } from './watermark-draw.ts';
-import { withSceneCapture } from './webscene-snapshot.ts';
+import { snapshotScene, withSceneCapture } from './webscene-snapshot.ts';
+import { api } from './api.ts';
+import { addSceneSounds, type SoundProbe } from '@tramme/project';
 import { editorRenderer } from './render-options.ts';
 import { vectorWithRenderer } from './vector-export.ts';
 import { hasCaptions, subtitleFile, subtitleTrack, toVtt, trackLanguage, withoutCaptions, type SubtitleFormat } from '@tramme/interop';
@@ -420,8 +422,15 @@ export async function exportInBrowser(doc: TrammeDoc, base: string, format: WebF
     else {
       // a web scene is drawn from its own frame, frame by frame (webscene-snapshot.ts): a picture, never a vector,
       // and on the page only (an isolated project draws in its sandbox, which has no frames)
-      if (format === 'lottie' || format === 'svg' || sandboxedDoc(film) || !opts.projectId) throw new Error(t('export.websceneNotHere'));
-      r = await withSceneCapture(opts.projectId, film, () => exportOnce(film, base, format, o));
+      if (format === 'lottie' || format === 'svg' || !opts.projectId) throw new Error(t('export.websceneNotHere'));
+      // the sound of the scene's own media, as the command line adds it (plan N17.1)
+      const sounded = await withSceneSounds(film, base);
+      // an isolated project draws in its sandbox, which cannot ask a scene for its picture: each scene's frames are
+      // captured here first and saved as pictures of the project, as the command line does (plan N17.2)
+      const projectId = opts.projectId;
+      r = sandboxedDoc(film)
+        ? await exportOnce(await withSceneFrames(projectId, sounded, o.registry), base, format, o)
+        : await withSceneCapture(projectId, sounded, () => exportOnce(sounded, base, format, o));
     }
     if (!subs) return r;
     if (!subs.track.cues.length) return { ...r, warnings: [...r.warnings, t('export.noSubtitles')] };
@@ -442,6 +451,64 @@ async function subtitlesOf(doc: TrammeDoc, base: string, compId: string, range: 
   }));
   const track = subtitleTrack(doc, compId, (id) => transcripts.get(id) ?? null, range);
   return { track, file: subtitleFile(doc, compId, track, format) };
+}
+
+/** whether a project file has sound, and how long it lasts, read by ranges */
+const probeSound = (base: string) => async (file: string): Promise<SoundProbe> => {
+  const input = new Input({ source: new UrlSource(new URL(file, base).href, { fetchFn: fetchVideoRange }), formats: ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryAudioTrack();
+    return { audio: !!track, duration: track ? await input.computeDuration() : 0 };
+  } catch { return { audio: false, duration: 0 }; } finally { input.dispose(); }
+};
+
+/** the film with the sound of its web scenes' media as audio layers, by the code the command line uses (plan N17.1) */
+export async function withSceneSounds(doc: TrammeDoc, base: string): Promise<TrammeDoc> {
+  const next = structuredClone(doc);
+  let added = 0;
+  for (const [compId, comp] of Object.entries(doc.compositions)) {
+    for (const [id, l] of Object.entries(comp.layers)) {
+      const folder = l.type === 'webscene' ? l.props?.folder : null;
+      if (typeof folder !== 'string' || !folder) continue;
+      const read = (file: string) => fetch(new URL(`${folder}/${file}`, base)).then((r) => (r.ok ? r.text() : '')).catch(() => '');
+      let entry = 'index.html';
+      try { entry = String(JSON.parse(await read('scene.json')).entry ?? entry); } catch { /* the default entry */ }
+      added += await addSceneSounds(next, compId, id, id, folder, await read(entry), probeSound(base));
+    }
+  }
+  return added ? next : doc;
+}
+
+/**
+ * The film with each web scene's frames captured and saved as pictures under renders/webscene/ (the folder the
+ * command line uses), its layer listing them: what an isolated project's sandbox can draw.
+ */
+export async function withSceneFrames(projectId: string, doc: TrammeDoc, registry: Registry): Promise<TrammeDoc> {
+  const next = structuredClone(doc), evaluator = new Evaluator(doc, registry);
+  for (const [compId, comp] of Object.entries(next.compositions)) {
+    for (const [id, l] of Object.entries(comp.layers)) {
+      const folder = l.type === 'webscene' ? l.props?.folder : null;
+      if (typeof folder !== 'string' || !folder || (Array.isArray(l.props?.frames) && l.props.frames.length)) continue;
+      const read = await api.readText(projectId, `${folder}/scene.json`).catch(() => null);
+      const duration = Number((read ? JSON.parse(read.text) : {}).duration) || comp.duration;
+      const fps = Number(l.props?.fps) || 30, size = (l.props?.size as [number, number]) ?? [comp.width, comp.height];
+      const count = Math.max(1, Math.ceil(duration * fps - 1e-6)), ids: string[] = [];
+      for (let i = 0; i < count; i++) {
+        const params = (evaluator.layerAt(id, (l.in ?? 0) + i / fps, compId).props.$params ?? {}) as Record<string, number | string | boolean>;
+        const bitmap = await snapshotScene(projectId, doc, { folder, t: i / fps, size, params });
+        const c = new OffscreenCanvas(bitmap.width, bitmap.height);
+        c.getContext('2d')!.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        const name = `frame_${String(i + 1).padStart(5, '0')}.png`, src = `renders/webscene/editor-${id}/${name}`;
+        await api.writeAny(projectId, src, await c.convertToBlob({ type: 'image/png' }));
+        const asset = `webscene-editor-${id}-${i}`;
+        next.assets[asset] = { type: 'image', src } as never;
+        ids.push(asset);
+      }
+      comp.layers[id] = { ...l, props: { ...l.props, frames: ids } };
+    }
+  }
+  return next;
 }
 
 const hasWebScene = (doc: TrammeDoc) => Object.values(doc.compositions).some((comp) => Object.values(comp.layers).some((layer) => layer.type === 'webscene'));
