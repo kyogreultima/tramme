@@ -2240,6 +2240,10 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 - [ ] **R2 · Les 24 contrôles dans l'interface** `fonction` `lu` `L`
   - **Constat** : `packages/core/src/checks.ts` trouve des textes illisibles, hors cadre, trop brefs, des contrastes faibles… mais seul l'assistant (ou l'outil `check`) les lit.
   - **À faire** : un panneau « Problèmes » avec un compteur discret : phrase claire, vignette, « Y aller », « Corriger » quand la correction est sûre (contraste, zone sûre, durée de lecture, débordement avec I1), « Ignorer ici ». Calcul en tâche de fond, à l'arrêt, sans gêner l'édition. Le même panneau avant l'export (D13).
+  - Découpée en trois sous-cases :
+  - [ ] **R2.1** Le panneau « Problèmes » : les contrôles relus en tâche de fond quand l'édition s'arrête (sans gêner l'image ni la saisie), un compteur discret, chaque problème en phrase claire avec sa vignette, « Y aller » et « Ignorer ici » (gardé avec le projet).
+  - [ ] **R2.2** « Corriger » quand la correction est sûre : contraste, zone sûre, durée de lecture, texte qui déborde (avec le bloc de texte de I1) ; une correction est une seule étape d'annulation et le problème disparaît du panneau.
+  - [ ] **R2.3** Le même panneau avant l'export : les points de D13 et les problèmes des contrôles en une seule liste, avec les mêmes boutons.
 
 - [ ] **R3 · Voir avant d'accepter** `amélioration` `lu` `M`
   - Une proposition se montre et se refuse **en entier**. Ajouter : liste des changements par calque avec vignette avant/après, accepter ou refuser un par un, appliquer « seulement à ce calque », volet glissant avant/après dans l'image, lecture en boucle du passage touché.
