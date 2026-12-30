@@ -25,6 +25,9 @@ describe('project format', () => {
     expect(pathIssue('thumbnail.webp')).toBeNull();
     expect(pathIssue('versions/index.json')).toBeNull();
     expect(pathIssue('versions/2026-11-09T07-40-00-000Z.json')).toBeNull();
+    // a version's picture (plan S8.1), and nothing else beside them
+    expect(pathIssue('versions/2026-11-09T07-40-00-000Z.webp')).toBeNull();
+    expect(pathIssue('versions/run.js')).not.toBeNull();
     expect(pathIssue('versions/../document.tramme.json')).not.toBeNull();
     expect(pathIssue('.tramme/chats/mfz1k2-ab12.json')).toBeNull();
     // a 3D model brought in with the sources (a folder holding .glb or .gltf files): allowed, a large .glb sent in parts

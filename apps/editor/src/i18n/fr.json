@@ -2902,12 +2902,10 @@
     "keepInTheProject": "Garder dans le projet",
     "exportReady": "Un fichier exporté attend dans le menu d'export",
     "versions": "Versions",
-    "versionsHint": "Des instants gardés avec le projet ; le document de l'un redevient le projet.",
+    "versionsHint": "Des moments gardés avec le projet, chacun avec son image. Tramme en garde certains d’office : avant un grand changement, après chaque heure de travail et avant le retour à une version.",
     "addVersionNow": "Ajouter une version maintenant",
     "noVersionYet": "Pas encore de version.",
     "versionAdded": "Version ajoutée.",
-    "restoreVersion": "Restaurer cette version",
-    "restoreVersionBody": "Le projet revient à « {label} ». Ce qui est à l'écran n'est pas gardé (ajoutez d'abord une version pour le conserver).",
     "restore": "Restaurer",
     "cancelExport": "Annuler l'export",
     "contentEndsAt": "Le dernier calque s'arrête à {end} : les {duration} sont exportées, avec du vide à la fin.",
@@ -2943,7 +2941,12 @@
     "hdrUnavailable": "HDR : le canevas de ce navigateur ne peut pas encore le tenir, l'export reste en SDR",
     "recentProjects": "Projets récents",
     "noOtherProject": "Aucun autre projet pour l’instant",
-    "moreExport": "Plus de formats et de réglages"
+    "moreExport": "Plus de formats et de réglages",
+    "autoBeforeRestore": "Avant le retour à {label}",
+    "autoBeforeAssistant": "Avant le changement de l’assistant",
+    "autoBeforeRemoving": "Avant le retrait de calques",
+    "autoHourOfWork": "Après une heure de travail",
+    "versionAuto": "gardée d’office"
   },
   "viewport": {
     "vertexSmooth": "Rendre lisse",

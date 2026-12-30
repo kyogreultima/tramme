@@ -6,9 +6,9 @@ import { signal } from '@preact/signals';
 import { audioClips, docForRow, exportSizeOf, FRAME_RATES, pointer, rateLabel, type TrammeDoc } from '@tramme/core';
 import { DOCUMENT } from '@tramme/project';
 import { api } from '../api.ts';
-import { addVersion, listVersions, VERSIONS_INDEX, type Snap } from '../versions.ts';
+import { addVersion, listVersions, removeVersion, type Snap } from '../versions.ts';
 import { HistoryPop } from './HistoryPanel.tsx';
-import { confirmWith } from '../confirm.ts';
+import { preview } from '../preview.ts';
 import { canPickSaveFile, copyImage, pickSaveFile, saveBlob, saveLabel } from '../download.ts';
 import { fileProject, requireFileProject, sameFileProject, safeName, takenPaths, upload, type FileProject } from '../files.ts';
 import { canRedo, canUndo, comp, commit, redo, redoLabel, S, saveHeld, saveNow, setTime, toast, undo, undoLabel } from '../state.ts';
@@ -64,6 +64,12 @@ interface Done { blob: Blob; name: string; seconds: number; warnings: string[]; 
 const galleryVideo = signal<Blob | null>(null);
 const GALLERY_NEEDS = { account: m('gallery.needsAccount'), mp4: m('gallery.needsMp4'), export: m('gallery.needsExport') };
 
+/** the picture of a version made of what is on screen: the frame the person stands on, or the middle of the film */
+async function versionPicture(): Promise<Blob | null> {
+  const doc = S.doc.peek(), c = doc.compositions[doc.root];
+  return preview.thumbnail(S.time.peek() > 0 && S.compId.peek() === doc.root ? S.time.peek() : c.duration / 2, 320).catch(() => null);
+}
+
 function VersionsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
   const [project] = useState(fileProject);
   const [list, setList] = useState<Snap[] | null>(null);
@@ -79,18 +85,19 @@ function VersionsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
     setBusy(true);
     try {
       await saveNow();
-      setList(await addVersion(project, S.doc.peek() as TrammeDoc));
+      setList(await addVersion(project, S.doc.peek() as TrammeDoc, undefined, { thumb: await versionPicture() }));
       toast(t('topbar.versionAdded'));
     } catch (e) { toast(t('common.couldNotSaveError', { error: (e as Error).message }), 'error'); }
     setBusy(false);
   };
-  // the document of the snapshot becomes the document: the page reloads on it
+  // the document of the snapshot becomes the document: the page reloads on it. What is on screen is kept first as a
+  // version of its own (plan S8.1): nothing to confirm, nothing lost, the way back is in the list
   const restore = async (v: Snap) => {
-    if (!sameFileProject(project)) return;
-    if (!await confirmWith(t('topbar.restoreVersion'), t('topbar.restoreVersionBody', { label: v.label }), t('topbar.restore'))) return;
     if (!sameFileProject(project)) return;
     setBusy(true);
     try {
+      await saveNow();
+      await addVersion(project, S.doc.peek() as TrammeDoc, t('topbar.autoBeforeRestore', { label: v.label }), { auto: true, thumb: await versionPicture() });
       const id = project.id, r = await api.readText(id, v.file);
       requireFileProject(project);
       if (!r) throw new Error(`${v.file}: missing`);
@@ -104,15 +111,7 @@ function VersionsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
   };
   const remove = async (v: Snap) => {
     if (!sameFileProject(project)) return;
-    try {
-      const id = project.id;
-      await api.removeFile(id, v.file);
-      requireFileProject(project);
-      const next = (await listVersions(project)).filter((x) => x.file !== v.file);
-      await api.write(id, VERSIONS_INDEX, JSON.stringify({ versions: next }), { type: 'application/json' });
-      requireFileProject(project);
-      setList(next);
-    } catch (e) { toast((e as Error).message, 'error'); }
+    try { setList(await removeVersion(project, v)); } catch (e) { toast((e as Error).message, 'error'); }
   };
   return (
     <Popover anchor={anchor} onClose={onClose} class="versions-pop" align="left">
@@ -122,10 +121,11 @@ function VersionsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
       {list === null && <span class="faint" style={{ fontSize: 11 }}>{t('common.searching')}</span>}
       {list !== null && list.length === 0 && <span class="faint" style={{ fontSize: 11 }}>{t('topbar.noVersionYet')}</span>}
       {list?.map((v) => (
-        <div key={v.file} class="versions-row">
+        <div key={v.file} class="versions-row" data-version-auto={v.auto ? '' : undefined}>
+          {v.thumb ? <img class="version-thumb" src={api.fileUrl(project.id, v.thumb)} alt="" loading="lazy" /> : <span class="version-thumb"><Icon name="clock" /></span>}
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.label}</span>
-            <span class="faint" style={{ fontSize: 11 }}>{ago(v.at)}</span>
+            <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={v.label}>{v.label}</span>
+            <span class="faint" style={{ fontSize: 11 }}>{ago(v.at)}{v.auto && <> · {t('topbar.versionAuto')}</>}</span>
           </span>
           <button class="btn sm" disabled={busy} onClick={() => restore(v)}>{t('topbar.restore')}</button>
           <button class="icon-btn" disabled={busy} title={t('common.delete')} onClick={() => remove(v)}><Icon name="trash" /></button>

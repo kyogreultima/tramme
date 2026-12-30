@@ -2902,12 +2902,10 @@
     "keepInTheProject": "Keep in the project",
     "exportReady": "An exported file waits in the export popover",
     "versions": "Versions",
-    "versionsHint": "Points in time kept with the project; the document of one becomes the project again.",
+    "versionsHint": "Points in time kept with the project, a picture beside each. Tramme keeps some on its own: before a big change, after each hour of work, and before going back to a version.",
     "addVersionNow": "Add a version now",
     "noVersionYet": "No version yet.",
     "versionAdded": "Version added.",
-    "restoreVersion": "Restore this version",
-    "restoreVersionBody": "The project goes back to “{label}”. What is on screen now is not kept (add a version first to hold on to it).",
     "restore": "Restore",
     "cancelExport": "Cancel export",
     "contentEndsAt": "The last layer ends at {end}: the {duration} are exported, with empty time at the end.",
@@ -2943,7 +2941,12 @@
     "hdrUnavailable": "HDR: this browser's canvas cannot hold it yet, the export stays SDR",
     "recentProjects": "Recent projects",
     "noOtherProject": "No other project yet",
-    "moreExport": "More formats and settings"
+    "moreExport": "More formats and settings",
+    "autoBeforeRestore": "Before going back to {label}",
+    "autoBeforeAssistant": "Before the assistant's change",
+    "autoBeforeRemoving": "Before layers were taken out",
+    "autoHourOfWork": "After an hour of work",
+    "versionAuto": "kept on its own"
   },
   "viewport": {
     "vertexSmooth": "Make smooth",

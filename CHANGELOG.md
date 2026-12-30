@@ -357,6 +357,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A Simple view, where newcomers start: the film, its play and its texts and pictures to change beside it; an empty film offers a text, a shape, a picture or a video.
 - First film in two minutes: a Chrome journey from the home screen to the saved file, its clicks and words counted under a ceiling; the Simple view gets a short play bar and a short export panel, and the home tour waits for a first film.
 - Twelve commented examples on the home screen: nine new ones made from film templates (ad, app demo, explainer, data story, podcast clip, lesson, hiring, countdown, travel diary), each scene's marker saying how it is made, and notes on the markers of the hand-made ones.
+- Versions have a picture, and Tramme keeps some on its own: before the assistant's change, before several layers or a composition are taken out, after each hour of work and before going back to a version (which no longer asks), bounded apart from the named ones.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

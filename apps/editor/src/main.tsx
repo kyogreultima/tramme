@@ -13,7 +13,8 @@ import './install.ts';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import { DOCUMENT } from '@tramme/project';
-import { fromLaterVersion, upgradeDoc, type TrammeDoc } from '@tramme/core';
+import { fromLaterVersion, upgradeDoc, type Op, type TrammeDoc } from '@tramme/core';
+import { addVersion, bigChange, workTime } from './versions.ts';
 import { api } from './api.ts';
 import { preview } from './preview.ts';
 import { comp, commit, hooks, load, S, screenDoc, select, setTime, undo } from './state.ts';
@@ -91,6 +92,25 @@ async function thumbnail(force = false) {
   } catch (e) { console.warn('[tramme] thumbnail:', (e as Error).message); }
 }
 
+/**
+ * The versions the editor keeps on its own (plan S8.1): the film as it was before a big change (the assistant's, several
+ * layers or a composition taken out) and after each hour of work, with the picture of the last save. Never two within
+ * half a minute; their number is bounded apart from the named versions (versions.ts).
+ */
+function autoVersions() {
+  let clock: { seconds: number; last: number | null } = { seconds: 0, last: null }, lastMade = -Infinity;
+  return (before: TrammeDoc, ops: Op[], source: string) => {
+    const now = performance.now() / 1000, why = bigChange(ops, source), work = workTime(clock, now);
+    clock = work.clock;
+    if ((!why && !work.due) || now - lastMade < 30) return;
+    lastMade = now;
+    const label = why === 'assistant' ? t('topbar.autoBeforeAssistant') : why === 'removed' ? t('topbar.autoBeforeRemoving') : t('topbar.autoHourOfWork');
+    try {
+      addVersion(fileProject(), before, label, { auto: true, thumb: 'project' }).catch((e) => console.warn('[tramme] version:', (e as Error).message));
+    } catch { /* not a project of files: no versions */ }
+  };
+}
+
 async function openProject(id: string) {
   const info = await api.info(id);
   const doc = await api.readText(id, DOCUMENT);
@@ -113,6 +133,7 @@ async function openProject(id: string) {
   // the editor's tour, the first time a project opens
   setTimeout(() => offerTours('editor'), 700);
   hooks.afterSave = () => { thumbnail(); };
+  hooks.beforeChange = autoVersions();
   hooks.copies = copiesFor;
   if (!info.manifest.thumbnail) setTimeout(() => thumbnail(true), 1500);
   // a handle for measurements and automated checks (tramme bench, bench/run.ts); runTool runs a tool of the / menu, its events returned;

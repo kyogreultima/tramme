@@ -150,7 +150,7 @@ const EXT: [(&str, &[&str]); 5] = [
         ],
     ),
     ("renders", &["mp4", "webm", "mov", "gif", "png", "zip", "json", "svg", "wav"]),
-    ("versions", &["json"]),
+    ("versions", &["json", "webp"]),
 ];
 
 pub fn mime_of(path: &str) -> &'static str {

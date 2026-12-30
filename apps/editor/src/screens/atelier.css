@@ -1295,3 +1295,4 @@ svg.i.flip { transform: rotate(180deg); }
   .simple-stage { flex: none; height: 44vh; height: 44dvh; min-height: 220px; }
   .simple-side { flex: none; overflow: visible; }
 }
+.versions-row .version-thumb { flex: none; width: 56px; height: 32px; border-radius: var(--r-xs); object-fit: cover; background: var(--surface-2); display: grid; place-items: center; color: var(--text-3); }
