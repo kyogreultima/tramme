@@ -2,7 +2,7 @@
 // their conflicts shown; a profile close to another editor's; the whole set kept as a file and read back.
 
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
-import { COMMANDS } from '../commands.ts';
+import { COMMAND_GROUPS, COMMANDS } from '../commands.ts';
 import { effectiveKeys, keyCapture, keyConflicts, keysOfEvent, readShortcutsFile, SHORTCUT_PROFILES, shortcutsFile, type ShortcutProfile } from '../shortcut-keys.ts';
 import { prefs, setPrefs } from '../settings.ts';
 import { m, t } from '../i18n/index.ts';
@@ -12,7 +12,6 @@ import { Section } from './SettingsRows.tsx';
 import { Icon } from './icons.tsx';
 
 const PROFILE_NAME: Record<ShortcutProfile, string> = { tramme: m('shortcuts.profileTramme'), premiere: m('shortcuts.profilePremiere'), aftereffects: m('shortcuts.profileAfterEffects'), capcut: m('shortcuts.profileCapcut') };
-const GROUP_NAME: Record<string, string> = { layer: m('shortcuts.groupLayer'), arrange: m('shortcuts.groupArrange'), edit: m('shortcuts.groupEdit'), view: m('shortcuts.groupView'), tool: m('shortcuts.groupTool'), timeline: m('shortcuts.groupTimeline') };
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 export function ShortcutsSettings() {
@@ -73,7 +72,7 @@ export function ShortcutsSettings() {
       {conflicts.size > 0 && <p class="prop-note err" data-shortcuts-conflicts>{t('shortcuts.conflictsN', { n: conflicts.size })}</p>}
       {groups.map((g) => (
         <div key={g} class="shortcuts-group">
-          <div class="set-group-title">{t(GROUP_NAME[g] ?? g)}</div>
+          <div class="set-group-title">{t(COMMAND_GROUPS[g])}</div>
           {shown.filter((c) => c.group === g).map((c) => {
             const k = keys[c.id], other = clash(c.id), changed = k !== base[c.id];
             return (

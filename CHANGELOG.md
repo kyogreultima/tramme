@@ -359,6 +359,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Twelve commented examples on the home screen: nine new ones made from film templates (ad, app demo, explainer, data story, podcast clip, lesson, hiring, countdown, travel diary), each scene's marker saying how it is made, and notes on the markers of the hand-made ones.
 - Versions have a picture, and Tramme keeps some on its own: before the assistant's change, before several layers or a composition are taken out, after each hour of work and before going back to a version (which no longer asks), bounded apart from the named ones.
 - Compare two versions side by side or under a curtain, frame by frame, and take one layer of an older version back into the film with what it needs.
+- A shortcut sheet: ? opens every command with the key you gave it, grouped, searchable and printable.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

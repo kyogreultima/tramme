@@ -99,6 +99,12 @@ export const COMMANDS: CommandDef[] = [
 
 export const commandById = (id: string) => COMMANDS.find((c) => c.id === id);
 
+/** each group's name (an interface text's key), in the order the settings and the shortcut sheet show them */
+export const COMMAND_GROUPS: Record<CommandGroup, string> = {
+  layer: m('shortcuts.groupLayer'), arrange: m('shortcuts.groupArrange'), edit: m('shortcuts.groupEdit'),
+  view: m('shortcuts.groupView'), tool: m('shortcuts.groupTool'), timeline: m('shortcuts.groupTimeline'),
+};
+
 /** the commands as a plain list for the help and the assistant: name (in the language given) and key */
 export function commandList(name: (key: string) => string, keys: Record<string, string | undefined> = {}): { id: string; name: string; keys?: string; group: CommandGroup }[] {
   return COMMANDS.map((c) => { const k = c.id in keys ? keys[c.id] : c.keys; return { id: c.id, name: name(c.label), ...(k ? { keys: k } : {}), group: c.group }; });

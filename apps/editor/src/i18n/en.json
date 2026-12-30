@@ -5542,5 +5542,11 @@
     "changed": "changed since",
     "take": "Take back",
     "taken": "{name} taken back from a version"
+  },
+  "shortcutSheet": {
+    "title": "Keyboard shortcuts",
+    "search": "Look for a command or a key",
+    "print": "Print",
+    "change": "The keys are changed in Settings, Shortcuts."
   }
 }

@@ -2,6 +2,7 @@
 // atelier, the home): the keyboard shortcuts of a project, the toasts, and
 // the dialogs and menus that float over the page.
 
+import { sheetOpen, ShortcutSheet } from './ShortcutSheet.tsx';
 import { TableImportDialog, TableLinkDialog } from './TableImport.tsx';
 import { TableGridPanel } from './TableGrid.tsx';
 import { useEffect } from 'preact/hooks';
@@ -58,6 +59,8 @@ export function useShortcuts() {
       // the command search (plan K18.2), from a field too, as the browser's own Ctrl+K would take the focus away
       if (mod && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) { e.preventDefault(); S.commandSearch.value = !S.commandSearch.peek(); return; }
       if (typing) return;
+      // the shortcut sheet (plan S9.1): ? as typed, whatever key makes it on this keyboard
+      if (!mod && !e.altKey && e.key === '?') { e.preventDefault(); sheetOpen.value = !sheetOpen.peek(); return; }
       // the film full screen (plan K21): Shift+F opens it, Escape comes back to the picture it was opened at
       if (watching.peek() && e.key === 'Escape') { e.preventDefault(); leaveWatch(); return; }
       if (!mod && e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'f' || e.code === 'KeyF')) { e.preventDefault(); if (watching.peek()) leaveWatch(); else void enterWatch(); return; }
@@ -198,5 +201,5 @@ export function Toasts() {
 
 /** the settings, the questions asked, the menus and the toasts, over any page (the question last: it waits on top) */
 export function Overlays() {
-  return <><SettingsDialog /><MenuHost /><Toasts /><QuestionDialog /><CommandSearch /><CascadeDialog /><TextBoxHost /><WireHost /><SavePresetDialog /><SaveHeldDialog /><LaterDocNotice /><DeviceSaveSheet /><SourceMonitor /><MulticamPanel /><FillerCutsPanel /><CaptionsEditorDialog /><TableImportDialog /><TableLinkDialog /><TableGridPanel /></>;
+  return <><SettingsDialog /><MenuHost /><Toasts /><QuestionDialog /><CommandSearch /><ShortcutSheet /><CascadeDialog /><TextBoxHost /><WireHost /><SavePresetDialog /><SaveHeldDialog /><LaterDocNotice /><DeviceSaveSheet /><SourceMonitor /><MulticamPanel /><FillerCutsPanel /><CaptionsEditorDialog /><TableImportDialog /><TableLinkDialog /><TableGridPanel /></>;
 }

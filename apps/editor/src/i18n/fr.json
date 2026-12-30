@@ -8183,5 +8183,11 @@
     "changed": "modifié depuis",
     "take": "Reprendre",
     "taken": "{name} repris d’une version"
+  },
+  "shortcutSheet": {
+    "title": "Raccourcis clavier",
+    "search": "Chercher une commande ou une touche",
+    "print": "Imprimer",
+    "change": "Les touches se changent dans Réglages, Raccourcis."
   }
 }
