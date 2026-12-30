@@ -8,7 +8,7 @@ import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, valida
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
 import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel, labelPlan, outsideLabels, marksOf, contrast as chartContrast, inkOn, lookOf, STYLES, tweenSeries, revealRank, focusAlpha, rectOutline, sliceOutline } from '../../../plugins/charts.js';
-import { valuesByCountry, unpackRing, regionNamed, regionId, countryName, isoOf, bubblesOf, trackSoFar } from '../../../plugins/maps.js';
+import { valuesByCountry, unpackRing, regionNamed, regionId, countryName, isoOf, bubblesOf, trackSoFar, spunLon } from '../../../plugins/maps.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
@@ -818,6 +818,25 @@ describe('maps', () => {
     expect(layer.props.trackProgress.$k.map((k: any) => k.v)).toEqual([0, 1]);
     expect(layer.name).toBe('Map · Ride');
     await expect(runTool(maps.tools[0], doc, { track: 'nothing' })).rejects.toThrow(/no route brought in/);
+  });
+
+  it('turns a globe, cuts a country at its rim, and copies the relief into the project once (plan P7.4)', async () => {
+    expect(spunLon(0, 90, 1)).toBe(90);
+    expect(spunLon(170, 20, 1)).toBe(-170);
+    expect(spunLon(10, -30, 2)).toBe(-50);
+    // a point behind the globe: none, or on the rim when asked
+    expect(project('ortho', [180, 0], { center: [0, 0] })).toBeNull();
+    const rim = project('ortho', [120, 10], { center: [0, 0], limb: true })!;
+    expect(Math.hypot(rim[0], rim[1])).toBeCloseTo(0.5, 6);
+    expect(rim[0]).toBeGreaterThan(0);
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 6 });
+    const written = new Map<string, string>();
+    const out = await runTool(maps.tools[0], doc, { places: 'Brazil', relief: true, spin: 12 }, { extra: { writeFile: async (p: string, d: string) => { written.set(p, d); return p; } } });
+    const relief = JSON.parse(written.get('assets/maps/relief-1024.json')!);
+    expect([relief.width, relief.height, atob(relief.grey).length]).toEqual([1024, 512, 1024 * 512]);
+    const layer: any = Object.values((out.ops as any[]).find((o) => o.path.startsWith('/compositions/') && o.value.layers)!.value.layers)[0];
+    expect(layer.props.relief).toBe('maps-relief');
+    expect(layer.props.spin).toBe(12);
   });
 
   it('projects the world it says, the globe refusing its far side', () => {

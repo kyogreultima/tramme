@@ -39,6 +39,7 @@ The packs carry their data in the repository (`plugins/<pack>/`), read at author
 | [Lucide](https://lucide.dev) (`plugins/icons/lucide.json`) | ISC | The icons pack's pictograms (converted from the SVG set) |
 | [Caveat](https://fonts.google.com/specimen/Caveat) (`plugins/handmade/Caveat-Medium.woff2`, the latin subset, weight 500) | OFL-1.1 | The handmade pack's handwritten typeface |
 | [Natural Earth](https://www.naturalearthdata.com) (`plugins/maps/*.json` and `plugins/maps/regions/*.json`, converted by `scripts/packs/maps.ts`) | Public domain | The maps pack's countries, first-level regions (states, provinces, départements) and populated places |
+| [NASA Blue Marble shaded relief and bathymetry](https://earthobservatory.nasa.gov/features/BlueMarble) (`plugins/maps/relief-1024.json`, its relief kept by `scripts/packs/maps_relief.py` from the npm package `@freetiler/nasa-bluemarble`) | NASA open data (credit: NASA Earth Observatory) | The maps pack's shaded relief |
 | [STIX Two Math](https://www.stixfonts.org) (`plugins/math/STIX2Math.otf` and its extracted `glyphs.json`) | OFL-1.1 | The math pack's formula typeface |
 
 ## Command line and local tools

@@ -33,7 +33,12 @@ export function project(kind, lonlat, opts = {}) {
   if (kind === 'ortho') {
     const phi = lonlat[1] * D, lam = dl * D, phi0 = lat0 * D;
     const cosc = Math.sin(phi0) * Math.sin(phi) + Math.cos(phi0) * Math.cos(phi) * Math.cos(lam);
-    if (cosc < 0) return null;
+    if (cosc < 0) {
+      if (!opts.limb) return null;
+      // a point on the far side laid on the rim, towards where it lies (plan P7.4): a country turning away slides off the edge
+      const x = Math.cos(phi) * Math.sin(lam), y = Math.cos(phi0) * Math.sin(phi) - Math.sin(phi0) * Math.cos(phi) * Math.cos(lam), r = Math.hypot(x, y) || 1;
+      return [x / r / 2, -y / r / 2];
+    }
     return [Math.cos(phi) * Math.sin(lam) / 2 || 0, -(Math.cos(phi0) * Math.sin(phi) - Math.sin(phi0) * Math.cos(phi) * Math.cos(lam)) / 2 || 0];
   }
   return null;
@@ -174,8 +179,8 @@ export function zoomPath(from, to) {
  * frame), the whole world `w` pixels wide at zoom 1. null on the far side of
  * a globe.
  */
-export function toFrame(kind, lonlat, center, zoom, w) {
-  const uv = project(kind, lonlat, { center });
+export function toFrame(kind, lonlat, center, zoom, w, limb = false) {
+  const uv = project(kind, lonlat, { center, limb });
   if (!uv) return null;
   const c = kind === 'ortho' ? [0, 0] : (project(kind, center, { center }) ?? [0, 0]);
   return [(uv[0] - c[0]) * w * zoom, (uv[1] - c[1]) * w * zoom];
@@ -183,12 +188,16 @@ export function toFrame(kind, lonlat, center, zoom, w) {
 
 function ringToFrame(pts, kind, center, zoom, w) {
   const out = [];
+  // a globe's ring partly behind it: its far points laid on the rim, so it is cut at the edge, not dropped whole
+  const limb = kind === 'ortho';
+  let near = !limb;
   for (const ll of pts) {
-    const p = toFrame(kind, ll, center, zoom, w);
+    if (limb && !near && project(kind, ll, { center })) near = true;
+    const p = toFrame(kind, ll, center, zoom, w, limb);
     if (!p) return null;
     out.push(p);
   }
-  return out;
+  return near ? out : null;
 }
 
 /**
@@ -215,6 +224,70 @@ export function placeLabels(points, measure, size) {
     else out.push(null);
   }
   return out;
+}
+
+/** the turn of a globe or the slide of a flat map at a time (plan P7.4): the centre's longitude moved by the spin, in degrees a second */
+export const spunLon = (centerX, spin, t) => { const lon = centerX + (Number(spin) || 0) * Math.max(0, t); return ((((lon + 180) % 360) + 360) % 360) - 180; };
+
+/** the relief's grey (plan P7.4) made into a picture once, kept for its asset */
+const reliefPictures = new WeakMap();
+function reliefPicture(relief) {
+  if (!relief?.grey || typeof OffscreenCanvas === 'undefined') return null;
+  if (reliefPictures.has(relief)) return reliefPictures.get(relief);
+  const { width, height } = relief, bin = atob(relief.grey), img = new ImageData(width, height);
+  for (let i = 0; i < width * height; i++) { const g = bin.charCodeAt(i); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = g; img.data[i * 4 + 3] = 255; }
+  const c = new OffscreenCanvas(width, height);
+  c.getContext('2d').putImageData(img, 0, 0);
+  reliefPictures.set(relief, c);
+  return c;
+}
+
+/**
+ * The relief laid on the map in its projection (plan P7.4): on a flat map row by row (each row's longitudes run
+ * straight across in the three flat projections), on a globe cell by cell, each a pair of triangles.
+ */
+function drawRelief(ctx, relief, p, center, w) {
+  const pic = reliefPicture(relief);
+  if (!pic) return;
+  const { width: tw, height: th, north, south } = relief, zoom = p.zoom, kind = p.projection;
+  const latOf = (row) => north - (row / th) * (north - south);
+  if (kind !== 'ortho') {
+    const band = Math.max(1, Math.round(th / 256));
+    for (let r = 0; r < th; r += band) {
+      const top = toFrame(kind, [center[0], latOf(r)], center, zoom, w), bottom = toFrame(kind, [center[0], latOf(Math.min(th, r + band))], center, zoom, w);
+      const mid = latOf(r + band / 2);
+      const west = toFrame(kind, [center[0] - 180, mid], center, zoom, w), east = toFrame(kind, [center[0] + 180, mid], center, zoom, w);
+      if (!top || !bottom || !west || !east) continue;
+      const span = east[0] - west[0];
+      // the picture starts at 180° west: shifted by the centre, drawn twice so the seam is never in view
+      const x0 = west[0] - (center[0] / 360) * span;
+      for (const k of [-1, 0, 1]) ctx.drawImage(pic, 0, r, tw, band, x0 + k * span, top[1], span, bottom[1] - top[1] + 0.5);
+    }
+    return;
+  }
+  const step = 6;
+  const uv = (lon, lat) => [((lon + 180) / 360) * tw, ((north - lat) / (north - south)) * th];
+  for (let lat = south; lat < north; lat += step) {
+    for (let lon = -180; lon < 180; lon += step) {
+      const corners = [[lon, lat + step], [lon + step, lat + step], [lon + step, lat], [lon, lat]].map((q) => [q, toFrame(kind, [q[0], Math.min(north, q[1])], center, zoom, w)]);
+      if (corners.some(([, f]) => !f)) continue;
+      for (const tri of [[0, 1, 2], [0, 2, 3]]) {
+        const [a, b, c] = tri.map((i) => corners[i]);
+        const [ua, va] = uv(...a[0]), [ub, vb] = uv(...b[0]), [uc, vc] = uv(...c[0]);
+        // the affine map from the picture's triangle onto the frame's
+        const det = (ub - ua) * (vc - va) - (uc - ua) * (vb - va);
+        if (!det) continue;
+        const [xa, ya] = a[1], [xb, yb] = b[1], [xc, yc] = c[1];
+        const m11 = ((xb - xa) * (vc - va) - (xc - xa) * (vb - va)) / det, m12 = ((xc - xa) * (ub - ua) - (xb - xa) * (uc - ua)) / det;
+        const m21 = ((yb - ya) * (vc - va) - (yc - ya) * (vb - va)) / det, m22 = ((yc - ya) * (ub - ua) - (yb - ya) * (uc - ua)) / det;
+        ctx.save();
+        ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.lineTo(xc, yc); ctx.closePath(); ctx.clip();
+        ctx.transform(m11, m21, m12, m22, xa - m11 * ua - m12 * va, ya - m21 * ua - m22 * va);
+        ctx.drawImage(pic, 0, 0);
+        ctx.restore();
+      }
+    }
+  }
 }
 
 /** the share of the progress each route draws in: route i from i/n to (i+1)/n */
@@ -314,6 +387,8 @@ export const regionNamed = (r, names) => (names ?? []).some((n) => { const f = f
 /** what a map draws at its props: the countries' rings, the routes so far with their heads, the pins and their labels, in frame pixels */
 function sceneOf(p, shapes, w, measure, labelSize) {
   const center = [p.centerX, p.centerY], zoom = p.zoom;
+  // the time the spin has turned for, where the layer gives it (plan P7.4)
+  if (p.spin && Number.isFinite(p.time)) center[0] = spunLon(p.centerX, p.spin, p.time);
   const countries = (shapes?.countries ?? []).map((c) => ({
     name: c.name,
     hi: (p.highlight ?? []).some((n) => String(n).toLowerCase() === String(c.name).toLowerCase()),
@@ -353,6 +428,10 @@ const mapView = {
     centerX: { type: 'number', default: 0, min: -180, max: 180, unit: '°', label: 'Centre lon' },
     centerY: { type: 'number', default: 20, min: -90, max: 90, unit: '°', label: 'Centre lat' },
     zoom: { type: 'number', default: 1, min: 0.5, max: 64, step: 0.01, unit: 'x', label: 'Zoom', description: '1: the whole world fits the frame' },
+    spin: { type: 'number', default: 0, min: -90, max: 90, unit: '°/s', label: 'Spin', animatable: false, description: 'the globe turning (or the map sliding) this many degrees a second; negative: westwards' },
+    graticule: { type: 'bool', default: false, label: 'Meridians and parallels', animatable: false },
+    relief: { type: 'asset', assetType: 'json', default: null, nullable: true, label: 'Relief', animatable: false, description: 'the shaded relief the tool writes (from NASA Blue Marble), lighting and shading the map' },
+    reliefAmount: { type: 'number', default: 0.6, min: 0, max: 1, step: 0.01, label: 'Relief strength' },
     highlight: { type: 'json', shape: 'list', items: { type: 'string', default: '' }, default: [], label: 'Highlight', animatable: false, description: 'the countries, regions (by name, code or group) filled in the accent' },
     pins: { type: 'json', shape: 'table', items: { name: { type: 'string', default: '' }, lon: { type: 'number', default: 0 }, lat: { type: 'number', default: 0 } }, default: [], label: 'Pins', animatable: false, description: '[{ name, lon, lat }]' },
     routes: { type: 'json', shape: 'list', items: { from: { type: 'json', default: [0, 0] }, to: { type: 'json', default: [0, 0] } }, default: [], label: 'Routes', animatable: false, description: '[{ from: [lon, lat], to: [lon, lat] }], drawn on with the progress' },
@@ -387,7 +466,9 @@ const mapView = {
       ctx.font = `600 ${Math.round(labelSize)}px ${family}system-ui, sans-serif`;
       let trackFile = null;
       if (p.track) { try { trackFile = host.asset(p.track); } catch { trackFile = null; } }
-      const scene = sceneOf(p, trackFile ? { ...shapes, trackFile } : shapes, w, (s) => ctx.measureText(s).width, labelSize);
+      const time = host.t - (host.layerIn ?? 0);
+      const scene = sceneOf({ ...p, time }, trackFile ? { ...shapes, trackFile } : shapes, w, (s) => ctx.measureText(s).width, labelSize);
+      const center = [p.spin ? spunLon(p.centerX, p.spin, time) : p.centerX, p.centerY];
       let table = null;
       if (p.data) { try { table = host.asset(p.data); } catch { table = null; } }
       const bubbling = p.valueShape === 'bubbles';
@@ -398,6 +479,21 @@ const mapView = {
       ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, radius); ctx.fill();
       ctx.save();
       ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, radius); ctx.clip();
+      // a globe: its sea a disk a shade lighter than the space round it, its rim drawn (plan P7.4)
+      if (p.projection === 'ortho') {
+        ctx.beginPath(); ctx.arc(0, 0, (w * p.zoom) / 2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = Math.max(1, w * 0.0015); ctx.stroke();
+      }
+      // the meridians and parallels every 30°
+      if (p.graticule) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = Math.max(0.6, w * 0.0007);
+        const line = (pts) => { let pen = false; ctx.beginPath(); for (const ll of pts) { const f = toFrame(p.projection, ll, center, p.zoom, w); if (!f) { pen = false; continue; } if (pen) ctx.lineTo(f[0], f[1]); else { ctx.moveTo(f[0], f[1]); pen = true; } } ctx.stroke(); };
+        for (let lon = -180; lon < 180; lon += 30) line(Array.from({ length: 61 }, (_, i) => [lon, -90 + i * 3]));
+        for (let lat = -60; lat <= 60; lat += 30) line(Array.from({ length: 121 }, (_, i) => [-180 + i * 3, lat]));
+      }
+      let reliefData = null;
+      if (p.relief) { try { reliefData = host.asset(p.relief); } catch { reliefData = null; } }
       // the countries: their rings even-odd, so a hole stays a hole
       for (const c of scene.countries) {
         if (!c.rings.length) continue;
@@ -415,6 +511,14 @@ const mapView = {
         if (fill) { ctx.fillStyle = fill; ctx.fill('evenodd'); }
         ctx.strokeStyle = p.plate; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(0.6, w * 0.0006); ctx.stroke(); ctx.globalAlpha = 1;
       }
+      // the relief over land and sea, lighting and shading what is under it
+      if (reliefData && (p.reliefAmount ?? 0.6) > 0) {
+        ctx.save();
+        if (p.projection === 'ortho') { ctx.beginPath(); ctx.arc(0, 0, (w * p.zoom) / 2, 0, Math.PI * 2); ctx.clip(); }
+        ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = Math.min(1, p.reliefAmount ?? 0.6);
+        drawRelief(ctx, reliefData, p, center, w);
+        ctx.restore();
+      }
       // the route brought in: its line, a dot at its head (plan P7.3)
       if (scene.trackLines.length) {
         ctx.strokeStyle = p.accent; ctx.fillStyle = p.accent; ctx.lineWidth = Math.max(2.5, w * 0.0045); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -426,7 +530,7 @@ const mapView = {
       if (bubbles?.hi > 0) {
         const rMax = Math.min(w, h) * 0.07 * Math.max(0.1, p.bubbleSize ?? 1);
         for (const b of bubbles.bubbles) {
-          const at = toFrame(p.projection, [b.lon, b.lat], [p.centerX, p.centerY], p.zoom, w);
+          const at = toFrame(p.projection, [b.lon, b.lat], center, p.zoom, w);
           if (!at) continue;
           const r = rMax * Math.sqrt(Math.abs(b.value) / bubbles.hi);
           ctx.beginPath(); ctx.arc(at[0], at[1], r, 0, Math.PI * 2);
@@ -557,6 +661,8 @@ const map = {
       places: { type: 'string', title: 'Places', description: 'the places or countries to show, separated with commas ("Lyon, Montreal, Dakar", "Brazil", "NYC")' },
       route: { type: 'boolean', title: 'Route', description: 'the places joined as great circles, drawn on in order, the camera flying from one to the next' },
       track: { type: 'string', title: 'Route', description: 'a route brought in (a GPX, KML or GeoJSON file, by its asset id or name): the map framed on it, its line drawn on over the shot' },
+      relief: { type: 'boolean', title: 'Relief', description: 'the mountains and the sea floor shaded on the map (NASA Blue Marble)' },
+      spin: { type: 'number', title: 'Spin', description: 'the globe turning, in degrees a second (negative: westwards)' },
       regions: { type: 'boolean', title: 'Regions', description: 'the states, provinces or départements of the countries shown, each drawn with its border; a name among them (or a group, such as Bretagne) is highlighted' },
       detail: { enum: ['110m', '50m'], title: 'Detail', description: 'the small world at 110m, the cities at 50m; picked from the zoom by default' },
       projection: { enum: ['equirect', 'naturalEarth', 'mercator', 'ortho'], title: 'Projection', description: 'picked from what is shown by default: a globe for the world, Mercator for a city' },
@@ -652,6 +758,20 @@ const map = {
     }
     // the flight: the camera on each place in turn, the route drawing as it flies, then the whole map
     let camera = { centerX: center[0], centerY: center[1], zoom: camZoom }, progress = {}, seconds = Math.max(2.5, a.seconds ?? 4);
+    // the relief (plan P7.4): the pack's file copied once into the project, shared by every map
+    let reliefProps = {};
+    if (a.relief) {
+      const reliefPath = 'assets/maps/relief-1024.json';
+      let rid = Object.entries(ctx.doc.assets).find(([, x]) => x.src === reliefPath)?.[0];
+      if (!rid) {
+        const src = await ctx.writeFile(reliefPath, await ctx.packFile('relief-1024.json'));
+        rid = 'maps-relief';
+        for (let n = 2; ctx.doc.assets[rid]; n++) rid = `maps-relief-${n}`;
+        ops.push({ op: 'add', path: `/assets/${rid}`, value: { type: 'json', src, name: 'Relief (NASA Blue Marble)' } });
+      }
+      reliefProps = { relief: rid };
+    }
+    const spinProps = Number.isFinite(a.spin) && a.spin ? { spin: a.spin } : {};
     // the route draws itself on over most of the shot
     const trackProps = track ? { track: trackId, trackProgress: { $k: [{ t: 0.3, v: 0 }, { t: +(seconds * 0.85).toFixed(2), v: 1 }] } } : {};
     if (routes.length) {
@@ -672,7 +792,7 @@ const map = {
       props: {
         shapes: sid, projection, ...camera,
         highlight: regionNames.length ? regionNames : found.filter((f) => f.kind === 'country').map((f) => f.name),
-        pins, routes, ...progress, ...trackProps,
+        pins, routes, ...progress, ...trackProps, ...reliefProps, ...spinProps,
       },
     };
     ops.push({ op: 'add', path: `/compositions/${cid}`, value: { name: `Map · ${title}`, width: comp.width, height: comp.height, fps: comp.fps ?? 30, duration: seconds, background: comp.background, layers: { map: layer }, order: ['map'] } });
@@ -731,12 +851,17 @@ const mapLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/maps', name: 'maps', version: '1.4.0', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
+export const meta = { id: 'tramme/maps', name: 'maps', version: '1.5.0', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
 export const nodes = [mapView];
 export const tools = [map];
 export const checks = [mapLegibility];
 export const messages = {
   fr: {
+    "Spin": "Rotation", "Meridians and parallels": "Méridiens et parallèles", "Relief": "Relief", "Relief strength": "Force du relief",
+    "the globe turning (or the map sliding) this many degrees a second; negative: westwards": "le globe qui tourne (ou la carte qui glisse) de tant de degrés par seconde ; négatif : vers l’ouest",
+    "the shaded relief the tool writes (from NASA Blue Marble), lighting and shading the map": "le relief ombré que l’outil écrit (d’après Blue Marble de la NASA), qui éclaire et ombre la carte",
+    "the mountains and the sea floor shaded on the map (NASA Blue Marble)": "les montagnes et les fonds marins ombrés sur la carte (Blue Marble de la NASA)",
+    "the globe turning, in degrees a second (negative: westwards)": "le globe qui tourne, en degrés par seconde (négatif : vers l’ouest)",
     "Show values as": "Valeurs en", "fill": "aplat", "bubbles": "bulles", "Bubble size": "Taille des bulles", "Route": "Itinéraire", "Route drawn": "Itinéraire tracé",
     "the countries or regions filled, or a bubble on each whose area is its value (also at a row's own lon and lat)": "les pays ou régions remplis, ou une bulle sur chacun dont l’aire est sa valeur (aussi à la longitude et latitude d’une ligne)",
     "a GPX, KML or GeoJSON brought in: its line drawn, its named points pinned": "un GPX, KML ou GeoJSON importé : son tracé dessiné, ses points nommés épinglés",

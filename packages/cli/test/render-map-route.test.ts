@@ -41,3 +41,41 @@ describe.skipIf(!CHROME)('a route and bubbles on a map', () => {
     expect(big / small).toBeCloseTo(2, 0);
   }, 60_000);
 });
+
+describe.skipIf(!CHROME)('a turning globe and the relief', () => {
+  let page: AuditPage, units: typeof import('../../../scripts/audit/units.ts');
+  beforeAll(async () => { units = await import('../../../scripts/audit/units.ts'); page = await units.openAuditPage(); }, 120_000);
+  afterAll(async () => { await page?.close(); });
+  const W = 960, H = 540;
+  const json = (v: unknown) => `data:application/json,${encodeURIComponent(JSON.stringify(v))}`;
+  const shot = async (props: any, assets: Record<string, string>, t = 1) => {
+    const doc: any = units.docOf(units.units.find((x) => x.name === 'map.view')!, { centerX: 0, centerY: 0, zoom: 1, plate: '#000000', labels: false, legend: false, accent: '#FF0000', ...props });
+    for (const [id, src] of Object.entries(assets)) doc.assets[id] = { type: 'json', src };
+    doc.compositions.main.layers.a.props.shapes = 'shapes';
+    doc.compositions.main.background = '#000000';
+    await page.call('open', doc, { raster: 'cpu' });
+    const r = await page.call('still', t);
+    expect(r.errors).toEqual([]);
+    return page.pixels(r.url, W, H);
+  };
+
+  it('turns the globe by its spin', async () => {
+    // a pin at 90° east on the equator: off to the right at the start, in the middle after a second at 90°/s
+    const props = { projection: 'ortho', spin: 90, pins: [{ name: 'p', lon: 90, lat: 0 }], land: '#202020' };
+    const assets = { shapes: json({ countries: [] }) };
+    const red = (px: ArrayLike<number>) => { let n = 0, sx = 0; for (let i = 0; i < W * H; i++) if (px[i * 3] > 180 && px[i * 3 + 1] < 80) { n++; sx += i % W; } return n ? sx / n : -1; };
+    const start = await shot(props, assets, 0), later = await shot(props, assets, 1);
+    expect(red(start)).toBeGreaterThan(W / 2 + 100);
+    expect(Math.abs(red(later) - W / 2)).toBeLessThan(6);
+  }, 60_000);
+
+  it('shades the land with the relief', async () => {
+    // Tibet (85 to 95° east, 30 to 34° north) on a flat grey land: even without the relief, varied with it
+    const assets = { shapes: 'plugins/maps/countries-110m.json', relief: 'plugins/maps/relief-1024.json' };
+    const spread = (px: ArrayLike<number>) => { const vs: number[] = []; for (let y = 178; y < 190; y++) for (let x = 707; x < 735; x++) vs.push(px[(y * W + x) * 3]); const m = vs.reduce((a, b) => a + b, 0) / vs.length; return Math.sqrt(vs.reduce((a, b) => a + (b - m) ** 2, 0) / vs.length); };
+    const plain = await shot({ projection: 'equirect', land: '#808080' }, assets);
+    const shaded = await shot({ projection: 'equirect', land: '#808080', relief: 'relief', reliefAmount: 1 }, assets);
+    expect(spread(plain)).toBeLessThan(3);
+    expect(spread(shaded)).toBeGreaterThan(8);
+  }, 90_000);
+});

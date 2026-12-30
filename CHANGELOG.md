@@ -316,6 +316,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Maps: first-level regions (states, provinces, départements) for every country, highlighted by name, code or group and coloured by value.
 - Maps: places and countries found and written in French (Natural Earth names, the browser's own country names).
 - Maps: values as proportional bubbles, and routes brought in from GPX, KML or GeoJSON drawn on along their length.
+- Maps: a turning globe cut cleanly at its rim, meridians and parallels, and shaded relief from NASA Blue Marble.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
