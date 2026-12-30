@@ -4,7 +4,7 @@
 // A filled shape keeps its holes; an outline is one contour per layer, the
 // kit's curves for the draw-on.
 
-import { pointer, type Op, type ToolType } from '@tramme/core';
+import { pointer, ToolError, type Op, type ToolType } from '@tramme/core';
 import { readSvg, type SvgItem, type SvgShape } from '@tramme/interop';
 import { adder } from './templates.ts';
 import { freshId } from './model.ts';
@@ -40,7 +40,7 @@ const svgPaths: ToolType<{
   },
   run(a, ctx) {
     const asset = ctx.doc.assets[a.asset];
-    if (!asset) throw new Error(`unknown asset: ${a.asset}`);
+    if (!asset) throw new ToolError('needs-svg', `unknown asset: ${a.asset}`);
     return (async () => {
       const text = await ctx.readText(asset.src);
       if (!text) throw new Error(`"${asset.src}" is not a text file of the project`);

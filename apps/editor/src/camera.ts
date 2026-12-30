@@ -2,7 +2,7 @@
 // figure) and come back, keyed on the composition camera, with the framing
 // kept readable. A pure function frames the detail; the tool keys the move.
 
-import { quadBounds, pointer, type Op, type ToolContext, type ToolType, type Vec2 } from '@tramme/core';
+import { pointer, quadBounds, ToolError, type Op, type ToolContext, type ToolType, type Vec2 } from '@tramme/core';
 import { samplePushScene } from './isolated-quads.ts';
 
 interface Box { x: number; y: number; w: number; h: number }
@@ -55,7 +55,7 @@ const pushIn: ToolType<Input> = {
   },
   async run(a, ctx: ToolContext) {
     const comp = ctx.doc.compositions[ctx.compId];
-    if (!comp.layers[a.layer]) throw new Error(`${a.layer}: no such layer in the composition`);
+    if (!comp.layers[a.layer]) throw new ToolError('needs-layer', `${a.layer}: no such layer in the composition`);
     const none = (why: string) => ({ ops: [] as Op[], text: `${a.layer} ${why}: nothing was proposed.` });
     let target: Box;
     let scene: Awaited<ReturnType<typeof samplePushScene>>;

@@ -8738,6 +8738,25 @@
     "no-picture": "Ce fichier ne contient pas d’image (un son seul, ou un fichier abîmé). Choisissez une vidéo ou une image, ou importez à nouveau le fichier.",
     "detach-what": "Sélectionnez l’instance de composant à détacher, dans les calques ou dans l’image, puis réessayez.",
     "no-voice": "Aucune voix à écouter. Choisissez les calques qui parlent, indiquez qu’un son est une voix dans sa section Son, ou transcrivez d’abord la voix.",
-    "no-transcript": "Il n’y a pas de transcription à lire. Transcrivez d’abord la voix : le bouton Transcrire du clip, puis réessayez."
+    "no-transcript": "Il n’y a pas de transcription à lire. Transcrivez d’abord la voix : le bouton Transcrire du clip, puis réessayez.",
+    "needs-image": "Choisissez une image : sélectionnez un calque image, ou importez une image dans le projet.",
+    "needs-svg": "Choisissez un fichier SVG du projet (un logo, une icône), ou importez-en un d’abord.",
+    "not-said": "« {text} » n’est pas dit près de la tête de lecture. Placez-la là où il est dit, ou désactivez « Dit ».",
+    "needs-text": "Écrivez les mots à afficher, puis réessayez.",
+    "needs-data": "Écrivez les valeurs en libellé et nombre, séparés par des virgules : Lundi : 12, Mardi : 30.",
+    "too-many": "C’est trop : gardez-en {max} au plus, puis réessayez.",
+    "needs-digits": "Écrivez un chiffre avec des nombres (1 250, 98 %, 3,2 M), puis réessayez.",
+    "needs-logo": "Importez d’abord le logo dans le projet (déposez le fichier sur la fenêtre), puis réessayez.",
+    "needs-items": "Écrivez-en au moins {min}, un par ligne, puis réessayez.",
+    "needs-media": "Importez au moins {min} vidéos ou images dans le projet, puis réessayez.",
+    "needs-choice": "Choisissez-en un dans la liste, puis réessayez.",
+    "needs-name": "Donnez-lui un nom, puis réessayez.",
+    "needs-layers": "Sélectionnez d’abord les calques, dans l’image ou dans la liste des calques.",
+    "needs-component": "Choisissez un composant du projet. Créez-en un d’abord : sélectionnez des calques, puis Créer un composant.",
+    "needs-layer": "Sélectionnez d’abord le calque, dans l’image ou dans la liste des calques.",
+    "needs-colours": "Donnez un logo ou une image du projet, ou l’adresse d’une page web avec ses couleurs.",
+    "needs-events": "Écrivez les événements, un par ligne : le temps, le nom, puis ce qui change (3,1 Essence cash -18).",
+    "needs-event-list": "Créez d’abord une liste d’événements avec l’outil Événements, puis réessayez.",
+    "events-unread": "Certaines lignes n’ont pas pu être lues. Écrivez chacune ainsi : le temps, le nom, puis ce qui change (3,1 Essence cash -18)."
   }
 }

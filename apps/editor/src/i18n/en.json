@@ -6093,6 +6093,25 @@
     "no-picture": "This file holds no picture (a sound only, or a damaged file). Choose a video or a picture, or bring the file in again.",
     "detach-what": "Select the instance of a component to detach, in the layers or in the picture, then try again.",
     "no-voice": "No voice to listen to. Choose the layers that speak, mark a sound as a voice in its Sound section, or transcribe the voice first.",
-    "no-transcript": "There is no transcript to read. Transcribe the voice first: the Transcribe button on the clip, then try again."
+    "no-transcript": "There is no transcript to read. Transcribe the voice first: the Transcribe button on the clip, then try again.",
+    "needs-image": "Choose a picture: select an image layer, or bring a picture into the project.",
+    "needs-svg": "Choose an SVG file of the project (a logo, an icon), or bring one in first.",
+    "not-said": "“{text}” is not said near the playhead. Move the playhead to where it is said, or turn off “Spoken”.",
+    "needs-text": "Write the words to show, then try again.",
+    "needs-data": "Write the values as label and number, separated by commas: Monday: 12, Tuesday: 30.",
+    "too-many": "That is too many: keep {max} at most, then try again.",
+    "needs-digits": "Write a figure with digits (1,250, 98 %, 3.2 M), then try again.",
+    "needs-logo": "Bring the logo into the project first (drop the file on the window), then try again.",
+    "needs-items": "Write at least {min}, one per line, then try again.",
+    "needs-media": "Bring at least {min} videos or pictures into the project, then try again.",
+    "needs-choice": "Choose one in the list, then try again.",
+    "needs-name": "Give it a name, then try again.",
+    "needs-layers": "Select the layers first, in the picture or in the list of layers.",
+    "needs-component": "Choose a component of the project. Make one first: select layers, then Make a component.",
+    "needs-layer": "Select the layer first, in the picture or in the list of layers.",
+    "needs-colours": "Give a logo or a picture of the project, or the address of a web page with its colours.",
+    "needs-events": "Write the events, one per line: time, name, then what changes (3.1 Petrol cash -18).",
+    "needs-event-list": "Make an event list first with the Events tool, then try again.",
+    "events-unread": "Some lines could not be read. Write each as: time, name, then what changes (3.1 Petrol cash -18)."
   }
 }

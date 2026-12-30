@@ -5,7 +5,7 @@
 // tools of the engine, corners kept sharp. No Potrace (GPL).
 
 import { quantize, applyPalette } from 'gifenc';
-import { applyOps, frameImage, simplifyPath, type ImageFit, type Op, type PathValue, type ToolType, type Vec2 } from '@tramme/core';
+import { applyOps, frameImage, simplifyPath, ToolError, type ImageFit, type Op, type PathValue, type ToolType, type Vec2 } from '@tramme/core';
 import { loadImage } from './perception.ts';
 import { insertOps } from './model.ts';
 import { adder } from './templates.ts';
@@ -194,7 +194,7 @@ const vectorize: ToolType<{ layer?: string; asset?: string; colours?: number; de
     const layer = layerId ? c.layers[layerId] : undefined;
     if (layerId && layer?.type !== 'image') throw new Error(`${layerId}: an image layer is expected`);
     const asset = layer ? String(layer.props?.image ?? '') : a.asset ?? Object.entries(ctx.doc.assets).find(([, x]) => x.type === 'image')?.[0];
-    if (!asset || ctx.doc.assets[asset]?.type !== 'image') throw new Error('no image to trace: select an image layer or give an image of the project');
+    if (!asset || ctx.doc.assets[asset]?.type !== 'image') throw new ToolError('needs-image', 'no image to trace: select an image layer or give an image of the project');
     return (async () => {
       const img = await loadImage(ctx.assetUrl(asset));
       // traced at most 640 px across (360 for little detail): enough for a logo, quick enough

@@ -6,7 +6,7 @@
 // vocabulary: the assistant runs it (use_tool), the user too (/ menu).
 
 import type { EaseSpec, Fitted, KitType, Op, PathValue, ToolContext, ToolType, TrammeDoc, Vec2 } from '@tramme/core';
-import { arcPoints, drawnPathOf, pointer, readableSize, safeArea, spokenTimes, readData, splitItems } from '@tramme/core';
+import { arcPoints, drawnPathOf, pointer, readableSize, readData, safeArea, splitItems, spokenTimes, ToolError } from '@tramme/core';
 import { fit, measure } from './fit.ts';
 
 export { fit, measure };
@@ -92,7 +92,7 @@ const kineticTitle: ToolType<TitleArgs> = {
     if (!a.spoken) return kineticOf(a, ctx);
     return spokenOf(ctx).then((words) => {
       const found = spokenTimes(words, a.text, a.at ?? ctx.time, 15);
-      if (!found) throw new Error(`kinetic-title: "${a.text}" is not said near ${r(a.at ?? ctx.time)} s: give the start where it is said, or leave spoken out`);
+      if (!found) throw new ToolError('not-said', `kinetic-title: "${a.text}" is not said near ${r(a.at ?? ctx.time)} s: give the start where it is said, or leave spoken out`, { text: a.text });
       const times = found.times.map((x) => r(Math.max(0, x - 0.08))), at = times[0];
       return kineticOf({ ...a, at, duration: a.duration ?? Math.max(1, r(found.said.e + 1.5 - at)) }, ctx, times);
     });
@@ -105,7 +105,7 @@ const kindOf = (a: TitleArgs) => a.style ?? 'rise';
 function kineticOf(a: TitleArgs, ctx: ToolContext, times?: number[]) {
   const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 3));
   const u = Math.min(c.width, c.height), weight = 800, area = safeArea(c.width, c.height);
-  if (!a.text.trim()) throw new Error('kinetic-title: text is empty');
+  if (!a.text?.trim()) throw new ToolError('needs-text', 'kinetic-title: text is empty');
   // balanced lines in the safe area, smaller when the title is long (plan C1); a size asked for is where it starts
   const want = a.size ?? Math.round(u * (c.height > c.width ? 0.1 : 0.085));
   // a word is laid alone (its own layer): a little room for what a line measured whole and a row of words differ by
@@ -178,8 +178,8 @@ const barChart: ToolType<ChartArgs> = {
   ai: { when: 'comparing 2 to 8 values; the highest bar in the accent colour draws the eye', avoid: 'more than 8 bars, or values that need decimals to differ' },
   run(a, ctx) {
     const read = readData(a.data), rows = read.rows;
-    if (rows.length < 1) throw new Error(`bar-chart: no value in data (expected "Label: 12, Other: 30")${read.unread.length ? `; not understood: ${read.unread.map((x) => `"${x}"`).join(', ')}` : ''}`);
-    if (rows.length > 12) throw new Error('bar-chart: 12 bars at most');
+    if (rows.length < 1) throw new ToolError('needs-data', `bar-chart: no value in data (expected "Label: 12, Other: 30")${read.unread.length ? `; not understood: ${read.unread.map((x) => `"${x}"`).join(', ')}` : ''}`);
+    if (rows.length > 12) throw new ToolError('too-many', 'bar-chart: 12 bars at most', { max: 12 });
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 5));
     // the plot from the lowest value to the highest, zero included: a negative bar hangs under the axis (plan C9)
     const u = Math.min(c.width, c.height), top = Math.max(...rows.map((x) => x.value), 0), low = Math.min(...rows.map((x) => x.value), 0), span = Math.max(top - low, 1e-9), area = safeArea(c.width, c.height);
@@ -239,7 +239,7 @@ const stat: ToolType<StatArgs> = {
   },
   ai: { when: 'one striking number said in the voice-over or the key result of a story' },
   run(a, ctx) {
-    if (!/\d/.test(a.value)) throw new Error('stat: the value needs digits');
+    if (!/\d/.test(a.value)) throw new ToolError('needs-digits', 'stat: the value needs digits');
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 3));
     const u = Math.min(c.width, c.height), area = safeArea(c.width, c.height), cx = r(area.x + area.w / 2);
     // the figure as wide as the safe area at most, its line under it on two lines at most (plan C1)
@@ -315,7 +315,7 @@ const quote: ToolType<{ text: string; author?: string; at?: number; duration?: n
   run(a, ctx) {
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 5));
     const u = Math.min(c.width, c.height), weight = 500, area = safeArea(c.width, c.height);
-    if (!a.text.trim()) throw new Error('quote: text is empty');
+    if (!a.text?.trim()) throw new ToolError('needs-text', 'quote: text is empty');
     // balanced lines in the safe area, smaller for a long quote (plan C1); each word its own layer, so a little room
     const fitted = fit(doc, a.text, { width: area.w * 0.97, lines: 6, max: a.text.length > 120 ? Math.round(u * 0.062) : Math.round(u * 0.075), min: Math.round(u * 0.035), weight, font: s.display });
     const size = Math.round(fitted.size), lines = fitted.lines.map((l) => l.split(' ').filter(Boolean)), words = lines.flat();
@@ -365,7 +365,7 @@ const logoReveal: ToolType<{ logo?: string; name?: string; style?: 'iris' | 'wip
     const u = Math.min(c.width, c.height);
     const images = Object.entries(doc.assets).filter(([, x]) => x.type === 'image');
     const id = a.logo ?? mediaAssetsOf(doc, ctx.compId, ctx.selection, ['image'])[0] ?? images.filter(([aid, x]) => !isToolAsset(aid, x)).at(-1)?.[0];
-    if (!id) throw new Error('logo-reveal: the project has no picture for the logo: join one to a message and run again');
+    if (!id) throw new ToolError('needs-logo', 'logo-reveal: the project has no picture for the logo: join one to a message and run again');
     const { add, done } = adder(doc, ctx.compId);
     // the logo and its name on the safe area's middle, the name on two lines at most within it (plan C1)
     const area = safeArea(c.width, c.height), cxa = area.x + area.w / 2;
@@ -409,8 +409,8 @@ const listRecipe: ToolType<{ items: string; title?: string; marker?: 'check' | '
   ai: { when: '3 to 5 points said one by one in the voice-over; the marker ties them together', avoid: 'more than 6 items, or items longer than about 8 words' },
   run(a, ctx) {
     const items = splitItems(a.items);
-    if (!items.length) throw new Error('list: no item in items');
-    if (items.length > 8) throw new Error('list: 8 items at most');
+    if (!items.length) throw new ToolError('needs-items', 'list: no item in items', { min: 1 });
+    if (items.length > 8) throw new ToolError('too-many', 'list: 8 items at most', { max: 8 });
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 5));
     const u = Math.min(c.width, c.height), marker = a.marker ?? 'check', area = safeArea(c.width, c.height), step = Math.max(s.stagger * 2, 0.14);
     // the numbers sit on dots of the accent: the plate's colour reads there, the ink (often the accent's neighbour in light) does not
@@ -479,8 +479,8 @@ const timeline: ToolType<{ data: string; title?: string; at?: number; duration?:
   ai: { when: 'a history, a roadmap or the steps of a process, in order; 3 to 5 events stay readable', avoid: 'more than 6 events, or facts longer than about 6 words' },
   run(a, ctx) {
     const events = parseEvents(a.data);
-    if (events.length < 2) throw new Error('timeline: two events at least (expected "2020: Launch, 2022: Series B")');
-    if (events.length > 8) throw new Error('timeline: 8 events at most');
+    if (events.length < 2) throw new ToolError('needs-items', 'timeline: two events at least (expected "2020: Launch, 2022: Series B")', { min: 2 });
+    if (events.length > 8) throw new ToolError('too-many', 'timeline: 8 events at most', { max: 8 });
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 5));
     const u = Math.min(c.width, c.height), area = safeArea(c.width, c.height), span = area.w, n = events.length, slot = span / n;
     // each event's words within its reach (two slots, as its neighbours sit on the other side, and never past the safe area), at one size for all (plan C1)
@@ -638,7 +638,7 @@ const splitScreen: ToolType<{ assets?: string[]; layout?: SplitLayout; place?: P
     const room = a.layout === 'pip' ? 2 : a.layout === 'half' ? 2 : a.layout === 'thirds' || a.layout === 'triptych' ? 3 : SPLIT_MAX;
     const ids = all.slice(0, Math.min(want, room));
     const left = a.assets?.length || selected.length >= 2 ? all.slice(ids.length) : [];
-    if (ids.length < 2) throw new Error(`split-screen: two media at least are needed (${ids.length} found)`);
+    if (ids.length < 2) throw new ToolError('needs-media', `split-screen: two media at least are needed (${ids.length} found)`, { min: 2 });
     const n = ids.length, u = Math.min(c.width, c.height), gap = r(a.gap ?? Math.max(3, u * 0.008));
     const { layout, cells: laid } = splitCells(n, a.layout ?? 'auto', c.width, c.height, gap, a.place ?? 'bottomRight');
     const round = layout === 'pip' && a.shape === 'circle';
@@ -680,7 +680,7 @@ const splitScreen: ToolType<{ assets?: string[]; layout?: SplitLayout; place?: P
 // ── a journey on a map ───────────────────────────────────────
 /** "0.2,0.3 0.5,0.6 0.8,0.4": the stops as fractions of the frame, in order (written with or without spaces after the commas) */
 export function parseStops(stops: string): Vec2[] {
-  return [...stops.matchAll(/([0-9.]+)\s*[,;]\s*([0-9.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as Vec2).filter((v) => v.every((x) => Number.isFinite(x)));
+  return [...(stops ?? '').matchAll(/([0-9.]+)\s*[,;]\s*([0-9.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as Vec2).filter((v) => v.every((x) => Number.isFinite(x)));
 }
 
 const mapJourney: ToolType<{ stops: string; names?: string; map?: string; at?: number; duration?: number }> = {
@@ -699,8 +699,8 @@ const mapJourney: ToolType<{ stops: string; names?: string; map?: string; at?: n
   ai: { when: 'telling a route: a trip, a tour, a delivery; two to five stops stay readable', avoid: 'more than six stops, or stops outside the frame' },
   run(a, ctx) {
     const stops = parseStops(a.stops);
-    if (stops.length < 2) throw new Error('map-journey: two stops at least (expected "0.18,0.32 0.5,0.62")');
-    if (stops.length > 6) throw new Error('map-journey: six stops at most');
+    if (stops.length < 2) throw new ToolError('needs-items', 'map-journey: two stops at least (expected "0.18,0.32 0.5,0.62")', { min: 2 });
+    if (stops.length > 6) throw new ToolError('too-many', 'map-journey: six stops at most', { max: 6 });
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at);
     const u = Math.min(c.width, c.height), pts = stops.map(([fx, fy]) => [r(fx * c.width), r(fy * c.height)] as Vec2);
     // the names separated as the stops are: by semicolons or lines when there are any (« Paris; Rome; Le Caire »), else by commas
@@ -796,7 +796,7 @@ const kit: ToolType<{ kit: string; scheme?: 'light' | 'dark'; background?: boole
   ai: { when: 'at the start of a project or when the user asks for a style; apply it before recipes so they pick it up' },
   run(a, ctx) {
     const found = ctx.registry.listKits().find((k) => k.kit.name === a.kit);
-    if (!found) throw new Error(`unknown kit: ${a.kit} (${ctx.registry.listKits().map((k) => k.kit.name).join(', ')})`);
+    if (!found) throw new ToolError('needs-choice', `unknown kit: ${a.kit} (${ctx.registry.listKits().map((k) => k.kit.name).join(', ')})`);
     return kitApply(found.kit, ctx, a);
   },
 };

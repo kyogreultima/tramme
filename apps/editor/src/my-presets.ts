@@ -4,7 +4,7 @@
 // exports `meta` and `presets` as JSON and nothing else, so it can travel (a .tramme-preset file, the
 // marketplace) and be read without running anything. The files it uses go in its package beside it.
 
-import { presetFrom, presetKindsOf, pointer, type Op, type PresetKind, type PresetType, type Registry, type ToolType, type TrammeDoc } from '@tramme/core';
+import { pointer, presetFrom, presetKindsOf, ToolError, type Op, type PresetKind, type PresetType, type Registry, type ToolType, type TrammeDoc } from '@tramme/core';
 import { t } from './i18n/index.ts';
 import { writePluginPackage } from '@tramme/project';
 import { installed, installFile, installWithFiles, type Installed } from './installed.ts';
@@ -27,7 +27,7 @@ export interface PresetEnv { doc: TrammeDoc; compId: string; selection: readonly
 export async function savePreset(a: PresetAsk, ctx: PresetEnv): Promise<{ ops: Op[]; label: string; text: string; notice: string }> {
   const id = a.layer ?? ctx.selection[0];
   const c = ctx.doc.compositions[ctx.compId], layer = id ? c?.layers[id] : undefined;
-  if (!id || !layer) throw new Error('choose the layer to keep as a preset');
+  if (!id || !layer) throw new ToolError('needs-layer', 'choose the layer to keep as a preset');
   const kinds = presetKindsOf(layer, ctx.registry);
   const kind = a.kind ?? kinds[0];
   if (!kinds.includes(kind)) throw new Error(`${id} has no ${kind} to keep (it has: ${kinds.join(', ')})`);

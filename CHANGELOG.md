@@ -508,6 +508,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Guided tours: they wait until the interface is left alone, never open over a window, stand beside what they describe (a sheet on a phone) and offer « Never again ».
 - Escape in a text field gives the typed words up instead of saving them.
 - The Studio screen filled the window again (a voice panel's class had squeezed it to a strip); the Simple bar, the notes' head and the settings' section head wrap on a phone; the settings' buttons keep their height; a cut property name reads in full on its help card.
+- Kinetic title, quote and map journey no longer crash when run with nothing written; the menu's recipes say what to do in your language.
 
 ## [0.39.1] - 2026-12-07
 

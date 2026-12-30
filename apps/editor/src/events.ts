@@ -6,7 +6,7 @@
 // everything that tells the story. All of it is a tool of the editor's
 // vocabulary: the assistant runs it (use_tool), the user too (/ menu).
 
-import { eventsReader, isColor, isEventList, parseFormatted, pointer, safeArea, type Composition, type EventList, type EventsReader, type TimedEvent, type ToolContext, type ToolType, type TotalSpec, readNumber } from '@tramme/core';
+import { eventsReader, isColor, isEventList, parseFormatted, pointer, readNumber, safeArea, ToolError, type Composition, type EventList, type EventsReader, type TimedEvent, type ToolContext, type ToolType, type TotalSpec } from '@tramme/core';
 import { CAP, receiptRows, rowStarts } from '@tramme/nodes';
 import { t } from './i18n/index.ts';
 import { parseTime, slug } from './model.ts';
@@ -51,7 +51,7 @@ export function parseEvents(text: string, fps: number): TimedEvent[] {
     }
     out.push({ id: '', t: at, label, ...(detail ? { detail } : {}), ...(Object.keys(values).length ? { values } : {}), ...(Object.keys(set).length ? { set } : {}) });
   }
-  if (bad.length) throw new Error(`events: cannot read ${bad.map((l) => `"${l}"`).join(', ')}: expected "time label key ±value (or key =value) | detail", e.g. "3.1 Petrol cash -18"`);
+  if (bad.length) throw new ToolError('events-unread', `events: cannot read ${bad.map((l) => `"${l}"`).join(', ')}: expected "time label key ±value (or key =value) | detail", e.g. "3.1 Petrol cash -18"`);
   return out;
 }
 
@@ -132,7 +132,7 @@ const eventList: ToolType<ListArgs> = {
       if (raw && typeof raw === 'object' && !Array.isArray(raw)) { given ??= (raw as EventList).totals; raw = (raw as EventList).events; }
     }
     const events = withIds(typeof raw === 'string' ? parseEvents(raw, c.fps) : eventsOf(Array.isArray(raw) ? raw : []));
-    if (!events.length) throw new Error('events: no event; write them as "time label key ±value", e.g. "3.1 Petrol cash -18; 4.5 Laugh laughs +1"');
+    if (!events.length) throw new ToolError('needs-events', 'events: no event; write them as "time label key ±value", e.g. "3.1 Petrol cash -18; 4.5 Laugh laughs +1"');
     const totals = typeof given === 'string' ? parseTotals(given) : given && typeof given === 'object' ? totalsOf(given) : {};
     const list: EventList = { version: 1, kind: 'events', ...(Object.keys(totals).length ? { totals } : {}), events };
     const name = slug(a.name || ctx.compId).slice(0, 48) || 'story', id = `events-${name}`;
@@ -169,7 +169,7 @@ const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 async function readList(ctx: ToolContext, wanted?: string): Promise<{ id: string; list: EventList; r: EventsReader }> {
   const lists = Object.entries(ctx.doc.assets).filter(([id, a]) => a.type === 'json' && id.startsWith('events-')).map(([id]) => id);
   const id = !wanted ? lists[0] : ctx.doc.assets[wanted] || !ctx.doc.assets[`events-${wanted}`] ? wanted : `events-${wanted}`;
-  if (!id) throw new Error('the project has no event list yet: make one with the events tool');
+  if (!id) throw new ToolError('needs-event-list', 'the project has no event list yet: make one with the events tool');
   if (!ctx.doc.assets[id]) throw new Error(`unknown asset: ${id}${lists.length ? ` (event lists: ${lists.join(', ')})` : ''}`);
   const list = await readJson(ctx, id);
   if (!isEventList(list)) throw new Error(`${id} is not an event list (a JSON { "kind": "events", "events": [...] })`);

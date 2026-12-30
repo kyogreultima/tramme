@@ -83,9 +83,9 @@ const defineComponent: ToolType<{ name: string; layers?: string[]; params?: Para
     example: { name: 'card', params: [{ name: 'title', targets: ['title.text'] }, { name: 'color', targets: ['plate.fill'] }] },
   },
   async run(a, ctx) {
-    if (!a.name?.trim()) throw new Error('define_component: a name is expected');
+    if (!a.name?.trim()) throw new ToolError('needs-name', 'define_component: a name is expected');
     const ids = a.layers?.length ? a.layers : ctx.selection;
-    if (!ids.length) throw new Error('define_component: select layers or pass their ids');
+    if (!ids.length) throw new ToolError('needs-layers', 'define_component: select layers or pass their ids');
     const id = freshId(ctx.doc.compositions, slug(a.name) || 'component');
     const params = Object.fromEntries((objectArg<ParamArg[]>(a.params, 'params') ?? []).map((p) => [p.name, { targets: p.targets, type: p.type, default: p.default, label: p.label }]));
     const plan = defineComponentPlan(ctx.doc, ctx.registry, ctx.compId, ids, { id, name: a.name.trim(), box: await drawnBox(ctx, ids), params });
@@ -141,7 +141,7 @@ const instantiate: ToolType<InstantiateArgs> = {
   },
   run(a, ctx) {
     const c = ctx.doc.compositions[ctx.compId], inner = ctx.doc.compositions[a.component];
-    if (!inner || a.component === ctx.compId) throw new Error(`instantiate: no component "${a.component}" (${Object.keys(ctx.doc.compositions).filter((id) => id !== ctx.compId).join(', ') || 'none'})`);
+    if (!inner || a.component === ctx.compId) throw new ToolError('needs-component', `instantiate: no component "${a.component}" (${Object.keys(ctx.doc.compositions).filter((id) => id !== ctx.compId).join(', ') || 'none'})`);
     const params = objectArg<Record<string, unknown>>(a.params, 'params'), overrides = objectArg<Record<string, unknown>>(a.overrides, 'overrides');
     const rules = objectArg<Record<string, unknown>>(a.rules, 'rules'), time = objectArg<Distribution['time']>(a.time, 'time');
     let layout = objectArg<Layout | string>(typeof a.layout === 'string' && !a.layout.trim().startsWith('{') ? JSON.stringify(a.layout) : a.layout, 'layout');
@@ -268,7 +268,7 @@ const keepComponent: ToolType<{ component: string; name?: string }> = {
   input: { type: 'object', properties: { component: { type: 'string', title: 'Component', description: 'its composition id' }, name: { type: 'string', title: 'Name in the library' } }, required: ['component'] },
   ai: { when: 'the user wants a component (a card, a lower third, a badge) in their other projects' },
   async run({ component, name }, ctx) {
-    if (!ctx.doc.compositions[component]) throw new Error(`component-keep: no composition "${component}"`);
+    if (!ctx.doc.compositions[component]) throw new ToolError('needs-component', `component-keep: no composition "${component}"`);
     const packed = packComponent(ctx.doc, component);
     if ('error' in packed) throw new Error(`component-keep: ${packed.error}`);
     const file = componentFile(name ?? ctx.doc.compositions[component].name);

@@ -4,7 +4,7 @@
 // (plan N8.5: its four corners followed through the video). The render draws
 // the layer alone and carries its box onto the corners in perspective (fx.pin).
 
-import { pointer, type Op, type ToolContext, type ToolType, type Vec2 } from '@tramme/core';
+import { pointer, ToolError, type Op, type ToolContext, type ToolType, type Vec2 } from '@tramme/core';
 import { sampleQuads } from './isolated-quads.ts';
 import { followScreen, parseCorners, videoLayer } from './tracking.ts';
 
@@ -36,7 +36,7 @@ const pin: ToolType<Input> = {
   },
   async run(a, ctx: ToolContext) {
     const comp = ctx.doc.compositions[ctx.compId], layer = comp.layers[a.layer];
-    if (!layer) throw new Error(`${a.layer}: no such layer in the composition`);
+    if (!layer) throw new ToolError('needs-layer', `${a.layer}: no such layer in the composition`);
     if (a.onto === a.layer) throw new Error(`${a.layer} cannot be pinned onto itself`);
     if (!a.corners && !a.onto && a.screen === undefined) throw new Error('say the corners (four points), the layer to follow (onto) or the screen filmed (screen)');
     let props: Record<string, unknown>;

@@ -4,7 +4,7 @@
 // shifted. The assistant saves a piece it will reuse (use_tool), the user
 // from the / menu.
 
-import { pointer, type Layer, type Op, type ToolContext, type ToolType } from '@tramme/core';
+import { pointer, ToolError, type Layer, type Op, type ToolContext, type ToolType } from '@tramme/core';
 import { t } from './i18n/index.ts';
 import { freshId, slug } from './model.ts';
 
@@ -53,10 +53,10 @@ const blockAdd: ToolType<{ name: string; layers?: string[] }> = {
   },
   ai: { when: 'a dressed piece the project will reuse (a title treatment, a lower third, a chart): save it once, place it again with "block-use"', avoid: 'one plain layer; a piece whose times or words only made sense where it was built' },
   async run({ name, layers }, ctx) {
-    if (!name?.trim()) throw new Error('block-add: a name is expected');
+    if (!name?.trim()) throw new ToolError('needs-name', 'block-add: a name is expected');
     const comp = ctx.doc.compositions[ctx.compId];
     const ids = layers?.length ? layers : (ctx.selection ?? []);
-    if (!ids.length) throw new Error('block-add: select layers or pass their ids');
+    if (!ids.length) throw new ToolError('needs-layers', 'block-add: select layers or pass their ids');
     const missing = ids.filter((id) => !comp.layers[id]);
     if (missing.length) throw new Error(`block-add: no such layer in this composition: ${missing.join(', ')}`);
     // the stacking of the composition, kept

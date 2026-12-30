@@ -10,6 +10,7 @@ import { hex, paletteOf, pictureCanvas } from './perception.ts';
 import { BUILTIN_KITS, kitApply } from './recipes.ts';
 import { loadCatalogue, type Catalogue } from './typefaces/catalogue.ts';
 import { FONTSOURCE_PIN, fontFiles } from './typefaces/files.ts';
+import { ToolError } from '@tramme/core';
 
 type RGB = [number, number, number];
 const rgbOf = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
@@ -152,7 +153,7 @@ const kitFrom: ToolType<Input> = {
       colours = { plate: p.plate, ink: p.ink, accent: p.accent, accent2: second };
       from = `"${a.asset}"`;
     }
-    if (!colours) throw new Error('kit-from: give a logo or a picture (asset), or a web page (page) with colours in it');
+    if (!colours) throw new ToolError('needs-colours', 'kit-from: give a logo or a picture (asset), or a web page (page) with colours in it');
     const made = kitFromColours(name, colours, font), near = nearestKit(colours);
     const r = await kitApply(made, ctx, { scheme: a.scheme, font: a.font });
     return { ...r, label: t('kitFrom.done', { name }), text: `A kit "${name}" made from ${from}: plate ${made.tokens.plate.value}, ink ${made.tokens.ink.value}, accent ${made.tokens.accent.value}, accent2 ${made.tokens.accent2.value} (${made.scheme}, the other version on ${made.other!.plate.value}); curves, pace and companions from the kit "${near.name}". ${r.text}` };

@@ -4,7 +4,7 @@
 // out for the composition's format. The assistant uses them so the result is
 // clean and consistent; the user can edit every layer afterwards.
 
-import { layoutDirection, mirroredLayer, plainText, pointer, readableSize, safeArea, type ComponentParam, type Layer, type Op, type TrammeDoc } from '@tramme/core';
+import { layoutDirection, mirroredLayer, plainText, pointer, readableSize, safeArea, ToolError, type ComponentParam, type Layer, type Op, type TrammeDoc } from '@tramme/core';
 import { descent, fit } from './fit.ts';
 import { freshId, slug } from './model.ts';
 import { locale, t } from './i18n/index.ts';
@@ -71,7 +71,7 @@ export const TEMPLATES: Record<string, Template> = {
     title: 'Captions',
     description: 'the words said, a few at a time, the spoken word in color on its pill (transcript required)',
     build(doc, compId, a) {
-      if (!a.transcript || !doc.assets[a.transcript]) throw new Error('captions: a transcription asset is expected (transcript)');
+      if (!a.transcript || !doc.assets[a.transcript]) throw new ToolError('no-transcript', 'captions: a transcription asset is expected (transcript)');
       const { c, add, done } = adder(doc, compId);
       const { accent, font } = look(doc);
       const u = Math.min(c.width, c.height), vertical = c.height > c.width;
