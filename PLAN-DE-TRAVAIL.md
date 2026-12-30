@@ -2278,6 +2278,10 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **S2 · Des modèles qui se remplissent** `fonction` `lu` `L`
   - Un modèle déclare ses champs (textes avec longueur conseillée, images avec cadrage, couleurs, logo, musique, durée) dans le document (`meta.fields`, ajout facultatif). Un panneau simple « Remplir » les montre dans l'ordre du film, l'image suit, un texte trop long se voit tout de suite. « Passer en mode complet » à tout moment. La personne peut faire d'un de ses projets un modèle.
+  - Découpée en trois sous-cases (le format, le panneau et les projets, plus de dix fichiers) :
+  - [ ] **S2.1** Les champs dans le document : `meta.fields` (facultatif) décrit les champs d'un modèle — un texte (calque, propriété, longueur conseillée), une image (asset, cadrage), une couleur (jeton), le logo, la musique, la durée — dans le type, le schéma Zod et le schéma JSON ; la validation signale un champ qui vise un calque, un asset ou un jeton absent ; `fieldsOf` donne les champs déclarés, ou ceux qu'un film laisse voir (ses textes, ses images, ses couleurs de marque) quand il n'en déclare pas ; les 40 modèles déclarent les leurs.
+  - [ ] **S2.2** Le panneau « Remplir » : un onglet qui montre les champs dans l'ordre du film (le moment de chacun, l'image du film suit le champ touché), un texte au-delà de sa longueur conseillée signalé tout de suite, une image remplacée par une autre du projet ou un fichier avec son cadrage, les couleurs de marque, le logo, la musique, la durée ; ouvert d'emblée sur un projet tiré d'un modèle ; « Passer en mode complet » vers l'Atelier.
+  - [ ] **S2.3** Un projet devient un modèle : depuis le menu d'un projet, ses champs relevés et gardés dans le document ; « Vos modèles » sur l'accueil, à côté des modèles fournis, et « Utiliser ce modèle » en fait une copie neuve.
 
 - [ ] **S3 · Ranger ses projets** `fonction` `lu` `M`
   - La recherche par nom existe. Ajouter : dossiers, étiquettes, favoris, tri (date, nom, durée, format), sélection multiple, vignette animée au survol, taille occupée, projets récents ailleurs que sur l'accueil.
