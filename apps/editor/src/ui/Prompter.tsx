@@ -12,15 +12,17 @@ import { draft } from '../attachments.ts';
 import { fileProject, sameFileProject } from '../files.ts';
 import { t } from '../i18n/index.ts';
 import { commit, S, toast } from '../state.ts';
-import { Modal } from './controls.tsx';
+import { Modal, Seg } from './controls.tsx';
+import { layRecording } from './recording-lay.ts';
+import type { RecordSource } from '../recording.ts';
 import { Icon } from './icons.tsx';
 import { importFiles } from './LeftPanel.tsx';
 import { sentencesOf } from '../takes.ts';
 
 type Stage = 'write' | 'count' | 'record' | 'save';
 
-/** the formats a browser records, the most widely read first */
-const KINDS = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
+/** the formats a browser records, the most widely read first: H.264 in an MP4 where it can, VP8 otherwise (a browser that records VP9 in an MP4 may not read it back: plan N11) */
+const KINDS = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm'];
 const kindOf = () => KINDS.find((k) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(k)) ?? '';
 
 /** the script kept with the project when it changed */
@@ -42,7 +44,7 @@ export function PrompterButton({ size = '' }: { size?: '' | 'sm' }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button class={`icon-btn${size ? ` ${size}` : ''}${open ? ' on' : ''}`} title={t('prompter.open')} aria-label={t('prompter.open')} onClick={() => setOpen(true)}><Icon name="doc" /></button>
+      <button data-prompter-open class={`icon-btn${size ? ` ${size}` : ''}${open ? ' on' : ''}`} title={t('prompter.open')} aria-label={t('prompter.open')} onClick={() => setOpen(true)}><Icon name="doc" /></button>
       {open && <Prompter onClose={() => setOpen(false)} />}
     </>
   );
@@ -57,7 +59,10 @@ export function Prompter({ onClose }: { onClose: () => void }) {
   const [count, setCount] = useState(3);
   const [speed, setSpeed] = useState(40);
   const camera = useRef<HTMLVideoElement>(null), roll = useRef<HTMLDivElement>(null);
-  const live = useRef<{ stream: MediaStream; rec?: MediaRecorder; dropped?: boolean; frame?: number } | null>(null);
+  // what is recorded: the camera, the screen, or both side by side, the screen with the computer's sound when asked (plan N11)
+  const [source, setSource] = useState<RecordSource>('camera');
+  const [systemSound, setSystemSound] = useState(true);
+  const live = useRef<{ streams: MediaStream[]; recs: { rec: MediaRecorder; part: 'camera' | 'screen'; started: number }[]; dropped?: boolean; frame?: number; mix?: AudioContext } | null>(null);
   const pace = useRef(speed);
   pace.current = speed;
 
@@ -65,47 +70,81 @@ export function Prompter({ onClose }: { onClose: () => void }) {
     const l = live.current;
     if (!l) return;
     if (l.frame) cancelAnimationFrame(l.frame);
-    for (const track of l.stream.getTracks()) track.stop();
+    for (const s of l.streams) for (const track of s.getTracks()) track.stop();
+    void l.mix?.close().catch(() => {});
     live.current = null;
   };
-  useEffect(() => () => { if (live.current) { live.current.dropped = true; live.current.rec?.state === 'recording' && live.current.rec.stop(); } release(); }, []);
+  const stopAll = () => { for (const r of live.current?.recs ?? []) if (r.rec.state === 'recording') r.rec.stop(); };
+  useEffect(() => () => { if (live.current) { live.current.dropped = true; stopAll(); } release(); }, []);
 
   const kept = () => { keepScript(script); keepBlocks(sentences.map((_, i) => (blocks[i] ?? '').trim())); };
-  const close = () => { if (live.current) live.current.dropped = true; live.current?.rec?.state === 'recording' && live.current.rec.stop(); release(); kept(); onClose(); };
+  const close = () => { if (live.current) live.current.dropped = true; stopAll(); release(); kept(); onClose(); };
   // the blocks to the assistant: its box given the workflow that builds them
   const build = () => { kept(); draft.value = '/blocks '; onClose(); };
 
   const start = async () => {
-    if (!script.trim()) { toast(t('prompter.noScript'), 'error'); return; }
-    keepScript(script);
-    const project = fileProject();
-    let stream: MediaStream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); } catch { toast(t('prompter.noCamera'), 'error'); return; }
-    live.current = { stream };
-    if (camera.current) { camera.current.srcObject = stream; void camera.current.play().catch(() => {}); }
+    // a camera take says the script; a screen may be recorded without one
+    if (!script.trim() && source === 'camera') { toast(t('prompter.noScript'), 'error'); return; }
+    if (script.trim()) keepScript(script);
+    const project = fileProject(), streams: MediaStream[] = [];
+    let cam: MediaStream | null = null, screen: MediaStream | null = null, mix: AudioContext | undefined;
+    try {
+      if (source !== 'screen') { cam = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); streams.push(cam); }
+      if (source !== 'camera') {
+        const shown = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: systemSound });
+        streams.push(shown);
+        if (source === 'screen') {
+          // the screen alone: the voice heard with it, and the computer's sound when the browser gives it, as one sound
+          const mic = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+          if (mic) streams.push(mic);
+          const sounds = [mic, shown].filter((x): x is MediaStream => !!x && x.getAudioTracks().length > 0);
+          if (sounds.length > 1) {
+            mix = new AudioContext();
+            const out = mix.createMediaStreamDestination();
+            for (const x of sounds) mix.createMediaStreamSource(x).connect(out);
+            screen = new MediaStream([...shown.getVideoTracks(), ...out.stream.getAudioTracks()]);
+          } else screen = new MediaStream([...shown.getVideoTracks(), ...(sounds[0]?.getAudioTracks() ?? [])]);
+        } else screen = shown;
+        if (systemSound && !shown.getAudioTracks().length) toast(t('prompter.noSystemSound'), 'info');
+      }
+    } catch {
+      for (const x of streams) for (const tr of x.getTracks()) tr.stop();
+      void mix?.close().catch(() => {});
+      toast(source === 'camera' ? t('prompter.noCamera') : t('prompter.noScreen'), 'error');
+      return;
+    }
+    live.current = { streams, recs: [], mix };
+    if (camera.current) { camera.current.srcObject = cam ?? screen; void camera.current.play().catch(() => {}); }
     setStage('count');
     for (let n = 3; n > 0; n--) { setCount(n); await new Promise((r) => setTimeout(r, 1000)); if (!live.current) return; }
-    const kind = kindOf(), chunks: Blob[] = [];
-    const rec = new MediaRecorder(stream, kind ? { mimeType: kind } : undefined);
-    live.current.rec = rec;
-    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    rec.onstop = async () => {
+    const kind = kindOf(), parts: { part: 'camera' | 'screen'; stream: MediaStream }[] = [...(screen ? [{ part: 'screen' as const, stream: screen }] : []), ...(cam ? [{ part: 'camera' as const, stream: cam }] : [])];
+    const done = parts.map(({ part, stream }) => {
+      const chunks: Blob[] = [], rec = new MediaRecorder(stream, kind ? { mimeType: kind } : undefined), entry = { rec, part, started: 0 };
+      live.current!.recs.push(entry);
+      rec.onstart = () => { entry.started = performance.now(); };
+      rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      return new Promise<{ part: 'camera' | 'screen'; blob: Blob | null; started: number; type: string }>((resolve) => { rec.onstop = () => resolve({ part, blob: chunks.length ? new Blob(chunks, { type: rec.mimeType }) : null, started: entry.started, type: rec.mimeType }); });
+    });
+    // every recorder started in the same moment; each says when it truly began, to lay them in step
+    for (const r of live.current.recs) r.rec.start(1000);
+    void Promise.all(done).then(async (takes) => {
       // a take is dropped by Escape or closing (dropped set), or when the window is already gone
       const dropped = !live.current || !!live.current.dropped;
       release();
-      if (dropped || !chunks.length || !sameFileProject(project)) { setStage('write'); return; }
+      const kept = takes.filter((x) => x.blob);
+      if (dropped || !kept.length || !sameFileProject(project)) { setStage('write'); return; }
       setStage('save');
-      const ext = rec.mimeType.includes('mp4') ? 'mp4' : 'webm';
       const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
       try {
-        await importFiles([new File([new Blob(chunks, { type: rec.mimeType })], `take-${stamp}.${ext}`, { type: rec.mimeType })]);
+        const files = kept.map((x) => new File([x.blob!], `${x.part}-${stamp}.${x.type.includes('mp4') ? 'mp4' : 'webm'}`, { type: x.type }));
+        const ids = await importFiles(files);
         if (!sameFileProject(project)) return;
+        await layRecording(kept.map((x, i) => ({ part: x.part, asset: ids[i], started: x.started })).filter((x) => x.asset));
         // the assistant's box, ready: it transcribes the take and keeps the script's
-        draft.value = t('prompter.askTakes');
+        if (script.trim() && cam) draft.value = t('prompter.askTakes');
         onClose();
       } catch (e) { toast((e as Error).message, 'error'); setStage('write'); }
-    };
-    rec.start(1000);
+    });
     setStage('record');
     // the script scrolls at the pace chosen, from its top
     if (roll.current) roll.current.scrollTop = 0;
@@ -119,7 +158,7 @@ export function Prompter({ onClose }: { onClose: () => void }) {
     };
     live.current.frame = requestAnimationFrame(step);
   };
-  const stop = () => { live.current?.rec?.state === 'recording' && live.current.rec.stop(); };
+  const stop = () => { stopAll(); };
 
   return (
     <Modal title={t('prompter.title')} onClose={close} wide>
@@ -149,11 +188,17 @@ export function Prompter({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div class="prompter-bar">
+          {stage === 'write' && (
+            <span data-record-source={source}><Seg size="sm" value={source} options={[['camera', t('prompter.camera')], ['screen', t('prompter.screen')], ['both', t('prompter.both')]]} onChange={(v) => setSource(v as RecordSource)} /></span>
+          )}
+          {stage === 'write' && source !== 'camera' && (
+            <label class="prompter-sound"><input type="checkbox" checked={systemSound} onChange={(e) => setSystemSound((e.target as HTMLInputElement).checked)} />{t('prompter.systemSound')}</label>
+          )}
           <label class="prompter-speed"><span class="faint">{t('prompter.speed')}</span><input type="range" min={10} max={120} value={speed} onInput={(e) => setSpeed(Number((e.target as HTMLInputElement).value))} /></label>
           <span class="grow" />
           {stage === 'write' && tab === 'blocks' && <button class="btn primary" onClick={build}><Icon name="wand" />{t('prompter.build')}</button>}
-          {stage === 'write' && tab === 'script' && <button class="btn primary" onClick={() => { void start(); }}><Icon name="mic" />{t('prompter.record')}</button>}
-          {stage === 'record' && <button class="btn primary" onClick={stop}><Icon name="stop" />{t('prompter.stop')}</button>}
+          {stage === 'write' && tab === 'script' && <button data-prompter-record class="btn primary" onClick={() => { void start(); }}><Icon name="mic" />{t('prompter.record')}</button>}
+          {stage === 'record' && <button data-prompter-stop class="btn primary" onClick={stop}><Icon name="stop" />{t('prompter.stop')}</button>}
           {stage === 'save' && <span class="faint"><Icon name="spinner" /> {t('prompter.saving')}</span>}
         </div>
       </div>

@@ -6158,6 +6158,13 @@
     "done": "{kept} phrases du script sur {total} gardées, leur dernière bonne prise"
   },
   "prompter": {
+    "camera": "Caméra",
+    "screen": "Écran",
+    "both": "Les deux",
+    "systemSound": "Le son de l'ordinateur",
+    "noScreen": "L'écran n'a pas pu être enregistré : le navigateur n'a pas eu le droit de le partager.",
+    "noSystemSound": "Le navigateur ne donne aucun son avec cet écran : seule votre voix est enregistrée.",
+    "laid": "Poser l'enregistrement",
     "open": "Prompteur : dire le script à la caméra",
     "title": "Prompteur",
     "placeholder": "Écrivez ou collez le script : chaque phrase dite à la caméra, autant de fois qu'il faut. L'assistant garde la dernière bonne prise de chacune.",

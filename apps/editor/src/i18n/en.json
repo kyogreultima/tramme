@@ -3482,6 +3482,13 @@
     "done": "{kept} of {total} sentences of the script kept, their last good take"
   },
   "prompter": {
+    "camera": "Camera",
+    "screen": "Screen",
+    "both": "Both",
+    "systemSound": "The computer's sound",
+    "noScreen": "The screen could not be recorded: the browser was not allowed to share it.",
+    "noSystemSound": "The browser gives no sound with this screen: only your voice is recorded.",
+    "laid": "Lay the recording",
     "open": "Prompter: say the script to the camera",
     "title": "Prompter",
     "placeholder": "Write or paste the script: each sentence said to the camera, as many times as needed. The assistant keeps the last good take of each.",
