@@ -117,7 +117,7 @@ describe.skipIf(!CHROME)('the basic shapes', () => {
         T.select(['a', 'b']);
       });
       await sleep(400);
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')][0]?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-layers"]')?.click(); });
       await page.waitForSelector('.tree-row[data-layer="a"]', { timeout: 5000 });
       await page.click('.tree-row[data-layer="a"]', { button: 'right' });
       await page.waitForSelector('.menu .menu-item');

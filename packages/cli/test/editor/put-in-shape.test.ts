@@ -35,7 +35,7 @@ describe.skipIf(!CHROME)('a picture in a shape', () => {
         const ok = await page.evaluate((l) => { const it = [...document.querySelectorAll<HTMLElement>('.menu .menu-item')].find((x) => x.textContent?.trim() === l); it?.click(); return !!it; }, label);
         if (!ok) throw new Error(`${label}: not in the menu`);
       };
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')][0]?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-layers"]')?.click(); });
       await page.waitForSelector('.tree-row[data-layer="ph"]');
       await page.click('.tree-row[data-layer="ph"]', { button: 'right' });
       await pick('Mettre dans une forme');

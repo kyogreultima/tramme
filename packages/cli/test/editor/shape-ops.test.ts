@@ -35,7 +35,7 @@ describe.skipIf(!CHROME)('operations between shapes', () => {
         for (const it of await page.$$('.menu .menu-item')) if ((await it.evaluate((e) => e.textContent ?? '')).trim().startsWith(label)) { await it.click(); return; }
         throw new Error(`${label}: not in the menu`);
       };
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')][0]?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-layers"]')?.click(); });
       await page.waitForSelector('.tree-row[data-layer="a"]', { timeout: 5000 });
       await page.click('.tree-row[data-layer="a"]', { button: 'right' });
       await pick('Combiner les formes');

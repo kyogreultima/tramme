@@ -11,7 +11,7 @@ import { openProject, startEditor, type Editor } from './editor.ts';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const layerOf = (page: Page, id: string) => page.evaluate((lid) => { const T = (window as any).__tramme; return T.S.doc.peek().compositions[T.S.compId.peek()].layers[lid]; }, id);
 const saveFrom = async (page: Page, id: string, form: { name: string; folder: string; kind: string; where: string }) => {
-  await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')][0]?.click(); });
+  await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-layers"]')?.click(); });
   await page.waitForSelector(`.tree-row[data-layer="${id}"]`, { timeout: 5000 });
   await page.click(`.tree-row[data-layer="${id}"]`, { button: 'right' });
   await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.menu-item')].find((x) => x.textContent?.includes('Save as preset'))?.click(); });

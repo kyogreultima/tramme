@@ -64,7 +64,7 @@ describe.skipIf(!CHROME)('the Animation section', () => {
       await choose(page, 'out', 'Iris');
       expect(await motions(page, id)).toEqual({ in: 'rise:0.8', out: 'iris:0.6' });
       // the layer menu: Animate…, then a loop
-      await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')][0]?.click(); });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-layers"]')?.click(); });
       await page.waitForSelector('.tree-row[data-layer="box"]', { timeout: 5000 });
       await page.click('.tree-row[data-layer="box"]', { button: 'right' });
       await page.evaluate(() => { const b = [...document.querySelectorAll<HTMLElement>('.menu-item')].find((x) => x.textContent?.includes('Animate…')); b?.click(); });

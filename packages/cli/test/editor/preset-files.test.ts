@@ -40,7 +40,7 @@ describe.skipIf(!CHROME)('presets as files', () => {
         T.select(['seal']);
       });
       // kept for every project, through the dialog
-      await a.page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.left-head [role=tab]')][0]?.click(); });
+      await a.page.evaluate(() => { document.querySelector<HTMLElement>('[data-tour="left-tab-layers"]')?.click(); });
       await a.page.waitForSelector('.tree-row[data-layer="seal"]');
       await a.page.click('.tree-row[data-layer="seal"]', { button: 'right' });
       await a.page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.menu-item')].find((x) => x.textContent?.includes('Save as preset'))?.click(); });
