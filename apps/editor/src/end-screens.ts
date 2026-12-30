@@ -100,14 +100,17 @@ export function endScreenOps(doc: TrammeDoc, compId: string, reg: Registry, id: 
     }
     if (kind === 'logo' && logo) { const s = Math.min(box.w, box.h); add('end-logo', { type: 'image', name: t('intros.logo'), transform: { position: [r(box.x + box.w / 2), r(box.y + box.h / 2)] }, props: { image: logo, size: [r(s), r(s)], fit: 'contain' } }); }
   }
-  // everything over what the composition had, entering one after the other, leaving together
+  // everything over what the composition had, entering one after the other (a quarter of a second apart, so the eye follows: plan S1.1), leaving together
   const ops: Op[] = [...tokens, ...layers.map(([k, l]) => ({ op: 'add', path: pointer('compositions', compId, 'layers', k), value: l }) as Op)];
   let next = applyOps(staged, ops.slice(tokens.length)).doc;
   ids.forEach((k, i) => {
     if (i === 0) return;
-    const l = next.compositions[compId].layers[k], more = [...motionOps(next, compId, k, 'in', { kind: 'rise', settings: { delay: +(0.1 + i * 0.06).toFixed(2) } }, motionTarget(reg, l), c.fps), ...motionOps(next, compId, k, 'out', { kind: 'fade' }, motionTarget(reg, l), c.fps)];
-    ops.push(...more);
-    next = applyOps(next, more).doc;
+    // the entrance written first, the exit added to what it wrote (computed from the state before it, the exit replaced the entrance)
+    const enter = motionOps(next, compId, k, 'in', { kind: 'rise', settings: { delay: +(0.15 + (i - 1) * 0.25).toFixed(2) } }, motionTarget(reg, next.compositions[compId].layers[k]), c.fps);
+    next = applyOps(next, enter).doc;
+    const leave = motionOps(next, compId, k, 'out', { kind: 'fade' }, motionTarget(reg, next.compositions[compId].layers[k]), c.fps);
+    next = applyOps(next, leave).doc;
+    ops.push(...enter, ...leave);
   });
   ops.push({ op: 'replace', path: pointer('compositions', compId, 'order'), value: [...c.order, ...ids] });
   return { ops, slots };

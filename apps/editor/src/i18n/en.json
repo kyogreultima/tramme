@@ -4855,5 +4855,60 @@
     "dusk": "Dusk",
     "opal": "Opal",
     "citrus": "Citrus"
+  },
+  "films": {
+    "usageLabel": "Kind of film",
+    "seconds": "{n} s",
+    "ambient": "Soft light",
+    "logoName": "Logo (put yours here)",
+    "musicName": "Music",
+    "shelf": "Templates",
+    "shelfHint": "A whole film to fill in: change the words, put your logo and pictures, export.",
+    "all": "All",
+    "usage": {
+      "sell": "Sell",
+      "inform": "Inform",
+      "people": "People and know-how",
+      "celebrate": "Celebrate and screens"
+    },
+    "making": "Making the film {name}…",
+    "use": "Use this template",
+    "format": "Format",
+    "launch": {
+      "title": "Product launch",
+      "description": "A new product in four beats: its name, why it matters, a figure, where to get it.",
+      "name": "Nova",
+      "tagline": "The simplest way to plan your week",
+      "why": "Why you will love it",
+      "feature1": "Ready in one minute",
+      "feature2": "Works on every device",
+      "feature3": "Your data stays yours",
+      "figure": "2×",
+      "figureText": "faster than before",
+      "available": "Available today",
+      "link1": "nova.example",
+      "link2": "@nova"
+    },
+    "quote": {
+      "title": "Quote",
+      "description": "A sentence that matters, its author, and where it comes from.",
+      "quote": "Simplicity is the ultimate sophistication.",
+      "author": "A designer, somewhere",
+      "kicker": "Words to keep",
+      "source": "Your series name"
+    },
+    "countdown": {
+      "title": "Countdown",
+      "description": "Three, two, one: the moment something starts.",
+      "kicker": "In a moment",
+      "left": "seconds to go",
+      "now": "It starts now"
+    },
+    "logo": {
+      "title": "Animated logo",
+      "description": "Your logo arrives, with your name and a line under it.",
+      "name": "Your name",
+      "tagline": "What you do, in a few words"
+    }
   }
 }

@@ -7478,5 +7478,60 @@
     "dusk": "Crépuscule",
     "opal": "Opale",
     "citrus": "Agrumes"
+  },
+  "films": {
+    "usageLabel": "Type de film",
+    "seconds": "{n} s",
+    "ambient": "Lumière douce",
+    "logoName": "Logo (mettez le vôtre ici)",
+    "musicName": "Musique",
+    "shelf": "Modèles",
+    "shelfHint": "Un film entier à remplir : changez les mots, mettez votre logo et vos images, exportez.",
+    "all": "Tous",
+    "usage": {
+      "sell": "Vendre",
+      "inform": "Informer",
+      "people": "Personnes et savoir-faire",
+      "celebrate": "Fêtes et écrans"
+    },
+    "making": "Fabrication du film {name}…",
+    "use": "Utiliser ce modèle",
+    "format": "Format",
+    "launch": {
+      "title": "Lancement de produit",
+      "description": "Un nouveau produit en quatre temps : son nom, pourquoi il compte, un chiffre, où le trouver.",
+      "name": "Nova",
+      "tagline": "La façon la plus simple d’organiser votre semaine",
+      "why": "Pourquoi vous allez l’aimer",
+      "feature1": "Prêt en une minute",
+      "feature2": "Sur tous vos appareils",
+      "feature3": "Vos données restent à vous",
+      "figure": "2×",
+      "figureText": "plus rapide qu’avant",
+      "available": "Disponible aujourd’hui",
+      "link1": "nova.example",
+      "link2": "@nova"
+    },
+    "quote": {
+      "title": "Citation",
+      "description": "Une phrase qui compte, son auteur et d’où elle vient.",
+      "quote": "La simplicité est la sophistication suprême.",
+      "author": "Une designer, quelque part",
+      "kicker": "Des mots à garder",
+      "source": "Le nom de votre série"
+    },
+    "countdown": {
+      "title": "Compte à rebours",
+      "description": "Trois, deux, un : le moment où quelque chose commence.",
+      "kicker": "Dans un instant",
+      "left": "secondes",
+      "now": "C’est parti"
+    },
+    "logo": {
+      "title": "Logo animé",
+      "description": "Votre logo arrive, avec votre nom et une ligne dessous.",
+      "name": "Votre nom",
+      "tagline": "Ce que vous faites, en quelques mots"
+    }
   }
 }

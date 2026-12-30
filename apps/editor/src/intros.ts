@@ -101,7 +101,9 @@ export function introOps(doc: TrammeDoc, compId: string, reg: Registry, id: stri
   }
   // the title: an opening card, its own entrance and exit; a little lower when the logo stands above it
   staged = applyOps(staged, ops.slice(tokens.length)).doc;
-  const card = cardOps(staged, compId, reg, intro.card, fields, +(at + (intro.figure === 'panels' ? 0.5 : 0.25)).toFixed(3), +(intro.duration - (intro.figure === 'panels' ? 0.5 : 0.25)).toFixed(3));
+  // the words after the figure's panels, and after the logo when there is one: it lands first, then the title (plan S1.1)
+  const wait = intro.figure === 'panels' ? 0.5 : logo ? 0.6 : 0.25;
+  const card = cardOps(staged, compId, reg, intro.card, fields, +(at + wait).toFixed(3), +(intro.duration - wait).toFixed(3));
   let cardOpsList = card.ops;
   if (logo) {
     // the logo above a centred title, the two centred together in the safe area; beside a title set in a corner, in the opposite corner
@@ -121,8 +123,10 @@ export function introOps(doc: TrammeDoc, compId: string, reg: Registry, id: stri
     const layer = { type: 'image', name: t('intros.logo'), ...span, transform: { position: [lx, ly] }, props: { image: logo, size: [size, size], fit: 'contain' } } as unknown as Layer;
     const withLogo = applyOps(staged, [{ op: 'add', path: pointer('compositions', compId, 'layers', lid), value: layer }]).doc;
     ops.push({ op: 'add', path: pointer('compositions', compId, 'layers', lid), value: layer });
-    ops.push(...motionOps(withLogo, compId, lid, 'in', { kind: 'zoomIn', settings: { delay: 0.1 } }, motionTarget(reg, layer), c.fps));
-    ops.push(...motionOps(withLogo, compId, lid, 'out', { kind: 'fade' }, motionTarget(reg, layer), c.fps));
+    // the exit added to what the entrance wrote (from the state before the entrance, the exit's fade replaced the entrance's)
+    const enter = motionOps(withLogo, compId, lid, 'in', { kind: 'zoomIn', settings: { delay: 0.1 } }, motionTarget(reg, layer), c.fps);
+    const entered = applyOps(withLogo, enter).doc;
+    ops.push(...enter, ...motionOps(entered, compId, lid, 'out', { kind: 'fade' }, motionTarget(reg, entered.compositions[compId].layers[lid]), c.fps));
     top.push(lid);
   }
   // the order: the introduction over what the composition had (it covers the frame while it plays), its ground, figure, title and logo in that order (the card's own add to the order left out)

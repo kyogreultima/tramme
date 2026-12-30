@@ -27,6 +27,8 @@ import { expandMentions, tagOfName } from '../mentions.ts';
 import { MicButton, writeInto } from './MicButton.tsx';
 import { handheld, Modal, longPress, openMenu, Seg, Select } from './controls.tsx';
 import { Icon } from './icons.tsx';
+import { FilmTemplates } from './FilmTemplates.tsx';
+import { filmArchive, type FilmFormat, type FilmTemplate } from '../films.ts';
 import { Brand } from './Logo.tsx';
 import { ModelPicker } from './ModelPicker.tsx';
 import { Overlays } from './shell.tsx';
@@ -369,6 +371,9 @@ export function Home() {
     // shipped with the app, checked: their code never asks
     return importArchive(await r.blob(), p, { ask: null });
   });
+  /** a template made into a project: the film built in this format, its music synthesised, imported as an example is (shipped code: nothing asks) */
+  const useTemplate = (f: FilmTemplate, format: FilmFormat) => run(t('films.making', { name: f.title() }), async (p) =>
+    importArchive(await filmArchive(f, format, S.registry.peek()), p, { ask: null }));
   // the site's "Open in Tramme" (?remix=<id>): an example of the app by its id, or a film of the gallery, copied into the projects
   useEffect(() => {
     const id = new URLSearchParams(location.search).get('remix');
@@ -462,6 +467,7 @@ export function Home() {
             return <div class="cards">{shown.map((m) => <Card key={m.id} m={m} onMenu={(e) => menu(e, m)} />)}</div>;
           })()}
         </section>
+        <FilmTemplates busy={!!busy} onUse={useTemplate} />
         {examples.length > 0 && (
           <section data-tour="home-examples">
             <div class="home-h"><h2>{t('home.examples')}</h2><span class="faint">{t('home.aCopyBecomesYour')}</span></div>

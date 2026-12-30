@@ -351,11 +351,15 @@ export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: strin
   // what moves or grows is done within half a second, the last part included, so the card is read where it lands; what only appears (a fade, a wipe, letters typed) keeps its own pace
   const moves = GEOMETRIC.has(card.enter), n = children.length;
   const d = moves ? Math.min(motionSettings(card.enter).duration, 0.32) : motionSettings(card.enter).duration;
-  const stagger = moves && n > 1 ? Math.min(card.stagger ?? 0.08, (SETTLE - d) / (n - 1)) : card.stagger ?? 0.08;
+  // a list or credits are read item by item: their items come in turn, 0.3 s apart at least, whatever the entrance (plan S1.1)
+  const inTurn = (card.kind === 'list' || card.kind === 'credits') && n > 2;
+  const stagger = inTurn ? Math.max(card.stagger ?? 0.08, 0.3) : moves && n > 1 ? Math.min(card.stagger ?? 0.08, (SETTLE - d) / (n - 1)) : card.stagger ?? 0.08;
+  // a slide comes from inside the frame: a card set against the left of the safe area slides in from its right, and the other way round
+  const inward = card.enter === 'slide' ? { direction: card.align === 'right' ? 'left' as const : 'right' as const } : {};
   const motion: Op[] = [];
   children.forEach((k, i) => {
     const layer = staged.compositions[compId].layers[k];
-    const one = motionOps(staged, compId, k, 'in', { kind: card.enter, settings: { delay: Math.round(i * stagger * 1000) / 1000, ...(moves && card.enter !== 'slam' ? { duration: d } : {}) } }, motionTarget(reg, layer), c.fps);
+    const one = motionOps(staged, compId, k, 'in', { kind: card.enter, settings: { delay: Math.round(i * stagger * 1000) / 1000, ...(moves && card.enter !== 'slam' ? { duration: d } : {}), ...inward } }, motionTarget(reg, layer), c.fps);
     staged = applyLocal(staged, one);
     const out = motionOps(staged, compId, k, 'out', { kind: 'fade', settings: { duration: 0.35 } }, motionTarget(reg, staged.compositions[compId].layers[k]), c.fps);
     staged = applyLocal(staged, out);

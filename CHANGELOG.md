@@ -339,6 +339,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Code view: a word boxed on its line, a note with an arrow at a line's end, an error underlined with a red wave and its message, revealed together after the typing.
 - Code view: a series of versions played one change after another, and the code-screen tool reads a text file of the project in place of pasted code.
 - Code view: an asciinema recording (version 2 or 3) replays in the terminal at its own times, long pauses shortened, colours and progress bars as recorded.
+- Film templates on the home screen (plan S1.1): whole films built from the kit, intros, title cards and end screens, sorted by use, in 16:9, 9:16 or 1:1, previewed by the engine on hover, with music synthesised in the browser from a seed; first four: product launch, quote, countdown, animated logo.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -457,6 +458,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Formulas: radicals and matrix delimiters are drawn stretched to their content.
 - Code view: the SVG still of code being typed no longer fails.
 - Code view: line numbers of ten and more no longer run past the panel's left edge.
+- End screens and an intro's logo now play their entrance: the exit animation was computed before the entrance was written and replaced it.
 
 ## [0.39.1] - 2026-12-07
 
