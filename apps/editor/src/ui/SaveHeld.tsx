@@ -10,7 +10,8 @@
 import { useState } from 'preact/hooks';
 import { messageFor, signIn } from '../accounts.ts';
 import { t } from '../i18n/index.ts';
-import { keepThisVersion, laterDoc, resumeSaving, saveHeld, takeTheOtherVersion, toast } from '../state.ts';
+import { elsewhere, keepThisVersion, laterDoc, resumeSaving, saveHeld, takeTheOtherVersion, toast } from '../state.ts';
+import { takingOver, workHere } from '../tabs.ts';
 import { Modal } from './controls.tsx';
 
 export function SaveHeldDialog() {
@@ -24,6 +25,17 @@ export function SaveHeldDialog() {
 export function LaterDocNotice() {
   if (!laterDoc.value.length) return null;
   return <div class="later-doc" role="status"><strong>{t('laterDoc.title')}</strong> <span>{t('laterDoc.lead')}</span></div>;
+}
+
+/** the project worked on in another tab of this browser (tabs.ts, plan S13.3): shown here, changed nothing, until « Work here » */
+export function ElsewhereNotice() {
+  if (!elsewhere.value) return null;
+  return (
+    <div class="later-doc elsewhere" role="status" data-elsewhere>
+      <strong>{t('tabs.title')}</strong> <span>{t('tabs.lead')}</span>
+      <button class="btn sm solid" disabled={takingOver.value} onClick={() => void workHere()}>{takingOver.value ? t('tabs.taking') : t('tabs.workHere')}</button>
+    </div>
+  );
 }
 
 /** closing a question leaves the saves waiting: it comes back with the next change's try */

@@ -8586,5 +8586,12 @@
   "recovery": {
     "label": "Changements non enregistrés la dernière fois",
     "broughtBack": "Les changements faits la dernière fois et pas encore enregistrés sont revenus."
+  },
+  "tabs": {
+    "title": "Ouvert dans un autre onglet.",
+    "lead": "Ce projet est travaillé dans un autre onglet de ce navigateur : ici il est affiché, et rien ne change.",
+    "workHere": "Travailler ici",
+    "taking": "Enregistrement de l’autre onglet…",
+    "cannotEdit": "Ce projet est travaillé dans un autre onglet. Appuyez sur Travailler ici pour le modifier dans celui-ci."
   }
 }

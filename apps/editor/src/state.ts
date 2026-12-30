@@ -210,9 +210,16 @@ async function bringBack(id: string): Promise<boolean> {
   return true;
 }
 
+/**
+ * The project is worked on in another tab of this browser (tabs.ts, plan S13.3): this one shows it and changes nothing,
+ * saves nothing, until the person chooses to work here.
+ */
+export const elsewhere = signal(false);
+
 /** apply a transaction; returns false (and tells the user) when the document would become invalid */
 export function commit(label: string, ops: Op[], source = 'user'): boolean {
   if (!history || !ops.length) { S.draft.value = null; return false; }
+  if (elsewhere.peek()) { S.draft.value = null; toast(t('tabs.cannotEdit'), 'info', 7000); return false; }
   if (laterDoc.peek().length) { S.draft.value = null; toast(t('laterDoc.cannotEdit'), 'info', 7000); return false; }
   // a layer, an effect or a modifier of an installed plugin: the plugin is copied into the project in the same step (one undo removes both)
   const copies = hooks.copies?.(history.doc, ops);
@@ -399,7 +406,7 @@ let draftTimer: ReturnType<typeof setTimeout> | undefined;
 const recoveryLooked = signal('');
 effect(() => {
   const doc = S.doc.value, state = S.save.value, typing = S.draft.value;
-  if (!doc || laterDoc.value.length) return;
+  if (!doc || laterDoc.value.length || elsewhere.value) return;
   const id = S.project.peek()?.id;
   if (!id) return;
   if (typing) {
@@ -415,7 +422,7 @@ effect(() => {
 
 effect(() => {
   const doc = S.doc.value, state = S.save.value;
-  if (state !== 'dirty' || !doc || saveHeld.value || laterDoc.value.length) return;
+  if (state !== 'dirty' || !doc || saveHeld.value || laterDoc.value.length || elsewhere.value) return;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     S.save.value = 'saving';

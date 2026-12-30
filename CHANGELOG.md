@@ -367,6 +367,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Appearance settings: a compact density and a text size from 90 to 130 %, applied before the first paint.
 - Appearance settings: an accent colour checked on every theme, and a high-contrast theme (7:1 text, visible outlines, nothing see-through).
 - Nothing lost when a tab closes: each change and the words being typed are kept in the browser at once and come back at the next opening.
+- Two tabs on one project: the second shows it without changing it, and « Work here » has the other save and hands the project over.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -5945,5 +5945,12 @@
   "recovery": {
     "label": "Changes not saved last time",
     "broughtBack": "The changes made last time and not saved yet are back."
+  },
+  "tabs": {
+    "title": "Open in another tab.",
+    "lead": "This project is being worked on in another tab of this browser: here it is shown, and nothing changes.",
+    "workHere": "Work here",
+    "taking": "Saving the other tab…",
+    "cannotEdit": "This project is being worked on in another tab. Press Work here to change it in this one."
   }
 }

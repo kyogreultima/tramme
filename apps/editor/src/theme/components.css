@@ -541,3 +541,5 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
   .driver-popover.tramme-tour .driver-popover-arrow { display: none; }
   .driver-popover.tramme-tour .driver-popover-footer-btn { height: 40px; padding: 0 14px; }
 }
+/* the project worked on in another tab: the notice holds its button, so it takes the pointer, above the toasts (the studio shows them at the top) */
+.later-doc.elsewhere { z-index: 71; pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; }
