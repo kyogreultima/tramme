@@ -2,6 +2,7 @@
 // atelier, the home): the keyboard shortcuts of a project, the toasts, and
 // the dialogs and menus that float over the page.
 
+import { TableImportDialog, TableLinkDialog } from './TableImport.tsx';
 import { useEffect } from 'preact/hooks';
 import { parentOf, pointer } from '@tramme/core';
 import { S, undo, redo, frameStep, setTime, commit, comp, saveNow, toast, select, selectAll, draft, cancelDraft } from '../state.ts';
@@ -196,5 +197,5 @@ export function Toasts() {
 
 /** the settings, the questions asked, the menus and the toasts, over any page (the question last: it waits on top) */
 export function Overlays() {
-  return <><SettingsDialog /><MenuHost /><Toasts /><QuestionDialog /><CommandSearch /><CascadeDialog /><TextBoxHost /><WireHost /><SavePresetDialog /><SaveHeldDialog /><LaterDocNotice /><DeviceSaveSheet /><SourceMonitor /><MulticamPanel /><FillerCutsPanel /><CaptionsEditorDialog /></>;
+  return <><SettingsDialog /><MenuHost /><Toasts /><QuestionDialog /><CommandSearch /><CascadeDialog /><TextBoxHost /><WireHost /><SavePresetDialog /><SaveHeldDialog /><LaterDocNotice /><DeviceSaveSheet /><SourceMonitor /><MulticamPanel /><FillerCutsPanel /><CaptionsEditorDialog /><TableImportDialog /><TableLinkDialog /></>;
 }

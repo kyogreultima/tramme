@@ -10,11 +10,28 @@ const FONT = (p, host, size, weight = 600) => {
   return `${weight} ${size}px ${family}system-ui, sans-serif`;
 };
 
+/**
+ * A table brought into the project ({ columns, rows }, plan P1) as [{ label, value }]: its first column of words or
+ * dates for the labels, its first column of numbers after them for the values (a label and a value column when it
+ * names them); a row whose value is empty is left out.
+ */
+export function tableSeries(raw) {
+  if (!raw || !Array.isArray(raw.rows) || !Array.isArray(raw.columns)) return [];
+  const cols = raw.columns;
+  const label = cols.find((c) => /^label$/i.test(c.key)) ?? cols.find((c) => c.type === 'string' || c.type === 'date');
+  // the numbers after the labels first: a code or a rank before them is no value to draw
+  const after = label ? cols.indexOf(label) : -1;
+  const value = cols.find((c) => /^value$/i.test(c.key)) ?? cols.find((c, i) => c.type === 'number' && i > after) ?? cols.find((c) => c.type === 'number');
+  if (!value) return [];
+  // an empty cell is no nought: its row is left out
+  return raw.rows.filter((r) => typeof r[value.key] === 'number').map((r) => ({ label: label ? String(r[label.key] ?? '') : '', value: r[value.key] }));
+}
+
 /** the data as [{ label, value }]: the json `data` asset when there is one, the inline values otherwise */
 export function seriesOf(p, host) {
   let raw = p.values;
   if (p.data) { try { raw = host.asset(p.data); } catch { raw = p.values; } }
-  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.series) ? raw.series : [];
+  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.series) ? raw.series : tableSeries(raw);
   return list
     .map((d) => (typeof d === 'number' ? { label: '', value: d } : Array.isArray(d) ? { label: String(d[0] ?? ''), value: Number(d[1]) } : { label: String(d?.label ?? ''), value: Number(d?.value) }))
     .filter((d) => Number.isFinite(d.value));
@@ -710,7 +727,7 @@ export function priceRange(lo, hi, count = 4) {
 export function candlesOf(p, host) {
   let raw = p.values;
   if (p.data) { try { raw = host.asset(p.data); } catch { raw = p.values; } }
-  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.series) ? raw.series : [];
+  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.series) ? raw.series : Array.isArray(raw?.rows) ? raw.rows : [];
   return list
     .map((d) => (Array.isArray(d) ? { o: +d[0], h: +d[1], l: +d[2], c: +d[3], label: String(d[4] ?? '') } : { o: Number(d?.o), h: Number(d?.h), l: Number(d?.l), c: Number(d?.c), label: String(d?.label ?? '') }))
     .filter((d) => [d.o, d.h, d.l, d.c].every(Number.isFinite))
@@ -870,7 +887,7 @@ function directed(draw, cx = () => 0) {
   };
 }
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.3.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.4.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
 export const nodes = [barNode, lineNode, donutNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chartTool];
 export const checks = [chartCheck];

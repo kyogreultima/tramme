@@ -1,0 +1,5 @@
+Produit;Quantité;Prix unitaire;Remise;Livré le;Payé
+Café moulu;12;4,5;10%;05/02/2024;VRAI
+Thé vert « bio »;3;12,9;0%;29/02/2024;FAUX
+"Sucre; morceaux";150;1,05;5,5%;13/03/2024;VRAI
+Épices;0;23;;;FAUX

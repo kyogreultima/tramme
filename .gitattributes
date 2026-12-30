@@ -1,3 +1,6 @@
 # Text is stored with LF whatever the contributor's system, and checked out with LF too: the
 # generated files (the packs' index) are compared byte for byte, and Windows would get CRLF otherwise.
 * text=auto eol=lf
+
+# tables as spreadsheets write them (plan P1): their line endings and encodings are what the tests read
+packages/project/test/fixtures/tables/** -text

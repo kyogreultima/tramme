@@ -1041,6 +1041,9 @@ describe('charts', () => {
   it('the data comes from the values, normalised', () => {
     expect(seriesOf({ values: [{ label: 'A', value: 1 }, { label: 'B', value: 'x' }] }, {} as never)).toEqual([{ label: 'A', value: 1 }]);
     expect(seriesOf({ values: null, data: 'd' }, { asset: () => ({ series: [{ label: 'X', value: 3 }] }) } as never)).toEqual([{ label: 'X', value: 3 }]);
+    // a table brought in (plan P1): its first words for labels, the numbers after them for values, an empty cell left out
+    const table = { format: 'tramme/table', columns: [{ key: 'Code', type: 'number' }, { key: 'Commune', type: 'string' }, { key: 'Population', type: 'number' }], rows: [{ Code: 75056, Commune: 'Paris', Population: 2133111 }, { Code: 13055, Commune: 'Marseille', Population: null }] };
+    expect(seriesOf({ values: null, data: 'd' }, { asset: () => table } as never)).toEqual([{ label: 'Paris', value: 2133111 }]);
   });
 
   it('1.1: reads a CSV the way spreadsheets write them', () => {

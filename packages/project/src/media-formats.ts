@@ -3,7 +3,7 @@
 // its archive, the editor (import, home screen, assistant, menus), the local server and the
 // desktop app all read it, so a format is never welcome in one place and refused in another.
 
-export type FileFormatKind = 'image' | 'font' | 'audio' | 'video' | 'model' | 'module' | 'json' | 'lut' | 'document';
+export type FileFormatKind = 'image' | 'font' | 'audio' | 'video' | 'model' | 'module' | 'json' | 'lut' | 'document' | 'table';
 
 export interface FileFormat {
   kind: FileFormatKind;
@@ -53,6 +53,11 @@ export const ASSET_FORMATS: Readonly<Record<string, FileFormat>> = {
   pdf: { kind: 'document', mime: 'application/pdf' },
   md: { kind: 'document', mime: 'text/markdown; charset=utf-8' },
   markdown: { kind: 'document', mime: 'text/markdown; charset=utf-8' },
+  // a table brought in (plan P1): kept as it came beside the JSON file it is read into
+  csv: { kind: 'table', mime: 'text/csv; charset=utf-8' },
+  tsv: { kind: 'table', mime: 'text/tab-separated-values; charset=utf-8' },
+  xlsx: { kind: 'table', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', packed: true },
+  ods: { kind: 'table', mime: 'application/vnd.oasis.opendocument.spreadsheet', packed: true },
 };
 
 /** videos and sounds no browser reads and the editor's player neither (AVI, WMV…): refused, with what to do instead */

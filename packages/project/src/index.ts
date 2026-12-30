@@ -6,4 +6,5 @@ export * from './scene-runtime.ts';
 export * from './scene-css.ts';
 export * from './code.ts';
 export { packProject, unpackProject, unzipFiles, zipFiles } from './archive.ts';
+export * from './tables.ts';
 export * from './plugin.ts';

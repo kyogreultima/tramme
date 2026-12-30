@@ -3,6 +3,7 @@
 // this session. What is pasted from elsewhere (a picture, a text, a link) is plan K13.3's; a drawing written as SVG
 // comes in as its shapes (plan J12.4).
 
+import { askPastedCells, looksLikeCells } from '../table-import.ts';
 import { applyOps, pointer, type Asset, type Op } from '@tramme/core';
 import { t } from '../i18n/index.ts';
 import { comp, commit, S, select, toast } from '../state.ts';
@@ -93,6 +94,14 @@ export async function pasteSvg(svg: string, at: [number, number]): Promise<void>
 let copiedAt = 0, leftAt = 0;
 effect(() => { if (clipboard.value) copiedAt = performance.now(); });
 
+/** words pasted as a text layer in the middle of the picture */
+export function pasteTextLayer(text: string, name?: string): void {
+  const doc = S.doc.peek(), compId = S.compId.peek(), reg = S.registry.peek(), c = comp.peek(), base = newLayer(doc, compId, reg.node('text'));
+  const layer = { ...base, name: name ?? pastedName({ kind: 'text', text }), transform: { ...(base.transform ?? {}), position: [c.width / 2, c.height / 2] as [number, number] }, props: { ...(base.props ?? {}), text } };
+  const { id, ops } = insertOps(doc, compId, [], reg, layer);
+  if (commit(t('viewport.pasteText'), ops)) select([id]);
+}
+
 export function installClipboardEvents(): () => void {
   const onCopy = (e: ClipboardEvent) => {
     if (typing(e.target) || textChosen()) return;
@@ -122,13 +131,9 @@ export function installClipboardEvents(): () => void {
     const c = comp.peek(), mid: [number, number] = [c.width / 2, c.height / 2];
     if (what.kind === 'files' && dt) { void dropOnPicture(dt, mid); return; }
     if (what.kind === 'svg') { pasteSvg(what.svg, mid).catch((x) => toast((x as Error).message, 'error')); return; }
-    if (what.kind === 'link' || what.kind === 'text') {
-      const doc = S.doc.peek(), compId = S.compId.peek(), reg = S.registry.peek(), base = newLayer(doc, compId, reg.node('text'));
-      const layer = { ...base, name: pastedName(what), transform: { ...(base.transform ?? {}), position: mid }, props: { ...(base.props ?? {}), text: what.kind === 'link' ? what.url : what.text } };
-      const { id, ops } = insertOps(doc, compId, [], reg, layer);
-      if (commit(t('viewport.pasteText'), ops)) select([id]);
-      return;
-    }
+    // cells copied from a spreadsheet: a table to bring in, shown first in its preview (plan P1)
+    if (what.kind === 'text' && looksLikeCells(what.text)) { askPastedCells(what.text); return; }
+    if (what.kind === 'link' || what.kind === 'text') { pasteTextLayer(what.kind === 'link' ? what.url : what.text, pastedName(what)); return; }
     runEdit(inPlace ? 'pasteInPlace' : 'paste');
   };
   const onLeave = () => { leftAt = performance.now(); };

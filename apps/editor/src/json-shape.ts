@@ -4,6 +4,7 @@
 // shown at the line. Pure: the inspector's JsonEditor draws what this decides.
 
 import { isColor, type PropDef } from '@tramme/core';
+import { sniffSeparator, splitDelimited } from '@tramme/project/src/tables.ts';
 
 /** what a cell of a table, or a field, holds */
 export type CellType = 'number' | 'string' | 'bool' | 'color' | 'nested';
@@ -112,26 +113,11 @@ export function coerce(text: string, type: CellType): unknown {
   return s;
 }
 
-/** a grid pasted from a spreadsheet or read from a CSV: tab-separated, else comma or semicolon, quotes understood */
+/** a grid pasted from a spreadsheet or read from a CSV: tab-separated, else the separator its lines share, quotes understood (the importer's reader, plan P1) */
 export function parseGrid(text: string): string[][] {
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
   if (!lines) return [];
-  const sep = lines.includes('\t') ? '\t' : (lines.split('\n')[0].split(';').length > lines.split('\n')[0].split(',').length ? ';' : ',');
-  const rows: string[][] = [];
-  let row: string[] = [], cell = '', quoted = false;
-  for (let i = 0; i < lines.length; i++) {
-    const ch = lines[i];
-    if (quoted) {
-      if (ch === '"' && lines[i + 1] === '"') { cell += '"'; i++; }
-      else if (ch === '"') quoted = false;
-      else cell += ch;
-    } else if (ch === '"' && !cell) quoted = true;
-    else if (ch === sep) { row.push(cell); cell = ''; }
-    else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
-    else cell += ch;
-  }
-  row.push(cell); rows.push(row);
-  return rows;
+  return splitDelimited(lines, lines.includes('\t') ? '\t' : sniffSeparator(lines));
 }
 
 /**

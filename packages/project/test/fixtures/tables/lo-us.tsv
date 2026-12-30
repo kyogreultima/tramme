@@ -1,0 +1,6 @@
+"Region"	"Sales"	"Share"	"Date"	"Target met"	"Price"	"Note"
+"Île-de-France"	1,234,567.89	21.5%	03/01/2024	TRUE	$19.90	"Siège, « historique »"
+"Provence-Alpes-Côte d’Azur"	98,765.40	8.7%	03/15/2024	FALSE	$7.50	"Hausse ""nette"""
+"Auvergne-Rhône-Alpes"	-4,500.50	0.0%	12/31/2024	FALSE	$1,250.00	"Ligne
+sur deux"
+"Bretagne"	0.00	69.8%	01/07/2025	TRUE	$0.99	

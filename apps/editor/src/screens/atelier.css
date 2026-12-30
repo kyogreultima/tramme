@@ -1207,3 +1207,12 @@ svg.i.flip { transform: rotate(180deg); }
 .voice-line { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); }
 .voice-line[data-made="no"] .grow { opacity: 0.7; }
 .voice-line .grow { flex: 1; min-width: 0; }
+/* the preview of a table before it comes in (plan P1) */
+.table-import-choices { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin-bottom: 8px; }
+.table-import-choices label { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-xs); color: var(--text-2); min-width: 120px; }
+.table-import-choices .table-import-check { flex-direction: row; align-items: center; gap: 6px; }
+.table-import-count { font-size: var(--fs-xs); color: var(--text-2); margin-bottom: 4px; }
+.table-import .json-table th { white-space: nowrap; }
+.table-import .json-table th small { display: block; font-weight: 400; }
+.table-import .json-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-import .json-table td { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

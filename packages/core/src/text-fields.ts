@@ -50,12 +50,15 @@ export const projectVariables = (doc: Pick<TrammeDoc, 'meta'>): Record<string, P
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const present = (v: unknown) => v !== undefined && v !== null && v !== '';
 
+/** the rows of a data asset: a list of rows, or a table brought in (plan P1, { columns, rows }) */
+export const tableRows = (v: unknown): unknown[] | null => (Array.isArray(v) ? v : v && typeof v === 'object' && Array.isArray((v as { rows?: unknown }).rows) ? (v as { rows: unknown[] }).rows : null);
+
 /** a cell of a data asset: asset.column (the first row) or asset.N.column (row N, from 1) */
 function cellOf(name: string, data?: FieldScope['data']): unknown {
   const parts = name.split('.');
   if (parts.length < 2 || !data) return undefined;
-  const rows = data(parts[0]);
-  if (!Array.isArray(rows)) return undefined;
+  const rows = tableRows(data(parts[0]));
+  if (!rows) return undefined;
   const n = parts.length >= 3 && /^\d+$/.test(parts[1]) ? Number(parts[1]) - 1 : 0;
   const row = rows[n] as Record<string, unknown> | undefined;
   return row && typeof row === 'object' ? row[parts.slice(parts.length >= 3 && /^\d+$/.test(parts[1]) ? 2 : 1).join('.')] : undefined;

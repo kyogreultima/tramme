@@ -46,6 +46,7 @@ import { mediaOf, TranscribeButton, transcribeItem } from './Transcribe.tsx';
 import { fileProject, requireFileProject, sameFileProject, safeName, takenPaths, upload, type FileProject } from '../files.ts';
 import { assetWithHash, contentHash } from '../hash.ts';
 import { kindOf, SOURCES_DIR } from '../sources.ts';
+import { askTables, tableLinkAsked } from '../table-import.ts';
 import { droppedOf, openSceneZips, pickedOf, sceneFoldersOf, writeSceneFolders, type Picked } from '../importer.ts';
 import { bumpScene } from '../webscene-preview.ts';
 import { m, t, tr } from '../i18n/index.ts';
@@ -651,14 +652,14 @@ function LayerTree() {
 // ── assets ───────────────────────────────────────────────────
 /** what the resources' Import button offers: every file a project takes */
 // subtitles made elsewhere too: they become a video's transcript (plan N10)
-const IMPORTABLE = `${acceptOf('image', 'font', 'audio', 'video', 'model', 'module', 'json', 'lut', 'document')},${SUBTITLE_EXTENSIONS.map((e) => `.${e}`).join(',')},.zip`;
+const IMPORTABLE = `${acceptOf('image', 'font', 'audio', 'video', 'model', 'module', 'json', 'lut', 'document', 'table')},${SUBTITLE_EXTENSIONS.map((e) => `.${e}`).join(',')},.zip`;
 const ASSET_ICON: Record<string, string> = { image: 'image', font: 'text', audio: 'audio', video: 'film', module: 'code', json: 'code', model: 'box' };
 const ASSET_LABEL: Record<string, string> = { image: m('panel.images'), font: m('panel.fonts'), audio: m('panel.sounds'), video: m('panel.videos'), module: m('panel.code'), json: m('panel.data'), model: m('panel.models'), lut: m('panel.luts') };
 
 /** the asset a file becomes, by the one table of formats (media-formats.ts in @tramme/project); null for a document or a file no asset holds */
 function typeOfFile(name: string): Asset['type'] | null {
   const kind = formatOf(name)?.kind;
-  return !kind || kind === 'document' ? null : kind;
+  return !kind || kind === 'document' || kind === 'table' ? null : kind;
 }
 
 /** videos and sounds neither a browser nor the editor's player reads (AVI, WMV…): refused, with what to do instead */
@@ -738,7 +739,7 @@ export async function importFiles(picked: FileList | File[] | Picked[], opts: { 
   const stem = images.length > 1 ? commonStem(images.map((f) => f.name)) : null;
   const folder = stem ? `assets/${safeName(stem)}` : 'assets';
   // a file already in the project (or twice in this import) is answered with its asset, nothing written
-  const added = new Map<string, string>(), already: string[] = [], documents: string[] = [];
+  const added = new Map<string, string>(), already: string[] = [], documents: string[] = [], tables: File[] = [];
   for (let f of Array.from(files)) {
     if (!sameFileProject(project)) return [];
     // subtitles made elsewhere: the transcript of a video, not an asset (plan N10)
@@ -754,6 +755,8 @@ export async function importFiles(picked: FileList | File[] | Picked[], opts: { 
       } catch (e) { toast(t('panel.couldNotImportName', { name: f.name, error: (e as Error).message }), 'error'); if (!sameFileProject(project)) return []; }
       continue;
     }
+    // a table: read in a preview first, where its reading can be set right (plan P1)
+    if (formatOf(f.name)?.kind === 'table') { tables.push(f); continue; }
     if (/\.json$/i.test(f.name)) {
       try { await importLottie(f, project); } catch (e) { toast(t('panel.couldNotImportLottie', { error: (e as Error).message }), 'error'); }
       continue;
@@ -803,6 +806,7 @@ export async function importFiles(picked: FileList | File[] | Picked[], opts: { 
   }
   if (already.length) toast(t('panel.alreadyInProject', { list: already.join(', ') }), 'info', 8000);
   if (documents.length) toast(t('panel.documentsAsMaterial', { list: documents.join(', ') }), 'info', 8000);
+  if (tables.length) await askTables(tables);
   // a video this machine decodes slower than it plays: a proxy offered (measured on a second of it)
   for (const o of ops) {
     const a = o.value as Asset, f = Array.from(files).find((x) => x.name.replace(/\.[^.]+$/, '') === a.name);
@@ -970,6 +974,7 @@ function Assets() {
         </div>
       ))}
       {byType.size > 0 && <div style={{ padding: 10, display: 'flex', flexWrap: 'wrap', gap: 4 }}><button class="btn sm ghost" onClick={() => input.current?.click()}><Icon name="plus" />{t('panel.importFiles')}</button><button class="btn sm ghost" onClick={() => folderInput.current?.click()}><Icon name="folder" />{t('panel.importFolder')}</button>
+        <button class="btn sm ghost" data-table-from-link title={t('tables.linkHint')} onClick={() => { tableLinkAsked.value = true; }}><Icon name="link" />{t('tables.fromLink')}</button>
         <button class="btn sm ghost" data-gather title={t('mediaUse.gatherHint')} onClick={() => { void gatherProject().catch((x) => toast((x as Error).message, 'error')); }}><Icon name="trash" />{t('mediaUse.gather')}</button></div>}
       {byType.size === 0 && <div style={{ padding: 10 }}><button class="btn sm ghost" onClick={(e) => packMenu(e, addPack)}><Icon name="plus" />{t('panel.addPack')}</button></div>}
     </div>

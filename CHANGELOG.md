@@ -299,6 +299,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - New web scene starts from one of twelve starters (CSS, SVG, canvas, WebGL), its settings declared.
 - A web scene can be brought in as a .zip.
 - Web scene code is editable in the inspector: saving names each problem at its line and draws the scene again.
+- Bring in tables: CSV, TSV, .xlsx and .ods files, cells pasted from a spreadsheet and published sheets, previewed first and kept as typed JSON beside the original.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
