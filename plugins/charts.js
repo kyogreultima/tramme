@@ -1293,8 +1293,213 @@ const funnelNode = {
   },
 };
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.7.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
-export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
+
+/* ---------- heat map, calendar, treemap, bubbles (plan P4.3) ---------- */
+
+/** a colour between two hex colours, t from 0 to 1 */
+export function mix(a, b, t) {
+  const h = (c) => [1, 3, 5].map((i) => parseInt(String(c).slice(i, i + 2), 16) || 0);
+  const [x, y] = [h(a), h(b)], k = Math.max(0, Math.min(1, t));
+  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`;
+}
+
+/**
+ * Rectangles whose areas are their values, laid in a box as squares as can be (the squarified treemap of Bruls,
+ * Huizing and van Wijk): the values sorted biggest first, rows laid along the box's shorter side.
+ */
+export function squarify(values, x, y, w, h) {
+  const items = values.map((v, i) => ({ v: Math.max(0, v), i })).filter((d) => d.v > 0).sort((a, b) => b.v - a.v);
+  const total = items.reduce((a, d) => a + d.v, 0);
+  const out = new Array(values.length).fill(null);
+  if (!total || w <= 0 || h <= 0) return out;
+  const scale = (w * h) / total;
+  let box = { x, y, w, h }, row = [], rest = items.map((d) => ({ ...d, a: d.v * scale }));
+  const worst = (r, side) => { const sum = r.reduce((a, d) => a + d.a, 0), max = Math.max(...r.map((d) => d.a)), min = Math.min(...r.map((d) => d.a)); return Math.max((side * side * max) / (sum * sum), (sum * sum) / (side * side * min)); };
+  const lay = (r) => {
+    const sum = r.reduce((a, d) => a + d.a, 0), wide = box.w >= box.h;
+    const thick = sum / (wide ? box.h : box.w);
+    let at = wide ? box.y : box.x;
+    for (const d of r) {
+      const len = d.a / thick;
+      out[d.i] = wide ? { x: box.x, y: at, w: thick, h: len } : { x: at, y: box.y, w: len, h: thick };
+      at += len;
+    }
+    box = wide ? { x: box.x + thick, y: box.y, w: box.w - thick, h: box.h } : { x: box.x, y: box.y + thick, w: box.w, h: box.h - thick };
+  };
+  while (rest.length) {
+    const side = Math.min(box.w, box.h), next = rest[0];
+    if (!row.length || worst([...row, next], side) <= worst(row, side)) { row.push(next); rest = rest.slice(1); }
+    else { lay(row); row = []; }
+  }
+  if (row.length) lay(row);
+  return out;
+}
+
+/** circles whose areas are their values, packed about the centre of a w×h box, biggest first, none over another */
+export function packBubbles(values, w, h, gap = 2) {
+  const items = values.map((v, i) => ({ r: Math.sqrt(Math.max(0, v)), i })).filter((d) => d.r > 0).sort((a, b) => b.r - a.r);
+  const placed = [];
+  for (const d of items) {
+    let best = null;
+    if (!placed.length) best = { x: 0, y: 0 };
+    else for (let k = 0; k < 4000 && !best; k++) {
+      const a = k * 0.35, rad = 0.6 * Math.sqrt(k) * d.r * 0.5;
+      const x = Math.cos(a) * rad * (w / Math.max(w, h)), y = Math.sin(a) * rad * (h / Math.max(w, h));
+      if (placed.every((q) => Math.hypot(q.x - x, q.y - y) >= q.r + d.r + gap / 10)) best = { x, y };
+    }
+    placed.push({ ...d, ...(best ?? { x: 0, y: 0 }) });
+  }
+  // scaled to fill the box, centred
+  const minX = Math.min(...placed.map((q) => q.x - q.r)), maxX = Math.max(...placed.map((q) => q.x + q.r));
+  const minY = Math.min(...placed.map((q) => q.y - q.r)), maxY = Math.max(...placed.map((q) => q.y + q.r));
+  const k = placed.length ? Math.min(w / (maxX - minX || 1), h / (maxY - minY || 1)) : 1;
+  const out = new Array(values.length).fill(null);
+  for (const q of placed) out[q.i] = { x: (q.x - (minX + maxX) / 2) * k, y: (q.y - (minY + maxY) / 2) * k, r: q.r * k };
+  return out;
+}
+
+/** the days of a calendar: each date's week (from the Monday of the first) and its weekday (Monday 0) */
+export function calendarCells(dates) {
+  const days = dates.map((d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)));
+  if (!days.length) return { cells: [], weeks: 0 };
+  const first = Math.min(...days), monday = first - (((new Date(first).getUTCDay() + 6) % 7) * 86400000);
+  const cells = days.map((t) => ({ week: Math.floor((t - monday) / (7 * 86400000)), day: (new Date(t).getUTCDay() + 6) % 7 }));
+  return { cells, weeks: Math.max(...cells.map((c) => c.week)) + 1 };
+}
+
+const SCALE = {
+  low: { type: 'color', default: '#12324A', label: 'Lowest', animatable: false },
+  high: { type: 'color', default: '#2EC4B6', label: 'Highest', animatable: false },
+};
+const sized = (def) => ({ ...def, labelSize: { type: 'number', default: 0, min: 0, unit: 'px', label: 'Label size', animatable: false, description: '0: from the chart\'s size' }, font: { type: 'asset', assetType: 'font', default: null, nullable: true, label: 'Font', animatable: false } });
+
+const heatmapNode = {
+  type: 'chart.heatmap', title: 'Heat map', category: 'Charts', ...BOX,
+  ai: { when: 'a value across two dimensions (sales by region and month, traffic by hour and day)', avoid: 'more than 20 rows or columns of labels' },
+  props: sized({
+    data: DATA, labelColumn: BINDING.labelColumn,
+    valueColumns: { type: 'string', default: '', label: 'Series columns', group: 'Data', animatable: false, description: 'the columns drawn, separated by commas; empty: every column of numbers' },
+    seriesColumn: { type: 'string', format: 'column', columnsOf: 'data', default: '', label: 'Column of series', group: 'Data', animatable: false, description: 'a table with one row per value: the column that names its series (the values then in the value column)' },
+    valueColumn: { ...BINDING.valueColumn, description: 'with a column of series: the column of the numbers' },
+    filter: BINDING.filter,
+    values: { type: 'json', default: [{ label: 'Mon', '8h': 3, '12h': 9, '18h': 6 }, { label: 'Tue', '8h': 4, '12h': 8, '18h': 7 }, { label: 'Wed', '8h': 2, '12h': 10, '18h': 5 }], label: 'Values', animatable: false, description: '[{ label, column: value, … }, …] used when there is no data set' },
+    ...SCALE,
+    showValues: { type: 'bool', default: true, label: 'Values', animatable: false },
+    size: { type: 'vec2', default: [800, 500], label: 'Size', unit: 'px' },
+  }),
+  render: {
+    canvas2d(ctx, p, host) {
+      const { labels, series } = multiOf(rawOf(p, host), p);
+      const [w, h] = p.size;
+      if (!labels.length || !series.length || w <= 0 || h <= 0) return;
+      const all = series.flatMap((s) => s.values).filter(Number.isFinite), lo = Math.min(...all), hi = Math.max(...all), g = grown(host);
+      const u = Math.min(w, h), size = p.labelSize || Math.round(u * 0.04);
+      ctx.save(); ctx.translate(-w / 2, -h / 2); ctx.font = FONT(p, host, size);
+      const left = Math.min(w * 0.25, Math.max(...labels.map((l) => l.length), 2) * size * 0.62), topH = size * 1.8;
+      const cw = (w - left) / series.length, ch = (h - topH) / labels.length;
+      ctx.textBaseline = 'middle';
+      series.forEach((s, j) => { ctx.fillStyle = LABEL; ctx.textAlign = 'center'; ctx.fillText(s.name, left + cw * (j + 0.5), topH / 2); });
+      labels.forEach((l, i) => {
+        ctx.fillStyle = LABEL; ctx.textAlign = 'right'; ctx.fillText(l, left - size * 0.4, topH + ch * (i + 0.5));
+        series.forEach((s, j) => {
+          const v = s.values[i];
+          if (!Number.isFinite(v)) return;
+          ctx.globalAlpha = g; ctx.fillStyle = mix(p.low, p.high, hi > lo ? (v - lo) / (hi - lo) : 1);
+          ctx.fillRect(left + cw * j + 1, topH + ch * i + 1, cw - 2, ch - 2); ctx.globalAlpha = 1;
+          if (p.showValues && g > 0.6) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.textAlign = 'center'; ctx.fillText(fmt(v), left + cw * (j + 0.5), topH + ch * (i + 0.5)); }
+        });
+      });
+      ctx.restore();
+    },
+  },
+};
+
+const calendarNode = {
+  type: 'chart.calendar', title: 'Calendar heat map', category: 'Charts', ...BOX,
+  ai: { when: 'a value day by day over months (activity, sales, visits)', avoid: 'fewer than a few weeks of days' },
+  props: sized({
+    data: DATA, labelColumn: { ...BINDING.labelColumn, label: 'Date column', description: 'the column of the dates (YYYY-MM-DD); empty: the first column of dates' }, valueColumn: BINDING.valueColumn, filter: BINDING.filter,
+    values: { type: 'json', default: [{ date: '2025-01-06', value: 3 }, { date: '2025-01-07', value: 7 }, { date: '2025-01-08', value: 1 }, { date: '2025-01-14', value: 9 }, { date: '2025-01-21', value: 5 }], label: 'Values', animatable: false, description: '[{ date, value }, …] used when there is no data set' },
+    ...SCALE,
+    size: { type: 'vec2', default: [900, 220], label: 'Size', unit: 'px' },
+  }),
+  render: {
+    canvas2d(ctx, p, host) {
+      const data = bindTable(rawOf(p, host), { ...p, sort: 'none', top: 0, group: true }).filter((d) => /^\d{4}-\d{2}-\d{2}/.test(d.label));
+      const [w, h] = p.size;
+      if (!data.length || w <= 0 || h <= 0) return;
+      const { cells, weeks } = calendarCells(data.map((d) => d.label));
+      const lo = Math.min(...data.map((d) => d.value)), hi = Math.max(...data.map((d) => d.value)), g = grown(host);
+      const size = p.labelSize || Math.round(Math.min(w / weeks, h / 8) * 0.7), left = size * 2.2;
+      const cell = Math.min((w - left) / weeks, (h - size * 1.6) / 7);
+      ctx.save(); ctx.translate(-w / 2, -h / 2); ctx.font = FONT(p, host, size); ctx.textBaseline = 'middle';
+      cells.forEach((c, i) => {
+        ctx.globalAlpha = g; ctx.fillStyle = mix(p.low, p.high, hi > lo ? (data[i].value - lo) / (hi - lo) : 1);
+        ctx.fillRect(left + c.week * cell + 1, size * 1.6 + c.day * cell + 1, cell - 2, cell - 2); ctx.globalAlpha = 1;
+      });
+      // the months over their first week
+      let seen = '';
+      cells.forEach((c, i) => { const m = data[i].label.slice(0, 7); if (m !== seen) { seen = m; ctx.fillStyle = LABEL; ctx.textAlign = 'left'; ctx.fillText(m, left + c.week * cell, size * 0.7); } });
+      ctx.restore();
+    },
+  },
+};
+
+const treemapNode = {
+  type: 'chart.treemap', title: 'Treemap', category: 'Charts', ...BOX,
+  ai: { when: 'the parts of a whole when there are many (a budget by item, a market by company)', avoid: 'parts that must be compared closely: a bar chart reads lengths better than areas' },
+  props: sized({
+    data: DATA, ...BINDING,
+    values: { type: 'json', default: [{ label: 'Housing', value: 900 }, { label: 'Food', value: 450 }, { label: 'Transport', value: 250 }, { label: 'Leisure', value: 180 }, { label: 'Other', value: 120 }], label: 'Values', animatable: false, description: '[{ label, value }, …] used when there is no data set' },
+    colors: { type: 'json', shape: 'colors', items: { type: 'color', default: '#2EC4B6' }, default: [], label: 'Colours', animatable: false, description: 'one per part, in order; empty: the chart\'s own' },
+    size: { type: 'vec2', default: [800, 500], label: 'Size', unit: 'px' },
+  }),
+  render: {
+    canvas2d(ctx, p, host) {
+      const data = bindTable(rawOf(p, host), p).filter((d) => d.value > 0);
+      const [w, h] = p.size;
+      if (!data.length || w <= 0 || h <= 0) return;
+      const rects = squarify(data.map((d) => d.value), -w / 2, -h / 2, w, h), g = grown(host);
+      const size = p.labelSize || Math.round(Math.min(w, h) * 0.04);
+      ctx.font = FONT(p, host, size); ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      rects.forEach((r, i) => {
+        if (!r) return;
+        ctx.globalAlpha = g; ctx.fillStyle = (Array.isArray(p.colors) && p.colors[i]) || SERIES_COLOURS[i % SERIES_COLOURS.length];
+        ctx.fillRect(r.x + 1, r.y + 1, Math.max(0, r.w - 2), Math.max(0, r.h - 2)); ctx.globalAlpha = 1;
+        if (r.w > size * 3 && r.h > size * 2.6) { ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillText(data[i].label, r.x + size * 0.4, r.y + size * 0.4); ctx.fillText(fmt(data[i].value), r.x + size * 0.4, r.y + size * 1.5); }
+      });
+    },
+  },
+};
+
+const bubblesNode = {
+  type: 'chart.bubbles', title: 'Bubbles', category: 'Charts', ...BOX,
+  ai: { when: 'a few sizes to feel rather than read (the weight of each source, each topic)', avoid: 'figures to compare exactly: areas mislead' },
+  props: sized({
+    data: DATA, ...BINDING,
+    values: { type: 'json', default: [{ label: 'A', value: 100 }, { label: 'B', value: 60 }, { label: 'C', value: 35 }, { label: 'D', value: 20 }, { label: 'E', value: 10 }], label: 'Values', animatable: false, description: '[{ label, value }, …] used when there is no data set' },
+    colors: { type: 'json', shape: 'colors', items: { type: 'color', default: '#2EC4B6' }, default: [], label: 'Colours', animatable: false, description: 'one per part, in order; empty: the chart\'s own' },
+    size: { type: 'vec2', default: [700, 500], label: 'Size', unit: 'px' },
+  }),
+  render: {
+    canvas2d(ctx, p, host) {
+      const data = bindTable(rawOf(p, host), p).filter((d) => d.value > 0);
+      const [w, h] = p.size;
+      if (!data.length || w <= 0 || h <= 0) return;
+      const circles = packBubbles(data.map((d) => d.value), w, h), g = grown(host);
+      circles.forEach((c, i) => {
+        if (!c) return;
+        ctx.fillStyle = (Array.isArray(p.colors) && p.colors[i]) || SERIES_COLOURS[i % SERIES_COLOURS.length];
+        ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(0, c.r * g - 1), 0, Math.PI * 2); ctx.fill();
+        const size = p.labelSize || Math.round(Math.max(10, c.r * 0.3));
+        if (c.r > size * 1.5 && g > 0.6) { ctx.font = FONT(p, host, size); ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(data[i].label, c.x, c.y - size * 0.55); ctx.fillText(fmt(data[i].value), c.x, c.y + size * 0.6); }
+      });
+    },
+  },
+};
+
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.8.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chartTool];
 export const checks = [chartCheck];
 export const presets = [
@@ -1321,6 +1526,11 @@ export const messages = {
     'Curve': 'Courbure', 'Fill under': 'Remplir dessous', 'Dots': 'Points', 'Draw over': 'Tracé en', 'Text colour': 'Couleur du texte',
     'Thickness': 'Épaisseur', 'Centre text': 'Texte central', 'Percents': 'Pourcentages',
     'Data set': 'Jeu de données', 'Chart title': 'Titre du graphique', 'Add a chart': 'Ajouter un graphique',
+    'Heat map': 'Carte de chaleur', 'Calendar heat map': 'Calendrier de chaleur', 'Treemap': 'Arbre', 'Bubbles': 'Bulles', 'Lowest': 'Le plus bas', 'Highest': 'Le plus haut', 'Date column': 'Colonne des dates',
+    'the column of the dates (YYYY-MM-DD); empty: the first column of dates': 'la colonne des dates (AAAA-MM-JJ) ; vide : la première colonne de dates',
+    '[{ label, column: value, … }, …] used when there is no data set': '[{ label, colonne : valeur, … }, …] utilisées quand il n’y a pas de jeu de données',
+    '[{ date, value }, …] used when there is no data set': '[{ date, value }, …] utilisées quand il n’y a pas de jeu de données',
+    "one per part, in order; empty: the chart's own": 'une par part, dans l’ordre ; vide : celles du graphique',
     'Radar': 'Radar', 'Gauge': 'Jauge', 'Waterfall': 'Cascade', 'Funnel': 'Entonnoir', 'Value': 'Valeur', 'From': 'De', 'To': 'À', 'Goal': 'Objectif', 'Unit': 'Unité', 'Arc': 'Arc',
     'Total bar': 'Barre du total', 'Name of the total': 'Nom du total', 'Rises': 'Hausses', 'Falls': 'Baisses', 'Total': 'Total', 'Steps': 'Étapes',
     'used when there is no data set; with one, its first value': 'utilisée quand il n’y a pas de jeu de données ; avec un, sa première valeur',

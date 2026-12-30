@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
-import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps } from '../../../plugins/charts.js';
+import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix } from '../../../plugins/charts.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
@@ -1084,6 +1084,31 @@ describe('charts', () => {
     // a waterfall: each bar from the running total, the total at the end (plan P4.2)
     expect(waterfallSteps([{ label: 'a', value: 120 }, { label: 'b', value: -60 }])).toEqual([{ label: 'a', from: 0, to: 120, value: 120 }, { label: 'b', from: 120, to: 60, value: -60 }, { label: '', from: 0, to: 60, value: 60, total: true }]);
     expect(waterfallSteps([{ label: 'a', value: 1 }], false)).toHaveLength(1);
+  });
+
+  it('lays treemaps, bubbles and calendars to their values (plan P4.3)', () => {
+    const values = [6, 6, 4, 3, 2, 2, 1];
+    const rects = squarify(values, 10, 20, 600, 400) as { x: number; y: number; w: number; h: number }[];
+    rects.forEach((r, i) => {
+      expect(r.w * r.h).toBeCloseTo((values[i] / 24) * 600 * 400, 3);
+      expect(r.x).toBeGreaterThanOrEqual(10 - 1e-9); expect(r.y).toBeGreaterThanOrEqual(20 - 1e-9);
+      expect(r.x + r.w).toBeLessThanOrEqual(610 + 1e-6); expect(r.y + r.h).toBeLessThanOrEqual(420 + 1e-6);
+    });
+    // no two overlap, and none is thinner than a third of its length (squarified)
+    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i], b = rects[j];
+      expect(a.x + a.w <= b.x + 1e-6 || b.x + b.w <= a.x + 1e-6 || a.y + a.h <= b.y + 1e-6 || b.y + b.h <= a.y + 1e-6).toBe(true);
+    }
+    rects.forEach((r) => expect(Math.max(r.w / r.h, r.h / r.w)).toBeLessThan(3));
+    const circles = packBubbles([100, 25, 4, 49], 300, 300) as { x: number; y: number; r: number }[];
+    expect(circles[1].r / circles[0].r).toBeCloseTo(0.5, 5);
+    expect(circles[3].r / circles[0].r).toBeCloseTo(0.7, 5);
+    for (let i = 0; i < 4; i++) {
+      expect(Math.abs(circles[i].x) + circles[i].r).toBeLessThanOrEqual(150 + 1e-6);
+      for (let j = i + 1; j < 4; j++) expect(Math.hypot(circles[i].x - circles[j].x, circles[i].y - circles[j].y)).toBeGreaterThanOrEqual(circles[i].r + circles[j].r - 1e-6);
+    }
+    expect(calendarCells(['2025-01-08', '2025-01-12', '2025-01-13'])).toEqual({ cells: [{ week: 0, day: 2 }, { week: 0, day: 6 }, { week: 1, day: 0 }], weeks: 2 });
+    expect(mix('#000000', '#FF8000', 0.5)).toBe('rgb(128,64,0)');
   });
 
   it('1.1: reads a CSV the way spreadsheets write them', () => {
