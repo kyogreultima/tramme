@@ -914,6 +914,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **F7 · Formes et repères animés** `fonction` `idée` `M`
   - Flèches (6 styles, tracées), cercles et soulignés à la main, crochets, cadres de visée, loupe, projecteur, numéros d'étapes, puces, séparateurs, bulles, bannières, badges, étoiles, ruban « nouveau », barre de progression, compte à rebours (5 styles), minuteur, jauge. Dépend de J1 et J3.
+  - Découpée en quatre sous-cases :
+  - [ ] **F7.1** L'outil commun des repères (`mark`, aussi dans la galerie, onglet Calques, dossier « Repères ») et les traits : six flèches qui se tracent (droite, courbe, à la main, en boucle, double, pleine), cercle et souligné à la main, crochets, posés à la tête de lecture, dans la couleur d'accent du projet, faits de formes ordinaires.
+  - [ ] **F7.2** Montrer et énumérer : cadre de visée, loupe, projecteur (le reste assombri), numéros d'étapes, puces, séparateurs.
+  - [ ] **F7.3** Étiquettes : bulles, bannières, badges, étoiles, ruban « nouveau ».
+  - [ ] **F7.4** Le temps : barre de progression, compte à rebours en cinq styles, minuteur, jauge, qui suivent la durée qu'on leur donne.
 
 - [x] **F8 · Styles de sous-titres** `fonction` `mesuré` `M`
   - 20 styles nommés, avec aperçu sur une vraie phrase : mot actif en couleur, encadré, agrandi, souligné, remplissage progressif (I8), un mot à la fois, deux lignes sobres, cinéma, bulle, néon, machine à écrire… Appliquer change tous les sous-titres du film ou seulement le calque choisi.
