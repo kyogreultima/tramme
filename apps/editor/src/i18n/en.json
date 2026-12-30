@@ -3182,6 +3182,8 @@
     "tone": { "warm": "warm", "narrator": "deep narrator", "lively": "lively", "soft": "soft", "clear": "clear" }
   },
   "perception": {
+    "cutoutPlus": "{name} · added to the cut-out",
+    "cutoutTouched": "Touch up the cut-out",
     "cutoutPreviewed": "A quick look at the cut-out: nothing written yet.",
     "beatsDone": "Music analysed: {tempo} bpm, {beats} beats, {bars} bars, {sections} section change(s). The assistant can now cut and animate on the beat.",
     "noPulse": "No steady pulse in this sound; {hits} hits found, and its loudness over time.",

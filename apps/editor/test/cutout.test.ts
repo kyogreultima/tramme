@@ -124,3 +124,32 @@ describe('one person cut out (plan N9.1)', () => {
     expect(onlyOne(looks, 'left').map((l) => l.boxes.map((b) => b.x))).toEqual([[0.1], [0.12], [0.2]]);
   });
 });
+
+describe('a cut-out touched up by hand (plan N9.4)', () => {
+  const cut = () => { const doc = project(); return applyOps(doc, cutoutLayers(doc, doc.root, 'clip', 'cutout-clip').ops).doc; };
+
+  it('takes a part out over a span: a mask on the cut-out, on only then', async () => {
+    const { touchCutoutOps } = await import('../src/cutout.ts');
+    const doc = cut(), root = doc.root, { ops, layer } = touchCutoutOps(doc, root, 'clip', 'remove', [0.5, 0.5, 0.25, 0.5], 3, 5), out = applyOps(doc, ops).doc;
+    expect(validate(out, reg)).toEqual([]);
+    const m = out.compositions[root].layers[layer].masks![0];
+    expect(m.props).toMatchObject({ mode: 'subtract', path: { v: [[0, 0], [480, 0], [480, 540], [0, 540]] } });
+    expect((m.props!.opacity as { $k: { t: number; v: number }[] }).$k.map((k) => [k.t, k.v])).toEqual([[1, 0], [3, 1], [5, 0]]);
+  });
+
+  it('adds a part: the footage without its mask, through the rectangle alone, just over the cut-out', async () => {
+    const { touchCutoutOps, cutoutOf } = await import('../src/cutout.ts');
+    const doc = cut(), root = doc.root, { front } = cutoutOf(doc.compositions[root], 'clip')!;
+    const { ops, layer } = touchCutoutOps(doc, root, 'clip', 'add', [0, 0, 0.5, 0.5], 2, 4), out = applyOps(doc, ops).doc, c = out.compositions[root];
+    expect(validate(out, reg)).toEqual([]);
+    expect(c.order.indexOf(layer)).toBe(c.order.indexOf(front) + 1);
+    expect(c.layers[layer]).toMatchObject({ in: 2, out: 4, props: { muted: true, video: 'clip' } });
+    expect(c.layers[layer].effects!.some((e) => e.type === 'fx.matte')).toBe(false);
+    expect(c.layers[layer].masks![0].props!.path).toEqual({ v: [[-960, -540], [0, -540], [0, 0], [-960, 0]], closed: true });
+  });
+
+  it('asks for the cut-out first', async () => {
+    const { touchCutoutOps } = await import('../src/cutout.ts');
+    expect(() => touchCutoutOps(project(), 'main', 'clip', 'add', [0, 0, 1, 1], 0, 1)).toThrow(/cutout first/);
+  });
+});

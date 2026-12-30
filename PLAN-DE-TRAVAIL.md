@@ -1899,7 +1899,8 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - **Fait** : l'outil `cutout` prend `preview` (« Aperçu rapide ») : quatre moments de la durée détourés comme la longue passe le ferait (même modèle, même choix de personne, même bord) et posés sur un damier, côte à côte, rien d'écrit ni posé dans la composition (`previewSheet`, planche par `sheetOf`). Non essayé de bout en bout ici : les modèles de détourage ne se téléchargent pas dans cet environnement.
     - [x] **N9.3** Bord tenu dans le temps et débordement du fond : le calque détouré reçoit `fx.matteChoke` (stabilisé sur les trois images d'avant, la couleur reprise autour) au lieu d'un bord nu.
       - **Fait** : le calque détouré reçoit `fx.matteChoke` (H13) après le masque : bord resserré d'un demi-pixel et adouci, tenu sur les trois images d'avant (`smooth` 0,5) et redonné de la couleur du sujet autour plutôt que celle du fond ; chaque réglage reste à changer ; test dans `cutout.test.ts`.
-    - [ ] **N9.4** Pinceau : ajouter ou enlever à la main, image par image ou sur une durée.
+    - [x] **N9.4** Pinceau : ajouter ou enlever à la main, image par image ou sur une durée.
+      - **Fait** : outil `cutout-touch` (« Retoucher un détourage ») : un rectangle du cadre ajouté au détourage ou retiré, d'un instant à un autre (de l'instant courant à la fin du détourage par défaut) ; retiré : un masque en soustraction sur le calque détouré, allumé seulement sur cette durée ; ajouté : la même vidéo sans son masque, vue par ce seul rectangle, juste au-dessus, sur cette durée (`touchCutoutOps`, `cutoutOf`) ; les masques dessinés existants servent ensuite à reprendre la forme à la main ; test dans `cutout.test.ts`.
     - [ ] **N9.5** Mesure sur des vidéos dont le masque est connu (bords de cheveux, tremblement).
 
 - [ ] **N10 · Sous-titres venus d'ailleurs** `fonction` `mesuré` `S`

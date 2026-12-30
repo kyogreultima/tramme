@@ -425,4 +425,73 @@ const cutout: ToolType<{ layer?: string; subject?: Subject; who?: Who | 'all'; b
   },
 };
 
-export const CUTOUT_TOOLS: ToolType[] = [cutout];
+/** the mask and the cut-out of a video, when it has been cut out */
+export function cutoutOf(c: TrammeDoc['compositions'][string], source: string): { matte: string; front: string } | null {
+  const mask = `cutout-${source}`.slice(0, 64);
+  const matte = Object.keys(c.layers).find((id) => c.layers[id].type === 'video' && c.layers[id].props?.video === mask);
+  const front = matte && Object.keys(c.layers).find((id) => c.layers[id].effects?.some((e) => e.type === 'fx.matte' && e.props?.source === matte));
+  return matte && front ? { matte, front } : null;
+}
+
+/**
+ * A cut-out touched up by hand (plan N9.4): a rectangle of the frame (fractions of the layer's frame) added to the
+ * cut-out or taken out of it, from one time to another. Taken out: a mask on the cut-out, on only over that span.
+ * Added: the same footage without its mask, shown through that rectangle alone, just over the cut-out, over that span.
+ */
+export function touchCutoutOps(doc: TrammeDoc, compId: string, source: string, action: 'add' | 'remove', region: [number, number, number, number], from: number, to: number): { ops: Op[]; layer: string } {
+  const c = doc.compositions[compId], found = cutoutOf(c, source);
+  if (!found) throw new Error(`${source} has not been cut out yet: run cutout first`);
+  const front = c.layers[found.front], size = (front.props?.size && !(typeof front.props.size === 'object' && '$link' in (front.props.size as object)) ? front.props.size : c.layers[source].props?.size) as [number, number] | undefined;
+  const [w, h] = Array.isArray(size) ? size : [c.width, c.height], [rx, ry, rw, rh] = region;
+  const x0 = -w / 2 + rx * w, y0 = -h / 2 + ry * h, x1 = x0 + rw * w, y1 = y0 + rh * h;
+  const path = { v: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]), closed: true };
+  const lin = front.in ?? 0, lout = front.out ?? c.duration, a = Math.max(lin, from), b = Math.min(lout, to);
+  if (!(b > a)) throw new Error(`nothing to touch: the cut-out shows from ${r2(lin)} to ${r2(lout)} s`);
+  if (action === 'remove') {
+    const masks = front.masks ?? [], id = freshId(Object.fromEntries(masks.map((m) => [m.id, 1])), 'remove');
+    const on = [...(a > lin + 1e-3 ? [{ t: lin, v: 0, ease: 'hold' }] : []), { t: r2(a), v: 1, ease: 'hold' }, ...(b < lout - 1e-3 ? [{ t: r2(b), v: 0, ease: 'hold' }] : [])];
+    const mask = { id, props: { path, mode: 'subtract', feather: 2, ...(on.length > 1 ? { opacity: { $k: on } } : {}) } };
+    return { ops: [{ op: 'add', path: pointer('compositions', compId, 'layers', found.front, 'masks'), value: [...masks, mask] }], layer: found.front };
+  }
+  const plus = freshId(c.layers, `${source}-plus`), value = structuredClone(front);
+  value.name = t('perception.cutoutPlus', { name: c.layers[source].name ?? source });
+  value.effects = (front.effects ?? []).filter((e) => e.type !== 'fx.matte' && e.type !== 'fx.matteChoke');
+  value.props = { ...value.props, muted: true };
+  value.masks = [{ id: 'add', props: { path, feather: 2 } }] as typeof value.masks;
+  value.in = r2(a); value.out = r2(b);
+  const { path: at, list } = siblingsOf(c, found.front), k = list.indexOf(found.front) + 1;
+  return { ops: [
+    { op: 'add', path: pointer('compositions', compId, 'layers', plus), value },
+    { op: 'replace', path: pointer('compositions', compId, ...at), value: [...list.slice(0, k), plus, ...list.slice(k)] },
+  ], layer: plus };
+}
+
+interface TouchArgs { layer?: string; action: 'add' | 'remove'; region: string | unknown[]; from?: number; to?: number }
+
+const touch: ToolType<TouchArgs> = {
+  name: 'cutout-touch', title: 'Touch up a cut-out',
+  description: 'adds a part of the picture to a cut-out, or takes one out of it, by hand: a rectangle of the frame, from one time to another (the current time to the end of the cut-out by default); after cutout',
+  input: {
+    type: 'object',
+    properties: {
+      layer: { type: 'string', format: 'layer', layerType: 'video', title: 'Video layer', description: 'the footage that was cut out (the selected video by default)' },
+      action: { enum: ['add', 'remove'], title: 'Action', description: 'add: shown with the cut-out; remove: taken out of it' },
+      region: { type: ['string', 'array'], title: 'Region', description: 'x, y, width, height in % of the frame ("40, 30, 20, 25")' },
+      from: { type: 'number', minimum: 0, title: 'From (s)', description: 'composition time; the current time by default' },
+      to: { type: 'number', minimum: 0, title: 'To (s)', description: 'composition time; the end of the cut-out by default' },
+    },
+    required: ['action', 'region'],
+  },
+  ai: { when: 'a cut-out that misses a part of the person (a hand, a hat) or keeps a bit of the background: after looking at a still', avoid: 'touching up a whole shot frame by frame: run cutout again with another subject first' },
+  async run(a, ctx) {
+    const c = ctx.doc.compositions[ctx.compId];
+    const source = a.layer ?? ctx.selection.find((id) => c.layers[id]?.type === 'video' && cutoutOf(c, id)) ?? Object.keys(c.layers).find((id) => c.layers[id].type === 'video' && cutoutOf(c, id));
+    if (!source) throw new Error('cutout-touch: no video has been cut out yet');
+    const { parseRegion } = await import('./tracking.ts');
+    const found = cutoutOf(c, source), end = found ? c.layers[found.front].out ?? c.duration : c.duration;
+    const { ops, layer } = touchCutoutOps(ctx.doc, ctx.compId, source, a.action, parseRegion(a.region), a.from ?? ctx.time, a.to ?? end);
+    return { ops, label: t('perception.cutoutTouched'), text: a.action === 'remove' ? `A part taken out of the cut-out of "${source}" (a mask on "${layer}").` : `A part added to the cut-out of "${source}": "${layer}", the same footage through that rectangle only, just over it.` };
+  },
+};
+
+export const CUTOUT_TOOLS: ToolType[] = [cutout, touch as unknown as ToolType];

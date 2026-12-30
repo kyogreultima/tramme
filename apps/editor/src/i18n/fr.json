@@ -3182,6 +3182,8 @@
     "tone": { "warm": "chaleureuse", "narrator": "narrateur grave", "lively": "enjouée", "soft": "douce", "clear": "claire" }
   },
   "perception": {
+    "cutoutPlus": "{name} · ajouté au détourage",
+    "cutoutTouched": "Retoucher le détourage",
     "cutoutPreviewed": "Un aperçu du détourage : rien d'écrit encore.",
     "beatsDone": "Musique analysée : {tempo} bpm, {beats} temps, {bars} mesures, {sections} changement(s) de section. L'assistant peut maintenant couper et animer sur le temps.",
     "noPulse": "Pas de pulsation régulière dans ce son ; {hits} coups trouvés, et son volume dans le temps.",
@@ -3312,6 +3314,13 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "adds a part of the picture to a cut-out, or takes one out of it, by hand: a rectangle of the frame, from one time to another (the current time to the end of the cut-out by default); after cutout": "ajoute une partie de l'image à un détourage, ou en retire une, à la main : un rectangle du cadre, d'un instant à un autre (de l'instant courant à la fin du détourage par défaut) ; après cutout",
+    "Touch up a cut-out": "Retoucher un détourage",
+    "Action": "Action",
+    "add: shown with the cut-out; remove: taken out of it": "ajouter : montré avec le détourage ; enlever : retiré du détourage",
+    "x, y, width, height in % of the frame (\"40, 30, 20, 25\")": "x, y, largeur, hauteur en % du cadre (« 40, 30, 20, 25 »)",
+    "composition time; the end of the cut-out by default": "temps de la composition ; la fin du détourage par défaut",
+    "the footage that was cut out (the selected video by default)": "la vidéo détourée (la vidéo sélectionnée par défaut)",
     "Quick look": "Aperçu rapide",
     "four moments cut out and shown on a checker, nothing written: a look before the long pass": "quatre moments détourés montrés sur un damier, rien d'écrit : un coup d'œil avant la longue passe",
     "with person: everyone (by default), or one person only: the biggest, the one on the left, on the right or in the middle, followed through each shot": "avec personne : tout le monde (par défaut), ou une seule personne : la plus grande, celle de gauche, de droite ou du milieu, suivie dans chaque plan",
