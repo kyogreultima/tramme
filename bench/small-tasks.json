@@ -1,0 +1,143 @@
+{
+  "about": "Plan R11: twenty simple tasks for a small model, each from the same start (a title and a note on a 1280 × 720, 6 s composition), each judged by an expression on the main composition `c` (and `__answer`, the assistant's last words). Run with bench/small.ts.",
+  "start": {
+    "layers": {
+      "title": {
+        "type": "text",
+        "name": "title",
+        "transform": {
+          "position": [
+            640,
+            360
+          ]
+        },
+        "props": {
+          "text": "Mon film",
+          "size": 64,
+          "color": "#ffffff"
+        }
+      },
+      "note": {
+        "type": "text",
+        "name": "note",
+        "transform": {
+          "position": [
+            640,
+            600
+          ]
+        },
+        "props": {
+          "text": "Une note",
+          "size": 32,
+          "color": "#ffffff"
+        }
+      }
+    },
+    "order": [
+      "title",
+      "note"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "title",
+      "prompt": "Ajoute un titre « Bonjour » au centre.",
+      "expect": "Object.values(c.layers).some((l) => l.type.startsWith('text') && /bonjour/i.test(String(l.props?.text)))"
+    },
+    {
+      "id": "background",
+      "prompt": "Mets le fond en bleu nuit.",
+      "expect": "/^#(0|1)[0-9a-f]{2}[3-6][0-9a-f]/i.test(String(c.background)) || /^#(0|1)[0-9a-f](0|1|2)[0-9a-f](3|4|5|6|7)[0-9a-f]/i.test(String(c.background))"
+    },
+    {
+      "id": "duration",
+      "prompt": "Fais durer le film 10 secondes.",
+      "expect": "c.duration === 10"
+    },
+    {
+      "id": "rename",
+      "prompt": "Renomme le calque « title » en « Titre principal ».",
+      "expect": "c.layers.title?.name === 'Titre principal'"
+    },
+    {
+      "id": "bigger",
+      "prompt": "Agrandis le texte du titre à 120.",
+      "expect": "c.layers.title?.props?.size === 120"
+    },
+    {
+      "id": "colour",
+      "prompt": "Mets le titre en rouge.",
+      "expect": "/^#(f|e|d)[0-9a-f](0|1|2|3|4)[0-9a-f](0|1|2|3|4)[0-9a-f]$/i.test(String(c.layers.title?.props?.color))"
+    },
+    {
+      "id": "remove",
+      "prompt": "Supprime le calque « note ».",
+      "expect": "!c.layers.note && !c.order.includes('note')"
+    },
+    {
+      "id": "rect",
+      "prompt": "Ajoute un rectangle de 400 sur 200.",
+      "expect": "Object.values(c.layers).some((l) => l.type === 'shape.rect' && Array.isArray(l.props?.size) && l.props.size[0] === 400 && l.props.size[1] === 200)"
+    },
+    {
+      "id": "move",
+      "prompt": "Place le titre en haut de l'image.",
+      "expect": "Array.isArray(c.layers.title?.transform?.position) && c.layers.title.transform.position[1] < c.height / 3"
+    },
+    {
+      "id": "fade",
+      "prompt": "Fais apparaître le titre en fondu sur une seconde.",
+      "expect": "JSON.stringify(c.layers.title?.transform?.opacity ?? '').includes('$k') || JSON.stringify(c.layers.title?.effects ?? '').includes('motion')"
+    },
+    {
+      "id": "later",
+      "prompt": "Fais commencer le titre à 2 secondes.",
+      "expect": "c.layers.title?.in === 2"
+    },
+    {
+      "id": "shorter",
+      "prompt": "Raccourcis le film à 4 secondes.",
+      "expect": "c.duration === 4"
+    },
+    {
+      "id": "subtitle",
+      "prompt": "Ajoute un sous-titre « Le film » sous le titre.",
+      "expect": "Object.values(c.layers).some((l) => l.type.startsWith('text') && /le film/i.test(String(l.props?.text)))"
+    },
+    {
+      "id": "rotate",
+      "prompt": "Tourne le titre de 10 degrés.",
+      "expect": "c.layers.title?.transform?.rotation === 10"
+    },
+    {
+      "id": "opacity",
+      "prompt": "Rends la note à moitié transparente.",
+      "expect": "c.layers.note?.transform?.opacity === 0.5"
+    },
+    {
+      "id": "circle",
+      "prompt": "Ajoute un cercle jaune.",
+      "expect": "Object.values(c.layers).some((l) => l.type === 'shape.ellipse' && /^#(f|e)[0-9a-f](c|d|e|f)[0-9a-f]/i.test(String(l.props?.fill)))"
+    },
+    {
+      "id": "text",
+      "prompt": "Change le texte du titre en « Salut ».",
+      "expect": "/salut/i.test(String(c.layers.title?.props?.text))"
+    },
+    {
+      "id": "order",
+      "prompt": "Mets le titre au-dessus de la note.",
+      "expect": "c.order.indexOf('title') > c.order.indexOf('note')"
+    },
+    {
+      "id": "question",
+      "prompt": "Combien de calques a le film ? Ne change rien.",
+      "expect": "Object.keys(c.layers).length === 2 && __answer.match(/\\b(2|deux)\\b/i)"
+    },
+    {
+      "id": "ending",
+      "prompt": "Fais disparaître la note à 3 secondes.",
+      "expect": "c.layers.note?.out === 3"
+    }
+  ]
+}

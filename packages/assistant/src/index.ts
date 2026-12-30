@@ -13,6 +13,7 @@ import { resolveOrigins } from '../../../brand/environments.ts';
 export * from './claude-models.ts';
 export { readableModel, setModelLabels } from './model-names.ts';
 export { STARTS, startingPoints } from './starts.ts';
+export { SMALL_INSTRUCTIONS, SMALL_TOOLS, smallModel } from './small.ts';
 
 /** Claude's level when none is chosen (the bench made films as good for 62 % less at medium than at high, bench/ledger.md); the other models keep their own default */
 export const DEFAULT_EFFORT: Effort = 'medium';

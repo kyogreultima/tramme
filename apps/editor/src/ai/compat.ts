@@ -74,6 +74,70 @@ export const chatTools = (specs: { name: string; description: string; input_sche
  * reasoning that came with it; at the end, the content blocks and the reason
  * it stopped (with the Messages API's names).
  */
+/**
+ * The arguments of a tool call as a small model writes them, mended (plan R11): a code fence around them, single
+ * quotes, keys without quotes, a comma before a closing brace, braces left open at the end. Null when even the
+ * mended text is not JSON.
+ */
+export function repairJson(text: string): unknown {
+  try { return JSON.parse(text); } catch { /* mended below */ }
+  let t = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  // the object alone, when words come around it
+  const start = t.search(/[{[]/);
+  if (start > 0) t = t.slice(start);
+  t = t.replace(/'([^'\\]*)'/g, (_, x: string) => JSON.stringify(x))
+    .replace(/([{,]\s*)([A-Za-z_$][\w$]*)\s*:/g, '$1"$2":')
+    .replace(/,\s*([}\]])/g, '$1')
+    .replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/\bNone\b/g, 'null');
+  // braces and brackets left open
+  const open: string[] = [];
+  let inString = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (inString) { if (c === '\\') i++; else if (c === '"') inString = false; continue; }
+    if (c === '"') inString = true;
+    else if (c === '{' || c === '[') open.push(c === '{' ? '}' : ']');
+    else if (c === '}' || c === ']') open.pop();
+  }
+  if (inString) t += '"';
+  t += open.reverse().join('');
+  try { return JSON.parse(t); } catch { return null; }
+}
+
+/** the tool a misspelt name means: the same name in another case or with dashes, or one edit away; null when none */
+export function closestTool(name: string, known: string[]): string | null {
+  if (known.includes(name)) return name;
+  const norm = (x: string) => x.toLowerCase().replace(/[-\s.]/g, '_');
+  const same = known.find((k) => norm(k) === norm(name));
+  if (same) return same;
+  const dist = (a: string, b: string) => {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  };
+  const near = known.map((k) => [k, dist(norm(k), norm(name))] as const).sort((a, b) => a[1] - b[1])[0];
+  return near && near[1] <= 2 ? near[0] : null;
+}
+
+/**
+ * Tool calls written in the text by a model that has no tool calls of its own (plan R11): a <tool_call> block or a
+ * fenced JSON object with a name and its arguments. Only names of known tools are taken.
+ */
+export function callsInText(text: string, known: string[]): { name: string; input: unknown; raw: string }[] {
+  const out: { name: string; input: unknown; raw: string }[] = [];
+  const blocks = [...text.matchAll(/<tool_call>([\s\S]*?)(?:<\/tool_call>|$)/g), ...text.matchAll(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/g)];
+  for (const m of blocks) {
+    const o = repairJson(m[1]) as { name?: unknown; arguments?: unknown; parameters?: unknown; input?: unknown } | null;
+    if (!o || typeof o.name !== 'string') continue;
+    const name = closestTool(o.name, known);
+    if (!name) continue;
+    const args = o.arguments ?? o.parameters ?? o.input ?? {};
+    out.push({ name, input: typeof args === 'string' ? repairJson(args) ?? {} : args, raw: m[0] });
+  }
+  return out;
+}
+
 export class ChatReader {
   private text = '';
   private finish = '';
@@ -118,17 +182,29 @@ export class ChatReader {
   /** the model said why it stopped (a stream cut short says nothing) */
   get finished() { return this.finish !== ''; }
 
-  /** the content blocks, why it stopped, and the calls whose arguments were not valid JSON */
-  result(): { content: Block[]; stop: string; invalid: Set<string> } {
+  /**
+   * The content blocks, why it stopped, and the calls whose arguments were not valid JSON. With `known` (the tools
+   * offered), the calls are mended as a small model needs (plan R11): their arguments repaired, a misspelt name read
+   * as the tool it means, and calls written in the text taken as calls.
+   */
+  result(known?: string[]): { content: Block[]; stop: string; invalid: Set<string> } {
     const content: Block[] = [];
     const invalid = new Set<string>();
-    if (this.text) content.push({ type: 'text', text: this.text });
+    let text = this.text;
+    const written = known && !this.calls.length ? callsInText(text, known) : [];
+    for (const w of written) text = text.replace(w.raw, '').trim();
+    if (text) content.push({ type: 'text', text });
     this.calls.filter(Boolean).forEach((c, i) => {
       const id = c.id || `call_${Date.now().toString(36)}_${i}`;
       let input: unknown = {};
-      try { input = c.args ? JSON.parse(c.args) : {}; } catch { invalid.add(id); }
-      content.push({ type: 'tool_use', id, name: c.name, input, ...(c.extra ? { extra_content: c.extra } : {}) });
+      try { input = c.args ? JSON.parse(c.args) : {}; } catch {
+        const mended = known ? repairJson(c.args) : null;
+        if (mended && typeof mended === 'object') input = mended; else invalid.add(id);
+      }
+      const name = known ? closestTool(c.name, known) ?? c.name : c.name;
+      content.push({ type: 'tool_use', id, name, input, ...(c.extra ? { extra_content: c.extra } : {}) });
     });
+    written.forEach((w, i) => content.push({ type: 'tool_use', id: `call_${Date.now().toString(36)}_t${i}`, name: w.name, input: w.input && typeof w.input === 'object' ? w.input : {} }));
     const tools = content.some((b) => b.type === 'tool_use');
     // calls cut off by the length limit: their arguments are incomplete
     if (tools && this.finish === 'length') return { content, stop: 'max_tokens', invalid };

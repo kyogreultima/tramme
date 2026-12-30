@@ -12,7 +12,7 @@ import { ceilings, journal, note, shortTokens, spent, tokensOf } from '../spend.
 import { toolErrorText } from '../tool-errors.ts';
 import { installed, offIn } from '../installed.ts';
 import { computed, signal } from '@preact/signals';
-import { addUsage, claudeModels, defaultClaudeModel, parseApiModels, setClaudeModels, type ClaudeModel, type Usage, CLI_DEFAULT, COMPANION_PORT, companionStart, EFFORTS, effortFor, effortLevels, ENGINE_MODELS, ENGINES, engineOf, LOCAL_URL, modelLabel, modelName, NO_USAGE, pickModel, PROVIDER_LABEL, providerOf, readableModel, REMOTE, setModelLabels, joinSystem, namedTools, queuedPrompt, setTranslator, slotOf, startingPoints, systemParts, userPrompt, withProject, type Effort, type Engine, type TurnContext, type ToolResult } from '@tramme/assistant';
+import { SMALL_INSTRUCTIONS, SMALL_TOOLS, smallModel, addUsage, claudeModels, defaultClaudeModel, parseApiModels, setClaudeModels, type ClaudeModel, type Usage, CLI_DEFAULT, COMPANION_PORT, companionStart, EFFORTS, effortFor, effortLevels, ENGINE_MODELS, ENGINES, engineOf, LOCAL_URL, modelLabel, modelName, NO_USAGE, pickModel, PROVIDER_LABEL, providerOf, readableModel, REMOTE, setModelLabels, joinSystem, namedTools, queuedPrompt, setTranslator, slotOf, startingPoints, systemParts, userPrompt, withProject, type Effort, type Engine, type TurnContext, type ToolResult } from '@tramme/assistant';
 import { CHAT, CHAT_INDEX, chatPath } from '@tramme/project';
 import type { TrammeDoc } from '@tramme/core';
 import reference from '../../../../docs/document.md';
@@ -52,6 +52,8 @@ export interface AiSettings {
   token: string;
   /** where local models answer (OpenAI format): Ollama by default, LM Studio on :1234 */
   localUrl: string;
+  /** short instructions and a few tools for a small model (plan R11): auto when its name says 30 billion parameters or fewer */
+  small: 'auto' | 'on' | 'off';
   /** the effort level chosen for each model that has levels; none chosen: DEFAULT_EFFORT (medium) for Claude, the model's own default for the others */
   efforts: Record<string, Effort>;
   /** tell the user when a turn is over (a notification when the editor is in the background) */
@@ -72,7 +74,7 @@ const KEY = 'tramme.assistant';
 /** the assistant's settings as they are before anyone changes them (the settings show them, plan S10) */
 export function defaultAiSettings(): AiSettings {
   // no Claude model is written here: the one nobody chose is empty until the listing says which is recommended (reconcileClaudeModel)
-  return { model: '', prefer: 'auto', companionUrl: `http://127.0.0.1:${COMPANION_PORT}`, token: '', localUrl: LOCAL_URL, efforts: {}, notify: true, apply: 'off', resume: true, cacheTtl: '5m', criticRounds: 2, scenesApart: 'auto' };
+  return { model: '', prefer: 'auto', companionUrl: `http://127.0.0.1:${COMPANION_PORT}`, token: '', localUrl: LOCAL_URL, small: 'auto', efforts: {}, notify: true, apply: 'off', resume: true, cacheTtl: '5m', criticRounds: 2, scenesApart: 'auto' };
 }
 
 function loadSettings(): AiSettings {
@@ -682,7 +684,10 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
       const text = again === null || !sessionId ? prompt : again;
       return companionTurn(link(), { engine, prompt: text, system: joinSystem(system), model: asked, effort, sessionId, images: again === null ? images : [] }, runner, signal, (id) => { session.companion = `${engine}:${id}`; });
     }
-    return session.server.turn(again ?? prompt, model, system, runner, signal, again === null ? { images, target, effort, cacheTtl } : { target, effort, cacheTtl });
+    // a small model reads short instructions and gets a few tools (plan R11); Claude and the large models get all
+    const lean = route !== 'server' && smallModel(modelName(model), aiSettings.peek().small ?? 'auto');
+    const sys = lean ? SMALL_INSTRUCTIONS : system, only = lean ? SMALL_TOOLS : undefined;
+    return session.server.turn(again ?? prompt, model, sys, runner, signal, again === null ? { images, target, effort, cacheTtl, only } : { target, effort, cacheTtl, only });
   };
   // what the project has spent before this turn, against its ceiling (plan R5): over it, the turn does not start
   turnSpend.tokens = 0; turnSpend.capped = false; turnSpend.warned = new Set();

@@ -229,6 +229,8 @@ export interface TurnOptions {
   cacheTtl?: '5m' | '1h';
   /** false: a request with no tools, answered once (a review by a model that has not seen the work being made) */
   tools?: boolean;
+  /** the only tools offered (a small model, plan R11): the others are not sent */
+  only?: string[];
 }
 
 export class ServerSession {
@@ -329,7 +331,7 @@ export class ServerSession {
     for (let step = 0; step < MAX_STEPS; step++) {
       const { content, stop, invalid, declined } = yield* this.streamed(signal, () => (providerOf(model) === 'anthropic'
         ? this.request(model, system, opts.effort ?? DEFAULT_EFFORT, signal, opts.cacheTtl, opts.tools !== false)
-        : this.chat(model, typeof system === 'string' ? system : joinSystem(system), signal, opts.target!, turnStart, opts.effort, opts.tools !== false)));
+        : this.chat(model, typeof system === 'string' ? system : joinSystem(system), signal, opts.target!, turnStart, opts.effort, opts.tools !== false, opts.only)));
       // empty text blocks are refused when sent back
       const kept = content.filter((b) => !(b.type === 'text' && !b.text));
       this.messages.push({ role: 'assistant', content: kept.length ? kept : [{ type: 'text', text: '…' }] });
@@ -368,14 +370,15 @@ export class ServerSession {
   }
 
   /** one streamed request to a model of the chat format; yields the text as it comes, returns the content blocks */
-  private async *chat(model: string, system: string, signal: AbortSignal, target: ChatTarget, turnStart: number, effort?: Effort, tools = true): AsyncGenerator<AiEvent, Answer> {
+  private async *chat(model: string, system: string, signal: AbortSignal, target: ChatTarget, turnStart: number, effort?: Effort, tools = true, only?: string[]): AsyncGenerator<AiEvent, Answer> {
+    const offered = only ? CHAT_TOOLS.filter((x) => only.includes(x.function.name)) : CHAT_TOOLS;
     const res = await this.post(model, `${target.url}/chat/completions`, () => {
       const vision = this.takes(model, 'vision'), level = effort && this.takes(model, 'effort') ? effort : undefined, counted = this.takes(model, 'usage');
       return {
         // a model without vision gets a note instead of the images; one without levels runs at its own; a server that does not count tokens is not asked to
         parts: ['vision', ...(level ? ['effort' as const] : []), ...(counted ? ['usage' as const] : [])],
         body: {
-          model: modelName(model), stream: true, ...(tools ? { tools: CHAT_TOOLS } : {}),
+          model: modelName(model), stream: true, ...(tools ? { tools: offered } : {}),
           ...(counted ? { stream_options: { include_usage: true } } : {}),
           messages: toChat(this.messages, system, { vision, gemini: providerOf(model) === 'gemini', imagesFrom: turnStart }),
           // the effort level: reasoning_effort, or OpenRouter's own field
@@ -402,7 +405,8 @@ export class ServerSession {
     if (usage) yield { type: 'usage', usage };
     // every complete answer says why it stopped: a stream cut before is not an answer (the turn would end with no word)
     if (!reader.finished) throw new ApiFailure(0, t('ai.streamCut'));
-    return reader.result();
+    // the calls mended as a small model needs them, against the tools offered (plan R11)
+    return reader.result(tools ? offered.map((x) => x.function.name) : undefined);
   }
 
   /** a Messages API request: the conversation as it was sent before, plus the parts the model still takes */

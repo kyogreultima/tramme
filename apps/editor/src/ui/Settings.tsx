@@ -511,6 +511,10 @@ function Model() {
       <Row label={t('settings.effort')} hint={t('settings.effortHint')}>
         <EffortPicker />
       </Row>
+      {/* a small model reads short instructions and gets a few tools (plan R11) */}
+      <Row label={t('settings.smallModel')} hint={t('settings.smallModelHint')}>
+        <Seg value={aiSettings.value.small ?? 'auto'} options={[['auto', t('common.automatic')], ['on', t('settings.smallOn')], ['off', t('settings.smallOff')]]} onChange={(v) => setAiSettings({ small: v as AiSettings['small'] })} />
+      </Row>
     </Section>
   );
 }
