@@ -291,6 +291,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - HDR videos from phones (HLG, PQ) are shown in SDR in the preview and the export, their reference white kept white and brighter light eased in.
 - Dolby Vision profile 8 files are read by their HEVC base layer, shown in SDR like any HLG video.
 - A bench opens, jumps through, draws and mixes an hour of 4K and measures the browser's memory at each step.
+- Files past 2 and 4 GB are checked to import and play by pieces.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
