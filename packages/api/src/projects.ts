@@ -4,7 +4,7 @@
 // document and the other files.
 
 import { deflateSync, Zip, ZipPassThrough } from 'fflate';
-import { formatOf, isMedia, upgradeFile, currentPath, LEGACIES, DOCUMENT, isChatPath, LIMITS, MANIFEST, ManifestSchema, mimeOf, newId, newProject, parseDocument, pathIssue, type Manifest } from '@tramme/project';
+import { folderName, FOLDER_MAX, tagList, TAG_MAX, TAGS_MAX, formatOf, isMedia, upgradeFile, currentPath, LEGACIES, DOCUMENT, isChatPath, LIMITS, MANIFEST, ManifestSchema, mimeOf, newId, newProject, parseDocument, pathIssue, type Manifest } from '@tramme/project';
 import type { Bucket, StoredBody, StoredObject } from './bucket.ts';
 import { HttpError, json, readJson } from './http.ts';
 
@@ -122,7 +122,7 @@ export async function projectInfo(bucket: Bucket, id: string) {
 
 export async function updateProject(bucket: Bucket, id: string, req: Request) {
   const m = await readManifest(bucket, id);
-  const b = await readJson<{ name?: string; thumbnail?: string | null; template?: boolean }>(req);
+  const b = await readJson<{ name?: string; thumbnail?: string | null; template?: boolean; folder?: string | null; tags?: string[]; favorite?: boolean }>(req);
   if (b.name !== undefined) {
     const name = String(b.name).trim();
     if (!name || name.length > 200) throw new HttpError(400, 'invalid name');
@@ -137,6 +137,21 @@ export async function updateProject(bucket: Bucket, id: string, req: Request) {
   if (b.template === true) m.template = true;
   else if (b.template === false) delete m.template;
   else if (b.template !== undefined) throw new HttpError(400, 'template: true or false');
+  // how the person files it (plan S3): a folder (null or empty: none), tags (empty: none), a favourite
+  if (b.folder === null || b.folder === '') delete m.folder;
+  else if (b.folder !== undefined) {
+    const f = folderName(b.folder);
+    if (!f) throw new HttpError(400, `folder: a name of 1 to ${FOLDER_MAX} characters`);
+    m.folder = f;
+  }
+  if (b.tags !== undefined) {
+    const tags = tagList(b.tags);
+    if (!tags) throw new HttpError(400, `tags: up to ${TAGS_MAX} words of 1 to ${TAG_MAX} characters`);
+    if (tags.length) m.tags = tags; else delete m.tags;
+  }
+  if (b.favorite === true) m.favorite = true;
+  else if (b.favorite === false) delete m.favorite;
+  else if (b.favorite !== undefined) throw new HttpError(400, 'favorite: true or false');
   m.modified = new Date().toISOString();
   return json(await writeManifest(bucket, m));
 }
@@ -153,8 +168,8 @@ export async function duplicateProject(bucket: Bucket, id: string, req: Request)
   const b = await readJson<{ name?: string }>(req).catch(() => ({}) as { name?: string });
   const name = (b.name ?? `${src.name} (copy)`).trim().slice(0, 200);
   const now = new Date().toISOString();
-  // a copy is a project of its own: a template's copy is not a template (plan S2.3)
-  const { template: _template, ...kept } = src;
+  // a copy is a project of its own: a template's copy is not a template (plan S2.3), nor a favourite; it stays in its folder, with its tags
+  const { template: _template, favorite: _favorite, ...kept } = src;
   const m: Manifest = { ...kept, id: await freeId(bucket, name), name, created: now, modified: now };
   for (const o of await allKeys(bucket, key(id))) {
     const path = o.key.slice(key(id).length);

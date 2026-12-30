@@ -347,6 +347,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Documents can declare template fields (meta.fields: texts with an advised length, pictures, logo, music, brand colours, length), validated against the document; the 40 templates declare theirs (plan S2.1).
 - A Fill panel (plan S2.2) shows a template's fields in the order of the film: texts with their advised length, pictures replaced and framed, logo, music, brand colours and length; projects made from a template open on it.
 - Any project can be made one of your templates from its menu on the home screen (plan S2.3); your templates show above the app's, and using one opens a fresh copy.
+- Projects can be filed in a folder, with tags and as a favourite (plan S3.1), kept in the manifest on every storage.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -469,6 +470,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Title cards: before-and-after and price columns appear column by column, accent words switch to a readable brand colour on pale grounds; split screens of three panels or more stagger their entrances; the constant-speed check samples short entrances densely enough.
 - Title cards: words set on the accent colour (a boxed title or figure) take a colour that reads on it.
 - A template's title cards and intros no longer show a card's sample words in a field left empty; parts revealed without a fade exist only from their entrance.
+- Desktop app: a project's thumbnail can be cleared again (a null in a project update was read as no change).
 
 ## [0.39.1] - 2026-12-07
 

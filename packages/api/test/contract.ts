@@ -163,6 +163,21 @@ export function storageContract(name: string, makeBucket: () => Bucket) {
       expect(((await (await patch({ name: 'Mine again' })).json()) as Manifest).template).toBe(true);
     });
 
+    it('files a project in a folder, with tags and as a favourite; a copy keeps its folder and tags (plan S3.1)', async () => {
+      const { call, create } = setup();
+      const m = await create({ name: 'Filed' });
+      const patch = (body: unknown) => call(`/api/projects/${m.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      const filed = (await (await patch({ folder: '  Clients   2027 ', tags: ['Promo', 'promo', ' Été '], favorite: true })).json()) as Manifest;
+      expect([filed.folder, filed.tags, filed.favorite]).toEqual(['Clients 2027', ['Promo', 'Été'], true]);
+      const copy = (await (await call(`/api/projects/${m.id}/duplicate`, { method: 'POST', body: '{}' })).json()) as Manifest;
+      expect([copy.folder, copy.tags, copy.favorite]).toEqual(['Clients 2027', ['Promo', 'Été'], undefined]);
+      for (const bad of [{ folder: 'x'.repeat(81) }, { tags: [''] }, { tags: 'promo' }, { tags: Array.from({ length: 13 }, (_, i) => `t${i}`) }, { favorite: 1 }]) expect((await patch(bad)).status, JSON.stringify(bad)).toBe(400);
+      const cleared = (await (await patch({ folder: null, tags: [], favorite: false })).json()) as Manifest;
+      expect(['folder' in cleared, 'tags' in cleared, 'favorite' in cleared]).toEqual([false, false, false]);
+      expect('folder' in ((await (await patch({ folder: 'A' })).json()) as Manifest)).toBe(true);
+      expect('folder' in ((await (await patch({ folder: '' })).json()) as Manifest)).toBe(false);
+    });
+
     it('puts a large file together from its parts', async () => {
       const { call, create } = setup();
       const m = await create();

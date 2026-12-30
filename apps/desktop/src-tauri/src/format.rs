@@ -52,6 +52,39 @@ pub struct Manifest {
     /// offered on the home screen as one of the person's templates (plan S2.3)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template: Option<bool>,
+    /// how the person files it (plan S3): a folder, some tags, a favourite
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub favorite: Option<bool>,
+}
+
+/// the limits of how a project is filed (plan S3), as in packages/project
+pub const FOLDER_MAX: usize = 80;
+pub const TAG_MAX: usize = 40;
+pub const TAGS_MAX: usize = 12;
+
+/// a folder's name trimmed, its spaces folded; None when it says nothing or is too long
+pub fn folder_name(v: &str) -> Option<String> {
+    let s = v.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!s.is_empty() && s.chars().count() <= FOLDER_MAX).then_some(s)
+}
+
+/// tags trimmed, without doubles whatever their case, within the limits; None when one is empty or too long
+pub fn tag_list(v: &[String]) -> Option<Vec<String>> {
+    let mut out: Vec<String> = Vec::new();
+    for x in v {
+        let s = x.split_whitespace().collect::<Vec<_>>().join(" ");
+        if s.is_empty() || s.chars().count() > TAG_MAX {
+            return None;
+        }
+        if !out.iter().any(|o| o.to_lowercase() == s.to_lowercase()) {
+            out.push(s);
+        }
+    }
+    (out.len() <= TAGS_MAX).then_some(out)
 }
 
 const ID: fn(&str) -> bool = |id| {
@@ -293,6 +326,9 @@ pub fn new_project(
         thumbnail: None,
         app: Some("tramme".into()),
         template: None,
+        folder: None,
+        tags: None,
+        favorite: None,
     };
     let doc = serde_json::json!({
         "schema": "tramme/1",

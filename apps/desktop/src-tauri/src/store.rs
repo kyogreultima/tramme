@@ -126,12 +126,25 @@ pub struct CreateBody {
     pub empty: bool,
 }
 
+/// a key given as null kept apart from a key left out: `{"thumbnail": null}` is Some(None), no key None
+fn given<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
 #[derive(Debug, Deserialize)]
 pub struct UpdateBody {
     pub name: Option<String>,
+    #[serde(default, deserialize_with = "given")]
     pub thumbnail: Option<Option<String>>,
     #[serde(default)]
     pub template: Option<bool>,
+    /// a folder: a name, or null or "" for none
+    #[serde(default, deserialize_with = "given")]
+    pub folder: Option<Option<String>>,
+    #[serde(default)]
+    pub tags: Option<Vec<String>>,
+    #[serde(default)]
+    pub favorite: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -488,6 +501,28 @@ impl Store {
             Some(false) => m.template = None,
             None => {}
         }
+        // how the person files it (plan S3)
+        match body.folder {
+            Some(None) => m.folder = None,
+            Some(Some(f)) if f.trim().is_empty() => m.folder = None,
+            Some(Some(f)) => match format::folder_name(&f) {
+                Some(f) => m.folder = Some(f),
+                None => return http_err(400, format!("folder: a name of 1 to {} characters", format::FOLDER_MAX)),
+            },
+            None => {}
+        }
+        if let Some(tags) = body.tags {
+            match format::tag_list(&tags) {
+                Some(t) if t.is_empty() => m.tags = None,
+                Some(t) => m.tags = Some(t),
+                None => return http_err(400, format!("tags: up to {} words of 1 to {} characters", format::TAGS_MAX, format::TAG_MAX)),
+            }
+        }
+        match body.favorite {
+            Some(true) => m.favorite = Some(true),
+            Some(false) => m.favorite = None,
+            None => {}
+        }
         self.touch(&mut m)?;
         Ok(m)
     }
@@ -520,8 +555,11 @@ impl Store {
             duration: src.duration,
             thumbnail: src.thumbnail.clone(),
             app: src.app.clone(),
-            // a copy is a project of its own: a template's copy is not a template
+            // a copy is a project of its own: a template's copy is not a template, nor a favourite; it keeps its folder and tags
             template: None,
+            folder: src.folder.clone(),
+            tags: src.tags.clone(),
+            favorite: None,
         };
         for f in self.all_file_data(id) {
             if f.path == MANIFEST || f.path.starts_with("renders/") || format::is_chat_path(&f.path) {
@@ -1179,11 +1217,11 @@ mod tests {
         let (store, _dir) = store();
         let m = create(&store);
         store.put_file(&m.id, "thumbnail.webp", b"pic", None).unwrap();
-        let m2 = store.update_project(&m.id, UpdateBody { name: Some("Autre".into()), thumbnail: Some(Some("thumbnail.webp".into())), template: None }).unwrap();
+        let m2 = store.update_project(&m.id, UpdateBody { name: Some("Autre".into()), thumbnail: Some(Some("thumbnail.webp".into())), template: None, folder: None, tags: None, favorite: None }).unwrap();
         assert_eq!(m2.name, "Autre");
         assert_eq!(m2.thumbnail.as_deref(), Some("thumbnail.webp"));
-        assert_eq!(store.update_project(&m.id, UpdateBody { name: None, thumbnail: Some(Some("other.webp".into())), template: None }).unwrap_err().status, 400);
-        let m3 = store.update_project(&m.id, UpdateBody { name: None, thumbnail: Some(None), template: None }).unwrap();
+        assert_eq!(store.update_project(&m.id, UpdateBody { name: None, thumbnail: Some(Some("other.webp".into())), template: None, folder: None, tags: None, favorite: None }).unwrap_err().status, 400);
+        let m3 = store.update_project(&m.id, UpdateBody { name: None, thumbnail: Some(None), template: None, folder: None, tags: None, favorite: None }).unwrap();
         assert_eq!(m3.thumbnail, None);
     }
 
@@ -1191,18 +1229,41 @@ mod tests {
     fn update_template_and_its_copy() {
         let (store, _dir) = store();
         let m = create(&store);
-        let on = store.update_project(&m.id, UpdateBody { name: None, thumbnail: None, template: Some(true) }).unwrap();
+        let on = store.update_project(&m.id, UpdateBody { name: None, thumbnail: None, template: Some(true), folder: None, tags: None, favorite: None }).unwrap();
         assert_eq!(on.template, Some(true));
         assert!(serde_json::to_string(&on).unwrap().contains("\"template\":true"));
         // a copy is a project of its own, not a template
         let copy = store.duplicate_project(&m.id, DuplicateBody::default()).unwrap();
         assert_eq!(copy.template, None);
-        let off = store.update_project(&m.id, UpdateBody { name: None, thumbnail: None, template: Some(false) }).unwrap();
+        let off = store.update_project(&m.id, UpdateBody { name: None, thumbnail: None, template: Some(false), folder: None, tags: None, favorite: None }).unwrap();
         assert_eq!(off.template, None);
         assert!(!serde_json::to_string(&off).unwrap().contains("template"));
         // a body that says nothing of it leaves it as it is
         let body: UpdateBody = serde_json::from_str(r#"{"name":"Encore"}"#).unwrap();
         assert_eq!(body.template, None);
+    }
+
+    #[test]
+    fn update_folder_tags_favorite_and_their_copy() {
+        let (store, _dir) = store();
+        let m = create(&store);
+        let body: UpdateBody = serde_json::from_str(r#"{"folder":"  Clients   2027 ","tags":["Promo","promo"," Été "],"favorite":true}"#).unwrap();
+        let filed = store.update_project(&m.id, body).unwrap();
+        assert_eq!(filed.folder.as_deref(), Some("Clients 2027"));
+        assert_eq!(filed.tags, Some(vec!["Promo".to_string(), "Été".to_string()]));
+        assert_eq!(filed.favorite, Some(true));
+        // a copy keeps its folder and tags, not its favourite
+        let copy = store.duplicate_project(&m.id, DuplicateBody::default()).unwrap();
+        assert_eq!(copy.folder.as_deref(), Some("Clients 2027"));
+        assert_eq!(copy.favorite, None);
+        // null or "" takes the folder away, [] the tags; a bad tag is refused
+        let body: UpdateBody = serde_json::from_str(r#"{"folder":null,"tags":[],"favorite":false}"#).unwrap();
+        let cleared = store.update_project(&m.id, body).unwrap();
+        assert_eq!((cleared.folder, cleared.tags, cleared.favorite), (None, None, None));
+        let bad: UpdateBody = serde_json::from_str(r#"{"tags":[""]}"#).unwrap();
+        assert_eq!(store.update_project(&m.id, bad).unwrap_err().status, 400);
+        let thumb: UpdateBody = serde_json::from_str(r#"{"thumbnail":null}"#).unwrap();
+        assert_eq!(thumb.thumbnail, Some(None));
     }
 
     // ── the raw bucket ───────────────────────────────────────────

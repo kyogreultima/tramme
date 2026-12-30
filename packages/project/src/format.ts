@@ -69,6 +69,8 @@ export function migrateProject(files: Map<string, Uint8Array>): Map<string, Uint
   return out;
 }
 
+/** the limits of how a project is filed (plan S3) */
+export const FOLDER_MAX = 80, TAG_MAX = 40, TAGS_MAX = 12;
 export const ManifestSchema = z.strictObject({
   format: z.literal(PROJECT_FORMAT),
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{2,63}$/, 'id: lowercase letters, digits and hyphens'),
@@ -84,7 +86,29 @@ export const ManifestSchema = z.strictObject({
   app: z.string().optional(),
   /** offered on the home screen as one of the person's templates (plan S2.3) */
   template: z.boolean().optional(),
+  /** how the person files it (plan S3): a folder, some tags, a favourite */
+  folder: z.string().min(1).max(FOLDER_MAX).optional(),
+  tags: z.array(z.string().min(1).max(TAG_MAX)).max(TAGS_MAX).optional(),
+  favorite: z.boolean().optional(),
 });
+/** a folder's name as the person typed it, trimmed; null when it says nothing */
+export function folderName(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const s = v.trim().replace(/\s+/g, ' ');
+  return s && s.length <= FOLDER_MAX ? s : null;
+}
+/** tags as kept: trimmed, without doubles (whatever their case), within the limits; null when one is not a word */
+export function tagList(v: unknown): string[] | null {
+  if (!Array.isArray(v)) return null;
+  const out: string[] = [], seen = new Set<string>();
+  for (const x of v) {
+    if (typeof x !== 'string') return null;
+    const s = x.trim().replace(/\s+/g, ' ');
+    if (!s || s.length > TAG_MAX) return null;
+    if (!seen.has(s.toLowerCase())) { seen.add(s.toLowerCase()); out.push(s); }
+  }
+  return out.length <= TAGS_MAX ? out : null;
+}
 export type Manifest = z.infer<typeof ManifestSchema>;
 
 /** limits for one project (Cloudflare Workers accept request bodies up to 100 MB) */
