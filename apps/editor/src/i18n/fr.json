@@ -1557,6 +1557,8 @@
     "none": "Aucune police"
   },
   "inspector": {
+    "columnAuto": "Automatique",
+    "columnMissing": "{name} (absente du tableau)",
     "sceneProblemAt": "Ligne {line} : {message}",
     "sceneSave": "Enregistrer",
     "sceneSaveHint": "Ctrl+S enregistre et redessine la scène.",

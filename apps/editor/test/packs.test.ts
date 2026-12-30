@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
-import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf } from '../../../plugins/charts.js';
+import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses } from '../../../plugins/charts.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
@@ -1044,6 +1044,31 @@ describe('charts', () => {
     // a table brought in (plan P1): its first words for labels, the numbers after them for values, an empty cell left out
     const table = { format: 'tramme/table', columns: [{ key: 'Code', type: 'number' }, { key: 'Commune', type: 'string' }, { key: 'Population', type: 'number' }], rows: [{ Code: 75056, Commune: 'Paris', Population: 2133111 }, { Code: 13055, Commune: 'Marseille', Population: null }] };
     expect(seriesOf({ values: null, data: 'd' }, { asset: () => table } as never)).toEqual([{ label: 'Paris', value: 2133111 }]);
+  });
+
+  it('binds a chart to its table: columns, filter, groups, order, the first n and the rest (plan P3)', () => {
+    const sales = { columns: [{ key: 'Région', type: 'string' }, { key: 'Mois', type: 'string' }, { key: 'Ventes', type: 'number' }, { key: 'Marge', type: 'number' }], rows: [
+      { Région: 'Bretagne', Mois: 'jan', Ventes: 120, Marge: 30 }, { Région: 'Bretagne', Mois: 'fév', Ventes: 80, Marge: 12 },
+      { Région: 'Normandie', Mois: 'jan', Ventes: 200, Marge: 50 }, { Région: 'Corse', Mois: 'jan', Ventes: 40, Marge: null },
+      { Région: 'Alsace', Mois: 'jan', Ventes: 60, Marge: 9 }, { Région: 'Auvergne', Mois: 'jan', Ventes: 10, Marge: 2 },
+    ] };
+    expect(bindTable(sales).map((d) => d.label)).toEqual(['Bretagne', 'Bretagne', 'Normandie', 'Corse', 'Alsace', 'Auvergne']);
+    expect(bindTable(sales, { labelColumn: 'mois', valueColumn: 'Marge' })).toEqual([{ label: 'jan', value: 30 }, { label: 'fév', value: 12 }, { label: 'jan', value: 50 }, { label: 'jan', value: 9 }, { label: 'jan', value: 2 }]);
+    expect(bindTable(sales, { filter: 'Mois = jan; Ventes >= 60' }).map((d) => d.label)).toEqual(['Bretagne', 'Normandie', 'Alsace']);
+    expect(bindTable(sales, { filter: 'Région ~ or' }).map((d) => d.label)).toEqual(['Normandie', 'Corse']);
+    // equal values keep the table's order
+    expect(bindTable(sales, { group: true, sort: 'down' })).toEqual([{ label: 'Bretagne', value: 200 }, { label: 'Normandie', value: 200 }, { label: 'Alsace', value: 60 }, { label: 'Corse', value: 40 }, { label: 'Auvergne', value: 10 }]);
+    expect(bindTable(sales, { group: true, sort: 'down', top: 2, othersLabel: 'Autres' })).toEqual([{ label: 'Bretagne', value: 200 }, { label: 'Normandie', value: 200 }, { label: 'Autres', value: 110, others: true }]);
+    expect(bindTable(sales, { group: true, top: 2, others: false })).toHaveLength(2);
+    expect(bindTable(sales, { group: true, sort: 'label' }).map((d) => d.label)).toEqual(['Alsace', 'Auvergne', 'Bretagne', 'Corse', 'Normandie']);
+    // the totals stay the totals: grouped and cut, the bars still add up to the table's sum
+    const total = sales.rows.reduce((a, r) => a + r.Ventes, 0);
+    expect(bindTable(sales, { group: true, sort: 'up', top: 3 }).reduce((a, d) => a + d.value, 0)).toBe(total);
+    // inline values go through the same binding
+    expect(bindTable([{ label: 'A', value: 1 }, { label: 'B', value: 3 }], { sort: 'down' })).toEqual([{ label: 'B', value: 3 }, { label: 'A', value: 1 }]);
+    expect(rowPasses({ n: 'Île' }, 'n = île')).toBe(true);
+    expect(rowPasses({ v: 1200 }, 'v > 1 000')).toBe(true);
+    expect(rowPasses({ v: 5 }, 'nonsense')).toBe(true);
   });
 
   it('1.1: reads a CSV the way spreadsheets write them', () => {

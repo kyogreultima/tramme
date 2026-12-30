@@ -10,31 +10,71 @@ const FONT = (p, host, size, weight = 600) => {
   return `${weight} ${size}px ${family}system-ui, sans-serif`;
 };
 
-/**
- * A table brought into the project ({ columns, rows }, plan P1) as [{ label, value }]: its first column of words or
- * dates for the labels, its first column of numbers after them for the values (a label and a value column when it
- * names them); a row whose value is empty is left out.
- */
-export function tableSeries(raw) {
-  if (!raw || !Array.isArray(raw.rows) || !Array.isArray(raw.columns)) return [];
-  const cols = raw.columns;
-  const label = cols.find((c) => /^label$/i.test(c.key)) ?? cols.find((c) => c.type === 'string' || c.type === 'date');
-  // the numbers after the labels first: a code or a rank before them is no value to draw
-  const after = label ? cols.indexOf(label) : -1;
-  const value = cols.find((c) => /^value$/i.test(c.key)) ?? cols.find((c, i) => c.type === 'number' && i > after) ?? cols.find((c) => c.type === 'number');
-  if (!value) return [];
-  // an empty cell is no nought: its row is left out
-  return raw.rows.filter((r) => typeof r[value.key] === 'number').map((r) => ({ label: label ? String(r[label.key] ?? '') : '', value: r[value.key] }));
+/** the rows of a data set and its columns: a table brought in ({ columns, rows }, plan P1), a list of rows, or { series } */
+export function tableOf_(raw) {
+  if (raw && Array.isArray(raw.rows) && Array.isArray(raw.columns)) return { rows: raw.rows, columns: raw.columns };
+  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.series) ? raw.series : null;
+  if (!list) return { rows: [], columns: [] };
+  const rows = list.map((d) => (typeof d === 'number' ? { label: '', value: d } : Array.isArray(d) ? { label: String(d[0] ?? ''), value: Number(d[1]) } : d && typeof d === 'object' ? d : {}));
+  const keys = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+  const columns = keys.map((key) => ({ key, type: rows.every((r) => r[key] === undefined || r[key] === null || typeof r[key] === 'number') && rows.some((r) => typeof r[key] === 'number') ? 'number' : 'string' }));
+  return { rows, columns };
 }
 
-/** the data as [{ label, value }]: the json `data` asset when there is one, the inline values otherwise */
+const OPS = { '=': (a, b) => a === b, '!=': (a, b) => a !== b, '>': (a, b) => a > b, '>=': (a, b) => a >= b, '<': (a, b) => a < b, '<=': (a, b) => a <= b };
+/** whether a row passes a filter: clauses joined by « ; », each « column = value », « column > 100 », « column ~ part of the words » */
+export function rowPasses(row, filter) {
+  for (const clause of String(filter ?? '').split(';')) {
+    const m = /^\s*(.+?)\s*(<=|>=|!=|=|<|>|~)\s*(.*?)\s*$/.exec(clause);
+    if (!clause.trim() || !m) continue;
+    const key = Object.keys(row).find((k) => k.toLowerCase() === m[1].toLowerCase());
+    const cell = key === undefined ? undefined : row[key];
+    if (m[2] === '~') { if (!String(cell ?? '').toLowerCase().includes(m[3].toLowerCase())) return false; continue; }
+    const wanted = m[3].replace(/^"(.*)"$/, '$1'), n = Number(wanted.replace(/\s/g, '').replace(',', '.'));
+    const pass = typeof cell === 'number' && wanted !== '' && Number.isFinite(n) ? OPS[m[2]](cell, n) : OPS[m[2]](String(cell ?? '').toLowerCase(), wanted.toLowerCase());
+    if (!pass) return false;
+  }
+  return true;
+}
+
+/**
+ * A data set as [{ label, value }] (plan P3): its label column and its value column (chosen, or the first words and
+ * the first numbers after them), its rows filtered, the same labels grouped and summed, sorted, the first n kept and
+ * the rest summed under one « Others » bar. A row whose value is empty is left out: no nought is drawn for it.
+ */
+export function bindTable(raw, p = {}) {
+  const { rows, columns } = tableOf_(raw);
+  if (!rows.length) return [];
+  const named = (k) => columns.find((c) => c.key.toLowerCase() === String(k ?? '').toLowerCase());
+  const label = named(p.labelColumn) ?? named('label') ?? columns.find((c) => c.type === 'string' || c.type === 'date');
+  const after = label ? columns.indexOf(label) : -1;
+  const value = named(p.valueColumn) ?? named('value') ?? columns.find((c, i) => c.type === 'number' && i > after) ?? columns.find((c) => c.type === 'number');
+  if (!value) return [];
+  let out = rows.filter((r) => rowPasses(r, p.filter)).map((r) => ({ label: label ? String(r[label.key] ?? '') : '', value: typeof r[value.key] === 'number' ? r[value.key] : r[value.key] === null || r[value.key] === undefined || r[value.key] === '' ? NaN : Number(r[value.key]) }))
+    .filter((d) => Number.isFinite(d.value));
+  if (p.group) {
+    const sums = new Map();
+    for (const d of out) sums.set(d.label, (sums.get(d.label) ?? 0) + d.value);
+    out = [...sums].map(([l, v]) => ({ label: l, value: Number(v.toPrecision(15)) }));
+  }
+  const order = new Intl.Collator(undefined, { numeric: true });
+  if (p.sort === 'down') out = out.slice().sort((a, b) => b.value - a.value);
+  else if (p.sort === 'up') out = out.slice().sort((a, b) => a.value - b.value);
+  else if (p.sort === 'label') out = out.slice().sort((a, b) => order.compare(a.label, b.label));
+  const top = Math.floor(Number(p.top) || 0);
+  if (top > 0 && out.length > top) {
+    const rest = out.slice(top);
+    out = out.slice(0, top);
+    if (p.others !== false) out.push({ label: String(p.othersLabel || 'Others'), value: Number(rest.reduce((a, d) => a + d.value, 0).toPrecision(15)), others: true });
+  }
+  return out;
+}
+
+/** the data as [{ label, value }]: the json `data` asset when there is one, the inline values otherwise, bound as the layer says (plan P3) */
 export function seriesOf(p, host) {
   let raw = p.values;
   if (p.data) { try { raw = host.asset(p.data); } catch { raw = p.values; } }
-  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.series) ? raw.series : tableSeries(raw);
-  return list
-    .map((d) => (typeof d === 'number' ? { label: '', value: d } : Array.isArray(d) ? { label: String(d[0] ?? ''), value: Number(d[1]) } : { label: String(d?.label ?? ''), value: Number(d?.value) }))
-    .filter((d) => Number.isFinite(d.value));
+  return bindTable(raw, p);
 }
 
 /** the scale's top: v rounded up to a readable grid (370 -> 400) */
@@ -77,13 +117,25 @@ const fmt = (v) => (Number.isInteger(v) ? String(v) : (Math.round(v * 10) / 10).
 const barProgress = (t, i, stagger) => ease_(Math.min(1, Math.max(0, (t - i * stagger) / 0.7)));
 const ease_ = (t) => 1 - Math.pow(1 - t, 3);
 
-const DATA = { type: 'asset', assetType: 'json', default: null, nullable: true, label: 'Data set', animatable: false, description: 'a JSON file of the project: a list of { label, value } (or { series: […] }); empty: the values below' };
+const DATA = { type: 'asset', assetType: 'json', default: null, nullable: true, label: 'Data set', animatable: false, description: 'a JSON file of the project: a table brought in, a list of { label, value } (or { series: […] }); empty: the values below' };
+/** how a chart reads its table (plan P3): the columns, the rows kept, their order, the first n and the rest as « Others » */
+const BINDING = {
+  labelColumn: { type: 'string', format: 'column', columnsOf: 'data', default: '', label: 'Label column', group: 'Data', animatable: false, description: 'the column of the names; empty: the first column of words' },
+  valueColumn: { type: 'string', format: 'column', columnsOf: 'data', default: '', label: 'Value column', group: 'Data', animatable: false, description: 'the column of the numbers drawn; empty: the first column of numbers after the names' },
+  filter: { type: 'string', default: '', label: 'Filter', group: 'Data', animatable: false, description: 'the rows kept: « Région = Bretagne », « Ventes > 1000 », « Nom ~ part of the words », several joined by « ; »' },
+  group: { type: 'bool', default: false, label: 'Group same names', group: 'Data', animatable: false, description: 'the rows of the same name summed into one' },
+  sort: { type: 'enum', default: 'none', options: ['none', 'down', 'up', 'label'], label: 'Order', group: 'Data', animatable: false, description: 'as the table has them, biggest first, smallest first, or by name' },
+  top: { type: 'number', default: 0, min: 0, step: 1, label: 'Keep the first', group: 'Data', animatable: false, description: '0: every row; otherwise the first n, the rest summed as one' },
+  others: { type: 'bool', default: true, label: 'Rest as one', group: 'Data', animatable: false, description: 'the rows past the first n summed under one name' },
+  othersLabel: { type: 'string', default: 'Others', label: 'Name of the rest', group: 'Data', animatable: false },
+};
 
 const barNode = {
   type: 'chart.bar', title: 'Bar chart', category: 'Charts',
   ai: { when: 'comparing a few figures (revenue by quarter, votes by candidate); sort the data by value, keep it under 9 categories, name each bar in one or two words', avoid: 'more than 9 categories, long labels, a log scale nobody reads' },
   props: {
     data: DATA,
+    ...BINDING,
     values: { type: 'json', default: [{ label: 'Q1', value: 32 }, { label: 'Q2', value: 51 }, { label: 'Q3', value: 44 }, { label: 'Q4', value: 68 }], label: 'Values', animatable: false, description: '[{ label, value }, …] used when there is no data set' },
     orientation: { type: 'enum', default: 'vertical', options: ['vertical', 'horizontal'], label: 'Orientation', animatable: false },
     fill: { type: 'paint', default: '#2EC4B6', label: 'Bars' },
@@ -159,6 +211,7 @@ const lineNode = {
   ai: { when: 'a value over time (a price, an audience, a temperature): a rise or a fall is the story, so crop the scale to it and let the line draw itself', avoid: 'more than 3 lines on one chart; a scale from 0 when the story is the shape of the curve' },
   props: {
     data: DATA,
+    ...BINDING,
     values: { type: 'json', default: [12, 18, 15, 26, 34, 30, 45], label: 'Values', animatable: false, description: 'numbers only, left to right; the labels of a line chart are written as text layers' },
     smooth: { type: 'enum', default: 'smooth', options: ['smooth', 'straight'], label: 'Curve', animatable: false },
     area: { type: 'bool', default: true, label: 'Fill under', animatable: false },
@@ -231,6 +284,7 @@ const donutNode = {
   ai: { when: 'parts of a whole (shares, budget lines): 2 to 5 slices, biggest first from 12 o\'clock, the percents on the big slices', avoid: 'more than 6 slices; a donut for values that do not sum to a whole' },
   props: {
     data: DATA,
+    ...BINDING,
     values: { type: 'json', default: [{ label: 'Direct', value: 46 }, { label: 'Search', value: 27 }, { label: 'Social', value: 17 }, { label: 'Other', value: 10 }], label: 'Values', animatable: false, description: '[{ label, value }, …]' },
     thickness: { type: 'number', default: 0.16, min: 0.04, max: 0.5, step: 0.01, unit: 'x', label: 'Thickness', animatable: false, description: 'of the radius' },
     innerLabel: { type: 'string', default: '', label: 'Centre text', animatable: false },
@@ -727,7 +781,7 @@ export function priceRange(lo, hi, count = 4) {
 export function candlesOf(p, host) {
   let raw = p.values;
   if (p.data) { try { raw = host.asset(p.data); } catch { raw = p.values; } }
-  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.series) ? raw.series : Array.isArray(raw?.rows) ? raw.rows : [];
+  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.series) ? raw.series : Array.isArray(raw?.rows) ? raw.rows.filter((r) => rowPasses(r, p.filter)) : [];
   return list
     .map((d) => (Array.isArray(d) ? { o: +d[0], h: +d[1], l: +d[2], c: +d[3], label: String(d[4] ?? '') } : { o: Number(d?.o), h: Number(d?.h), l: Number(d?.l), c: Number(d?.c), label: String(d?.label ?? '') }))
     .filter((d) => [d.o, d.h, d.l, d.c].every(Number.isFinite))
@@ -763,6 +817,7 @@ const candlesNode = {
   ai: { when: 'a market over time with its range in each period (a price, a rate): open, high, low and close as candles that appear left to right, the last close tagged', avoid: 'more than 40 candles in 9:16; candles for a value that has no range inside a period (a line says it)' },
   props: {
     data: DATA,
+    filter: BINDING.filter,
     values: { type: 'json', default: [{ o: 100, h: 108, l: 97, c: 106 }, { o: 106, h: 112, l: 103, c: 104 }, { o: 104, h: 109, l: 99, c: 108 }, { o: 108, h: 118, l: 107, c: 116 }, { o: 116, h: 121, l: 110, c: 112 }, { o: 112, h: 125, l: 111, c: 123 }], label: 'Candles', animatable: false, description: '[{ o, h, l, c, label? }, …] (open, high, low, close), used when there is no data set' },
     up: { type: 'color', default: '#22C58B', label: 'Up', animatable: false },
     down: { type: 'color', default: '#F0506E', label: 'Down', animatable: false },
@@ -887,7 +942,7 @@ function directed(draw, cx = () => 0) {
   };
 }
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.4.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.5.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
 export const nodes = [barNode, lineNode, donutNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chartTool];
 export const checks = [chartCheck];
@@ -915,6 +970,17 @@ export const messages = {
     'Curve': 'Courbure', 'Fill under': 'Remplir dessous', 'Dots': 'Points', 'Draw over': 'Tracé en', 'Text colour': 'Couleur du texte',
     'Thickness': 'Épaisseur', 'Centre text': 'Texte central', 'Percents': 'Pourcentages',
     'Data set': 'Jeu de données', 'Chart title': 'Titre du graphique', 'Add a chart': 'Ajouter un graphique',
+    'Data': 'Données', 'Label column': 'Colonne des noms', 'Value column': 'Colonne des valeurs', 'Filter': 'Filtre', 'Group same names': 'Regrouper les mêmes noms', 'Order': 'Ordre',
+    'Keep the first': 'Garder les premiers', 'Rest as one': 'Le reste en un', 'Name of the rest': 'Nom du reste', 'Others': 'Autres',
+    'none': 'aucun', 'down': 'du plus grand', 'up': 'du plus petit', 'label': 'par nom',
+    'the column of the names; empty: the first column of words': 'la colonne des noms ; vide : la première colonne de mots',
+    'the column of the numbers drawn; empty: the first column of numbers after the names': 'la colonne des nombres dessinés ; vide : la première colonne de nombres après les noms',
+    'the rows kept: « Région = Bretagne », « Ventes > 1000 », « Nom ~ part of the words », several joined by « ; »': 'les lignes gardées : « Région = Bretagne », « Ventes > 1000 », « Nom ~ un bout des mots », plusieurs séparées par « ; »',
+    'the rows of the same name summed into one': 'les lignes du même nom additionnées en une',
+    'as the table has them, biggest first, smallest first, or by name': 'comme dans le tableau, du plus grand, du plus petit, ou par nom',
+    '0: every row; otherwise the first n, the rest summed as one': '0 : toutes les lignes ; sinon les n premières, le reste additionné en une',
+    'the rows past the first n summed under one name': 'les lignes après les n premières additionnées sous un seul nom',
+    'a JSON file of the project: a table brought in, a list of { label, value } (or { series: […] }); empty: the values below': 'un fichier JSON du projet : un tableau importé, une liste de { label, value } (ou { series : […] }) ; vide : les valeurs ci-dessous',
     'Progress': 'Progression', 'Table': 'Table', 'Entries': 'Concurrents', 'Points': 'Points', 'Over time': 'Dans le temps', 'Labels': 'Étiquettes', 'Trails': 'Traînées',
     'X to': 'X jusqu’à', 'Y to': 'Y jusqu’à', 'Draw over': 'Tracé en', 'Text colour': 'Couleur du texte', 'Dot at': 'Point à', 'Tangent': 'Tangente', 'Area under': 'Aire dessous',
     '0: the first period; key it to run the race': '0 : la première période ; keyframez-le pour lancer la course',
@@ -938,7 +1004,6 @@ export const messages = {
     'a race only: how many race at once (12 at most in 9:16, 20 in 16:9)': 'pour une course : combien courent en même temps (12 au plus en 9:16, 20 en 16:9)',
     'a chart with too many categories, labels too long for their bars, overlapping labels on a scatter, or more than 12 entries racing in 9:16, is a chart nobody reads': 'un graphique à trop de catégories, aux libellés trop longs pour ses barres, aux étiquettes qui se chevauchent sur un nuage, ou à plus de 12 concurrents en 9:16, est un graphique que personne ne lit',
     'a value over time (a price, an audience, a temperature): a rise or a fall is the story, so crop the scale to it and let the line draw itself': 'une valeur dans le temps (un cours, une audience, une température) : la hausse ou la baisse est l\'histoire — resserrez l\'échelle sur elle et laissez la courbe se tracer',
-    'a JSON file of the project: a list of { label, value } (or { series: […] }); empty: the values below': 'un fichier JSON du projet : une liste de { label, value } (ou { series: […] }); vide : les valeurs ci-dessous',
     '[{ label, value }, …] used when there is no data set': '[{ label, value }, …] utilisées quand il n\'y a pas de jeu de données',
     '0: the data\'s own maximum, rounded to a readable grid': '0 : le maximum des données, arrondi à une grille lisible',
     '0: from the chart\'s size': '0 : selon la taille du graphique',

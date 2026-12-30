@@ -1557,6 +1557,8 @@
     "none": "No font"
   },
   "inspector": {
+    "columnAuto": "Automatic",
+    "columnMissing": "{name} (not in the table)",
     "sceneProblemAt": "Line {line}: {message}",
     "sceneSave": "Save",
     "sceneSaveHint": "Ctrl+S saves and draws the scene again.",

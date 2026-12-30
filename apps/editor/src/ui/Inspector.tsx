@@ -662,6 +662,8 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: {
         ? <Seg value={String(value)} options={def.options!.map((o) => [o, t(ENUM_LABEL[o] ?? o)])} onChange={onCommit} />
         : <Select value={String(value)} options={def.options!.map((o) => [o, t(ENUM_LABEL[o] ?? o)])} onChange={onCommit} />);
     case 'string':
+      // a column of the layer's table (plan P3): chosen among the columns it has
+      if (def.format === 'column' && def.columnsOf && address) return <ColumnField def={def} value={String(value ?? '')} ctx={ctx} address={address} onCommit={onCommit} />;
       return <TextInput value={String(value ?? '')} onCommit={onCommit} label={tr(def.label)} />;
     case 'text':
       return def.format === 'code'
@@ -1140,6 +1142,30 @@ function LayerInspector({ ctx, id }: { ctx: Ctx; id: string }) {
       {node && layer.type !== 'audio' && <EffectsSection ctx={ctx} base={lp} address={`${id}.effects`} effects={layer.effects || []} stage="layer" title={t('inspector.effects')} />}
     </>
   );
+}
+
+/** the columns of a table of the project's data, once the preview has read it: the ones it declares, else every key of its rows */
+export function dataColumns(data: unknown): string[] {
+  if (data && typeof data === 'object' && !Array.isArray(data) && Array.isArray((data as { columns?: unknown }).columns)) return ((data as { columns: { key: string }[] }).columns).map((c) => c.key);
+  const rows = Array.isArray(data) ? data : data && typeof data === 'object' && Array.isArray((data as { series?: unknown }).series) ? (data as { series: unknown[] }).series : [];
+  return [...new Set(rows.flatMap((r) => (r && typeof r === 'object' && !Array.isArray(r) ? Object.keys(r) : [])))];
+}
+
+/** a column of the table the layer reads (plan P3): its columns offered, « automatic » first; a column it no longer has still shown */
+function ColumnField({ def, value, ctx, address, onCommit }: { def: PropDef; value: string; ctx: Ctx; address: string; onCommit: (v: unknown) => void }) {
+  const layer = ctx.doc.compositions[ctx.compId]?.layers[address.split('.')[0]];
+  const asset = staticValue(layer?.props?.[def.columnsOf!]);
+  const [, bump] = useState(0);
+  useEffect(() => {
+    if (typeof asset !== 'string' || assetData(asset)) return;
+    let tries = 0;
+    const iv = setInterval(() => { if (assetData(asset) || ++tries > 25) { clearInterval(iv); bump((n) => n + 1); } }, 400);
+    return () => clearInterval(iv);
+  }, [asset]);
+  const columns = typeof asset === 'string' ? dataColumns(assetData(asset)) : dataColumns(layer?.props?.values);
+  const options: [string, string][] = [['', t('inspector.columnAuto')], ...columns.map((c) => [c, c] as [string, string])];
+  if (value && !columns.includes(value)) options.push([value, t('inspector.columnMissing', { name: value })]);
+  return <Select value={value} title={tr(def.label)} options={options} onChange={onCommit} />;
 }
 
 /**

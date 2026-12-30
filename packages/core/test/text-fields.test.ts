@@ -46,3 +46,12 @@ describe('text bound to data (plan I13)', () => {
     expect(issues.map((i) => [i.severity, i.say?.params?.field]).sort()).toEqual([['info', '{{guest}}'], ['warning', '{{city}}']]);
   });
 });
+
+describe('a cell of a table brought in (plan P3)', () => {
+  it('reads a column of the first row, or of row N, of a { columns, rows } table', () => {
+    const table = { format: 'tramme/table', columns: [{ key: 'ville', type: 'string' }, { key: 'habitants', type: 'number' }], rows: [{ ville: 'Cotonou', habitants: 679012 }, { ville: 'Parakou', habitants: 255478 }] };
+    const data = (id: string) => (id === 'villes' ? table : undefined);
+    expect(shown(doc('{{villes.ville}}'), 0, data)).toBe('Cotonou');
+    expect(shown(doc('{{villes.2.habitants}}'), 0, data)).toBe('255478');
+  });
+});
