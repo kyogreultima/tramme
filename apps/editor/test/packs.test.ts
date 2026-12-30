@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
-import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout } from '../../../plugins/charts.js';
+import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel } from '../../../plugins/charts.js';
 import { valuesByCountry } from '../../../plugins/maps.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
@@ -1154,6 +1154,23 @@ describe('charts', () => {
     const v = valuesByCountry({ columns: [{ key: 'Pays', type: 'string' }, { key: 'Taux', type: 'number' }], rows: [{ Pays: 'fr', Taux: 10 }, { Pays: 'Benin', Taux: 0 }, { Pays: 'Atlantis', Taux: 4 }, { Pays: 'TG', Taux: 5 }] }, { low: '#000000', high: '#FF0000' }, countries);
     expect(Object.fromEntries(v.fill)).toEqual({ France: 'rgb(255,0,0)', Benin: 'rgb(0,0,0)', Togo: 'rgb(128,0,0)' });
     expect(v).toMatchObject({ lo: 0, hi: 10, matched: 3, rows: 4 });
+  });
+
+  it('writes numbers and dates as the project\'s language does (plan P5.1)', () => {
+    const nb = (s: string) => s.replace(/[\u202f\u00a0]/g, ' ');
+    expect(nb(formatNumber(1234.5, { lang: 'fr' }))).toBe('1 234,5');
+    expect(formatNumber(1234.5, { lang: 'en' })).toBe('1,234.5');
+    expect(nb(formatNumber(1200000, { format: 'compact', lang: 'fr' }))).toBe('1,2 M');
+    expect(formatNumber(1200000, { format: 'compact', lang: 'en' })).toBe('1.2M');
+    expect(nb(formatNumber(12.5, { format: 'money', lang: 'fr' }))).toBe('12,50 €');
+    expect(formatNumber(12.5, { format: 'money', currency: 'USD', lang: 'en' })).toBe('$12.50');
+    expect(nb(formatNumber(21.5, { format: 'percentage', lang: 'fr' }))).toBe('21,5 %');
+    expect(nb(formatNumber(3, { unit: 'km', lang: 'fr' }))).toBe('3 km');
+    expect(nb(formatNumber(2.345, { decimals: 1, lang: 'fr' }))).toBe('2,3');
+    expect(formatNumber(NaN)).toBe('');
+    expect(formatLabel('2025-03-01', 'fr')).toBe('1 mars 2025');
+    expect(formatLabel('2025-03-01', 'en')).toBe('Mar 1, 2025');
+    expect(formatLabel('Q1', 'fr')).toBe('Q1');
   });
 
   it('1.1: reads a CSV the way spreadsheets write them', () => {

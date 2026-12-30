@@ -74,8 +74,46 @@ export function bindTable(raw, p = {}) {
 export function seriesOf(p, host) {
   let raw = p.values;
   if (p.data) { try { raw = host.asset(p.data); } catch { raw = p.values; } }
-  return bindTable(raw, p);
+  // a date label written as the project's language writes a day, once sorted and grouped by its own value (plan P5.1)
+  return bindTable(raw, p).map((d) => ({ ...d, label: formatLabel(d.label, host?.lang) }));
 }
+
+/**
+ * How a chart writes its numbers (plan P5.1), in the project's language: as they are (1 234,5), short (1,2 M),
+ * in a currency (12,50 €), as a percent of what they say (21,5 %), each with its unit; decimals as asked, else as
+ * few as the number needs.
+ */
+export function formatNumber(v, o = {}) {
+  if (!Number.isFinite(v)) return '';
+  const lang = o.lang || 'en', d = Number.isFinite(o.decimals) && o.decimals >= 0 ? o.decimals : undefined;
+  const auto = (x) => (Number.isInteger(x) ? 0 : Math.abs(x) >= 10 ? 1 : 2);
+  let text;
+  try {
+    if (o.format === 'compact') text = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: d ?? 1 }).format(v);
+    else if (o.format === 'money' || o.format === 'currency') text = new Intl.NumberFormat(lang, { style: 'currency', currency: o.currency || 'EUR', minimumFractionDigits: d, maximumFractionDigits: d ?? 2 }).format(v);
+    else if (o.format === 'percentage' || o.format === 'percent') text = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: d ?? auto(v) }).format(v / 100);
+    else text = new Intl.NumberFormat(lang, { maximumFractionDigits: d ?? auto(v), minimumFractionDigits: d ?? 0 }).format(v);
+  } catch { text = String(Math.round(v * 100) / 100); }
+  return o.unit ? `${text}\u202f${o.unit}` : text;
+}
+
+/** a label that is a date (YYYY-MM-DD), written as the project's language writes a day; any other label as it is */
+export function formatLabel(l, lang = 'en') {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(l ?? ''));
+  if (!m) return String(l ?? '');
+  try { return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(+m[1], +m[2] - 1, +m[3])); } catch { return String(l); }
+}
+
+/** the number writer of a layer: its format, unit, currency and decimals, in the project's language */
+const numberer = (p, host) => (v) => formatNumber(v, { format: p.numberFormat, unit: p.unit, currency: p.currency, decimals: p.decimals, lang: host?.lang });
+
+/** how the numbers of a chart are written (plan P5.1) */
+const NUMBERS = {
+  numberFormat: { type: 'enum', default: 'plain', options: ['plain', 'compact', 'money', 'percentage'], label: 'Numbers', group: 'Numbers', animatable: false, description: 'as they are (1 234,5), short (1,2 M), in a currency, or as a percent of what they say' },
+  currency: { type: 'string', default: 'EUR', label: 'Currency', group: 'Numbers', animatable: false, description: 'its three letters: EUR, USD, XOF…' },
+  unit: { type: 'string', default: '', label: 'Unit', group: 'Numbers', animatable: false, description: 'written after each number: km, kg, h…' },
+  decimals: { type: 'number', default: -1, min: -1, max: 6, step: 1, label: 'Decimals', group: 'Numbers', animatable: false, description: '-1: as few as each number needs' },
+};
 
 /** the scale's top: v rounded up to a readable grid (370 -> 400) */
 export function niceMax(v) {
@@ -150,6 +188,7 @@ const barNode = {
   path({ size: [w, h] }) { const s = new Path2D(); s.rect(-w / 2, -h / 2, w, h); return s; },
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const data = seriesOf(p, host);
       if (!data.length) return;
       const [w, h] = p.size;
@@ -173,7 +212,7 @@ const barNode = {
         const plotW = w - labelW - u * 0.06, plotH = h, row = plotH / data.length, barH = row * 0.6;
         if (p.showGrid) {
           ctx.strokeStyle = 'rgba(128,128,128,0.25)'; ctx.lineWidth = 1;
-          for (let g = 0; g <= 4; g++) { const x = labelW + (plotW * g) / 4; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, plotH); ctx.stroke(); ctx.fillStyle = 'rgba(128,128,128,0.8)'; ctx.textAlign = 'center'; ctx.fillText(fmt((max * g) / 4), x, plotH + labelSize * 0.9); }
+          for (const v of ticks(0, max, 4)) { if (v > max + 1e-9) continue; const x = labelW + (plotW * v) / max; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, plotH); ctx.stroke(); ctx.fillStyle = 'rgba(128,128,128,0.8)'; ctx.textAlign = 'center'; ctx.fillText(fmt(v), x, plotH + labelSize * 0.9); }
         }
         data.forEach((d, i) => {
           const y = i * row + (row - barH) / 2;
@@ -191,7 +230,7 @@ const barNode = {
       const { slot, barW, x } = barSlots(w, data.length);
       if (p.showGrid) {
         ctx.strokeStyle = 'rgba(128,128,128,0.25)'; ctx.lineWidth = 1;
-        for (let g = 0; g <= 4; g++) { const y = baseline - (plotH * g) / 4; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); ctx.fillStyle = 'rgba(128,128,128,0.8)'; ctx.textAlign = 'left'; ctx.fillText(fmt((max * g) / 4), 0, y - u * 0.012); }
+        for (const v of ticks(0, max, 4)) { if (v > max + 1e-9) continue; const y = baseline - (plotH * v) / max; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); ctx.fillStyle = 'rgba(128,128,128,0.8)'; ctx.textAlign = 'left'; ctx.fillText(fmt(v), 0, y - u * 0.012); }
       }
       const every = Math.ceil(data.length / 14);
       data.forEach((d, i) => {
@@ -226,6 +265,7 @@ const lineNode = {
   path({ size: [w, h] }) { const s = new Path2D(); s.rect(-w / 2, -h / 2, w, h); return s; },
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const data = seriesOf(p, host);
       if (!data.length) return;
       const [w, h] = p.size;
@@ -296,6 +336,7 @@ const donutNode = {
   path({ size: [w, h] }) { const s = new Path2D(); s.rect(-w / 2, -h / 2, w, h); return s; },
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const data = seriesOf(p, host);
       if (!data.length) return;
       const [w, h] = p.size;
@@ -569,6 +610,7 @@ const raceNode = {
   path({ size: [w, h] }) { const s = new Path2D(); s.rect(-w / 2, -h / 2, w, h); return s; },
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const table = Array.isArray(p.table) ? p.table : [];
       if (table.length < 1) return;
       const [w, h] = p.size;
@@ -640,6 +682,7 @@ const scatterNode = {
   path({ size: [w, h] }) { const s = new Path2D(); s.rect(-w / 2, -h / 2, w, h); return s; },
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const [w, h] = p.size;
       if (w <= 0 || h <= 0) return;
       const u = Math.min(w, h);
@@ -718,6 +761,7 @@ const functionNode = {
   path({ size: [w, h] }) { const s = new Path2D(); s.rect(-w / 2, -h / 2, w, h); return s; },
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const pts = (Array.isArray(p.points) ? p.points : []).map(([x, y]) => [Number(x), Number(y)]).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
       if (pts.length < 2) return;
       const [w, h] = p.size;
@@ -831,6 +875,7 @@ const candlesNode = {
   path({ size: [w, h] }) { const s = new Path2D(); s.rect(-w / 2, -h / 2, w, h); return s; },
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const data = candlesOf(p, host);
       if (!data.length) return;
       const [w, h] = p.size;
@@ -890,6 +935,7 @@ const priceNode = {
   path({ size: [w, h] }) { const s = new Path2D(); s.rect(-w / 2, -h / 2, w, h); return s; },
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const data = seriesOf(p, host);
       if (!data.length) return;
       const [w, h] = p.size;
@@ -1019,9 +1065,10 @@ const seriesNode = {
   path({ size: [w, h] }) { const s = new Path2D(); s.rect(-w / 2, -h / 2, w, h); return s; },
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       let raw = p.values;
       if (p.data) { try { raw = host.asset(p.data); } catch { raw = p.values; } }
-      const { labels, series } = multiOf(raw, p);
+      const { labels: given, series } = multiOf(raw, p), labels = given.map((l) => formatLabel(l, host.lang));
       const [w, h] = p.size;
       if (!labels.length || !series.length || w <= 0 || h <= 0) return;
       const u = Math.min(w, h), size = p.labelSize || Math.round(u * 0.042);
@@ -1046,13 +1093,14 @@ const seriesNode = {
       const scale = (v) => (v / top) * across * grow;
       if (p.showGrid) {
         ctx.strokeStyle = 'rgba(128,128,128,0.25)'; ctx.lineWidth = 1; ctx.fillStyle = 'rgba(128,128,128,0.8)';
-        for (let g = 0; g <= 4; g++) {
-          const v = (top * g) / 4, d = (v / top) * across;
+        for (const v of ticks(0, top, 4)) {
+          if (v > top + 1e-9) continue;
+          const d = (v / top) * across;
           ctx.beginPath();
           if (horizontal) { ctx.moveTo(x0 + d, y0); ctx.lineTo(x0 + d, y1); } else { ctx.moveTo(x0, y1 - d); ctx.lineTo(x1, y1 - d); }
           ctx.stroke();
           ctx.textAlign = horizontal ? 'center' : 'left';
-          const tick = percent ? `${fmt(v)} %` : fmt(v);
+          const tick = percent ? formatNumber(v, { format: 'percentage', lang: host.lang }) : fmt(v);
           if (horizontal) ctx.fillText(tick, x0 + d, h - size * 0.3); else ctx.fillText(tick, x0 + 2, y1 - d - 3);
         }
       }
@@ -1142,7 +1190,8 @@ const radarNode = {
   },
   render: {
     canvas2d(ctx, p, host) {
-      const { labels, series } = multiOf(rawOf(p, host), p);
+      const fmt = numberer(p, host);
+      const { labels: given, series } = multiOf(rawOf(p, host), p), labels = given.map((l) => formatLabel(l, host.lang));
       const [w, h] = p.size, n = labels.length;
       if (n < 3 || !series.length || w <= 0 || h <= 0) return;
       const u = Math.min(w, h), size = p.labelSize || Math.round(u * 0.04), g = grown(host);
@@ -1194,6 +1243,7 @@ const gaugeNode = {
   },
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const [w, h] = p.size;
       if (w <= 0 || h <= 0 || !(p.max > p.min)) return;
       const bound = p.data ? bindTable(rawOf(p, host), p)[0] : null;
@@ -1212,10 +1262,11 @@ const gaugeNode = {
       const size = p.labelSize || Math.round(r * 0.3);
       ctx.font = FONT(p, host, size, 700); ctx.fillStyle = LABEL; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
       const shown = p.min + (value - p.min) * grown(host, 1);
-      ctx.fillText(`${fmt(shown)}${p.unit ? (p.unit === '%' ? ' %' : ` ${p.unit}`) : ''}`, 0, cy - r * 0.08);
+      ctx.fillText(fmt(shown), 0, cy - r * 0.08);
       ctx.font = FONT(p, host, Math.round(size * 0.4)); ctx.fillStyle = 'rgba(160,160,160,0.9)';
-      ctx.textAlign = 'left'; ctx.fillText(fmt(p.min), -r, cy + size * 0.55);
-      ctx.textAlign = 'right'; ctx.fillText(fmt(p.max), r, cy + size * 0.55);
+      const bare = (v) => formatNumber(v, { format: p.numberFormat, currency: p.currency, decimals: p.decimals, lang: host.lang });
+      ctx.textAlign = 'left'; ctx.fillText(bare(p.min), -r, cy + size * 0.55);
+      ctx.textAlign = 'right'; ctx.fillText(bare(p.max), r, cy + size * 0.55);
     },
   },
 };
@@ -1238,6 +1289,7 @@ const waterfallNode = {
   },
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const steps = waterfallSteps(bindTable(rawOf(p, host), { ...p, sort: 'none', top: 0 }), p.total);
       const [w, h] = p.size;
       if (!steps.length || w <= 0 || h <= 0) return;
@@ -1274,6 +1326,7 @@ const funnelNode = {
   },
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const data = bindTable(rawOf(p, host), p).filter((d) => d.value >= 0);
       const [w, h] = p.size;
       if (!data.length || w <= 0 || h <= 0) return;
@@ -1389,7 +1442,8 @@ const heatmapNode = {
   }),
   render: {
     canvas2d(ctx, p, host) {
-      const { labels, series } = multiOf(rawOf(p, host), p);
+      const fmt = numberer(p, host);
+      const { labels: given, series } = multiOf(rawOf(p, host), p), labels = given.map((l) => formatLabel(l, host.lang));
       const [w, h] = p.size;
       if (!labels.length || !series.length || w <= 0 || h <= 0) return;
       const all = series.flatMap((s) => s.values).filter(Number.isFinite), lo = Math.min(...all), hi = Math.max(...all), g = grown(host);
@@ -1425,6 +1479,7 @@ const calendarNode = {
   }),
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const data = bindTable(rawOf(p, host), { ...p, sort: 'none', top: 0, group: true }).filter((d) => /^\d{4}-\d{2}-\d{2}/.test(d.label));
       const [w, h] = p.size;
       if (!data.length || w <= 0 || h <= 0) return;
@@ -1456,6 +1511,7 @@ const treemapNode = {
   }),
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const data = bindTable(rawOf(p, host), p).filter((d) => d.value > 0);
       const [w, h] = p.size;
       if (!data.length || w <= 0 || h <= 0) return;
@@ -1483,6 +1539,7 @@ const bubblesNode = {
   }),
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const data = bindTable(rawOf(p, host), p).filter((d) => d.value > 0);
       const [w, h] = p.size;
       if (!data.length || w <= 0 || h <= 0) return;
@@ -1558,6 +1615,7 @@ const histogramNode = {
   }),
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const raw = rawOf(p, host), xs = Array.isArray(raw) && raw.every((v) => typeof v === 'number') ? raw : numbersBy(raw, p).flatMap((g) => g.values);
       const bins = histogram(xs, Math.floor(p.bins || 0));
       const [w, h] = p.size;
@@ -1589,6 +1647,7 @@ const boxNode = {
   }),
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const groups = numbersBy(rawOf(p, host), p).map((x) => ({ ...x, s: boxStats(x.values) })).filter((x) => x.s);
       const [w, h] = p.size;
       if (!groups.length || w <= 0 || h <= 0) return;
@@ -1626,7 +1685,8 @@ const pyramidNode = {
   }),
   render: {
     canvas2d(ctx, p, host) {
-      const { labels, series } = multiOf(rawOf(p, host), p);
+      const fmt = numberer(p, host);
+      const { labels: given, series } = multiOf(rawOf(p, host), p), labels = given.map((l) => formatLabel(l, host.lang));
       const [w, h] = p.size;
       if (!labels.length || series.length < 2 || w <= 0 || h <= 0) return;
       const size = p.labelSize || Math.round(Math.min(w, h) * 0.04), g = grown(host), mid = size * 3.2;
@@ -1665,6 +1725,7 @@ const pictogramNode = {
   }),
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const [w, h] = p.size, n = Math.min(200, Math.max(1, Math.round(p.of)));
       if (w <= 0 || h <= 0) return;
       const filled = Math.max(0, Math.min(n, Number(p.count) || 0)) * grown(host, 1.2);
@@ -1749,6 +1810,7 @@ const sankeyNode = {
   }),
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const { rows, columns } = tableOf_(rawOf(p, host));
       const named = (k) => columns.find((c) => c.key.toLowerCase() === String(k ?? '').trim().toLowerCase());
       const words = columns.filter((c) => c.type !== 'number');
@@ -1792,6 +1854,7 @@ const ganttNode = {
   }),
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const { rows, columns } = tableOf_(rawOf(p, host));
       const named = (k) => columns.find((c) => c.key.toLowerCase() === String(k ?? '').trim().toLowerCase());
       const dates = columns.filter((c) => c.type === 'date' || rows.some((r) => typeof r[c.key] === 'string' && /^\d{4}-\d{2}-\d{2}/.test(r[c.key])));
@@ -1836,7 +1899,8 @@ const bumpNode = {
   }),
   render: {
     canvas2d(ctx, p, host) {
-      const { labels, series } = multiOf(rawOf(p, host), p);
+      const fmt = numberer(p, host);
+      const { labels: given, series } = multiOf(rawOf(p, host), p), labels = given.map((l) => formatLabel(l, host.lang));
       const [w, h] = p.size;
       if (labels.length < 2 || !series.length || w <= 0 || h <= 0) return;
       const ranks = bumpRanks(series), n = series.length, size = p.labelSize || Math.round(Math.min(w, h) * 0.04), g = grown(host, 1.2);
@@ -1907,6 +1971,7 @@ const cloudNode = {
   }),
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const data = bindTable(rawOf(p, host), { ...p, sort: 'down' }).filter((d) => d.value > 0 && d.label);
       const [w, h] = p.size;
       if (!data.length || w <= 0 || h <= 0) return;
@@ -1949,6 +2014,7 @@ const tableNode = {
   }),
   render: {
     canvas2d(ctx, p, host) {
+      const fmt = numberer(p, host);
       const { rows, columns } = tableOf_(rawOf(p, host));
       const named = (k) => columns.find((c) => c.key.toLowerCase() === String(k ?? '').trim().toLowerCase());
       const wanted = String(p.valueColumns ?? '').split(',').map(named).filter(Boolean);
@@ -1986,8 +2052,10 @@ const tableNode = {
   },
 };
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.11.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
-export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, sankeyNode, ganttNode, bumpNode, cloudNode, tableNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.12.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+/** the charts whose numbers are written with a format (plan P5.1) */
+const NUMBERED = new Set(['chart.bar', 'chart.line', 'chart.donut', 'chart.series', 'chart.gauge', 'chart.waterfall', 'chart.funnel', 'chart.heatmap', 'chart.treemap', 'chart.bubbles', 'chart.histogram', 'chart.pyramid', 'chart.sankey']);
+export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, sankeyNode, ganttNode, bumpNode, cloudNode, tableNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...(NUMBERED.has(n.type) ? NUMBERS : {}), ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chartTool];
 export const checks = [chartCheck];
 export const presets = [
@@ -2014,6 +2082,10 @@ export const messages = {
     'Curve': 'Courbure', 'Fill under': 'Remplir dessous', 'Dots': 'Points', 'Draw over': 'Tracé en', 'Text colour': 'Couleur du texte',
     'Thickness': 'Épaisseur', 'Centre text': 'Texte central', 'Percents': 'Pourcentages',
     'Data set': 'Jeu de données', 'Chart title': 'Titre du graphique', 'Add a chart': 'Ajouter un graphique',
+    'Numbers': 'Nombres', 'Currency': 'Monnaie', 'Decimals': 'Décimales', 'plain': 'tels quels', 'compact': 'courts', 'money': 'monnaie', 'percentage': 'pourcentage',
+    'as they are (1 234,5), short (1,2 M), in a currency, or as a percent of what they say': 'tels quels (1 234,5), courts (1,2 M), dans une monnaie, ou en pourcentage de ce qu’ils disent',
+    'its three letters: EUR, USD, XOF…': 'ses trois lettres : EUR, USD, XOF…', 'written after each number: km, kg, h…': 'écrite après chaque nombre : km, kg, h…',
+    '-1: as few as each number needs': '-1 : aussi peu que chaque nombre en demande',
     'Word cloud': 'Nuage de mots', 'Animated table': 'Tableau animé', 'Smallest': 'Le plus petit', 'Biggest': 'Le plus grand', 'Some upright': 'Quelques mots debout', 'Columns': 'Colonnes', 'Rows shown': 'Lignes montrées',
     'Lit rows': 'Lignes éclairées', 'Each row after': 'Chaque ligne après', 'Numbers count up': 'Les nombres défilent', 'Accent': 'Accent',
     '[{ label, value }, …]: each word and how often it comes': '[{ label, value }, …] : chaque mot et combien de fois il revient',

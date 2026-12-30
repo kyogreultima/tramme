@@ -2056,6 +2056,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **P5 · Rendu soigné** `amélioration` `mesuré` `L`
   - **Étiquettes** : ne se chevauchent pas, se tournent, se coupent, se placent dehors avec un trait (C1). **Axes** : graduations rondes, unités, `1,2 M`, monnaie, pourcentage, dates selon la langue. **Repères** : ligne d'objectif, moyenne, zone colorée, note accrochée à un point. **Styles** : 6 styles, coins, dégradés, images dans les barres, couleurs du projet, contraste vérifié.
+  - [x] **P5.1** Axes et nombres : graduations rondes, unité, `1,2 M`, monnaie, pourcentage, dates selon la langue, pour tous les graphiques à axes.
+    - **Fait** : formatNumber du pack charts écrit les nombres dans la langue du projet : tels quels (1 234,5), courts (1,2 M), en monnaie (12,50 €, 1 250 F CFA), en pourcentage (21,5 %), avec unité et décimales choisies (réglages Nombres de 13 graphiques) ; les étiquettes qui sont des dates s'écrivent comme la langue écrit un jour (1 mars 2025, Mar 1, 2025), triées d'abord sur leur valeur ; grilles des barres et des séries aux graduations rondes (ticks) ; la jauge n'écrit plus son unité deux fois. Tests unitaires des formats ; les 156 images de référence et les tests de pixels des graphiques passent toujours.
+  - [ ] **P5.2** Étiquettes : sans chevauchement (tournées, coupées ou espacées), dehors avec un trait pour l'anneau.
+  - [ ] **P5.3** Repères : ligne d'objectif, moyenne, zone colorée, note accrochée à un point.
+  - [ ] **P5.4** Styles : 6 styles, coins, dégradés, images dans les barres, couleurs du projet, contraste des valeurs vérifié.
 
 - [ ] **P6 · Animation des données** `fonction` `lu` `M`
   - Passer d'un jeu de données à un autre, d'un type de graphique à un autre (barres → anneau), mettre en avant une série et éteindre les autres, zoomer sur une période, ajouter un point « en direct », révéler dans l'ordre du récit. Les nombres défilent avec les formes.
