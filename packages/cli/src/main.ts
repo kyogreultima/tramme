@@ -4,7 +4,8 @@
 //   tramme still    <doc> --t 0.5,1.2 [--out dir] [--samples n] [--comp id]
 //   tramme cloud-export <folder|doc|project.tramme> [--app url] [--token tr_…] [--out film.mp4] [--comp id] [--master] [--fast] [--format mp4|webm|mov|gif|png]
 //                   [--quality light|normal|high|max] [--size 720p|50%] [--fps n] [--from s] [--to s] [--transparent]   rendered in the cloud of an account (cloud-export.ts)
-//   tramme render   <doc> [--format mp4|mov|webm|gif|png] [--out file] [--samples n] [--from s] [--to s] [--crf n] [--mute] [--comp id] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--fast] [--isolate] [--quality light|normal|high|max] [--size 720p|50%] [--fps n] [--alpha prores|hevc] [--transparent] [--zip file]
+//   tramme render   <doc> [--format mp4|mov|webm|gif|png] [--out file] [--samples n] [--from s] [--to s] [--crf n] [--mute] [--comp id] [--pages n] [--depth 8|10] [--hdr pq|hlg] [--master] [--fast]
+//                   [--data clients.csv [--name {project}-{n}]]   a film per row of a table (CSV, TSV, XLSX, ODS, JSON) into the --out folder, named from the pattern and the row's columns (plan P8.4) [--isolate] [--quality light|normal|high|max] [--size 720p|50%] [--fps n] [--alpha prores|hevc] [--transparent] [--zip file]
 //                   --hdr: an HDR signal at 10 bits (mp4, mov, webm), the film's white at the reference white of HDR (203 cd/m²)
 //                   --master: the encoder's slow settings, the best picture for its size (default: fast, for the web)
 //                   --quality light|normal|high|max: a bitrate, named as in the editor (4, 8, 14, 26 Mb/s in 1080p30); the weight expected is printed
@@ -30,7 +31,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { audioBitrate, cloudFile, readCloudSettings, estimateBytes, fromLaterVersion, type CloudSettings, EXPORT_LEVELS, exportSizeOf, isExportLevel, isolateExpressions, keepsTransparency, transparentDoc, upgradeDoc, documentJsonSchema, stringifyDoc, validate, videoBitrate, type ExportLevel, type TrammeDoc } from '@tramme/core';
+import { audioBitrate, docForRow, rowLabel, tableRows, cloudFile, readCloudSettings, estimateBytes, fromLaterVersion, type CloudSettings, EXPORT_LEVELS, exportSizeOf, isExportLevel, isolateExpressions, keepsTransparency, transparentDoc, upgradeDoc, documentJsonSchema, stringifyDoc, validate, videoBitrate, type ExportLevel, type TrammeDoc } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { fromLottie } from '@tramme/interop';
 import { isolateProjects, launch, openDoc } from './browser.ts';
@@ -41,9 +42,10 @@ import { VIDEO_FORMATS, type AlphaCodec, type VideoFormat } from './media.ts';
 import { docRegistry, filesRegistry } from './plugins.ts';
 import { plainError } from './plain-error.ts';
 import { readConfig, resolveMountedPath, Server } from './server.ts';
-import { checkProject, containsExpression, DOCUMENT, isChatPath, MANIFEST, newProject, packProject, unpackProject, LEGACIES, migrateProject } from '@tramme/project';
+import { checkProject, readTableFile, containsExpression, DOCUMENT, isChatPath, MANIFEST, newProject, packProject, unpackProject, LEGACIES, migrateProject } from '@tramme/project';
 import { lintSceneFiles, MAX_SCENE_SOURCE } from '@tramme/project/src/scene-lint.ts';
 import { engineCapture, prepareWebScenes } from './webscene.ts';
+import { fileDate, fileNames } from '../../../apps/editor/src/export-batch.ts';
 
 // This native process never runs a project's expression: it converts, checks and renders through the browser sandbox.
 isolateExpressions();
@@ -191,6 +193,8 @@ async function cmdRender(file: string) {
   // --transparent (plan D20): the composition's background left out, in a format that keeps it
   if (flags.transparent && !keepsTransparency(format)) { scenes.cleanup(); throw new Error('--transparent goes with --format webm, mov, gif or png: an MP4 has no transparency'); }
   const served = flags.transparent ? transparentDoc(readDoc(scenes.file), str('comp') ?? doc.root) : undefined;
+  // --data clients.csv (plan P8.4): a film per row of the table, each the document as its row makes it
+  if (str('data')) { try { await renderRows(file, served ?? readDoc(scenes.file), scenes.file, format); } finally { scenes.cleanup(); } return; }
   const s = await session(scenes.file, served).catch((error) => { scenes.cleanup(); throw error; });
   try {
     const out = path.resolve(str('out') ?? path.join('out', format === 'png' ? `${stem(file)}_png` : `${stem(file)}.${format}`));
@@ -214,6 +218,39 @@ async function cmdRender(file: string) {
     if (format === 'png' && str('zip')) { const { zipFolder } = await import('./premiere.ts'); zipFolder(out, path.resolve(str('zip')!)); console.log(`  -> ${str('zip')}`); }
     console.log(r.verification ? '  Delivery checked: decoded dimensions, cadence, frame count and duration match the render.' : '  Delivery check skipped: GIF and PNG sequences use different timing rules.');
   } finally { await s.close(); scenes.cleanup(); }
+}
+
+/** the rows of a table file (CSV, TSV, XLSX, ODS, or a JSON list or table), as the editor reads them */
+export function tableFileRows(file: string): Record<string, unknown>[] {
+  if (!fs.existsSync(file)) throw new Error(`table not found: ${file}`);
+  if (/\.json$/i.test(file)) return (tableRows(JSON.parse(fs.readFileSync(file, 'utf8'))) ?? []).filter((r): r is Record<string, unknown> => !!r && typeof r === 'object' && !Array.isArray(r));
+  return readTableFile(path.basename(file), new Uint8Array(fs.readFileSync(file))).rows;
+}
+
+/**
+ * A film per row (plan P8.4): each row's version (its columns as the project's variables, the stand-ins named like its
+ * columns given its files), rendered one after the other into a folder, named from a pattern (--name, the words of the
+ * editor's batch export and the row's columns: {project}-{n}, {firstName}…).
+ */
+async function renderRows(file: string, base: TrammeDoc, served: string, format: VideoFormat) {
+  const rows = tableFileRows(path.resolve(str('data')!));
+  if (!rows.length) throw new Error(`${str('data')}: no row to make a film of`);
+  const dir = path.resolve(str('out') ?? path.join('out', `${stem(file)}-rows`));
+  fs.mkdirSync(dir, { recursive: true });
+  const compId = str('comp') ?? base.root, comp = base.compositions[compId];
+  const names = fileNames(str('name') ?? '{project}-{n}', rows.map((r) => ({ vars: { ...r, project: stem(file), composition: comp?.name ?? compId, format, size: comp ? `${comp.width}x${comp.height}` : '', date: fileDate() } })));
+  console.log(`rendering ${rows.length} versions of ${stem(file)} (${format}), one per row of ${path.basename(str('data')!)} -> ${path.relative(process.cwd(), dir) || '.'}`);
+  for (let i = 0; i < rows.length; i++) {
+    const doc = docForRow(base, rows[i]), out = path.join(dir, format === 'png' ? names[i] : `${names[i]}.${format}`);
+    const s = await session(served, doc);
+    try {
+      const r = await renderVideo(s.server, s.page, {
+        docUrl: s.docUrl, doc, compId: str('comp'), format, samples: num('samples'), from: num('from'), to: num('to'), crf: num('crf'), quality: flags.master ? 'master' : 'fast', ...(flags.fast ? { profile: 'fast' as const } : {}), mute: !!flags.mute, out, pages: num('pages') ?? 1, depth: 8,
+        size: str('size'), fps: num('fps'), level: levelOf(str('quality')), alphaCodec: alphaOf(str('alpha')),
+      });
+      console.log(`  ${i + 1}/${rows.length} ${rowLabel(rows[i], i)}: ${r.frames} frames in ${r.seconds.toFixed(1)} s -> ${path.relative(process.cwd(), out)}`);
+    } finally { await s.close(); }
+  }
 }
 
 function cmdCompare(ref: string, test: string) {
