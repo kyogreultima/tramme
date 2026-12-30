@@ -7,6 +7,7 @@ import { audioClips, docForRow, exportSizeOf, FRAME_RATES, pointer, rateLabel, t
 import { DOCUMENT } from '@tramme/project';
 import { api } from '../api.ts';
 import { addVersion, listVersions, removeVersion, type Snap } from '../versions.ts';
+import { VersionCompare } from './VersionCompare.tsx';
 import { HistoryPop } from './HistoryPanel.tsx';
 import { preview } from '../preview.ts';
 import { canPickSaveFile, copyImage, pickSaveFile, saveBlob, saveLabel } from '../download.ts';
@@ -63,6 +64,9 @@ interface Done { blob: Blob; name: string; seconds: number; warnings: string[]; 
 /** a film just exported, on its way to the gallery (accounts in the cloud only): its dialog outlives the export popover */
 const galleryVideo = signal<Blob | null>(null);
 const GALLERY_NEEDS = { account: m('gallery.needsAccount'), mp4: m('gallery.needsMp4'), export: m('gallery.needsExport') };
+
+/** two versions compared (plan S8.2): open beside the popover, which closes */
+const comparing = signal<{ project: FileProject; versions: Snap[]; first: Snap } | null>(null);
 
 /** the picture of a version made of what is on screen: the frame the person stands on, or the middle of the film */
 async function versionPicture(): Promise<Blob | null> {
@@ -127,6 +131,7 @@ function VersionsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
             <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={v.label}>{v.label}</span>
             <span class="faint" style={{ fontSize: 11 }}>{ago(v.at)}{v.auto && <> · {t('topbar.versionAuto')}</>}</span>
           </span>
+          <button class="icon-btn" disabled={busy} title={t('versionCompare.open')} aria-label={t('versionCompare.open')} data-version-compare-open onClick={() => { comparing.value = { project, versions: list ?? [], first: v }; onClose(); }}><Icon name="compare" /></button>
           <button class="btn sm" disabled={busy} onClick={() => restore(v)}>{t('topbar.restore')}</button>
           <button class="icon-btn" disabled={busy} title={t('common.delete')} onClick={() => remove(v)}><Icon name="trash" /></button>
         </div>
@@ -509,6 +514,7 @@ export function TopBar() {
         </span>
         <button class="icon-btn" data-tour="versions" title={t('topbar.versions')} onClick={(e) => setVer(ver ? null : (e.currentTarget as HTMLElement))}><Icon name="clock" /></button>
         {ver && <VersionsPop anchor={ver} onClose={() => setVer(null)} />}
+        {comparing.value && <VersionCompare {...comparing.value} onClose={() => { comparing.value = null; }} />}
         <button class="icon-btn" data-history title={t('history.title')} aria-label={t('history.title')} onClick={(e) => setHist(hist ? null : (e.currentTarget as HTMLElement))}><Icon name="undo" /></button>
         {hist && <HistoryPop anchor={hist} onClose={() => setHist(null)} />}
       </div>

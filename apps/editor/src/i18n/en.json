@@ -5523,5 +5523,24 @@
     "cover": "Fill the frame",
     "contain": "Whole picture",
     "framed": "Frame a picture"
+  },
+  "versionCompare": {
+    "open": "Compare with another version",
+    "title": "Compare versions",
+    "now": "Now",
+    "left": "Version on the left",
+    "right": "Version on the right",
+    "mode": "How to compare",
+    "side": "Side by side",
+    "curtain": "Curtain",
+    "curtainAt": "Curtain position",
+    "frameBack": "Previous frame",
+    "frameNext": "Next frame",
+    "layers": "Layers of the older version that differ from the film now",
+    "noDiff": "Every layer of this version is in the film as it is now.",
+    "gone": "not in the film now",
+    "changed": "changed since",
+    "take": "Take back",
+    "taken": "{name} taken back from a version"
   }
 }
