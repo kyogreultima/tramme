@@ -11,6 +11,7 @@ import { cardOps, type CardFields } from './title-cards.ts';
 import { INTROS, introOps } from './intros.ts';
 import { endScreenOps, type EndFields } from './end-screens.ts';
 import { musicWav, type Mood } from './music.ts';
+import { derivedFields } from './template-fields.ts';
 import { pictureId, picturePath, pictureSvg, PICTURE_H, PICTURE_W, type PictureKind } from './film-pictures.ts';
 import { t } from './i18n/index.ts';
 
@@ -562,6 +563,8 @@ export async function buildFilm(f: FilmTemplate, format: FilmFormat, reg: Regist
   const c = doc.compositions[doc.root];
   c.layers[MUSIC] = { type: 'audio', name: t('films.musicName'), in: 0, out: total, props: { audio: MUSIC, gain: -8, fadeIn: 0.3, fadeOut: 1.5 } } as never;
   c.order = [MUSIC, ...c.order.filter((id) => id !== MUSIC)];
+  // what the person fills in, declared in the film (plan S2): its words, pictures, logo, music, brand colours, length
+  doc.meta.fields = derivedFields(doc, reg);
   return doc;
 }
 

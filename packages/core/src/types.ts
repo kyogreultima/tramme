@@ -397,11 +397,25 @@ export interface Composition {
   layoutGrid?: { columns?: number; gutter?: number; margin?: number; step?: number };
 }
 
+/**
+ * A field of a template (plan S2): what the person fills in, in the order of the film. A text names its layer (in the root
+ * composition unless `comp` says otherwise) and its property, with the length it reads well at; an image, a logo or a music its
+ * asset; a colour its token; the duration the film's.
+ */
+export type TemplateField =
+  | { kind: 'text'; layer: string; prop?: string; comp?: string; label?: string; max?: number }
+  | { kind: 'image'; asset: string; label?: string; fit?: 'cover' | 'contain' }
+  | { kind: 'logo'; asset: string; label?: string }
+  | { kind: 'music'; asset: string; label?: string }
+  | { kind: 'color'; token: string; label?: string }
+  | { kind: 'duration'; label?: string; min?: number; max?: number };
+
 export interface TrammeDoc {
   /** optional link to the JSON Schema, for editors */
   $schema?: string;
   schema: typeof SCHEMA_VERSION;
-  meta: { title: string; description?: string; [k: string]: unknown };
+  /** fields: what a template asks to be filled in (plan S2) */
+  meta: { title: string; description?: string; fields?: TemplateField[]; [k: string]: unknown };
   tokens: Record<string, Token>;
   assets: Record<string, Asset>;
   /** looks and animations defined once, applied to layers by name (Layer.styles) */

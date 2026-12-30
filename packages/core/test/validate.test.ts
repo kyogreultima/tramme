@@ -13,6 +13,19 @@ describe('validation', () => {
     expect(validate(makeDoc(), registry())).toEqual([]);
   });
 
+  it('a template declares its fields, each aiming at what the document has (plan S2)', () => {
+    const fields = (f: unknown[]) => issuesOf((d) => { d.meta.fields = f; });
+    expect(fields([{ kind: 'text', layer: 'a', prop: 'fill', label: 'Title', max: 40 }, { kind: 'image', asset: 'photo', fit: 'cover' }, { kind: 'color', token: 'ink' }, { kind: 'duration', min: 5, max: 30 }])).toEqual([]);
+    expect(fields([{ kind: 'text', layer: 'nope' }]).map((i) => i.path)).toEqual(['/meta/fields/0/layer']);
+    expect(fields([{ kind: 'text', layer: 'a', prop: 'words' }]).map((i) => i.path)).toEqual(['/meta/fields/0/prop']);
+    expect(fields([{ kind: 'text', layer: 'a', prop: 'fill', comp: 'elsewhere' }]).map((i) => i.path)).toEqual(['/meta/fields/0/comp']);
+    expect(fields([{ kind: 'image', asset: 'nope' }, { kind: 'music', asset: 'photo' }]).map((i) => i.path)).toEqual(['/meta/fields/0/asset', '/meta/fields/1/asset']);
+    expect(fields([{ kind: 'color', token: 'swift' }, { kind: 'duration', min: 30, max: 5 }]).map((i) => i.path)).toEqual(['/meta/fields/0/token', '/meta/fields/1/min']);
+    // the shape itself: a kind the format does not know, a key it does not know
+    expect(fields([{ kind: 'video', asset: 'photo' }])[0].path).toMatch(/^\/meta\/fields\/0/);
+    expect(fields([{ kind: 'text', layer: 'a', size: 3 }])[0].path).toMatch(/^\/meta\/fields\/0/);
+  });
+
   it('assets keep the hash of their file and the models that made them', () => {
     expect(issuesOf((d) => { d.assets.mask = { type: 'video', src: 'assets/cutout/v.mp4', hash: 'sha256:aa', madeBy: ['u2net-human-seg@e6d4c49', 'yolos-tiny@main'] }; })).toEqual([]);
     expect(issuesOf((d) => { d.assets.mask = { type: 'video', src: 'assets/cutout/v.mp4', madeBy: 'u2net' }; })[0].path).toBe('/assets/mask/madeBy');

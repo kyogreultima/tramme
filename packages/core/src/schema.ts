@@ -191,10 +191,21 @@ const composition = z.strictObject({
   layoutGrid: z.strictObject({ columns: z.number().int().min(1).max(48).optional(), gutter: z.number().min(0).optional(), margin: z.number().min(0).optional(), step: z.number().min(0).optional() }).optional(),
 });
 
+const label = z.string().max(200).optional();
+/** a template's fields (plan S2) */
+const templateField = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('text'), layer: id, prop: z.string().optional(), comp: id.optional(), label, max: z.number().int().min(1).max(2000).optional() }),
+  z.strictObject({ kind: z.literal('image'), asset: id, label, fit: z.enum(['cover', 'contain']).optional() }),
+  z.strictObject({ kind: z.literal('logo'), asset: id, label }),
+  z.strictObject({ kind: z.literal('music'), asset: id, label }),
+  z.strictObject({ kind: z.literal('color'), token: id, label }),
+  z.strictObject({ kind: z.literal('duration'), label, min: z.number().positive().optional(), max: z.number().positive().optional() }),
+]);
+
 export const DocSchema = z.strictObject({
   $schema: z.string().optional(),
   schema: z.literal(SCHEMA_VERSION),
-  meta: z.looseObject({ title: z.string(), description: z.string().optional() }),
+  meta: z.looseObject({ title: z.string(), description: z.string().optional(), fields: z.array(templateField).max(200).optional() }),
   tokens: z.record(id, token),
   assets: z.record(id, asset),
   styles: z.record(id, style).optional(),

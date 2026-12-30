@@ -12,7 +12,7 @@ import { asExpr, asKeyframed, asLink, propKind, staticValue } from './props.ts';
 import { CAMERA_SCHEMA, IMAGE_FITS, MASK_SCHEMA, PATTERN_REPEATS, MOTION_BLUR_SCHEMA, SOUND_MIX_SCHEMA, TRANSFORM_SCHEMA, type PropDef, type PropSchema, type Registry } from './registry.ts';
 import { addressDef, componentOf, PARAM_TYPES, paramDef, paramFits, sceneParamDef, sceneParams } from './components.ts';
 import { DocSchema } from './schema.ts';
-import type { ColorSpace, Composition, TrammeDoc } from './types.ts';
+import type { ColorSpace, Composition, TemplateField, TrammeDoc } from './types.ts';
 import { runsIssue } from './rich-text.ts';
 
 export interface Issue { path: string; message: string }
@@ -73,6 +73,7 @@ class Checker {
       else if (of?.of !== undefined) this.err(pointer('assets', id, 'of'), `"${a.of}" is itself a sub-clip: a sub-clip is a range of a media file`);
       if (a.of === undefined || a.range === undefined || !(a.range[0] >= 0 && a.range[1] > a.range[0])) this.err(pointer('assets', id, 'range'), 'a sub-clip needs the media it is a range of and a range that starts at 0 or later and ends after it starts');
     }
+    (doc.meta.fields ?? []).forEach((f, i) => this.field(f, pointer('meta', 'fields', i)));
     for (const [name, tk] of Object.entries(doc.tokens)) this.token(name, tk.type, tk.value);
     for (const [cid, comp] of Object.entries(doc.compositions)) this.comp(cid, comp);
     this.nestingCycles();
@@ -102,6 +103,23 @@ class Checker {
       state.set(c, 2);
     };
     for (const c of refs.keys()) visit(c, []);
+  }
+
+  /** a template's field aims at something the document has: a layer and its property, an asset of the right kind, a colour token */
+  field(f: TemplateField, p: string) {
+    const { doc } = this;
+    if (f.kind === 'text') {
+      const cid = f.comp ?? doc.root, layer = doc.compositions[cid]?.layers[f.layer];
+      if (!doc.compositions[cid]) this.err(`${p}/comp`, `unknown composition "${cid}"`);
+      else if (!layer) this.err(`${p}/layer`, `unknown layer "${f.layer}" in "${cid}"`);
+      else if (this.reg.hasNode(layer.type) && !(this.reg.node(layer.type).props[f.prop ?? 'text'])) this.err(`${p}/prop`, `"${f.layer}" (${layer.type}) has no property "${f.prop ?? 'text'}"`);
+    } else if (f.kind === 'image' || f.kind === 'logo' || f.kind === 'music') {
+      const a = doc.assets[f.asset], want = f.kind === 'music' ? 'audio' : 'image';
+      if (!a) this.err(`${p}/asset`, `unknown asset "${f.asset}"`);
+      else if (a.type !== want && !(f.kind === 'image' && a.type === 'video')) this.err(`${p}/asset`, `a ${f.kind} field needs ${want === 'audio' ? 'a sound' : 'a picture'}, "${f.asset}" is ${a.type}`);
+    } else if (f.kind === 'color') {
+      if (doc.tokens[f.token]?.type !== 'color') this.err(`${p}/token`, `"${f.token}" is not a colour token`);
+    } else if (f.min !== undefined && f.max !== undefined && f.min > f.max) this.err(`${p}/min`, 'the shortest duration is longer than the longest');
   }
 
   token(name: string, type: string, value: unknown) {
