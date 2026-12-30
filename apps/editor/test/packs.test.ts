@@ -2444,6 +2444,34 @@ describe('the fixes of the packs', () => {
     expect(keys).toEqual([{ t: typed, v: 0 }, { t: Math.round((typed + 0.6) * 100) / 100, v: 1 }]);
   });
 
+  it('codeview: a series of versions, one change after another; the code read from a file of the project (plan P13.4)', async () => {
+    expect(codeview.versionStep(4, 0)).toEqual({ from: 0, to: 1, local: 0 });
+    expect(codeview.versionStep(4, 0.5)).toMatchObject({ from: 1, to: 2 });
+    expect(codeview.versionStep(4, 0.5).local).toBeCloseTo(0.5);
+    expect(codeview.versionStep(4, 1)).toEqual({ from: 2, to: 3, local: 1 });
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 10 });
+    const out = await runTool(codeview.tools[0], doc, { versions: ['let a = 1;', 'let a = 2;', 'const a = 2;'] });
+    const comp = Object.values(applyOps(doc, out.ops).doc.compositions).find((c) => c.name.startsWith('Code'))!;
+    const screen = Object.values(comp.layers).find((l) => l.type === 'codeview.code')!;
+    expect(screen.props!.versions).toEqual(['let a = 1;', 'let a = 2;', 'const a = 2;']);
+    const keys = (screen.props!.progress as { $k: { t: number; v: number }[] }).$k;
+    expect(keys.map((k) => k.v)).toEqual([0, 0, 0.5, 0.5, 1]);
+    expect(keys.every((k, i) => i === 0 || k.t > keys[i - 1].t)).toBe(true);
+    // drawn half way through the second change: the text of the second and third versions both (sliding or arriving)
+    const drawn: string[] = [];
+    const ctx = new Proxy({ measureText: (t: string) => ({ width: String(t).length * 10 }) } as Record<string, unknown>, { get: (t, k: string) => (k in t ? t[k] : k === 'fillText' ? (x: string) => drawn.push(x) : () => {}), set: (t, k: string, v) => { t[k] = v; return true; } }) as never;
+    codeview.nodes[0].render.canvas2d!(ctx, { code: '', lang: 'js', versions: ['let a = 1;', 'let a = 2;', 'const a = 2;'], from: '', progress: 0.99, highlight: [], size: 20, panel: [600, 300], ink: '#fff', accent: '#2ec4b6', accent2: '#2ec4b6', plate: '#000000', font: null } as never, { frame: 0 } as never);
+    expect(drawn).toContain('2');
+    // a file of the project: read in place of the code, its language and its title from its path
+    const files: Record<string, string> = { 'assets/chat/app.py': 'def main():\r\n    print("hi")\r\n' };
+    const read = await runTool(codeview.tools[0], doc, { file: 'assets/chat/app.py' }, { extra: { readText: async (path: string) => files[path] ?? null } });
+    const c2 = Object.values(applyOps(doc, read.ops).doc.compositions).find((c) => c.name.startsWith('Code'))!;
+    const s2 = Object.values(c2.layers).find((l) => l.type === 'codeview.code')!;
+    expect(s2.props).toMatchObject({ code: 'def main():\n    print("hi")', lang: 'py' });
+    expect(c2.name).toBe('Code · app.py');
+    await expect(runTool(codeview.tools[0], doc, { file: 'assets/chat/none.py' })).rejects.toThrow(/no file/);
+  });
+
   it('codeview: the typing reveals the text in order, line breaks counted', () => {
     const code = 'ab\ncd\nef';
     const at = (progress: number) => {

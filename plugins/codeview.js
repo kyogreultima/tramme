@@ -392,6 +392,17 @@ export function foldLines(text, ranges = []) {
   return { text: out.join('\n'), numbers };
 }
 
+/**
+ * Where a series of versions stands (plan P13.4): "progress" 0 to 1 spans the n − 1 changes, each change a
+ * share; the change under way, from one version to the next, and how far it is (1 at the very end: the last
+ * version at rest).
+ */
+export function versionStep(n, progress) {
+  const steps = Math.max(1, n - 1), at = Math.min(1, Math.max(0, Number(progress) || 0)) * steps;
+  const k = Math.min(steps - 1, Math.floor(at));
+  return { from: k, to: k + 1, local: at - k };
+}
+
 /** the language a file name says (its extension, or a Dockerfile), null when none is known */
 export function langOfFile(name) {
   const base = String(name ?? '').split(/[\\/]/).pop() ?? '';
@@ -624,6 +635,7 @@ const codeNode = {
     annotate: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Annotations shown', description: '0 to 1: the boxes grow, the arrows reach their line, the waves draw; key it after the typing' },
     fold: { type: 'json', shape: 'table', items: { from: { type: 'number', default: 2 }, to: { type: 'number', default: 4 } }, default: [], label: 'Folded lines', animatable: false, description: 'ranges of lines (1-based) folded into one line that says how many it holds' },
     from: { type: 'string', default: '', label: 'Previous version', description: 'the code it changes from: the tokens both share slide, the rest leaves and arrives, over "progress"' },
+    versions: { type: 'json', shape: 'list', items: { type: 'string', default: '' }, default: [], label: 'Versions', animatable: false, description: 'a series of versions the code goes through, one change after another over "progress"; they take the place of the code and the previous version' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: '1: the whole code shown (or the change done); key it for the typing' },
     highlight: { type: 'json', shape: 'list', items: { type: 'number', default: 1 }, default: [], label: 'Highlight', description: 'the lines (1-based) to lift; the others dim, the view scrolls to the first' },
     size: { type: 'number', default: 26, min: 8, step: 1, unit: 'px', label: 'Type size' },
@@ -811,7 +823,9 @@ const codeNode = {
       };
       // the open file, or the two a move goes between, each faded by its share
       const fileOf = (k) => ({ code: String(files[k].code ?? ''), lang: files[k].lang && RULES[files[k].lang] ? files[k].lang : langOfFile(files[k].name) ?? p.lang });
-      if (!files.length) body(String(p.code ?? ''), String(p.from ?? ''), p.lang, p.progress, 1);
+      const series = Array.isArray(p.versions) ? p.versions.map((v) => String(v ?? '')) : [];
+      if (!files.length && series.length >= 2) { const step = versionStep(series.length, p.progress); body(series[step.to], series[step.from], p.lang, step.local, 1); }
+      else if (!files.length) body(String(p.code ?? ''), String(p.from ?? ''), p.lang, p.progress, 1);
       else if (blend < 0.001) { const f = fileOf(i0); body(f.code, '', f.lang, p.progress, 1); }
       else { const a = fileOf(i0), b = fileOf(i0 + 1); body(a.code, '', a.lang, 1, 1 - blend); body(b.code, '', b.lang, 1, blend); }
     },
@@ -966,7 +980,9 @@ const codeScreen = {
       code: { type: 'string', title: 'Code', description: 'the code, or a session ("$ npm test", "> 3 passed", "...") for a terminal' },
       fixed: { type: 'string', title: 'Fixed version', description: 'when given, the code changes into it: the tokens both share slide, the rest leaves and arrives' },
       lang: { enum: LANGS, title: 'Language', description: 'js by default' },
-      files: { type: 'array', title: 'Files', items: { type: 'object', properties: { name: { type: 'string' }, code: { type: 'string' }, lang: { enum: LANGS } }, required: ['name', 'code'] }, description: 'several files instead of the code: one tab each, shown one after the other' },
+      files: { type: 'array', title: 'Files', items: { type: 'object', properties: { name: { type: 'string' }, code: { type: 'string' }, path: { type: 'string' }, lang: { enum: LANGS } } }, description: 'several files instead of the code: one tab each, shown one after the other; each its code, or the path of a file of the project' },
+      file: { type: 'string', title: 'File of the project', description: 'the path of a text file of the project (a script, JSON, Markdown, a web scene\'s file), read in place of the code; its language from its name' },
+      versions: { type: 'array', title: 'Versions', items: { type: 'string' }, description: 'three versions or more the code goes through, each change shown in turn' },
       marks: { type: 'array', title: 'Marked words', items: { type: 'object', properties: { line: { type: 'integer' }, text: { type: 'string' } }, required: ['line', 'text'] }, description: 'a word or a few on a line to box in the accent, after the typing' },
       notes: { type: 'array', title: 'Notes', items: { type: 'object', properties: { line: { type: 'integer' }, text: { type: 'string' } }, required: ['line', 'text'] }, description: 'a few words pointed at a line\'s end, after the typing' },
       errors: { type: 'array', title: 'Errors', items: { type: 'object', properties: { line: { type: 'integer' }, text: { type: 'string' }, message: { type: 'string' } }, required: ['line'] }, description: 'text underlined in red with its message, after the typing' },
@@ -984,9 +1000,26 @@ const codeScreen = {
     const portrait = comp.height > comp.width;
     const floor = Math.round((portrait ? 28 / 1920 : 24 / 1080) * comp.height);
     const size = Math.max(floor, Math.round(a.size ?? (portrait ? 30 : 26)));
-    const code = String(a.code ?? '');
-    // several files: one tab each, shown one after the other (plan P13.2)
-    const files = Array.isArray(a.files) ? a.files.filter((f) => f && typeof f.code === 'string' && f.code.trim()).slice(0, 8) : [];
+    // a file of the project read in place of the code (plan P13.4), its language and its name from its path
+    const readFile = async (path) => {
+      const text = await ctx.readText(String(path));
+      if (text == null) throw new Error(`code-screen: no file ${path} in the project`);
+      if (text.length > 200000) throw new Error(`code-screen: ${path} is too long to show (${text.length} characters)`);
+      return text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+    };
+    const fromFile = a.file ? await readFile(a.file) : null;
+    if (fromFile != null && !a.lang) a = { ...a, lang: langOfFile(a.file) ?? undefined };
+    if (fromFile != null && !a.title) a = { ...a, title: String(a.file).split('/').pop() };
+    // a series of versions: the first typed, then each change in turn
+    const versions = Array.isArray(a.versions) ? a.versions.map((v) => String(v ?? '')).filter((v) => v.trim()).slice(0, 12) : [];
+    const code = fromFile ?? (versions.length >= 2 ? versions[0] : String(a.code ?? ''));
+    // several files: one tab each, shown one after the other (plan P13.2), each its code or a file of the project
+    const given = Array.isArray(a.files) ? a.files.filter((f) => f && typeof f === 'object').slice(0, 8) : [];
+    const files = [];
+    for (const f of given) {
+      const text = typeof f.code === 'string' && f.code.trim() ? f.code : f.path ? await readFile(f.path) : '';
+      if (text.trim()) files.push({ ...f, name: f.name || (f.path ? String(f.path).split('/').pop() : ''), code: text });
+    }
     if (!code.trim() && !files.length) throw new Error('code-screen needs code, or files');
     const lang = a.lang ?? (isSession(code) ? 'sh' : 'js');
     // the window frame: most of the format, its screen holding the code
@@ -1013,7 +1046,11 @@ const codeScreen = {
     const fixed = a.fixed ? (cut ? String(a.fixed).split('\n').slice(at, at + fit).join('\n') : String(a.fixed)) : '';
     const shownCode = shown.join('\n');
     const chars = shownCode.length;
-    const seconds = Math.round(Math.max(3, Math.min(14, a.seconds ?? chars / 26 + 2)) * 100) / 100;
+    // a series: each version held, then changed into the next (the progress spans the changes)
+    const steps = versions.length >= 2 ? versions.length - 1 : 0;
+    const seconds = steps ? Math.round((a.seconds ?? 1.2 + steps * 2.6) * 100) / 100 : Math.round(Math.max(3, Math.min(14, a.seconds ?? chars / 26 + 2)) * 100) / 100;
+    const seriesKeys = [{ t: 0, v: 0 }];
+    for (let k = 1; k <= steps; k++) { const t0 = 1.2 + (k - 1) * (seconds - 1.2) / steps; seriesKeys.push({ t: Math.round(t0 * 100) / 100, v: (k - 1) / steps }, { t: Math.round((t0 + Math.min(1.4, (seconds - 1.2) / steps * 0.55)) * 100) / 100, v: k / steps }); }
     const typeDur = Math.round(seconds * 0.62 * 100) / 100;
     const tokens = ctx.doc.tokens ?? {};
     const colorOf = (name, fallback) => (tokens[name]?.type === 'color' ? `@${name}` : fallback);
@@ -1051,10 +1088,11 @@ const codeScreen = {
             code: shownCode, lang, size, panel: [screenW, screenH], ink, accent, accent2, plate, ...(font ? { font } : {}), ...(a.theme && a.theme !== 'kit' ? { theme: a.theme } : {}),
             ...(lifted.length ? { highlight: lifted } : {}),
             ...(fixed ? { from: shownCode, code: fixed } : {}),
+            ...(steps ? { versions: versions.map((v) => (cut ? v.split('\n').slice(at, at + fit).join('\n') : v)), from: '' } : {}),
             ...(folds.length && !cut ? { fold: folds } : {}),
             // the annotations, numbered as in the file, shown once the typing is over
             ...annotationProps(a, at, shown.length, r2(0.15 + typeDur)),
-            progress: { $k: [{ t: 0.15, v: 0 }, { t: r2(0.15 + typeDur), v: 1 }] },
+            progress: { $k: steps ? seriesKeys : [{ t: 0.15, v: 0 }, { t: r2(0.15 + typeDur), v: 1 }] },
           },
     };
     order.push('screen');
@@ -1068,7 +1106,7 @@ const codeScreen = {
     };
     return {
       ops, label: 'Code on screen',
-      text: `The code fills a window of ${frameW}×${frameH} at ${size} px (the floor at this format is ${floor} px), ${typeDur} s of typing then held to ${seconds} s${a.fixed ? ', changing into the fixed version' : ''}${lifted.length ? `, lines ${lifted.map((n) => n + at).join(', ')} highlighted` : ''}.${cutNote} The composition "Code" is its own scene: move the window, retime the typing on the layer's progress, edit the code in the inspector.`,
+      text: `The code${a.file ? ` of ${a.file}` : ''} fills a window of ${frameW}×${frameH} at ${size} px (the floor at this format is ${floor} px), ${steps ? `going through ${versions.length} versions over ${seconds} s, each held then changed into the next` : `${typeDur} s of typing then held to ${seconds} s`}${a.fixed && !steps ? ', changing into the fixed version' : ''}${lifted.length ? `, lines ${lifted.map((n) => n + at).join(', ')} highlighted` : ''}.${cutNote} The composition "Code" is its own scene: move the window, retime the typing on the layer's progress, edit the code in the inspector.`,
     };
   },
 };
@@ -1119,7 +1157,7 @@ const codeLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/codeview', name: 'codeview', version: '1.3.0', description: 'Code and a terminal on screen: a lexer\'s colours in 26 languages, known editor themes, typing at a human rhythm, a change between two versions, a session that runs', api: 1 };
+export const meta = { id: 'tramme/codeview', name: 'codeview', version: '1.4.0', description: 'Code and a terminal on screen: a lexer\'s colours in 26 languages, known editor themes, typing at a human rhythm, a change between two versions, a session that runs', api: 1 };
 export const nodes = [codeNode, terminalNode];
 export const tools = [codeScreen];
 export const checks = [codeLegibility];
@@ -1135,6 +1173,11 @@ export const messages = {
     'Type size': 'Corps', 'Panel': 'Panneau', 'Code colour': 'Couleur du code', 'Accent': 'Accent', 'Second accent': 'Second accent', 'Font': 'Police',
     'Session': 'Session', 'Text colour': 'Couleur du texte',
     'Theme': 'Thème',
+    'Versions': 'Versions', 'File of the project': 'Fichier du projet',
+    'a series of versions the code goes through, one change after another over "progress"; they take the place of the code and the previous version': 'une suite de versions par lesquelles passe le code, un changement après l’autre sur « progress » ; elles prennent la place du code et de la version précédente',
+    'several files instead of the code: one tab each, shown one after the other; each its code, or the path of a file of the project': 'plusieurs fichiers au lieu du code : un onglet chacun, montrés l’un après l’autre ; chacun son code, ou le chemin d’un fichier du projet',
+    "the path of a text file of the project (a script, JSON, Markdown, a web scene's file), read in place of the code; its language from its name": 'le chemin d’un fichier texte du projet (un script, du JSON, du Markdown, un fichier de scène web), lu à la place du code ; son langage d’après son nom',
+    'three versions or more the code goes through, each change shown in turn': 'trois versions ou plus par lesquelles passe le code, chaque changement montré à son tour',
     'Marked words': 'Mots soulignés', 'Notes': 'Notes', 'Errors': 'Erreurs', 'Annotations shown': 'Annotations montrées',
     'a word or a few on a line (1-based), every occurrence on it boxed in the accent': 'un mot ou quelques-uns sur une ligne (à partir de 1), chaque occurrence encadrée de l’accent',
     'a few words at the end of a line, an arrow pointing back at it': 'quelques mots au bout d’une ligne, une flèche qui la désigne',
@@ -1148,7 +1191,6 @@ export const messages = {
     'several files, one tab each ([{ name, code, lang }]; the language from the name when left empty); they take the place of the code above': 'plusieurs fichiers, un onglet chacun ([{ name, code, lang }] ; le langage d’après le nom s’il est laissé vide) ; ils prennent la place du code ci-dessus',
     'the tab shown (0 the first); key it to go from one file to the next: the tab marker slides, the code crossfades': 'l’onglet montré (0 le premier) ; keyframez-le pour passer d’un fichier au suivant : le repère de l’onglet glisse, le code se fond',
     'ranges of lines (1-based) folded into one line that says how many it holds': 'des plages de lignes (à partir de 1) repliées en une ligne qui dit combien elle en contient',
-    'several files instead of the code: one tab each, shown one after the other': 'plusieurs fichiers au lieu du code : un onglet chacun, montrés l’un après l’autre',
     'ranges [from, to] (1-based) folded into one line, to keep a long file on screen': 'des plages [début, fin] (à partir de 1) repliées en une ligne, pour garder un long fichier à l’écran',
     'kit: the colours below; a named theme (GitHub, Dracula, Nord…) brings its panel and its colours, each kept readable on it': 'trousse : les couleurs ci-dessous ; un thème nommé (GitHub, Dracula, Nord…) apporte son panneau et ses couleurs, chacune gardée lisible dessus',
     "kit (the document's colours) by default; or a known editor theme": 'trousse (les couleurs du document) par défaut ; ou un thème d’éditeur connu',
