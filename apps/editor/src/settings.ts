@@ -9,7 +9,7 @@ import { effect, signal } from '@preact/signals';
 import { FADE_CURVES, type FadeCurve } from '@tramme/core';
 import { MODEL_TASKS, resolveModel, type ModelEntry, type ModelTask } from './models.ts';
 import type { DictationSource } from './speech.ts';
-import { DEFAULT_THEME, FORMER_PREFERENCES_KEY, GLASS_THEMES, PREFERENCES_KEY, savedTheme, showTheme, VIEWS, type ThemeId, type View } from './theme/pref.ts';
+import { DEFAULT_THEME, FORMER_PREFERENCES_KEY, GLASS_THEMES, NEWCOMER_VIEW, PREFERENCES_KEY, savedTheme, showTheme, VIEWS, type ThemeId, type View } from './theme/pref.ts';
 import { installGlassLight } from './theme/liquid-glass.ts';
 import { installRefraction } from './theme/refraction.ts';
 
@@ -187,7 +187,15 @@ const isGrant = (x: unknown): x is Grant => {
 
 function load(): Preferences {
   // the preferences kept under the tool's former name are taken over
-  try { return checked(JSON.parse(localStorage.getItem(PREFERENCES_KEY) ?? localStorage.getItem(FORMER_PREFERENCES_KEY) ?? '{}')); } catch { return { ...DEFAULT_PREFERENCES }; }
+  try {
+    const raw = localStorage.getItem(PREFERENCES_KEY) ?? localStorage.getItem(FORMER_PREFERENCES_KEY);
+    // someone who has never been here starts in the simple view (plan S6.1), kept so it stays theirs until they choose
+    if (raw === null) {
+      try { localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ view: NEWCOMER_VIEW })); } catch { /* private mode */ }
+      return checked({ view: NEWCOMER_VIEW });
+    }
+    return checked(JSON.parse(raw));
+  } catch { return { ...DEFAULT_PREFERENCES }; }
 }
 
 /** saved preferences (this browser's, the account's) made whole: each value checked, the defaults where one is missing */

@@ -58,6 +58,10 @@ export async function openProject(url: string, size: { width: number; height: nu
   // leaving with changes not yet written asks first: a reopening says yes, after the saves the test waited for
   page.on('dialog', (d) => { void d.accept(); });
   await page.evaluateOnNewDocument(() => { try { localStorage.setItem('tramme.tours', JSON.stringify({ seen: {}, auto: false })); } catch { /* not the editor */ } });
+  // the tests were written for the studio, the view of someone who has been here: a newcomer's simple view (plan S6.1) only where a test asks for it
+  await page.evaluateOnNewDocument(() => {
+    try { const p = JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'); if (!p.view) localStorage.setItem('tramme.preferences', JSON.stringify({ ...p, view: 'studio' })); } catch { /* not the editor */ }
+  });
   await page.setViewport({ width: viewport.width, height: viewport.height, hasTouch: viewport.touch, isMobile: viewport.touch });
   const open = async () => {
     await page.goto(`${url}/p/${id}`, { waitUntil: 'domcontentloaded', timeout: 60_000 });

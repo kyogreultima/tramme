@@ -1,5 +1,5 @@
-// A project open: the studio (the film directed in notes, by default) or the
-// atelier. The atelier's layout: top bar; layers | viewport over transport
+// A project open: the simple view (a newcomer's, plan S6.1), the studio (the film
+// directed in notes) or the atelier. The atelier's layout: top bar; layers | viewport over transport
 // and timeline | inspector over assistant. Under 760 px its panels become
 // tabs below the viewport, Effects among them (what can be added, as tiles).
 
@@ -14,6 +14,7 @@ import { LeftPanel, tab as leftTab } from './LeftPanel.tsx';
 import { studio } from '../studio.ts';
 import { ShelfPanel } from './Shelf.tsx';
 import { Overlays, useShortcuts } from './shell.tsx';
+import { Simple } from './Simple.tsx';
 import { Studio } from './Studio.tsx';
 import { Bottom, Transport } from './Timeline.tsx';
 import { TopBar } from './TopBar.tsx';
@@ -75,5 +76,6 @@ export function App() {
     studio.panel.value = 'fill';
     leftTab.value = 'fill';
   }, [project]);
-  return <>{prefs.value.view === 'studio' ? <Studio /> : <Atelier />}<DropVeil /></>;
+  const view = prefs.value.view;
+  return <>{view === 'simple' ? <Simple /> : view === 'studio' ? <Studio /> : <Atelier />}<DropVeil /></>;
 }

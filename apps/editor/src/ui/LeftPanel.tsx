@@ -186,7 +186,7 @@ export async function assetLayer(id: string, a: Asset): Promise<{ layer: Layer; 
  * A picture or a video of the person's own chosen from their files, brought into the project and laid as a
  * hidden layer, for an effect that reads a picture (a wipe's, a displacement's: plan G10); its id, or null
  */
-export async function importPictureLayer(): Promise<string | null> {
+export async function importPictureLayer({ visible = false }: { visible?: boolean } = {}): Promise<string | null> {
   const file = await new Promise<File | null>((resolve) => {
     const input = document.createElement('input');
     input.type = 'file'; input.accept = acceptOf('image', 'video');
@@ -200,7 +200,7 @@ export async function importPictureLayer(): Promise<string | null> {
   const built = a && (a.type === 'image' || a.type === 'video') ? await assetLayer(asset!, a) : null;
   if (!built) return null;
   const doc = S.doc.peek(), compId = S.compId.peek();
-  const { id, ops } = insertOps(doc, compId, [], S.registry.peek(), { ...built.layer, visible: false }, 'picture');
+  const { id, ops } = insertOps(doc, compId, [], S.registry.peek(), visible ? built.layer : { ...built.layer, visible: false }, 'picture');
   return commit(t('panel.newLayerName', { name: built.layer.name ?? id }), [...ops, ...built.ops]) ? id : null;
 }
 
@@ -224,6 +224,26 @@ export function layerChoices(): { section: string; entries: MenuEntry[] }[] {
       : { label, detail, icon: kindIcon(preset.layer!.type), onClick: () => insertLayer(presetLayer(preset), preset.name) });
   }
   return [...sections].map(([section, entries]) => ({ section, entries }));
+}
+
+/**
+ * An empty film says what to do first (plan S6.1): a text, a shape, a picture or a video of one's own, or the whole list
+ * of what can be added. The layers' panel and the simple view show it.
+ */
+export function EmptyFilm() {
+  const add = (type: string) => { const reg = S.registry.peek(); if (reg.hasNode(type)) void addNodeLayer(reg.node(type)); };
+  return (
+    <div class="empty empty-film" data-empty-film>
+      <Icon name="layers" />
+      <span>{t('panel.noLayersYet')}</span>
+      <div class="empty-film-actions">
+        <button class="btn sm" data-add="text" onClick={() => add('text')}><Icon name="text" />{t('panel.addText')}</button>
+        <button class="btn sm" data-add="shape" onClick={() => add('shape.rect')}><Icon name="rect" />{t('panel.addShape')}</button>
+        <button class="btn sm" data-add="media" onClick={() => void importPictureLayer({ visible: true })}><Icon name="image" />{t('panel.addMedia')}</button>
+        <button class="btn sm ghost" onClick={(e) => addLayerMenu(e)}><Icon name="plus" />{t('panel.addMore')}</button>
+      </div>
+    </div>
+  );
 }
 
 /** adding a layer: a menu at the pointer on a computer; on a phone, the Effects tab (a floating list of sixty entries is a computer's gesture) */
@@ -598,7 +618,7 @@ function LayerTree() {
   const rowMenu = (e: MouseEvent | { clientX: number; clientY: number }, id: string) => openLayerMenu(e, id, { rename: () => setRenaming(id), inList: true });
 
   if (!Object.keys(c.layers).length) {
-    return <div class="empty"><Icon name="layers" />{t('panel.noLayers')}<button class="btn sm" onClick={(e) => addLayerMenu(e)}><Icon name="plus" />{t('panel.addALayer')}</button></div>;
+    return <EmptyFilm />;
   }
   return (
     <div class="tree" role="tree">

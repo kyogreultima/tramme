@@ -2275,7 +2275,6 @@
     "decomposeAnchor": "Décomposer : le point d'ancrage de ce calque vient d'une expression ou d'un lien, donnez-lui d'abord une valeur.",
     "compositionPath": "Compositions ouvertes",
     "backToName": "Revenir à {name}",
-    "noLayers": "Aucun calque.",
     "addALayer": "Ajouter un calque",
     "clippedByName": "Découpé par {name}",
     "foldAll": "Tout plier",
@@ -2373,7 +2372,12 @@
     "mediaMissing": "{n} média ont perdu leur fichier",
     "relinkMissing": "Retrouver les fichiers…",
     "relinked": "{n} média retrouvés",
-    "relinkNone": "Aucun de ces fichiers ne correspond aux médias manquants"
+    "relinkNone": "Aucun de ces fichiers ne correspond aux médias manquants",
+    "noLayersYet": "Rien dans le film pour l’instant. Commencez par un texte, une forme, une image ou une vidéo.",
+    "addText": "Texte",
+    "addShape": "Forme",
+    "addMedia": "Image ou vidéo",
+    "addMore": "Plus"
   },
   "models": {
     "loading": "Chargement…",
@@ -6145,7 +6149,9 @@
     "studio": "Studio",
     "atelier": "Atelier",
     "studioHint": "Le film devant vous : vous le dirigez par des notes, Tramme les exécute",
-    "atelierHint": "Calques, timeline, courbes et inspecteur, pour le détail"
+    "atelierHint": "Calques, timeline, courbes et inspecteur, pour le détail",
+    "simple": "Simple",
+    "simpleHint": "Le film et ce qu’on y change : ses textes, ses images, sa durée"
   },
   "quick": {
     "open": "Actions rapides",

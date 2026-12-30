@@ -354,6 +354,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A film can be placed in another format: each part keeps its corner, edge or centre of the safe area, what fills the frame covers the new one (kept on the person it shows when known), and what still goes past the frame or reads too small is listed.
 - A film's formats are linked: a text, a colour, a picture or a layer changed in one changes in all, while each keeps its own place and size, and one undo takes it back everywhere.
 - "Formats of the film" in the editor's top bar makes 16:9, 9:16, 1:1, 4:5 and 21:9 versions linked to the film in one step, shows what goes past each frame, and the export can make a file per format; a destination of other proportions offers the linked format first.
+- A Simple view, where newcomers start: the film, its play and its texts and pictures to change beside it; an empty film offers a text, a shape, a picture or a video.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

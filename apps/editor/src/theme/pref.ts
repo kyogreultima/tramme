@@ -5,12 +5,15 @@
 
 /** a theme is one palette; system follows the computer */
 export type ThemeId = 'system' | 'studio' | 'obsidian' | 'carbon' | 'dusk' | 'paper' | 'linen' | 'porcelain' | 'frost' | 'liquid-glass';
-/** the studio: the film in front, directed by notes the assistant carries out; the atelier: the layers, the timeline and the inspector, for the detail */
-export type View = 'studio' | 'atelier';
+/**
+ * simple: the film, its play and what to change in it (its texts, its pictures), for a first film (plan S6); the studio: the film
+ * in front, directed by notes the assistant carries out; the atelier: the layers, the timeline and the inspector, for the detail
+ */
+export type View = 'simple' | 'studio' | 'atelier';
 
 export const THEME_IDS: ThemeId[] = ['system', 'studio', 'obsidian', 'carbon', 'dusk', 'paper', 'linen', 'porcelain', 'frost', 'liquid-glass'];
 /** the views, in the order they are offered */
-export const VIEWS: View[] = ['studio', 'atelier'];
+export const VIEWS: View[] = ['simple', 'studio', 'atelier'];
 const DARK_LEGACY: string[] = ['studio', 'obsidian', 'carbon', 'dusk'], LIGHT_LEGACY: string[] = ['paper', 'linen', 'porcelain'];
 /** the themes the meta colour-scheme and the system mode resolve to */
 /** the glass themes: they share the frosted material and its pointer light, and the home's wallpaper */
@@ -27,6 +30,10 @@ export const FORMER_PREFERENCES_KEY = 'emotion.preferences';
 /** Liquid Glass: the frosted surfaces that bend the picture behind them (refraction.ts) */
 export const DEFAULT_THEME: ThemeId = 'liquid-glass';
 export const DEFAULT_VIEW: View = 'studio';
+/** the view of someone who has never been here (nothing saved yet): the simple one (plan S6.1) */
+export const NEWCOMER_VIEW: View = 'simple';
+/** the view the saved preferences say, a newcomer's when nothing is saved */
+export const viewOf = (raw: string | null, saved: { view?: unknown }): View => (VIEWS.includes(saved.view as View) ? saved.view as View : raw === null ? NEWCOMER_VIEW : DEFAULT_VIEW);
 
 /** the theme in saved preferences: the one chosen, or what the former mode and per-mode themes mean, else the default */
 export function savedTheme(saved: { theme?: unknown; mode?: unknown; lightTheme?: unknown; darkTheme?: unknown }): ThemeId {

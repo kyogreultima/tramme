@@ -2275,7 +2275,6 @@
     "decomposeAnchor": "Decompose: the anchor of this layer comes from an expression or a link, set it to a value first.",
     "compositionPath": "Compositions open",
     "backToName": "Back to {name}",
-    "noLayers": "No layers.",
     "addALayer": "Add a layer",
     "clippedByName": "Clipped by {name}",
     "foldAll": "Fold every group",
@@ -2373,7 +2372,12 @@
     "mediaMissing": "{n} media have lost their file",
     "relinkMissing": "Find the files…",
     "relinked": "{n} media found again",
-    "relinkNone": "None of those files matches the missing media"
+    "relinkNone": "None of those files matches the missing media",
+    "noLayersYet": "Nothing in the film yet. Start with a text, a shape, a picture or a video.",
+    "addText": "Text",
+    "addShape": "Shape",
+    "addMedia": "Picture or video",
+    "addMore": "More"
   },
   "models": {
     "loading": "Loading…",
@@ -3439,7 +3443,9 @@
     "studio": "Studio",
     "atelier": "Atelier",
     "studioHint": "The film in front: you direct it in notes, Tramme carries them out",
-    "atelierHint": "Layers, timeline, curves and inspector, for the detail"
+    "atelierHint": "Layers, timeline, curves and inspector, for the detail",
+    "simple": "Simple",
+    "simpleHint": "The film and what to change in it: its texts, its pictures, its length"
   },
   "quick": {
     "open": "Quick actions",
