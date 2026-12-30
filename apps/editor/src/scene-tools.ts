@@ -243,3 +243,23 @@ export const SCENE_TOOLS: ToolType[] = [writeScene, editScene, checkScene];
 
 /** a text file of a scene folder, which the tool context may read and write besides assets/ and plugins/ */
 export const isSceneTextPath = (path: string) => !path.includes('..') && /^scenes\/[a-z0-9][a-z0-9-]{0,63}\/.+/.test(path) && SCENE_TEXT_FILE.test(path);
+
+/**
+ * What is wrong in a scene file as it is written (plan N17.5), each at its line: a scene.json that is no JSON or no
+ * scene, a script that does not parse or would not seek (the seek lint). Nothing: nothing found.
+ */
+export async function sceneFileProblems(path: string, text: string): Promise<{ line: number; message: string }[]> {
+  if (/(^|\/)scene\.json$/i.test(path)) {
+    let value: unknown;
+    try { value = JSON.parse(text); } catch (e) {
+      const at = /position (\d+)/.exec((e as Error).message), line = at ? text.slice(0, Number(at[1])).split('\n').length : 1;
+      return [{ line, message: (e as Error).message }];
+    }
+    const { SceneSchema } = await import('@tramme/project');
+    const parsed = SceneSchema.safeParse(value);
+    return parsed.success ? [] : parsed.error.issues.map((i) => ({ line: 1, message: `${i.path.join('.') || 'scene.json'}: ${i.message}` }));
+  }
+  if (!/\.(html|js|mjs)$/i.test(path)) return [];
+  const { lintSceneFiles } = await import('@tramme/project/src/scene-lint.ts');
+  return lintSceneFiles(new Map([[path, new TextEncoder().encode(text)]])).map((i) => ({ line: i.line, message: i.message }));
+}

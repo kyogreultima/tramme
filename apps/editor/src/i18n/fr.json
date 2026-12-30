@@ -1557,6 +1557,10 @@
     "none": "Aucune police"
   },
   "inspector": {
+    "sceneProblemAt": "Ligne {line} : {message}",
+    "sceneSave": "Enregistrer",
+    "sceneSaveHint": "Ctrl+S enregistre et redessine la scène.",
+    "sceneSettings": "Réglages de la scène",
     "stereo": "Stéréo",
     "swapChannels": "Gauche et droite inversées",
     "spaceDefault": "Courte (comme avant)",
@@ -1821,7 +1825,6 @@
     "sceneFile": "Fichier de la scène",
     "sceneCodeOf": "Code de {file}",
     "sceneLoading": "Chargement…",
-    "sceneReadOnly": "Lecture seule. Demandez à l’assistant de modifier la scène.",
     "removeParameter": "Retirer le paramètre",
     "exposeAsParameter": "Exposer comme paramètre",
     "exposeName": "Exposer {name}",

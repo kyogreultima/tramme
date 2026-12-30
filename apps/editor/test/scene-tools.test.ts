@@ -155,3 +155,19 @@ describe('the assistant\'s web scene tools', () => {
     });
   });
 });
+
+describe('what is wrong in a scene file, at its line (plan N17.5)', () => {
+  it('names a scene.json that is no JSON or no scene, and a script that does not parse or would not seek', async () => {
+    const { sceneFileProblems } = await import('../src/scene-tools.ts');
+    expect(await sceneFileProblems('scenes/a/scene.json', '{"duration":1,"size":[320,180],"entry":"index.html","parameters":{}}')).toEqual([]);
+    const broken = await sceneFileProblems('scenes/a/scene.json', '{\n  "duration": 1,\n  "size": [320, 180]\n  "entry": "index.html"\n}');
+    expect(broken[0].line).toBe(4);
+    const notScene = await sceneFileProblems('scenes/a/scene.json', '{"duration":-1,"size":[320,180],"entry":"index.html","parameters":{}}');
+    expect(notScene[0].message).toMatch(/duration/);
+    const html = '<!doctype html>\n<div></div>\n<script type="module">\nconst a = 1;\nconst b = ;\n</script>';
+    expect((await sceneFileProblems('scenes/a/index.html', html))[0]).toMatchObject({ line: 5 });
+    const random = await sceneFileProblems('scenes/a/main.js', 'const x = 1;\nconst y = Math.random();\n');
+    expect(random.map((p) => p.line)).toContain(2);
+    expect(await sceneFileProblems('scenes/a/style.css', 'body { color: red }')).toEqual([]);
+  });
+});

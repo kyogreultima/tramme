@@ -1557,6 +1557,10 @@
     "none": "No font"
   },
   "inspector": {
+    "sceneProblemAt": "Line {line}: {message}",
+    "sceneSave": "Save",
+    "sceneSaveHint": "Ctrl+S saves and draws the scene again.",
+    "sceneSettings": "Scene settings",
     "stereo": "Stereo",
     "swapChannels": "Left and right swapped",
     "spaceDefault": "Short (as before)",
@@ -1821,7 +1825,6 @@
     "sceneFile": "Scene file",
     "sceneCodeOf": "Code of {file}",
     "sceneLoading": "Loading…",
-    "sceneReadOnly": "Read only. Ask the assistant to change the scene.",
     "removeParameter": "Remove the parameter",
     "exposeAsParameter": "Expose as a parameter",
     "exposeName": "Expose {name}",
