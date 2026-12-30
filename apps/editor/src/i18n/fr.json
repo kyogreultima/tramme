@@ -3311,6 +3311,14 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "the track of that name corrected rather than replaced: followed again from the frame drawn now, both ways, as far as it holds; the rest of the earlier track kept": "la piste de ce nom corrigée plutôt que remplacée : suivie de nouveau depuis le cadre dessiné maintenant, dans les deux sens, aussi loin qu'elle tient ; le reste de la piste précédente gardé",
+    "or a flat thing filmed (a screen, a sign, a page) to follow: its four corners in the video at the current time, clockwise from the top left, x, y pairs in % of the picture (\"10, 20, 60, 18, 62, 70, 12, 72\")": "ou une chose plate filmée (un écran, un panneau, une page) à suivre : ses quatre coins dans la vidéo à l'instant courant, dans le sens des aiguilles d'une montre depuis le haut à gauche, des paires x, y en % de l'image (« 10, 20, 60, 18, 62, 70, 12, 72 »)",
+    "with screen: the video it is filmed in (the selected or only one by default)": "avec écran : la vidéo où il est filmé (celle sélectionnée ou la seule par défaut)",
+    "with screen: time between two looks (0.1 s by default)": "avec écran : le temps entre deux regards (0,1 s par défaut)",
+    "with onto or screen: the start; the followed layer's in point by default": "avec « sur » ou écran : le début ; le point d'entrée du calque suivi par défaut",
+    "with onto or screen: the end; its out point by default": "avec « sur » ou écran : la fin ; son point de sortie par défaut",
+    "Pin on a screen": "Épingler sur un écran",
+    "Picture": "Image",
     "Correct": "Corriger",
     "Follow the subject": "Suivre le sujet",
     "Hide the faces": "Cacher les visages",

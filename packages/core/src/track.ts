@@ -9,6 +9,7 @@ import { applyMat, layerMatrix, lastIndex } from './math.ts';
 import { staticValue } from './props.ts';
 import type { Rect } from './registry.ts';
 import type { Vec2 } from './types.ts';
+import { applyHomography, homography, type Quad } from './perspective.ts';
 
 /** a box as fractions of the picture: [x, y, width, height] */
 export type Box = [number, number, number, number];
@@ -354,6 +355,42 @@ export function followBox(frames: GrayFrame[], start: number, box: Rect, opts: F
  */
 export function refollow(frames: GrayFrame[], old: Followed, at: number, box: Rect, opts: FollowOptions = {}): Followed {
   return mergeFollowed(followBox(frames, at, box, opts), old);
+}
+
+/**
+ * A plane followed by its four corners (plan N8.5), to pin a picture on a screen or a sign. What moves with the
+ * plane is inside it, so four points are followed there, each a third of the way from a corner to the middle (a box of 0.4 of the side about it); the
+ * map that carries them where they went (a perspective one, from the four) carries the corners. A point lost while
+ * three hold: the corners follow the three (an affine map); with fewer, the frame is lost.
+ */
+export function followCorners(frames: GrayFrame[], start: number, quad: Quad, opts: FollowOptions = {}): (Quad | null)[] {
+  const mid: Vec2 = [(quad[0][0] + quad[1][0] + quad[2][0] + quad[3][0]) / 4, (quad[0][1] + quad[1][1] + quad[2][1] + quad[3][1]) / 4];
+  const inner = quad.map(([x, y]) => [x + (mid[0] - x) / 3, y + (mid[1] - y) / 3] as Vec2);
+  const side = Math.min(Math.hypot(quad[1][0] - quad[0][0], quad[1][1] - quad[0][1]), Math.hypot(quad[3][0] - quad[0][0], quad[3][1] - quad[0][1]));
+  const r = Math.max(6, side * 0.2);
+  const tracks = inner.map(([x, y]) => followBox(frames, start, { x: x - r, y: y - r, w: 2 * r, h: 2 * r }, opts));
+  return frames.map((_, i) => {
+    const found = tracks.map((tr) => (tr[i] ? middle(tr[i]!.box) : null));
+    const ok = [0, 1, 2, 3].filter((k) => found[k]);
+    if (ok.length === 4) {
+      try { const h = homography(inner as Quad, found as Quad); return quad.map((p) => applyHomography(h, p)) as Quad; } catch { /* three in a line: the affine map below */ }
+    }
+    if (ok.length < 3) return null;
+    const [a, b, c] = ok, m = affineOf([inner[a], inner[b], inner[c]], [found[a]!, found[b]!, found[c]!]);
+    return m ? (quad.map(([x, y]) => [m[0] * x + m[1] * y + m[2], m[3] * x + m[4] * y + m[5]]) as Quad) : null;
+  });
+}
+
+/** the affine map [a b c; d e f] sending three points to three others; null when they are in a line */
+function affineOf(from: Vec2[], to: Vec2[]): number[] | null {
+  const [[x0, y0], [x1, y1], [x2, y2]] = from, det = x0 * (y1 - y2) - y0 * (x1 - x2) + (x1 * y2 - x2 * y1);
+  if (Math.abs(det) < 1e-9) return null;
+  const solve = (v0: number, v1: number, v2: number) => [
+    (v0 * (y1 - y2) - y0 * (v1 - v2) + (v1 * y2 - v2 * y1)) / det,
+    (x0 * (v1 - v2) - v0 * (x1 - x2) + (x1 * v2 - x2 * v1)) / det,
+    (x0 * (y1 * v2 - y2 * v1) - y0 * (x1 * v2 - x2 * v1) + v0 * (x1 * y2 - x2 * y1)) / det,
+  ];
+  return [...solve(to[0][0], to[1][0], to[2][0]), ...solve(to[0][1], to[1][1], to[2][1])];
 }
 
 /** a new track over an old one: the new one's frames where it has them, the old one's elsewhere */

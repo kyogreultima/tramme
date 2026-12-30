@@ -64,3 +64,12 @@ describe('the callout tool', () => {
     await expect(reg.tool('callout').tool.run({}, context(other))).rejects.toThrow(/plays clip/);
   });
 });
+
+describe('the corners of a screen written by hand (plan N8.5)', () => {
+  it('reads four x, y pairs in % or as fractions, clockwise from the top left', async () => {
+    const { parseCorners } = await import('../src/tracking.ts');
+    expect(parseCorners('10, 20, 60, 18, 62, 70, 12, 72')).toEqual([[0.1, 0.2], [0.6, 0.18], [0.62, 0.7], [0.12, 0.72]]);
+    expect(parseCorners([[0.1, 0.2], [0.6, 0.2], [0.6, 0.7], [0.1, 0.7]])[2]).toEqual([0.6, 0.7]);
+    expect(() => parseCorners('1, 2, 3')).toThrow(/four/);
+  });
+});

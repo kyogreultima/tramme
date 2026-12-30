@@ -189,7 +189,10 @@ once out of the frame it goes on claiming the edge. After N8.3 (looked for where
 look too; ended where it leaves the frame; a match counting only with most of it on the frame): occlusion 0.28 px,
 3 frames lost (half hidden), drift 0.21, nothing false; exit 0.13 px, 7 frames lost as it leaves, nothing false. After N8.2 (a few degrees either way at each frame, and the scale read
 where it was found from a clear look only): turn and grow 2.13 → 0.51 px, its angle within 7° after a quarter turn
-and its size within 5 %; walk 0.21, car 0.39, profile 0.14, occlusion 0.20 (3 frames lost), exit 0.12 (7 lost). Real footage (blur, noise, light) is harder than these: the bench
+and its size within 5 %; walk 0.21, car 0.39, profile 0.14, occlusion 0.20 (3 frames lost), exit 0.12 (7 lost). A plane (N8.5) is followed by four points inside it, a third of the way from each corner to
+the middle, their perspective map carrying the corners: on the square that turns and grows, a corner is 2 px off
+on average and under 8 px at worst. The tracker does not yet follow a plane in strong perspective change, and a
+plane mostly hidden is lost. Real footage (blur, noise, light) is harder than these: the bench
 measures the method, a set of filmed shots would measure the rest.
 
 ## Notes of the montage work (2026-10-29)

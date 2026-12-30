@@ -2,8 +2,8 @@
 // first frame; the numbers are written in docs/editing-roadmap.md. The limits below are what it does now, held.
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { followBox, refollow } from '../src/index.ts';
-import { FRAMES, SHOTS, frameOf, measure, truthOf, type Measure } from './track-bench.ts';
+import { followBox, followCorners, refollow, type Quad, type Vec2 } from '../src/index.ts';
+import { FRAMES, SHOTS, SIDE, frameOf, measure, truthOf, type Measure } from './track-bench.ts';
 
 const run = (): Measure[] => SHOTS.map((shot) => {
   const frames = Array.from({ length: FRAMES }, (_, i) => frameOf(shot, i));
@@ -52,4 +52,24 @@ describe('a track corrected by hand (plan N8.4)', () => {
     expect(kept.slice(0, 10)).toEqual(wrong.slice(0, 10));
     expect(measure(shot, kept.map((f, i) => (i >= 10 ? f : null))).error).toBeLessThan(1);
   }, 60_000);
+});
+
+describe('a plane followed by its corners (plan N8.5)', () => {
+  it('keeps the four corners of a turning, growing square on it', () => {
+    const shot = SHOTS.find((x) => x.name === 'turn and grow')!, frames = Array.from({ length: FRAMES }, (_, i) => frameOf(shot, i));
+    const cornersAt = (i: number): Quad => {
+      const p = shot.pose(i), h = (SIDE * p.scale) / 2, c = Math.cos(p.angle), s = Math.sin(p.angle);
+      return ([[-h, -h], [h, -h], [h, h], [-h, h]] as Vec2[]).map(([x, y]) => [p.x + c * x - s * y, p.y + s * x + c * y]) as Quad;
+    };
+    const quads = followCorners(frames, 0, cornersAt(0));
+    let worst = 0, sum = 0;
+    for (let i = 0; i < FRAMES; i++) {
+      const q = quads[i]!, truth = cornersAt(i);
+      for (let k = 0; k < 4; k++) { const e = Math.hypot(q[k][0] - truth[k][0], q[k][1] - truth[k][1]); worst = Math.max(worst, e); sum += e; }
+    }
+    // a corner off by 2 px on average, 8 at worst, after a quarter turn and 40 % larger in 2 s
+    expect(sum / FRAMES / 4).toBeLessThan(2.5);
+    expect(worst).toBeLessThan(8);
+  }, 120_000);
+
 });

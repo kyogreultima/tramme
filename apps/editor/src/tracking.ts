@@ -6,7 +6,7 @@
 // the assistant runs them (use_tool), the user too (/ menu).
 
 import { ALL_FORMATS, CanvasSink, Input, UrlSource, type InputVideoTrack } from 'mediabunny';
-import { applyMat, following, grayFrame, invertMat, isTrack, layerMatrix, matMul, pictureRect, pointer, trackId, type Evaluator, type EvaluatedTransform, type Box, type Composition, type GrayFrame, type Mat2D, type Op, type ToolContext, type ToolType, type Track, type Vec2 } from '@tramme/core';
+import { applyMat, followCorners, following, grayFrame, staticValue, type Quad, invertMat, isTrack, layerMatrix, matMul, pictureRect, pointer, trackId, type Evaluator, type EvaluatedTransform, type Box, type Composition, type GrayFrame, type Mat2D, type Op, type ToolContext, type ToolType, type Track, type Vec2 } from '@tramme/core';
 import { editorEvaluator } from './evaluator.ts';
 import { sampleLayerClock } from './isolated-clock.ts';
 import { sandboxedDoc } from './installed.ts';
@@ -189,22 +189,7 @@ const track: ToolType<TrackArgs> = {
         how = `the rectangle "${rect}"`;
       } else if (a.region !== undefined) { box = parseRegion(a.region); how = 'the region given'; }
       else { const d = await detected(vt, t0, a.object!); box = d.box; what = d.label; how = `the ${d.label} found`; }
-      // the file at a small size, as luma, and where its shots change
-      const k = Math.min(1, LOOK / Math.max(W, H)), sw = Math.round(W * k), sh = Math.round(H * k);
-      const look = canvas(sw, sh), sink = new CanvasSink(vt, { width: sw, height: sh, fit: 'fill', poolSize: 2 });
-      const frames: GrayFrame[] = [], cuts: boolean[] = [], kept = new Map<number, HTMLCanvasElement>(), keepEvery = Math.max(1, Math.floor(times.length / 12));
-      let was: Float32Array | null = null;
-      for await (const f of sink.canvasesAtTimestamps(times)) {
-        if (ctx.signal.aborted) throw new Error('stopped');
-        ctx.progress?.(frames.length + 1, times.length, t('tracking.reading'));
-        // no picture at that time (past the end): the last one stays
-        if (f) look.g.drawImage(f.canvas as CanvasImageSource, 0, 0, sw, sh);
-        if (frames.length % keepEvery === 0) { const copy = canvas(sw, sh); copy.g.drawImage(look.c, 0, 0); kept.set(frames.length, copy.c); }
-        const hist = histogram(look.g, sw, sh);
-        cuts.push(!!was && distance(was, hist) > CUT);
-        was = hist;
-        frames.push(grayFrame(look.g.getImageData(0, 0, sw, sh).data, sw, sh));
-      }
+      const { frames, cuts, kept, sw, sh } = await readLooks(ctx, vt, times);
       // following, a few frames at a time so the editor stays alive; a cut ends it
       const steps = following(frames, before, { x: box[0] * sw, y: box[1] * sh, w: box[2] * sw, h: box[3] * sh }, { cuts });
       let s = steps.next();
@@ -248,6 +233,87 @@ const track: ToolType<TrackArgs> = {
     }
   },
 };
+
+/** the file at a small size, as luma, at each time asked, and where its shots change; a few pictures kept for the contact sheet */
+async function readLooks(ctx: ToolContext, vt: InputVideoTrack, times: number[]) {
+  const W = vt.displayWidth, H = vt.displayHeight, k = Math.min(1, LOOK / Math.max(W, H)), sw = Math.round(W * k), sh = Math.round(H * k);
+  const look = canvas(sw, sh), sink = new CanvasSink(vt, { width: sw, height: sh, fit: 'fill', poolSize: 2 });
+  const frames: GrayFrame[] = [], cuts: boolean[] = [], kept = new Map<number, HTMLCanvasElement>(), keepEvery = Math.max(1, Math.floor(times.length / 12));
+  let was: Float32Array | null = null;
+  for await (const f of sink.canvasesAtTimestamps(times)) {
+    if (ctx.signal.aborted) throw new Error('stopped');
+    ctx.progress?.(frames.length + 1, times.length, t('tracking.reading'));
+    // no picture at that time (past the end): the last one stays
+    if (f) look.g.drawImage(f.canvas as CanvasImageSource, 0, 0, sw, sh);
+    if (frames.length % keepEvery === 0) { const copy = canvas(sw, sh); copy.g.drawImage(look.c, 0, 0); kept.set(frames.length, copy.c); }
+    const hist = histogram(look.g, sw, sh);
+    cuts.push(!!was && distance(was, hist) > CUT);
+    was = hist;
+    frames.push(grayFrame(look.g.getImageData(0, 0, sw, sh).data, sw, sh));
+  }
+  return { frames, cuts, kept, sw, sh };
+}
+
+/** four corners written by hand, clockwise from the top left: x, y pairs in % of the picture ("10, 20, 60, 18, 62, 70, 12, 72"), or as fractions of it */
+export function parseCorners(v: string | unknown[]): Quad {
+  const n = (Array.isArray(v) ? v.flat() : String(v).split(/[\s,;]+/).filter(Boolean)).map((x) => Number(String(x).replace('%', '')));
+  if (n.length !== 8 || n.some((x) => !Number.isFinite(x))) throw new Error('corners: four x, y pairs expected, clockwise from the top left, in % of the picture');
+  const k = n.some((x) => Math.abs(x) > 1.5) ? 100 : 1;
+  return [0, 1, 2, 3].map((i) => [n[2 * i] / k, n[2 * i + 1] / k]) as Quad;
+}
+
+/**
+ * Points of a video's picture (0..1) where they show in the composition at time t, through the video layer (plan
+ * N8.5: the corners of a screen followed, for the corner pin): the inverse of toPicture.
+ */
+export async function fromPicture(ctx: ToolContext, videoId: string, at: number, uv: Vec2[], picW: number, picH: number): Promise<Vec2[]> {
+  const c = ctx.doc.compositions[ctx.compId];
+  let read: (id: string) => GeometryLayer;
+  if (!sandboxedDoc(ctx.doc) && !(await import('./settings.ts')).prefs.peek().sandboxPreview) {
+    const ev = editorEvaluator(ctx.doc, ctx.registry);
+    read = (id) => ev.layerAt(id, at, ctx.compId);
+  } else {
+    // an isolated project: the layers as they stand (their keys not read), enough for footage that does not move
+    read = (id) => {
+      const l = c.layers[id], tr = l.transform ?? {};
+      const v = (x: unknown, d: unknown) => (staticValue(x as never) ?? d);
+      return { props: { size: v(l.props?.size, [c.width, c.height]), fit: v(l.props?.fit, 'cover'), focus: v(l.props?.focus, [0.5, 0.5]) }, transform: { position: v(tr.position, [c.width / 2, c.height / 2]), anchor: v(tr.anchor, [0, 0]), scale: v(tr.scale, [1, 1]), rotation: v(tr.rotation, 0), skew: 0, skewAxis: 0 } as unknown as EvaluatedTransform };
+    };
+  }
+  const L = read(videoId), [w, h] = L.props.size as Vec2, rect = pictureRect(String(L.props.fit), w, h, picW, picH, L.props.focus as Vec2 | undefined);
+  const m = worldMatrix(read, c, videoId);
+  return uv.map(([u, v]) => applyMat(m, [rect.x + u * rect.w, rect.y + v * rect.h]));
+}
+
+/** the corners of a flat thing filmed followed through a video (plan N8.5): composition corners at each look, and when they were seen */
+export async function followScreen(ctx: ToolContext, videoId: string, corners: Quad, span: { from: number; to: number; every: number }): Promise<{ keys: { t: number; quad: Quad }[]; share: number }> {
+  const c = ctx.doc.compositions[ctx.compId], vl = c.layers[videoId], asset = String(vl.props?.video ?? '');
+  if (!ctx.doc.assets[asset]) throw new Error(`${videoId} plays no video file`);
+  const { t0, lo, hi } = await trackClockWindow(ctx, videoId, span.from, span.to);
+  const before = Math.floor((t0 - lo) / span.every + 1e-9), after = Math.floor((hi - t0) / span.every + 1e-9);
+  const times = Array.from({ length: before + after + 1 }, (_, i) => +(t0 + (i - before) * span.every).toFixed(4));
+  if (times.length > 3000) throw new Error(`${times.length} looks are too many: follow a shorter span or look less often`);
+  const input = new Input({ source: new UrlSource(ctx.assetUrl(asset)), formats: ALL_FORMATS });
+  try {
+    const vt = await input.getPrimaryVideoTrack();
+    if (!vt) throw new Error('this file has no picture');
+    const W = vt.displayWidth, H = vt.displayHeight;
+    const { frames, cuts, sw, sh } = await readLooks(ctx, vt, times);
+    ctx.progress?.(0, 1, t('tracking.following'));
+    const quads = followCorners(frames, before, corners.map(([u, v]) => [u * sw, v * sh]) as Quad, { cuts });
+    const moments = (await sampleLayerClock(ctx, videoId, [], times)).moments;
+    const keys: { t: number; quad: Quad }[] = [];
+    for (let i = 0; i < times.length; i++) {
+      const q = quads[i], at = moments[i]?.[0];
+      if (!q || at === undefined) continue;
+      keys.push({ t: r(at), quad: (await fromPicture(ctx, videoId, at, q.map(([x, y]) => [x / sw, y / sh] as Vec2), W, H)).map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]) as Quad });
+    }
+    keys.sort((x, y) => x.t - y.t);
+    return { keys, share: Math.round((100 * quads.filter(Boolean).length) / quads.length) };
+  } finally {
+    input.dispose();
+  }
+}
 
 interface CalloutArgs { track?: string; label?: string; detail?: string; side?: 'auto' | 'right' | 'left' | 'above' | 'below'; line?: boolean; video?: string; at?: number; duration?: number }
 
