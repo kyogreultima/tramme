@@ -2003,6 +2003,11 @@
     "gathered": "{n} médias retirés, {mb} Mo libérés",
     "fromFile": "Un fichier…"
   },
+  "split": {
+    "swap": "Échanger les cases",
+    "swapWith": "Échanger avec…",
+    "soundHere": "Le son de cette case"
+  },
   "panel": {
     "subtitlesNeedVideo": "{name} : déposez les sous-titres sur une vidéo, ou choisissez d'abord la vidéo.",
     "subtitlesEmpty": "{name} ne contient aucun sous-titre lisible.",
@@ -3331,6 +3336,14 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "the picture in the picture as a rectangle or a circle (a rectangle by default)": "l’image dans l’image en rectangle ou en cercle (un rectangle par défaut)",
+    "Corner radius (px)": "Rayon des coins (px)",
+    "every panel's corners rounded (square by default)": "les coins de chaque case arrondis (carrés par défaut)",
+    "Sound from panel": "Son de la case",
+    "the panel whose sound is heard, counted from 1 (the first by default); the others are muted": "la case dont on entend le son, comptée à partir de 1 (la première par défaut) ; les autres sont muettes",
+    "a shadow under the picture in the picture (yes by default); turned on, under every panel of the other layouts too": "une ombre sous l’image dans l’image (oui par défaut) ; activée, sous chaque case des autres dispositions aussi",
+    "reaction": "réaction",
+    "rect": "rectangle",
     "Deinterlace": "Désentrelacer",
     "the zigzag lines of interlaced video (a camcorder, a broadcast) blended away": "les lignes en zigzag d'une vidéo entrelacée (un caméscope, la télévision) fondues",
     "the height on screen of a line of the file (1 when it is shown at its size)": "la hauteur à l'écran d'une ligne du fichier (1 quand il est montré à sa taille)",
@@ -4310,7 +4323,7 @@
     "Turn": "Rotation",
     "a frame around the picture in the picture, in the ink colour (none by default)": "un cadre autour de l'image dans l'image, à la couleur de l'encre (aucun par défaut)",
     "a shadow under the picture in the picture (yes by default)": "une ombre sous l'image dans l'image (oui par défaut)",
-    "auto: by how many there are and the shape of the film; mainLeft, mainRight, mainTop, mainBottom: the first large, the others stacked beside it; triptych: three, the middle one wider; pip: the second over the first": "auto : selon leur nombre et la forme du film ; grand à gauche, à droite, en haut, en bas : le premier grand, les autres empilés à côté ; triptyque : trois, celui du milieu plus large ; image dans l'image : la seconde par-dessus la première",
+    "auto: by how many there are and the shape of the film; mainLeft, mainRight, mainTop, mainBottom: the first large, the others stacked beside it; triptych: three, the middle one wider; reaction: the first (a face) in a band on top, the second (a game) under it; pip: the second over the first": "auto : selon leur nombre et la forme du film ; grand à gauche, à droite, en haut, en bas : le premier grand, les autres empilés à côté ; triptyque : trois, celui du milieu plus large ; réaction : le premier (un visage) dans une bande en haut, le deuxième (un jeu) dessous ; image dans l'image : la seconde par-dessus la première",
     "bottomLeft": "en bas à gauche",
     "bottomRight": "en bas à droite",
     "topLeft": "en haut à gauche",

@@ -51,6 +51,7 @@ import { watchHost, WatchControls, WatchInterface } from './WatchMode.tsx';
 import { watching } from '../watch.ts';
 import { openLayerMenu } from './LeftPanel.tsx';
 import { carriesFiles, draggedCount, dropHint, dropOnFrame, dropOnPicture, takeDrag } from './file-drop.tsx';
+import { isPanel, panelAt, swapPanelsOps } from '../split-panels.ts';
 import { ASSET_MIME, COMP_MIME } from './timeline/assets-drag.ts';
 import { frameUnder } from '../frame-fill.ts';
 import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged } from './shelf-take.ts';
@@ -485,9 +486,10 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
     const p0 = toComp(e), pos0 = g.layer.transform.position;
     const parent: Affine = [g.parent.a, g.parent.b, g.parent.c, g.parent.d, g.parent.e, g.parent.f];
     const box0 = commonBox([outline(g, c)]), targets = targetsFor([id]);
-    let last: unknown = null;
+    let last: unknown = null, pEnd = p0;
     track((ev2) => {
       const p = toComp(ev2);
+      pEnd = p;
       // the move in the picture, kept on one axis with Shift, landing on what it snaps to, then seen from the parent
       let mx = p[0] - p0[0], my = p[1] - p0[1];
       if (ev2.shiftKey) { if (Math.abs(mx) > Math.abs(my)) my = 0; else mx = 0; }
@@ -500,7 +502,13 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
       const [dx, dy] = deltaIn(parent, [mx, my]);
       last = [Math.round((pos0[0] + dx) * 10) / 10, Math.round((pos0[1] + dy) * 10) / 10];
       draft(opsFor(id, 'transform.position', last));
-    }, () => { endSnap(); if (last) commit(t('viewport.moveName', { name: layerName(id, c.layers[id]) }), opsFor(id, 'transform.position', last)); else cancelDraft(); });
+    }, () => {
+      endSnap();
+      // a split screen's panel dropped on another: the two swap their media, each staying in its place (plan N15)
+      const onto = last && isPanel(id) ? panelAt(c, pEnd, id) : null;
+      if (onto) { cancelDraft(); commit(t('split.swap'), swapPanelsOps(S.doc.peek(), compId, id, onto)); return; }
+      if (last) commit(t('viewport.moveName', { name: layerName(id, c.layers[id]) }), opsFor(id, 'transform.position', last)); else cancelDraft();
+    });
   };
 
   /** every selected layer moved by one drag (plan C13): the selection kept, each position written as a single move writes it, one step to undo */

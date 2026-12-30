@@ -105,4 +105,44 @@ describe('the layouts of a split screen', () => {
     expect(plain.panels[1].effects ?? []).toEqual([]);
     expect(plain.after.compositions[plain.after.root].layers['split-border']).toBeUndefined();
   });
+
+  // plan N15
+  it('lays a reaction on top of the game in a portrait film', async () => {
+    const { panels, after } = await run(film(1080, 1920, 2), { assets: ['m1', 'm2'], layout: 'reaction' });
+    const [face, game] = panels;
+    expect((face.props!.size as number[])[0]).toBe(1080);
+    expect((face.props!.size as number[])[1] / 1920).toBeCloseTo(0.4, 2);
+    expect(end(face)[1]).toBeLessThan(end(game)[1]);
+    expect((game.props!.size as number[])[1]).toBeGreaterThan((face.props!.size as number[])[1]);
+    expect(validate(after, reg)).toEqual([]);
+  });
+
+  it('rounds every panel, or makes the picture in the picture a circle, with a frame to match', async () => {
+    const rounded = await run(film(1920, 1080, 2), { assets: ['m1', 'm2'], radius: 24 });
+    for (const l of rounded.panels) expect(l.masks?.[0]?.id).toBe('panel-shape');
+    expect(validate(rounded.after, reg)).toEqual([]);
+    const circle = await run(film(1920, 1080, 2), { assets: ['m1', 'm2'], layout: 'pip', shape: 'circle', border: 6 });
+    const inset = circle.panels[1], size = inset.props!.size as number[];
+    expect(size[0]).toBe(size[1]);
+    const path = inset.masks![0].props!.path as { v: number[][]; closed: boolean };
+    expect(path.closed).toBe(true);
+    expect(path.v).toHaveLength(4);
+    expect(Math.max(...path.v.map((v) => Math.hypot(v[0], v[1])))).toBeCloseTo(size[0] / 2, 1);
+    const frame = Object.values(circle.after.compositions[circle.after.root].layers).find((l) => l.name === 'Split · border')!;
+    expect(frame.props!.radius).toBe(size[0] / 2 + 6);
+    expect(circle.panels[0].masks).toBeUndefined();
+    expect(validate(circle.after, reg)).toEqual([]);
+  });
+
+  it('keeps the sound of the panel asked for, and a shadow under every panel when asked', async () => {
+    const doc = film(1920, 1080, 0);
+    for (const k of ['v1', 'v2', 'v3']) doc.assets[k] = { type: 'video', src: `assets/${k}.mp4` };
+    const out = await reg.tool('split-screen').tool.run({ assets: ['v1', 'v2', 'v3'], sound: 2, shadow: true }, { doc, compId: doc.root, time: 0, selection: [], registry: reg } as unknown as ToolContext) as { ops: never[]; text: string };
+    const c = applyOps(doc, out.ops).doc.compositions[doc.root];
+    const vids = c.order.map((id) => c.layers[id]).filter((l) => l.type === 'video');
+    expect(vids.map((l) => l.props!.muted)).toEqual([true, false, true]);
+    expect(vids.every((l) => l.effects?.some((e) => e.type === 'fx.shadow'))).toBe(true);
+    expect(out.text).toMatch(/Panel 2 keeps its sound/);
+  });
 });
+

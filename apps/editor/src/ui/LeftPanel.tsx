@@ -29,6 +29,7 @@ import { fillerCuts } from './FillerCuts.tsx';
 import { MediaBar, naming, useSpoken } from './MediaBar.tsx';
 import { relinkFiles } from '../relink-run.ts';
 import { assetUses } from '../media-use.ts';
+import { isPanel, soundFromOps, swapPanelsOps } from '../split-panels.ts';
 import { gatherProject, reloadMedia } from '../media-use-run.ts';
 import { clipFromRange } from '../subclips.ts';
 import { binsOf, filterAssets, removeTagOps, setBinOps, type AssetFilter } from '../bins.ts';
@@ -478,6 +479,9 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
     ...(sel.length > 1 ? [{ ...commandItem('renameSeries'), onClick: () => renameSeries(at) }, commandItem('sortByStart')] : []),
     'sep',
     ...(mediaPropOf(l) ? [{ label: t('panel.replaceMediaMenu'), icon: 'image' as const, onClick: () => replaceMediaMenu(at, id) }] : []),
+    // a split screen's panel (plan N15): its sound heard alone, or swapped with another panel
+    ...(isPanel(id) && l.type === 'video' ? [{ label: t('split.soundHere'), icon: 'audio' as const, onClick: () => commit(t('split.soundHere'), soundFromOps(S.doc.peek(), S.compId.peek(), id)) }] : []),
+    ...(isPanel(id) && Object.keys(c.layers).some((x) => x !== id && isPanel(x)) ? [{ label: t('split.swapWith'), icon: 'shuffle' as const, onClick: () => openMenu(at, Object.keys(c.layers).filter((x) => x !== id && isPanel(x)).map((x): MenuItem => ({ label: layerName(x, c.layers[x]), onClick: () => commit(t('split.swap'), swapPanelsOps(S.doc.peek(), S.compId.peek(), id, x)) }))) }] : []),
     { label: t('panel.saveAsPreset'), icon: 'star', onClick: () => { savingPreset.value = id; } },
     ...(opts.inList ? [] : [{ label: t('panel.revealInList'), icon: 'layers' as const, onClick: () => revealInList(id, () => { tab.value = 'layers'; }) }]),
     // a layer that moves: turned with its path or not (plan K8)

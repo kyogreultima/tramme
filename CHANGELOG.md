@@ -293,6 +293,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A bench opens, jumps through, draws and mixes an hour of 4K and measures the browser's memory at each step.
 - Files past 2 and 4 GB are checked to import and play by pieces.
 - Media show where they are used, read their file again when it changed elsewhere, and Gather the project takes out what nothing uses with the space it frees.
+- Split screens gain a reaction layout, a round picture in the picture, rounded corners, a chosen panel's sound, and panels swapped by dragging one onto another.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
