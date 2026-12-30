@@ -350,6 +350,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Projects can be filed in a folder, with tags and as a favourite (plan S3.1), kept in the manifest on every storage.
 - The home screen sorts projects by latest change, name, length or format with favourites first, filters them by folder and tag, shows each one's size, and lets you pick several to file, tag, star or delete together.
 - A project's card plays its film on hover, and a menu beside the editor's logo opens the projects you last opened.
+- Deleting from the home screen can be undone for 10 seconds, and a Trash on the home screen restores projects, erases them for good or empties itself, saying how much room was freed.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

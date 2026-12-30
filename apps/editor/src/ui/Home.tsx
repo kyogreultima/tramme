@@ -35,7 +35,7 @@ import { FilmTemplates } from './FilmTemplates.tsx';
 import { filmArchive, type FilmFormat, type FilmTemplate } from '../films.ts';
 import { fromMyTemplate, makeTemplate, unmakeTemplate } from '../my-templates.ts';
 import { ALL, filterProjects, foldersOf, NONE, PROJECT_SORTS, sizeText, sortProjects, tagsOf, type ProjectSort } from '../project-order.ts';
-import { FolderDialog, RemoveMany, TagsDialog } from './FileDialog.tsx';
+import { FolderDialog, TagsDialog, TrashDialog, trashProjects } from './FileDialog.tsx';
 import { Brand } from './Logo.tsx';
 import { ModelPicker } from './ModelPicker.tsx';
 import { Overlays } from './shell.tsx';
@@ -150,26 +150,6 @@ function Rename({ project, onClose, onDone }: { project: Manifest; onClose: () =
           <button type="submit" class="btn primary" disabled={!name.trim()}>{t('common.rename')}</button>
         </div>
       </form>
-    </Modal>
-  );
-}
-
-function Remove({ project, onClose, onDone }: { project: Manifest; onClose: () => void; onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const remove = async () => {
-    setBusy(true);
-    try { await api.remove(project.id); onDone(); onClose(); }
-    catch (x) { toast(t('home.couldNotDeleteError', { error: (x as Error).message }), 'error'); setBusy(false); }
-  };
-  return (
-    <Modal title={t('home.deleteProject')} onClose={onClose}>
-      <div class="modal-body">
-        <p>{t('home.nameAndAllIts', { name: project.name })}</p>
-        <div class="modal-foot">
-          <button class="btn ghost" onClick={onClose}>{t('common.cancel')}</button>
-          <button class="btn danger solid" disabled={busy} onClick={remove}><Icon name="trash" />{t('common.delete')}</button>
-        </div>
-      </div>
     </Modal>
   );
 }
@@ -371,7 +351,7 @@ export function Home() {
   const [projects, setProjects] = useState<Manifest[] | null>(lastProjects);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [examples, setExamples] = useState<Example[]>([]);
-  const [dialog, setDialog] = useState<null | { kind: 'new' } | { kind: 'rename' | 'remove'; m: Manifest } | { kind: 'folder' | 'tags' | 'remove-many'; list: Manifest[] } | { kind: 'failure'; error: Error }>(null);
+  const [dialog, setDialog] = useState<null | { kind: 'new' | 'trash' } | { kind: 'rename'; m: Manifest } | { kind: 'folder' | 'tags'; list: Manifest[] } | { kind: 'failure'; error: Error }>(null);
   // how the projects are ordered and narrowed (plan S3.2), the order kept on this device
   const [sort, setSortState] = useState<ProjectSort>(() => (PROJECT_SORTS as string[]).includes(localStorage.getItem(SORT_KEY) ?? '') ? localStorage.getItem(SORT_KEY) as ProjectSort : 'date');
   const setSort = (v: ProjectSort) => { setSortState(v); try { localStorage.setItem(SORT_KEY, v); } catch { /* private mode */ } };
@@ -392,7 +372,12 @@ export function Home() {
   const wallpaper = GLASS_THEMES.includes(prefs.value.theme) && withThumb
     ? `${api.fileUrl(withThumb.id, withThumb.thumbnail!)}?v=${encodeURIComponent(withThumb.modified)}` : null;
 
-  const refresh = () => api.list().then(setProjects).catch((e) => setLoadError((e as Error).message));
+  // how many projects wait in the trash (plan S4): its button shows only then
+  const [inTrash, setInTrash] = useState(0);
+  const refresh = () => {
+    api.trash().then((l) => setInTrash(l.length), () => {});
+    return api.list().then(setProjects).catch((e) => setLoadError((e as Error).message));
+  };
   /** favourites set or taken back, one after the other */
   const favorite = async (list: Manifest[], on: boolean) => {
     for (const m of list) { try { await api.update(m.id, { favorite: on }); } catch (x) { toast(`${m.name}: ${(x as Error).message}`, 'error'); } }
@@ -496,7 +481,7 @@ export function Home() {
       onClick: () => move(m),
     }] : []),
     'sep',
-    { label: t('common.delete'), icon: 'trash', danger: true, onClick: () => setDialog({ kind: 'remove', m }) },
+    { label: t('common.delete'), icon: 'trash', danger: true, onClick: () => void trashProjects([m], refresh) },
   ]);
   const move = (m: Manifest) => moveInBackground(m, refresh);
 
@@ -538,6 +523,7 @@ export function Home() {
               <span class="home-search"><Icon name="search" /><input value={query} placeholder={t('home.findAProject')} spellcheck={false}
                 onInput={(e) => setQuery((e.target as HTMLInputElement).value)} /></span>
             )}
+            {inTrash > 0 && <button class="btn sm ghost home-trash" data-trash-open onClick={() => setDialog({ kind: 'trash' })}><Icon name="trash" />{t('home.trash')}<span class="faint">{inTrash}</span></button>}
           </div>
           {/* personal mode: nothing is kept on the server, the user should know where the projects are */}
           {account.value.status === 'in' && !account.value.user.emailVerified && (
@@ -575,7 +561,7 @@ export function Home() {
                   <button class="btn sm" onClick={() => void favorite(picked, !picked.every((m) => m.favorite))}><Icon name="star" />{picked.every((m) => m.favorite) ? t('home.unfavorite') : t('home.favorite')}</button>
                   <button class="btn sm" data-picked-folder onClick={() => setDialog({ kind: 'folder', list: picked })}><Icon name="folder" />{t('home.moveToFolder')}</button>
                   <button class="btn sm" data-picked-tags onClick={() => setDialog({ kind: 'tags', list: picked })}><Icon name="tag" />{t('home.tags')}</button>
-                  <button class="btn sm danger" data-picked-delete onClick={() => setDialog({ kind: 'remove-many', list: picked })}><Icon name="trash" />{t('common.delete')}</button>
+                  <button class="btn sm danger" data-picked-delete onClick={() => void trashProjects(picked, () => { setSelected(new Set()); void refresh(); })}><Icon name="trash" />{t('common.delete')}</button>
                   <button class="icon-btn sm" title={t('home.clearSelection')} onClick={() => setSelected(new Set())}><Icon name="x" /></button>
                 </div>
               )}
@@ -610,10 +596,9 @@ export function Home() {
       {dialog?.kind === 'new' && <NewProject onClose={() => setDialog(null)} />}
       <BringOffer onDone={refresh} />
       {dialog?.kind === 'rename' && <Rename project={dialog.m} onClose={() => setDialog(null)} onDone={refresh} />}
-      {dialog?.kind === 'remove' && <Remove project={dialog.m} onClose={() => setDialog(null)} onDone={refresh} />}
+      {dialog?.kind === 'trash' && <TrashDialog onClose={() => setDialog(null)} onDone={() => void refresh()} />}
       {dialog?.kind === 'folder' && <FolderDialog projects={dialog.list} folders={foldersOf(projects ?? [])} onClose={() => setDialog(null)} onDone={() => { setSelected(new Set()); void refresh(); }} />}
       {dialog?.kind === 'tags' && <TagsDialog projects={dialog.list} tags={tagsOf(projects ?? [])} onClose={() => setDialog(null)} onDone={() => { setSelected(new Set()); void refresh(); }} />}
-      {dialog?.kind === 'remove-many' && <RemoveMany projects={dialog.list} onClose={() => setDialog(null)} onDone={() => { setSelected(new Set()); void refresh(); }} />}
       {dialog?.kind === 'failure' && <Failure error={dialog.error} onClose={() => setDialog(null)} />}
       <Overlays />
     </div>

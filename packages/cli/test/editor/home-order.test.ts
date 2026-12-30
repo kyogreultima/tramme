@@ -1,6 +1,6 @@
 // The home screen orders and files the projects (plan S3.2): the order chosen, favourites first; a project starred from
 // its card; several picked with Ctrl and moved to a folder, tagged, then filtered by folder and by tag; the room each
-// takes; several deleted together. Contributors without Chrome skip it.
+// takes; several deleted together, into the trash. Contributors without Chrome skip it.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHROME } from '../../src/browser.ts';
@@ -88,21 +88,19 @@ describe.skipIf(!CHROME)('the order of the home screen', () => {
       // the screen stays within a phone's width
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
-      // two deleted together, once confirmed
+      // two deleted together: in the trash (plan S4)
       await page.keyboard.down('Control');
       await page.click(card(ids[1]));
       await page.click(card(ids[2]));
       await page.keyboard.up('Control');
       await page.click('[data-picked-delete]');
-      await page.waitForSelector('[data-remove-many] .btn.danger');
-      await page.click('[data-remove-many] .btn.danger');
       await page.waitForFunction(() => ![...document.querySelectorAll('.card-name')].some((x) => x.textContent === 'S32 Bravo'), { timeout: 20_000 });
-      expect((await fetch(`${editor.url}/api/projects/${ids[1]}`)).status).toBe(404);
-      expect((await fetch(`${editor.url}/api/projects/${ids[2]}`)).status).toBe(404);
+      expect((await info(ids[1])).trashed).toBeTruthy();
+      expect((await info(ids[2])).trashed).toBeTruthy();
       expect(await order()).toEqual(['S32 Alpha']);
       expect(p.errors).toEqual([]);
     } finally {
-      for (const id of ids) await fetch(`${editor.url}/api/projects/${id}`, { method: 'DELETE', headers: { origin: editor.url } }).catch(() => {});
+      for (const id of ids) await fetch(`${editor.url}/api/projects/${id}?forever=1`, { method: 'DELETE', headers: { origin: editor.url } }).catch(() => {});
       await p.close();
     }
   }, 240_000);
