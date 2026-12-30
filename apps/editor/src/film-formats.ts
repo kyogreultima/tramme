@@ -229,7 +229,9 @@ export function formatComposition(doc: TrammeDoc, reg: Registry, compId: string,
 export function formatOps(doc: TrammeDoc, reg: Registry, compId: string, W: number, H: number, data?: (id: string) => unknown) {
   const c = doc.compositions[compId], label = FILM_SHAPES.find((x) => x.width === W && x.height === H)?.id ?? ratioLabel(W, H);
   const id = freshId(doc.compositions, `${compId}-${label.replace(/[^0-9a-z]+/gi, 'x')}`);
-  const value = { ...formatComposition(doc, reg, compId, W, H, data), name: `${c.name} · ${label}` };
+  // linked to the film, or to the film a format is of (plan S5.2)
+  const head = c.linked && doc.compositions[c.linked] ? c.linked : compId;
+  const value = { ...formatComposition(doc, reg, compId, W, H, data), name: `${doc.compositions[head].name} · ${label}`, linked: head };
   return { ops: [{ op: 'add' as const, path: `/compositions/${id}`, value }], compId: id };
 }
 

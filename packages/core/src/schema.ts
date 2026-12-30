@@ -189,6 +189,7 @@ const composition = z.strictObject({
   params: z.record(id, param).optional(),
   guides: z.strictObject({ x: z.array(finite).optional(), y: z.array(finite).optional(), locked: z.boolean().optional() }).optional(),
   layoutGrid: z.strictObject({ columns: z.number().int().min(1).max(48).optional(), gutter: z.number().min(0).optional(), margin: z.number().min(0).optional(), step: z.number().min(0).optional() }).optional(),
+  linked: id.optional(),
 });
 
 const label = z.string().max(200).optional();

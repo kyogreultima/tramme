@@ -3,6 +3,7 @@
 // from the committed document and commits once on release.
 
 import { withFitContent } from './nesting.ts';
+import { linkedOps } from './format-links.ts';
 import { batch, computed, effect, signal } from '@preact/signals';
 import { applyOps, History, stringifyDoc, validate, type Composition, type TrammeDoc, type Op, type Registry } from '@tramme/core';
 import { DOCUMENT, type Manifest } from '@tramme/project';
@@ -193,7 +194,9 @@ function apply(label: string, ops: Op[], source: string): boolean {
   if (!history) return false;
   try {
     // the compositions that follow their content take their new duration in the same step (plan L12)
-    history.apply({ label, ops: withFitContent(history.doc, ops), source });
+    // the other formats of a film take the same change of content in the same step (plan S5.2)
+    const fitted = withFitContent(history.doc, ops);
+    history.apply({ label, ops: [...fitted, ...linkedOps(history.doc, fitted)], source });
   } catch (e) {
     S.draft.value = null;
     toast((e as Error).message, 'error', 7000);

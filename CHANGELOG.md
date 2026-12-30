@@ -352,6 +352,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A project's card plays its film on hover, and a menu beside the editor's logo opens the projects you last opened.
 - Deleting from the home screen can be undone for 10 seconds, and a Trash on the home screen restores projects, erases them for good or empties itself, saying how much room was freed.
 - A film can be placed in another format: each part keeps its corner, edge or centre of the safe area, what fills the frame covers the new one (kept on the person it shows when known), and what still goes past the frame or reads too small is listed.
+- A film's formats are linked: a text, a colour, a picture or a layer changed in one changes in all, while each keeps its own place and size, and one undo takes it back everywhere.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -76,6 +76,14 @@ class Checker {
     (doc.meta.fields ?? []).forEach((f, i) => this.field(f, pointer('meta', 'fields', i)));
     for (const [name, tk] of Object.entries(doc.tokens)) this.token(name, tk.type, tk.value);
     for (const [cid, comp] of Object.entries(doc.compositions)) this.comp(cid, comp);
+    // a format links to the film it is a format of, which is no format itself (plan S5)
+    for (const [cid, comp] of Object.entries(doc.compositions)) {
+      if (comp.linked === undefined) continue;
+      const to = doc.compositions[comp.linked];
+      if (!to || comp.linked === cid) this.err(pointer('compositions', cid, 'linked'), `unknown composition "${comp.linked}"`);
+      else if (to.linked !== undefined) this.err(pointer('compositions', cid, 'linked'), `"${comp.linked}" is itself a format of "${to.linked}": link to that one`);
+      else if (comp.kind === 'sequence' || to.kind === 'sequence') this.err(pointer('compositions', cid, 'linked'), 'a sequence has no linked formats');
+    }
     this.nestingCycles();
     return this.issues;
   }

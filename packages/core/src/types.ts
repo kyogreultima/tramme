@@ -395,6 +395,11 @@ export interface Composition {
   guides?: { x?: number[]; y?: number[]; locked?: boolean };
   /** the editor's layout grid (plan K3): columns and their gutters inside a margin, and a square step (px); never drawn by a render */
   layoutGrid?: { columns?: number; gutter?: number; margin?: number; step?: number };
+  /**
+   * a format of another composition (plan S5): the editor keeps their layers' content the same (a text changed in one is changed
+   * in the other), each its own place and size; never read by a render
+   */
+  linked?: string;
 }
 
 /**
