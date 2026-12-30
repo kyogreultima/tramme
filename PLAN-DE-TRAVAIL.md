@@ -2259,6 +2259,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **R5 · Dire le coût et la durée avant** `fonction` `lu` `M`
   - Estimation (fourchette) pour un tour, une voix, une image, un clip, un film entier, d'après les tours passés du projet ; plafond par message et par projet ; avertissement à 80 % ; journal des dépenses par jour et par fournisseur.
+  - Découpée en deux sous-cases :
+  - [ ] **R5.1** Le journal et les estimations : chaque tour de l'assistant et chaque génération payante (voix, son, image, clip) notés par jour et par fournisseur (jetons, nombre, durée) ; avant d'envoyer un message ou d'accepter une génération, une fourchette tirée des tours passés du projet (rien d'inventé quand il n'y en a pas encore).
+  - [ ] **R5.2** Les plafonds : par message (jetons), par projet (jetons et générations payantes), un avertissement à 80 %, l'arrêt à 100 % ; les réglages et le journal par jour et par fournisseur dans les réglages de l'assistant.
 
 - [ ] **R6 · Demander depuis un calque** `amélioration` `lu` `M`
   - Clic droit → « Demander… » avec des demandes prêtes selon le type (« Rends-le plus lisible », « Anime l'entrée », « Trois variantes »), réponse sur le calque seulement, variantes côte à côte dans l'image. Les gestes courants (aligner, durée, couleur, répéter) se font **sans** modèle.
