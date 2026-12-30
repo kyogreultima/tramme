@@ -1,7 +1,8 @@
 // A formula's steps (plan P10.1) drawn by Chrome: a lit term's band behind its glyph in the accent, a framed term's
 // rectangle round it, and the change between two steps moving its terms one after another. Then a matrix's
 // delimiters stretched over its rows, and a variation table with its arrows (plan P10.2). A figure whose construction
-// follows a moving point (plan P10.3). Contributors without Chrome skip it.
+// follows a moving point (plan P10.3). A function's graph with its tangent and area (plan P10.4). Contributors without
+// Chrome skip it.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHROME } from '../src/browser.ts';
@@ -94,5 +95,15 @@ describe.skipIf(!CHROME)('a formula stepped through', () => {
     const vertical = (px: Uint8Array | number[], x: number) => { let n = 0; for (let y = 0; y < H; y++) for (let dx = -2; dx <= 2; dx++) if (px[(y * W + Math.round(x) + dx) * 3] < 90) { n++; break; } return n; };
     expect(vertical(before, redX(before))).toBeGreaterThan(150);
     expect(vertical(after, redX(after))).toBeGreaterThan(150);
+  }, 60_000);
+
+  it('plots a curve in the accent, its area tinted and its tangent touching it (plan P10.4)', async () => {
+    const px = await pictureOf('math.plot', { expr: 'x^2/4 - 1', xMin: -5, xMax: 5, tangentAt: 2, areaFrom: -2, areaTo: 2, size: [800, 480], labelSize: 22 });
+    // the curve: red pixels lowest near the middle (the vertex), highest at the edges
+    let topEdge = H, mid = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 3; if (px[i] > 200 && px[i + 1] < 80 && px[i + 2] < 80) { if (Math.abs(x - W / 2) < 10) mid = Math.max(mid, y); if (Math.abs(x - 90) < 10) topEdge = Math.min(topEdge, y); } }
+    expect(mid).toBeGreaterThan(topEdge + 150);
+    // the area: a pale red tint between the curve and the axis around the middle
+    expect(count(px, (r, g, b) => r > 200 && g > 120 && g < 230 && b > 120 && b < 230)).toBeGreaterThan(2000);
   }, 60_000);
 });

@@ -897,6 +897,218 @@ const geometryNode = {
   },
 };
 
+// ── the graph of a function ──────────────────────────────────
+const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp, ln: Math.log, log: Math.log10, sqrt: Math.sqrt, abs: Math.abs, asin: Math.asin, acos: Math.acos, atan: Math.atan, floor: Math.floor };
+const CONSTS = { pi: Math.PI, e: Math.E };
+
+/**
+ * A function of x read without eval (plan P10.4): numbers, x, + − × ÷ and ^ (right to left), brackets, the functions
+ * sin cos tan exp ln log sqrt abs asin acos atan floor, the constants pi and e, and a product written without its
+ * sign (2x, 3(x+1), x sin x). Returns the function; an error names where the text stops making sense.
+ */
+export function parseExpr(src) {
+  const text = String(src ?? '').replace(/\*\*/g, '^').replace(/·|×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+  const tokens = [];
+  for (let i = 0; i < text.length;) {
+    const c = text[i];
+    if (/\s/.test(c)) { i++; continue; }
+    const num = /^(\d+(\.\d*)?|\.\d+)/.exec(text.slice(i));
+    if (num) { tokens.push({ t: 'num', v: +num[0], at: i }); i += num[0].length; continue; }
+    const word = /^[a-zA-Z]+/.exec(text.slice(i));
+    if (word) {
+      // a run of letters: a function's name, a constant, or x's (xx is x times x)
+      let w = word[0], j = i;
+      while (w) {
+        const name = Object.keys(FUNCS).concat(Object.keys(CONSTS)).sort((a, b) => b.length - a.length).find((n) => w.startsWith(n));
+        if (name) { tokens.push(FUNCS[name] ? { t: 'fn', v: name, at: j } : { t: 'num', v: CONSTS[name], at: j }); w = w.slice(name.length); j += name.length; }
+        else if (w[0] === 'x') { tokens.push({ t: 'x', at: j }); w = w.slice(1); j++; }
+        else throw new Error(`"${w}" at position ${j}: the names known are x, ${Object.keys(FUNCS).join(', ')}, pi and e`);
+      }
+      i += word[0].length;
+      continue;
+    }
+    if ('+-*/^()'.includes(c)) { tokens.push({ t: c, at: i }); i++; continue; }
+    throw new Error(`"${c}" at position ${i} is not part of a formula of x`);
+  }
+  let k = 0;
+  const peek = () => tokens[k];
+  const fail = (why) => { throw new Error(`${why} at position ${peek()?.at ?? text.length} of "${text}"`); };
+  // expr := term (± term)*; term := unary ((×|÷|implicit) unary)*; unary := −unary | power; power := atom (^ unary)?
+  const expr = () => { let a = term(); while (peek()?.t === '+' || peek()?.t === '-') { const op = tokens[k++].t, b = term(), l = a; a = op === '+' ? (x) => l(x) + b(x) : (x) => l(x) - b(x); } return a; };
+  const startsAtom = (tk) => tk && (tk.t === 'num' || tk.t === 'x' || tk.t === 'fn' || tk.t === '(');
+  const term = () => {
+    let a = unary();
+    for (;;) {
+      const tk = peek();
+      if (tk?.t === '*' || tk?.t === '/') { k++; const b = unary(), l = a; a = tk.t === '*' ? (x) => l(x) * b(x) : (x) => l(x) / b(x); }
+      else if (startsAtom(tk)) { const b = power(), l = a; a = (x) => l(x) * b(x); }
+      else return a;
+    }
+  };
+  const unary = () => { if (peek()?.t === '-') { k++; const a = unary(); return (x) => -a(x); } if (peek()?.t === '+') { k++; return unary(); } return power(); };
+  const power = () => { const a = atom(); if (peek()?.t === '^') { k++; const b = unary(); return (x) => Math.pow(a(x), b(x)); } return a; };
+  const atom = () => {
+    const tk = tokens[k++];
+    if (!tk) fail('the formula ends too soon');
+    if (tk.t === 'num') return () => tk.v;
+    if (tk.t === 'x') return (x) => x;
+    if (tk.t === '(') { const a = expr(); if (peek()?.t !== ')') fail('a bracket left open'); k++; return a; }
+    if (tk.t === 'fn') {
+      const f = FUNCS[tk.v];
+      // sin(x), or sin x: the function of what follows, a power on the function's name squaring its value (sin^2 x)
+      if (peek()?.t === '^') { k++; const pw = unary(), a = power(); return (x) => Math.pow(f(a(x)), pw(x)); }
+      const a = power();
+      return (x) => f(a(x));
+    }
+    k--;
+    fail(`"${tk.t}" where a number, x or a bracket was expected`);
+  };
+  const f = expr();
+  if (k < tokens.length) fail('more after the formula');
+  return f;
+}
+
+/** a round step for an axis of this span: 1, 2 or 5 times a power of ten, about `count` steps across */
+export function tickStep(span, count = 6) {
+  const raw = Math.abs(span) / count, p10 = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+  return [1, 2, 5, 10].map((m) => m * p10).find((s2) => s2 >= raw) ?? 10 * p10;
+}
+
+/**
+ * The graph placed in a box w × h (y up, as on paper): the curve sampled, broken where the function is undefined or
+ * leaps; the y range read from the curve when not given; the axes, the ticks, the tangent at a point, the area between
+ * two bounds. Pure.
+ */
+export function plotLayout(p, w, h) {
+  const f = parseExpr(p.expr);
+  const x0 = Number.isFinite(p.xMin) ? p.xMin : -5, x1 = Number.isFinite(p.xMax) && p.xMax > x0 ? p.xMax : x0 + 10;
+  const N = 400, xs = Array.from({ length: N + 1 }, (_, i) => x0 + ((x1 - x0) * i) / N), ys = xs.map((x) => f(x));
+  let y0 = p.yMin, y1 = p.yMax;
+  if (!(Number.isFinite(y0) && Number.isFinite(y1) && y1 > y0)) {
+    // the curve's range, its far tails trimmed (a pole would flatten everything), the x axis kept in view
+    const ok = ys.filter(Number.isFinite).sort((a, b) => a - b);
+    const lo = ok.length ? ok[Math.floor(ok.length * 0.02)] : -1, hi = ok.length ? ok[Math.ceil(ok.length * 0.98) - 1] : 1;
+    y0 = Math.min(lo, 0); y1 = Math.max(hi, 0);
+    if (y1 - y0 < 1e-9) { y0 -= 1; y1 += 1; }
+    const m = (y1 - y0) * 0.08; y0 -= m; y1 += m;
+  }
+  const X = (x) => ((x - x0) / (x1 - x0) - 0.5) * w, Y = (y) => -((y - y0) / (y1 - y0) - 0.5) * h;
+  // the curve in runs, a new run where it is undefined or leaps across most of the box
+  const runs = [];
+  let run = [];
+  xs.forEach((x, i) => {
+    const y = ys[i];
+    const leap = run.length && Math.abs(Y(y) - run[run.length - 1][1]) > h * 0.9;
+    if (!Number.isFinite(y) || leap) { if (run.length > 1) runs.push(run); run = []; if (!Number.isFinite(y)) return; }
+    run.push([+X(x).toFixed(2), +Math.max(-h * 4, Math.min(h * 4, Y(y))).toFixed(2), x]);
+  });
+  if (run.length > 1) runs.push(run);
+  const sx = tickStep(x1 - x0, Math.max(3, Math.round(w / 140))), sy = tickStep(y1 - y0, Math.max(3, Math.round(h / 110)));
+  const ticks = (a, b, st) => { const out = []; for (let v = Math.ceil(a / st) * st; v <= b + 1e-9; v += st) if (Math.abs(v) > st * 1e-6) out.push(+v.toFixed(10)); return out; };
+  const axisY = Math.min(h / 2, Math.max(-h / 2, Y(0))), axisX = Math.min(w / 2, Math.max(-w / 2, X(0)));
+  const out = { X, Y, runs, x0, x1, y0, y1, axisX, axisY, xTicks: ticks(x0, x1, sx).map((v) => ({ v, at: X(v) })), yTicks: ticks(y0, y1, sy).map((v) => ({ v, at: Y(v) })) };
+  // the tangent: the slope by a central difference, a line through the point across the box
+  if (Number.isFinite(p.tangentAt) && p.tangentAt >= x0 && p.tangentAt <= x1) {
+    const a = p.tangentAt, d = (x1 - x0) * 1e-5, ya = f(a), m = (f(a + d) - f(a - d)) / (2 * d);
+    if (Number.isFinite(ya) && Number.isFinite(m)) {
+      const half = (x1 - x0) * 0.18;
+      out.tangent = { x: a, y: ya, slope: m, at: [X(a), Y(ya)], from: [X(a - half), Y(ya - m * half)], to: [X(a + half), Y(ya + m * half)] };
+    }
+  }
+  // the area between the curve and the x axis from one bound to the other, as a polygon
+  if (Number.isFinite(p.areaFrom) && Number.isFinite(p.areaTo) && p.areaTo !== p.areaFrom) {
+    const a = Math.max(x0, Math.min(p.areaFrom, p.areaTo)), b = Math.min(x1, Math.max(p.areaFrom, p.areaTo)), M = 160;
+    const pts = [];
+    for (let i = 0; i <= M; i++) { const x = a + ((b - a) * i) / M, y = f(x); if (Number.isFinite(y)) pts.push([X(x), Math.max(-h, Math.min(h, Y(y)))]); }
+    let sum = 0;
+    for (let i = 0; i < M; i++) { const xa = a + ((b - a) * i) / M, xb = a + ((b - a) * (i + 1)) / M, ya = f(xa), yb = f(xb); if (Number.isFinite(ya) && Number.isFinite(yb)) sum += ((ya + yb) / 2) * (xb - xa); }
+    out.area = { from: a, to: b, pts: [[X(a), axisY], ...pts, [X(b), axisY]], value: sum };
+  }
+  return out;
+}
+
+const plotNode = {
+  type: 'math.plot', title: 'Function graph', category: 'Math',
+  description: 'the graph of a function of x on its axes, drawn on from the left, with a tangent that can slide along it and the area under it between two bounds',
+  ai: { when: 'a lesson on a function: its shape, a tangent at a point (the derivative), the area under it (the integral)', avoid: 'a function the model did not check; a range that hides what matters' },
+  props: {
+    expr: { type: 'string', default: 'x^2/4 - 1', label: 'Function', animatable: false, description: 'f(x) without eval: + − × ÷ ^, brackets, sin cos tan exp ln log sqrt abs, pi, e; "2x" multiplies' },
+    xMin: { type: 'number', default: -5, label: 'x from', animatable: false },
+    xMax: { type: 'number', default: 5, label: 'x to', animatable: false },
+    yMin: { type: 'number', default: null, nullable: true, label: 'y from', animatable: false, description: 'empty: read from the curve' },
+    yMax: { type: 'number', default: null, nullable: true, label: 'y to', animatable: false, description: 'empty: read from the curve' },
+    progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'the axes, then the curve drawn on from the left' },
+    tangentAt: { type: 'number', default: null, nullable: true, label: 'Tangent at', description: 'the x where the tangent touches; keyed, it slides along the curve; empty: none' },
+    areaFrom: { type: 'number', default: null, nullable: true, label: 'Area from', animatable: false },
+    areaTo: { type: 'number', default: null, nullable: true, label: 'Area to', description: 'keyed from the first bound, the area grows' },
+    glyphs: { type: 'asset', assetType: 'json', default: null, nullable: true, packFile: 'glyphs.json', label: 'Glyphs', animatable: false, description: 'the font\'s glyph table, copied into the project by the formula tool' },
+    size: { type: 'vec2', default: [900, 560], unit: 'px', label: 'Size' },
+    labelSize: { type: 'number', default: 24, min: 10, unit: 'px', label: 'Label size' },
+    fill: { type: 'paint', default: '@text', label: 'Ink' },
+    accent: { type: 'paint', default: '@accent', label: 'Accent', description: 'the colour of the curve, its tangent and its area' },
+  },
+  bounds(p) { const [w, h] = p.size ?? [900, 560]; return { x: -w / 2, y: -h / 2, w, h }; },
+  render: {
+    canvas2d(ctx, p, host) {
+      let glyphs = null;
+      try { glyphs = p.glyphs ? host.asset(p.glyphs) : null; } catch { glyphs = null; }
+      const [w, h] = p.size ?? [900, 560], ink = typeof p.fill === 'string' ? p.fill : '#F4F5F7', accent = typeof p.accent === 'string' ? p.accent : ink;
+      const L = plotLayout(p, w, h);
+      const pr = Math.min(1, Math.max(0, p.progress ?? 1)), axes = Math.min(1, pr / 0.2), curve = Math.min(1, Math.max(0, (pr - 0.2) / 0.8));
+      const lw = Math.max(1, Math.min(w, h) * 0.003), ts = p.labelSize ?? 24;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.clip();
+      // the area first, under everything
+      if (L.area && curve > 0) {
+        ctx.globalAlpha = 0.28 * curve;
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        L.area.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      // the axes and their ticks
+      ctx.globalAlpha = axes;
+      ctx.strokeStyle = ink; ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.moveTo(-w / 2, L.axisY); ctx.lineTo(w / 2, L.axisY);
+      ctx.moveTo(L.axisX, h / 2); ctx.lineTo(L.axisX, -h / 2);
+      for (const t of L.xTicks) { ctx.moveTo(t.at, L.axisY - ts * 0.25); ctx.lineTo(t.at, L.axisY + ts * 0.25); }
+      for (const t of L.yTicks) { ctx.moveTo(L.axisX - ts * 0.25, t.at); ctx.lineTo(L.axisX + ts * 0.25, t.at); }
+      ctx.stroke();
+      if (glyphs?.glyphs) {
+        const label = (v, x, y, align) => {
+          const laid = laidOut(String(v).replace('-', '−'), ts, glyphs);
+          const lx = align === 'center' ? x - laid.width / 2 : align === 'right' ? x - laid.width : x;
+          for (const g of laid.placed) if (!g.rule) fillGlyph(ctx, glyphs, { ...g, x: lx + g.x, y: y + g.y, alpha: axes }, ink);
+        };
+        for (const t of L.xTicks) label(t.v, t.at, L.axisY + ts * 1.25, 'center');
+        for (const t of L.yTicks) label(t.v, L.axisX - ts * 0.45, t.at + ts * 0.32, 'right');
+      }
+      ctx.globalAlpha = 1;
+      // the curve, drawn on from the left
+      if (curve > 0) {
+        const xEnd = L.x0 + (L.x1 - L.x0) * curve;
+        ctx.strokeStyle = accent; ctx.lineWidth = lw * 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (const run of L.runs) {
+          let started = false;
+          for (const [x, y, xv] of run) { if (xv > xEnd) break; if (started) ctx.lineTo(x, y); else { ctx.moveTo(x, y); started = true; } }
+        }
+        ctx.stroke();
+      }
+      // the tangent and its point, once the curve has reached it
+      if (L.tangent && curve > 0 && L.tangent.x <= L.x0 + (L.x1 - L.x0) * curve + 1e-9) {
+        ctx.strokeStyle = ink; ctx.lineWidth = lw * 1.6;
+        ctx.beginPath(); ctx.moveTo(...L.tangent.from); ctx.lineTo(...L.tangent.to); ctx.stroke();
+        ctx.fillStyle = accent;
+        ctx.beginPath(); ctx.arc(...L.tangent.at, lw * 4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    },
+  },
+};
+
 // ── the tool ─────────────────────────────────────────────────
 const GLYPHS_PATH = 'assets/math/glyphs.json';
 
@@ -992,6 +1204,58 @@ const geometryTool = {
     };
     ops.push({ op: 'add', path: '/compositions/' + cid, value: { name: 'Figure', width: comp.width, height: comp.height, fps: comp.fps ?? 30, duration: dur, background: comp.background, layers: { g: layer }, order: ['g'] } });
     return { ops, label: 'Figure', text: `A figure of ${fig.defs.length} points and ${fig.draws.filter((d) => d.kind !== 'point').length} parts, drawn on in ${draw.toFixed(1)} s${moves ? ', then its moving points carried to their last place, the construction following' : ''}; on screen ${dur.toFixed(1)} s.` };
+  },
+};
+
+const plotTool = {
+  name: 'plot', title: 'Plot a function',
+  description: 'the graph of a function of x, drawn on, with a tangent sliding from one x to another and the area under the curve between two bounds filling in',
+  input: {
+    type: 'object',
+    properties: {
+      expr: { type: 'string', title: 'Function', description: '"x^2/4 - 1", "sin(x)", "exp(-x^2)"' },
+      xMin: { type: 'number', title: 'x from' }, xMax: { type: 'number', title: 'x to' },
+      tangentFrom: { type: 'number', title: 'Tangent from', description: 'the x where the tangent first touches' },
+      tangentTo: { type: 'number', title: 'Tangent to', description: 'the x it slides to (the same: it stays)' },
+      areaFrom: { type: 'number', title: 'Area from' }, areaTo: { type: 'number', title: 'Area to' },
+      seconds: { type: 'number', title: 'Seconds' },
+    },
+    required: ['expr'],
+  },
+  ai: { when: 'a function shown: its curve, then its derivative as a sliding tangent, or its integral as an area', avoid: 'a function not checked; bounds outside the range shown' },
+  async run({ expr, xMin = -5, xMax = 5, tangentFrom, tangentTo, areaFrom, areaTo, seconds }, ctx) {
+    const comp = ctx.doc.compositions[ctx.compId];
+    parseExpr(expr);
+    if (!(xMax > xMin)) throw new Error('"x to" must be past "x from"');
+    let glyphs;
+    try { glyphs = JSON.parse(await ctx.packFile('glyphs.json')); } catch { glyphs = null; }
+    if (!glyphs?.glyphs) throw new Error('the font\'s glyph table is missing beside the pack');
+    const ops = [];
+    const gid = await glyphAsset(ctx, glyphs, ops);
+    const r3 = (x) => Math.round(x * 1000) / 1000;
+    const draw = 2.4, hasT = Number.isFinite(tangentFrom), hasA = Number.isFinite(areaFrom) && Number.isFinite(areaTo);
+    let t = 0.2 + draw + 0.4;
+    const tKeys = hasT ? [{ t: r3(t), v: tangentFrom, ease: [0.45, 0, 0.55, 1] }, { t: r3(t + (Number.isFinite(tangentTo) && tangentTo !== tangentFrom ? 3 : 0.01)), v: Number.isFinite(tangentTo) ? tangentTo : tangentFrom }] : null;
+    if (hasT) t += 3.4;
+    const aKeys = hasA ? [{ t: r3(t), v: areaFrom }, { t: r3(t + 1.6), v: areaTo }] : null;
+    if (hasA) t += 2;
+    const dur = Math.max(4, Math.min(30, seconds ?? t + 1.2));
+    const portrait = comp.height > comp.width, w = Math.round(comp.width * (portrait ? 0.86 : 0.7)), h = Math.round(comp.height * (portrait ? 0.45 : 0.72));
+    const cid = 'plot-' + Date.now().toString(36);
+    const layer = {
+      type: 'math.plot', name: `y = ${String(expr).slice(0, 20)}`, in: 0.2, out: dur,
+      transform: { position: [Math.round(comp.width / 2), Math.round(comp.height / 2)] },
+      props: {
+        expr: String(expr), xMin, xMax, glyphs: gid, size: [w, h], labelSize: Math.max(18, Math.round(comp.height * 0.024)),
+        fill: ctx.doc.tokens?.text?.type === 'color' ? '@text' : '#F4F5F7',
+        progress: { $k: [{ t: 0.2, v: 0 }, { t: r3(0.2 + draw), v: 1 }] },
+        ...(tKeys ? { tangentAt: { $k: tKeys } } : {}),
+        ...(aKeys ? { areaFrom, areaTo: { $k: aKeys } } : {}),
+      },
+    };
+    ops.push({ op: 'add', path: '/compositions/' + cid, value: { name: 'Plot', width: comp.width, height: comp.height, fps: comp.fps ?? 30, duration: dur, background: comp.background, layers: { p: layer }, order: ['p'] } });
+    const A = hasA ? plotLayout({ expr, xMin, xMax, areaFrom, areaTo }, w, h).area : null;
+    return { ops, label: 'Plot', text: `The graph of ${expr} for x from ${xMin} to ${xMax}, drawn on in ${draw} s${hasT ? `, then its tangent from x = ${tangentFrom}${Number.isFinite(tangentTo) && tangentTo !== tangentFrom ? ` sliding to x = ${tangentTo}` : ''}` : ''}${A ? `, then the area from ${areaFrom} to ${areaTo} filling in (about ${A.value.toFixed(3)}, by the trapezoid rule)` : ''}; on screen ${dur.toFixed(1)} s.` };
   },
 };
 
@@ -1092,9 +1356,9 @@ const formulaLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/math', name: 'math', version: '1.3.0', description: 'Formulas: a TeX subset laid out glyph by glyph in STIX Two Math, written on or changing like a proof on a board', api: 1 };
-export const nodes = [formula, variations, geometryNode];
-export const tools = [formulaTool, variationTool, geometryTool];
+export const meta = { id: 'tramme/math', name: 'math', version: '1.4.0', description: 'Formulas: a TeX subset laid out glyph by glyph in STIX Two Math, written on or changing like a proof on a board', api: 1 };
+export const nodes = [formula, variations, geometryNode, plotNode];
+export const tools = [formulaTool, variationTool, geometryTool, plotTool];
 export const checks = [formulaLegibility];
 export const messages = {
   fr: {
@@ -1106,6 +1370,19 @@ export const messages = {
     'Formula': 'Formule', 'Show a formula': 'Montrer une formule', 'Formula legibility': 'Lisibilité d’une formule',
     'TeX': 'TeX', 'Changes into': 'Devient', 'Glyphs': 'Glyphes', 'Progress': 'Progression', 'Size': 'Corps', 'Colours': 'Couleurs', 'Ink': 'Encre',
     'Seconds': 'Secondes', 'Steps': 'Étapes', 'Step': 'Étape',
+    'Function graph': 'Graphe de fonction', 'Plot a function': 'Tracer une fonction', 'Function': 'Fonction', 'x from': 'x de', 'x to': 'x à', 'y from': 'y de', 'y to': 'y à',
+    'Tangent at': 'Tangente en', 'Area from': 'Aire de', 'Area to': 'Aire jusqu’à', 'Tangent from': 'Tangente depuis', 'Tangent to': 'Tangente jusqu’à',
+    'the graph of a function of x on its axes, drawn on from the left, with a tangent that can slide along it and the area under it between two bounds': 'le graphe d’une fonction de x sur ses axes, tracé depuis la gauche, avec une tangente qui peut glisser le long de la courbe et l’aire sous la courbe entre deux bornes',
+    'f(x) without eval: + − × ÷ ^, brackets, sin cos tan exp ln log sqrt abs, pi, e; "2x" multiplies': 'f(x) sans eval : + − × ÷ ^, parenthèses, sin cos tan exp ln log sqrt abs, pi, e ; « 2x » multiplie',
+    'empty: read from the curve': 'vide : lu sur la courbe',
+    'the axes, then the curve drawn on from the left': 'les axes, puis la courbe tracée depuis la gauche',
+    'the x where the tangent touches; keyed, it slides along the curve; empty: none': 'le x où la tangente touche ; animé, elle glisse le long de la courbe ; vide : aucune',
+    'keyed from the first bound, the area grows': 'animé depuis la première borne, l’aire grandit',
+    'the colour of the curve, its tangent and its area': 'la couleur de la courbe, de sa tangente et de son aire',
+    'the graph of a function of x, drawn on, with a tangent sliding from one x to another and the area under the curve between two bounds filling in': 'le graphe d’une fonction de x, tracé, avec une tangente qui glisse d’un x à un autre et l’aire sous la courbe entre deux bornes qui se remplit',
+    '"x^2/4 - 1", "sin(x)", "exp(-x^2)"': '« x^2/4 - 1 », « sin(x) », « exp(-x^2) »',
+    'the x where the tangent first touches': 'le x où la tangente touche d’abord',
+    'the x it slides to (the same: it stays)': 'le x jusqu’où elle glisse (le même : elle reste)',
     'Geometry': 'Géométrie', 'Draw a figure': 'Tracer une figure', 'Figure': 'Figure', 'Motion': 'Mouvement', 'Label size': 'Taille des noms',
     'a figure of points, segments, lines, circles and angles defined from each other, drawn in order, its parts following when a point moves': 'une figure de points, segments, droites, cercles et angles définis les uns par les autres, tracée dans l’ordre, ses éléments suivant quand un point bouge',
     'one line each: points "A = (0, 0)", a moving point "C = (1, 3) -> (3, 1)", "M = mid A B", "H = foot C A B", "I = cross A B C D", "P = on A B 0.5"; parts "segment A B", "line A B", "ray A B", "circle A B", "circle O 2", "polygon A B C", "angle B A C", "right A H C"': 'une ligne chacun : des points « A = (0, 0) », un point qui bouge « C = (1, 3) -> (3, 1) », « M = mid A B » (milieu), « H = foot C A B » (pied de la perpendiculaire), « I = cross A B C D » (intersection), « P = on A B 0.5 » ; des éléments « segment A B », « line A B » (droite), « ray A B » (demi-droite), « circle A B », « circle O 2 », « polygon A B C », « angle B A C », « right A H C » (angle droit)',

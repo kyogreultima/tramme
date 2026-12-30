@@ -328,6 +328,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Formulas: step through a derivation term by term, light a term with `\hl{}` or frame it with `\boxed{}`.
 - Formulas: vectors (`\vec{}`, `\overrightarrow{}`), bracketed, barred and bare matrices, and a variation table node and tool.
 - Geometry: a figure of points, segments, lines, circles and angles defined from each other, following a moving point.
+- Function graphs: a curve drawn on its axes, a tangent that slides along it and the area under it between two bounds.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

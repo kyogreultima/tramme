@@ -43,7 +43,7 @@ import { project, findPlace, greatCircle, zoomPath, fold, toFrame, placeLabels, 
 import * as maps from '../../../plugins/maps.js';
 import { barsAt, meterAt, soundTime } from '../../../plugins/audiogram.js';
 import * as audiogram from '../../../plugins/audiogram.js';
-import { parseTex, layout, matchSymbols, termProgress, stepAt, formulasOf, parseVariations, variationLayout, parseGeometry, geometryPoints, geometryLayout } from '../../../plugins/math.js';
+import { parseTex, layout, matchSymbols, termProgress, stepAt, formulasOf, parseVariations, variationLayout, parseGeometry, geometryPoints, geometryLayout, parseExpr, plotLayout, tickStep } from '../../../plugins/math.js';
 import * as math from '../../../plugins/math.js';
 import { resample, bestStart, marchingSquares, tornEdge, liquidField, pairContours, aligned, sheetOf } from '../../../plugins/matter.js';
 import * as matter from '../../../plugins/matter.js';
@@ -1125,6 +1125,44 @@ describe('math', () => {
     const layer = (out.ops.find((o: any) => o.path.startsWith('/compositions/')) as any).value.layers.g;
     expect(layer.props.motion.$k[0].t).toBeGreaterThan(layer.props.progress.$k[1].t);
     expect(out.text).toMatch(/6 points and 5 parts/);
+  });
+
+  it('plots a function with its tangent and the area under it (plan P10.4)', async () => {
+    // read without eval: the usual signs, powers right to left, products without their sign, functions and constants
+    expect(parseExpr('2x^2 - 3x + 1')(2)).toBe(3);
+    expect(parseExpr('-x^2')(3)).toBe(-9);
+    expect(parseExpr('2^3^2')(0)).toBe(512);
+    expect(parseExpr('3(x+1)')(1)).toBe(6);
+    expect(parseExpr('sin^2 x + cos^2 x')(0.7)).toBeCloseTo(1, 12);
+    expect(parseExpr('e^x')(1)).toBeCloseTo(Math.E, 12);
+    expect(() => parseExpr('x + y')).toThrow(/"y" at position 4/);
+    expect(() => parseExpr('(x + 1')).toThrow(/bracket left open/);
+    expect(() => parseExpr('x; alert(1)')).toThrow(/is not part of a formula/);
+    expect([tickStep(10, 5), tickStep(7, 6), tickStep(0.3, 6)]).toEqual([2, 2, 0.05]);
+    // the curve on its axes: y read from it, the tangent's slope the derivative, the area the integral
+    const L = plotLayout({ expr: 'x^2/4 - 1', xMin: -5, xMax: 5, tangentAt: 2, areaFrom: -2, areaTo: 2 }, 900, 560) as any;
+    expect(L.y0).toBeLessThan(-1);
+    expect(L.y1).toBeGreaterThan(5.25);
+    expect(L.tangent.slope).toBeCloseTo(1, 6);
+    expect(L.area.value).toBeCloseTo(-8 / 3, 3);
+    // the vertex on the x axis's side it should be: f(0) = −1 under the axis (y down in px)
+    expect(L.Y(-1)).toBeGreaterThan(L.axisY);
+    // a pole breaks the curve in two runs
+    expect((plotLayout({ expr: '1/x', xMin: -3, xMax: 3 }, 900, 560) as any).runs).toHaveLength(2);
+    // drawn: the curve's points grow with the progress, the tangent's dot once the curve reaches it
+    const calls = (progress: number) => { const ctx = recorder(); math.nodes[3].render.canvas2d!(ctx, { expr: 'x^2/4 - 1', xMin: -5, xMax: 5, yMin: null, yMax: null, tangentAt: 2, areaFrom: null, areaTo: null, glyphs: 'g', progress, size: [900, 560], labelSize: 24, fill: '#fff', accent: '#2ec4b6' } as never, { asset: () => glyphs } as never); return ctx.calls; };
+    const lines = (c: string[]) => c.filter((x) => x.startsWith('lineTo(')).length;
+    expect(lines(calls(0.6))).toBeLessThan(lines(calls(1)));
+    expect(calls(0.5).filter((x) => x.startsWith('arc(')).length).toBe(0);
+    expect(calls(1).filter((x) => x.startsWith('arc(')).length).toBe(1);
+    // the tool: the tangent sliding after the curve, then the area filling, its value said
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 8 });
+    const out = await runTool(math.tools[3], doc, { expr: 'x^2/4 - 1', tangentFrom: -3, tangentTo: 3, areaFrom: -2, areaTo: 2 });
+    const layer = (out.ops.find((o: any) => o.path.startsWith('/compositions/')) as any).value.layers.p;
+    expect(layer.props.tangentAt.$k.map((k: any) => k.v)).toEqual([-3, 3]);
+    expect(layer.props.areaTo.$k[0].t).toBeGreaterThan(layer.props.tangentAt.$k[1].t);
+    expect(out.text).toMatch(/about -2\.66/);
+    await expect(runTool(math.tools[3], doc, { expr: 'x +* 2' })).rejects.toThrow(/position/);
   });
 });
 
