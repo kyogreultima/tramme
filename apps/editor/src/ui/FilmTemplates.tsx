@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Registry, TrammeDoc } from '@tramme/core';
 import { Renderer } from '@tramme/render';
 import { FILM_FORMATS, FILMS, filmSeconds, previewFilm, type FilmFormat, type FilmTemplate, type FilmUsage } from '../films.ts';
+import { copyFrame, playLoop, type Play } from '../hover-play.ts';
 import { S } from '../state.ts';
 import { t } from '../i18n/index.ts';
 import type { Manifest } from '@tramme/project';
@@ -70,17 +71,12 @@ export function FilmTemplates({ onUse, busy, mine = [], onUseMine }: { onUse: (f
 function Tile({ f, format, busy, onUse }: { f: FilmTemplate; format: FilmFormat; busy: boolean; onUse: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLButtonElement>(null);
   const [state, setState] = useState<'waiting' | 'still' | 'playing' | 'failed'>('waiting');
-  const play = useRef<{ stop: boolean } | null>(null);
+  const play = useRef<Play | null>(null);
   const [w, h] = FILM_FORMATS[format], scale = Math.min(1, PREVIEW_W / Math.max(w, h));
   const seconds = filmSeconds(f);
 
   /** the renderer draws on a canvas of its own (closing it clears that canvas), each frame copied onto the tile's */
-  const show = (from: HTMLCanvasElement) => {
-    const el = canvas.current;
-    if (!el) return;
-    if (el.width !== from.width || el.height !== from.height) { el.width = from.width; el.height = from.height; }
-    el.getContext('2d')!.drawImage(from, 0, 0);
-  };
+  const show = (from: HTMLCanvasElement) => copyFrame(canvas.current, from);
   /** the film drawn at its still once, the renderer closed after */
   const still = async () => {
     if (!canvas.current) return;
@@ -112,19 +108,7 @@ function Tile({ f, format, busy, onUse }: { f: FilmTemplate; format: FilmFormat;
       await stills;
       const doc = await docOf(f, format, S.registry.peek());
       if (run.stop) return;
-      const work = document.createElement('canvas'), r = await Renderer.open(doc, S.registry.peek(), location.href, work, { compId: doc.root, scale, lightEffects: true });
-      setState('playing');
-      const from = performance.now();
-      try {
-        while (!run.stop) {
-          const at = ((performance.now() - from) / 1000) % seconds;
-          await r.renderComplete(at);
-          if (run.stop) break;
-          r.render(at);
-          show(work);
-          await new Promise((ok) => requestAnimationFrame(ok));
-        }
-      } finally { r.dispose(true); }
+      await playLoop(doc, S.registry.peek(), location.href, { compId: doc.root, scale, lightEffects: true }, seconds, run, show, () => setState('playing'));
       // back to the still where the hover ended
       await still();
       setState('still');

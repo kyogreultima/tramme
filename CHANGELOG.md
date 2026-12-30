@@ -349,6 +349,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Any project can be made one of your templates from its menu on the home screen (plan S2.3); your templates show above the app's, and using one opens a fresh copy.
 - Projects can be filed in a folder, with tags and as a favourite (plan S3.1), kept in the manifest on every storage.
 - The home screen sorts projects by latest change, name, length or format with favourites first, filters them by folder and tag, shows each one's size, and lets you pick several to file, tag, star or delete together.
+- A project's card plays its film on hover, and a menu beside the editor's logo opens the projects you last opened.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -472,6 +473,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Title cards: words set on the accent colour (a boxed title or figure) take a colour that reads on it.
 - A template's title cards and intros no longer show a card's sample words in a field left empty; parts revealed without a fade exist only from their entrance.
 - Desktop app: a project's thumbnail can be cleared again (a null in a project update was read as no change).
+- The home screen's template previews draw again: their silent preview no longer names the music it leaves out.
 
 ## [0.39.1] - 2026-12-07
 

@@ -574,6 +574,8 @@ export async function previewFilm(f: FilmTemplate, format: FilmFormat, reg: Regi
   delete doc.assets[MUSIC];
   delete c.layers[MUSIC];
   c.order = c.order.filter((id) => id !== MUSIC);
+  // the fields to fill in name the music too: gone with it
+  if (doc.meta.fields) doc.meta.fields = doc.meta.fields.filter((x) => !('asset' in x) || x.asset !== MUSIC);
   if (doc.assets[LOGO]) doc.assets[LOGO] = { ...doc.assets[LOGO], src: `data:image/svg+xml;utf8,${encodeURIComponent(LOGO_SVG)}` };
   for (const kind of f.pictures ?? []) doc.assets[pictureId(kind)] = { ...doc.assets[pictureId(kind)], src: `data:image/svg+xml;utf8,${encodeURIComponent(pictureSvg(kind))}` };
   return doc;

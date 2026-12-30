@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { runChecks, validate } from '@tramme/core';
-import { buildFilm, FILM_FORMATS, FILMS, filmSeconds, type FilmFormat } from '../src/films.ts';
+import { buildFilm, FILM_FORMATS, FILMS, filmSeconds, previewFilm, type FilmFormat } from '../src/films.ts';
 import { MOODS, pitchOf, score } from '../src/music.ts';
 import { editorRegistry } from '../src/vocabulary.ts';
 import { t } from '../src/i18n/index.ts';
@@ -26,6 +26,8 @@ describe('the film templates', () => {
       const reg = editorRegistry();
       const doc = await buildFilm(f, format, reg);
       expect(validate(doc, reg)).toEqual([]);
+      // the silent preview of the home screen too: no music, nothing that names it
+      expect(validate(await previewFilm(f, format, reg), reg), `${f.id} preview`).toEqual([]);
       const c = doc.compositions[doc.root];
       expect([c.width, c.height]).toEqual(FILM_FORMATS[format]);
       expect(c.duration).toBeCloseTo(filmSeconds(f), 3);

@@ -43,6 +43,7 @@ import { WindowControls, windowBar } from './WindowControls.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
 import { m, t } from '../i18n/index.ts';
 import { go } from '../nav.ts';
+import { lastProjects, noteOpened, recentProjects } from '../project-list.ts';
 import { encodableDeep, warmEncoder } from '../encoders.ts';
 import { cloudRequestOf, exportOptionsOf, exportSettings, keepsAlpha, loadExportSettings, saveExportSettings, transparentDoc } from '../export-settings.ts';
 import { ExportSettings } from './ExportSettings.tsx';
@@ -393,8 +394,28 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
 /** back to the projects, once the last changes are saved */
 async function leave(e: MouseEvent) {
   e.preventDefault();
+  await saveAndGo('/');
+}
+
+/** the project saved, then another page: the projects, or another project (plan S3.3) */
+async function saveAndGo(url: string) {
   const project = fileProject();
-  try { await saveNow(); if (sameFileProject(project)) go('/'); } catch (x) { if (sameFileProject(project)) toast(t('common.couldNotSaveError', { error: (x as Error).message }), 'error'); }
+  try { await saveNow(); if (sameFileProject(project)) go(url); } catch (x) { if (sameFileProject(project)) toast(t('common.couldNotSaveError', { error: (x as Error).message }), 'error'); }
+}
+
+/** the projects last opened, in a menu under the logo; a tap saves this one and opens that one */
+async function recentMenu(e: MouseEvent, current: string) {
+  const at = { clientX: (e.currentTarget as HTMLElement).getBoundingClientRect().left, clientY: (e.currentTarget as HTMLElement).getBoundingClientRect().bottom + 4 };
+  const list = await api.list().catch(() => lastProjects() ?? []);
+  const recent = recentProjects(list, current);
+  const items: MenuItem[] = [
+    { section: t('topbar.recentProjects') },
+    ...recent.map((m): MenuItem => ({ label: m.name, icon: 'film', detail: ago(m.modified), onClick: () => void saveAndGo(`/p/${encodeURIComponent(m.id)}`) })),
+    ...(recent.length ? [] : [{ label: t('topbar.noOtherProject'), disabled: true, onClick: () => {} } as MenuItem]),
+    'sep',
+    { label: t('topbar.allProjects'), icon: 'grid', onClick: () => void saveAndGo('/') },
+  ];
+  openMenu(at, items);
 }
 
 export async function rename(value: string) {
@@ -443,6 +464,8 @@ export function TopBar() {
   const [ver, setVer] = useState<HTMLElement | null>(null);
   const [hist, setHist] = useState<HTMLElement | null>(null);
   const panel = panelState(), doneWaiting = panel !== null && 'blob' in panel && !panel.saved, progressing = queueProgress();
+  // this project first of those last opened (plan S3.3)
+  useEffect(() => { noteOpened(project.id); }, [project.id]);
   // the exports an earlier page of this project left unfinished, back in the list to be taken up again (plan D11)
   useEffect(() => {
     let live = true;
@@ -462,6 +485,7 @@ export function TopBar() {
   return (
     <header class={`topbar${studio ? ' in-studio' : ''}`} {...windowBar}>
       <a class="brand" href="/" title={t('topbar.allProjects')} onClick={leave}><Brand /></a>
+      <button class="icon-btn sm recent-btn" data-recent title={t('topbar.recentProjects')} aria-label={t('topbar.recentProjects')} aria-haspopup="menu" onClick={(e) => void recentMenu(e as unknown as MouseEvent, project.id)}><Icon name="chevronDown" /></button>
       <span class="sep" />
       <div class="project" data-tour="project">
         <input class="title" value={project.name} title={project.name} spellcheck={false} aria-label={t('topbar.projectName')}

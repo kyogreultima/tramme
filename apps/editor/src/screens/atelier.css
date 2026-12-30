@@ -32,6 +32,8 @@
   background: transparent;
 }
 .brand { display: flex; align-items: center; gap: 8px; color: var(--text); }
+/* the projects last opened, under a small arrow beside the logo (plan S3.3) */
+.topbar .recent-btn { margin-left: -6px; color: var(--text-3); }
 .brand-mark { flex: none; color: var(--accent); }
 /* the logo carries its name; the mark alone stands in where the bar is narrow */
 .brand > .brand-logo { flex: none; }

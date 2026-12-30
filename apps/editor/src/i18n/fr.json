@@ -2911,7 +2911,9 @@
     "addToQueue": "Mettre en file",
     "onlyMarked": "Seulement la partie marquée, de {from} à {to}",
     "queuedName": "{name} · {format}",
-    "hdrUnavailable": "HDR : le canevas de ce navigateur ne peut pas encore le tenir, l'export reste en SDR"
+    "hdrUnavailable": "HDR : le canevas de ce navigateur ne peut pas encore le tenir, l'export reste en SDR",
+    "recentProjects": "Projets récents",
+    "noOtherProject": "Aucun autre projet pour l’instant"
   },
   "viewport": {
     "vertexSmooth": "Rendre lisse",

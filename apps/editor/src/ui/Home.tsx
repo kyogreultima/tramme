@@ -7,9 +7,13 @@
 // animation are a menu away; each card opens its project, its menu renames,
 // duplicates, saves the archive on the computer or deletes.
 
-import { FRAME_RATES } from '@tramme/core';
+import { FRAME_RATES, type TrammeDoc } from '@tramme/core';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { acceptOf, type Manifest } from '@tramme/project';
+import { acceptOf, DOCUMENT, parseDocument, type Manifest } from '@tramme/project';
+import { copyFrame, playLoop, type Play } from '../hover-play.ts';
+import { sandboxedDoc } from '../installed.ts';
+import { editorRenderer } from '../render-options.ts';
+import { editorRegistry } from '../vocabulary.ts';
 import { api, ApiError } from '../api.ts';
 import { lastProjects } from '../project-list.ts';
 import { saveBlob } from '../download.ts';
@@ -185,6 +189,39 @@ function Failure({ error, onClose }: { error: ImportError | Error; onClose: () =
 }
 
 const SORT_KEY = 'tramme.home.sort';
+/** the films of the cards as last read, by project and change, for playing on hover (plan S3.3) */
+const cardDocs = new Map<string, Promise<TrammeDoc | null>>();
+const cardDoc = (m: Manifest) => {
+  const key = `${m.id}|${m.modified}`;
+  if (!cardDocs.has(key)) {
+    // a film whose plugins run in the sandbox stays a still here: the home screen opens no sandbox for a hover
+    cardDocs.set(key, api.readText(m.id, DOCUMENT).then((r) => { if (!r) return null; const doc = parseDocument(r.text); return sandboxedDoc(doc) ? null : doc; }).catch(() => null));
+  }
+  return cardDocs.get(key)!;
+};
+/** the card's film played small while the pointer is on it; the picture comes back where the play ends */
+function useCardPlay(m: Manifest) {
+  const canvas = useRef<HTMLCanvasElement>(null), play = useRef<Play | null>(null), wait = useRef(0);
+  const [playing, setPlaying] = useState(false);
+  const stop = () => { clearTimeout(wait.current); if (play.current) play.current.stop = true; setPlaying(false); };
+  const start = () => {
+    if (play.current || !m.duration) return;
+    const run: Play = { stop: false };
+    play.current = run;
+    // a pointer only passing over the grid plays nothing
+    wait.current = window.setTimeout(async () => {
+      try {
+        const doc = await cardDoc(m);
+        if (!doc || run.stop) return;
+        const c = doc.compositions[doc.root], scale = Math.min(1, CARD_PLAY_W / Math.max(c.width, c.height));
+        await playLoop(doc, editorRegistry(), new URL(api.fileUrl(m.id, DOCUMENT), location.href).href, { ...editorRenderer(false, doc.root), scale }, c.duration, run, (from) => copyFrame(canvas.current, from), () => { if (!run.stop) setPlaying(true); });
+      } catch { /* the picture stays */ } finally { if (play.current === run) play.current = null; }
+    }, 250);
+  };
+  useEffect(() => () => stop(), []);
+  return { canvas, playing, start, stop };
+}
+const CARD_PLAY_W = 320;
 /** the room a project takes, read once it is on screen and kept until it changes */
 const sizes = new Map<string, Promise<number>>();
 function useProjectSize(m: Manifest): string {
@@ -213,10 +250,13 @@ function Card({ m, onMenu, selected, selecting, onSelect, onFavorite }: { m: Man
   const sub = [twoPlaces ? place : '', m.folder ?? '', dims(m), ago(m.modified), size].filter(Boolean).join(' · ');
   // picked with others (Ctrl, Cmd or Shift, or while some are picked), opened otherwise
   const press = (e: MouseEvent | KeyboardEvent) => { if (onSelect && (selecting || e.ctrlKey || e.metaKey || e.shiftKey)) onSelect(); else open(m.id); };
+  const film = useCardPlay(m);
   return (
     <div class={`card interactive${selected ? ' picked' : ''}`} role="button" tabIndex={0} aria-pressed={selecting ? !!selected : undefined} data-card={m.id} onClick={press} onKeyDown={(e) => e.key === 'Enter' && press(e)}
-      onPointerDown={(e) => longPress(e, onMenu)} onContextMenu={(e) => { e.preventDefault(); onMenu(e); }}>
+      onPointerDown={(e) => longPress(e, onMenu)} onContextMenu={(e) => { e.preventDefault(); onMenu(e); }}
+      onPointerEnter={(e) => { if (e.pointerType === 'mouse') film.start(); }} onPointerLeave={film.stop}>
       <div class="card-thumb">
+        <canvas ref={film.canvas} class={`card-play${film.playing ? ' on' : ''}`} aria-hidden="true" data-card-play={film.playing ? '' : undefined} />
         {m.thumbnail && !broken
           ? <img src={`${api.fileUrl(m.id, m.thumbnail)}?v=${encodeURIComponent(m.modified)}`} alt="" loading="lazy" onError={() => setBroken(true)} />
           : <span class="frame" style={{ aspectRatio: `${m.width ?? 16} / ${m.height ?? 9}`, ...(vertical ? { width: 'auto', height: '62%' } : {}) }}><Icon name="film" /></span>}
