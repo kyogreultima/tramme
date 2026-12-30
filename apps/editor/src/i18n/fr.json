@@ -2072,6 +2072,26 @@
       "linkHint": "Le lien d’une feuille publiée sur le web (Google Sheets : Fichier, Partager, Publier sur le web), ou d’un fichier CSV, .xlsx ou .ods.",
       "read": "Lire"
   },
+  "grid": {
+      "rowAbove": "Ligne au-dessus",
+      "rowBelow": "Ligne en dessous",
+      "rowRemove": "Supprimer la ligne",
+      "column": "Colonne",
+      "undo": "Annuler (Ctrl+Z)",
+      "redo": "Rétablir (Ctrl+Y)",
+      "showJson": "Voir le JSON",
+      "label": "Tableau",
+      "sort": "Trier par cette colonne",
+      "type": "Type de la colonne",
+      "stats": "Σ {sum} · moyenne {mean}",
+      "hint": "Les flèches, Tab et Entrée déplacent ; tapez pour remplacer une cellule, Entrée ou F2 pour la modifier ; collez des cellules d’un tableur au curseur.",
+      "editData": "Modifier comme un tableau",
+      "notATable": "{name} n’est pas un tableau de lignes : il s’ouvre dans son propre éditeur.",
+      "title": "Tableau {name}",
+      "titleSetting": "Tableau",
+      "open": "Ouvrir en grille",
+      "openHint": "Modifier ces lignes dans une grille, au clavier, triées et additionnées"
+  },
   "panel": {
     "subtitlesNeedVideo": "{name} : déposez les sous-titres sur une vidéo, ou choisissez d'abord la vidéo.",
     "subtitlesEmpty": "{name} ne contient aucun sous-titre lisible.",

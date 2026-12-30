@@ -1216,3 +1216,22 @@ svg.i.flip { transform: rotate(180deg); }
 .table-import .json-table th small { display: block; font-weight: 400; }
 .table-import .json-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .table-import .json-table td { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a table edited in a grid (plan P2) */
+.table-grid { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.table-grid-tools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.table-grid-gap { flex: 1; }
+.table-grid-wrap { max-height: 60vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); outline: none; }
+.table-grid-wrap:focus-visible { box-shadow: 0 0 0 2px var(--accent-line); }
+.table-grid-wrap .json-table { border-collapse: separate; border-spacing: 0; }
+.table-grid-wrap thead th, .table-grid-wrap tfoot td, .table-grid-wrap tfoot th { position: sticky; background: var(--surface-2); z-index: 1; }
+.table-grid-wrap thead th { top: 0; }
+.table-grid-wrap tfoot td, .table-grid-wrap tfoot th { bottom: 0; font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; }
+.table-grid-wrap td { min-width: 72px; height: 26px; padding: 2px 6px; cursor: cell; white-space: nowrap; }
+.table-grid-wrap td.on { box-shadow: inset 0 0 0 2px var(--accent); }
+.table-grid-wrap td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-grid-n { width: 32px; color: var(--text-3); font-weight: 400; font-size: var(--fs-xs); text-align: right; }
+.table-grid-head { display: flex; align-items: center; gap: 2px; }
+.table-grid-name { min-width: 60px; flex: 1; background: transparent; border: 0; color: var(--text); font: inherit; font-weight: 600; padding: 2px; }
+.table-grid-edit { width: 100%; min-width: 60px; box-sizing: border-box; border: 0; background: var(--surface-1); color: var(--text); font: inherit; padding: 0; outline: none; }
+.table-grid-hint { font-size: var(--fs-xs); }
+.table-grid-new td { color: var(--text-3); background: color-mix(in srgb, var(--surface-2) 40%, transparent); }

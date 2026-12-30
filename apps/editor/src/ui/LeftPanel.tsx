@@ -47,6 +47,7 @@ import { fileProject, requireFileProject, sameFileProject, safeName, takenPaths,
 import { assetWithHash, contentHash } from '../hash.ts';
 import { kindOf, SOURCES_DIR } from '../sources.ts';
 import { askTables, tableLinkAsked } from '../table-import.ts';
+import { openDataGrid } from '../data-grid.ts';
 import { droppedOf, openSceneZips, pickedOf, sceneFoldersOf, writeSceneFolders, type Picked } from '../importer.ts';
 import { bumpScene } from '../webscene-preview.ts';
 import { m, t, tr } from '../i18n/index.ts';
@@ -917,6 +918,7 @@ function Assets() {
       ]) },
       { label: t('panel.addTag'), icon: 'marker' as const, onClick: () => { naming.value = { kind: 'tag', ids: [id], project: fileProject() }; } },
       ...(a.tags ?? []).map((tag): MenuItem => ({ label: `#${tag} ×`, onClick: () => commit(t('panel.addTag'), removeTagOps(S.doc.peek(), [id], tag)) })),
+      ...(a.type === 'json' && !id.startsWith('fillers-') ? [{ label: t('grid.editData'), icon: 'grid' as const, onClick: () => { void openDataGrid(id).catch((x) => toast((x as Error).message, 'error')); } }] : []),
       ...(a.type === 'json' && id.startsWith('fillers-') ? [{ label: t('fillers.review'), icon: 'cutTail' as const, onClick: () => { fillerCuts.value = id; } }] : []),
       ...(a.type === 'audio' || a.type === 'video' ? [{ label: t('source.openInSource'), icon: 'film' as const, onClick: () => { sourceOpen.value = id; } }] : []),
       ...(S.offline.peek().includes(id) ? [{ label: t('panel.relinkFile'), icon: 'search' as const, onClick: () => relink.current?.click() }] : []),

@@ -9,6 +9,8 @@ import { cellType, coerce, jsonError, parseGrid, rowsFromGrid, shapeOf, type Cel
 import { t } from '../i18n/index.ts';
 import { ColorField, NumberField } from './controls.tsx';
 import { Icon } from './icons.tsx';
+import { openGrid } from './TableGrid.tsx';
+import type { GridTable } from '../table-grid.ts';
 
 type Commit = (v: unknown) => void;
 interface Props { def: Partial<Pick<PropDef, 'shape' | 'items' | 'default'>>; value: unknown; tokens: Record<string, Token>; onCommit: Commit; depth?: number }
@@ -199,6 +201,7 @@ function Table({ rows, columns: given, pairs, tokens, onCommit }: { rows: unknow
         <button class="btn sm ghost" onClick={() => onCommit([...rows, blank()])}><Icon name="plus" />{t('inspector.jsonAddRow')}</button>
         {!pairs && <button class="btn sm ghost" onClick={() => { let n = columns.length + 1; while (columns.some((c) => c.key === `${t('inspector.jsonColumn')} ${n}`)) n++; setExtra([...extra, `${t('inspector.jsonColumn')} ${n}`]); }}><Icon name="plus" />{t('inspector.jsonAddColumn')}</button>}
         {typeof navigator !== 'undefined' && navigator.clipboard?.readText && <button class="btn sm ghost" title={t('inspector.jsonPasteHint')} onClick={() => { void navigator.clipboard.readText().then((s) => append(s)).catch(() => {}); }}>{t('inspector.jsonPaste')}</button>}
+        {!pairs && !columns.some((c) => c.type === 'nested') && <button class="btn sm ghost" data-open-grid title={t('grid.openHint')} onClick={() => openTableGrid(rows, columns, onCommit)}><Icon name="grid" />{t('grid.open')}</button>}
         <label class="btn sm ghost json-file"><Icon name="upload" />{t('inspector.jsonImportCsv')}
           <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values,text/plain" onChange={(e) => {
             const f = (e.currentTarget as HTMLInputElement).files?.[0];
@@ -209,6 +212,16 @@ function Table({ rows, columns: given, pairs, tokens, onCommit }: { rows: unknow
       </div>
     </div>
   );
+}
+
+/** a setting's rows opened in the grid (plan P2): each change committed, its cells kept as the setting types them */
+function openTableGrid(rows: unknown[], columns: Column[], onCommit: Commit) {
+  const objects = rows.filter((r): r is Record<string, unknown> => !!r && typeof r === 'object' && !Array.isArray(r));
+  const table: GridTable = { rows: objects, columns: columns.map((c) => ({ key: c.key, type: c.type === 'number' ? 'number' : c.type === 'bool' ? 'bool' : 'string' })) };
+  openGrid.value = {
+    title: t('grid.titleSetting'), table,
+    save: (next) => onCommit(next.rows.map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null && v !== undefined && v !== '')))),
+  };
 }
 
 /** an object: a field per key, a field added by name and kind */
@@ -281,7 +294,7 @@ function List({ list, def, tokens, onCommit, depth }: { list: unknown[]; def: Pr
 }
 
 /** the JSON itself, folded away; what does not parse says where, and is not kept */
-function RawJson({ value, onCommit, open }: { value: unknown; onCommit: Commit; open?: boolean }) {
+export function RawJson({ value, onCommit, open }: { value: unknown; onCommit: Commit; open?: boolean }) {
   const pretty = JSON.stringify(value ?? null, null, 2);
   const [text, setText] = useState<string | null>(null);
   const err = text === null ? null : jsonError(text);

@@ -2072,6 +2072,26 @@
       "linkHint": "The link of a sheet published on the web (Google Sheets: File, Share, Publish to the web), or of a CSV, .xlsx or .ods file.",
       "read": "Read"
   },
+  "grid": {
+      "rowAbove": "Row above",
+      "rowBelow": "Row below",
+      "rowRemove": "Remove the row",
+      "column": "Column",
+      "undo": "Undo (Ctrl+Z)",
+      "redo": "Redo (Ctrl+Y)",
+      "showJson": "See the JSON",
+      "label": "Table",
+      "sort": "Sort by this column",
+      "type": "Type of the column",
+      "stats": "Σ {sum} · mean {mean}",
+      "hint": "Arrows, Tab and Enter move; type to replace a cell, Enter or F2 to edit it; paste cells from a spreadsheet at the cursor.",
+      "editData": "Edit as a table",
+      "notATable": "{name} is not a table of rows: it opens in its own editor.",
+      "title": "Table {name}",
+      "titleSetting": "Table",
+      "open": "Open as a grid",
+      "openHint": "Edit these rows in a grid, with the keyboard, sorted and summed"
+  },
   "panel": {
     "subtitlesNeedVideo": "{name}: drop the subtitles on a video, or choose the video first.",
     "subtitlesEmpty": "{name} holds no subtitle that could be read.",
