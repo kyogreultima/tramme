@@ -2370,6 +2370,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **S13 · Ouvrir vite, ne rien perdre** `amélioration` `lu` `M`
   - Projet ouvert en moins de 1 s (coquille, puis image, puis médias) ; enregistrement automatique visible et vérifié à chaque fermeture brutale (essai : tuer l'onglet pendant une frappe) ; deux onglets sur le même projet : prévenir et fusionner ou verrouiller ; plus de place : le dire **avant** l'échec, avec quoi supprimer.
+  - Découpée en quatre sous-cases :
+  - [ ] **S13.1** Ouvrir en moins de 1 s : le temps jusqu'à la coquille, jusqu'à la première image et jusqu'aux médias, mesuré sur un projet d'exemple, l'ordre gardé (coquille, image, médias), un test qui tient le budget.
+  - [ ] **S13.2** Rien de perdu à une fermeture brutale : chaque changement gardé aussitôt dans le navigateur, repris à la réouverture quand le serveur ne l'a pas reçu (essai : l'onglet tué pendant une frappe), l'état de l'enregistrement visible.
+  - [ ] **S13.3** Deux onglets sur le même projet : le second prévient, ne modifie rien tant que la personne ne choisit pas d'y travailler, et l'autre passe alors en lecture.
+  - [ ] **S13.4** Plus de place : la place qui reste lue avant d'écrire, un avertissement avant l'échec avec ce qui peut être supprimé (versions, copies légères, exports).
 
 - [ ] **S14 · La miniature de la vidéo** `fonction` `lu` `M`
   - Un film publié a besoin d'une image de couverture, et rien n'aide à la faire. « Créer la miniature » : trois images du film proposées (nettes, visage visible ; `moments` et `faces` existent), ouvertes dans une composition liée de 1280 × 720 (ou 9:16, 1:1), 12 modèles (gros titre, personne détourée avec contour, avant/après, chiffre), texte vérifié à la taille où il sera vu (168 px de large), trois versions comparées côte à côte en petit, sur fond clair et sombre, export JPEG ou PNG de moins de 2 Mo (D6).
