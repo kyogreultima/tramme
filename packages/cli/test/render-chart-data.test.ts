@@ -104,3 +104,47 @@ describe.skipIf(!CHROME)('marks over a chart (plan P5.3)', () => {
     expect(zone / (foot - top)).toBeCloseTo(0.25, 1);
   }, 60_000);
 });
+
+describe.skipIf(!CHROME)('the look of a chart (plan P5.4)', () => {
+  let page: AuditPage, units: typeof import('../../../scripts/audit/units.ts');
+  beforeAll(async () => { units = await import('../../../scripts/audit/units.ts'); page = await units.openAuditPage(); }, 120_000);
+  afterAll(async () => { await page?.close(); });
+  const W = 960, H = 540;
+  const shot = async (props: any, tokens?: any) => {
+    const doc: any = units.docOf(units.units.find((x) => x.name === 'chart.bar')!, { size: [800, 440], values: [{ label: 'a', value: 100 }, { label: 'b', value: 100 }], fill: '#FF0000', showValues: false, showGrid: false, ...props });
+    doc.compositions.main.background = '#000000';
+    if (tokens) doc.tokens = tokens;
+    await page.call('open', doc, { raster: 'cpu' });
+    const r = await page.call('still', 3);
+    expect(r.errors).toEqual([]);
+    return page.pixels(r.url, W, H);
+  };
+  const column = (px: ArrayLike<number>, x: number) => { const out: number[][] = []; for (let y = 0; y < H; y++) { const i = (y * W + x) * 3; out.push([px[i], px[i + 1], px[i + 2]]); } return out; };
+
+  it('draws the bars in the project colours, outlined, or fading', async () => {
+    const project = column(await shot({ style: 'project' }, { brand: { type: 'color', value: '#0000FF' } }), 280);
+    expect(project.some(([r, g, b]) => b > 200 && r < 40 && g < 40)).toBe(true);
+    expect(project.some(([r]) => r > 200)).toBe(false);
+    // drawn round: the inside of the bar stays dark
+    const outline = column(await shot({ style: 'outline' }), 280);
+    const lit = outline.map(([r]) => r > 150);
+    const first = lit.indexOf(true), last = lit.lastIndexOf(true);
+    expect(lit.slice(first + 12, last - 12).every((x) => !x)).toBe(true);
+    // the gradient: bright at the top, darker at the foot
+    const fade = column(await shot({ gradient: true }), 280).filter(([r]) => r > 20);
+    expect(fade[0][0] - fade[fade.length - 1][0]).toBeGreaterThan(60);
+  }, 90_000);
+
+  it('shows a picture through each bar', async () => {
+    const pic = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="#00FF00"/></svg>').toString('base64');
+    const doc: any = units.docOf(units.units.find((x) => x.name === 'chart.bar')!, { size: [800, 440], values: [{ label: 'a', value: 100 }, { label: 'b', value: 100 }], fill: '#FF0000', showValues: false, showGrid: false, image: 'pic' });
+    doc.compositions.main.background = '#000000';
+    doc.assets.pic = { type: 'image', src: pic };
+    await page.call('open', doc, { raster: 'cpu' });
+    let r = await page.call('still', 3);
+    r = await page.call('still', 3);
+    expect(r.errors).toEqual([]);
+    const col = column(await page.pixels(r.url, W, H), 280);
+    expect(col.some(([rr, g]) => g > 200 && rr < 40)).toBe(true);
+  }, 60_000);
+});

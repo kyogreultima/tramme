@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
-import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel, labelPlan, outsideLabels, marksOf } from '../../../plugins/charts.js';
+import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel, labelPlan, outsideLabels, marksOf, contrast as chartContrast, inkOn, lookOf, STYLES } from '../../../plugins/charts.js';
 import { valuesByCountry } from '../../../plugins/maps.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
@@ -1194,6 +1194,22 @@ describe('charts', () => {
     expect(marksOf({ note: { at: 2, text: 'x' } }, [1, 5], ['a', 'b'])).toEqual([{ kind: 'note', index: 1, value: 5, text: 'x' }]);
     // none asked, none drawn; a note on a point with no value is left out
     expect(marksOf({ goal: null, bandFrom: null, bandTo: 3, note: { at: 'Q4', text: 'x' } }, [1, NaN], ['Q3', 'Q4'])).toEqual([]);
+  });
+
+  it('gives a chart its look: six styles, the project colours, ink that reads (plan P5.4)', () => {
+    expect(Object.keys(STYLES)).toEqual(['plain', 'soft', 'bold', 'minimal', 'outline', 'project']);
+    expect(chartContrast('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
+    expect(inkOn('#FFD166')).toBe('#000000');
+    expect(inkOn('#1D4ED8')).toBe('#FFFFFF');
+    const project = lookOf({ style: 'project', corner: -1 }, { palette: ['#112233', '#445566'] });
+    expect(project.colour(0)).toBe('#112233');
+    expect(project.colour(3)).toBe('#445566');
+    // a project with no colours falls back to the plain ones; colours set on the layer win
+    expect(lookOf({ style: 'project', corner: -1 }, { palette: [] }).colour(0)).toBe(STYLES.plain.colours[0]);
+    expect(lookOf({ style: 'bold', corner: 8, colors: ['#ABCDEF'] }, {}).colour(1)).toBe('#ABCDEF');
+    expect(lookOf({ style: 'bold', corner: 8 }, {}).cornerPx).toBe(8);
+    // every style's colours read under black or white ink
+    for (const st of Object.values(STYLES)) for (const c of st.colours ?? []) expect(chartContrast(c, inkOn(c))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('1.1: reads a CSV the way spreadsheets write them', () => {

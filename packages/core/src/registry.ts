@@ -198,6 +198,8 @@ export interface Host {
   layerOut?: number;
   /** the project's language (meta.lang, plan I10): its capitals, its word breaks */
   lang?: string;
+  /** the project's colours, its colour tokens in order (plan P5.4): for a node drawn in them */
+  palette?: readonly string[];
   /** composition time (s), frame index at the composition rate */
   t: number;
   /**

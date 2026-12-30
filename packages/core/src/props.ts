@@ -44,6 +44,20 @@ export function tokenValue(tokens: Tokens, ref: string, depth = 0): unknown {
   return tk.value;
 }
 
+/** the project's colours (plan P5.4): its tokens that are colours, in their order, aliases followed; what a chart drawn « in the project's colours » takes */
+const palettes = new WeakMap<Tokens, string[]>();
+export function projectPalette(tokens: Tokens | undefined): string[] {
+  if (tokens && palettes.has(tokens)) return palettes.get(tokens)!;
+  const out: string[] = [];
+  for (const name of Object.keys(tokens ?? {})) {
+    let v: unknown;
+    try { v = tokenValue(tokens!, name); } catch { continue; }
+    if (typeof v === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) && !out.includes(v)) out.push(v);
+  }
+  if (tokens) palettes.set(tokens, out);
+  return out;
+}
+
 const resolveColor = (v: unknown, tokens: Tokens) =>
   typeof v === 'string' && v.startsWith('@') ? (tokenValue(tokens, v) as string) : v;
 

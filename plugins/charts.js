@@ -211,6 +211,62 @@ function drawMarks(ctx, marks, { at, point, span, horizontal, size, fmt, band = 
   }
 }
 
+/** the relative luminance of a hex colour (WCAG) */
+const luminance = (c) => {
+  const m = /^#?([0-9a-f]{6})/i.exec(String(c));
+  if (!m) return 0.5;
+  return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+};
+/** the contrast of two colours (WCAG: 1 to 21) */
+export const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((u, v) => v - u); return (x + 0.05) / (y + 0.05); };
+/** the ink that reads on a colour: black or white, whichever contrasts more with it (plan P5.4) */
+export const inkOn = (bg) => (contrast(bg, '#000000') >= contrast(bg, '#FFFFFF') ? '#000000' : '#FFFFFF');
+
+/** six looks for a chart (plan P5.4): its corners, grid, weight, its bars filled or drawn round, its colours */
+export const STYLES = {
+  plain: { corner: 0.012, grid: 0.25, weight: 600, outline: false, colours: ['#2EC4B6', '#FF6B6B', '#FFD166', '#4D96FF', '#9B5DE5', '#F15BB5', '#00BBF9', '#FB8500'] },
+  soft: { corner: 0.05, grid: 0.12, weight: 500, outline: false, colours: ['#8FD9D1', '#F7A8A8', '#FBE3A1', '#A9C8F5', '#CDB4F0', '#F5B3D8', '#9EE0F7', '#FCC48A'] },
+  bold: { corner: 0, grid: 0.35, weight: 800, outline: false, colours: ['#00A896', '#E63946', '#F4A100', '#1D4ED8', '#7B2CBF', '#D81B60', '#0096C7', '#E85D04'] },
+  minimal: { corner: 0, grid: 0, weight: 500, outline: false, colours: ['#2EC4B6', '#8A93A3', '#B5BCC8', '#5D6673', '#D3D8E0', '#3D4450', '#A0A8B5', '#6C7480'] },
+  outline: { corner: 0.02, grid: 0.2, weight: 600, outline: true, colours: ['#2EC4B6', '#FF6B6B', '#FFD166', '#4D96FF', '#9B5DE5', '#F15BB5', '#00BBF9', '#FB8500'] },
+  project: { corner: 0.012, grid: 0.25, weight: 600, outline: false, colours: null },
+};
+/** a layer's look: its style, the corners and gradient it asks for, the colours it draws in (the project's for « project ») */
+export function lookOf(p, host) {
+  const st = STYLES[p.style] ?? STYLES.plain;
+  const colours = (Array.isArray(p.colors) && p.colors.length ? p.colors : null) ?? (st.colours ?? (host?.palette?.length ? host.palette : STYLES.plain.colours));
+  return { ...st, corner: p.corner >= 0 ? null : st.corner, cornerPx: p.corner >= 0 ? p.corner : null, colours, colour: (i) => colours[i % colours.length] };
+}
+/** a bar filled in a look: rounded, as a gradient, drawn round, or showing a picture */
+function fillBar(ctx, x, y, w, h, colour, look, p, u, picture) {
+  if (w <= 0 || h <= 0) return;
+  const r = Math.min(w / 2, h / 2, look.cornerPx ?? u * look.corner);
+  ctx.beginPath(); if (r > 0.5) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+  if (picture) {
+    ctx.save(); ctx.clip();
+    const s2 = Math.max(w / picture.width, h / picture.height);
+    ctx.drawImage(picture, x + (w - picture.width * s2) / 2, y + (h - picture.height * s2) / 2, picture.width * s2, picture.height * s2);
+    ctx.restore();
+    return;
+  }
+  if (look.outline) { ctx.strokeStyle = colour; ctx.lineWidth = Math.max(2, u * 0.006); ctx.stroke(); return; }
+  if (p.gradient && typeof colour === 'string' && colour.startsWith('#')) {
+    const g = ctx.createLinearGradient(x, y, x, y + h); g.addColorStop(0, colour); g.addColorStop(1, `${colour.slice(0, 7)}55`);
+    ctx.fillStyle = g;
+  } else ctx.fillStyle = colour;
+  ctx.fill();
+}
+/** the picture a layer puts in its bars, once loaded; null without one */
+const pictureOf = (p, host) => { if (!p.image) return null; try { return host.asset(p.image) ?? null; } catch { return null; } };
+
+/** how a chart looks (plan P5.4) */
+const LOOK = {
+  style: { type: 'enum', default: 'plain', options: ['plain', 'soft', 'bold', 'minimal', 'outline', 'project'], label: 'Style', group: 'Look', animatable: false, description: 'its corners, its grid, its weight and its colours; « project »: the project\'s colours' },
+  corner: { type: 'number', default: -1, min: -1, unit: 'px', label: 'Corners', group: 'Look', animatable: false, description: '-1: the style\'s own' },
+  gradient: { type: 'bool', default: false, label: 'Gradient', group: 'Look', animatable: false, description: 'each bar fading towards its foot' },
+  image: { type: 'asset', assetType: 'image', default: null, nullable: true, label: 'Picture in the bars', group: 'Look', animatable: false, description: 'a picture showing through each bar' },
+};
+
 /** the scale's top: v rounded up to a readable grid (370 -> 400) */
 export function niceMax(v) {
   if (!(v > 0)) return 1;
@@ -295,6 +351,7 @@ const barNode = {
       const stagger = data.length > 12 ? 0.03 : 0.09;
       const max = p.max > 0 ? p.max : niceMax(Math.max(...data.map((d) => d.value)));
       const values = data.map((d) => Math.max(0, d.value));
+      const look = lookOf(p, host), picture = pictureOf(p, host);
       // the layer's origin is its centre: draw in the chart's own 0..w × 0..h box, moved there
       ctx.save();
       ctx.translate(-w / 2, -h / 2);
@@ -306,8 +363,8 @@ const barNode = {
       if (p.orientation === 'horizontal') {
         const labelW = Math.min(w * 0.32, Math.max(...data.map((d) => d.label.length), 3) * labelSize * 0.62);
         const plotW = w - labelW - u * 0.06, plotH = h, row = plotH / data.length, barH = row * 0.6;
-        if (p.showGrid) {
-          ctx.strokeStyle = 'rgba(128,128,128,0.25)'; ctx.lineWidth = 1;
+        if (p.showGrid && look.grid > 0) {
+          ctx.strokeStyle = `rgba(128,128,128,${look.grid})`; ctx.lineWidth = 1;
           for (const v of ticks(0, max, 4)) { if (v > max + 1e-9) continue; const x = labelW + (plotW * v) / max; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, plotH); ctx.stroke(); ctx.fillStyle = 'rgba(128,128,128,0.8)'; ctx.textAlign = 'center'; ctx.fillText(fmt(v), x, plotH + labelSize * 0.9); }
         }
         data.forEach((d, i) => {
@@ -315,8 +372,7 @@ const barNode = {
           ctx.fillStyle = 'rgba(128,128,128,0.9)', ctx.textAlign = 'right';
           ctx.fillText(clip(d.label, labelW - u * 0.015), labelW - u * 0.015, y + barH / 2 + labelSize * 0.35);
           const bw = (Math.max(0, d.value) / max) * plotW * barProgress(t, i, stagger);
-          ctx.fillStyle = p.fill;
-          ctx.beginPath(); ctx.roundRect(labelW, y, Math.max(1, bw), barH, Math.min(barH / 2, u * 0.012)); ctx.fill();
+          fillBar(ctx, labelW, y, Math.max(1, bw), barH, p.style === 'project' && host.palette?.length ? host.palette[0] : p.fill, look, p, u, picture);
           if (p.showValues && barProgress(t, i, stagger) > 0.55) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.textAlign = 'left'; ctx.fillText(fmt(d.value), labelW + bw + u * 0.012, y + barH / 2 + labelSize * 0.35); }
         });
         drawMarks(ctx, marksOf(p, data.map((d) => d.value), data.map((d) => d.label)), { band: p.bandColor, at: (v) => labelW + (Math.max(0, v) / max) * plotW, point: (i, v) => [labelW + (Math.max(0, v) / max) * plotW, i * row + row / 2], span: [0, plotH], horizontal: true, size: labelSize, fmt });
@@ -328,15 +384,14 @@ const barNode = {
       const plan = labelPlan(data.map((d) => ctx.measureText(d.label).width), w / data.length, labelSize, h * 0.32);
       const plotH = h - (p.showGrid ? labelSize * 1.6 : 0) - plan.room, baseline = h - plan.room;
       const { slot, barW, x } = barSlots(w, data.length);
-      if (p.showGrid) {
-        ctx.strokeStyle = 'rgba(128,128,128,0.25)'; ctx.lineWidth = 1;
+      if (p.showGrid && look.grid > 0) {
+        ctx.strokeStyle = `rgba(128,128,128,${look.grid})`; ctx.lineWidth = 1;
         for (const v of ticks(0, max, 4)) { if (v > max + 1e-9) continue; const y = baseline - (plotH * v) / max; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); ctx.fillStyle = 'rgba(128,128,128,0.8)'; ctx.textAlign = 'left'; ctx.fillText(fmt(v), 0, y - u * 0.012); }
       }
       const every = plan.every;
       data.forEach((d, i) => {
         const bx = x(i), bh = (Math.max(0, d.value) / max) * plotH * barProgress(t, i, stagger);
-        ctx.fillStyle = p.fill;
-        ctx.beginPath(); ctx.roundRect(bx, baseline - bh, barW, Math.max(1, bh), Math.min(barW / 2, u * 0.012)); ctx.fill();
+        fillBar(ctx, bx, baseline - bh, barW, Math.max(1, bh), p.style === 'project' && host.palette?.length ? host.palette[0] : p.fill, look, p, u, picture);
         if (p.showValues && barProgress(t, i, stagger) > 0.55) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.textAlign = 'center'; ctx.fillText(fmt(d.value), bx + barW / 2, baseline - bh - u * 0.02); }
         if (i % every === 0) { ctx.fillStyle = 'rgba(128,128,128,0.9)'; axisLabel(ctx, d.label, bx + barW / 2, baseline + labelSize, plan, plan.tilt ? (plan.room - labelSize) / Math.SQRT1_2 : slot * 0.94); }
       });
@@ -456,7 +511,7 @@ const donutNode = {
         const sweep = (arcs[i].a1 - a0) * ease_(Math.min(1, Math.max(0, (t - i * stagger) / 0.6)));
         if (sweep <= 0) return;
         // each slice in its own turn of the palette: the accent first, then its tints
-        ctx.strokeStyle = sliceColor(i, data.length);
+        ctx.strokeStyle = p.style && p.style !== 'plain' ? lookOf(p, host).colour(i) : sliceColor(i, data.length);
         ctx.lineWidth = thickness;
         ctx.beginPath(); ctx.arc(0, 0, r - thickness / 2, a0, a0 + sweep); ctx.stroke();
         if (p.labels !== 'outside' && p.labels !== 'none' && p.showPercents && share >= 0.06 && (t - i * stagger) > 0.45) {
@@ -1186,7 +1241,7 @@ const seriesNode = {
       const [w, h] = p.size;
       if (!labels.length || !series.length || w <= 0 || h <= 0) return;
       const u = Math.min(w, h), size = p.labelSize || Math.round(u * 0.042);
-      const colour = (i) => (Array.isArray(p.colors) && p.colors[i]) || SERIES_COLOURS[i % SERIES_COLOURS.length];
+      const look = lookOf(p, host), picture = pictureOf(p, host), colour = look.colour;
       const t = host.t - (host.layerIn ?? 0), grow = ease_(Math.min(1, Math.max(0, t / 0.8)));
       const stacked = p.kind === 'stacked' || p.kind === 'percent' || p.kind === 'stackedArea', percent = p.kind === 'percent';
       const { pieces, totals } = stackOf(series, percent);
@@ -1206,8 +1261,8 @@ const seriesNode = {
       const x0 = labelW, x1 = w, y0 = legendH, y1 = h - Math.max(size * 1.6, plan.room);
       const along = horizontal ? y1 - y0 : x1 - x0, across = horizontal ? x1 - x0 : y1 - y0;
       const scale = (v) => (v / top) * across * grow;
-      if (p.showGrid) {
-        ctx.strokeStyle = 'rgba(128,128,128,0.25)'; ctx.lineWidth = 1; ctx.fillStyle = 'rgba(128,128,128,0.8)';
+      if (p.showGrid && look.grid > 0) {
+        ctx.strokeStyle = `rgba(128,128,128,${look.grid})`; ctx.lineWidth = 1; ctx.fillStyle = 'rgba(128,128,128,0.8)';
         for (const v of ticks(0, top, 4)) {
           if (v > top + 1e-9) continue;
           const d = (v / top) * across;
@@ -1258,9 +1313,8 @@ const seriesNode = {
           else { const v = s.values[i]; if (!Number.isFinite(v)) return; from = 0; to = Math.max(0, v); thick = inner / series.length; at = gap + k * thick; }
           const a = scale(from), b = scale(to);
           if (b - a <= 0) return;
-          ctx.fillStyle = colour(k);
-          if (horizontal) ctx.fillRect(x0 + a, y0 + slot * i + at, b - a, Math.max(1, thick * 0.94));
-          else ctx.fillRect(x0 + slot * i + at, y1 - b, Math.max(1, thick * 0.94), b - a);
+          if (horizontal) fillBar(ctx, x0 + a, y0 + slot * i + at, b - a, Math.max(1, thick * 0.94), colour(k), stacked ? { ...look, corner: 0, cornerPx: 0 } : look, p, u, picture);
+          else fillBar(ctx, x0 + slot * i + at, y1 - b, Math.max(1, thick * 0.94), b - a, colour(k), stacked ? { ...look, corner: 0, cornerPx: 0 } : look, p, u, picture);
         });
       });
       // the marks over the bars (a percent chart's scale is the share, so its goal is a share too); a note on the first series, or on the totals when stacked
@@ -1577,9 +1631,10 @@ const heatmapNode = {
         series.forEach((s, j) => {
           const v = s.values[i];
           if (!Number.isFinite(v)) return;
-          ctx.globalAlpha = g; ctx.fillStyle = mix(p.low, p.high, hi > lo ? (v - lo) / (hi - lo) : 1);
+          const cell = mix(p.low, p.high, hi > lo ? (v - lo) / (hi - lo) : 1);
+          ctx.globalAlpha = g; ctx.fillStyle = cell;
           ctx.fillRect(left + cw * j + 1, topH + ch * i + 1, cw - 2, ch - 2); ctx.globalAlpha = 1;
-          if (p.showValues && g > 0.6) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.textAlign = 'center'; ctx.fillText(fmt(v), left + cw * (j + 0.5), topH + ch * (i + 0.5)); }
+          if (p.showValues && g > 0.6) { const [r2, g2, b2] = cell.match(/\d+/g).map(Number); ctx.fillStyle = inkOn(`#${[r2, g2, b2].map((x) => x.toString(16).padStart(2, '0')).join('')}`); ctx.textAlign = 'center'; ctx.fillText(fmt(v), left + cw * (j + 0.5), topH + ch * (i + 0.5)); }
         });
       });
       ctx.restore();
@@ -1641,7 +1696,7 @@ const treemapNode = {
         if (!r) return;
         ctx.globalAlpha = g; ctx.fillStyle = (Array.isArray(p.colors) && p.colors[i]) || SERIES_COLOURS[i % SERIES_COLOURS.length];
         ctx.fillRect(r.x + 1, r.y + 1, Math.max(0, r.w - 2), Math.max(0, r.h - 2)); ctx.globalAlpha = 1;
-        if (r.w > size * 3 && r.h > size * 2.6) { ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillText(data[i].label, r.x + size * 0.4, r.y + size * 0.4); ctx.fillText(fmt(data[i].value), r.x + size * 0.4, r.y + size * 1.5); }
+        if (r.w > size * 3 && r.h > size * 2.6) { ctx.fillStyle = inkOn((Array.isArray(p.colors) && p.colors[i]) || SERIES_COLOURS[i % SERIES_COLOURS.length]); ctx.fillText(data[i].label, r.x + size * 0.4, r.y + size * 0.4); ctx.fillText(fmt(data[i].value), r.x + size * 0.4, r.y + size * 1.5); }
       });
     },
   },
@@ -1668,7 +1723,7 @@ const bubblesNode = {
         ctx.fillStyle = (Array.isArray(p.colors) && p.colors[i]) || SERIES_COLOURS[i % SERIES_COLOURS.length];
         ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(0, c.r * g - 1), 0, Math.PI * 2); ctx.fill();
         const size = p.labelSize || Math.round(Math.max(10, c.r * 0.3));
-        if (c.r > size * 1.5 && g > 0.6) { ctx.font = FONT(p, host, size); ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(data[i].label, c.x, c.y - size * 0.55); ctx.fillText(fmt(data[i].value), c.x, c.y + size * 0.6); }
+        if (c.r > size * 1.5 && g > 0.6) { ctx.font = FONT(p, host, size); ctx.fillStyle = inkOn((Array.isArray(p.colors) && p.colors[i]) || SERIES_COLOURS[i % SERIES_COLOURS.length]); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(data[i].label, c.x, c.y - size * 0.55); ctx.fillText(fmt(data[i].value), c.x, c.y + size * 0.6); }
       });
     },
   },
@@ -2171,12 +2226,14 @@ const tableNode = {
   },
 };
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.14.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.15.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
 /** the charts whose numbers are written with a format (plan P5.1) */
 /** the charts that carry marks over their data (plan P5.3) */
 const MARKED = new Set(['chart.bar', 'chart.line', 'chart.series']);
+/** the charts with a look (plan P5.4) */
+const LOOKED = new Set(['chart.bar', 'chart.series', 'chart.donut']);
 const NUMBERED = new Set(['chart.bar', 'chart.line', 'chart.donut', 'chart.series', 'chart.gauge', 'chart.waterfall', 'chart.funnel', 'chart.heatmap', 'chart.treemap', 'chart.bubbles', 'chart.histogram', 'chart.pyramid', 'chart.sankey']);
-export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, sankeyNode, ganttNode, bumpNode, cloudNode, tableNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...(NUMBERED.has(n.type) ? NUMBERS : {}), ...n.props, ...(MARKED.has(n.type) ? MARKS : {}), direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
+export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, sankeyNode, ganttNode, bumpNode, cloudNode, tableNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...(NUMBERED.has(n.type) ? NUMBERS : {}), ...n.props, ...(MARKED.has(n.type) ? MARKS : {}), ...(LOOKED.has(n.type) ? LOOK : {}), direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chartTool];
 export const checks = [chartCheck];
 export const presets = [
@@ -2203,6 +2260,9 @@ export const messages = {
     'Curve': 'Courbure', 'Fill under': 'Remplir dessous', 'Dots': 'Points', 'Draw over': 'Tracé en', 'Text colour': 'Couleur du texte',
     'Thickness': 'Épaisseur', 'Centre text': 'Texte central', 'Percents': 'Pourcentages',
     'Data set': 'Jeu de données', 'Chart title': 'Titre du graphique', 'Add a chart': 'Ajouter un graphique',
+    'Look': 'Apparence', 'Style': 'Style', 'Corners': 'Coins', 'Gradient': 'Dégradé', 'Picture in the bars': 'Image dans les barres', 'plain': 'tels quels', 'soft': 'doux', 'bold': 'appuyé', 'minimal': 'épuré', 'project': 'couleurs du projet',
+    "its corners, its grid, its weight and its colours; « project »: the project's colours": 'ses coins, sa grille, sa graisse et ses couleurs ; « couleurs du projet » : celles du projet',
+    "-1: the style's own": '-1 : ceux du style', 'each bar fading towards its foot': 'chaque barre s’estompant vers son pied', 'a picture showing through each bar': 'une image visible à travers chaque barre',
     'Marks': 'Repères', 'Goal': 'Objectif', 'Name of the goal': 'Nom de l’objectif', 'Mean': 'Moyenne', 'Zone from': 'Zone de', 'Zone to': 'Zone à', 'Zone colour': 'Couleur de la zone', 'Note': 'Note',
     'a dashed line at this value, named; empty: none': 'une ligne en tirets à cette valeur, nommée ; vide : aucune',
     'a line at the mean of the values drawn, with its value': 'une ligne à la moyenne des valeurs dessinées, avec sa valeur',

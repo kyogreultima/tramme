@@ -3,7 +3,7 @@
 // with the Canvas2D backend, accumulate in linear light, then finish
 // (background plate, finishing effects, grain) in the compositor.
 
-import { morphFrame, readableProps, morphLinks, nestedTime, type NestedTiming, assertValid, DocSchema, Evaluator, fitText, graphemes, textUnits, animatorStates, gpuLosses, invertMat, type LayerError, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry, mirrorCanvas, layoutDirection } from '@tramme/core';
+import { projectPalette, morphFrame, readableProps, morphLinks, nestedTime, type NestedTiming, assertValid, DocSchema, Evaluator, fitText, graphemes, textUnits, animatorStates, gpuLosses, invertMat, type LayerError, srgbToLinear, layerMatrix, matMul, type EvaluatedLayer, type Mat2D, parseColor, type Composition, type TrammeDoc, type EvaluatedEffect, type EvaluatedFrame, type Host, type Instance, type PluginModule, type Registry, mirrorCanvas, layoutDirection } from '@tramme/core';
 import { AssetStore } from './assets.ts';
 import { liveContexts } from './gpu.ts';
 import { cameraPlace, CanvasPool, canvasOptions, scenePlate, drawComposed, drawFrame, drawLayers, type DrawEnv, type FailureLabels, type HostFactory } from './canvas2d.ts';
@@ -381,7 +381,7 @@ export class Renderer {
     const { assets } = this;
     const comp = this.evaluator.comp(compId);
     return (layerId: string): Host => ({
-      layerId, layerIn: comp.layers[layerId]?.in ?? 0, layerOut: comp.layers[layerId]?.out ?? comp.duration, lang: typeof this.doc.meta?.lang === 'string' ? this.doc.meta.lang : undefined,
+      layerId, layerIn: comp.layers[layerId]?.in ?? 0, layerOut: comp.layers[layerId]?.out ?? comp.duration, lang: typeof this.doc.meta?.lang === 'string' ? this.doc.meta.lang : undefined, palette: projectPalette(this.doc.tokens),
       t: f.t, frame: f.frame, shutter: this.shutterOffset, ...(this.blur ? { shutterSpan: this.blur.span } : {}), quick: this.quick, fps: comp.fps, width: comp.width, height: comp.height, duration: comp.duration,
       asset: <T>(id: string) => assets.use<T>(id, (p) => { this.pending.push(p); }),
       assetInfo: (id: string) => assets.info(id),

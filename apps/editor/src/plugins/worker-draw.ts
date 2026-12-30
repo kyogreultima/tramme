@@ -14,7 +14,7 @@
 // back. The page ships the document (setDoc) and each video asset's current
 // frame (their decoding still happens there, for now).
 
-import { Evaluator, faceWeight, failureOf, keepFontSource, fitText, graphemes, textUnits, animatorStates, LayerError, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Composition, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc, mirrorCanvas, layoutDirection } from '@tramme/core';
+import { projectPalette, Evaluator, faceWeight, failureOf, keepFontSource, fitText, graphemes, textUnits, animatorStates, LayerError, layerClock, motionReport as coreMotionReport, pictureMotion as corePictureMotion, runChecks, sampleAt, soundCues, type Composition, type Host, type Instance, type NodeType, type PluginModule, type TrammeDoc, mirrorCanvas, layoutDirection } from '@tramme/core';
 import { quadAt } from '../quad.ts';
 import { builtinRegistry, setWebSceneState } from '@tramme/nodes';
 import { CanvasPool, codeDrawing, Compositor, drawComposed, drawFrame, drawLayers, finishPasses, frameLook, subTimes, velocityOf } from '@tramme/render/src/index.ts';
@@ -176,7 +176,7 @@ export function makeSandboxDraw(modules: Map<string, PluginModule>): SandboxDraw
     const hostAt = (f: { t: number; frame: number }, cid: string) => (layerId: string): Host => ({
       layerId,
       ...(st.blur ? { shutterSpan: st.blur.span } : {}),
-      layerIn: doc.compositions[cid]?.layers[layerId]?.in ?? 0, layerOut: doc.compositions[cid]?.layers[layerId]?.out ?? doc.compositions[cid]?.duration, lang: typeof doc.meta?.lang === 'string' ? doc.meta.lang : undefined,
+      layerIn: doc.compositions[cid]?.layers[layerId]?.in ?? 0, layerOut: doc.compositions[cid]?.layers[layerId]?.out ?? doc.compositions[cid]?.duration, lang: typeof doc.meta?.lang === 'string' ? doc.meta.lang : undefined, palette: projectPalette(doc.tokens),
       t: f.t,
       frame: f.frame,
       fps: comp.fps,
