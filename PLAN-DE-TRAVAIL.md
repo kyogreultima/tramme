@@ -2355,6 +2355,10 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **S11 · Thèmes** `amélioration` `mesuré` `M`
   - Le thème par défaut est marqué « expérimental » (`apps/editor/src/theme/pref.ts:28`). Mesurer son coût (images par seconde de l'interface, carte graphique intégrée), son contraste (T4), puis : le finir ou en choisir un autre par défaut. Densité (compacte, confortable), taille du texte, couleur d'accent, thème à fort contraste.
+  - Découpée en trois sous-cases :
+  - [ ] **S11.1 · Le thème par défaut, mesuré** : coût du verre réfractif (images par seconde de l'interface pendant la lecture et le défilement, rendu logiciel comme pire cas d'une carte intégrée) et contrastes de ses paires de couleurs, comparés à un thème sombre et un clair ; selon les chiffres, le finir (retirer « expérimental ») ou en choisir un autre par défaut ; un test garde les contrastes du thème par défaut.
+  - [ ] **S11.2 · Densité et taille du texte** : compacte, confortable (lignes, champs, marges) et taille du texte (90 à 130 %), réglages de l'apparence appliqués avant le premier dessin, l'interface tenant à 360 px.
+  - [ ] **S11.3 · Accent et fort contraste** : couleur d'accent au choix (quelques teintes vérifiées sur chaque thème, texte dessus lisible) et un thème à fort contraste (texte 7:1, contours visibles, aucune transparence).
 
 - [ ] **S12 · Visites guidées** `bug` `mesuré` `S`
   - La visite s'ouvre **par-dessus** les réglages et cache l'image qu'elle décrit ; elle s'affiche aussi pendant qu'une personne travaille déjà. La montrer à côté de sa cible, jamais sur une autre fenêtre, une seule fois, après 5 s sans action, avec « Plus jamais ». L'adapter au téléphone. Vérifier que chaque cible existe encore (un test parcourt toutes les étapes).
