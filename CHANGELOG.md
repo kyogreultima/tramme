@@ -353,6 +353,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Surface layers name their settings (amount, speed, cell, loop) in the inspector and hide the ones they do not use.
 - Kinetic text's typewriter, drop and scatter now run on the text animator engine, which gains easing curves (ease out, bounce) and per-piece scatter; hosts give packs `animatorStates`.
 - Diagrams: layered layouts now order each rank to cross as few edges as possible.
+- Formulas: TeX's spacing round relations and binary signs, upright function names, and script, fraction, root and big-operator sizes measured against KaTeX.
 
 ### Fixed
 

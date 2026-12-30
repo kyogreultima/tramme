@@ -14,6 +14,8 @@ const GREEK = {
   Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
 };
 const OPS = { cdot: '·', times: '×', div: '÷', pm: '±', mp: '∓', leq: '≤', le: '≤', geq: '≥', ge: '≥', neq: '≠', ne: '≠', approx: '≈', infty: '∞', to: '→', rightarrow: '→', leftarrow: '←', gets: '←', in: '∈', sum: '∑', prod: '∏', int: '∫', partial: '∂', nabla: '∇', cdots: '…', ldots: '…', R: 'ℝ', N: 'ℕ', Z: 'ℤ' };
+/** the functions TeX sets upright as words (\sin x, \log n, \lim) */
+const OPNAMES = new Set(['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'arcsin', 'arccos', 'arctan', 'sinh', 'cosh', 'tanh', 'log', 'ln', 'lg', 'exp', 'lim', 'max', 'min', 'sup', 'inf', 'det', 'dim', 'ker', 'deg', 'gcd', 'arg']);
 /** the sets written \mathbb{R}, as their double-struck letters */
 const BB = { R: 'ℝ', N: 'ℕ', Z: 'ℤ' };
 /** a variable is set in the font's math italic, when it has one (TeX's way: x, not an upright x) */
@@ -83,6 +85,10 @@ export function parseTex(src) {
         // a term framed, or lit behind (plan P10.1)
         i += w.length;
         base = { t: 'mark', kind: w === 'boxed' ? 'boxed' : 'hl', a: need(at) };
+      } else if (OPNAMES.has(w)) {
+        // sin, log, lim: upright, as words, a thin space before what they apply to (plan P10.5)
+        i += w.length;
+        base = { t: 'row', items: [...w].map((c) => ({ t: 'sym', ch: c, upright: true })), op: true };
       } else if (w === 'text' || w === 'mathrm' || w === 'operatorname') {
         // upright words: the text as written, a space kept as a space
         i += w.length;
@@ -179,6 +185,14 @@ export function parseTex(src) {
 
 // ── the layout ───────────────────────────────────────────────
 const FONTUP = 1000;
+/** a script's size against its base's (TeX's script style: 70 %, then 50 % for a script's script) */
+const SCRIPT = 0.7;
+/** the gap between a matrix's columns, in ems (TeX's: twice \arraycolsep, about an em) */
+const COLSEP = 1;
+/** where a root's content starts, in ems from the radical's left */
+const RADICAL = 0.86;
+/** a big operator's size in display style: an integral twice the type, a sum one and a half times */
+const BIG = { '\u222B': 2 };
 
 /**
  * The tree placed: one entry per glyph, its pen position in px (the baseline
@@ -195,6 +209,8 @@ export function layout(node, size, glyphs) {
   let colour = null;
   // the term a glyph belongs to (plan P10.1): the top-level row split at its + − = and the like
   let term = 0;
+  // how many fractions the walk is inside: the first keeps full-size parts, those inside it do not
+  let fracDepth = 0;
   // the glyph a symbol draws with: a variable in math italic when the font has it, \text upright
   const glyphOf = (n) => (n.upright ? n.ch : G[italicOf(n.ch)] ? italicOf(n.ch) : n.ch);
   const sym = (ch, x, y, sc, key = ch) => {
@@ -210,16 +226,16 @@ export function layout(node, size, glyphs) {
     if (n.t === 'color') return width(n.a, k, sc);
     if (n.t === 'mark') return width(n.a, k, sc) + markPad(n) * 2;
     if (n.t === 'over') return width(n.a, k, sc);
-    if (n.t === 'row') return n.items.reduce((w, it) => w + width(it, k, sc), 0);
-    if (n.t === 'script') return Math.max(width(n.base, k, sc) + (n.sup ? width(n.sup, k, 0.6 * sc) : 0), width(n.base, k, sc) + (n.sub ? width(n.sub, k, 0.6 * sc) : 0));
-    if (n.t === 'frac') return Math.max(width(n.a, k, 0.85 * sc), width(n.b, k, 0.85 * sc)) + 0.24 * size;
-    if (n.t === 'sqrt') return 0.55 * size + width(n.a, k, sc) + 0.12 * size;
-    if (n.t === 'big') return 1.5 * size * 0.62;
+    if (n.t === 'row') return n.items.reduce((w, it, j) => w + width(it, k, sc), 0) + gapsOf(n.items, sc).reduce((a, b) => a + b, 0);
+    if (n.t === 'script') return Math.max(width(n.base, k, sc) + (n.sup ? width(n.sup, k, SCRIPT * sc) : 0), width(n.base, k, sc) + (n.sub ? width(n.sub, k, SCRIPT * sc) : 0));
+    if (n.t === 'frac') { const f = fracScale(sc); fracDepth++; const w = Math.max(width(n.a, k, f), width(n.b, k, f)); fracDepth--; return w + 0.24 * size; }
+    if (n.t === 'sqrt') return RADICAL * size + width(n.a, k, sc) + 0.12 * size;
+    if (n.t === 'big') return bigWidth(n, k, sc);
     if (n.t === 'matrix') {
       const cols = Math.max(...n.rows.map((r) => Math.max(1, r.length)));
       const colW = [];
       for (let c = 0; c < cols; c++) colW.push(Math.max(0.2 * size, ...n.rows.map((r) => (r[c] ? width({ t: 'row', items: r[c] }, k, sc) : 0))));
-      return colW.reduce((a, b) => a + b, 0) + (cols - 1) * 0.5 * size + (n.delims === '' ? 0.2 : 0.9) * size;
+      return colW.reduce((a, b) => a + b, 0) + (cols - 1) * COLSEP * size + (n.delims === '' ? 0.2 : 0.9) * size;
     }
     return 0;
   };
@@ -270,52 +286,66 @@ export function layout(node, size, glyphs) {
     if (n.t === 'row' && k === 0 && n === node) {
       // the top-level row: a new term at each + − = between terms
       let w = 0;
-      n.items.forEach((it, j) => { if (j > 0 && it.t === 'sym' && TERM_BREAKS.has(it.ch)) term++; w += walk(it, x + w, y, 1, sc); });
+      const gaps = gapsOf(n.items, sc);
+      n.items.forEach((it, j) => { if (j > 0 && it.t === 'sym' && TERM_BREAKS.has(it.ch)) term++; w += gaps[j]; w += walk(it, x + w, y, 1, sc); });
       return w;
     }
-    if (n.t === 'row') { let w = 0; for (const it of n.items) w += walk(it, x + w, y, k, sc); return w; }
+    if (n.t === 'row') { let w = 0; const gaps = gapsOf(n.items, sc); n.items.forEach((it, j) => { w += gaps[j]; w += walk(it, x + w, y, k, sc); }); return w; }
     if (n.t === 'script') {
       const wBase = walk(n.base, x, y, k, sc);
       let w = wBase;
-      if (n.sup) w = Math.max(w, wBase + walk(n.sup, x + wBase, y - 0.42 * size, k, 0.6 * sc));
-      if (n.sub) w = Math.max(w, wBase + walk(n.sub, x + wBase, y + 0.2 * size, k, 0.6 * sc));
+      // TeX's shifts (plan P10.5): a superscript up 0.413 em in the formula's own size, 0.363 lower down; a subscript
+      // down 0.15 em, 0.247 when a superscript stands over it
+      if (n.sup) w = Math.max(w, wBase + walk(n.sup, x + wBase, y - (sc >= 0.99 ? 0.413 : 0.363) * size * sc, k, SCRIPT * sc));
+      if (n.sub) w = Math.max(w, wBase + walk(n.sub, x + wBase, y + (n.sup ? 0.247 : 0.15) * size * sc, k, SCRIPT * sc));
       return w;
     }
     if (n.t === 'frac') {
-      const wMax = Math.max(width(n.a, k, 0.85 * sc), width(n.b, k, 0.85 * sc));
-      walk(n.a, x + 0.12 * size + (wMax - width(n.a, k, 0.85 * sc)) / 2, y - 0.58 * size, k, 0.85 * sc);
-      walk(n.b, x + 0.12 * size + (wMax - width(n.b, k, 0.85 * sc)) / 2, y + 0.78 * size, k, 0.85 * sc);
+      // a fraction at the top of the formula keeps its parts at full size (display style), one inside another goes to
+      // the script size; TeX's shifts for the numerator and the denominator in each (plan P10.5)
+      const f = fracScale(sc), top = fracDepth === 0 && sc >= 0.99;
+      fracDepth++;
+      const wa = width(n.a, k, f), wb = width(n.b, k, f), wMax = Math.max(wa, wb);
+      walk(n.a, x + 0.12 * size + (wMax - wa) / 2, y - (top ? 0.677 : 0.394) * size * sc, k, f);
+      walk(n.b, x + 0.12 * size + (wMax - wb) / 2, y + (top ? 0.686 : 0.345) * size * sc + (top ? 0 : 0.2 * size * f), k, f);
+      fracDepth--;
       // the bar, drawn by the node as a rule: a placed marker the renderer reads
       placed.push({ glyph: '\u2500', x: +x.toFixed(2), y: +(y - 0.26 * size).toFixed(2), scale: +(scale).toFixed(4), id: `bar#${placed.filter((p) => p.glyph === '\u2500').length + 1}`, rule: wMax + 0.24 * size, ...(colour ? { color: colour } : {}) });
       return wMax + 0.24 * size;
     }
     if (n.t === 'sqrt') {
-      const inner = width(n.a, k, sc);
-      const h = 0.72 * size;
-      // the radical, stretched over the content: the glyph drawn tall
+      // the content first, then the radical over it: its bar clear of the content's ink (a square under a root
+      // raises the bar, plan P10.5), the sign stretched from just under the baseline up to the bar
       const g = G['\u221A'];
+      const id = g ? `\u221A#${(seen['\u221A'] = (seen['\u221A'] ?? 0) + 1)}` : null;
+      const at = placed.length;
+      const from = placed.length;
+      const w = walk(n.a, x + RADICAL * size, y, k, sc);
+      const barY = Math.min(y - 0.74 * size * sc, inkTop(from, y, sc) - 0.12 * size * sc), bottom = y + 0.2 * size * sc;
       if (g) {
-        const id = `\u221A#${(seen['\u221A'] = (seen['\u221A'] ?? 0) + 1)}`;
-        placed.push({ glyph: '\u221A', x: +x.toFixed(2), y: +y.toFixed(2), scale: +(sc * scale).toFixed(4), id, stretch: (h * 1.15) / (Math.abs(g.bounds[3] - g.bounds[1]) * scale || 1) });
+        const s0 = sc * scale, gh = Math.abs(g.bounds[3] - g.bounds[1]) * s0 || 1, mid = ((g.bounds[1] + g.bounds[3]) / 2) * s0;
+        placed.splice(at, 0, { glyph: '\u221A', x: +x.toFixed(2), y: +((barY + bottom) / 2 - mid).toFixed(2), scale: +s0.toFixed(4), id, stretch: +((bottom - barY) / gh).toFixed(4), term, ...(colour ? { color: colour } : {}) });
       }
-      const w = walk(n.a, x + 0.55 * size, y, k, sc);
       // the overbar, a rule over the content
-      placed.push({ glyph: '\u2500', x: +(x + 0.42 * size).toFixed(2), y: +(y - 0.74 * size).toFixed(2), scale: +scale.toFixed(4), id: `bar#${placed.filter((p) => p.glyph === '\u2500').length + 1}`, rule: w + 0.14 * size });
-      return 0.55 * size + w + 0.12 * size;
+      placed.push({ glyph: '\u2500', x: +(x + (RADICAL - 0.1) * size).toFixed(2), y: +(barY + 0.03 * size).toFixed(2), scale: +scale.toFixed(4), id: `bar#${placed.filter((p) => p.glyph === '\u2500').length + 1}`, rule: w + 0.14 * size, term, ...(colour ? { color: colour } : {}) });
+      return RADICAL * size + w + 0.12 * size;
     }
     if (n.t === 'big') {
-      const big = 1.5;
-      const w = 0.62 * size * big;
+      const big = BIG[n.ch] ?? 1.5;
+      const w = bigWidth(n, k, sc);
       if (n.ch === '\u222B') {
-        // the integral keeps its scripts at its side
-        if (n.sup) walk(n.sup, x + w, y - 0.5 * size, k, 0.6 * sc);
-        if (n.sub) walk(n.sub, x + w, y + 0.24 * size, k, 0.6 * sc);
-        sym(n.ch, x, y, sc * big);
-        return w + (n.sup || n.sub ? 0.7 * size : 0);
+        // the integral keeps its scripts at its side, the lower one tucked under its slant (plan P10.5)
+        const g = symWidth(n.ch, sc * big);
+        // TeX's display integral: twice the size, centred on the axis, its limits at its top right and bottom left
+        if (n.sup) walk(n.sup, x + g - 0.05 * size, y - 1.155 * size * sc, k, SCRIPT * sc);
+        if (n.sub) walk(n.sub, x + g - 0.45 * size, y + 0.875 * size * sc, k, SCRIPT * sc);
+        sym(n.ch, x, y + 0.25 * size * sc, sc * big);
+        return w;
       }
-      sym(n.ch, x + (w - symWidth(n.ch, sc * big)) / 2, y, sc * big);
-      if (n.sup) walk(n.sup, x + w / 2 - width(n.sup, k, 0.6 * sc) / 2, y - 1.15 * size, k, 0.6 * sc);
-      if (n.sub) walk(n.sub, x + w / 2 - width(n.sub, k, 0.6 * sc) / 2, y + 0.62 * size, k, 0.6 * sc);
+      // a sum centred on the axis, its limits further off as TeX sets them in display style (plan P10.5)
+      sym(n.ch, x + (w - symWidth(n.ch, sc * big)) / 2, y + 0.125 * size * sc, sc * big);
+      if (n.sup) walk(n.sup, x + w / 2 - width(n.sup, k, SCRIPT * sc) / 2, y - 1.26 * size * sc, k, SCRIPT * sc);
+      if (n.sub) walk(n.sub, x + w / 2 - width(n.sub, k, SCRIPT * sc) / 2, y + 1.17 * size * sc, k, SCRIPT * sc);
       return w;
     }
     if (n.t === 'matrix') {
@@ -325,16 +355,16 @@ export function layout(node, size, glyphs) {
       const cellW = n.rows.map((r) => r.map((c) => width({ t: 'row', items: c }, k, sc)));
       for (let c = 0; c < cols; c++) colW.push(Math.max(0.2 * size, ...cellW.map((r) => r[c] ?? 0)));
       const hRow = 1.35 * size;
-      const totalW = colW.reduce((a, b) => a + b, 0) + (cols - 1) * 0.5 * size;
+      const totalW = colW.reduce((a, b) => a + b, 0) + (cols - 1) * COLSEP * size;
       const totalH = n.rows.length * hRow;
       // the cells start after the left delimiter's room (none for a bare matrix)
       const lead = n.delims === '' ? 0.1 * size : 0.45 * size;
       n.rows.forEach((r, ri) => {
-        let cx = x + lead + (totalW - colW.reduce((a, b) => a + b, 0) - (cols - 1) * 0.5 * size) / 2;
+        let cx = x + lead + (totalW - colW.reduce((a, b) => a + b, 0) - (cols - 1) * COLSEP * size) / 2;
         r.forEach((c, ci) => {
           const w = width({ t: 'row', items: c }, k, sc);
           walk({ t: 'row', items: c }, cx + (colW[ci] - w) / 2, y - totalH / 2 + hRow * (ri + 0.62), k, sc);
-          cx += colW[ci] + 0.5 * size;
+          cx += colW[ci] + COLSEP * size;
         });
       });
       // the delimiters, stretched over the rows about their middle (the renderer stretches a glyph about its own middle)
@@ -351,9 +381,50 @@ export function layout(node, size, glyphs) {
     return 0;
   };
   const symWidth = (ch, sc) => { const g = G[ch]; return g ? g.adv * sc * scale : 0.55 * size; };
+  // a big operator's room: its glyph, and its limits above and below (a sum) or beside (an integral) (plan P10.5)
+  function bigWidth(n, k, sc) {
+    const g = symWidth(n.ch, sc * (BIG[n.ch] ?? 1.5)), sup = n.sup ? width(n.sup, k, SCRIPT * sc) : 0, sub = n.sub ? width(n.sub, k, SCRIPT * sc) : 0;
+    if (n.ch === '\u222B') return g + Math.max(sup - 0.05 * size, sub - 0.45 * size, 0) + (n.sup || n.sub ? 0.08 * size : 0);
+    return Math.max(g, sup, sub);
+  }
   const markPad = (n) => (n.kind === 'boxed' ? 0.25 : 0.08) * size;
+  // the size of a fraction's parts: full at the formula's top, the script size inside another fraction or a script
+  function fracScale(sc) { return fracDepth === 0 && sc >= 0.99 ? sc : sc * SCRIPT; }
+  // TeX's spaces between the atoms of a row (plan P10.5): thick round a relation, medium round a binary sign, thin
+  // after an operator's name or a comma; none in scripts, where TeX leaves them out
+  function gapsOf(items, sc) {
+    if (sc < 0.8) return items.map(() => 0);
+    const cls = items.map(classOf);
+    // a binary sign with nothing to bind on its left (−x, a = −1) is an ordinary symbol, as in TeX
+    for (let j = 0; j < cls.length; j++) if (cls[j] === 'bin' && (j === 0 || ['bin', 'rel', 'open', 'punct', 'op'].includes(cls[j - 1]) || ['rel', 'close', 'punct'].includes(cls[j + 1]))) cls[j] = 'ord';
+    const mu = size / 18;
+    return cls.map((b, j) => {
+      if (j === 0) return 0;
+      const a = cls[j - 1];
+      if ((a === 'rel') !== (b === 'rel') && a !== 'open' && b !== 'close' && a !== 'punct') return 5 * mu;
+      if ((a === 'bin' || b === 'bin') && a !== 'open' && b !== 'close') return 4 * mu;
+      if (a === 'punct' || (a === 'op' && ['ord', 'op', 'open'].includes(b)) || (b === 'op' && ['ord', 'close'].includes(a))) return 3 * mu;
+      return 0;
+    });
+  }
   const w = walk(node, 0, 0, 0, 1);
   return { placed, width: w, marks, terms: term + 1 };
+}
+
+const BIN = new Set(['+', '−', '±', '∓', '×', '·', '⋅', '÷', '∘']), REL = new Set(['=', '<', '>', '≤', '≥', '≠', '≈', '→', '←', '∈', '≡', '∝', '∼', ':']);
+/** what kind of atom TeX takes a node for: the spacing between two follows from their kinds */
+function classOf(n) {
+  if (!n) return 'ord';
+  if (n.t === 'big' || (n.t === 'row' && n.op)) return 'op';
+  if (n.t === 'script') return n.base?.t === 'big' || n.base?.op ? 'op' : classOf(n.base) === 'close' ? 'close' : 'ord';
+  if (n.t === 'color' || n.t === 'mark') return classOf(n.a);
+  if (n.t !== 'sym') return 'ord';
+  if (BIN.has(n.ch)) return 'bin';
+  if (REL.has(n.ch)) return 'rel';
+  if ('([{'.includes(n.ch)) return 'open';
+  if (')]}'.includes(n.ch)) return 'close';
+  if (n.ch === ',' || n.ch === ';') return 'punct';
+  return 'ord';
 }
 
 /** the signs that end one term and start the next (plan P10.1) */
@@ -1356,7 +1427,7 @@ const formulaLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/math', name: 'math', version: '1.4.0', description: 'Formulas: a TeX subset laid out glyph by glyph in STIX Two Math, written on or changing like a proof on a board', api: 1 };
+export const meta = { id: 'tramme/math', name: 'math', version: '1.5.0', description: 'Formulas: a TeX subset laid out glyph by glyph in STIX Two Math, written on or changing like a proof on a board', api: 1 };
 export const nodes = [formula, variations, geometryNode, plotNode];
 export const tools = [formulaTool, variationTool, geometryTool, plotTool];
 export const checks = [formulaLegibility];
