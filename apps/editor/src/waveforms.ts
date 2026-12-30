@@ -11,6 +11,9 @@ const peaks = new Map<string, Float32Array | null>();
 /** bumped when peaks are ready: the clips that wait for them are drawn again */
 export const wavesReady = signal(0);
 
+/** a file read again (changed elsewhere, plan N14): its waveform and spectrogram made anew when next asked */
+export function forgetWaves(url: string) { peaks.delete(url); spectrograms.delete(url); }
+
 /** a file's whole sound decoded at once: for a container the piece-by-piece reader does not take */
 const wholeSound = (url: string, rate: number) => fetch(url).then((r) => r.arrayBuffer()).then((b) => new OfflineAudioContext(1, 1, rate).decodeAudioData(b));
 

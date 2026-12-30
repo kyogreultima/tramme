@@ -50,6 +50,12 @@ function keep(k: string, c: HTMLCanvasElement): boolean {
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** the thumbnail at a moment of a file, when it is ready; null asks for it (and the timeline repaints when it comes) */
+/** a medium read again (changed elsewhere, plan N14): its thumbs drawn anew */
+export function forgetFilm(asset: string) {
+  for (const k of [...cache.keys()]) if (k.startsWith(`${asset}|`)) { cache.delete(k); drawn.delete(k); }
+  filmVersion.value++;
+}
+
 export function filmThumb(asset: string, t: number): HTMLCanvasElement | null {
   const k = key(asset, t);
   drawn.set(k, filmVersion.peek());

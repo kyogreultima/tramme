@@ -187,6 +187,13 @@ boot().then(() => {
   void resumeMoves();
   // signed in, the preferences are the account's, the same on every device (prefs-sync.ts)
   startPrefsSync();
+  // the timecode drops frame numbers at 29.97 and 59.94 as the settings say (plan N3)
+  effect(() => setDropFrame(prefs.value.dropFrame));
+  // a medium saved over by another program read again: its files' versions noted as a project opens, compared when
+  // the window comes back (plan N14)
+  const catchChanges = () => { if (S.project.peek()?.id) void import('./media-use-run.ts').then((x) => x.catchMediaChanges()).catch(() => {}); };
+  effect(() => { if (S.project.value?.id) catchChanges(); });
+  window.addEventListener('focus', catchChanges);
   if (m) {
     trackPage(location.pathname);
     openProject(m[1]).catch((e) => {
@@ -199,8 +206,6 @@ boot().then(() => {
     startRouter();
     // each page of the home and the account, as the router changes them
     effect(() => trackPage(route.value.path));
-    // the timecode drops frame numbers at 29.97 and 59.94 as the settings say (plan N3)
-    effect(() => setDropFrame(prefs.value.dropFrame));
     render(<Pages />, root);
     lift();
     void answerNotices(query);

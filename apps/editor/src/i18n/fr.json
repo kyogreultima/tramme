@@ -1989,6 +1989,20 @@
     "inspectTheFirst": "Inspecter le premier",
     "camera": "Caméra (2,5D)"
   },
+  "mediaUse": {
+    "whereUsed": "Où il est utilisé",
+    "usedNowhere": "{name} n’est utilisé nulle part",
+    "reload": "Relire le fichier",
+    "reloaded": "Modifié ailleurs, relu : {list}",
+    "nothingUnused": "Tous les médias du projet servent",
+    "gather": "Rassembler le projet",
+    "gatherHint": "Retirer les médias qui ne servent nulle part et supprimer leurs fichiers",
+    "gatherTitle": "Rassembler le projet",
+    "gatherText": "{n} médias ne servent nulle part : {list}. Leurs fichiers seront supprimés, ce qui libère {mb} Mo. Vous ne pourrez pas revenir en arrière.",
+    "gatherYes": "Les supprimer",
+    "gathered": "{n} médias retirés, {mb} Mo libérés",
+    "fromFile": "Un fichier…"
+  },
   "panel": {
     "subtitlesNeedVideo": "{name} : déposez les sous-titres sur une vidéo, ou choisissez d'abord la vidéo.",
     "subtitlesEmpty": "{name} ne contient aucun sous-titre lisible.",
@@ -2093,7 +2107,6 @@
     "resetTransform": "Réinitialiser la transformation",
     "replaceMediaMenu": "Remplacer le média…",
     "replaceMedia": "Remplacer le média",
-    "noOtherMedia": "Le projet n’a pas d’autre média de ce type",
     "saveAsPreset": "Enregistrer comme preset",
     "revealInList": "Afficher dans la liste des calques",
     "precomposeChooseLayersFrom": "Précomposer : choisissez des calques du même groupe.",

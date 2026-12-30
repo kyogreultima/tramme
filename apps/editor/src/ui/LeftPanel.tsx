@@ -28,6 +28,8 @@ import { newSequenceFromAsset } from './timeline/place.ts';
 import { fillerCuts } from './FillerCuts.tsx';
 import { MediaBar, naming, useSpoken } from './MediaBar.tsx';
 import { relinkFiles } from '../relink-run.ts';
+import { assetUses } from '../media-use.ts';
+import { gatherProject, reloadMedia } from '../media-use-run.ts';
 import { clipFromRange } from '../subclips.ts';
 import { binsOf, filterAssets, removeTagOps, setBinOps, type AssetFilter } from '../bins.ts';
 import { assetData, preview } from '../preview.ts';
@@ -888,6 +890,14 @@ function Assets() {
       ...(a.type === 'audio' || a.type === 'video' || a.type === 'image' ? [{ label: t('panel.newSequenceFromMedia'), icon: 'film' as const, onClick: () => { void newSequenceFromAsset(id); } }] : []),
       ...(a.type === 'audio' || a.type === 'video' ? [transcribeItem(id)] : []),
       ...(a.type === 'image' ? [{ label: t('panel.animateTheFolderN', { n: imagesIn(doc, folderOf(a.src)).length }), icon: 'film' as const, onClick: () => animateFolder(folderOf(a.src)) }] : []),
+      ...(a.type === 'audio' || a.type === 'video' || a.type === 'image' ? [
+        { label: t('mediaUse.whereUsed'), icon: 'search' as const, onClick: () => {
+          const uses = assetUses(S.doc.peek(), id);
+          if (!uses.length) { toast(t('mediaUse.usedNowhere', { name: a.name || id })); return; }
+          openMenu(e, uses.map((u): MenuItem => ({ label: `${S.doc.peek().compositions[u.compId]?.name ?? u.compId} · ${u.name}`, onClick: () => { S.compId.value = u.compId; select([u.layerId]); } })));
+        } },
+        { label: t('mediaUse.reload'), icon: 'film' as const, onClick: () => { void reloadMedia([id]); } },
+      ] : []),
       { label: t('panel.removeFromProject'), icon: 'trash', onClick: () => commit(t('common.removeName', { name: a.name || id }), [{ op: 'remove', path: pointer('assets', id) }]) },
     ]);
   };
@@ -930,7 +940,8 @@ function Assets() {
           ))}
         </div>
       ))}
-      {byType.size > 0 && <div style={{ padding: 10 }}><button class="btn sm ghost" onClick={() => input.current?.click()}><Icon name="plus" />{t('panel.importFiles')}</button><button class="btn sm ghost" onClick={() => folderInput.current?.click()}><Icon name="folder" />{t('panel.importFolder')}</button></div>}
+      {byType.size > 0 && <div style={{ padding: 10, display: 'flex', flexWrap: 'wrap', gap: 4 }}><button class="btn sm ghost" onClick={() => input.current?.click()}><Icon name="plus" />{t('panel.importFiles')}</button><button class="btn sm ghost" onClick={() => folderInput.current?.click()}><Icon name="folder" />{t('panel.importFolder')}</button>
+        <button class="btn sm ghost" data-gather title={t('mediaUse.gatherHint')} onClick={() => { void gatherProject().catch((x) => toast((x as Error).message, 'error')); }}><Icon name="trash" />{t('mediaUse.gather')}</button></div>}
       {byType.size === 0 && <div style={{ padding: 10 }}><button class="btn sm ghost" onClick={(e) => packMenu(e, addPack)}><Icon name="plus" />{t('panel.addPack')}</button></div>}
     </div>
   );

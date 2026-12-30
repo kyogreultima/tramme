@@ -167,8 +167,23 @@ export function replaceMediaMenu(at: { clientX: number; clientY: number }, id: s
   const doc = S.doc.peek(), l = comp.peek().layers[id], m = l && mediaPropOf(l);
   if (!m) return;
   const list = Object.entries(doc.assets).filter(([aid, a]) => a.type === m.type && aid !== l.props?.[m.prop]);
-  if (!list.length) { toast(t('panel.noOtherMedia')); return; }
-  openMenu(at, list.map(([aid, a]) => ({ label: a.name ?? aid, icon: m.type === 'audio' ? 'audio' : m.type === 'video' ? 'film' : 'image', onClick: () => commit(t('panel.replaceMedia'), replaceMediaOps(S.doc.peek(), S.compId.peek(), id, aid)) })));
+  const compId = S.compId.peek();
+  // a file from the disk, brought in then put in the clip's place: its cuts, effects and length kept (plan N14)
+  const fromFile = () => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = `${m.type}/*`;
+    input.onchange = async () => {
+      if (!input.files?.length) return;
+      const { importFiles } = await import('./LeftPanel.tsx');
+      const [aid] = await importFiles(input.files);
+      if (aid && S.doc.peek().assets[aid]?.type === m.type) commit(t('panel.replaceMedia'), replaceMediaOps(S.doc.peek(), compId, id, aid));
+    };
+    input.click();
+  };
+  openMenu(at, [
+    { label: t('mediaUse.fromFile'), icon: 'folder', onClick: fromFile },
+    ...list.map(([aid, a]): MenuItem => ({ label: a.name ?? aid, icon: m.type === 'audio' ? 'audio' : m.type === 'video' ? 'film' : 'image', onClick: () => commit(t('panel.replaceMedia'), replaceMediaOps(S.doc.peek(), compId, id, aid)) })),
+  ]);
 }
 
 /** the ways to align, space and size, with their keys (plan K4) */

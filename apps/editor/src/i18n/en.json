@@ -1989,6 +1989,20 @@
     "inspectTheFirst": "Inspect the first",
     "camera": "Camera (2.5D)"
   },
+  "mediaUse": {
+    "whereUsed": "Where it is used",
+    "usedNowhere": "{name} is used nowhere",
+    "reload": "Read the file again",
+    "reloaded": "Changed elsewhere, read again: {list}",
+    "nothingUnused": "Every medium in the project is used",
+    "gather": "Gather the project",
+    "gatherHint": "Take out the media nothing uses and delete their files",
+    "gatherTitle": "Gather the project",
+    "gatherText": "{n} media are used nowhere: {list}. Their files will be deleted, which frees {mb} MB. This cannot be undone.",
+    "gatherYes": "Delete them",
+    "gathered": "{n} media taken out, {mb} MB freed",
+    "fromFile": "A file…"
+  },
   "panel": {
     "subtitlesNeedVideo": "{name}: drop the subtitles on a video, or choose the video first.",
     "subtitlesEmpty": "{name} holds no subtitle that could be read.",
@@ -2093,7 +2107,6 @@
     "resetTransform": "Reset the transform",
     "replaceMediaMenu": "Replace the media…",
     "replaceMedia": "Replace the media",
-    "noOtherMedia": "The project has no other media of this kind",
     "saveAsPreset": "Save as preset",
     "revealInList": "Show in the layer list",
     "precomposeChooseLayersFrom": "Precompose: choose layers from the same group.",
