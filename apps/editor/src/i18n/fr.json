@@ -8688,5 +8688,26 @@
     "open": "Ouvrir",
     "export": "Exporter la miniature",
     "kept": "Modèle de miniature"
+  },
+  "marks": {
+    "listed": "Repères listés",
+    "made": "Repère : {name}",
+    "family": {
+      "lines": "Flèches et traits",
+      "focus": "Montrer et énumérer",
+      "labels": "Étiquettes",
+      "time": "Le temps"
+    },
+    "name": {
+      "arrow-straight": "Flèche droite",
+      "arrow-curved": "Flèche courbe",
+      "arrow-hand": "Flèche à la main",
+      "arrow-loop": "Flèche en boucle",
+      "arrow-double": "Double flèche",
+      "arrow-block": "Flèche pleine",
+      "circle-hand": "Entouré à la main",
+      "underline-hand": "Souligné à la main",
+      "brackets": "Crochets"
+    }
   }
 }

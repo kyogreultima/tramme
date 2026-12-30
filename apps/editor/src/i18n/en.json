@@ -6043,5 +6043,26 @@
     "open": "Open",
     "export": "Export the thumbnail",
     "kept": "Thumbnail design"
+  },
+  "marks": {
+    "listed": "Marks listed",
+    "made": "Mark: {name}",
+    "family": {
+      "lines": "Arrows and lines",
+      "focus": "Point and list",
+      "labels": "Labels",
+      "time": "Time"
+    },
+    "name": {
+      "arrow-straight": "Straight arrow",
+      "arrow-curved": "Curved arrow",
+      "arrow-hand": "Hand-drawn arrow",
+      "arrow-loop": "Looping arrow",
+      "arrow-double": "Double arrow",
+      "arrow-block": "Solid arrow",
+      "circle-hand": "Circled by hand",
+      "underline-hand": "Underlined by hand",
+      "brackets": "Brackets"
+    }
   }
 }

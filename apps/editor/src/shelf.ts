@@ -23,6 +23,7 @@ import { putLookOps } from './look-stack.ts';
 import { CARD_FIELDS, CARD_NAMES, CARD_SAMPLES, CARDS } from './title-cards.ts';
 import { INTRO_NAMES, INTROS } from './intros.ts';
 import { END_SCREEN_NAMES, END_SCREENS } from './end-screens.ts';
+import { MARK_FAMILY_NAMES, MARK_NAMES, MARKS } from './marks.ts';
 import { SHOW_NAMES, SHOW_PACKAGES } from './show-packages.ts';
 import { CAMERA_MOVE_NAMES, CAMERA_MOVES } from './camera-moves.ts';
 import { choiceFits, lonePlan, sfxTime, TRANSITION_KINDS, TRANSITION_NAMES, transitionChoices, transitionPlan, type TransitionChoice } from './transitions.ts';
@@ -183,6 +184,8 @@ export function shelfEntries(reg: Registry): ShelfEntry[] {
   if (tools.has('intro')) for (const x of INTROS) out.push({ id: `intro:${x.id}`, category: 'titles', group: m('shelf.groupIntros'), title: INTRO_NAMES[x.id], detail: `${x.duration} s`, words: words(INTRO_NAMES[x.id], x.id, 'intro', 'introduction', 'opening'), action: { kind: 'tool', tool: 'intro', input: { intro: x.id }, required: ['text'], sample: { text: 'Tramme', subtitle: 'A film in three parts', kicker: 'Episode one' } } });
   // the end screens (plan F12.2)
   if (tools.has('end-screen')) for (const x of END_SCREENS) out.push({ id: `end:${x.id}`, category: 'titles', group: m('shelf.groupEnds'), title: END_SCREEN_NAMES[x.id], words: words(END_SCREEN_NAMES[x.id], x.id, 'end screen', 'outro', 'subscribe'), action: { kind: 'tool', tool: 'end-screen', input: { screen: x.id, at: 0, duration: 5 }, required: [], sample: { subtitle: '@tramme', items: 'tramme.app\n@tramme\nnewsletter' } } });
+  // animated marks (plan F7): in the Layers tab, a folder by family
+  if (tools.has('mark')) for (const x of MARKS) out.push({ id: `mark:${x.id}`, category: 'layers', group: MARK_FAMILY_NAMES[x.family], title: MARK_NAMES[x.id], words: words(MARK_NAMES[x.id], MARK_FAMILY_NAMES[x.family], x.id, 'mark', 'repère', 'arrow', 'flèche'), action: { kind: 'tool', tool: 'mark', input: { mark: x.id }, required: [] } });
   // the show packages (plan F12.3)
   if (tools.has('show-package')) for (const x of SHOW_PACKAGES) out.push({ id: `show:${x.id}`, category: 'titles', group: m('shelf.groupShows'), title: SHOW_NAMES[x.id], words: words(SHOW_NAMES[x.id], x.id, 'show package', 'series', 'branding'), action: { kind: 'tool', tool: 'show-package', input: { show: x.id }, required: ['title'], sample: { title: 'Tramme', subtitle: 'Episode 1', name: 'Alex Morgan', role: 'Host', handle: '@tramme' } } });
   // the animations: each entrance, each as an exit, each loop
@@ -394,7 +397,8 @@ function queryWords(query: string): string[] {
   let q = ` ${fold(query).replace(/\s+/g, ' ').trim()} `;
   const phrases: string[] = [];
   for (const g of GROUPS) for (const x of g) if (x.includes(' ') && q.includes(` ${x} `)) { phrases.push(x); q = q.replace(` ${x} `, ' '); }
-  return [...phrases, ...q.split(' ').filter((w) => w && !SMALL.has(w))];
+  // a word with a hyphen or an apostrophe (« hand-drawn », « l'image ») is searched as its parts, as the names are cut
+  return [...phrases, ...q.split(/[^a-z0-9]+/).filter((w) => w && !SMALL.has(w))];
 }
 
 /** the entries a query finds, best first: every word of it (or a synonym) begins a word of the entry's names, words or details */
