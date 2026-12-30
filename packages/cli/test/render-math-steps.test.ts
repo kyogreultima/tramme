@@ -1,7 +1,7 @@
 // A formula's steps (plan P10.1) drawn by Chrome: a lit term's band behind its glyph in the accent, a framed term's
 // rectangle round it, and the change between two steps moving its terms one after another. Then a matrix's
-// delimiters stretched over its rows, and a variation table with its arrows (plan P10.2). Contributors without
-// Chrome skip it.
+// delimiters stretched over its rows, and a variation table with its arrows (plan P10.2). A figure whose construction
+// follows a moving point (plan P10.3). Contributors without Chrome skip it.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHROME } from '../src/browser.ts';
@@ -80,5 +80,19 @@ describe.skipIf(!CHROME)('a formula stepped through', () => {
     expect(Math.abs(lowX - sx / n)).toBeLessThan(W / 6);
     const half = await pictureOf('math.variations', { rows, size: 40, progress: 0.4 });
     expect(count(half, reddish)).toBeLessThan(count(px, reddish));
+  }, 60_000);
+
+  it('draws a figure whose foot and altitude follow the moving point (plan P10.3)', async () => {
+    const figure = 'A = (0, 0)\nB = (4, 0)\nC = (1, 3) -> (3, 2)\npolygon A B C\nH = foot C A B\nsegment C H\nright C H B';
+    const at = async (motion: number) => pictureOf('math.geometry', { figure, motion, size: [800, 480], labelSize: 32 });
+    // the moving point in the accent: its red dot further right once moved
+    const redX = (px: Uint8Array | number[]) => { let s = 0, n = 0; for (let i = 0; i < W * H; i++) if (reddish(px[i * 3], px[i * 3 + 1], px[i * 3 + 2])) { s += i % W; n++; } return n ? s / n : -1; };
+    const before = await at(0), after = await at(1);
+    expect(redX(before)).toBeGreaterThan(0);
+    expect(redX(after) - redX(before)).toBeGreaterThan(100);
+    // the altitude: a dark vertical run under C in both, at C's x
+    const vertical = (px: Uint8Array | number[], x: number) => { let n = 0; for (let y = 0; y < H; y++) for (let dx = -2; dx <= 2; dx++) if (px[(y * W + Math.round(x) + dx) * 3] < 90) { n++; break; } return n; };
+    expect(vertical(before, redX(before))).toBeGreaterThan(150);
+    expect(vertical(after, redX(after))).toBeGreaterThan(150);
   }, 60_000);
 });

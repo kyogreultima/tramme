@@ -43,7 +43,7 @@ import { project, findPlace, greatCircle, zoomPath, fold, toFrame, placeLabels, 
 import * as maps from '../../../plugins/maps.js';
 import { barsAt, meterAt, soundTime } from '../../../plugins/audiogram.js';
 import * as audiogram from '../../../plugins/audiogram.js';
-import { parseTex, layout, matchSymbols, termProgress, stepAt, formulasOf, parseVariations, variationLayout } from '../../../plugins/math.js';
+import { parseTex, layout, matchSymbols, termProgress, stepAt, formulasOf, parseVariations, variationLayout, parseGeometry, geometryPoints, geometryLayout } from '../../../plugins/math.js';
 import * as math from '../../../plugins/math.js';
 import { resample, bestStart, marchingSquares, tornEdge, liquidField, pairContours, aligned, sheetOf } from '../../../plugins/matter.js';
 import * as matter from '../../../plugins/matter.js';
@@ -1085,6 +1085,46 @@ describe('math', () => {
     expect(layer.props.progress.$k.map((k: any) => k.v)).toEqual([0, 1]);
     expect(Object.values(next.assets).some((x: any) => x.name === 'Math glyphs')).toBe(true);
     expect(out.text).toMatch(/3 values of x/);
+  });
+
+  it('draws a figure whose construction follows a moving point (plan P10.3)', async () => {
+    const text = 'A = (0, 0)\nB = (4, 0)\nC = (1, 3) -> (3, 2)\npolygon A B C\nH = foot C A B\nsegment C H\nM = mid A C\nI = cross A B C H\ncircle M A\nangle B A C\nright C H B';
+    const fig = parseGeometry(text);
+    expect(fig.defs.map((d: any) => d.kind)).toEqual(['at', 'at', 'at', 'foot', 'mid', 'cross']);
+    // the foot, the midpoint and the crossing follow C as it moves
+    for (const m of [0, 0.5, 1]) {
+      const P = geometryPoints(fig, m) as Record<string, number[]>;
+      const C = [1 + 2 * m, 3 - m];
+      expect(P.C).toEqual(C);
+      expect(P.H).toEqual([C[0], 0]);
+      expect(P.M).toEqual([C[0] / 2, C[1] / 2]);
+      expect(P.I[0]).toBeCloseTo(C[0], 9);
+    }
+    expect(() => parseGeometry('A = (0, 0)\nsegment A B')).toThrow(/"B" is not a point/);
+    expect(() => parseGeometry('A = (0, 0)\nB = half A')).toThrow(/a point is/);
+    expect(() => parseGeometry('A = (0, 0)\nhexagon A')).toThrow(/neither a point nor a part/);
+    // in px: y up as on paper, every point inside the box at both ends of the move, the circle through A
+    for (const m of [0, 1]) {
+      const L = geometryLayout(text, m, 800, 600) as any;
+      for (const [x, y] of Object.values(L.points) as number[][]) { expect(Math.abs(x)).toBeLessThan(400); expect(Math.abs(y)).toBeLessThan(300); }
+      expect(L.points.C[1]).toBeLessThan(L.points.A[1]);
+      const circle = L.parts.find((q: any) => q.kind === 'circle');
+      expect(Math.hypot(L.points.A[0] - circle.at[0], L.points.A[1] - circle.at[1])).toBeCloseTo(circle.r, 6);
+      // the right angle's square sits at the foot
+      const sq = L.parts[L.parts.length - 1].pts;
+      expect(Math.hypot(sq[1][0] - L.points.H[0], sq[1][1] - L.points.H[1])).toBeGreaterThan(0);
+    }
+    // drawn on in order: more strokes as the progress goes
+    const strokes = (progress: number) => { const ctx = recorder(); math.nodes[2].render.canvas2d!(ctx, { figure: text, glyphs: 'g', progress, motion: 0, size: [800, 600], labelSize: 32, fill: '#fff', accent: '#2ec4b6' } as never, { asset: () => glyphs } as never); return ctx.calls.filter((c) => c.startsWith('stroke(')).length; };
+    expect(strokes(0)).toBe(0);
+    expect(strokes(0.5)).toBeGreaterThan(0);
+    expect(strokes(1)).toBeGreaterThan(strokes(0.5));
+    // the tool: drawn on, then the moving point carried
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 8 });
+    const out = await runTool(math.tools[2], doc, { figure: text.split('\n') });
+    const layer = (out.ops.find((o: any) => o.path.startsWith('/compositions/')) as any).value.layers.g;
+    expect(layer.props.motion.$k[0].t).toBeGreaterThan(layer.props.progress.$k[1].t);
+    expect(out.text).toMatch(/6 points and 5 parts/);
   });
 });
 

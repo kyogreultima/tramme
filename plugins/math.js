@@ -704,6 +704,199 @@ const variations = {
   },
 };
 
+// ── the geometry ─────────────────────────────────────────────
+const NUM = '(-?\\d+(?:\\.\\d+)?)';
+const PT = new RegExp(`^\\(\\s*${NUM}\\s*,\\s*${NUM}\\s*\\)$`);
+
+/**
+ * A figure written one line each (plan P10.3): points `A = (0, 0)`, a point that moves `C = (1, 3) -> (3, 1)`, points
+ * made from others (`M = mid A B`, `P = on A B 0.25`, `H = foot C A B`, `I = cross A B C D`), and what is drawn:
+ * `segment A B`, `line A B`, `ray A B`, `circle A B` (centred on A, through B), `circle O 2`, `polygon A B C`,
+ * `angle B A C` (the arc at A), `right A H C` (a right angle at H). Every part follows its points: move C and the
+ * foot, the circle and the angle follow. `motion` (0 to 1) says how far the moving points have gone.
+ */
+export function parseGeometry(text) {
+  const defs = [], draws = [], names = new Set();
+  String(text ?? '').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean).forEach((line, k) => {
+    const where = `line ${k + 1}`;
+    const need = (id) => { if (!names.has(id)) throw new Error(`${where}: "${id}" is not a point defined above`); return id; };
+    const def = /^([A-Za-z][\w']*)\s*=\s*(.+)$/.exec(line);
+    if (def) {
+      const [, id, rest] = def;
+      const move = rest.split('->').map((x) => x.trim());
+      const at = PT.exec(move[0]);
+      if (at) {
+        const to = move[1] ? PT.exec(move[1]) : null;
+        if (move[1] && !to) throw new Error(`${where}: "${move[1]}" is not a point (x, y)`);
+        defs.push({ id, kind: 'at', from: [+at[1], +at[2]], to: to ? [+to[1], +to[2]] : null });
+      } else {
+        const w = rest.split(/\s+/);
+        const arity = { mid: 2, on: 3, foot: 3, cross: 4 }[w[0]];
+        if (!arity || w.length !== arity + 1) throw new Error(`${where}: a point is (x, y), "mid A B", "on A B 0.5", "foot C A B" or "cross A B C D" (found "${rest}")`);
+        const args = w.slice(1);
+        if (w[0] === 'on') { need(args[0]); need(args[1]); if (!Number.isFinite(+args[2])) throw new Error(`${where}: "on A B t" takes a number`); }
+        else args.forEach(need);
+        defs.push({ id, kind: w[0], args });
+      }
+      names.add(id);
+      draws.push({ kind: 'point', args: [id], line: k + 1 });
+      return;
+    }
+    const w = line.split(/\s+/), arity = { segment: 2, line: 2, ray: 2, circle: 2, polygon: -3, angle: 3, right: 3 }[w[0]];
+    if (arity === undefined) throw new Error(`${where}: "${line}" is neither a point nor a part (segment, line, ray, circle, polygon, angle, right)`);
+    const args = w.slice(1);
+    if (arity < 0 ? args.length < -arity : args.length !== arity) throw new Error(`${where}: "${w[0]}" takes ${arity < 0 ? `${-arity} points or more` : `${arity} points`}`);
+    if (w[0] === 'circle' && !names.has(args[1]) && Number.isFinite(+args[1])) need(args[0]);
+    else args.forEach(need);
+    draws.push({ kind: w[0], args, line: k + 1 });
+  });
+  if (!defs.length) throw new Error('the figure has no point');
+  return { defs, draws };
+}
+
+/** the figure's points where `motion` puts them, each made from those above it */
+export function geometryPoints(fig, motion = 0) {
+  const P = {};
+  const m = Math.min(1, Math.max(0, motion));
+  for (const d of fig.defs) {
+    const a = (i) => P[d.args[i]];
+    if (d.kind === 'at') P[d.id] = d.to ? [d.from[0] + (d.to[0] - d.from[0]) * m, d.from[1] + (d.to[1] - d.from[1]) * m] : d.from;
+    else if (d.kind === 'mid') P[d.id] = [(a(0)[0] + a(1)[0]) / 2, (a(0)[1] + a(1)[1]) / 2];
+    else if (d.kind === 'on') { const t = +d.args[2]; P[d.id] = [a(0)[0] + (a(1)[0] - a(0)[0]) * t, a(0)[1] + (a(1)[1] - a(0)[1]) * t]; }
+    else if (d.kind === 'foot') {
+      const [c, p, q] = [a(0), a(1), a(2)], dx = q[0] - p[0], dy = q[1] - p[1], len = dx * dx + dy * dy || 1;
+      const t = ((c[0] - p[0]) * dx + (c[1] - p[1]) * dy) / len;
+      P[d.id] = [p[0] + dx * t, p[1] + dy * t];
+    } else if (d.kind === 'cross') {
+      const [p1, p2, p3, p4] = [a(0), a(1), a(2), a(3)];
+      const den = (p1[0] - p2[0]) * (p3[1] - p4[1]) - (p1[1] - p2[1]) * (p3[0] - p4[0]);
+      if (Math.abs(den) < 1e-9) P[d.id] = [NaN, NaN];
+      else {
+        const t = ((p1[0] - p3[0]) * (p3[1] - p4[1]) - (p1[1] - p3[1]) * (p3[0] - p4[0])) / den;
+        P[d.id] = [p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t];
+      }
+    }
+  }
+  return P;
+}
+
+/**
+ * The figure in px: the view fitted to every point's path and every circle (y up, as on paper), each part's
+ * geometry at this motion, in the order written. Lines and rays run to the view's edge.
+ */
+export function geometryLayout(text, motion, w, h) {
+  const fig = parseGeometry(text);
+  // the view: every point at both ends of its move, and the circles' extents
+  const ends = [geometryPoints(fig, 0), geometryPoints(fig, 1), geometryPoints(fig, motion)];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const grow = ([x, y], r = 0) => { if (!Number.isFinite(x) || !Number.isFinite(y)) return; x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r); };
+  for (const P of ends) {
+    for (const v of Object.values(P)) grow(v);
+    for (const d of fig.draws) if (d.kind === 'circle') { const c = P[d.args[0]], r = P[d.args[1]] ? Math.hypot(P[d.args[1]][0] - c[0], P[d.args[1]][1] - c[1]) : +d.args[1]; grow(c, r); }
+  }
+  const span = Math.max(x1 - x0, y1 - y0, 1e-6), margin = span * 0.12;
+  const k = Math.min(w / (x1 - x0 + margin * 2 || 1), h / (y1 - y0 + margin * 2 || 1));
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const toPx = ([x, y]) => [(x - cx) * k, -(y - cy) * k];
+  const P = geometryPoints(fig, motion), at = (id) => toPx(P[id]);
+  const reach = Math.hypot(w, h);
+  const parts = fig.draws.map((d) => {
+    const [a, b, c] = d.args.map((id) => (P[id] ? at(id) : null));
+    if (d.kind === 'point') return { kind: 'point', name: d.args[0], at: a };
+    if (d.kind === 'segment') return { kind: 'path', pts: [a, b] };
+    if (d.kind === 'polygon') return { kind: 'path', pts: [...d.args.map(at), at(d.args[0])] };
+    if (d.kind === 'line' || d.kind === 'ray') {
+      const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, ux = (dx / len) * reach, uy = (dy / len) * reach;
+      return { kind: 'path', pts: d.kind === 'line' ? [[a[0] - ux, a[1] - uy], [a[0] + ux, a[1] + uy]] : [a, [a[0] + ux, a[1] + uy]] };
+    }
+    if (d.kind === 'circle') return { kind: 'circle', at: a, r: b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : +d.args[1] * k };
+    // an angle's arc at its middle point, from the first ray to the second the short way round; a right angle's square
+    const v1 = [a[0] - b[0], a[1] - b[1]], v2 = [c[0] - b[0], c[1] - b[1]];
+    const a1 = Math.atan2(v1[1], v1[0]); let a2 = Math.atan2(v2[1], v2[0]);
+    let sweep = a2 - a1; while (sweep > Math.PI) sweep -= Math.PI * 2; while (sweep < -Math.PI) sweep += Math.PI * 2;
+    // the same size everywhere in the figure, smaller only on a short side
+    const arm = Math.min(Math.hypot(...v1), Math.hypot(...v2)), r = Math.min(arm * 0.45, reach * 0.045);
+    if (d.kind === 'angle') return { kind: 'arc', at: b, r, from: a1, sweep };
+    const u1 = v1.map((x) => (x / (Math.hypot(...v1) || 1)) * r * 0.6), u2 = v2.map((x) => (x / (Math.hypot(...v2) || 1)) * r * 0.6);
+    return { kind: 'path', pts: [[b[0] + u1[0], b[1] + u1[1]], [b[0] + u1[0] + u2[0], b[1] + u1[1] + u2[1]], [b[0] + u2[0], b[1] + u2[1]]] };
+  });
+  return { parts, scale: k, points: Object.fromEntries(Object.keys(P).map((id) => [id, at(id)])) };
+}
+
+const geometryNode = {
+  type: 'math.geometry', title: 'Geometry', category: 'Math',
+  description: 'a figure of points, segments, lines, circles and angles defined from each other, drawn in order, its parts following when a point moves',
+  ai: { when: 'a geometry lesson: a triangle and its altitude, a circle through a point, a midpoint, a moving point whose construction follows', avoid: 'a figure the model did not check; more than a dozen parts on screen' },
+  props: {
+    figure: { type: 'string', default: 'A = (0, 0)\nB = (4, 0)\nC = (1, 3) -> (3, 2.5)\npolygon A B C\nH = foot C A B\nsegment C H\nright C H B', label: 'Figure', animatable: false, description: 'one line each: points "A = (0, 0)", a moving point "C = (1, 3) -> (3, 1)", "M = mid A B", "H = foot C A B", "I = cross A B C D", "P = on A B 0.5"; parts "segment A B", "line A B", "ray A B", "circle A B", "circle O 2", "polygon A B C", "angle B A C", "right A H C"' },
+    glyphs: { type: 'asset', assetType: 'json', default: null, nullable: true, packFile: 'glyphs.json', label: 'Glyphs', animatable: false, description: 'the font\'s glyph table, copied into the project by the formula tool' },
+    progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'the figure drawn on, part by part, in the order written' },
+    motion: { type: 'number', default: 0, min: 0, max: 1, step: 0.001, label: 'Motion', description: 'how far the moving points have gone, from their first place (0) to their last (1)' },
+    size: { type: 'vec2', default: [800, 600], unit: 'px', label: 'Size' },
+    labelSize: { type: 'number', default: 36, min: 12, unit: 'px', label: 'Label size' },
+    fill: { type: 'paint', default: '@text', label: 'Ink' },
+    accent: { type: 'paint', default: '@accent', label: 'Accent', description: 'the colour of the moving points and of the angles' },
+  },
+  bounds(p) { const [w, h] = p.size ?? [800, 600]; return { x: -w / 2, y: -h / 2, w, h }; },
+  render: {
+    canvas2d(ctx, p, host) {
+      let glyphs = null;
+      try { glyphs = p.glyphs ? host.asset(p.glyphs) : null; } catch { glyphs = null; }
+      const [w, h] = p.size ?? [800, 600], ink = typeof p.fill === 'string' ? p.fill : '#F4F5F7', accent = typeof p.accent === 'string' ? p.accent : ink;
+      const L = geometryLayout(p.figure, p.motion ?? 0, w, h);
+      const fig = parseGeometry(p.figure);
+      const moving = new Set(fig.defs.filter((d) => d.kind === 'at' && d.to).map((d) => d.id));
+      const n = L.parts.length, pr = Math.min(1, Math.max(0, p.progress ?? 1));
+      const uOf = (i) => Math.min(1, Math.max(0, pr * n * 1.15 - i * 1.15 + 0.15));
+      const lw = Math.max(1.5, Math.min(w, h) * 0.006), dot = Math.max(3, Math.min(w, h) * 0.011);
+      ctx.save();
+      // the parts drawn on in order, clipped to the layer's box (a line runs to the edge)
+      ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.clip();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      L.parts.forEach((part, i) => {
+        const u = uOf(i);
+        if (u <= 0 || part.kind === 'point') return;
+        ctx.strokeStyle = part.kind === 'arc' ? accent : ink;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        if (part.kind === 'path') {
+          // drawn on along its length
+          const segs = part.pts.slice(1).map((q, j) => Math.hypot(q[0] - part.pts[j][0], q[1] - part.pts[j][1]));
+          let left = segs.reduce((a, b) => a + b, 0) * u;
+          ctx.moveTo(...part.pts[0]);
+          for (let j = 0; j < segs.length && left > 0; j++) {
+            const f = Math.min(1, left / (segs[j] || 1)), a = part.pts[j], b = part.pts[j + 1];
+            ctx.lineTo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
+            left -= segs[j];
+          }
+        } else if (part.kind === 'circle') ctx.arc(part.at[0], part.at[1], Math.max(0, part.r), -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * u);
+        else if (part.kind === 'arc') ctx.arc(part.at[0], part.at[1], part.r, part.from, part.from + part.sweep * u, part.sweep < 0);
+        ctx.stroke();
+      });
+      // the points over the lines, each with its name beside it, away from the figure's middle
+      const names = Object.keys(L.points);
+      const centre = names.reduce((acc, id) => [acc[0] + L.points[id][0] / names.length, acc[1] + L.points[id][1] / names.length], [0, 0]);
+      L.parts.forEach((part, i) => {
+        if (part.kind !== 'point') return;
+        const u = uOf(i);
+        if (u <= 0 || !Number.isFinite(part.at[0])) return;
+        ctx.globalAlpha = Math.min(1, u * 1.5);
+        ctx.fillStyle = moving.has(part.name) ? accent : ink;
+        ctx.beginPath(); ctx.arc(part.at[0], part.at[1], dot, 0, Math.PI * 2); ctx.fill();
+        if (glyphs?.glyphs) {
+          const laid = laidOut(part.name, p.labelSize ?? 36, glyphs);
+          let dx = part.at[0] - centre[0], dy = part.at[1] - centre[1];
+          const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+          const off = (p.labelSize ?? 36) * 0.75, lx = part.at[0] + dx * off - laid.width / 2, ly = part.at[1] + dy * off + (p.labelSize ?? 36) * 0.32;
+          for (const g of laid.placed) if (!g.rule) fillGlyph(ctx, glyphs, { ...g, x: lx + g.x, y: ly + g.y, alpha: Math.min(1, u * 1.5) }, ink);
+        }
+        ctx.globalAlpha = 1;
+      });
+      ctx.restore();
+    },
+  },
+};
+
 // ── the tool ─────────────────────────────────────────────────
 const GLYPHS_PATH = 'assets/math/glyphs.json';
 
@@ -756,6 +949,49 @@ const variationTool = {
     };
     ops.push({ op: 'add', path: '/compositions/' + cid, value: { name: 'Variation table', width: comp.width, height: comp.height, fps: comp.fps ?? 30, duration: dur, background: comp.background, layers: { t: layer }, order: ['t'] } });
     return { ops, label: 'Variation table', text: `A variation table of ${L.n} values of x and ${L.rows.length - 1} rows at ${em} px, revealed from left to right over ${L.slots} columns, on screen ${dur.toFixed(1)} s.${em === floor && room < 1 ? ' It is at the smallest size that reads: fewer values of x would let it grow.' : ''}` };
+  },
+};
+
+const geometryTool = {
+  name: 'geometry', title: 'Draw a figure',
+  description: 'a geometry figure written one line each (points, midpoints, feet, segments, lines, circles, angles), drawn on in order, a moving point carrying its construction with it',
+  input: {
+    type: 'object',
+    properties: {
+      figure: { type: 'array', items: { type: 'string' }, title: 'Figure', description: '["A = (0, 0)", "B = (4, 0)", "C = (1, 3) -> (3, 2.5)", "polygon A B C", "H = foot C A B", "segment C H", "right C H B"]' },
+      seconds: { type: 'number', title: 'Seconds' },
+    },
+    required: ['figure'],
+  },
+  ai: { when: 'a construction shown step by step, then a point moved to show what stays true', avoid: 'coordinates not checked; a figure crowded past a dozen parts' },
+  async run({ figure, seconds }, ctx) {
+    const comp = ctx.doc.compositions[ctx.compId];
+    const text = (Array.isArray(figure) ? figure : String(figure ?? '').split('\n')).map((r) => String(r).trim()).filter(Boolean).join('\n');
+    const fig = parseGeometry(text);
+    let glyphs;
+    try { glyphs = JSON.parse(await ctx.packFile('glyphs.json')); } catch { glyphs = null; }
+    if (!glyphs?.glyphs) throw new Error('the font\'s glyph table is missing beside the pack');
+    const ops = [];
+    const gid = await glyphAsset(ctx, glyphs, ops);
+    const moves = fig.defs.some((d) => d.kind === 'at' && d.to);
+    const draw = Math.max(1.5, fig.draws.length * 0.45);
+    const dur = Math.max(3, Math.min(30, seconds ?? 0.2 + draw + (moves ? 3.2 : 1.5)));
+    const r3 = (x) => Math.round(x * 1000) / 1000;
+    const side = Math.round(Math.min(comp.width, comp.height) * 0.8);
+    const portrait = comp.height > comp.width;
+    const cid = 'geometry-' + Date.now().toString(36);
+    const layer = {
+      type: 'math.geometry', name: 'Figure', in: 0.2, out: dur,
+      transform: { position: [Math.round(comp.width / 2), Math.round(comp.height / 2)] },
+      props: {
+        figure: text, glyphs: gid, size: portrait ? [side, Math.round(side * 1.2)] : [Math.round(side * 1.4), side], labelSize: Math.max(24, Math.round(comp.height * 0.033)),
+        fill: ctx.doc.tokens?.text?.type === 'color' ? '@text' : '#F4F5F7',
+        progress: { $k: [{ t: 0.2, v: 0 }, { t: r3(0.2 + draw), v: 1 }] },
+        ...(moves ? { motion: { $k: [{ t: r3(0.2 + draw + 0.5), v: 0, ease: [0.45, 0, 0.55, 1] }, { t: r3(0.2 + draw + 2.7), v: 1 }] } } : {}),
+      },
+    };
+    ops.push({ op: 'add', path: '/compositions/' + cid, value: { name: 'Figure', width: comp.width, height: comp.height, fps: comp.fps ?? 30, duration: dur, background: comp.background, layers: { g: layer }, order: ['g'] } });
+    return { ops, label: 'Figure', text: `A figure of ${fig.defs.length} points and ${fig.draws.filter((d) => d.kind !== 'point').length} parts, drawn on in ${draw.toFixed(1)} s${moves ? ', then its moving points carried to their last place, the construction following' : ''}; on screen ${dur.toFixed(1)} s.` };
   },
 };
 
@@ -856,9 +1092,9 @@ const formulaLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/math', name: 'math', version: '1.2.0', description: 'Formulas: a TeX subset laid out glyph by glyph in STIX Two Math, written on or changing like a proof on a board', api: 1 };
-export const nodes = [formula, variations];
-export const tools = [formulaTool, variationTool];
+export const meta = { id: 'tramme/math', name: 'math', version: '1.3.0', description: 'Formulas: a TeX subset laid out glyph by glyph in STIX Two Math, written on or changing like a proof on a board', api: 1 };
+export const nodes = [formula, variations, geometryNode];
+export const tools = [formulaTool, variationTool, geometryTool];
 export const checks = [formulaLegibility];
 export const messages = {
   fr: {
@@ -870,6 +1106,14 @@ export const messages = {
     'Formula': 'Formule', 'Show a formula': 'Montrer une formule', 'Formula legibility': 'Lisibilité d’une formule',
     'TeX': 'TeX', 'Changes into': 'Devient', 'Glyphs': 'Glyphes', 'Progress': 'Progression', 'Size': 'Corps', 'Colours': 'Couleurs', 'Ink': 'Encre',
     'Seconds': 'Secondes', 'Steps': 'Étapes', 'Step': 'Étape',
+    'Geometry': 'Géométrie', 'Draw a figure': 'Tracer une figure', 'Figure': 'Figure', 'Motion': 'Mouvement', 'Label size': 'Taille des noms',
+    'a figure of points, segments, lines, circles and angles defined from each other, drawn in order, its parts following when a point moves': 'une figure de points, segments, droites, cercles et angles définis les uns par les autres, tracée dans l’ordre, ses éléments suivant quand un point bouge',
+    'one line each: points "A = (0, 0)", a moving point "C = (1, 3) -> (3, 1)", "M = mid A B", "H = foot C A B", "I = cross A B C D", "P = on A B 0.5"; parts "segment A B", "line A B", "ray A B", "circle A B", "circle O 2", "polygon A B C", "angle B A C", "right A H C"': 'une ligne chacun : des points « A = (0, 0) », un point qui bouge « C = (1, 3) -> (3, 1) », « M = mid A B » (milieu), « H = foot C A B » (pied de la perpendiculaire), « I = cross A B C D » (intersection), « P = on A B 0.5 » ; des éléments « segment A B », « line A B » (droite), « ray A B » (demi-droite), « circle A B », « circle O 2 », « polygon A B C », « angle B A C », « right A H C » (angle droit)',
+    'the figure drawn on, part by part, in the order written': 'la figure tracée élément par élément, dans l’ordre écrit',
+    'how far the moving points have gone, from their first place (0) to their last (1)': 'le chemin fait par les points qui bougent, de leur première place (0) à la dernière (1)',
+    'the colour of the moving points and of the angles': 'la couleur des points qui bougent et des angles',
+    'a geometry figure written one line each (points, midpoints, feet, segments, lines, circles, angles), drawn on in order, a moving point carrying its construction with it': 'une figure de géométrie écrite une ligne par élément (points, milieux, pieds, segments, droites, cercles, angles), tracée dans l’ordre, un point qui bouge emportant sa construction',
+    '["A = (0, 0)", "B = (4, 0)", "C = (1, 3) -> (3, 2.5)", "polygon A B C", "H = foot C A B", "segment C H", "right C H B"]': '[« A = (0, 0) », « B = (4, 0) », « C = (1, 3) -> (3, 2.5) », « polygon A B C », « H = foot C A B », « segment C H », « right C H B »]',
     'Variation table': 'Tableau de variation', 'Show a variation table': 'Montrer un tableau de variation', 'Rows': 'Lignes',
     'a variation table: the values of x across, the signs of the derivative between them, the arrows of the function\'s variations, revealed from left to right': 'un tableau de variation : les valeurs de x en travers, le signe de la dérivée entre elles, les flèches de variation de la fonction, révélé de gauche à droite',
     'one row a line, "label: entries": x first, then signs (-, 0, +, || between and at the values) and variations (a value at each x, \\nearrow or \\searrow between)': 'une ligne par rangée, « nom : valeurs » : x d’abord, puis les signes (-, 0, +, || entre les valeurs et sur elles) et les variations (une valeur sous chaque x, \\nearrow ou \\searrow entre)',

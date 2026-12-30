@@ -879,7 +879,7 @@
     "data": [
       "glyphs.json"
     ],
-    "version": "1.2.0",
+    "version": "1.3.0",
     "commands": [
       {
         "name": "formula",
@@ -890,13 +890,20 @@
         "name": "variation-table",
         "title": "Show a variation table",
         "description": "a variation table (the values of x, the signs of the derivative, the arrows of the variations), written as rows of TeX, revealed from left to right"
+      },
+      {
+        "name": "geometry",
+        "title": "Draw a figure",
+        "description": "a geometry figure written one line each (points, midpoints, feet, segments, lines, circles, angles), drawn on in order, a moving point carrying its construction with it"
       }
     ],
     "fr": {
       "Show a formula": "Montrer une formule",
       "a TeX formula laid out in STIX Two Math, written on or changing into a second one, the font's glyph table copied into the project so it draws the same everywhere": "une formule TeX disposée en STIX Two Math, écrite ou changeant en une seconde, la table de glyphes de la police copiée dans le projet pour qu’elle se dessine pareil partout",
       "Show a variation table": "Montrer un tableau de variation",
-      "a variation table (the values of x, the signs of the derivative, the arrows of the variations), written as rows of TeX, revealed from left to right": "un tableau de variation (les valeurs de x, le signe de la dérivée, les flèches de variation), écrit en lignes de TeX, révélé de gauche à droite"
+      "a variation table (the values of x, the signs of the derivative, the arrows of the variations), written as rows of TeX, revealed from left to right": "un tableau de variation (les valeurs de x, le signe de la dérivée, les flèches de variation), écrit en lignes de TeX, révélé de gauche à droite",
+      "Draw a figure": "Tracer une figure",
+      "a geometry figure written one line each (points, midpoints, feet, segments, lines, circles, angles), drawn on in order, a moving point carrying its construction with it": "une figure de géométrie écrite une ligne par élément (points, milieux, pieds, segments, droites, cercles, angles), tracée dans l’ordre, un point qui bouge emportant sa construction"
     },
     "entries": [
       {
@@ -910,6 +917,11 @@
         "line": "a function studied in class"
       },
       {
+        "name": "math.geometry",
+        "kind": "node",
+        "line": "a geometry lesson: a triangle and its altitude, a circle through a point, a midpoint, a moving point whose co…"
+      },
+      {
         "name": "formula",
         "kind": "tool",
         "line": "a formula the film reads out"
@@ -918,6 +930,11 @@
         "name": "variation-table",
         "kind": "tool",
         "line": "a function's study in a lesson"
+      },
+      {
+        "name": "geometry",
+        "kind": "tool",
+        "line": "a construction shown step by step, then a point moved to show what stays true"
       }
     ]
   },

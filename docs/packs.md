@@ -150,8 +150,8 @@ Audiograms: the wave of a sound moving with the voice, a cover, a name, a progre
 
 Formulas: a TeX subset laid out glyph by glyph in STIX Two Math, written on or changing like a proof on a board
 
-- Tools: `/formula` — Show a formula, `/variation-table` — Show a variation table
-- Nodes: `math.formula` — Formula, `math.variations` — Variation table
+- Tools: `/formula` — Show a formula, `/variation-table` — Show a variation table, `/geometry` — Draw a figure
+- Nodes: `math.formula` — Formula, `math.variations` — Variation table, `math.geometry` — Geometry
 - Checks: `formula-legibility` — Formula legibility
 
 ## Matter
