@@ -105,8 +105,8 @@ const here = {
     ? (await api.readText(id, DOCUMENT))?.text
     : (await local(`/api/projects/${encodeURIComponent(id)}/files/${DOCUMENT}`)).text(),
   remove: async (id: string) => {
-    if (tauri) await api.remove(id);
-    else await local(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (tauri) await api.remove(id, true);
+    else await local(`/api/projects/${encodeURIComponent(id)}?forever=1`, { method: 'DELETE' });
   },
 };
 
@@ -179,7 +179,7 @@ async function moveOne(m: Manifest, cloud: Manifest[], resume: boolean): Promise
   checkWhole(await here.files(m.id), (await api.info(copy)).files);
   if (await here.document(m.id) !== before) {
     // the older copy just made goes, so the next move starts from what the project is now
-    if (fresh) await api.remove(copy).catch(() => {});
+    if (fresh) await api.remove(copy, true).catch(() => {});
     throw new Error(t('account.bring.changed'));
   }
   await here.remove(m.id);
@@ -236,10 +236,10 @@ export async function moveHere(m: Manifest, resume = false): Promise<Manifest> {
     if (await documentOf(m.id) !== before) throw new Error(t('account.bring.changed'));
   } catch (e) {
     // the account keeps it: the partial copy here goes
-    await api.remove(made.id).catch(() => {});
+    await api.remove(made.id, true).catch(() => {});
     throw e;
   }
-  await api.remove(m.id);
+  await api.remove(m.id, true);
   return made;
 }
 

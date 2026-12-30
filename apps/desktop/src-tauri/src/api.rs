@@ -207,6 +207,11 @@ fn to_cloud(req: &Request<Vec<u8>>, path: &str) -> Result<Body, store::HttpError
     out.body(body).map_err(response_err)
 }
 
+/// the request is about the trash: ?trash=1 (plan S4)
+fn in_trash(req: &Request<Vec<u8>>) -> bool {
+    query(req).iter().any(|(k, v)| k == "trash" && v == "1")
+}
+
 fn projects(store: &Store, parts: &[String], req: Request<Vec<u8>>) -> Result<Body, store::HttpError> {
     let method = req.method().as_str();
     let id = parts.get(1).map(|s| s.as_str()).unwrap_or("");
@@ -223,11 +228,28 @@ fn projects(store: &Store, parts: &[String], req: Request<Vec<u8>>) -> Result<Bo
     if id.is_empty() {
         return match method {
             // the folder's projects, and the account's when signed in, the most recent first
+            // the trash of both places, the latest put there first (plan S4)
+            "GET" if in_trash(&req) => {
+                let mut all: Vec<serde_json::Value> = serde_json::to_value(store.list_trash()?).unwrap().as_array().cloned().unwrap_or_default();
+                all.extend(crate::cloud::list_at("/api/projects?trash=1"));
+                all.sort_by(|a, b| b["trashed"].as_str().unwrap_or("").cmp(a["trashed"].as_str().unwrap_or("")));
+                Ok(ok_json(serde_json::Value::Array(all)))
+            }
             "GET" => {
                 let mut all: Vec<serde_json::Value> = serde_json::to_value(store.list_projects()?).unwrap().as_array().cloned().unwrap_or_default();
                 all.extend(crate::cloud::list());
                 all.sort_by(|a, b| b["modified"].as_str().unwrap_or("").cmp(a["modified"].as_str().unwrap_or("")));
                 Ok(ok_json(serde_json::Value::Array(all)))
+            }
+            // the trash emptied here, and the account's when signed in
+            "DELETE" if in_trash(&req) => {
+                let (mut deleted, mut files, mut bytes) = store.empty_trash()?;
+                if let Some(c) = crate::cloud::empty_trash() {
+                    deleted += c["deleted"].as_u64().unwrap_or(0) as usize;
+                    files += c["files"].as_u64().unwrap_or(0) as usize;
+                    bytes += c["bytes"].as_u64().unwrap_or(0);
+                }
+                Ok(ok_json(json!({ "deleted": deleted, "files": files, "bytes": bytes })))
             }
             "POST" if query(&req).iter().any(|(k, v)| k == "place" && v == "cloud") => to_cloud(&req, "/api/projects"),
             "POST" => {
@@ -247,14 +269,19 @@ fn projects(store: &Store, parts: &[String], req: Request<Vec<u8>>) -> Result<Bo
                 let body: store::UpdateBody = request_json(&req)?;
                 Ok(ok_json(serde_json::to_value(store.update_project(id, body)?).unwrap()))
             }
+            "DELETE" if query(&req).iter().any(|(k, v)| k == "forever" && v == "1") => {
+                let (files, bytes) = store.delete_project(id)?;
+                Ok(ok_json(json!({ "deleted": id, "files": files, "bytes": bytes })))
+            }
             "DELETE" => {
-                let files = store.delete_project(id)?;
-                Ok(ok_json(json!({ "deleted": id, "files": files })))
+                let at = store.trash_project(id)?;
+                Ok(ok_json(json!({ "trashed": id, "at": at })))
             }
             _ => Ok(json_response(405, &json!({ "error": format!("unknown route: {method} /api/projects/{id}") }))),
         };
     }
     match (sub, method) {
+        ("restore", "POST") => Ok(ok_json(serde_json::to_value(store.restore_project(id)?).unwrap())),
         ("duplicate", "POST") => {
             let body: store::DuplicateBody = request_json(&req).unwrap_or(store::DuplicateBody { name: None });
             Ok(json_response(201, &serde_json::to_value(store.duplicate_project(id, body)?).unwrap()))

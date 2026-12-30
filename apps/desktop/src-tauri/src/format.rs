@@ -59,6 +59,20 @@ pub struct Manifest {
     pub tags: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub favorite: Option<bool>,
+    /// in the trash since then (plan S4): out of the list, erased after TRASH_DAYS
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trashed: Option<String>,
+}
+
+/// how long a project stays in the trash before it is erased (plan S4), as in packages/project
+pub const TRASH_DAYS: i64 = 30;
+
+/// true when a project has been in the trash long enough to be erased
+pub fn trash_expired(m: &Manifest, now: chrono::DateTime<chrono::Utc>) -> bool {
+    match m.trashed.as_deref().and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok()) {
+        Some(at) => now.signed_duration_since(at.with_timezone(&chrono::Utc)) >= chrono::Duration::days(TRASH_DAYS),
+        None => false,
+    }
 }
 
 /// the limits of how a project is filed (plan S3), as in packages/project
@@ -329,6 +343,7 @@ pub fn new_project(
         folder: None,
         tags: None,
         favorite: None,
+        trashed: None,
     };
     let doc = serde_json::json!({
         "schema": "tramme/1",

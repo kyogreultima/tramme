@@ -419,7 +419,35 @@ impl Store {
 
     // ── projects ─────────────────────────────────────────────────
 
+    /// the projects in use, the most recent first; those in the trash for more than TRASH_DAYS erased on the way (plan S4)
     pub fn list_projects(&self) -> Res<Vec<Manifest>> {
+        let mut out: Vec<Manifest> = self.all_manifests()?.into_iter().filter(|m| m.trashed.is_none()).collect();
+        out.sort_by(|a, b| b.modified.cmp(&a.modified));
+        Ok(out)
+    }
+
+    /// the projects in the trash, the latest put there first
+    pub fn list_trash(&self) -> Res<Vec<Manifest>> {
+        let mut out: Vec<Manifest> = self.all_manifests()?.into_iter().filter(|m| m.trashed.is_some()).collect();
+        out.sort_by(|a, b| b.trashed.cmp(&a.trashed));
+        Ok(out)
+    }
+
+    /// every readable manifest of the folder, after erasing the projects too long in the trash
+    fn all_manifests(&self) -> Res<Vec<Manifest>> {
+        let now = chrono::Utc::now();
+        let mut kept = Vec::new();
+        for m in self.read_all_manifests()? {
+            if format::trash_expired(&m, now) {
+                let _ = self.erase_project(&m.id);
+            } else {
+                kept.push(m);
+            }
+        }
+        Ok(kept)
+    }
+
+    fn read_all_manifests(&self) -> Res<Vec<Manifest>> {
         let dir = self.home.join("projects");
         let mut out = Vec::new();
         if dir.is_dir() {
@@ -438,7 +466,6 @@ impl Store {
                 }
             }
         }
-        out.sort_by(|a, b| b.modified.cmp(&a.modified));
         Ok(out)
     }
 
@@ -527,11 +554,50 @@ impl Store {
         Ok(m)
     }
 
-    pub fn delete_project(&self, id: &str) -> Res<usize> {
+    /// a project put in the trash (plan S4): when, kept if it was there already
+    pub fn trash_project(&self, id: &str) -> Res<String> {
+        let mut m = self.read_manifest(id)?;
+        if m.trashed.is_none() {
+            m.trashed = Some(format::now_iso());
+            self.write_manifest(&m)?;
+        }
+        Ok(m.trashed.unwrap_or_default())
+    }
+
+    /// a project out of the trash, back in the list as it was
+    pub fn restore_project(&self, id: &str) -> Res<Manifest> {
+        let mut m = self.read_manifest(id)?;
+        if m.trashed.is_none() {
+            return Err(HttpError { status: 409, message: "this project is not in the trash".into() });
+        }
+        m.trashed = None;
+        self.write_manifest(&m)?;
+        Ok(m)
+    }
+
+    /// a project erased with all its files: how many, and the room they took
+    pub fn delete_project(&self, id: &str) -> Res<(usize, u64)> {
         let _ = self.read_manifest(id)?;
-        let files = self.all_files(id).len();
+        self.erase_project(id)
+    }
+
+    fn erase_project(&self, id: &str) -> Res<(usize, u64)> {
+        let files = self.all_files(id);
+        let bytes = files.iter().map(|f| f.size).sum();
         fs::remove_dir_all(self.project_dir(id)).map_err(io_err)?;
-        Ok(files)
+        Ok((files.len(), bytes))
+    }
+
+    /// every project of the trash erased: how many projects, files, and the room freed
+    pub fn empty_trash(&self) -> Res<(usize, usize, u64)> {
+        let (mut deleted, mut files, mut bytes) = (0, 0, 0);
+        for m in self.list_trash()? {
+            let (f, b) = self.erase_project(&m.id)?;
+            deleted += 1;
+            files += f;
+            bytes += b;
+        }
+        Ok((deleted, files, bytes))
     }
 
     pub fn duplicate_project(&self, id: &str, body: DuplicateBody) -> Res<Manifest> {
@@ -555,11 +621,12 @@ impl Store {
             duration: src.duration,
             thumbnail: src.thumbnail.clone(),
             app: src.app.clone(),
-            // a copy is a project of its own: a template's copy is not a template, nor a favourite; it keeps its folder and tags
+            // a copy is a project of its own: a template's copy is not a template, nor a favourite, nor in the trash; it keeps its folder and tags
             template: None,
             folder: src.folder.clone(),
             tags: src.tags.clone(),
             favorite: None,
+            trashed: None,
         };
         for f in self.all_file_data(id) {
             if f.path == MANIFEST || f.path.starts_with("renders/") || format::is_chat_path(&f.path) {
@@ -1207,9 +1274,44 @@ mod tests {
         let (store, _dir) = store();
         let m = create(&store);
         store.put_file(&m.id, "assets/images/a.png", b"img", None).unwrap();
-        assert_eq!(store.delete_project(&m.id).unwrap(), 3);
+        assert_eq!(store.delete_project(&m.id).unwrap().0, 3);
         assert_eq!(store.delete_project(&m.id).unwrap_err().status, 404);
         assert!(store.list_projects().unwrap().is_empty());
+    }
+
+    #[test]
+    fn trash_restore_expire_and_empty() {
+        let (store, _dir) = store();
+        let a = create(&store);
+        let b = create(&store);
+        store.put_file(&b.id, "assets/a.json", b"12345", None).unwrap();
+        // in the trash: out of the list, its files kept, the same date if trashed again
+        let at = store.trash_project(&b.id).unwrap();
+        assert_eq!(store.trash_project(&b.id).unwrap(), at);
+        assert_eq!(store.list_projects().unwrap().iter().map(|m| m.id.clone()).collect::<Vec<_>>(), vec![a.id.clone()]);
+        assert_eq!(store.list_trash().unwrap().iter().map(|m| m.id.clone()).collect::<Vec<_>>(), vec![b.id.clone()]);
+        assert!(store.get_file(&b.id, "assets/a.json").is_ok());
+        // back, and refused when not there
+        assert!(store.restore_project(&b.id).unwrap().trashed.is_none());
+        assert_eq!(store.restore_project(&b.id).unwrap_err().status, 409);
+        assert_eq!(store.list_projects().unwrap().len(), 2);
+        // a month in the trash: erased when listed
+        let mut old = store.read_manifest(&a.id).unwrap();
+        old.trashed = Some((chrono::Utc::now() - chrono::Duration::days(31)).to_rfc3339());
+        store.write_manifest(&old).unwrap();
+        assert!(store.list_trash().unwrap().is_empty());
+        assert_eq!(store.read_manifest(&a.id).unwrap_err().status, 404);
+        // emptied: the projects, their files and the room freed
+        store.trash_project(&b.id).unwrap();
+        let (deleted, files, bytes) = store.empty_trash().unwrap();
+        assert_eq!(deleted, 1);
+        assert!(files >= 3 && bytes > 5);
+        assert!(store.list_projects().unwrap().is_empty() && store.list_trash().unwrap().is_empty());
+        // a copy of a project in the trash is not in it
+        let c = create(&store);
+        store.trash_project(&c.id).unwrap();
+        let copy = store.duplicate_project(&c.id, DuplicateBody { name: None }).unwrap();
+        assert!(copy.trashed.is_none());
     }
 
     #[test]

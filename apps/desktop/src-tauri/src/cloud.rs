@@ -69,10 +69,15 @@ pub fn bounded_range(range: &str) -> String {
 
 /// the account's projects, as the device lists them; none when signed out or out of reach
 pub fn list() -> Vec<Value> {
+    list_at("/api/projects")
+}
+
+/// the account's projects at a listing of the cloud (its trash: /api/projects?trash=1, plan S4)
+pub fn list_at(path: &str) -> Vec<Value> {
     if !account::signed_in() {
         return Vec::new();
     }
-    match account::to_cloud("GET", "/api/projects", &[("accept", "application/json".into())], &[], MAX_ANSWER) {
+    match account::to_cloud("GET", path, &[("accept", "application/json".into())], &[], MAX_ANSWER) {
         Ok(Answer { status: 200, body, .. }) => match serde_json::from_slice::<Value>(&body) {
             Ok(mut v @ Value::Array(_)) => {
                 show_ids(&mut v);
@@ -81,6 +86,17 @@ pub fn list() -> Vec<Value> {
             _ => Vec::new(),
         },
         _ => Vec::new(),
+    }
+}
+
+/// the account's trash emptied when signed in: what the cloud answered ({deleted, files, bytes})
+pub fn empty_trash() -> Option<Value> {
+    if !account::signed_in() {
+        return None;
+    }
+    match account::to_cloud("DELETE", "/api/projects?trash=1", &[("accept", "application/json".into())], &[], MAX_ANSWER) {
+        Ok(Answer { status: 200, body, .. }) => serde_json::from_slice::<Value>(&body).ok(),
+        _ => None,
     }
 }
 

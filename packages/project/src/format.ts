@@ -90,7 +90,13 @@ export const ManifestSchema = z.strictObject({
   folder: z.string().min(1).max(FOLDER_MAX).optional(),
   tags: z.array(z.string().min(1).max(TAG_MAX)).max(TAGS_MAX).optional(),
   favorite: z.boolean().optional(),
+  /** in the trash since then (plan S4): out of the list, erased after TRASH_DAYS */
+  trashed: z.string().optional(),
 });
+/** how long a project stays in the trash before it is erased (plan S4) */
+export const TRASH_DAYS = 30;
+/** true when a project has been in the trash long enough to be erased */
+export const trashExpired = (m: { trashed?: string }, now = Date.now()) => !!m.trashed && now - Date.parse(m.trashed) >= TRASH_DAYS * 86_400_000;
 /** a folder's name as the person typed it, trimmed; null when it says nothing */
 export function folderName(v: unknown): string | null {
   if (typeof v !== 'string') return null;

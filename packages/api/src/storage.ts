@@ -3,11 +3,13 @@
 // the browser's service worker (personal mode), so the editor never knows
 // which one it talks to.
 //
-//   GET    /api/projects                        manifests, most recent first
+//   GET    /api/projects                        manifests, most recent first (?trash=1: those in the trash, plan S4)
+//   DELETE /api/projects?trash=1                empty the trash: {deleted, files, bytes}
 //   POST   /api/projects                        new project {name, width, height, fps, duration, empty?}
 //   GET    /api/projects/:id                    manifest and file list
 //   PATCH  /api/projects/:id                    rename {name}, thumbnail, template, folder, tags, favorite
-//   DELETE /api/projects/:id
+//   DELETE /api/projects/:id                    to the trash (?forever=1: erased with its files)
+//   POST   /api/projects/:id/restore            out of the trash
 //   POST   /api/projects/:id/duplicate          {name?}
 //   GET    /api/projects/:id/export             the project as a .tramme archive
 //   GET    /api/projects/:id/files/<path>       a file (ranges, ETag)
@@ -24,7 +26,7 @@
 import type { Bucket } from './bucket.ts';
 import { HttpError, json } from './http.ts';
 import { deleteFromShelf, getFromShelf, listShelf, putOnShelf, SHELVES } from './library.ts';
-import { abortUpload, completeUpload, createProject, deleteFile, deleteProject, duplicateProject, exportProject, getFile, listProjects, projectInfo, putFile, startUpload, updateProject, uploadPart } from './projects.ts';
+import { abortUpload, completeUpload, createProject, deleteFile, deleteProject, duplicateProject, emptyTrash, restoreProject, exportProject, getFile, listProjects, projectInfo, putFile, startUpload, updateProject, uploadPart } from './projects.ts';
 
 /** the routes of storage, under /api/ */
 export const STORAGE = ['projects', 'library', 'sounds', 'styles'];
@@ -44,13 +46,15 @@ export async function storageRoute(req: Request, bucket: Bucket, url: URL): Prom
   if (parts[0] === 'projects') {
     const [, id, sub] = parts;
     if (!id) {
-      if (m === 'GET') return json(await listProjects(bucket));
+      if (m === 'GET') return json(await listProjects(bucket, { trash: url.searchParams.get('trash') === '1' }));
       if (m === 'POST') return createProject(bucket, req);
+      if (m === 'DELETE' && url.searchParams.get('trash') === '1') return emptyTrash(bucket);
     } else if (!sub) {
       if (m === 'GET') return projectInfo(bucket, id);
       if (m === 'PATCH') return updateProject(bucket, id, req);
-      if (m === 'DELETE') return deleteProject(bucket, id);
+      if (m === 'DELETE') return deleteProject(bucket, id, url.searchParams.get('forever') === '1');
     } else if (sub === 'duplicate' && m === 'POST') return duplicateProject(bucket, id, req);
+    else if (sub === 'restore' && m === 'POST') return restoreProject(bucket, id);
     else if (sub === 'export' && m === 'GET') return exportProject(bucket, id);
     else if (sub === 'uploads') {
       const [, , , uploadId, action] = parts;

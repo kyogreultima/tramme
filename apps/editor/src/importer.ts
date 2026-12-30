@@ -143,7 +143,7 @@ async function fill(project: Manifest, files: Map<string, Uint8Array | string>, 
     const thumb = rest.find((p) => /^thumbnail\.(webp|png|jpg)$/.test(p));
     return thumb ? await api.update(project.id, { thumbnail: thumb }) : project;
   } catch (e) {
-    await api.remove(project.id).catch(() => {});
+    await api.remove(project.id, true).catch(() => {});
     throw e;
   }
 }
@@ -238,7 +238,7 @@ export async function importVideo(file: File, progress?: Progress, opts: { promp
     remember(project.id, { asset, path, name: file.name, size: file.size, ...(opts.prompt ? { prompt: opts.prompt } : {}) });
     return project;
   } catch (e) {
-    await api.remove(project.id).catch(() => {});
+    await api.remove(project.id, true).catch(() => {});
     throw e;
   }
 }
@@ -436,7 +436,7 @@ export async function importSources(items: Picked[], progress?: Progress, opts: 
     remember(project.id, { sources: usable.length, kit: !!found, ...(opts.prompt ? { prompt: opts.prompt } : {}) });
     return project;
   } catch (e) {
-    await api.remove(project.id).catch(() => {});
+    await api.remove(project.id, true).catch(() => {});
     throw e;
   }
 }

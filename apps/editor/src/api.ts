@@ -228,7 +228,12 @@ export const api = {
     const r = await answered(await reach('/api/generate-video', { ...jsonInit('POST', ask), signal }));
     return { blob: await r.blob(), provider: r.headers.get('x-tramme-provider') ?? '', model: r.headers.get('x-tramme-model') ?? '' };
   },
-  remove: (id: string) => call<{ deleted: string }>(P(id), { method: 'DELETE' }),
+  /** to the trash (plan S4); `forever`: erased with its files */
+  remove: (id: string, forever = false) => call<{ trashed: string; at: string } | { deleted: string; files: number; bytes: number }>(`${P(id)}${forever ? '?forever=1' : ''}`, { method: 'DELETE' }),
+  restore: (id: string) => call<Manifest>(`${P(id)}/restore`, { method: 'POST' }),
+  /** the projects in the trash, the latest put there first */
+  trash: () => call<Manifest[]>('/api/projects?trash=1'),
+  emptyTrash: () => call<{ deleted: number; files: number; bytes: number }>('/api/projects?trash=1', { method: 'DELETE' }),
   duplicate: (id: string, name?: string) => call<Manifest>(`${P(id)}/duplicate`, jsonInit('POST', { name })),
   exportUrl: (id: string) => `${P(id)}/export`,
 

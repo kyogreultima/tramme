@@ -4,7 +4,7 @@
 // document and the other files.
 
 import { deflateSync, Zip, ZipPassThrough } from 'fflate';
-import { folderName, FOLDER_MAX, tagList, TAG_MAX, TAGS_MAX, formatOf, isMedia, upgradeFile, currentPath, LEGACIES, DOCUMENT, isChatPath, LIMITS, MANIFEST, ManifestSchema, mimeOf, newId, newProject, parseDocument, pathIssue, type Manifest } from '@tramme/project';
+import { folderName, FOLDER_MAX, trashExpired, tagList, TAG_MAX, TAGS_MAX, formatOf, isMedia, upgradeFile, currentPath, LEGACIES, DOCUMENT, isChatPath, LIMITS, MANIFEST, ManifestSchema, mimeOf, newId, newProject, parseDocument, pathIssue, type Manifest } from '@tramme/project';
 import type { Bucket, StoredBody, StoredObject } from './bucket.ts';
 import { HttpError, json, readJson } from './http.ts';
 
@@ -71,7 +71,11 @@ async function freeId(bucket: Bucket, name: string): Promise<string> {
 
 // ── projects ─────────────────────────────────────────────────
 
-export async function listProjects(bucket: Bucket) {
+/**
+ * The projects, most recent first: those in use, or with `trash` those in the trash, the latest put there first.
+ * A project in the trash for more than TRASH_DAYS is erased on the way (plan S4).
+ */
+export async function listProjects(bucket: Bucket, opts: { trash?: boolean } = {}) {
   const ids: string[] = [];
   let cursor: string | undefined;
   do {
@@ -79,8 +83,18 @@ export async function listProjects(bucket: Bucket) {
     ids.push(...page.delimitedPrefixes.map((p) => p.slice('projects/'.length, -1)));
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  const all = await Promise.all(ids.filter((id) => ID.test(id)).map((id) => readManifest(bucket, id).catch(() => null)));
-  return all.filter((m): m is Manifest => !!m).sort((a, b) => b.modified.localeCompare(a.modified));
+  const all = (await Promise.all(ids.filter((id) => ID.test(id)).map((id) => readManifest(bucket, id).catch(() => null)))).filter((m): m is Manifest => !!m);
+  const now = Date.now();
+  for (const m of all.filter((x) => trashExpired(x, now))) await erase(bucket, m.id);
+  if (opts.trash) return all.filter((m) => m.trashed && !trashExpired(m, now)).sort((a, b) => b.trashed!.localeCompare(a.trashed!));
+  return all.filter((m) => !m.trashed).sort((a, b) => b.modified.localeCompare(a.modified));
+}
+
+/** every file of a project gone: how many, and the room they took */
+async function erase(bucket: Bucket, id: string) {
+  const objects = await allKeys(bucket, key(id)), keys = objects.map((o) => o.key);
+  for (let i = 0; i < keys.length; i += 1000) await bucket.delete(keys.slice(i, i + 1000));
+  return { files: keys.length, bytes: objects.reduce((a, o) => a + (o.size ?? 0), 0) };
 }
 
 interface CreateBody { id?: string; name?: string; width?: number; height?: number; fps?: number; duration?: number; created?: string; empty?: boolean }
@@ -156,11 +170,30 @@ export async function updateProject(bucket: Bucket, id: string, req: Request) {
   return json(await writeManifest(bucket, m));
 }
 
-export async function deleteProject(bucket: Bucket, id: string) {
-  await readManifest(bucket, id);
-  const keys = (await allKeys(bucket, key(id))).map((o) => o.key);
-  for (let i = 0; i < keys.length; i += 1000) await bucket.delete(keys.slice(i, i + 1000));
-  return json({ deleted: id, files: keys.length });
+/** a project put in the trash (plan S4), or with `forever` erased with all its files */
+export async function deleteProject(bucket: Bucket, id: string, forever = false) {
+  const m = await readManifest(bucket, id);
+  if (forever) return json({ deleted: id, ...(await erase(bucket, id)) });
+  if (!m.trashed) { m.trashed = new Date().toISOString(); await writeManifest(bucket, m); }
+  return json({ trashed: id, at: m.trashed });
+}
+
+/** a project out of the trash, back in the list as it was */
+export async function restoreProject(bucket: Bucket, id: string) {
+  const m = await readManifest(bucket, id);
+  if (!m.trashed) throw new HttpError(409, 'this project is not in the trash');
+  delete m.trashed;
+  return json(await writeManifest(bucket, m));
+}
+
+/** every project of the trash erased: how many, and the room freed */
+export async function emptyTrash(bucket: Bucket) {
+  let deleted = 0, files = 0, bytes = 0;
+  for (const m of await listProjects(bucket, { trash: true })) {
+    const r = await erase(bucket, m.id);
+    deleted++; files += r.files; bytes += r.bytes;
+  }
+  return json({ deleted, files, bytes });
 }
 
 export async function duplicateProject(bucket: Bucket, id: string, req: Request) {
@@ -168,8 +201,8 @@ export async function duplicateProject(bucket: Bucket, id: string, req: Request)
   const b = await readJson<{ name?: string }>(req).catch(() => ({}) as { name?: string });
   const name = (b.name ?? `${src.name} (copy)`).trim().slice(0, 200);
   const now = new Date().toISOString();
-  // a copy is a project of its own: a template's copy is not a template (plan S2.3), nor a favourite; it stays in its folder, with its tags
-  const { template: _template, favorite: _favorite, ...kept } = src;
+  // a copy is a project of its own: a template's copy is not a template (plan S2.3), nor a favourite, nor in the trash; it stays in its folder, with its tags
+  const { template: _template, favorite: _favorite, trashed: _trashed, ...kept } = src;
   const m: Manifest = { ...kept, id: await freeId(bucket, name), name, created: now, modified: now };
   for (const o of await allKeys(bucket, key(id))) {
     const path = o.key.slice(key(id).length);

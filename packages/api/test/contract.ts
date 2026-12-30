@@ -178,6 +178,40 @@ export function storageContract(name: string, makeBucket: () => Bucket) {
       expect('folder' in ((await (await patch({ folder: '' })).json()) as Manifest)).toBe(false);
     });
 
+    it('puts a deleted project in the trash, restores it, erases it for good and empties the trash (plan S4)', async () => {
+      const { bucket, call, create } = setup();
+      const ids = async (q = '') => ((await (await call(`/api/projects${q}`)).json()) as Manifest[]).map((x) => x.id);
+      const a = await create({ name: 'Kept' }), b = await create({ name: 'Binned' }), c = await create({ name: 'Old' });
+      await call(`/api/projects/${b.id}/files/assets/a.json`, { method: 'PUT', body: '12345' });
+      // deleted: in the trash, out of the list, its files still there
+      const gone = (await (await call(`/api/projects/${b.id}`, { method: 'DELETE' })).json()) as { trashed: string; at: string };
+      expect(gone.trashed).toBe(b.id);
+      expect(Number.isNaN(Date.parse(gone.at))).toBe(false);
+      expect(await ids()).not.toContain(b.id);
+      expect(await ids('?trash=1')).toEqual([b.id]);
+      expect(await (await call(`/api/projects/${b.id}/files/assets/a.json`)).text()).toBe('12345');
+      // back as it was
+      const back = (await (await call(`/api/projects/${b.id}/restore`, { method: 'POST' })).json()) as Manifest;
+      expect(['trashed' in back, back.name]).toEqual([false, 'Binned']);
+      expect((await ids()).sort()).toEqual([a.id, b.id, c.id].sort());
+      expect((await call(`/api/projects/${b.id}/restore`, { method: 'POST' })).status).toBe(409);
+      // put there a month ago: erased when the list is read
+      const old = (await (await call(`/api/projects/${c.id}`)).json()) as { manifest: Manifest };
+      await bucket.put(`projects/${c.id}/${MANIFEST}`, JSON.stringify({ ...old.manifest, trashed: new Date(Date.now() - 31 * 86_400_000).toISOString() }));
+      expect(await ids('?trash=1')).toEqual([]);
+      expect((await call(`/api/projects/${c.id}`)).status).toBe(404);
+      // emptied: every project of the trash erased, the room freed said
+      await call(`/api/projects/${b.id}`, { method: 'DELETE' });
+      const emptied = (await (await call('/api/projects?trash=1', { method: 'DELETE' })).json()) as { deleted: number; files: number; bytes: number };
+      expect([emptied.deleted, emptied.files >= 3, emptied.bytes > 5]).toEqual([1, true, true]);
+      expect((await call(`/api/projects/${b.id}`)).status).toBe(404);
+      // erased for good at once
+      const erased = (await (await call(`/api/projects/${a.id}?forever=1`, { method: 'DELETE' })).json()) as { deleted: string; files: number };
+      expect(erased.deleted).toBe(a.id);
+      expect(await ids()).toEqual([]);
+      expect(await ids('?trash=1')).toEqual([]);
+    });
+
     it('puts a large file together from its parts', async () => {
       const { call, create } = setup();
       const m = await create();

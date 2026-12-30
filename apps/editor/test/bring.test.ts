@@ -178,7 +178,7 @@ describe('bringing this browser\'s projects into the account', () => {
     try {
       const r = await bring([local], () => {});
       expect(r.failed).toEqual([{ id: local.id, name: local.name, error: t('account.bring.changed') }]);
-      expect(remove).toHaveBeenCalledWith('the-copy');
+      expect(remove).toHaveBeenCalledWith('the-copy', true);
       expect(await kept(local.id)).toBe(true);
     } finally { list.mockRestore(); info.mockRestore(); remove.mockRestore(); }
   });
