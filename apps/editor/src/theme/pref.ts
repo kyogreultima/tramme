@@ -62,6 +62,8 @@ const ACCENT_VARS = ['--accent', '--accent-hover', '--on-accent', '--accent-text
 export function showLook(doc: Document, look: Look, theme: ThemeId) {
   const root = doc.documentElement;
   root.dataset.density = look.density;
+  // a page with no style to set (a test's stand-in document)
+  if (!root.style) return;
   if (look.textSize === 100) root.style.removeProperty('--text-scale');
   else root.style.setProperty('--text-scale', String(look.textSize / 100));
   const shades = look.accent !== 'theme' && !OWN_ACCENT.includes(theme) ? ACCENTS[look.accent][LIGHT_THEMES.includes(theme) ? 'light' : 'dark'] : null;
