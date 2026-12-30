@@ -942,8 +942,170 @@ function directed(draw, cx = () => 0) {
   };
 }
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.5.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
-export const nodes = [barNode, lineNode, donutNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
+
+/* ---------- several series (plan P4.1) ---------- */
+
+/** the colours of the series, in order, when the layer gives none */
+const SERIES_COLOURS = ['#2EC4B6', '#FF6B6B', '#FFD166', '#4D96FF', '#9B5DE5', '#F15BB5', '#00BBF9', '#FB8500'];
+
+/**
+ * A table as labels and series (plan P4.1): the labels from their column, the series either the columns named (or
+ * every column of numbers but the labels') or, with a column of series, one series per name it holds. Rows filtered
+ * and the same labels summed as a one-series chart does; an empty cell stays empty (NaN), never a nought.
+ */
+export function multiOf(raw, p = {}) {
+  const { rows, columns } = tableOf_(raw);
+  if (!rows.length) return { labels: [], series: [] };
+  const named = (k) => columns.find((c) => c.key.toLowerCase() === String(k ?? '').trim().toLowerCase());
+  const label = named(p.labelColumn) ?? named('label') ?? columns.find((c) => c.type === 'string' || c.type === 'date');
+  const kept = rows.filter((r) => rowPasses(r, p.filter));
+  const labels = [], at = new Map();
+  for (const r of kept) { const l = label ? String(r[label.key] ?? '') : String(labels.length + 1); if (!at.has(l)) { at.set(l, labels.length); labels.push(l); } }
+  const num = (v) => (typeof v === 'number' ? v : v === null || v === undefined || v === '' ? NaN : Number(v));
+  const add = (values, i, v) => { if (Number.isFinite(v)) values[i] = Number.isFinite(values[i]) ? values[i] + v : v; };
+  const byName = named(p.seriesColumn);
+  if (byName) {
+    const value = named(p.valueColumn) ?? columns.find((c) => c.type === 'number' && c !== label && c !== byName);
+    if (!value) return { labels, series: [] };
+    const series = new Map();
+    for (const r of kept) {
+      const name = String(r[byName.key] ?? '');
+      if (!series.has(name)) series.set(name, labels.map(() => NaN));
+      add(series.get(name), at.get(label ? String(r[label.key] ?? '') : ''), num(r[value.key]));
+    }
+    return { labels, series: [...series].map(([name, values]) => ({ name, values })) };
+  }
+  const wanted = String(p.valueColumns ?? '').split(',').map((k) => named(k)).filter(Boolean);
+  const cols = wanted.length ? wanted : columns.filter((c) => c.type === 'number' && c !== label);
+  return { labels, series: cols.map((c) => { const values = labels.map(() => NaN); kept.forEach((r) => add(values, at.get(label ? String(r[label.key] ?? '') : ''), num(r[c.key]))); return { name: c.key, values }; }) };
+}
+
+/** each series stacked on the ones before it: the bottom and the top of every piece, and every label's total (in % of it when asked) */
+export function stackOf(series, percent = false) {
+  const n = series[0]?.values.length ?? 0;
+  const totals = Array.from({ length: n }, (_, i) => series.reduce((a, s) => a + (Number.isFinite(s.values[i]) ? Math.max(0, s.values[i]) : 0), 0));
+  const below = new Array(n).fill(0);
+  const pieces = series.map((s) => s.values.map((v, i) => {
+    const size = Number.isFinite(v) ? Math.max(0, v) : 0, k = percent ? (totals[i] ? 100 / totals[i] : 0) : 1;
+    const piece = { from: below[i] * k, to: (below[i] + size) * k };
+    below[i] += size;
+    return piece;
+  }));
+  return { pieces, totals };
+}
+
+const seriesNode = {
+  type: 'chart.series', title: 'Series chart', category: 'Charts',
+  ai: { when: 'several figures side by side for each label (sales by region per quarter): grouped bars to compare them, stacked bars or areas for the whole and its parts, 100 % for shares, lines for trends', avoid: 'more than 5 series, stacked lines, 100 % when the totals matter' },
+  props: {
+    data: DATA,
+    labelColumn: BINDING.labelColumn,
+    valueColumns: { type: 'string', default: '', label: 'Series columns', group: 'Data', animatable: false, description: 'the columns drawn, separated by commas; empty: every column of numbers' },
+    seriesColumn: { type: 'string', format: 'column', columnsOf: 'data', default: '', label: 'Column of series', group: 'Data', animatable: false, description: 'a table with one row per value: the column that names its series (the values then in the value column)' },
+    valueColumn: { ...BINDING.valueColumn, description: 'with a column of series: the column of the numbers' },
+    filter: BINDING.filter,
+    values: { type: 'json', default: [{ label: 'Q1', North: 32, South: 20 }, { label: 'Q2', North: 41, South: 28 }, { label: 'Q3', North: 38, South: 35 }, { label: 'Q4', North: 52, South: 30 }], label: 'Values', animatable: false, description: '[{ label, series: value, … }, …] used when there is no data set' },
+    kind: { type: 'enum', default: 'grouped', options: ['grouped', 'stacked', 'percent', 'area', 'stackedArea', 'lines'], label: 'Kind', animatable: false },
+    orientation: { type: 'enum', default: 'vertical', options: ['vertical', 'horizontal'], label: 'Orientation', animatable: false, description: 'bars only' },
+    colors: { type: 'json', shape: 'colors', items: { type: 'color', default: '#2EC4B6' }, default: [], label: 'Colours', animatable: false, description: 'one per series, in order; empty: the chart\'s own' },
+    max: { type: 'number', default: 0, min: 0, label: 'Scale to', animatable: false, description: '0: the data\'s own maximum, rounded to a readable grid' },
+    showGrid: { type: 'bool', default: true, label: 'Grid', animatable: false },
+    legend: { type: 'bool', default: true, label: 'Legend', animatable: false },
+    labelSize: { type: 'number', default: 0, min: 0, unit: 'px', label: 'Label size', animatable: false, description: '0: from the chart\'s size' },
+    size: { type: 'vec2', default: [900, 500], label: 'Size', unit: 'px' },
+    font: { type: 'asset', assetType: 'font', default: null, nullable: true, label: 'Font', animatable: false },
+  },
+  bounds: ({ size: [w, h] }) => ({ x: -w / 2, y: -h / 2, w, h }),
+  path({ size: [w, h] }) { const s = new Path2D(); s.rect(-w / 2, -h / 2, w, h); return s; },
+  render: {
+    canvas2d(ctx, p, host) {
+      let raw = p.values;
+      if (p.data) { try { raw = host.asset(p.data); } catch { raw = p.values; } }
+      const { labels, series } = multiOf(raw, p);
+      const [w, h] = p.size;
+      if (!labels.length || !series.length || w <= 0 || h <= 0) return;
+      const u = Math.min(w, h), size = p.labelSize || Math.round(u * 0.042);
+      const colour = (i) => (Array.isArray(p.colors) && p.colors[i]) || SERIES_COLOURS[i % SERIES_COLOURS.length];
+      const t = host.t - (host.layerIn ?? 0), grow = ease_(Math.min(1, Math.max(0, t / 0.8)));
+      const stacked = p.kind === 'stacked' || p.kind === 'percent' || p.kind === 'stackedArea', percent = p.kind === 'percent';
+      const { pieces, totals } = stackOf(series, percent);
+      const top = percent ? 100 : p.max > 0 ? p.max : niceMax(stacked ? Math.max(...totals) : Math.max(0, ...series.flatMap((s) => s.values.filter(Number.isFinite))));
+      ctx.save();
+      ctx.translate(-w / 2, -h / 2);
+      ctx.font = FONT(p, host, size);
+      ctx.textBaseline = 'alphabetic';
+      const legendH = p.legend ? size * 1.8 : 0;
+      if (p.legend) {
+        let x = 0;
+        series.forEach((s, i) => { ctx.fillStyle = colour(i); ctx.fillRect(x, size * 0.25, size * 0.8, size * 0.8); ctx.fillStyle = 'rgba(200,200,200,0.95)'; ctx.textAlign = 'left'; ctx.fillText(s.name, x + size * 1.1, size); x += size * 1.6 + ctx.measureText(s.name).width + size; });
+      }
+      const horizontal = p.orientation === 'horizontal' && !['area', 'stackedArea', 'lines'].includes(p.kind);
+      const labelW = horizontal ? Math.min(w * 0.3, Math.max(...labels.map((l) => l.length), 3) * size * 0.62) : 0;
+      const x0 = labelW, x1 = w, y0 = legendH, y1 = h - size * 1.6;
+      const along = horizontal ? y1 - y0 : x1 - x0, across = horizontal ? x1 - x0 : y1 - y0;
+      const scale = (v) => (v / top) * across * grow;
+      if (p.showGrid) {
+        ctx.strokeStyle = 'rgba(128,128,128,0.25)'; ctx.lineWidth = 1; ctx.fillStyle = 'rgba(128,128,128,0.8)';
+        for (let g = 0; g <= 4; g++) {
+          const v = (top * g) / 4, d = (v / top) * across;
+          ctx.beginPath();
+          if (horizontal) { ctx.moveTo(x0 + d, y0); ctx.lineTo(x0 + d, y1); } else { ctx.moveTo(x0, y1 - d); ctx.lineTo(x1, y1 - d); }
+          ctx.stroke();
+          ctx.textAlign = horizontal ? 'center' : 'left';
+          const tick = percent ? `${fmt(v)} %` : fmt(v);
+          if (horizontal) ctx.fillText(tick, x0 + d, h - size * 0.3); else ctx.fillText(tick, x0 + 2, y1 - d - 3);
+        }
+      }
+      const slot = along / labels.length;
+      const every = Math.ceil(labels.length / (horizontal ? 30 : 14));
+      labels.forEach((l, i) => {
+        if (i % every) return;
+        ctx.fillStyle = 'rgba(160,160,160,0.95)';
+        if (horizontal) { ctx.textAlign = 'right'; ctx.fillText(l, labelW - size * 0.4, y0 + slot * (i + 0.5) + size * 0.35); }
+        else { ctx.textAlign = 'center'; ctx.fillText(l, x0 + slot * (i + 0.5), h - size * 0.3); }
+      });
+      if (p.kind === 'lines' || p.kind === 'area' || p.kind === 'stackedArea') {
+        const px = (i) => x0 + slot * (i + 0.5);
+        series.forEach((s, k) => {
+          const pts = s.values.map((v, i) => (stacked ? [px(i), y1 - scale(pieces[k][i].to)] : Number.isFinite(v) ? [px(i), y1 - scale(v)] : null));
+          const base = s.values.map((_, i) => [px(i), stacked ? y1 - scale(pieces[k][i].from) : y1]);
+          if (p.kind !== 'lines') {
+            ctx.beginPath();
+            let started = false;
+            pts.forEach((pt) => { if (!pt) return; if (!started) { ctx.moveTo(pt[0], pt[1]); started = true; } else ctx.lineTo(pt[0], pt[1]); });
+            for (let i = base.length - 1; i >= 0; i--) if (pts[i]) ctx.lineTo(base[i][0], base[i][1]);
+            ctx.closePath();
+            ctx.globalAlpha = stacked ? 0.9 : 0.35; ctx.fillStyle = colour(k); ctx.fill(); ctx.globalAlpha = 1;
+          }
+          ctx.strokeStyle = colour(k); ctx.lineWidth = Math.max(2, u * 0.006); ctx.lineJoin = 'round';
+          ctx.beginPath();
+          let pen = false;
+          pts.forEach((pt) => { if (!pt) { pen = false; return; } if (!pen) { ctx.moveTo(pt[0], pt[1]); pen = true; } else ctx.lineTo(pt[0], pt[1]); });
+          ctx.stroke();
+        });
+        ctx.restore();
+        return;
+      }
+      const inner = slot * 0.72, gap = (slot - inner) / 2;
+      labels.forEach((_, i) => {
+        series.forEach((s, k) => {
+          let from, to, at, thick;
+          if (stacked) { ({ from, to } = pieces[k][i]); at = gap; thick = inner; }
+          else { const v = s.values[i]; if (!Number.isFinite(v)) return; from = 0; to = Math.max(0, v); thick = inner / series.length; at = gap + k * thick; }
+          const a = scale(from), b = scale(to);
+          if (b - a <= 0) return;
+          ctx.fillStyle = colour(k);
+          if (horizontal) ctx.fillRect(x0 + a, y0 + slot * i + at, b - a, Math.max(1, thick * 0.94));
+          else ctx.fillRect(x0 + slot * i + at, y1 - b, Math.max(1, thick * 0.94), b - a);
+        });
+      });
+      ctx.restore();
+    },
+  },
+};
+
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.6.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const nodes = [barNode, lineNode, donutNode, seriesNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chartTool];
 export const checks = [chartCheck];
 export const presets = [
@@ -970,6 +1132,13 @@ export const messages = {
     'Curve': 'Courbure', 'Fill under': 'Remplir dessous', 'Dots': 'Points', 'Draw over': 'Tracé en', 'Text colour': 'Couleur du texte',
     'Thickness': 'Épaisseur', 'Centre text': 'Texte central', 'Percents': 'Pourcentages',
     'Data set': 'Jeu de données', 'Chart title': 'Titre du graphique', 'Add a chart': 'Ajouter un graphique',
+    'Series chart': 'Plusieurs séries', 'Series columns': 'Colonnes des séries', 'Column of series': 'Colonne des séries', 'Colours': 'Couleurs', 'Legend': 'Légende',
+    'grouped': 'groupées', 'stacked': 'empilées', 'percent': 'empilées à 100 %', 'area': 'aires', 'stackedArea': 'aires empilées', 'lines': 'courbes', 'bars only': 'barres seulement',
+    'the columns drawn, separated by commas; empty: every column of numbers': 'les colonnes dessinées, séparées par des virgules ; vide : toutes les colonnes de nombres',
+    'a table with one row per value: the column that names its series (the values then in the value column)': 'un tableau d’une ligne par valeur : la colonne qui nomme sa série (les valeurs dans la colonne des valeurs)',
+    'with a column of series: the column of the numbers': 'avec une colonne des séries : la colonne des nombres',
+    '[{ label, series: value, … }, …] used when there is no data set': '[{ label, série : valeur, … }, …] utilisées quand il n’y a pas de jeu de données',
+    "one per series, in order; empty: the chart's own": 'une par série, dans l’ordre ; vide : celles du graphique',
     'Data': 'Données', 'Label column': 'Colonne des noms', 'Value column': 'Colonne des valeurs', 'Filter': 'Filtre', 'Group same names': 'Regrouper les mêmes noms', 'Order': 'Ordre',
     'Keep the first': 'Garder les premiers', 'Rest as one': 'Le reste en un', 'Name of the rest': 'Nom du reste', 'Others': 'Autres',
     'none': 'aucun', 'down': 'du plus grand', 'up': 'du plus petit', 'label': 'par nom',

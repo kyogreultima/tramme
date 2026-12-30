@@ -2040,6 +2040,13 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **P4 · Les graphiques qui manquent** `fonction` `mesuré` `L`
   - Barres groupées, empilées, empilées à 100 %, horizontales ; aires (simples, empilées) ; courbes à plusieurs séries ; radar ; jauge ; cascade ; entonnoir ; carte de chaleur ; calendrier de chaleur ; arbre (treemap) ; bulles ; histogramme ; boîte à moustaches ; Sankey ; Gantt ; pyramide des âges ; pictogrammes (« 7 personnes sur 10 ») ; carte colorée par valeur ; nuage de mots ; tableau animé ; classement qui se croise. Calculs par `d3-shape`, `d3-scale`, `d3-hierarchy` et `d3-sankey` (ISC et BSD-3), intégrés au pack.
+  - [x] **P4.1** Plusieurs séries : barres groupées, empilées, empilées à 100 %, horizontales ; aires simples et empilées ; courbes à plusieurs séries (les séries prises dans les colonnes du tableau, ou dans une colonne de séries).
+    - **Fait** : nœud chart.series du pack charts : barres groupées, empilées, empilées à 100 %, horizontales, aires simples et empilées, courbes à plusieurs séries ; séries prises dans les colonnes nommées (ou toutes les colonnes de nombres) ou dans une colonne de séries (tableau long), filtre partagé, cellule vide jamais comptée comme zéro (multiOf, stackOf), légende, couleurs par série. Lu sur les pixels (render-chart-series) : hauteurs des barres groupées, sommes empilées, 100 % à pleine hauteur, longueurs horizontales, haut des aires empilées aux totaux, ordre des points des courbes.
+  - [ ] **P4.2** Radar, jauge, cascade, entonnoir.
+  - [ ] **P4.3** Carte de chaleur, calendrier de chaleur, arbre (treemap), bulles.
+  - [ ] **P4.4** Histogramme, boîte à moustaches, pyramide des âges, pictogrammes (« 7 personnes sur 10 »).
+  - [ ] **P4.5** Sankey, Gantt, classement qui se croise.
+  - [ ] **P4.6** Carte colorée par valeur, nuage de mots, tableau animé.
 
 - [ ] **P5 · Rendu soigné** `amélioration` `mesuré` `L`
   - **Étiquettes** : ne se chevauchent pas, se tournent, se coupent, se placent dehors avec un trait (C1). **Axes** : graduations rondes, unités, `1,2 M`, monnaie, pourcentage, dates selon la langue. **Repères** : ligne d'objectif, moyenne, zone colorée, note accrochée à un point. **Styles** : 6 styles, coins, dégradés, images dans les barres, couleurs du projet, contraste vérifié.

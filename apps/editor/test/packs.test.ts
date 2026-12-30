@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
-import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses } from '../../../plugins/charts.js';
+import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf } from '../../../plugins/charts.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
@@ -1052,23 +1052,35 @@ describe('charts', () => {
       { Région: 'Normandie', Mois: 'jan', Ventes: 200, Marge: 50 }, { Région: 'Corse', Mois: 'jan', Ventes: 40, Marge: null },
       { Région: 'Alsace', Mois: 'jan', Ventes: 60, Marge: 9 }, { Région: 'Auvergne', Mois: 'jan', Ventes: 10, Marge: 2 },
     ] };
-    expect(bindTable(sales).map((d) => d.label)).toEqual(['Bretagne', 'Bretagne', 'Normandie', 'Corse', 'Alsace', 'Auvergne']);
+    expect(bindTable(sales).map((d: { label: string; value: number }) => d.label)).toEqual(['Bretagne', 'Bretagne', 'Normandie', 'Corse', 'Alsace', 'Auvergne']);
     expect(bindTable(sales, { labelColumn: 'mois', valueColumn: 'Marge' })).toEqual([{ label: 'jan', value: 30 }, { label: 'fév', value: 12 }, { label: 'jan', value: 50 }, { label: 'jan', value: 9 }, { label: 'jan', value: 2 }]);
-    expect(bindTable(sales, { filter: 'Mois = jan; Ventes >= 60' }).map((d) => d.label)).toEqual(['Bretagne', 'Normandie', 'Alsace']);
-    expect(bindTable(sales, { filter: 'Région ~ or' }).map((d) => d.label)).toEqual(['Normandie', 'Corse']);
+    expect(bindTable(sales, { filter: 'Mois = jan; Ventes >= 60' }).map((d: { label: string; value: number }) => d.label)).toEqual(['Bretagne', 'Normandie', 'Alsace']);
+    expect(bindTable(sales, { filter: 'Région ~ or' }).map((d: { label: string; value: number }) => d.label)).toEqual(['Normandie', 'Corse']);
     // equal values keep the table's order
     expect(bindTable(sales, { group: true, sort: 'down' })).toEqual([{ label: 'Bretagne', value: 200 }, { label: 'Normandie', value: 200 }, { label: 'Alsace', value: 60 }, { label: 'Corse', value: 40 }, { label: 'Auvergne', value: 10 }]);
     expect(bindTable(sales, { group: true, sort: 'down', top: 2, othersLabel: 'Autres' })).toEqual([{ label: 'Bretagne', value: 200 }, { label: 'Normandie', value: 200 }, { label: 'Autres', value: 110, others: true }]);
     expect(bindTable(sales, { group: true, top: 2, others: false })).toHaveLength(2);
-    expect(bindTable(sales, { group: true, sort: 'label' }).map((d) => d.label)).toEqual(['Alsace', 'Auvergne', 'Bretagne', 'Corse', 'Normandie']);
+    expect(bindTable(sales, { group: true, sort: 'label' }).map((d: { label: string; value: number }) => d.label)).toEqual(['Alsace', 'Auvergne', 'Bretagne', 'Corse', 'Normandie']);
     // the totals stay the totals: grouped and cut, the bars still add up to the table's sum
     const total = sales.rows.reduce((a, r) => a + r.Ventes, 0);
-    expect(bindTable(sales, { group: true, sort: 'up', top: 3 }).reduce((a, d) => a + d.value, 0)).toBe(total);
+    expect(bindTable(sales, { group: true, sort: 'up', top: 3 }).reduce((a: number, d: { value: number }) => a + d.value, 0)).toBe(total);
     // inline values go through the same binding
     expect(bindTable([{ label: 'A', value: 1 }, { label: 'B', value: 3 }], { sort: 'down' })).toEqual([{ label: 'B', value: 3 }, { label: 'A', value: 1 }]);
     expect(rowPasses({ n: 'Île' }, 'n = île')).toBe(true);
     expect(rowPasses({ v: 1200 }, 'v > 1 000')).toBe(true);
     expect(rowPasses({ v: 5 }, 'nonsense')).toBe(true);
+  });
+
+  it('reads several series from a table, by its columns or by a column of series (plan P4.1)', () => {
+    const wide = { columns: [{ key: 'Trimestre', type: 'string' }, { key: 'Nord', type: 'number' }, { key: 'Sud', type: 'number' }, { key: 'Code', type: 'number' }], rows: [{ Trimestre: 'T1', Nord: 3, Sud: 1, Code: 9 }, { Trimestre: 'T2', Nord: 4, Sud: null, Code: 9 }] };
+    expect(multiOf(wide, { valueColumns: 'Nord, sud' })).toEqual({ labels: ['T1', 'T2'], series: [{ name: 'Nord', values: [3, 4] }, { name: 'Sud', values: [1, NaN] }] });
+    expect(multiOf(wide).series.map((x: { name: string }) => x.name)).toEqual(['Nord', 'Sud', 'Code']);
+    const long = [{ q: 'T1', zone: 'Nord', v: 3 }, { q: 'T1', zone: 'Sud', v: 1 }, { q: 'T2', zone: 'Nord', v: 4 }, { q: 'T2', zone: 'Nord', v: 1 }];
+    expect(multiOf(long, { labelColumn: 'q', seriesColumn: 'zone', valueColumn: 'v' })).toEqual({ labels: ['T1', 'T2'], series: [{ name: 'Nord', values: [3, 5] }, { name: 'Sud', values: [1, NaN] }] });
+    const { pieces, totals } = stackOf([{ values: [1, 3] }, { values: [3, NaN] }]);
+    expect(totals).toEqual([4, 3]);
+    expect(pieces[1]).toEqual([{ from: 1, to: 4 }, { from: 3, to: 3 }]);
+    expect(stackOf([{ values: [1, 3] }, { values: [3, NaN] }], true).pieces[1][0]).toEqual({ from: 25, to: 100 });
   });
 
   it('1.1: reads a CSV the way spreadsheets write them', () => {
