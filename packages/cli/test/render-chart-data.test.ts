@@ -76,3 +76,31 @@ describe.skipIf(!CHROME)('labels kept apart (plan P5.2)', () => {
     expect(lit(px, W / 2 - 400, W / 2 - 160, 0, H)).toBeGreaterThan(50);
   }, 60_000);
 });
+
+describe.skipIf(!CHROME)('marks over a chart (plan P5.3)', () => {
+  let page: AuditPage, units: typeof import('../../../scripts/audit/units.ts');
+  beforeAll(async () => { units = await import('../../../scripts/audit/units.ts'); page = await units.openAuditPage(); }, 120_000);
+  afterAll(async () => { await page?.close(); });
+  const W = 960, H = 540;
+
+  it('draws the goal line at its value and the zone between its two', async () => {
+    const values = [{ label: 'a', value: 100 }, { label: 'b', value: 100 }];
+    const doc: any = units.docOf(units.units.find((x) => x.name === 'chart.bar')!, { size: [800, 440], values, fill: '#FF0000', showValues: false, showGrid: false, goal: 50, bandFrom: 0, bandTo: 25, bandColor: '#00FF00' });
+    doc.compositions.main.background = '#000000';
+    await page.call('open', doc, { raster: 'cpu' });
+    const r = await page.call('still', 3);
+    expect(r.errors).toEqual([]);
+    const px = await page.pixels(r.url, W, H);
+    // in the gap between the two bars: the bars' top (100) and foot (0) found on a bar, the goal's dashes halfway
+    let top = -1, foot = -1;
+    for (let y = 0; y < H; y++) { const i = (y * W + 280) * 3; if (px[i] > 180 && px[i + 1] < 80) { if (top < 0) top = y; foot = y; } }
+    const gapX = W / 2, half = (top + foot) / 2;
+    let dash = -1;
+    for (let y = top; y <= foot; y++) { const i = (y * W + gapX) * 3; if (px[i] > 200 && px[i + 1] > 200 && px[i + 2] > 200) { dash = y; break; } }
+    expect(Math.abs(dash - half)).toBeLessThan(4);
+    // the zone: a green tint from the foot up to a quarter
+    let zone = 0;
+    for (let y = top; y <= foot; y++) { const i = (y * W + gapX) * 3; if (px[i + 1] > 30 && px[i] < 30) zone++; }
+    expect(zone / (foot - top)).toBeCloseTo(0.25, 1);
+  }, 60_000);
+});

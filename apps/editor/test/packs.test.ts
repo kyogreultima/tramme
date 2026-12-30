@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
-import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel, labelPlan, outsideLabels } from '../../../plugins/charts.js';
+import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel, labelPlan, outsideLabels, marksOf } from '../../../plugins/charts.js';
 import { valuesByCountry } from '../../../plugins/maps.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
@@ -1186,6 +1186,14 @@ describe('charts', () => {
     for (let i = 1; i < right.length; i++) expect(right[i] - right[i - 1]).toBeGreaterThanOrEqual(20 - 1e-9);
     spots.forEach((x: { y: number }) => { expect(x.y).toBeGreaterThanOrEqual(-150); expect(x.y).toBeLessThanOrEqual(150); });
     expect(spots[7].side).toBe(-1);
+  });
+
+  it('places a goal, the mean, a zone and a note on the data (plan P5.3)', () => {
+    const m = marksOf({ goal: 50, goalLabel: 'Objectif', showMean: true, bandFrom: 40, bandTo: 20, note: { at: 'Q3', text: 'record' } }, [10, 30, 80, NaN], ['Q1', 'Q2', 'Q3', 'Q4']);
+    expect(m).toEqual([{ kind: 'band', from: 20, to: 40 }, { kind: 'goal', value: 50, label: 'Objectif' }, { kind: 'mean', value: 40 }, { kind: 'note', index: 2, value: 80, text: 'record' }]);
+    expect(marksOf({ note: { at: 2, text: 'x' } }, [1, 5], ['a', 'b'])).toEqual([{ kind: 'note', index: 1, value: 5, text: 'x' }]);
+    // none asked, none drawn; a note on a point with no value is left out
+    expect(marksOf({ goal: null, bandFrom: null, bandTo: 3, note: { at: 'Q4', text: 'x' } }, [1, NaN], ['Q3', 'Q4'])).toEqual([]);
   });
 
   it('1.1: reads a CSV the way spreadsheets write them', () => {

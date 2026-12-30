@@ -151,6 +151,66 @@ export function outsideLabels(mids, r, gap, half) {
   return items.sort((x, y) => x.i - y.i).map((x) => ({ side: x.side, y: x.y, x: x.side * r * 1.22, from: [Math.cos(x.a) * r, Math.sin(x.a) * r], elbow: [Math.cos(x.a) * r * 1.1, x.y] }));
 }
 
+/** the marks a chart can carry over its data (plan P5.3) */
+const MARKS = {
+  goal: { type: 'number', default: null, nullable: true, label: 'Goal', group: 'Marks', animatable: false, description: 'a dashed line at this value, named; empty: none' },
+  goalLabel: { type: 'string', default: 'Goal', label: 'Name of the goal', group: 'Marks', animatable: false },
+  showMean: { type: 'bool', default: false, label: 'Mean', group: 'Marks', animatable: false, description: 'a line at the mean of the values drawn, with its value' },
+  bandFrom: { type: 'number', default: null, nullable: true, label: 'Zone from', group: 'Marks', animatable: false, description: 'a coloured zone between two values; empty: none' },
+  bandTo: { type: 'number', default: null, nullable: true, label: 'Zone to', group: 'Marks', animatable: false },
+  bandColor: { type: 'color', default: '#FFD166', label: 'Zone colour', group: 'Marks', animatable: false },
+  note: { type: 'json', default: null, nullable: true, label: 'Note', group: 'Marks', animatable: false, description: '{ "at": a label or a place from 1, "text": "…" }: a note hooked to that point with a line' },
+};
+
+/** where a mark goes on a chart: the value it stands at, or null for none; a note's point by its label or its place (from 1) */
+export function marksOf(p, values, labels) {
+  const out = [];
+  const num = (v) => (v === null || v === undefined || v === '' ? NaN : Number(v));
+  const finite = values.filter(Number.isFinite);
+  if (Number.isFinite(num(p.bandFrom)) && Number.isFinite(num(p.bandTo)) && num(p.bandTo) !== num(p.bandFrom)) out.push({ kind: 'band', from: Math.min(num(p.bandFrom), num(p.bandTo)), to: Math.max(num(p.bandFrom), num(p.bandTo)) });
+  if (Number.isFinite(num(p.goal))) out.push({ kind: 'goal', value: num(p.goal), label: p.goalLabel || 'Goal' });
+  if (p.showMean && finite.length) out.push({ kind: 'mean', value: Number((finite.reduce((a, b) => a + b, 0) / finite.length).toPrecision(12)) });
+  const n = p.note;
+  if (n && typeof n === 'object' && n.text) {
+    const i = typeof n.at === 'number' ? n.at - 1 : labels.findIndex((l) => String(l).toLowerCase() === String(n.at ?? '').toLowerCase());
+    if (i >= 0 && i < values.length && Number.isFinite(values[i])) out.push({ kind: 'note', index: i, value: values[i], text: String(n.text) });
+  }
+  return out;
+}
+
+/**
+ * The marks drawn on a chart's plot: `at(v)` the place across of a value, `point(i, v)` the place of data point i,
+ * `span` the plot's two ends along, `horizontal` when values run left to right.
+ */
+function drawMarks(ctx, marks, { at, point, span, horizontal, size, fmt, band = '#FFD166', ink = 'rgba(235,235,235,0.95)' }) {
+  for (const m of marks) {
+    ctx.save();
+    if (m.kind === 'band') {
+      const a = at(m.from), b = at(m.to);
+      ctx.globalAlpha = 0.2; ctx.fillStyle = band;
+      if (horizontal) ctx.fillRect(Math.min(a, b), span[0], Math.abs(b - a), span[1] - span[0]); else ctx.fillRect(span[0], Math.min(a, b), span[1] - span[0], Math.abs(b - a));
+    } else if (m.kind === 'goal' || m.kind === 'mean') {
+      const c = at(m.value);
+      ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.5, size * 0.1); ctx.setLineDash(m.kind === 'goal' ? [size * 0.6, size * 0.4] : [size * 0.15, size * 0.3]);
+      ctx.beginPath(); if (horizontal) { ctx.moveTo(c, span[0]); ctx.lineTo(c, span[1]); } else { ctx.moveTo(span[0], c); ctx.lineTo(span[1], c); } ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle = ink; ctx.font = ctx.font.replace(/\d+(\.\d+)?px/, `${Math.round(size * 0.85)}px`);
+      const text = `${m.kind === 'goal' ? m.label : '⌀'} ${fmt(m.value)}`;
+      if (horizontal) { ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(text, c + size * 0.3, span[0]); } else { ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText(text, span[1], c - size * 0.2); }
+    } else if (m.kind === 'note') {
+      const [x, y] = point(m.index, m.value);
+      const tx = x + (horizontal ? size * 1.5 : size * 1.2), ty = horizontal ? y - size * 1.4 : y - size * 2.2;
+      ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1, size * 0.07);
+      ctx.beginPath(); ctx.arc(x, y, size * 0.25, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y - size * 0.25); ctx.lineTo(tx - size * 0.2, ty + size * 0.4); ctx.stroke();
+      ctx.font = ctx.font.replace(/\d+(\.\d+)?px/, `${Math.round(size * 0.9)}px`); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const width = ctx.measureText(m.text).width;
+      ctx.fillStyle = 'rgba(14,20,32,0.85)'; ctx.fillRect(tx - size * 0.3, ty - size * 0.25, width + size * 0.6, size * 1.3);
+      ctx.fillStyle = ink; ctx.fillText(m.text, tx, ty + size * 0.4);
+    }
+    ctx.restore();
+  }
+}
+
 /** the scale's top: v rounded up to a readable grid (370 -> 400) */
 export function niceMax(v) {
   if (!(v > 0)) return 1;
@@ -259,6 +319,8 @@ const barNode = {
           ctx.beginPath(); ctx.roundRect(labelW, y, Math.max(1, bw), barH, Math.min(barH / 2, u * 0.012)); ctx.fill();
           if (p.showValues && barProgress(t, i, stagger) > 0.55) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.textAlign = 'left'; ctx.fillText(fmt(d.value), labelW + bw + u * 0.012, y + barH / 2 + labelSize * 0.35); }
         });
+        drawMarks(ctx, marksOf(p, data.map((d) => d.value), data.map((d) => d.label)), { band: p.bandColor, at: (v) => labelW + (Math.max(0, v) / max) * plotW, point: (i, v) => [labelW + (Math.max(0, v) / max) * plotW, i * row + row / 2], span: [0, plotH], horizontal: true, size: labelSize, fmt });
+        ctx.restore();
         return;
       }
 
@@ -278,6 +340,7 @@ const barNode = {
         if (p.showValues && barProgress(t, i, stagger) > 0.55) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.textAlign = 'center'; ctx.fillText(fmt(d.value), bx + barW / 2, baseline - bh - u * 0.02); }
         if (i % every === 0) { ctx.fillStyle = 'rgba(128,128,128,0.9)'; axisLabel(ctx, d.label, bx + barW / 2, baseline + labelSize, plan, plan.tilt ? (plan.room - labelSize) / Math.SQRT1_2 : slot * 0.94); }
       });
+      drawMarks(ctx, marksOf(p, data.map((d) => d.value), data.map((d) => d.label)), { band: p.bandColor, at: (v) => baseline - (Math.max(0, v) / max) * plotH, point: (i, v) => [x(i) + barW / 2, baseline - (Math.max(0, v) / max) * plotH], span: [0, w], horizontal: false, size: labelSize, fmt });
       ctx.restore();
     },
   },
@@ -350,6 +413,7 @@ const lineNode = {
         });
       }
       ctx.restore();
+      ctx.font = FONT(p, host, u * 0.042); drawMarks(ctx, marksOf(p, data.map((d) => d.value), data.map((d) => d.label)), { band: p.bandColor, at: (v) => (h - u * 0.06) - (Math.max(0, v) / Math.max(1, max)) * (h - u * 0.06), point: (i) => pts[i], span: [0, w], horizontal: false, size: u * 0.042, fmt });
       // the last value, when the line is fully drawn
       if (revealed >= 1) { ctx.font = FONT(p, host, u * 0.055, 800); ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.textAlign = pts[pts.length - 1][0] > w - u * 0.12 ? 'right' : 'left'; ctx.fillText(fmt(data[data.length - 1].value), Math.min(w - u * 0.01, pts[pts.length - 1][0] + u * 0.015), pts[pts.length - 1][1] - u * 0.03); }
       ctx.restore();
@@ -1182,6 +1246,7 @@ const seriesNode = {
           pts.forEach((pt) => { if (!pt) { pen = false; return; } if (!pen) { ctx.moveTo(pt[0], pt[1]); pen = true; } else ctx.lineTo(pt[0], pt[1]); });
           ctx.stroke();
         });
+        drawMarks(ctx, marksOf(p, series[0].values, labels), { band: p.bandColor, at: (v) => y1 - (v / top) * across, point: (i, v) => [x0 + slot * (i + 0.5), y1 - (v / top) * across], span: [x0, x1], horizontal: false, size, fmt });
         ctx.restore();
         return;
       }
@@ -1198,6 +1263,9 @@ const seriesNode = {
           else ctx.fillRect(x0 + slot * i + at, y1 - b, Math.max(1, thick * 0.94), b - a);
         });
       });
+      // the marks over the bars (a percent chart's scale is the share, so its goal is a share too); a note on the first series, or on the totals when stacked
+      const marked = stacked ? totals.map((v) => (percent ? 100 : v)) : series[0].values;
+      drawMarks(ctx, marksOf(p, marked, labels), { band: p.bandColor, at: (v) => (horizontal ? x0 + (v / top) * across : y1 - (v / top) * across), point: (i, v) => (horizontal ? [x0 + (v / top) * across, y0 + slot * (i + 0.5)] : [x0 + slot * (i + 0.5), y1 - (v / top) * across]), span: horizontal ? [y0, y1] : [x0, x1], horizontal, size, fmt });
       ctx.restore();
     },
   },
@@ -2103,10 +2171,12 @@ const tableNode = {
   },
 };
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.13.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.14.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
 /** the charts whose numbers are written with a format (plan P5.1) */
+/** the charts that carry marks over their data (plan P5.3) */
+const MARKED = new Set(['chart.bar', 'chart.line', 'chart.series']);
 const NUMBERED = new Set(['chart.bar', 'chart.line', 'chart.donut', 'chart.series', 'chart.gauge', 'chart.waterfall', 'chart.funnel', 'chart.heatmap', 'chart.treemap', 'chart.bubbles', 'chart.histogram', 'chart.pyramid', 'chart.sankey']);
-export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, sankeyNode, ganttNode, bumpNode, cloudNode, tableNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...(NUMBERED.has(n.type) ? NUMBERS : {}), ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
+export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, sankeyNode, ganttNode, bumpNode, cloudNode, tableNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...(NUMBERED.has(n.type) ? NUMBERS : {}), ...n.props, ...(MARKED.has(n.type) ? MARKS : {}), direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chartTool];
 export const checks = [chartCheck];
 export const presets = [
@@ -2133,6 +2203,11 @@ export const messages = {
     'Curve': 'Courbure', 'Fill under': 'Remplir dessous', 'Dots': 'Points', 'Draw over': 'Tracé en', 'Text colour': 'Couleur du texte',
     'Thickness': 'Épaisseur', 'Centre text': 'Texte central', 'Percents': 'Pourcentages',
     'Data set': 'Jeu de données', 'Chart title': 'Titre du graphique', 'Add a chart': 'Ajouter un graphique',
+    'Marks': 'Repères', 'Goal': 'Objectif', 'Name of the goal': 'Nom de l’objectif', 'Mean': 'Moyenne', 'Zone from': 'Zone de', 'Zone to': 'Zone à', 'Zone colour': 'Couleur de la zone', 'Note': 'Note',
+    'a dashed line at this value, named; empty: none': 'une ligne en tirets à cette valeur, nommée ; vide : aucune',
+    'a line at the mean of the values drawn, with its value': 'une ligne à la moyenne des valeurs dessinées, avec sa valeur',
+    'a coloured zone between two values; empty: none': 'une zone colorée entre deux valeurs ; vide : aucune',
+    '{ "at": a label or a place from 1, "text": "…" }: a note hooked to that point with a line': '{ "at" : un nom ou une place à partir de 1, "text" : "…" } : une note accrochée à ce point par un trait',
     'inside': 'dedans', 'outside': 'dehors',
     'the percents in the slices, or the names and percents outside with a line to each (every slice, the small ones too)': 'les pourcentages dans les parts, ou les noms et pourcentages dehors avec un trait vers chacune (toutes les parts, les petites aussi)',
     'Numbers': 'Nombres', 'Currency': 'Monnaie', 'Decimals': 'Décimales', 'plain': 'tels quels', 'compact': 'courts', 'money': 'monnaie', 'percentage': 'pourcentage',
