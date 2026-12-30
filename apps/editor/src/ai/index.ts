@@ -6,6 +6,7 @@
 // models (Ollama, LM Studio) straight from the browser. The conversation is
 // shared by all of them.
 
+import { cutByClosing, failureText, said } from './failure-text.ts';
 import { ceilings, journal, note, shortTokens, spent, tokensOf } from '../spend.ts';
 import { toolErrorText } from '../tool-errors.ts';
 import { installed, offIn } from '../installed.ts';
@@ -479,6 +480,9 @@ export async function openChat(id: string) {
   held.value = c.queue.length > 0;
   // a conversation saved before its calls kept their line: read back from the history
   chat.value = recallDetails(c.items, c.server);
+  // the page was closed while a turn of this conversation ran: told, and offered again (plan R7)
+  const cut = cutByClosing(pid(), id);
+  if (cut !== null) chat.value = [...chat.value, { id: uid(), role: 'assistant', text: failureText(said('closed', t('failure.closed')), { proposal: false, queued: 0 }), failure: { kind: 'closed', again: cut } }];
   // the take left waiting (a reload, a turn cut by an error) is offered again
   const waiting = c.items.findLast((it) => it.proposal)?.proposal;
   if (waiting?.status === 'pending' && waiting.ops?.length) propose({ id: waiting.id, label: waiting.label, ops: waiting.ops });

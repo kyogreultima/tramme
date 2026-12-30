@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ChatItem } from '../api.ts';
 import { aiRoute, aiSettings, chat } from '../ai/index.ts';
 import { modelLabel } from '@tramme/assistant';
-import { decide, lightbox, running, stop, togglePause, turnStart } from '../ai/conversation.ts';
+import { decide, lightbox, running, send, stop, togglePause, turnStart } from '../ai/conversation.ts';
 import { paused } from '../ai/calls.ts';
 import { S, setTime } from '../state.ts';
 import { timecode } from '../model.ts';
@@ -198,6 +198,14 @@ export function Work({ work, live }: { work: ChatItem[]; live: boolean }) {
   return <>{segments(work).map((s, i) => (s.building ? <SceneWork key={i} name={s.building} items={s.items} /> : <Plain key={i} work={s.items} live={false} />))}</>;
 }
 
+/** under a failed turn: its message sent again, or the assistant asked to go on (plan R7); only under the last one */
+function FailureAgain({ item }: { item: ChatItem }) {
+  const last = chat.value.findLast((it) => it.role === 'assistant' && it.failure)?.id === item.id && chat.value.at(-1)?.id === item.id;
+  if (!last || running.value) return null;
+  const label = item.failure!.kind === 'cut' ? t('failure.goOn') : item.failure!.kind === 'closed' ? t('failure.resume') : t('failure.again');
+  return <div class="failure-again"><button class="btn sm" data-failure-again={item.failure!.kind} onClick={() => { void send(item.failure!.again!); }}>{label}</button></div>;
+}
+
 /** the assistant's own work: `all` is the whole turn the live line follows (the scenes' builders included) */
 function Plain({ work, live, all = work }: { work: ChatItem[]; live: boolean; all?: ChatItem[] }) {
   const [open, setOpen] = useState(false);
@@ -217,6 +225,7 @@ function Plain({ work, live, all = work }: { work: ChatItem[]; live: boolean; al
       )}
       {work.map((it) => (it.text !== undefined && !it.tool && !it.thinking && it.text.trim() ? <Said key={it.id} text={it.text} /> : null))}
       {work.map((it) => (it.proposal ? <TakeCard key={it.id} p={it.proposal} /> : null))}
+      {!live && work.map((it) => (it.failure?.again ? <FailureAgain key={`again-${it.id}`} item={it} /> : null))}
       {usage && <UsageLine u={usage} />}
       {/* the turn under way at the very bottom, held there while the thread scrolls: what is happening stays in sight under the takes */}
       {live ? <Run work={all} steps={all.filter((it) => it.tool || it.thinking)} open={open} onToggle={() => setOpen(!open)} /> : <Summary steps={steps} stages={stagesOf(work)} />}

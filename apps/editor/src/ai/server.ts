@@ -9,6 +9,7 @@
 // Sonnet 5.5 refuse thinking replayed after an edited history). Old tool
 // results are cleared by the API itself (context editing), not here.
 
+import { said } from './failure-text.ts';
 import { z } from 'zod';
 import { DEFAULT_EFFORT, isAdaptive, joinSystem, modelName, providerOf, TOOLS, UsageMeter, type Effort, type SystemParts, type ToolResult } from '@tramme/assistant';
 import { ChatReader, chatTools, toChat } from './compat.ts';
@@ -323,6 +324,8 @@ export class ServerSession {
     this.pushUser([...(opts.images ?? []).map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.mediaType, data: i.data } })), { type: 'text', text: prompt }]);
     // chat models: the pictures of earlier turns are not sent again (they have no context editing)
     const turnStart = this.messages.length - 1;
+    // a tool that fails three times in a row stops the turn (plan R7): the model would go on trying
+    let failing = '', fails = 0;
     for (let step = 0; step < MAX_STEPS; step++) {
       const { content, stop, invalid, declined } = yield* this.streamed(signal, () => (providerOf(model) === 'anthropic'
         ? this.request(model, system, opts.effort ?? DEFAULT_EFFORT, signal, opts.cacheTtl, opts.tools !== false)
@@ -335,11 +338,11 @@ export class ServerSession {
       // no tools were offered: a call is an answer that cannot be followed, and the turn ends with it
       if (opts.tools === false) {
         if (calls.length) yield { type: 'error', message: t('ai.noToolsHere') };
-        else if (stop === 'max_tokens') yield { type: 'error', message: t('ai.answerCutOffLength') };
+        else if (stop === 'max_tokens') yield { type: 'error', message: said('cut', t('ai.answerCutOffLength')) };
         return;
       }
       if (!calls.length) {
-        if (stop === 'max_tokens') yield { type: 'error', message: t('ai.answerCutOffLength') };
+        if (stop === 'max_tokens') yield { type: 'error', message: said('cut', t('ai.answerCutOffLength')) };
         return;
       }
       // cut off in the middle of its calls: none is run, the model hears why and goes on in smaller steps
@@ -353,9 +356,13 @@ export class ServerSession {
         if (invalid.has(call.id)) { results.push(failed(call.id, 'The input of this call was not valid JSON: nothing was run. Call again.')); continue; }
         const r = yield* runCall(runner, call.name, call.input ?? {}, signal);
         results.push({ type: 'tool_result', tool_use_id: call.id, content: toApi(r), ...(r.isError ? { is_error: true } : {}) });
+        if (!r.isError) { if (failing === call.name) { failing = ''; fails = 0; } }
+        else if (failing === call.name) fails++;
+        else { failing = call.name; fails = 1; }
       }
       this.pushUser(results);
       if (signal.aborted) return;
+      if (fails >= 3) { yield { type: 'error', message: said('tool', t('ai.toolFailedThrice', { tool: failing }), { tool: failing }) }; return; }
     }
     yield { type: 'error', message: t('ai.stoppedAfterNSteps', { n: MAX_STEPS }) };
   }

@@ -5,10 +5,11 @@
 // they come, the proposal is applied or refused (undoable like any edit), and
 // the user is told when a long turn is over.
 
+import { failureAction, failureKind, failureText, said, turnRunning } from './failure-text.ts';
 import { keepVariantOps } from '../variants.ts';
 import { signal } from '@preact/signals';
 import type { AiEvent, ChatItem } from '../api.ts';
-import { aiSettings, ask, chat, decided, runTool, saveChat, stop as stopAi } from './index.ts';
+import { aiSettings, ask, chat, chatId, decided, runTool, saveChat, stop as stopAi } from './index.ts';
 import { inputLine, type Called, type Command } from './commands.ts';
 import { paused, uid } from './calls.ts';
 import { opLine } from './tools.ts';
@@ -122,12 +123,15 @@ export async function startTurn(messages: Queued[], commands?: Called[]) {
     marked += marks.length;
     return { ...data, autonomous: auto, ...(anchor?.scene ? { scene: anchor.scene } : {}), ...(marks.length ? { marks } : {}) };
   });
+  // written now, so a page closed in the middle of the turn keeps the message and offers it again (plan R7)
+  saveChat().catch(() => {});
+  const ended = turnRunning(S.project.peek().id, chatId.peek() ?? '', messages.at(-1)!.text);
   const last = messages.length - 1, attachments = messages.flatMap((m) => m.attachments);
   const only = messages[last].anchor?.layers?.filter((id) => comp.peek().layers[id]);
   await consume((signal) => ask({
     text: messages[last].text, context: contexts[last], doc: S.doc.peek(), decisions: ds, attachments, ...(commands?.length ? { commands } : {}), ...(only?.length ? { layers: only, ...(messages[last].anchor?.variants ? { variants: true } : {}) } : {}),
     ...(messages.length > 1 ? { queued: messages.map((m, i) => ({ text: m.text, context: contexts[i] })) } : {}),
-  }, signal), auto);
+  }, signal), auto).finally(ended);
 }
 
 /** a tool of the / menu run at once, without the assistant */
@@ -137,6 +141,15 @@ export async function runCommand(cmd: Command, input: Record<string, unknown>, s
   // `said`: what the editor does on its own, in a plain sentence, instead of the command line the user would type
   chat.value = [...chat.value, { id: uid(), role: 'user', text: said ?? `/${cmd.name}${line ? ` · ${line}` : ''}`, context: contextLine().text, at: S.time.peek() }];
   await consume((signal) => runTool(cmd.name, input, signal), false);
+}
+
+/** a failed turn told in three sentences (plan R7), with the message it was answering for a press to send again */
+function failedItem(error: string, from: number): ChatItem {
+  const kind = failureKind(error), action = failureAction(kind);
+  const asked = chat.peek().slice(0, from + 1).findLast((it) => it.role === 'user' && it.text)?.text;
+  const again = action === 'goOn' ? t('failure.goOnText') : action ? asked : undefined;
+  const p = S.proposal.peek();
+  return { id: uid(), role: 'assistant', text: failureText(error, { proposal: p?.status === 'pending', queued: queue.peek().length }), failure: { kind, ...(again ? { again } : {}) } };
 }
 
 /** shows the events of a turn (the assistant's, or a tool run alone) as they come, then saves the conversation */
@@ -178,10 +191,10 @@ export async function consume(start: (signal: AbortSignal) => AsyncGenerator<AiE
         chat.value = chat.value.filter((it) => it.proposal?.id !== ev.id);
       } else if (ev.type === 'reload') {
         preview.reload(ev.assets).catch((e) => toast(t('assistant.pluginError', { error: (e as Error).message }), 'error'));
-      } else if (ev.type === 'error') { error = ev.message; chat.value = [...chat.value, { id: uid(), role: 'assistant', text: t('assistant.errorError', { error }) }]; }
+      } else if (ev.type === 'error') { error = ev.message; chat.value = [...chat.value, failedItem(error, from)]; }
     }
   } catch (e) {
-    if (sameFileProject(project) && (e as Error).name !== 'AbortError') { error = (e as Error).message; chat.value = [...chat.value, { id: uid(), role: 'assistant', text: t('assistant.errorError', { error }) }]; }
+    if (sameFileProject(project) && (e as Error).name !== 'AbortError') { error = (e as Error).message; chat.value = [...chat.value, failedItem(error, from)]; }
   } finally {
     offProject(); offDocUrl();
     if (!sameFileProject(project)) {
@@ -257,7 +270,16 @@ export function decide(accept: boolean): boolean {
   if (!p) return false;
   // what is left of a proposal taken in part: the rest accepted completes it, the rest refused keeps what was taken
   const ok = accept ? acceptProposal() : (rejectProposal(), true);
-  if (!ok) return false;
+  if (!ok) {
+    // the film changed during the turn and the proposal no longer applies as it is (plan R7)
+    let applies = true;
+    try { applyOps(S.doc.peek(), p.ops); } catch { applies = false; }
+    if (!applies && !chat.peek().at(-1)?.failure) {
+      const message = said('changed', t('failure.changed'));
+      chat.value = [...chat.value, { id: uid(), role: 'assistant', text: failureText(message, { proposal: true, queued: queue.peek().length }), failure: { kind: 'changed' } }];
+    }
+    return false;
+  }
   settled(p.id, accept || p.taken ? 'accepted' : 'rejected');
   return true;
 }

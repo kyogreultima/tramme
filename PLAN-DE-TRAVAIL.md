@@ -2275,8 +2275,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
     - **Fait** : variants.ts (variantSets, keepVariantOps) : les calques <id>~vN d'une proposition montrés côte à côte sur l'image (VariantsView), « Garder celle-ci » met la variante à la place du calque sous son id et son nom, les autres laissées, un pas d'annulation ; tests variants (unitaire et navigateur).
   - **Fait** : menu « Demander… » (R6.1) et trois variantes côte à côte (R6.2).
 
-- [ ] **R7 · Quand ça échoue** `amélioration` `lu` `M`
+- [x] **R7 · Quand ça échoue** `amélioration` `lu` `M`
   - Trois phrases : ce qui s'est passé, ce qui est gardé, quoi faire. Cas à traiter un par un, avec un faux fournisseur : clé absente ou refusée, quota atteint, réseau coupé, fournisseur en panne, réponse coupée, outil qui échoue trois fois, document changé pendant le tour, onglet fermé (reprise exacte : `safe-projects` et `ai/failures.ts` font déjà une partie).
+  - **Fait** : ai/failure-text.ts : chaque échec dit en trois phrases (ce qui s'est passé, ce qui est gardé, quoi faire) puis le détail ; clé, quota, réseau, fournisseur en panne, réponse coupée, outil en échec trois fois (server.ts arrête le tour), film changé pendant le tour (decide), page fermée (marque tramme.turn, « Reprendre » à la réouverture) ; bouton Renvoyer/Continuer/Reprendre ; tests ai-failures (faux fournisseur) et failures (navigateur).
 
 - [ ] **R8 · Le rendu ne ment pas** `amélioration` `lu` `M`
   - L'assistant juge sur des images fixes et des planches. Lui donner aussi ce qu'une personne verrait d'un coup : zones vides, saccades (différence entre images voisines), durée réelle de lecture d'un texte, équilibre entre voix et musique, répétition du même effet. Purs calculs, testés, pas de modèle.

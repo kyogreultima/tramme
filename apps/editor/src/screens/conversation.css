@@ -379,3 +379,5 @@ code.cmd { display: block; margin-top: 4px; padding: 6px 8px; border-radius: var
 .composer-estimate { font-size: var(--fs-xs); padding: 0 10px 2px; }
 /* a message about one layer alone (plan R6) */
 .asking-about { display: flex; align-items: center; gap: 6px; padding: 4px 10px 0; font-size: var(--fs-xs); color: var(--key); }
+/* under a failed turn: send again, go on, resume (plan R7) */
+.failure-again { margin-top: 6px; }

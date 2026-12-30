@@ -50,6 +50,8 @@ export interface ChatItem {
   scenes?: string[];
   /** assistant: how the scene built apart (`building`) ended: built, or failed and why */
   sceneEnd?: { built: boolean; why?: string };
+  /** assistant: a turn that failed (plan R7): its kind, and the message a press sends again */
+  failure?: { kind: import('./ai/failure-text.ts').FailureKind; again?: string };
 }
 
 /** a turn's cost: its tokens (when the path reports them: `unknown` when the route told nothing, which is not zero), the tools it ran, the pictures it looked at, its length, the route it took */
