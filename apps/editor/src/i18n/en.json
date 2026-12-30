@@ -2012,6 +2012,24 @@
     "done": "Black bars taken away",
     "none": "No black bars found"
   },
+  "scenes": {
+    "css": "CSS",
+    "svg": "SVG",
+    "canvas": "Canvas",
+    "webgl": "WebGL",
+    "titleRise": "Title, letter by letter",
+    "lowerThird": "Lower third",
+    "counter": "Counter",
+    "gradientSweep": "Moving gradient",
+    "lineDraw": "Line drawn",
+    "donut": "Ring chart",
+    "checkPop": "Check mark",
+    "particles": "Burst of sparks",
+    "bars": "Bar chart",
+    "waves": "Waves",
+    "plasma": "Plasma",
+    "noiseField": "Noise field"
+  },
   "panel": {
     "subtitlesNeedVideo": "{name}: drop the subtitles on a video, or choose the video first.",
     "subtitlesEmpty": "{name} holds no subtitle that could be read.",

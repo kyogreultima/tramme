@@ -29,6 +29,7 @@ import { fillerCuts } from './FillerCuts.tsx';
 import { MediaBar, naming, useSpoken } from './MediaBar.tsx';
 import { relinkFiles } from '../relink-run.ts';
 import { assetUses } from '../media-use.ts';
+import { STARTER_KINDS, STARTERS, starterFiles, type Starter } from '../scene-starters.ts';
 import { isPanel, soundFromOps, swapPanelsOps } from '../split-panels.ts';
 import { gatherProject, reloadMedia } from '../media-use-run.ts';
 import { clipFromRange } from '../subclips.ts';
@@ -107,7 +108,30 @@ export function insertLayer(layer: Layer, base?: string, extra: Op[] = [], first
 }
 
 /** a layer of a node added from the menu: its example (newLayer), and the data files a shipped pack's node reads copied into the project first (plan C6) */
+/** a new web scene from one of the starters (plan N17.3): its files written under scenes/, a layer showing it, its settings in the inspector */
+export async function addStarterScene(s: Starter) {
+  const project = fileProject(), compId = S.compId.peek(), c = comp.peek();
+  const taken = await takenPaths();
+  let id = s.id;
+  for (let n = 2; [...taken].some((p) => p.startsWith(`scenes/${id}/`)); n++) id = `${s.id}-${n}`;
+  const duration = Math.max(1, Math.min(c.duration, 4));
+  for (const f of starterFiles(s, c.width, c.height, duration)) {
+    const type = f.path.endsWith('.json') ? 'application/json' : 'text/html';
+    await api.write(project.id, `scenes/${id}/${f.path}`, new Blob([f.content], { type }), { type });
+  }
+  requireFileProject(project);
+  const layer = newLayer(S.doc.peek(), compId, S.registry.peek().node('webscene'));
+  insertLayer({ ...layer, name: s.title(), props: { ...layer.props, folder: `scenes/${id}`, fps: c.fps, size: [c.width, c.height], parameters: s.parameters } });
+}
+
+/** the starters of a web scene, by way of drawing, in a menu */
+export function sceneStarterMenu(at: { clientX: number; clientY: number }) {
+  openMenu(at, STARTER_KINDS.flatMap(([kind, label]): MenuItem[] => [{ section: label() }, ...STARTERS.filter((s) => s.kind === kind).map((s): MenuItem => ({ label: s.title(), icon: 'code', onClick: () => { void addStarterScene(s).catch((e) => toast((e as Error).message, 'error')); } }))]));
+}
+
 export async function addNodeLayer(n: NodeType) {
+  // a web scene starts from one of its starters, never empty (plan N17.3)
+  if (n.type === 'webscene' && S.project.peek()?.id) { sceneStarterMenu({ clientX: Math.round(innerWidth / 2), clientY: Math.round(innerHeight / 3) }); return; }
   const doc = S.doc.peek(), layer = newLayer(doc, S.compId.peek(), n);
   const projectId = S.project.peek()?.id;
   if (!projectId || !Object.values(n.props).some((d) => d.packFile)) { insertLayer(layer); return; }

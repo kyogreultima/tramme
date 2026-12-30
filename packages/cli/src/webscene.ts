@@ -196,7 +196,8 @@ export async function serveScene(root: string, css: string, projectDir: string, 
     else fs.createReadStream(file).pipe(response);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return { url: `http://127.0.0.1:${(server.address() as { port: number }).port}/`, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+  // closed, the connections a browser keeps open are cut too: a server waiting on them never finishes closing
+  return { url: `http://127.0.0.1:${(server.address() as { port: number }).port}/`, close: () => new Promise<void>((resolve) => { server.close(() => resolve()); server.closeAllConnections(); }) };
 }
 
 /** the pinned @hyperframes/engine, driven by seek capture (its higher-level render freezes custom-seek scenes) */

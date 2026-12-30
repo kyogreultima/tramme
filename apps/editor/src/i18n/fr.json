@@ -2012,6 +2012,24 @@
     "done": "Bandes noires retirées",
     "none": "Aucune bande noire trouvée"
   },
+  "scenes": {
+    "css": "CSS",
+    "svg": "SVG",
+    "canvas": "Canvas",
+    "webgl": "WebGL",
+    "titleRise": "Titre, lettre par lettre",
+    "lowerThird": "Bandeau de nom",
+    "counter": "Compteur",
+    "gradientSweep": "Dégradé en mouvement",
+    "lineDraw": "Ligne tracée",
+    "donut": "Anneau",
+    "checkPop": "Coche",
+    "particles": "Gerbe d’étincelles",
+    "bars": "Histogramme",
+    "waves": "Vagues",
+    "plasma": "Plasma",
+    "noiseField": "Champ de bruit"
+  },
   "panel": {
     "subtitlesNeedVideo": "{name} : déposez les sous-titres sur une vidéo, ou choisissez d'abord la vidéo.",
     "subtitlesEmpty": "{name} ne contient aucun sous-titre lisible.",

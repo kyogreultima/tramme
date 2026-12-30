@@ -17,7 +17,7 @@ import { withSceneFrames } from '../src/webexport.ts';
 
 describe('an isolated project\'s web scene', () => {
   it('is captured to pictures of the project, one a frame, its layer listing them', async () => {
-    vi.stubGlobal('OffscreenCanvas', class { constructor(public width: number, public height: number) {} getContext() { return { drawImage() {} }; } async convertToBlob() { return new Blob(['png']); } });
+    vi.stubGlobal('OffscreenCanvas', class { width: number; height: number; constructor(w: number, h: number) { this.width = w; this.height = h; } getContext() { return { drawImage() {} }; } async convertToBlob() { return new Blob(['png']); } });
     const doc = newProject({ name: 'Scene', width: 64, height: 64, fps: 4, duration: 1 }).doc;
     doc.compositions.main.layers.scene = { type: 'webscene', props: { folder: 'scenes/main', frames: [], fps: 4, size: [64, 64] }, transform: {} } as never;
     doc.compositions.main.order = ['scene'];

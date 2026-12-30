@@ -296,6 +296,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Split screens gain a reaction layout, a round picture in the picture, rounded corners, a chosen panel's sound, and panels swapped by dragging one onto another.
 - Film repairs: enlarge 4 or 8 times in steps, denoise over time, deflicker, remove a fixed object, and remove black bars.
 - Isolated projects export their web scenes: each frame is captured and saved as a picture first.
+- New web scene starts from one of twelve starters (CSS, SVG, canvas, WebGL), its settings declared.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -407,6 +408,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The sound of an excerpt of a long file is decoded for its own seconds only, in the export and the preview.
 - Effects that read a layer at other times (echo, trail) now show a video's own frame at each of those times.
 - Films exported by the editor carry the sound of their web scenes' media, as the command line does, from where the scene starts.
+- A web scene's server closes even while the browser keeps its connection open.
 
 ## [0.39.1] - 2026-12-07
 
