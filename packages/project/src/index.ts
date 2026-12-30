@@ -7,4 +7,5 @@ export * from './scene-css.ts';
 export * from './code.ts';
 export { packProject, unpackProject, unzipFiles, zipFiles } from './archive.ts';
 export * from './tables.ts';
+export * from './tracks.ts';
 export * from './plugin.ts';

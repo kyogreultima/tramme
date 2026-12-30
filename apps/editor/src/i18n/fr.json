@@ -2035,6 +2035,10 @@
     "plasma": "Plasma",
     "noiseField": "Champ de bruit"
   },
+  "tracks": {
+      "importName": "Importer l’itinéraire {name}",
+      "imported": "{name} : {lines} tracé(s) et {points} point(s) importés, à dessiner sur une carte"
+  },
   "tables": {
       "title": "Importer {name}",
       "separator": "Séparateur",

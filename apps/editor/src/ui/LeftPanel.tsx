@@ -46,7 +46,7 @@ import { mediaOf, TranscribeButton, transcribeItem } from './Transcribe.tsx';
 import { fileProject, requireFileProject, sameFileProject, safeName, takenPaths, upload, type FileProject } from '../files.ts';
 import { assetWithHash, contentHash } from '../hash.ts';
 import { kindOf, SOURCES_DIR } from '../sources.ts';
-import { askTables, tableLinkAsked } from '../table-import.ts';
+import { askTables, importTrack, tableLinkAsked } from '../table-import.ts';
 import { openDataGrid } from '../data-grid.ts';
 import { droppedOf, openSceneZips, pickedOf, sceneFoldersOf, writeSceneFolders, type Picked } from '../importer.ts';
 import { bumpScene } from '../webscene-preview.ts';
@@ -653,14 +653,14 @@ function LayerTree() {
 // ── assets ───────────────────────────────────────────────────
 /** what the resources' Import button offers: every file a project takes */
 // subtitles made elsewhere too: they become a video's transcript (plan N10)
-const IMPORTABLE = `${acceptOf('image', 'font', 'audio', 'video', 'model', 'module', 'json', 'lut', 'document', 'table')},${SUBTITLE_EXTENSIONS.map((e) => `.${e}`).join(',')},.zip`;
+const IMPORTABLE = `${acceptOf('image', 'font', 'audio', 'video', 'model', 'module', 'json', 'lut', 'document', 'table', 'track')},${SUBTITLE_EXTENSIONS.map((e) => `.${e}`).join(',')},.zip`;
 const ASSET_ICON: Record<string, string> = { image: 'image', font: 'text', audio: 'audio', video: 'film', module: 'code', json: 'code', model: 'box' };
 const ASSET_LABEL: Record<string, string> = { image: m('panel.images'), font: m('panel.fonts'), audio: m('panel.sounds'), video: m('panel.videos'), module: m('panel.code'), json: m('panel.data'), model: m('panel.models'), lut: m('panel.luts') };
 
 /** the asset a file becomes, by the one table of formats (media-formats.ts in @tramme/project); null for a document or a file no asset holds */
 function typeOfFile(name: string): Asset['type'] | null {
   const kind = formatOf(name)?.kind;
-  return !kind || kind === 'document' || kind === 'table' ? null : kind;
+  return !kind || kind === 'document' || kind === 'table' || kind === 'track' ? null : kind;
 }
 
 /** videos and sounds neither a browser nor the editor's player reads (AVI, WMV…): refused, with what to do instead */
@@ -758,6 +758,8 @@ export async function importFiles(picked: FileList | File[] | Picked[], opts: { 
     }
     // a table: read in a preview first, where its reading can be set right (plan P1)
     if (formatOf(f.name)?.kind === 'table') { tables.push(f); continue; }
+    // a route (GPX, KML, GeoJSON): read into the lines a map draws, its original kept beside (plan P7.3)
+    if (formatOf(f.name)?.kind === 'track') { const id = await importTrack(f); if (id) placed.push(id); continue; }
     if (/\.json$/i.test(f.name)) {
       try { await importLottie(f, project); } catch (e) { toast(t('panel.couldNotImportLottie', { error: (e as Error).message }), 'error'); }
       continue;

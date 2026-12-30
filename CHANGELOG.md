@@ -315,6 +315,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Charts in motion: move to the next data set by label, bars into a donut, put one item forward, zoom a line on a period, a live point, and a reveal order; numbers roll with the shapes.
 - Maps: first-level regions (states, provinces, départements) for every country, highlighted by name, code or group and coloured by value.
 - Maps: places and countries found and written in French (Natural Earth names, the browser's own country names).
+- Maps: values as proportional bubbles, and routes brought in from GPX, KML or GeoJSON drawn on along their length.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

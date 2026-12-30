@@ -1,0 +1,43 @@
+// A route brought in and values as bubbles on a map (plan P7.3), drawn by Chrome and read on their pixels: half the
+// route drawn on at half its progress, a bubble four times the value twice as wide. Contributors without Chrome skip it.
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CHROME } from '../src/browser.ts';
+import type { AuditPage } from '../../../scripts/audit/units.ts';
+
+describe.skipIf(!CHROME)('a route and bubbles on a map', () => {
+  let page: AuditPage, units: typeof import('../../../scripts/audit/units.ts');
+  beforeAll(async () => { units = await import('../../../scripts/audit/units.ts'); page = await units.openAuditPage(); }, 120_000);
+  afterAll(async () => { await page?.close(); });
+  const W = 960, H = 540;
+  const json = (v: unknown) => `data:application/json,${encodeURIComponent(JSON.stringify(v))}`;
+  const open = async (props: any, assets: Record<string, unknown>) => {
+    const doc: any = units.docOf(units.units.find((x) => x.name === 'map.view')!, { projection: 'equirect', centerX: 0, centerY: 0, zoom: 1, land: '#202020', plate: '#000000', labels: false, legend: false, accent: '#FF0000', ...props });
+    doc.assets.shapes = { type: 'json', src: json({ countries: [] }) };
+    for (const [id, v] of Object.entries(assets)) doc.assets[id] = { type: 'json', src: json(v) };
+    doc.compositions.main.layers.a.props.shapes = 'shapes';
+    doc.compositions.main.background = '#000000';
+    await page.call('open', doc, { raster: 'cpu' });
+    const r = await page.call('still', 1);
+    expect(r.errors).toEqual([]);
+    return page.pixels(r.url, W, H);
+  };
+  const reds = (px: ArrayLike<number>, x0: number, x1: number) => { let n = 0; for (let y = 0; y < H; y++) for (let x = x0; x < x1; x++) { const i = (y * W + x) * 3; if (px[i] > 180 && px[i + 1] < 80) n++; } return n; };
+
+  it('draws a route brought in along its length', async () => {
+    // a straight route from 90° west to 90° east along the equator: at half its progress, only the western half
+    const track = { format: 'tramme/track', name: 'r', lines: [[[-90, 0], [0, 0], [90, 0]]], points: [] };
+    const px = await open({ track: 'route', trackProgress: 0.5 }, { route: track });
+    expect(reds(px, 260, 470)).toBeGreaterThan(300);
+    expect(reds(px, 500, 700)).toBe(0);
+  }, 60_000);
+
+  it('sizes the bubbles by their value: four times the value, twice as wide', async () => {
+    const values = { columns: [{ key: 'name' }, { key: 'lon' }, { key: 'lat' }, { key: 'v' }], rows: [{ name: 'a', lon: -90, lat: 0, v: 400 }, { name: 'b', lon: 90, lat: 0, v: 100 }] };
+    const px = await open({ data: 'values', valueShape: 'bubbles', high: '#FF0000' }, { values });
+    const width = (x0: number, x1: number) => { let lo = 1e9, hi = -1; for (let x = x0; x < x1; x++) { const i = (270 * W + x) * 3; if (px[i] > 100 && px[i + 1] < 60) { lo = Math.min(lo, x); hi = Math.max(hi, x); } } return hi - lo; };
+    const big = width(0, 480), small = width(480, 960);
+    expect(small).toBeGreaterThan(5);
+    expect(big / small).toBeCloseTo(2, 0);
+  }, 60_000);
+});

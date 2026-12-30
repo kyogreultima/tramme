@@ -2035,6 +2035,10 @@
     "plasma": "Plasma",
     "noiseField": "Noise field"
   },
+  "tracks": {
+      "importName": "Bring in the route {name}",
+      "imported": "{name}: {lines} line(s) and {points} point(s) brought in, to draw on a map"
+  },
   "tables": {
       "title": "Bring in {name}",
       "separator": "Separator",

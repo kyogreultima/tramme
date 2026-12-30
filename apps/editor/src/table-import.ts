@@ -5,7 +5,7 @@
 
 import { signal } from '@preact/signals';
 import { pointer, type Asset } from '@tramme/core';
-import { readTableFile, tableFile, tableKind, type ReadTable, type Separator, type TableEncoding, type TableOptions } from '@tramme/project';
+import { readTableFile, readTrack, tableFile, tableKind, trackKind, type TrackFile, type ReadTable, type Separator, type TableEncoding, type TableOptions } from '@tramme/project';
 import { fileProject, requireFileProject, safeName, takenPaths, upload } from './files.ts';
 import { freshId } from './model.ts';
 import { commit, S, toast } from './state.ts';
@@ -87,22 +87,44 @@ export async function importTable(choice: TableChoice): Promise<string | null> {
   if (!p) return null;
   const read = previewTable(p, choice);
   if (!read.columns.length || !read.rows.length) { toast(t('tables.empty', { name: p.name }), 'error'); return null; }
+  const id = await importDataPair(p.name, p.bytes, (original) => tableFile(read, original), 'table', t('tables.importName', { name: p.name.replace(/\.[^.]+$/, '') }));
+  if (!id) return null;
+  toast(t('tables.imported', { name: p.name.replace(/\.[^.]+$/, ''), rows: read.rows.length, columns: read.columns.length }), 'info', 8000);
+  skipTable();
+  return id;
+}
+
+/**
+ * A file brought in as data: its original kept under assets/data/ as it came, the JSON it is read into written beside
+ * it (`jsonOf` given the original's path), a data asset declared; the asset's id, null when it failed (said in a toast).
+ */
+export async function importDataPair(fileName: string, bytes: Blob | Uint8Array, jsonOf: (original: string) => unknown, fallbackId: string, label: string): Promise<string | null> {
   const project = fileProject();
   try {
     const taken = await takenPaths();
-    const name = safeName(p.name), stem = name.replace(/\.[^.]+$/, '');
-    const original = await upload(taken, `assets/data/${name}`, p.bytes);
-    const json = await upload(taken, `assets/data/${stem}.json`, new Blob([JSON.stringify(tableFile(read, original), null, 1)], { type: 'application/json' }));
+    const name = safeName(fileName), stem = name.replace(/\.[^.]+$/, '');
+    const original = await upload(taken, `assets/data/${name}`, bytes);
+    const json = await upload(taken, `assets/data/${stem}.json`, new Blob([JSON.stringify(jsonOf(original), null, 1)], { type: 'application/json' }));
     requireFileProject(project);
-    const doc = S.doc.peek(), id = freshId(doc.assets, stem.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'table');
-    const asset: Asset = { type: 'json', src: json, name: p.name.replace(/\.[^.]+$/, '') };
-    commit(t('tables.importName', { name: asset.name ?? id }), [{ op: 'add', path: pointer('assets', id), value: asset }]);
-    toast(t('tables.imported', { name: asset.name ?? id, rows: read.rows.length, columns: read.columns.length }), 'info', 8000);
-    skipTable();
+    const doc = S.doc.peek(), id = freshId(doc.assets, stem.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || fallbackId);
+    const asset: Asset = { type: 'json', src: json, name: fileName.replace(/\.[^.]+$/, '') };
+    commit(label, [{ op: 'add', path: pointer('assets', id), value: asset }]);
     return id;
   } catch (e) {
-    toast(t('panel.couldNotImportName', { name: p.name, error: (e as Error).message }), 'error');
+    toast(t('panel.couldNotImportName', { name: fileName, error: (e as Error).message }), 'error');
     return null;
   }
+}
+
+/** a route file (GPX, KML, GeoJSON; plan P7.3) brought in: read into the lines a map draws, its original kept beside; the asset's id */
+export async function importTrack(file: File): Promise<string | null> {
+  const kind = trackKind(file.name);
+  if (!kind) return null;
+  let read: TrackFile;
+  try { read = readTrack(await file.text(), kind, file.name.replace(/\.[^.]+$/, '')); }
+  catch (e) { toast(t('panel.couldNotImportName', { name: file.name, error: (e as Error).message }), 'error'); return null; }
+  const id = await importDataPair(file.name, file, (source) => ({ ...read, source }), 'route', t('tracks.importName', { name: read.name }));
+  if (id) toast(t('tracks.imported', { name: read.name, lines: read.lines.length, points: read.points.length }), 'info', 8000);
+  return id;
 }
 

@@ -3,7 +3,7 @@
 // its archive, the editor (import, home screen, assistant, menus), the local server and the
 // desktop app all read it, so a format is never welcome in one place and refused in another.
 
-export type FileFormatKind = 'image' | 'font' | 'audio' | 'video' | 'model' | 'module' | 'json' | 'lut' | 'document' | 'table';
+export type FileFormatKind = 'image' | 'font' | 'audio' | 'video' | 'model' | 'module' | 'json' | 'lut' | 'document' | 'table' | 'track';
 
 export interface FileFormat {
   kind: FileFormatKind;
@@ -58,6 +58,10 @@ export const ASSET_FORMATS: Readonly<Record<string, FileFormat>> = {
   tsv: { kind: 'table', mime: 'text/tab-separated-values; charset=utf-8' },
   xlsx: { kind: 'table', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', packed: true },
   ods: { kind: 'table', mime: 'application/vnd.oasis.opendocument.spreadsheet', packed: true },
+  // a route brought in (plan P7.3): kept as it came beside the JSON file the maps pack draws
+  gpx: { kind: 'track', mime: 'application/gpx+xml' },
+  kml: { kind: 'track', mime: 'application/vnd.google-earth.kml+xml' },
+  geojson: { kind: 'track', mime: 'application/geo+json' },
 };
 
 /** videos and sounds no browser reads and the editor's player neither (AVI, WMV…): refused, with what to do instead */

@@ -8,7 +8,7 @@ import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, valida
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
 import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel, labelPlan, outsideLabels, marksOf, contrast as chartContrast, inkOn, lookOf, STYLES, tweenSeries, revealRank, focusAlpha, rectOutline, sliceOutline } from '../../../plugins/charts.js';
-import { valuesByCountry, unpackRing, regionNamed, regionId, countryName, isoOf } from '../../../plugins/maps.js';
+import { valuesByCountry, unpackRing, regionNamed, regionId, countryName, isoOf, bubblesOf, trackSoFar } from '../../../plugins/maps.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
@@ -794,6 +794,30 @@ describe('maps', () => {
     const out = await runTool(maps.tools[0], doc, { places: 'Londres, Mayence' });
     const layer: any = Object.values((out.ops as any[]).find((o) => o.path.startsWith('/compositions/') && o.value.layers)!.value.layers)[0];
     expect(layer.props.pins.map((x: any) => x.name)).toEqual(['Londres', 'Mayence']);
+  });
+
+  it('places bubbles by country or by their own coordinates, and draws a route along its length (plan P7.3)', async () => {
+    const shapes = { countries: countries.filter((c: any) => ['Brazil', 'Australia'].includes(c.name)) };
+    const b = bubblesOf([{ iso: 'BR', v: 400 }, { iso: 'AU', v: 100 }], { valueShape: 'bubbles' }, shapes);
+    expect(b.hi).toBe(400);
+    expect(b.bubbles.map((x: any) => x.name)).toEqual(['Brazil', 'Australia']);
+    expect(b.bubbles[0].lon).toBeLessThan(-40);
+    const own = bubblesOf({ columns: [{ key: 'ville' }, { key: 'lon' }, { key: 'lat' }, { key: 'n' }], rows: [{ ville: 'Cotonou', lon: 2.43, lat: 6.37, n: 9 }] }, { valueShape: 'bubbles' }, { countries: [] });
+    expect(own.bubbles).toEqual([{ name: 'Cotonou', value: 9, lon: 2.43, lat: 6.37 }]);
+    // half the length: the first segment whole, nothing of the second line
+    const half = trackSoFar([[[0, 0], [10, 0]], [[20, 0], [30, 0]]], 0.5);
+    expect(half).toEqual([[[0, 0], [10, 0]]]);
+    expect(trackSoFar([[[0, 0], [10, 0]]], 0.25)).toEqual([[[0, 0], [2.5, 0]]]);
+    // the tool frames the map on a route brought in, keeps the countries it crosses, draws it on over the shot
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 6 });
+    (doc as any).assets.ride = { type: 'json', src: 'assets/data/ride.json', name: 'Ride' };
+    const route = { format: 'tramme/track', name: 'Ride', lines: [[[2.29, 48.86], [6.6, 46.5]]], points: [] };
+    const out = await runTool(maps.tools[0], doc, { track: 'Ride' }, { extra: { readText: async (p: string) => (p === 'assets/data/ride.json' ? JSON.stringify(route) : null) } });
+    const layer: any = Object.values((out.ops as any[]).find((o) => o.path.startsWith('/compositions/') && o.value.layers)!.value.layers)[0];
+    expect(layer.props.track).toBe('ride');
+    expect(layer.props.trackProgress.$k.map((k: any) => k.v)).toEqual([0, 1]);
+    expect(layer.name).toBe('Map · Ride');
+    await expect(runTool(maps.tools[0], doc, { track: 'nothing' })).rejects.toThrow(/no route brought in/);
   });
 
   it('projects the world it says, the globe refusing its far side', () => {

@@ -4,3 +4,4 @@
 
 # tables as spreadsheets write them (plan P1): their line endings and encodings are what the tests read
 packages/project/test/fixtures/tables/** -text
+packages/project/test/fixtures/tracks/** -text

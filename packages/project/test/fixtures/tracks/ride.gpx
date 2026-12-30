@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="a watch" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>Morning</name></metadata>
+  <wpt lat="48.8584" lon="2.2945"><name>Tour Eiffel</name></wpt>
+  <trk>
+    <name>Paris &amp; Versailles</name>
+    <trkseg>
+      <trkpt lat="48.8584" lon="2.2945"><ele>35</ele><time>2024-05-01T08:00:00Z</time></trkpt>
+      <trkpt lon="2.25" lat="48.84"></trkpt>
+      <trkpt lat="48.8049" lon="2.1204"/>
+    </trkseg>
+  </trk>
+</gpx>

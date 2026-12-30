@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+  <Document>
+    <name><![CDATA[Cotonou à pied]]></name>
+    <Placemark><name>Dantokpa</name><Point><coordinates>2.4337,6.3703,0</coordinates></Point></Placemark>
+    <Placemark><name>Route</name><LineString><coordinates>
+      2.4337,6.3703,0 2.42,6.36,0
+      2.41,6.355,0
+    </coordinates></LineString></Placemark>
+    <Placemark><gx:Track><when>2024-01-01T00:00:00Z</when><gx:coord>2.40 6.35 3</gx:coord><gx:coord>2.39 6.349 3</gx:coord></gx:Track></Placemark>
+  </Document>
+</kml>
