@@ -195,6 +195,25 @@ on average and under 8 px at worst. The tracker does not yet follow a plane in s
 plane mostly hidden is lost. Real footage (blur, noise, light) is harder than these: the bench
 measures the method, a set of filmed shots would measure the rest.
 
+## An hour of 4K measured (plan N13)
+
+`apps/editor/test/long-media-browser.test.ts` makes an hour of 4K at 25 frames a second with a stereo AAC sound (ten
+seconds copied 360 times, 88 MB) and measures, in Chrome, what each step adds at most to the memory of all the
+browser's processes. Measured 2026-12-30 on the test machine (no graphics card, so the 4K pictures decode in software).
+
+| Step | Added memory |
+|---|---|
+| open the file (the preview's reader) | 76 MB |
+| its first picture | 128 MB |
+| a jump to 59:00 (two decoders opened in all) | 116 MB |
+| the light copy's decision (one second decoded) | 580 MB |
+| the waveform | 5,756 MB |
+| the sound of a five-second excerpt, mixed for an export | 4,006 MB |
+
+Opening and jumping cost a few pictures, as they should. The waveform and the excerpt's sound read the whole file
+and decode its hour of sound in one piece (48 kHz stereo in floats: 1.4 GB, copied several times): those are the
+steps N13.2 and N13.3 take apart.
+
 ## Notes of the montage work (2026-10-29)
 
 What the work on a track-based timeline did about this file's open boxes:

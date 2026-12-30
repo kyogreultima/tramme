@@ -1927,6 +1927,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **N13 · Longues vidéos** `amélioration` `lu` `M`
   - Une heure en 4K : ouverture, vignettes, forme d'onde, transcription, mémoire, copie légère automatique. Mesurer puis corriger ce qui dépasse le budget (E13). Fichiers de plus de 2 et 4 Go (lecture par morceaux, jamais d'un bloc).
+    - [x] **N13.1** Banc d'une heure en 4K : ouverture, première image, saut à la 59ᵉ minute, décision de copie légère, forme d'onde, son d'un extrait à l'export, mémoire du navigateur mesurée ; tableau dans `docs/editing-roadmap.md`.
+      - **Fait** : `apps/editor/test/long-media-browser.test.ts` fait une heure de 4K à 25 i/s avec un son stéréo (dix secondes copiées 360 fois) et mesure dans Chrome ce que chaque étape ajoute à la mémoire de tous les processus du navigateur. Ouverture 76 Mo, première image 128 Mo, saut à 59:00 116 Mo (deux décodeurs en tout), décision de copie légère 580 Mo, forme d'onde 5 756 Mo, son d'un extrait de 5 s pour l'export 4 006 Mo. Les quatre premières sont tenues sous 800 Mo par le test ; tableau dans `docs/editing-roadmap.md`. La transcription lisait déjà le son par morceaux.
+    - [ ] **N13.2** Forme d'onde et spectrogramme lus par morceaux (jamais le fichier entier en mémoire, ni son entier décodé d'un bloc).
+    - [ ] **N13.3** Le son d'un long fichier à l'export et dans l'aperçu : seul le passage utilisé est décodé.
+    - [ ] **N13.4** Fichiers de plus de 2 et 4 Go : lus par morceaux à l'import et dans l'aperçu (fichier d'essai creux sur le disque).
 
 - [ ] **N14 · Remplacer un média** `amélioration` `lu` `S`
   - Remplacer la vidéo d'un clip en gardant coupes, effets et durée ; recharger un fichier modifié ailleurs ; « Rassembler le projet » (ne garder que ce qui sert, avec la place gagnée annoncée) ; où est utilisé ce média.
