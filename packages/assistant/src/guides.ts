@@ -25,6 +25,7 @@ const REFERENCE_GUIDES: Record<string, Part> = {
   'Tilts, the corner pin and the push-in': { name: 'tilts', line: 'layers turned in perspective, a picture pinned on four corners, the push-in' },
   'Interface pieces, finance charts and the comparison': { name: 'interface', line: 'interface pieces (device frames, cards, tables), finance charts, covers, titles, marks, the style-frame comparison' },
   'The critic and the takes': { name: 'critic', line: 'the review by the critic and the takes of a scene' },
+  'Watching as a viewer': { name: 'critic', line: '' },
   'Scene by scene': { name: 'scenes', line: 'a long film built scene by scene, each apart' },
   'Scene builders': { name: 'builders', line: 'before the first scene builder (assets/builds/*.js, build_scene): the kit, what it owns, an example' },
   'The library of references': { name: 'references', line: 'the library of the craft\'s references and the films kept' },

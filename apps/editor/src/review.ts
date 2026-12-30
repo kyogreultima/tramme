@@ -10,7 +10,8 @@ import { sandboxedDoc } from './installed.ts';
 import { pixelsOf, flowLines } from './flow.ts';
 import { canvas } from './perception.ts';
 import { checkData } from './picture-reading.ts';
-import { masterText, soundReport } from './mixing.ts';
+import { masterText, SOUND_TEXTS, soundReport } from './mixing.ts';
+import { cutTimes, emptiness, frameDiff, jumps, lumaOf, repeatedEntrance } from './viewer-sense.ts';
 import { FILM_PLAN_PATH, parsePlan } from './filmplan.ts';
 import { formLinesForReview } from './forms.ts';
 import { t } from './i18n/index.ts';
@@ -266,4 +267,54 @@ async function decode(url: string): Promise<HTMLImageElement> {
   return image;
 }
 
-export const REVIEW_TOOLS: ToolType[] = [check, motion, compare];
+/** frames over the film read at even steps, small, for what a viewer sees at once (plan R8) */
+const VIEW_W = 96, VIEW_MAX = 48;
+
+/** consecutive times whose test holds, as stretches of at least `least` seconds */
+function stretches(times: number[], on: boolean[], step: number, least: number): [number, number][] {
+  const out: [number, number][] = [];
+  let from: number | null = null;
+  times.forEach((x, i) => {
+    if (on[i] && from === null) from = x;
+    if ((!on[i] || i === times.length - 1) && from !== null) { const to = on[i] ? x + step : x; if (to - from >= least - 1e-6) out.push([from, to]); from = null; }
+  });
+  return out;
+}
+
+const viewer: ToolType<Record<string, never>> = {
+  name: 'viewer', title: 'Watch it as a viewer', description: 'what a person sees at once over the whole composition, which stills hide: the picture left empty, jumps between neighbouring frames that are no cut, text on screen too briefly to be read, the voice over the music, the same entrance again and again',
+  input: { type: 'object', properties: {} },
+  ai: { when: 'once a film or a long change is built, before summing up; and when the user says it feels off without saying where', avoid: 'judging the composition of a frame with it: the check tool and its contact sheet do that' },
+  async run(_input, ctx) {
+    const c = ctx.doc.compositions[ctx.compId];
+    const step = Math.max(0.25, +(c.duration / VIEW_MAX).toFixed(3));
+    const times: number[] = [];
+    for (let x = 0; x < c.duration - 1e-6 && times.length < VIEW_MAX; x += step) times.push(+x.toFixed(3));
+    const h = Math.max(2, Math.round((c.height * VIEW_W) / c.width));
+    const frames = (await stills(ctx, times, ctx.compId)).map((im) => { const px = pixelsOf(im, VIEW_W, h); return px ? lumaOf(px) : null; });
+    const lines: string[] = [];
+    // nothing on screen for a second and more; a third of the picture left empty for three seconds and more
+    const empty = frames.map((f) => (f ? emptiness(f) : { share: 0, where: null }));
+    for (const [from, to] of stretches(times, empty.map((e) => e.share >= 0.97), step, 1)) lines.push(`- Empty picture from ${from.toFixed(2)} s to ${to.toFixed(2)} s: the frame holds nothing.`);
+    for (const where of ['top', 'bottom', 'left', 'right'] as const) {
+      for (const [from, to] of stretches(times, empty.map((e) => e.share < 0.97 && e.where === where), step, 3)) lines.push(`- The ${where} third of the picture stays empty from ${from.toFixed(2)} s to ${to.toFixed(2)} s: the layout leans to one side.`);
+    }
+    // jumps between neighbouring frames that are no cut
+    const diffs = frames.slice(1).map((f, i) => (f && frames[i] ? frameDiff(frames[i]!, f) : 0));
+    for (const at of jumps(times, diffs, cutTimes(ctx.doc, ctx.compId), step)) lines.push(`- A jump at ${at.toFixed(2)} s: the picture changes at once between two neighbouring frames, and no layer begins or ends there (a key too close to the next, a move with no ease).`);
+    // the reading time and the voice over the music, as the checks measure them
+    const issues = await qualityChecksOf(ctx, ctx.compId, await checkData(ctx));
+    for (const i of issues.filter((x) => x.check === 'text-time')) lines.push(`- ${i.message}`);
+    const sound = await soundReport(ctx);
+    for (const i of sound.issues.filter((x) => x.say?.text === SOUND_TEXTS.voice)) lines.push(`- ${i.message}`);
+    // the same entrance again and again
+    const same = repeatedEntrance(ctx.doc, ctx.compId);
+    if (same) lines.push(`- The same entrance ("${same.kind}") on ${same.layers.length} of the ${same.of} layers that have one: vary it by role (the title, the lines, the details).`);
+    return {
+      text: lines.length ? `What a viewer sees at once, over ${times.length} frames ${step.toFixed(2)} s apart:\n${lines.join('\n')}` : `Nothing a viewer would notice at once, over ${times.length} frames ${step.toFixed(2)} s apart: no empty picture, no jump, every text long enough to read${sound.issues.length ? '' : ', no voice under the music'}, the entrances varied.`,
+      notice: lines.length ? t('review.viewerFound', { n: lines.length }) : t('review.viewerFine'),
+    };
+  },
+};
+
+export const REVIEW_TOOLS: ToolType[] = [check, motion, compare, viewer];

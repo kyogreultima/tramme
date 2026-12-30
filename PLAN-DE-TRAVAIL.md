@@ -2279,8 +2279,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - Trois phrases : ce qui s'est passé, ce qui est gardé, quoi faire. Cas à traiter un par un, avec un faux fournisseur : clé absente ou refusée, quota atteint, réseau coupé, fournisseur en panne, réponse coupée, outil qui échoue trois fois, document changé pendant le tour, onglet fermé (reprise exacte : `safe-projects` et `ai/failures.ts` font déjà une partie).
   - **Fait** : ai/failure-text.ts : chaque échec dit en trois phrases (ce qui s'est passé, ce qui est gardé, quoi faire) puis le détail ; clé, quota, réseau, fournisseur en panne, réponse coupée, outil en échec trois fois (server.ts arrête le tour), film changé pendant le tour (decide), page fermée (marque tramme.turn, « Reprendre » à la réouverture) ; bouton Renvoyer/Continuer/Reprendre ; tests ai-failures (faux fournisseur) et failures (navigateur).
 
-- [ ] **R8 · Le rendu ne ment pas** `amélioration` `lu` `M`
+- [x] **R8 · Le rendu ne ment pas** `amélioration` `lu` `M`
   - L'assistant juge sur des images fixes et des planches. Lui donner aussi ce qu'une personne verrait d'un coup : zones vides, saccades (différence entre images voisines), durée réelle de lecture d'un texte, équilibre entre voix et musique, répétition du même effet. Purs calculs, testés, pas de modèle.
+  - **Fait** : outil « viewer » (review.ts) sur des calculs purs (viewer-sense.ts) : image vide une seconde et plus, un tiers vide trois secondes, sauts entre images voisines qui ne sont pas des coupes, temps de lecture et voix sur la musique repris des contrôles, même entrée sur la plupart des calques ; guide « Watching as a viewer » ; tests viewer-sense et viewer (navigateur).
 
 - [ ] **R9 · Goût et style de la personne** `amélioration` `lu` `M`
   - Mémoriser ce qui est gardé ou refusé (polices, couleurs, rythme, transitions, vocabulaire interdit), par personne et par projet, lisible et modifiable dans les réglages, effaçable, **sur l'appareil** sauf accord. Repris dans les consignes en quelques lignes.

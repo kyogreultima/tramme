@@ -3304,6 +3304,8 @@
     "similar": "({n} similar)",
     "moreKinds": "{n} more kind(s) of issue, not listed",
     "noIssue": "No issue found. The contact sheet shows the key moments.",
+    "viewerFound": "{n} thing(s) a viewer would notice at once",
+    "viewerFine": "Nothing a viewer would notice at once",
     "listen": "To check by ear: {times}",
     "mixPicture": "The mix: waveform, spectrogram, picture motion",
     "contactSheet": "Contact sheet of the key moments",
