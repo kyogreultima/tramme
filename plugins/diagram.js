@@ -458,8 +458,8 @@ export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null
       put(id, Math.cos(a) * radius, Math.sin(a) * radius);
     });
   } else {
-    // layered: ranks by the longest path, the order in a rank by the barycentre
-    // of its neighbours (two sweeps), the columns along the direction
+    // layered: ranks by the longest path, the order in each rank the one that crosses fewest edges (plan P9.4),
+    // the columns along the direction
     const rank = {};
     const rankOf = (id, path) => {
       if (rank[id] !== undefined) return rank[id];
@@ -471,19 +471,9 @@ export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null
       return rank[id];
     };
     for (const id of ids) rankOf(id, new Set());
-    const ranks = [];
-    for (const id of ids) (ranks[rank[id]] ??= []).push(id);
-    for (let sweep = 0; sweep < 2; sweep++) {
-      for (const list of ranks) {
-        if (!list?.length) continue;
-        const at = (id) => {
-          const ns = sweep === 0 ? ins[id] : outs[id];
-          const known = ns.filter((x) => list.includes(x));
-          return known.length ? known.reduce((acc, x) => acc + list.indexOf(x), 0) / known.length : list.indexOf(id);
-        };
-        list.sort((a, b) => at(a) - at(b));
-      }
-    }
+    const firstRanks = [];
+    for (const id of ids) (firstRanks[rank[id]] ??= []).push(id);
+    const ranks = orderLayers(firstRanks.map((l) => l ?? []), dia.edges.map((e) => [e.from, e.to]), rank).ranks;
     const colGap = Math.max(...ids.map((id) => of[id].w)) * 0.7 + typeSize * 3;
     const rowGap = Math.max(...ids.map((id) => of[id].h)) * 0.45 + typeSize * 1.6;
     ranks.forEach((list, r) => {
@@ -516,6 +506,116 @@ export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null
     return { id: g.id, title: g.title, nodeIds: members, x: Math.round(bx0 - pad), y: Math.round(by0 - pad - head), w: Math.round(bx1 - bx0 + pad * 2), h: Math.round(by1 - by0 + pad * 2 + head) };
   }).filter(Boolean);
   return { placed, routes, groups, order, w, h, direction: kind === 'org' ? 'TB' : dirKey, kind, ...(axis ? { axis } : {}), ...(dia.title ? { title: dia.title } : {}) };
+}
+
+/**
+ * The edges between two neighbouring ranks that cross, for every pair of neighbouring ranks (plan P9.4). `ranks` lists
+ * each rank's ids in their order; `links` the edges as [from, to] between ids of neighbouring ranks.
+ */
+export function layerCrossings(ranks, links) {
+  const pos = {}, rankOf = {};
+  ranks.forEach((list, r) => list.forEach((id, i) => { pos[id] = i; rankOf[id] = r; }));
+  let n = 0;
+  const pairs = links.map(([a, b]) => (rankOf[a] < rankOf[b] ? [a, b] : [b, a])).filter(([a, b]) => rankOf[b] - rankOf[a] === 1);
+  for (let i = 0; i < pairs.length; i++) for (let j = i + 1; j < pairs.length; j++) {
+    const [a, b] = pairs[i], [c, d] = pairs[j];
+    if (rankOf[a] !== rankOf[c]) continue;
+    if ((pos[a] - pos[c]) * (pos[b] - pos[d]) < 0) n++;
+  }
+  return n;
+}
+
+/**
+ * Each rank's order with few crossings (plan P9.4), the way layered drawings do it: an edge that spans ranks gets a
+ * stand-in in each rank it passes, then sweeps down and up order each rank by the median of its neighbours' places,
+ * neighbours swapped where that crosses fewer, over several passes, the best order kept. Returns the real ids only.
+ *
+ * @param {string[][]} ranks
+ * @param {string[][]} edges
+ * @param {Record<string, number>} rank
+ * @returns {{ ranks: string[][], crossings: number }}
+ */
+export function orderLayers(ranks, edges, rank) {
+  // from the text's order, then from each rank read backwards, then from a walk along the edges; the fewest kept
+  const starts = [ranks.map((l) => l.slice()), ranks.map((l) => l.slice().reverse()), walkOrder(ranks, edges, rank)];
+  let best = null;
+  for (const start of starts) {
+    const got = orderFrom(start, edges, rank);
+    if (!best || got.crossings < best.crossings) best = got;
+    if (!best.crossings) break;
+  }
+  return best;
+}
+
+/** each rank in the order a walk from the first rank's nodes along the edges meets them */
+function walkOrder(ranks, edges, rank) {
+  const next = {};
+  for (const [u, v] of edges) (next[u] ??= []).push(v), (next[v] ??= []).push(u);
+  const seen = new Set(), met = [];
+  const walk = (id) => { if (seen.has(id)) return; seen.add(id); met.push(id); for (const x of next[id] ?? []) walk(x); };
+  for (const id of ranks.flat()) walk(id);
+  return ranks.map((l, r) => met.filter((id) => rank[id] === r && l.includes(id)));
+}
+
+function orderFrom(ranks, edges, rank) {
+  const layers = ranks.map((l) => l.slice());
+  const links = [];
+  const seen = new Set();
+  edges.forEach(([u, v], k) => {
+    if (u === v || rank[u] === undefined || rank[v] === undefined || rank[u] === rank[v] || seen.has(`${u}>${v}`)) return;
+    seen.add(`${u}>${v}`);
+    const [a, b] = rank[u] < rank[v] ? [u, v] : [v, u];
+    let prev = a;
+    for (let r = rank[a] + 1; r < rank[b]; r++) { const d = `\u0000${k}:${r}`; layers[r].push(d); links.push([prev, d]); prev = d; }
+    links.push([prev, b]);
+  });
+  const up = {}, down = {};
+  for (const list of layers) for (const id of list) { up[id] = []; down[id] = []; }
+  for (const [a, b] of links) { down[a].push(b); up[b].push(a); }
+  const count = () => layerCrossings(layers, links);
+  const median = (ns, place) => {
+    const xs = ns.map((x) => place[x]).sort((p, q) => p - q);
+    if (!xs.length) return -1;
+    const m = xs.length >> 1;
+    return xs.length % 2 ? xs[m] : (xs[m - 1] + xs[m]) / 2;
+  };
+  const placeOf = () => { const p = {}; layers.forEach((l) => l.forEach((id, i) => { p[id] = i; })); return p; };
+  // a rank sorted by its neighbours' medians, the ones with no neighbours there left where they are
+  const sortBy = (r, nsOf) => {
+    const place = placeOf(), list = layers[r];
+    const keys = list.map((id) => median(nsOf[id], place));
+    const movable = list.map((id, i) => [id, keys[i], i]).filter(([, key]) => key >= 0).sort((p, q) => p[1] - q[1] || p[2] - q[2]);
+    let j = 0;
+    layers[r] = list.map((id, i) => (keys[i] < 0 ? id : movable[j++][0]));
+  };
+  // how many edges u's and v's cross when u comes before v, with the ranks either side
+  const pairCross = (u, v, place) => {
+    let n = 0;
+    for (const ns of [up, down]) for (const a of ns[u]) for (const b of ns[v]) if (place[a] > place[b]) n++;
+    return n;
+  };
+  // swaps that cross fewer; on every other pass a swap that crosses as many too, once, to step off a plateau
+  const transpose = (ties) => {
+    let better = true, guard = 0;
+    while (better && guard++ < 12) {
+      better = false;
+      for (let r = 0; r < layers.length; r++) {
+        for (let i = 0; i + 1 < layers[r].length; i++) {
+          const place = placeOf(), u = layers[r][i], v = layers[r][i + 1], was = pairCross(u, v, place), now = pairCross(v, u, place);
+          if (now < was || (ties && guard === 1 && now === was && was > 0)) { layers[r][i] = v; layers[r][i + 1] = u; better ||= now < was; }
+        }
+      }
+    }
+  };
+  let best = layers.map((l) => l.slice()), bestN = count();
+  for (let pass = 0; pass < 24 && bestN > 0; pass++) {
+    if (pass % 2 === 0) for (let r = 1; r < layers.length; r++) sortBy(r, up);
+    else for (let r = layers.length - 2; r >= 0; r--) sortBy(r, down);
+    transpose(pass % 4 === 3);
+    const n = count();
+    if (n < bestN) { bestN = n; best = layers.map((l) => l.slice()); }
+  }
+  return { ranks: best.map((l) => l.filter((id) => !id.startsWith('\u0000'))), crossings: bestN };
 }
 
 /** the shape a graph asks for: a cycle is a ring, a star is a hub, the rest is layered */

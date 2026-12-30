@@ -14,7 +14,7 @@ import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
 import { searchIcons, wordsOf } from '../../../plugins/icons.js';
 import * as icons from '../../../plugins/icons.js';
-import { parseDiagram, layoutDiagram, layoutKind, topoOrder, routeEdge, isIndented, ICONS } from '../../../plugins/diagram.js';
+import { parseDiagram, layoutDiagram, layoutKind, topoOrder, routeEdge, isIndented, ICONS, orderLayers, layerCrossings } from '../../../plugins/diagram.js';
 import * as diagram from '../../../plugins/diagram.js';
 import * as charts from '../../../plugins/charts.js';
 import * as kinetic from '../../../plugins/kinetic.js';
@@ -1773,6 +1773,38 @@ describe('diagrams', () => {
     expect(layers.filter((l) => l.name === 'icon database Orders').length).toBe(ICONS.database.length);
     const edge = layers.find((l) => l.name?.startsWith('edge A to B'));
     expect(edge.props.path.o[0][0]).toBeGreaterThan(0);
+  });
+
+  it('orders each rank to cross fewer edges, measured on test graphs (plan P9.4)', () => {
+    // each graph with its edges crossing in the text's order, and the fewest crossings it can be drawn with
+    const graphs: [string, number][] = [
+      ['A-->D\nB-->C\nA-->E\nB-->F\nC-->G\nD-->H', 0],
+      ['A-->X\nB-->Y\nC-->Z\nA-->Z\nC-->X', 1],
+      ['A-->B\nA-->C\nA-->D\nB-->E\nC-->F\nD-->E\nB-->G\nE-->H\nF-->H\nG-->H\nA-->H\nC-->G', 0],
+      // a cycle of eight across two ranks: three crossings at the least
+      ['u1-->v3\nu1-->v4\nu2-->v1\nu2-->v4\nu3-->v2\nu3-->v1\nu4-->v3\nu4-->v2', 3],
+    ];
+    for (const [text, least] of graphs) {
+      const dia = parseDiagram(`flowchart LR\n${text}`);
+      const ins: Record<string, string[]> = {};
+      for (const n of dia.nodes) ins[n.id] = [];
+      for (const e of dia.edges) ins[e.to].push(e.from);
+      const rank: Record<string, number> = {};
+      const rankOf = (id: string): number => (rank[id] ??= ins[id].length ? Math.max(...ins[id].map((p) => rankOf(p) + 1)) : 0);
+      dia.nodes.forEach((n) => rankOf(n.id));
+      const first: string[][] = [];
+      for (const n of dia.nodes) (first[rank[n.id]] ??= []).push(n.id);
+      const links = dia.edges.map((e) => [e.from, e.to]);
+      const got = orderLayers(first, links, rank);
+      expect(got.crossings, text).toBe(least);
+      expect(layerCrossings(first, links), text).toBeGreaterThan(least);
+      // every node kept, in its own rank
+      expect(got.ranks.flat().sort()).toEqual(dia.nodes.map((n) => n.id).sort());
+      // the layout places them in that order down each column
+      const lay = layoutDiagram(dia, { wide: true, typeSize: 20 });
+      const P = lay.placed as Record<string, { cx: number; cy: number }>;
+      for (const list of got.ranks) for (let i = 1; i < list.length; i++) expect(P[list[i]].cy, text).toBeGreaterThan(P[list[i - 1]].cy);
+    }
   });
 
   it('reads a Mermaid sequence and lays its messages out in order (plan P9.3)', async () => {
