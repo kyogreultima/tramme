@@ -6045,6 +6045,7 @@
     "kept": "Thumbnail design"
   },
   "marks": {
+    "bulletsSample": "First point; Second point; Third point",
     "listed": "Marks listed",
     "made": "Mark: {name}",
     "family": {
@@ -6062,7 +6063,13 @@
       "arrow-block": "Solid arrow",
       "circle-hand": "Circled by hand",
       "underline-hand": "Underlined by hand",
-      "brackets": "Brackets"
+      "brackets": "Brackets",
+      "target-frame": "Frame to aim",
+      "magnifier": "Magnifying glass",
+      "spotlight-dim": "Spotlight",
+      "step-number": "Step number",
+      "bullets": "Bullets",
+      "separator": "Separator"
     }
   }
 }

@@ -8690,6 +8690,7 @@
     "kept": "Modèle de miniature"
   },
   "marks": {
+    "bulletsSample": "Premier point ; Deuxième point ; Troisième point",
     "listed": "Repères listés",
     "made": "Repère : {name}",
     "family": {
@@ -8707,7 +8708,13 @@
       "arrow-block": "Flèche pleine",
       "circle-hand": "Entouré à la main",
       "underline-hand": "Souligné à la main",
-      "brackets": "Crochets"
+      "brackets": "Crochets",
+      "target-frame": "Cadre de visée",
+      "magnifier": "Loupe",
+      "spotlight-dim": "Projecteur",
+      "step-number": "Numéro d’étape",
+      "bullets": "Puces",
+      "separator": "Séparateur"
     }
   }
 }

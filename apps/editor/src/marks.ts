@@ -39,6 +39,9 @@ function byHand(n: number, f: (k: number) => Vec2, jitter: number, seed: number)
 /** a stroke of the accent, thick for the frame, tapered at both ends when drawn by hand */
 const stroke = (x: MarkContext, k = 1, hand = false) => ({ fill: null, stroke: x.accent, strokeWidth: Math.max(3, r(x.u * 0.012 * k)), lineCap: 'round', lineJoin: 'round', ...(hand ? { widthProfile: 'both', widthMin: 0.35 } : {}) });
 
+/** the same, on a shape that has no line ends (an ellipse) */
+const ringStroke = (x: MarkContext, k = 1) => { const { lineCap: _c, lineJoin: _j, ...rest } = stroke(x, k); return rest; };
+
 const centre = (x: MarkContext): Vec2 => [r(x.W / 2), r(x.H / 2)];
 
 export const MARKS: Mark[] = [
@@ -86,12 +89,71 @@ export const MARKS: Mark[] = [
     },
   },
   { id: 'brackets', family: 'lines', build: (x) => { x.add('brackets', { type: 'shape.bracket', transform: { position: centre(x) }, props: { size: [r(x.u * 0.5), r(x.u * 0.28)], kind: 'square', arm: r(x.u * 0.04), both: true, ...stroke(x) } }, 'draw'); } },
+  // ── point and list: a frame to aim, a magnifying glass, a spotlight, step numbers, bullets, a separator (F7.2) ──
+  {
+    id: 'target-frame', family: 'focus', build: (x) => {
+      // four corners closing on what matters
+      const w = x.u * 0.42, h = x.u * 0.3, a = x.u * 0.06, [cx, cy] = centre(x);
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+        const v: Vec2[] = [[sx * w / 2, sy * (h / 2 - a)], [sx * w / 2, sy * h / 2], [sx * (w / 2 - a), sy * h / 2]].map(([p, q]) => [r(p), r(q)]);
+        x.add('corner', { type: 'shape.path', transform: { position: [cx, cy] }, props: { path: { v, closed: false }, ...stroke(x, 0.8) } }, 'draw');
+      }
+    },
+  },
+  {
+    id: 'magnifier', family: 'focus', build: (x) => {
+      // the picture under the glass made bigger (an adjustment through a round mask): a dome twice as wide as the glass,
+      // so that the glass shows its flat middle, about twice as big; its rim and its handle
+      const R = x.u * 0.13, [cx, cy] = centre(x);
+      const ring = Array.from({ length: 24 }, (_, i) => { const q = (i / 24) * Math.PI * 2; return [r(Math.cos(q) * R), r(Math.sin(q) * R)] as Vec2; });
+      x.add('lens', { type: 'adjust', transform: { position: [cx, cy] }, masks: [{ id: 'glass', props: { path: { v: ring, closed: true }, feather: 1 } }], effects: [{ id: 'magnify', type: 'fx.bulge', props: { center: [0.5, 0.5], amount: 0.55, radius: +((2.2 * R) / (0.5 * Math.max(x.W, x.H))).toFixed(3) } }] }, 'fade');
+      x.add('rim', { type: 'shape.ellipse', transform: { position: [cx, cy] }, props: { size: [r(R * 2), r(R * 2)], ...ringStroke(x, 0.9) } }, 'draw');
+      const d = R * 0.7071, L = R * 0.9;
+      x.add('handle', { type: 'shape.line', transform: { position: [cx, cy] }, props: { start: [r(d), r(d)], end: [r(d + L * 0.7071), r(d + L * 0.7071)], ...stroke(x, 1.8) } }, 'draw');
+    },
+  },
+  {
+    id: 'spotlight-dim', family: 'focus', build: (x) => {
+      // the frame darkened but for a soft round of light in the middle
+      const R = x.u * 0.2, hole = Array.from({ length: 32 }, (_, i) => { const q = (i / 32) * Math.PI * 2; return [r(Math.cos(q) * R * 1.25), r(Math.sin(q) * R)] as Vec2; });
+      x.add('dim', { type: 'shape.rect', transform: { position: centre(x) }, props: { size: [x.W, x.H], fill: 'rgba(0,0,0,0.62)' }, masks: [{ id: 'light', props: { path: { v: hole, closed: true }, mode: 'subtract', feather: r(x.u * 0.04) } }] }, 'fade');
+    },
+  },
+  {
+    id: 'step-number', family: 'focus', build: (x) => {
+      const d = x.u * 0.12, [cx, cy] = centre(x);
+      x.add('step', { type: 'shape.ellipse', transform: { position: [cx, cy] }, props: { size: [r(d), r(d)], fill: x.accent } }, 'pop');
+      x.add('step-number', { type: 'text', transform: { position: [cx, cy] }, props: { text: (x.text ?? '1').slice(0, 3), size: r(d * 0.55), weight: 800, align: 'center', baseline: 'middle', color: x.ink, ...(x.font ? { font: x.font } : {}) } }, 'pop');
+    },
+  },
+  {
+    id: 'bullets', family: 'focus', build: (x) => {
+      // a dot of the accent before each line, one after the other
+      const lines = (x.text ?? t('marks.bulletsSample')).split(/\n|;\s*/).map((s) => s.trim()).filter(Boolean).slice(0, 5);
+      const size = r(x.u * 0.045), gap = size * 1.9, top = x.H / 2 - ((lines.length - 1) * gap) / 2, left = x.W / 2 - x.u * 0.3;
+      lines.forEach((line, i) => {
+        const y = r(top + i * gap);
+        x.add('bullet', { type: 'shape.ellipse', transform: { position: [r(left), y] }, props: { size: [r(size * 0.45), r(size * 0.45)], fill: x.accent } }, 'pop');
+        x.add('bullet-text', { type: 'text', transform: { position: [r(left + size * 0.8), y] }, props: { text: line, size, weight: 600, align: 'left', baseline: 'middle', color: x.ink, ...(x.font ? { font: x.font } : {}) } }, 'fade');
+      });
+    },
+  },
+  {
+    id: 'separator', family: 'focus', build: (x) => {
+      // two lines drawn out from a small diamond in the middle
+      const L = x.u * 0.3, g = x.u * 0.03, [cx, cy] = centre(x);
+      x.add('separator', { type: 'shape.line', transform: { position: [cx, cy] }, props: { start: [r(-g), 0], end: [r(-g - L), 0], ...stroke(x, 0.35) } }, 'draw');
+      x.add('separator', { type: 'shape.line', transform: { position: [cx, cy] }, props: { start: [r(g), 0], end: [r(g + L), 0], ...stroke(x, 0.35) } }, 'draw');
+      x.add('separator-mark', { type: 'shape.rect', transform: { position: [cx, cy], rotation: 45 }, props: { size: [r(g * 0.9), r(g * 0.9)], fill: x.accent } }, 'pop');
+    },
+  },
 ];
 
 export const MARK_NAMES: Record<string, string> = {
   'arrow-straight': m('marks.name.arrow-straight'), 'arrow-curved': m('marks.name.arrow-curved'), 'arrow-hand': m('marks.name.arrow-hand'), 'arrow-loop': m('marks.name.arrow-loop'),
   'arrow-double': m('marks.name.arrow-double'), 'arrow-block': m('marks.name.arrow-block'), 'circle-hand': m('marks.name.circle-hand'), 'underline-hand': m('marks.name.underline-hand'),
-  brackets: m('marks.name.brackets'),
+  brackets: m('marks.name.brackets'), 'target-frame': m('marks.name.target-frame'), magnifier: m('marks.name.magnifier'), 'spotlight-dim': m('marks.name.spotlight-dim'),
+  'step-number': m('marks.name.step-number'), bullets: m('marks.name.bullets'), separator: m('marks.name.separator'),
 };
 
 export const MARK_FAMILY_NAMES: Record<MarkFamily, string> = { lines: m('marks.family.lines'), focus: m('marks.family.focus'), labels: m('marks.family.labels'), time: m('marks.family.time') };
@@ -130,14 +192,14 @@ interface Input { mark?: string; at?: number; duration?: number; text?: string }
 
 const markTool: ToolType<Input> = {
   name: 'mark', title: 'Mark',
-  description: 'lays an animated mark at the playhead in the middle of the frame, in the accent: arrows that draw themselves, a circle or an underline drawn by hand, brackets; ordinary shapes to move and size afterwards; none lists them',
+  description: 'lays an animated mark at the playhead in the middle of the frame, in the accent: arrows that draw themselves, a circle or an underline drawn by hand, brackets, a frame to aim, a magnifying glass, a spotlight, a step number, bullets, a separator; ordinary shapes to move and size afterwards; none lists them',
   input: {
     type: 'object',
     properties: {
       mark: { enum: MARKS.map((x) => x.id), title: 'Mark', description: 'which one; none lists them' },
       at: { type: 'number', minimum: 0, title: 'Start (s)', description: 'the playhead by default' },
       duration: { type: 'number', minimum: 0.5, title: 'Length (s)', description: '3 by default' },
-      text: { type: 'string', title: 'Words', description: 'what a mark that holds words says' },
+      text: { type: 'string', title: 'Words', description: 'what a mark that holds words says: the step number, the bullets (one a line, or split by ;)' },
     },
   },
   ai: { when: 'pointing at something in the picture, circling it, underlining a word, framing a detail', avoid: 'more than one mark on screen at once' },
