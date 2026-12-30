@@ -24,6 +24,7 @@ import { CARD_FIELDS, CARD_NAMES, CARD_SAMPLES, CARDS } from './title-cards.ts';
 import { INTRO_NAMES, INTROS } from './intros.ts';
 import { END_SCREEN_NAMES, END_SCREENS } from './end-screens.ts';
 import { MARK_FAMILY_NAMES, MARK_NAMES, MARKS } from './marks.ts';
+import { toolErrorText } from './tool-errors.ts';
 import { SHOW_NAMES, SHOW_PACKAGES } from './show-packages.ts';
 import { CAMERA_MOVE_NAMES, CAMERA_MOVES } from './camera-moves.ts';
 import { choiceFits, lonePlan, sfxTime, TRANSITION_KINDS, TRANSITION_NAMES, transitionChoices, transitionPlan, type TransitionChoice } from './transitions.ts';
@@ -322,7 +323,7 @@ export async function shelfOps(e: ShelfEntry, ctx: ShelfContext, input: Record<s
   let r: unknown;
   // a recipe that needs what the project lacks (a picture for a logo, two media for a split screen) says so in its words
   try { r = await reg.tool(a.tool).tool.run(full, { doc, compId, time: ctx.time, selection: [...selection], registry: reg } as unknown as ToolContext); }
-  catch (err) { return { needs: 'nothing', said: (err as Error).message }; }
+  catch (err) { return { needs: 'nothing', said: toolErrorText(err) ?? (err as Error).message }; }
   const ops = r && typeof r === 'object' && 'ops' in r ? ((r as { ops?: Op[] }).ops ?? []) : [];
   // nothing done: what the tool said about why (no captions in the film, no text chosen)
   const said = r && typeof r === 'object' && typeof (r as { text?: unknown }).text === 'string' ? (r as { text: string }).text : undefined;

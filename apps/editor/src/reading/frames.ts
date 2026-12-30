@@ -4,6 +4,7 @@
 
 import { ALL_FORMATS, CanvasSink, Input, UrlSource } from 'mediabunny';
 import { canvas } from '../perception.ts';
+import { noPicture } from '../tool-errors.ts';
 
 export interface FrameSource {
   duration: number;
@@ -21,7 +22,7 @@ export async function openVideo(url: string): Promise<FrameSource> {
   // two more tries, then it fails: mediabunny's own default tries again for ever
   const input = new Input({ source: new UrlSource(url, { getRetryDelay: (tries) => (tries < 3 ? 0.5 : null) }), formats: ALL_FORMATS });
   const track = await input.getPrimaryVideoTrack();
-  if (!track) { input.dispose(); throw new Error('this file has no picture'); }
+  if (!track) { input.dispose(); throw noPicture(); }
   const [duration, sound] = await Promise.all([input.computeDuration(), input.getPrimaryAudioTrack().then((a) => !!a).catch(() => false)]);
   return {
     duration, width: track.displayWidth, height: track.displayHeight, sound,

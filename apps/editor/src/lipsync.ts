@@ -2,7 +2,7 @@
 // (the nine classic visemes) written on a sequence's `drawing`, so the rig's
 // drawings play while the voice speaks and close between the words.
 
-import { mouthKeys, pointer, type ToolContext, type ToolType, type Viseme } from '@tramme/core';
+import { mouthKeys, pointer, type ToolContext, type ToolType, type Viseme, ToolError } from '@tramme/core';
 import { transcriptOfDoc } from './model.ts';
 import { t } from './i18n/index.ts';
 
@@ -36,7 +36,7 @@ export const LIPSYNC_TOOLS: ToolType[] = [
         words = (Array.isArray(raw) ? raw : (raw as { words?: { w: string; s: number; e: number }[] })?.words ?? []);
         language = !Array.isArray(raw) && typeof (raw as { language?: unknown })?.language === 'string' ? (raw as { language: string }).language : undefined;
       }
-      if (!words.length) throw new Error('no transcript to read: transcribe the voice first (the Transcribe button, or get_transcript)');
+      if (!words.length) throw new ToolError('no-transcript', 'no transcript to read: transcribe the voice first (the Transcribe button, or get_transcript)');
       let mouthsOf = DEFAULT_MOUTHS;
       if (typeof mouths === 'string' && mouths.trim()) mouthsOf = { ...DEFAULT_MOUTHS, ...(JSON.parse(mouths) as Partial<Record<Viseme, number>>) };
       else if (mouths && typeof mouths === 'object') mouthsOf = { ...DEFAULT_MOUTHS, ...(mouths as Partial<Record<Viseme, number>>) };

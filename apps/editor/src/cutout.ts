@@ -19,6 +19,7 @@ import { sheetOf } from './review.ts';
 import { madeBy, modelsFor, type ModelEntry, type ModelTask } from './models.ts';
 import { refineAlpha, refinementFor } from './matte-refine.ts';
 import { chosenModel, prefs } from './settings.ts';
+import { noPicture } from './tool-errors.ts';
 
 /** long side of the pictures the mattes are made at */
 const PROC = 1024;
@@ -258,7 +259,7 @@ async function matteVideo(url: string, from: number, to: number, subject: Subjec
   const input = new Input({ source: new UrlSource(url), formats: ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
-    if (!track) throw new Error('this file has no picture');
+    if (!track) throw noPicture();
     if (!(await track.canDecode())) throw new Error(`video codec not supported by this browser (${track.codec ?? 'unknown'})`);
     const duration = await input.computeDuration();
     const iw = track.displayWidth, ih = track.displayHeight;
@@ -338,7 +339,7 @@ async function previewSheet(url: string, from: number, to: number, subject: Subj
   const input = new Input({ source: new UrlSource(url), formats: ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
-    if (!track) throw new Error('this file has no picture');
+    if (!track) throw noPicture();
     const iw = track.displayWidth, ih = track.displayHeight, k = Math.min(1, PROC / Math.max(iw, ih)), pw = Math.max(2, Math.round(iw * k)), ph = Math.max(2, Math.round(ih * k));
     const times = [0.1, 0.37, 0.63, 0.9].map((x) => +(from + (to - from) * x).toFixed(3));
     const sink = new CanvasSink(track, { width: pw, height: ph, fit: 'fill', poolSize: 2 }), picture = canvas(pw, ph), cells: { image: HTMLCanvasElement; label: string }[] = [];

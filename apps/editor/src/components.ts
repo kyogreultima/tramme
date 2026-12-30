@@ -4,7 +4,7 @@
 // N at once by a layout and rules, an instance detached into plain layers.
 // The assistant reaches them through use_tool, the user through the / menu.
 
-import { defineComponentPlan, detachPlan, pointer, sampleComposition, type Distribution, type Layout, type Op, type ToolContext, type ToolType, type TrammeDoc, type Vec2 } from '@tramme/core';
+import { defineComponentPlan, detachPlan, pointer, sampleComposition, type Distribution, type Layout, type Op, type ToolContext, type ToolType, type TrammeDoc, type Vec2, ToolError } from '@tramme/core';
 import { editorEvaluator } from './evaluator.ts';
 import { sandboxedDoc } from './installed.ts';
 import { freshId, slug } from './model.ts';
@@ -184,7 +184,7 @@ const detach: ToolType<{ layer?: string }> = {
   ai: { when: 'one instance must differ in a way no parameter or override gives (its structure, a layer more)', avoid: 'detaching to change a value: an override does it and keeps the link to the component' },
   run(a, ctx) {
     const id = a.layer ?? ctx.selection.find((s) => ctx.doc.compositions[ctx.compId].layers[s]?.type === 'comp');
-    if (!id) throw new Error('detach: select an instance or pass its id');
+    if (!id) throw new ToolError('detach-what', 'detach: select an instance or pass its id');
     const plan = detachPlan(ctx.doc, ctx.registry, ctx.compId, id);
     if ('error' in plan) {
       const why: Record<string, string> = {

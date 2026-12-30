@@ -8733,5 +8733,11 @@
       "timer": "Minuteur",
       "gauge": "Jauge"
     }
+  },
+  "toolErrors": {
+    "no-picture": "Ce fichier ne contient pas d’image (un son seul, ou un fichier abîmé). Choisissez une vidéo ou une image, ou importez à nouveau le fichier.",
+    "detach-what": "Sélectionnez l’instance de composant à détacher, dans les calques ou dans l’image, puis réessayez.",
+    "no-voice": "Aucune voix à écouter. Choisissez les calques qui parlent, indiquez qu’un son est une voix dans sa section Son, ou transcrivez d’abord la voix.",
+    "no-transcript": "Il n’y a pas de transcription à lire. Transcrivez d’abord la voix : le bouton Transcrire du clip, puis réessayez."
   }
 }

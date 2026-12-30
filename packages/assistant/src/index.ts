@@ -621,6 +621,8 @@ export function queuedPrompt(messages: { text: string; ctx: TurnContext }[], not
 export interface ToolResult {
   content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[];
   isError?: boolean;
+  /** a tool's error said to the person (plan R1): its code and values, which the interface puts in their words */
+  said?: { code: string; values: Record<string, string | number> };
 }
 
 export { CRITIC_AXES, CRITIC_SYSTEM, DONE_BAR, criticSystem, parseVerdict, type Axis, type Fix, type Verdict } from './critic.ts';

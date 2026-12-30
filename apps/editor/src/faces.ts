@@ -15,6 +15,7 @@ import { madeBy } from './models.ts';
 import { canvas, onDemand } from './perception.ts';
 import { chosenModel } from './settings.ts';
 import { t } from './i18n/index.ts';
+import { noPicture } from './tool-errors.ts';
 
 declare const __MEDIAPIPE__: string | undefined;
 /** the runtime of MediaPipe's tasks: its WebAssembly, of the installed package's version (build.ts), fetched the first time */
@@ -74,7 +75,7 @@ async function skinVideo(url: string, from: number, to: number, signal: AbortSig
   const input = new Input({ source: new UrlSource(url), formats: ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
-    if (!track) throw new Error('this file has no picture');
+    if (!track) throw noPicture();
     const duration = await input.computeDuration();
     const iw = track.displayWidth, ih = track.displayHeight;
     const sized = (side: number) => { const k = Math.min(1, side / Math.max(iw, ih)); return [Math.max(2, Math.round((iw * k) / 2) * 2), Math.max(2, Math.round((ih * k) / 2) * 2)]; };

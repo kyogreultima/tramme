@@ -252,3 +252,24 @@ export function toolInputIssues(schema: JsonSchema | undefined, input: unknown):
   }
   return issues;
 }
+
+/**
+ * An error a tool says to both of its readers (plan R1): the model reads `message`, precise and in English; the person
+ * reads the interface's sentence for `code`, in their language, filled with `values` and saying what to do.
+ */
+export class ToolError extends Error {
+  readonly code: string;
+  readonly values: Record<string, string | number>;
+  constructor(code: string, message: string, values: Record<string, string | number> = {}) {
+    super(message);
+    this.name = 'ToolError';
+    this.code = code;
+    this.values = values;
+  }
+}
+
+/** the code and values of a tool's error, when it is one (across bundles, by its shape) */
+export function toolErrorOf(e: unknown): { code: string; values: Record<string, string | number> } | null {
+  if (!e || typeof e !== 'object' || (e as Error).name !== 'ToolError' || typeof (e as ToolError).code !== 'string') return null;
+  return { code: (e as ToolError).code, values: { ...((e as ToolError).values ?? {}) } };
+}

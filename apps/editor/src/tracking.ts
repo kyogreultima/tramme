@@ -17,6 +17,7 @@ import { madeBy } from './models.ts';
 import { chosenModel } from './settings.ts';
 import { compOf, r } from './recipes.ts';
 import { sheetOf } from './review.ts';
+import { noPicture } from './tool-errors.ts';
 
 /** the long side of the pictures the tracker looks at (px) */
 const LOOK = 320;
@@ -180,7 +181,7 @@ const track: ToolType<TrackArgs> = {
     const input = new Input({ source: new UrlSource(ctx.assetUrl(asset)), formats: ALL_FORMATS });
     try {
       const vt = await input.getPrimaryVideoTrack();
-      if (!vt) throw new Error('this file has no picture');
+      if (!vt) throw noPicture();
       const W = vt.displayWidth, H = vt.displayHeight;
       // where the object is now, as fractions of the picture
       let box: Box, how: string, what = a.object ?? '';
@@ -296,7 +297,7 @@ export async function followScreen(ctx: ToolContext, videoId: string, corners: Q
   const input = new Input({ source: new UrlSource(ctx.assetUrl(asset)), formats: ALL_FORMATS });
   try {
     const vt = await input.getPrimaryVideoTrack();
-    if (!vt) throw new Error('this file has no picture');
+    if (!vt) throw noPicture();
     const W = vt.displayWidth, H = vt.displayHeight;
     const { frames, cuts, sw, sh } = await readLooks(ctx, vt, times);
     ctx.progress?.(0, 1, t('tracking.following'));

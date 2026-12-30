@@ -11,6 +11,7 @@ import { fetchVideoRange } from '@tramme/render';
 import { AVC_FROM_STREAM } from './avc.ts';
 import { canvas } from './perception.ts';
 import { t } from './i18n/index.ts';
+import { noPicture } from './tool-errors.ts';
 
 /** the proxy's height by default: 540 lines play anywhere */
 export const PROXY_HEIGHT = 540;
@@ -28,7 +29,7 @@ export async function encodeProxy(url: string, height: number, signal: AbortSign
   const input = new Input({ source: new UrlSource(url), formats: ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
-    if (!track) throw new Error('this file has no picture');
+    if (!track) throw noPicture();
     const size = proxySize(track.displayWidth, track.displayHeight, height);
     if (!size) return null;
     const [W, H] = size, duration = await input.computeDuration();

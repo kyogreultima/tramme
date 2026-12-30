@@ -5,7 +5,7 @@
 // only changes through proposals the user applies.
 
 import { copiesFor, copyId, installedTypes, sandboxedDoc } from '../installed.ts';
-import { applyOps, getAt, isTranscript, pointer, readableColor, readNumber, remapTranscript, safeArea, silences, repairToolInput, toolInputIssues, toolOutput, validate, type TrammeDoc, type Op, type Registry, type ToolContext, type Transcript } from '@tramme/core';
+import { applyOps, getAt, isTranscript, pointer, readableColor, readNumber, remapTranscript, safeArea, silences, repairToolInput, toolErrorOf, toolInputIssues, toolOutput, validate, type TrammeDoc, type Op, type Registry, type ToolContext, type Transcript } from '@tramme/core';
 import { editorEvaluator } from '../evaluator.ts';
 import { DOCUMENT, isChatPath, MANIFEST, pathIssue, srcPath } from '@tramme/project';
 import { VideoFrames } from '@tramme/render';
@@ -39,6 +39,8 @@ import { effectiveKeys } from '../shortcut-keys.ts';
 import { TRANSITION_PACKS, wantPacks } from '../packs.ts';
 
 const text =(s: string, isError = false): ToolResult => ({ content: [{ type: 'text', text: s }], isError });
+/** a thrown error as a result: its words for the model, and for the person its code when it is a tool's error (plan R1) */
+const failed = (s: string, e: unknown): ToolResult => { const said = toolErrorOf(e); return { ...text(s, true), ...(said ? { said } : {}) }; };
 /** the longest side of a still the assistant sees */
 const STILL_SIDE = 768;
 const TEXT_FILE = /\.(js|mjs|json|svg|md|markdown)$/i;
@@ -378,7 +380,7 @@ ${r.content[0].type === 'text' ? r.content[0].text : ''}`);
         default: return text(`unknown tool: ${name}`, true);
       }
     } catch (e) {
-      return text((e as Error).message, true);
+      return failed((e as Error).message, e);
     }
   }
 
@@ -581,7 +583,7 @@ ${r.content[0].type === 'text' ? r.content[0].text : ''}`);
     // a plugin brought from the library is no plugin written in this turn: it is not offered back to it
     const brought = name === 'library-use' ? new Set(this.wrotePlugins) : null;
     try { out = toolOutput(await tool.run(input, this.toolContext(doc, reg))); if (!current()) return changed(); if (brought) this.wrotePlugins = brought; }
-    catch (e) { if (this.signal.aborted) return text(`${name}: stopped by the user`, true); return text(`${name} (plugin ${from}) failed: ${(e as Error).message}`, true); }
+    catch (e) { if (this.signal.aborted) return text(`${name}: stopped by the user`, true); return failed(`${name} (plugin ${from}) failed: ${(e as Error).message}`, e); }
     const content: ToolResult['content'] = [];
     for (const img of out.images ?? []) {
       const m = /^data:(image\/(?:png|jpeg|webp|gif));base64,/.exec(img.url);

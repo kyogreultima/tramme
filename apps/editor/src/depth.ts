@@ -17,6 +17,7 @@ import { freshId, isToolAsset, linkedTransform, siblingsOf, transformOp } from '
 import { canvas, loadImage, pipelineOf } from './perception.ts';
 import { chosenModel } from './settings.ts';
 import { madeBy } from './models.ts';
+import { noPicture } from './tool-errors.ts';
 
 /** long side of the pictures the model reads */
 const PROC = 512;
@@ -96,7 +97,7 @@ async function depthVideo(url: string, from: number, to: number, signal: AbortSi
   const input = new Input({ source: new UrlSource(url), formats: ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
-    if (!track) throw new Error('this file has no picture');
+    if (!track) throw noPicture();
     if (!(await track.canDecode())) throw new Error(`video codec not supported by this browser (${track.codec ?? 'unknown'})`);
     const duration = await input.computeDuration();
     const iw = track.displayWidth, ih = track.displayHeight;

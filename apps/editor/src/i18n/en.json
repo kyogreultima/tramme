@@ -6088,5 +6088,11 @@
       "timer": "Timer",
       "gauge": "Gauge"
     }
+  },
+  "toolErrors": {
+    "no-picture": "This file holds no picture (a sound only, or a damaged file). Choose a video or a picture, or bring the file in again.",
+    "detach-what": "Select the instance of a component to detach, in the layers or in the picture, then try again.",
+    "no-voice": "No voice to listen to. Choose the layers that speak, mark a sound as a voice in its Sound section, or transcribe the voice first.",
+    "no-transcript": "There is no transcript to read. Transcribe the voice first: the Transcribe button on the clip, then try again."
   }
 }

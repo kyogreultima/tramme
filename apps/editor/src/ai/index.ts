@@ -6,6 +6,7 @@
 // models (Ollama, LM Studio) straight from the browser. The conversation is
 // shared by all of them.
 
+import { toolErrorText } from '../tool-errors.ts';
 import { installed, offIn } from '../installed.ts';
 import { computed, signal } from '@preact/signals';
 import { addUsage, claudeModels, defaultClaudeModel, parseApiModels, setClaudeModels, type ClaudeModel, type Usage, CLI_DEFAULT, COMPANION_PORT, companionStart, EFFORTS, effortFor, effortLevels, ENGINE_MODELS, ENGINES, engineOf, LOCAL_URL, modelLabel, modelName, NO_USAGE, pickModel, PROVIDER_LABEL, providerOf, readableModel, REMOTE, setModelLabels, joinSystem, namedTools, queuedPrompt, setTranslator, slotOf, startingPoints, systemParts, userPrompt, withProject, type Effort, type Engine, type TurnContext, type ToolResult } from '@tramme/assistant';
@@ -542,7 +543,8 @@ export async function* runTool(name: string, input: Record<string, unknown>, sig
   const r = yield* runCall(runner, 'use_tool', { name, input }, signal, false);
   if (signal?.aborted || !sameFileProject(project)) return;
   const said = r.content.map((c) => (c.type === 'text' ? c.text : '')).filter(Boolean).join('\n');
-  if (r.isError) yield { type: 'error', message: said };
+  // a tool's error in the person's words, with what to do (plan R1); the model keeps the tool's own
+  if (r.isError) yield { type: 'error', message: (r.said && toolErrorText(r.said)) || said };
   else if (runner.notice) yield { type: 'item', item: { id: uid(), role: 'assistant', text: runner.notice } };
   ranAlone.push(`The user ran the tool "${name}" from the / menu with ${JSON.stringify(input)}${r.isError ? ', which failed' : ''}: ${said || 'no message'}`);
   yield { type: 'done' };

@@ -11,6 +11,7 @@ import { canvas, CUT, distance, histogram } from './perception.ts';
 import { compOf, r } from './recipes.ts';
 import { videoLayer } from './tracking.ts';
 import { t } from './i18n/index.ts';
+import { noPicture } from './tool-errors.ts';
 
 /** the long side of the frames read */
 const LOOK = 320;
@@ -43,7 +44,7 @@ const stabilize: ToolType<StabilizeArgs> = {
     const input = new Input({ source: new UrlSource(ctx.assetUrl(asset)), formats: ALL_FORMATS });
     try {
       const vt = await input.getPrimaryVideoTrack();
-      if (!vt) throw new Error('this file has no picture');
+      if (!vt) throw noPicture();
       const W = vt.displayWidth, H = vt.displayHeight, stats = await vt.computePacketStats(120);
       // the part of the file the layer plays, a look a frame (30 a second at most)
       const [f0, f1] = await stabilizeFileSpan(ctx, videoId, vin, vout);

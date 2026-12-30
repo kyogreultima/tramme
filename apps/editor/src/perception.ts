@@ -11,6 +11,7 @@ import { sceneMarkersOps } from './blade.ts';
 import { progressCallback, type DownloadProgress } from './model-cache.ts';
 import { madeBy, type ModelEntry } from './models.ts';
 import { chosenModel } from './settings.ts';
+import { noPicture } from './tool-errors.ts';
 
 export { dominant };
 export const RATE = 16000;
@@ -180,7 +181,7 @@ async function detectShots(ctx: ToolContext, asset: string, sensitivity: number)
     let duration = 0;
     try {
       const track = await input.getPrimaryVideoTrack();
-      if (!track) throw new Error('this file has no picture');
+      if (!track) throw noPicture();
       duration = await input.computeDuration();
       const W = 48, H = 27, sink = new CanvasSink(track, { width: W, height: H, fit: 'fill', poolSize: 2 });
       const { g } = canvas(W, H);
@@ -354,7 +355,7 @@ const subjects: ToolType<{ asset?: string; every?: number }> = {
       const input = new Input({ source: new UrlSource(ctx.assetUrl(asset)), formats: ALL_FORMATS });
       try {
         const track = await input.getPrimaryVideoTrack();
-        if (!track) throw new Error('this file has no picture');
+        if (!track) throw noPicture();
         width = track.displayWidth; height = track.displayHeight;
         const duration = await input.computeDuration(), step = Math.max(every, duration / 240);
         const times = Array.from({ length: Math.max(1, Math.floor(duration / step)) }, (_, i) => +(i * step).toFixed(3));
@@ -392,7 +393,7 @@ export async function pictureCanvas(ctx: ToolContext, asset: string, at = 0): Pr
   const input = new Input({ source: new UrlSource(ctx.assetUrl(asset)), formats: ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
-    if (!track) throw new Error('this file has no picture');
+    if (!track) throw noPicture();
     const f = await new CanvasSink(track, { width: 96, height: 96, fit: 'fill' }).getCanvas(at);
     if (!f) throw new Error(`no frame at ${at} s`);
     g.drawImage(f.canvas as CanvasImageSource, 0, 0, 96, 96);
@@ -484,7 +485,7 @@ const space: ToolType<{ asset?: string; t?: number }> = {
       const input = new Input({ source: new UrlSource(ctx.assetUrl(asset)), formats: ALL_FORMATS });
       try {
         const track = await input.getPrimaryVideoTrack();
-        if (!track) throw new Error('this file has no picture');
+        if (!track) throw noPicture();
         w = track.displayWidth; h = track.displayHeight;
         // the frame is read straight at the grid's size: a 4K video is not decoded full width for 48 cells
         const f = await new CanvasSink(track, { width: w >= h ? 48 : 27, height: w >= h ? 27 : 48, fit: 'fill' }).getCanvas(at);

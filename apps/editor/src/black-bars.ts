@@ -7,6 +7,7 @@ import { blackBars, pointer, staticValue, type Bars, type Layer, type Op, type T
 import { fetchVideoRange } from '@tramme/render';
 import { t } from './i18n/index.ts';
 import { readLooks } from './tracking.ts';
+import { noPicture } from './tool-errors.ts';
 
 const shifted = (v: unknown, d: Vec2): unknown => {
   if (Array.isArray(v)) return [+(Number(v[0]) + d[0]).toFixed(2), +(Number(v[1]) + d[1]).toFixed(2)];
@@ -54,7 +55,7 @@ const blackBarsTool: ToolType<{ layer?: string }> = {
     let bars: Bars;
     try {
       const vt = await input.getPrimaryVideoTrack();
-      if (!vt) throw new Error('this file has no picture');
+      if (!vt) throw noPicture();
       const start = Math.max(0, await vt.getFirstTimestamp()), length = Math.max(0.1, (await input.computeDuration()) - start);
       const times = Array.from({ length: 8 }, (_, i) => start + (length * (i + 0.5)) / 8);
       bars = blackBars((await readLooks(ctx, vt, times)).frames);

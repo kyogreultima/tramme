@@ -7,6 +7,7 @@ import { signal } from '@preact/signals';
 import { SILENT, TOOLS, type ToolResult } from '@tramme/assistant';
 import type { AiEvent, ToolProgress } from '../api.ts';
 import type { ToolRunner } from './tools.ts';
+import { toolErrorText } from '../tool-errors.ts';
 
 /** a short random id, for the conversation's items */
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -29,6 +30,9 @@ function resumed(stop?: AbortSignal): Promise<void> {
 /** what a done call says under its line: why it failed (its first line), or the tool's own notice (who made a sound, a picture) */
 export function detailOf(r: ToolResult, told: string): string {
   if (!r.isError) return told;
+  // a tool's error in the person's words (plan R1)
+  const worded = r.said && toolErrorText(r.said);
+  if (worded) return worded;
   const said = r.content.find((c) => c.type === 'text');
   const line = said?.type === 'text' ? said.text.split('\n')[0].trim() : '';
   return line.length > 240 ? `${line.slice(0, 239)}…` : line;

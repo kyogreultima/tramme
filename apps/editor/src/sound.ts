@@ -9,7 +9,7 @@
 
 import { licenceOf, openverse } from './openverse.ts';
 import { audioVector, catalogVectors, clapEntry, clapReady, cosine, fetchClap, packVector, textVector, unpackVector } from './clap.ts';
-import { analyseAudio, audioClips, banKey, isAudioAnalysis, keyOf, pitchOf, pointer, scaleOf, searchSounds, soundCues, soundFigures, soundFlaws, staticValue, variantsOf, volumeBlockKeys, type Layer, type MusicKey, type Op, type SoundCue, type SoundEntry, type SoundFigures, type SoundRole, type SoundVisual, type ToolContext, type ToolOutput, type ToolType } from '@tramme/core';
+import { analyseAudio, audioClips, banKey, isAudioAnalysis, keyOf, pitchOf, pointer, scaleOf, searchSounds, soundCues, soundFigures, soundFlaws, staticValue, variantsOf, volumeBlockKeys, type Layer, type MusicKey, type Op, type SoundCue, type SoundEntry, type SoundFigures, type SoundRole, type SoundVisual, type ToolContext, type ToolOutput, type ToolType, ToolError } from '@tramme/core';
 import { editorEvaluator } from './evaluator.ts';
 import { sampleLayerClock } from './isolated-clock.ts';
 import { sandboxedDoc } from './installed.ts';
@@ -722,7 +722,7 @@ const duck: ToolType<{ layers?: unknown; under?: string; voice?: unknown; depth?
 async function heardSpeech(ctx: ToolContext, asked: string[]): Promise<{ spans: [number, number][]; voices: Set<string>; by: string }> {
   const c = ctx.doc.compositions[ctx.compId];
   const ids = asked.length ? asked : (Object.entries(c.layers) as [string, Layer][]).filter(([, l]) => (l.type === 'audio' || l.type === 'video') && staticValue(l.props?.role) === 'voice').map(([id]) => id);
-  if (!ids.length) throw new Error('no voice to listen to and no transcript: give the voice layers (voice), set a sound\'s role to voice, or read a transcript first');
+  if (!ids.length) throw new ToolError('no-voice', 'no voice to listen to and no transcript: give the voice layers (voice), set a sound\'s role to voice, or read a transcript first');
   const spans: [number, number][] = [];
   let by = '';
   for (const id of ids) {

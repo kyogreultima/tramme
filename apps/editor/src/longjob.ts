@@ -11,6 +11,7 @@ import type { ToolContext } from '@tramme/core';
 import { AVC_FROM_STREAM } from './avc.ts';
 import { canvas } from './perception.ts';
 import { t } from './i18n/index.ts';
+import { noPicture } from './tool-errors.ts';
 
 /** a job's name for a file: the work and the file's identity (its content's hash when known, else where it lives), so a job resumes only on the same file */
 export function jobId(work: string, asset: { src: string; hash?: string }): string {
@@ -60,7 +61,7 @@ export async function runVideoJob(ctx: ToolContext, job: VideoJob): Promise<{ bl
   const input = new Input({ source: new UrlSource(job.url), formats: ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
-    if (!track) throw new Error('this file has no picture');
+    if (!track) throw noPicture();
     if (!(await track.canDecode())) throw new Error(`video codec not supported by this browser (${track.codec ?? 'unknown'})`);
     const duration = await input.computeDuration(), [iw, ih] = job.readAt?.(track.displayWidth, track.displayHeight) ?? [track.displayWidth, track.displayHeight];
     const [W, H] = job.size(iw, ih);
