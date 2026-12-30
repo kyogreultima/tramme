@@ -2283,8 +2283,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - L'assistant juge sur des images fixes et des planches. Lui donner aussi ce qu'une personne verrait d'un coup : zones vides, saccades (différence entre images voisines), durée réelle de lecture d'un texte, équilibre entre voix et musique, répétition du même effet. Purs calculs, testés, pas de modèle.
   - **Fait** : outil « viewer » (review.ts) sur des calculs purs (viewer-sense.ts) : image vide une seconde et plus, un tiers vide trois secondes, sauts entre images voisines qui ne sont pas des coupes, temps de lecture et voix sur la musique repris des contrôles, même entrée sur la plupart des calques ; guide « Watching as a viewer » ; tests viewer-sense et viewer (navigateur).
 
-- [ ] **R9 · Goût et style de la personne** `amélioration` `lu` `M`
+- [x] **R9 · Goût et style de la personne** `amélioration` `lu` `M`
   - Mémoriser ce qui est gardé ou refusé (polices, couleurs, rythme, transitions, vocabulaire interdit), par personne et par projet, lisible et modifiable dans les réglages, effaçable, **sur l'appareil** sauf accord. Repris dans les consignes en quelques lignes.
+  - **Fait** : taste.ts : polices, couleurs, mouvements et rythme appris des propositions gardées ou refusées (decide), mots à ne jamais écrire, par personne et par projet, gardés sur l'appareil (localStorage) ; réglage « Goût » pour lire, oublier une entrée, ajouter un mot, tout effacer, couper l'apprentissage ; quelques lignes dans les consignes (tasteNotes) ; tests taste (unitaire et navigateur).
 
 - [ ] **R10 · Plusieurs directions, vraiment différentes** `amélioration` `lu` `M`
   - `bench/ledger.md` note les films de l'outil entre 4,75 et 5,75 sur 10 en moyenne, 7 au mieux. Lire ses commentaires, en tirer les dix défauts qui reviennent, et pour chacun : une règle mesurable (un contrôle dans `checks.ts`), un exemple bon et mauvais, un preset qui l'évite. Mesurer l'effet par E16 ; les notes humaines restent au propriétaire.

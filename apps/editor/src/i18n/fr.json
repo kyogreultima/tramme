@@ -8929,5 +8929,28 @@
     "goOn": "Continuer",
     "goOnText": "Continue là où tu t’es arrêté.",
     "resume": "Reprendre"
+  },
+  "taste": {
+    "title": "Goût",
+    "hint": "Ce que vous gardez et refusez des propositions de l’assistant, et les mots qu’il n’écrit jamais. Gardé sur cet appareil seulement, envoyé nulle part ailleurs que dans les consignes de l’assistant.",
+    "learn": "Apprendre mon goût",
+    "learnHint": "À partir des propositions que vous gardez et refusez.",
+    "yours": "Le vôtre, dans tous les projets",
+    "thisProject": "Ce projet",
+    "fonts": "Polices",
+    "colours": "Couleurs",
+    "motions": "Mouvements",
+    "pace": "Rythme",
+    "words": "Jamais écrits",
+    "counts": "gardé {kept}, refusé {refused}",
+    "forget": "Oublier",
+    "forgetNamed": "Oublier {name}",
+    "neverWrite": "Un mot à ne jamais écrire",
+    "neverWriteHint": "L’assistant le laisse hors de tous les textes.",
+    "wordPlaceholder": "incroyable",
+    "add": "Ajouter",
+    "empty": "Rien d’appris pour l’instant.",
+    "eraseAll": "Effacer tout mon goût",
+    "eraseProject": "Effacer le goût de ce projet"
   }
 }

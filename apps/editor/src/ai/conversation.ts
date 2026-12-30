@@ -5,6 +5,8 @@
 // they come, the proposal is applied or refused (undoable like any edit), and
 // the user is told when a long turn is over.
 
+import { prefs } from '../settings.ts';
+import { learn } from '../taste.ts';
 import { failureAction, failureKind, failureText, said, turnRunning } from './failure-text.ts';
 import { keepVariantOps } from '../variants.ts';
 import { signal } from '@preact/signals';
@@ -269,7 +271,10 @@ export function decide(accept: boolean): boolean {
   const p = S.proposal.peek();
   if (!p) return false;
   // what is left of a proposal taken in part: the rest accepted completes it, the rest refused keeps what was taken
+  const before = S.doc.peek();
   const ok = accept ? acceptProposal() : (rejectProposal(), true);
+  // what was kept or refused counts for the person's taste (plan R9)
+  if (ok && prefs.peek().learnTaste && p.ops.length) learn(S.project.peek().id, p.ops, before, accept);
   if (!ok) {
     // the film changed during the turn and the proposal no longer applies as it is (plan R7)
     let applies = true;

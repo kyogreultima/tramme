@@ -6,6 +6,7 @@
 // models (Ollama, LM Studio) straight from the browser. The conversation is
 // shared by all of them.
 
+import { tasteNotes } from '../taste.ts';
 import { cutByClosing, failureText, said } from './failure-text.ts';
 import { ceilings, journal, note, shortTokens, spent, tokensOf } from '../spend.ts';
 import { toolErrorText } from '../tool-errors.ts';
@@ -629,6 +630,8 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
       if (p.variants) notes.push(`Make three variants of ${ids.length > 1 ? 'each of these layers' : 'this layer'}, each a different take (another type treatment, colour, layout or motion), as new layers with the ids ${ids.map((id) => `${id}~v1, ${id}~v2 and ${id}~v3`).join('; ')}, at the same place and time; leave the original as it is. The editor shows them side by side and the user keeps one.`);
     }
   }
+  // the person's taste, as kept on this device (plan R9)
+  if (prefs.peek().learnTaste) notes.push(...tasteNotes(S.project.peek().id));
   for (const c of p.commands ?? []) notes.push(commandNote(c.cmd, c.input));
   notes.push(...describe(p.attachments ?? [], p.doc));
   // the interface's language is the user's: the answers, proposal titles and new layer names follow it

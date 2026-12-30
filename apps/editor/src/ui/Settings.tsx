@@ -24,6 +24,7 @@ import { preview, previewInfo } from '../preview.ts';
 import { DEFAULT_PREFERENCES, preferencesFile, prefs, readPreferencesFile, refractionOff, resetPrefs, retryRefraction, setLanguage, setPrefs, settingsOpen, settingsSection, THEMES, type Preferences, type SettingsSection, type ThemeInfo } from '../settings.ts';
 import { S, toast } from '../state.ts';
 import { byDay, journal, shortTokens, type SpendKind } from '../spend.ts';
+import { eraseTaste, forbidWord, forget, taste, type TasteKind } from '../taste.ts';
 import { Modal, NumberField, pickTextFile, saveTextFile, Select, Seg, Toggle } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { useListen } from './listen.ts';
@@ -449,6 +450,58 @@ function Spending() {
   );
 }
 
+/** the person's taste, kept on this device (plan R9): what leans one way, the words never written, erased in one press */
+function TasteList({ project }: { project?: string }) {
+  const all = taste.value, list = project ? all.projects[project] ?? [] : all.person;
+  const [word, setWord] = useState('');
+  const add = () => { forbidWord(word, project); setWord(''); };
+  const kinds: [TasteKind, string][] = [['font', t('taste.fonts')], ['colour', t('taste.colours')], ['motion', t('taste.motions')], ['pace', t('taste.pace')], ['word', t('taste.words')]];
+  return (
+    <div data-taste-of={project ? 'project' : 'person'}>
+      {!list.length && <div class="faint">{t('taste.empty')}</div>}
+      {kinds.map(([kind, name]) => {
+        const rows = list.filter((e) => e.kind === kind);
+        return rows.length ? (
+          <Row key={kind} label={name}>
+            <div class="taste-chips" data-taste={kind}>
+              {rows.map((e) => (
+                <span key={e.value} class={`taste-chip${e.refused > e.kept ? ' refused' : ''}`}>
+                  {kind === 'colour' && <i class="taste-swatch" style={{ background: e.value }} />}
+                  <span>{e.value}</span>
+                  {kind !== 'word' && <span class="faint">{t('taste.counts', { kept: e.kept, refused: e.refused })}</span>}
+                  <button class="icon-btn xs" title={t('taste.forget')} aria-label={t('taste.forgetNamed', { name: e.value })} onClick={() => forget(kind, e.value, project)}><Icon name="x" size={12} /></button>
+                </span>
+              ))}
+            </div>
+          </Row>
+        ) : null;
+      })}
+      <Row label={t('taste.neverWrite')} hint={t('taste.neverWriteHint')}>
+        <div class="taste-add">
+          <input class="field" value={word} placeholder={t('taste.wordPlaceholder')} onInput={(e) => setWord((e.target as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} data-taste-word={project ? 'project' : 'person'} />
+          <button class="btn sm" disabled={!word.trim()} onClick={add}>{t('taste.add')}</button>
+        </div>
+      </Row>
+      {list.length > 0 && <Row label=""><button class="btn sm danger" data-taste-erase={project ? 'project' : 'person'} onClick={() => eraseTaste(project)}>{project ? t('taste.eraseProject') : t('taste.eraseAll')}</button></Row>}
+    </div>
+  );
+}
+
+function TastePane() {
+  const p = prefs.value, project = S.project.value?.id ?? '';
+  return (
+    <>
+      <Section title={t('taste.title')} hint={t('taste.hint')}>
+        <Row label={t('taste.learn')} hint={t('taste.learnHint')} pref="learnTaste">
+          <Toggle on={p.learnTaste} onChange={(v) => setPrefs({ learnTaste: v })} />
+        </Row>
+      </Section>
+      <Section title={t('taste.yours')}><TasteList /></Section>
+      {project && <Section title={t('taste.thisProject')}><TasteList project={project} /></Section>}
+    </>
+  );
+}
+
 function Model() {
   return (
     <Section title={t('settings.model')} hint={t('settings.modelHint')}>
@@ -701,6 +754,7 @@ const GROUPS: { title: () => string; panes: Pane[] }[] = [
       { id: 'model', icon: 'wand', title: () => t('settings.model'), body: Model },
       { id: 'behavior', icon: 'chat', title: () => t('settings.behavior'), body: Behavior },
       { id: 'spending', icon: 'clock', title: () => t('spend.title'), body: Spending },
+      { id: 'taste', icon: 'palette', title: () => t('taste.title'), body: TastePane },
       // the local companion is a program of a computer: none on a phone
       ...(platform === 'android' ? [] : [{ id: 'connection' as SettingsSection, icon: 'link', title: () => t('settings.connection'), body: Connection }]),
     ],

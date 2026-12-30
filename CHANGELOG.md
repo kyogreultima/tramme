@@ -387,6 +387,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Three variants of a layer proposed by the assistant shown side by side over the picture, one kept in the layer's place with one press.
 - A failed turn of the assistant told in three sentences (what happened, what is kept, what to do) with a button to send again, go on or resume; a tool failing three times stops the turn.
 - A Watch it as a viewer tool: the picture left empty, jumps that are no cut, text too brief to read, the voice over the music and the same entrance again, from computed figures.
+- The person's taste: typefaces, colours, motions and pace learnt from the proposals kept and refused, and words never to write, kept on the device, shown and erased in Settings › Taste, given to the assistant in a few lines.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

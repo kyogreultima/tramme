@@ -72,6 +72,8 @@ export interface Preferences {
   capTurnTokens: number;
   capProjectTokens: number;
   capProjectPaid: number;
+  /** what the person keeps and refuses is learnt on this device and given to the assistant (plan R9) */
+  learnTaste: boolean;
   /** voice-overs: the provider (auto: the first the server has a key for) and the voice ('' for its own) */
   voiceProvider: 'auto' | 'elevenlabs' | 'openai' | 'gemini' | 'hydracept';
   /** the voices the voice-over panel offers first, per provider (none kept: its default list, voice-shortlist.ts) */
@@ -153,7 +155,7 @@ export interface Preferences {
 
 export const DEFAULT_PREFERENCES: Preferences = {
   language: 'auto', theme: DEFAULT_THEME, view: 'studio', density: 'comfortable', textSize: 100, accent: 'theme', motion: 'auto', still: 'display', blur: 'document', exactFrames: true, scrubAudio: true, sandboxPreview: false,
-  effectsDb: -8, musicDb: -14, duckDb: -12, varySounds: true, pairSounds: false, defaultTransition: 'crossfade', defaultTransitionSeconds: 0.5, fadeSeconds: 0.5, fadeCurve: 'linear', waveView: 'linear', micId: '', micNoiseSuppression: false, preRoll: 0, voiceScript: true, dropFrame: true, bannedSounds: [], confirmPaid: true, paidPerTurn: 10, capTurnTokens: 0, capProjectTokens: 0, capProjectPaid: 0, voiceProvider: 'auto', voiceShortlist: {}, voice: '', voiceModel: '', previewVolume: 1, previewMuted: false, proxies: true, prepare: true, lightEffects: true, quickMarks: false, fontFavourites: [], curveFavourites: [], fontRecent: [], models: {}, pluginsOff: [], grants: [], areaConfirm: 'always', assistantTranscribes: false, assistantFetchesReal: false, acceptReadings: false, checkUpdates: true, lastUpdateCheck: 0, updateNotified: '', recentCommands: [], recentSearch: [], quickLauncher: false,
+  effectsDb: -8, musicDb: -14, duckDb: -12, varySounds: true, pairSounds: false, defaultTransition: 'crossfade', defaultTransitionSeconds: 0.5, fadeSeconds: 0.5, fadeCurve: 'linear', waveView: 'linear', micId: '', micNoiseSuppression: false, preRoll: 0, voiceScript: true, dropFrame: true, bannedSounds: [], confirmPaid: true, paidPerTurn: 10, capTurnTokens: 0, capProjectTokens: 0, capProjectPaid: 0, learnTaste: true, voiceProvider: 'auto', voiceShortlist: {}, voice: '', voiceModel: '', previewVolume: 1, previewMuted: false, proxies: true, prepare: true, lightEffects: true, quickMarks: false, fontFavourites: [], curveFavourites: [], fontRecent: [], models: {}, pluginsOff: [], grants: [], areaConfirm: 'always', assistantTranscribes: false, assistantFetchesReal: false, acceptReadings: false, checkUpdates: true, lastUpdateCheck: 0, updateNotified: '', recentCommands: [], recentSearch: [], quickLauncher: false,
   pictureProvider: 'auto', pictureQuality: 'auto', pictureSize: 'large', styleFrames: 2,
   videoProvider: 'auto', videoSeconds: 8, dictation: 'auto', dictationPicked: false, watermark: true, watermarkTold: false, recordTold: false, beatGrid: 0, timelineFollow: 'page', jklPlayback: false, onion: ONION_DEFAULT, shortcuts: { profile: 'tramme', keys: {} },
 };
@@ -232,6 +234,7 @@ export function checked(saved: Partial<Preferences>): Preferences {
     p.duckDb = within(p.duckDb, d.duckDb, -40, -1);
     p.previewVolume = within(p.previewVolume, d.previewVolume, 0, 1);
     p.varySounds = p.varySounds !== false;
+    p.learnTaste = p.learnTaste !== false;
     p.pairSounds = p.pairSounds === true;
     if (typeof p.defaultTransition !== 'string' || !p.defaultTransition) p.defaultTransition = d.defaultTransition;
     p.defaultTransitionSeconds = within(p.defaultTransitionSeconds, d.defaultTransitionSeconds, 0.04, 10);
@@ -328,7 +331,7 @@ export function resetPrefs() { setPrefs({ ...DEFAULT_PREFERENCES, language: pref
  */
 export const NOT_IN_FILE: readonly (keyof Preferences)[] = [
   'lastUpdateCheck', 'updateNotified', 'recentCommands', 'recentSearch', 'fontRecent', 'watermarkTold', 'recordTold', 'dictationPicked',
-  'grants', 'confirmPaid', 'paidPerTurn', 'capTurnTokens', 'capProjectTokens', 'capProjectPaid', 'assistantTranscribes', 'assistantFetchesReal', 'acceptReadings',
+  'grants', 'confirmPaid', 'paidPerTurn', 'capTurnTokens', 'capProjectTokens', 'capProjectPaid', 'learnTaste', 'assistantTranscribes', 'assistantFetchesReal', 'acceptReadings',
 ];
 const keptInFile = (p: Partial<Preferences>) => Object.fromEntries(Object.entries(p).filter(([k]) => !NOT_IN_FILE.includes(k as keyof Preferences))) as Partial<Preferences>;
 export const preferencesFile = (p: Preferences) => JSON.stringify({ kind: 'tramme-preferences', version: 1, preferences: keptInFile(p) }, null, 2);
@@ -388,7 +391,7 @@ effect(() => {
 /** the settings dialog, opened from the top bar, the home screen or Ctrl+, */
 export const settingsOpen = signal(false);
 
-export type SettingsSection = 'project' | 'plugins' | 'shortcuts' | 'appearance' | 'preview' | 'sound' | 'pictures' | 'videos' | 'models' | 'tours' | 'storage' | 'model' | 'providers' | 'behavior' | 'spending' | 'connection' | 'about';
+export type SettingsSection = 'project' | 'plugins' | 'shortcuts' | 'appearance' | 'preview' | 'sound' | 'pictures' | 'videos' | 'models' | 'tours' | 'storage' | 'model' | 'providers' | 'behavior' | 'spending' | 'taste' | 'connection' | 'about';
 /** the section shown: the last one opened, or the one asked for */
 export const settingsSection = signal<SettingsSection>('appearance');
 export function openSettings(section?: SettingsSection) {

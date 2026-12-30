@@ -6279,5 +6279,28 @@
     "goOn": "Go on",
     "goOnText": "Go on from where you stopped.",
     "resume": "Resume"
+  },
+  "taste": {
+    "title": "Taste",
+    "hint": "What you keep and refuse of the assistant's proposals, and the words it never writes. Kept on this device only, sent nowhere but in the assistant's own instructions.",
+    "learn": "Learn my taste",
+    "learnHint": "From the proposals you keep and refuse.",
+    "yours": "Yours, in every project",
+    "thisProject": "This project",
+    "fonts": "Typefaces",
+    "colours": "Colours",
+    "motions": "Motions",
+    "pace": "Pace",
+    "words": "Never written",
+    "counts": "kept {kept}, refused {refused}",
+    "forget": "Forget",
+    "forgetNamed": "Forget {name}",
+    "neverWrite": "A word never to write",
+    "neverWriteHint": "The assistant leaves it out of every text.",
+    "wordPlaceholder": "amazing",
+    "add": "Add",
+    "empty": "Nothing learnt yet.",
+    "eraseAll": "Erase all my taste",
+    "eraseProject": "Erase this project's taste"
   }
 }

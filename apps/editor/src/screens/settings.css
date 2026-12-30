@@ -141,3 +141,10 @@ html.vault:not(.compact) .set-row:not(.stack) .set-control { justify-content: fl
 .spend-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .spend-table th, .spend-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
 .spend-table th { color: var(--text-2); font-weight: 500; }
+/* the person's taste (plan R9) */
+.taste-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.taste-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; border-radius: var(--r-pill); background: var(--surface-2); font-size: var(--fs-xs); max-width: 100%; }
+.taste-chip.refused { text-decoration: line-through; text-decoration-color: var(--text-3); }
+.taste-swatch { width: 12px; height: 12px; border-radius: 50%; outline: 1px solid var(--line); }
+.taste-add { display: flex; gap: 6px; }
+.taste-add .field { min-width: 0; flex: 1 1 auto; }
