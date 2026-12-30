@@ -2144,6 +2144,12 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - **Constat** : le pack `codeview` colore 11 langages avec sa propre table (`RULES`, `plugins/codeview.js:57`), montre une frappe, un changement entre deux versions, des lignes mises en avant, un terminal.
   - **À faire** : les autres langages et des thèmes connus par `shiki` (MIT, à la demande, seulement les langages choisis), sans perdre le contraste déjà vérifié ; nom de fichier et onglets, plusieurs fichiers, blocs repliés, un **mot** mis en avant et pas seulement des lignes, note et flèche accrochées à une ligne, erreur soulignée ; une suite de versions au lieu de deux ; import d'un fichier ; session de terminal enregistrée (`asciinema`) rejouée.
   - **Fini quand** : 30 extraits dans 15 langages sont colorés comme par `shiki`, et les 11 langages actuels ne changent pas d'aspect dans un ancien document.
+  - Découpée en cinq sous-cases (le pack, un script de mesure, la médiathèque, plus de dix fichiers touchés) :
+  - [ ] **P13.1** Langages et thèmes : une dizaine de langages de plus (C, C++, Java, C#, PHP, Ruby, Kotlin, Swift, Lua, TOML, Dockerfile, diff, Markdown…), des catégories plus fines (propriété, balise, attribut), des thèmes nommés repris de `shiki` (seulement leurs couleurs, licences MIT vérifiées), le thème « trousse » actuel par défaut ; un script de mesure compare 30 extraits dans 15 langages à `shiki` (dépendance de développement seulement), avec un test.
+  - [ ] **P13.2** Fichiers : nom de fichier et onglets au-dessus du code, plusieurs fichiers (l'onglet actif glisse de l'un à l'autre), blocs repliés (« ⋯ 12 lignes »).
+  - [ ] **P13.3** Annotations : un **mot** mis en avant (cadre derrière ses occurrences sur une ligne), note et flèche accrochées à une ligne, erreur soulignée d'une vague avec son message.
+  - [ ] **P13.4** Versions et import : une suite de versions au lieu de deux (la progression les parcourt l'une après l'autre), le code lu depuis un fichier du projet (langage reconnu par l'extension) dans l'outil.
+  - [ ] **P13.5** Session enregistrée : un fichier `asciinema` (`.cast`, version 2) rejoué dans le terminal, à ses propres temps (attentes longues raccourcies), couleurs ANSI comprises.
 
 ## Q. Échanges de fichiers
 
