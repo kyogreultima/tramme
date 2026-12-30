@@ -2,10 +2,11 @@
 // picture before and after, taken or left one by one or taken alone; a curtain over the picture with the film as
 // it is on one side and as proposed on the other; the passage it touches played in a loop.
 
-import { effect, signal } from '@preact/signals';
+import { keepVariantOps, variantSets } from '../variants.ts';
+import { computed, effect, signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { applyOps, type TrammeDoc } from '@tramme/core';
-import { decidePart } from '../ai/conversation.ts';
+import { decidePart, keepVariant } from '../ai/conversation.ts';
 import { t } from '../i18n/index.ts';
 import { partKey, proposalParts, type ProposalPart } from '../proposal-parts.ts';
 import { S, setTime, toast } from '../state.ts';
@@ -169,6 +170,54 @@ export function ProposalCurtain({ left, top, width, height }: { left: number; to
       <i class="curtain-line" role="slider" aria-label={t('proposalParts.curtainAt')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(at * 100)} tabIndex={0}
         style={{ left: `${at * 100}%` }} onPointerDown={(e) => drag(e as unknown as PointerEvent)}
         onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); curtainAt.value = Math.max(0, Math.min(1, curtainAt.peek() + (e.key === 'ArrowLeft' ? -0.05 : 0.05))); } }} />
+    </div>
+  );
+}
+
+/** the proposal makes variants of a layer to choose from (plan R6.2) */
+export const hasVariants = computed(() => {
+  const p = S.proposal.value;
+  if (p?.status !== 'pending') return false;
+  try { return variantSets(S.doc.value, p.target ?? applyOps(S.doc.value, p.ops).doc, S.compId.value).length > 0; } catch { return false; }
+});
+
+/** the variants a proposal makes of a layer, side by side over the picture (plan R6.2), each kept with one press */
+export function VariantsView({ left, top, width, height }: { left: number; top: number; width: number; height: number }) {
+  const p = S.proposal.value, doc = S.doc.value, compId = S.compId.value, time = S.time.value;
+  const [pics, setPics] = useState<Record<string, string>>({});
+  let after: TrammeDoc | null = null;
+  try { after = p ? applyOps(doc, p.ops).doc : null; } catch { after = null; }
+  const set = after ? variantSets(doc, p!.target ?? after, compId)[0] : undefined;
+  const key = set?.variants.join(',') ?? '';
+  const each = Math.max(40, (width - 24) / Math.max(1, set?.variants.length ?? 1));
+  useEffect(() => {
+    if (!set || !p || !after) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      const s = await getStills();
+      for (const vid of set.variants) {
+        try {
+          const kept = applyOps(doc, keepVariantOps(doc, p.target ?? after!, compId, set.of, vid, p.ops)).doc;
+          const url = await s.still(kept, time, compId, Math.round(each * Math.min(2, devicePixelRatio || 1)), 0.85);
+          if (live) setPics((x) => ({ ...x, [vid]: url }));
+        } catch { /* that variant shows no picture */ }
+      }
+    }, 120);
+    return () => { live = false; clearTimeout(timer); };
+  }, [key, doc, compId, time, Math.round(each)]);
+  if (!set) return null;
+  const c = doc.compositions[compId];
+  return (
+    <div class="variants-view" data-variants style={{ left, top, width, height }}>
+      {set.variants.map((vid, i) => (
+        <figure key={vid} class="variant" data-variant={vid}>
+          <div class="variant-pic" style={{ aspectRatio: `${c.width} / ${c.height}` }}>{pics[vid] && <img src={pics[vid]} alt="" />}</div>
+          <figcaption>
+            <span>{t('variants.n', { n: i + 1 })}</span>
+            <button class="btn sm primary" data-keep-variant={vid} onClick={() => keepVariant(set.of, vid)}>{t('variants.keep')}</button>
+          </figcaption>
+        </figure>
+      ))}
     </div>
   );
 }

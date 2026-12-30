@@ -384,6 +384,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A journal of what the assistant and the paid generations spend in each project, and an estimate from the project's own past before a message or a paid generation (tokens and how long; no money is guessed).
 - Spending ceilings in the assistant settings (tokens per message, tokens per project, paid generations per project), a warning at 80 % and a stop at 100 %, and the project's spending journal by day and provider.
 - An Ask… entry on a layer's menu: length, project colour, align and repeat at once, and ready requests sent to the assistant about that layer alone.
+- Three variants of a layer proposed by the assistant shown side by side over the picture, one kept in the layer's place with one press.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

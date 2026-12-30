@@ -8891,5 +8891,10 @@
     "other": "Autre demande…",
     "about": "À propos de {names} seulement",
     "aboutAll": "À propos de tout le film"
+  },
+  "variants": {
+    "n": "Variante {n}",
+    "keep": "Garder celle-ci",
+    "kept": "variante {n} gardée"
   }
 }

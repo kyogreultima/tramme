@@ -6243,5 +6243,10 @@
     "other": "Other request…",
     "about": "About {names} only",
     "aboutAll": "About the whole film"
+  },
+  "variants": {
+    "n": "Variant {n}",
+    "keep": "Keep this one",
+    "kept": "variant {n} kept"
   }
 }

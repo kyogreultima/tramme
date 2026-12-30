@@ -5,6 +5,7 @@
 // they come, the proposal is applied or refused (undoable like any edit), and
 // the user is told when a long turn is over.
 
+import { keepVariantOps } from '../variants.ts';
 import { signal } from '@preact/signals';
 import type { AiEvent, ChatItem } from '../api.ts';
 import { aiSettings, ask, chat, decided, runTool, saveChat, stop as stopAi } from './index.ts';
@@ -271,6 +272,20 @@ function settled(id: string, status: 'accepted' | 'rejected') {
   saveChat(chat.value).catch(() => {});
   // the queue was waiting for this decision
   if (!ending && !running.peek() && !held.peek() && queue.peek().length) flushQueue().catch(() => {});
+}
+
+/** one of the variants a proposal makes of a layer kept in its place, the others left (plan R6.2): one step of undo */
+export function keepVariant(of: string, vid: string): boolean {
+  const p = S.proposal.peek();
+  if (!p || p.status !== 'pending') return false;
+  const doc = S.doc.peek(), compId = S.compId.peek();
+  let proposed: TrammeDoc;
+  try { proposed = applyOps(doc, p.ops).doc; } catch { return false; }
+  const ops = keepVariantOps(doc, p.target ?? proposed, compId, of, vid, p.ops);
+  if (!ops.length || !commit(`${p.label} · ${t('variants.kept', { n: vid.split('~v')[1] })}`, ops, `ai:${p.id}`)) return false;
+  S.proposal.value = { ...p, ops: [], taken: true };
+  settled(p.id, 'accepted');
+  return true;
 }
 
 /**

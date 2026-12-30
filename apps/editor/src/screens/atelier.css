@@ -1374,3 +1374,9 @@ svg.i.flip { transform: rotate(180deg); }
 .proposal-curtain .curtain-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.4); pointer-events: auto; cursor: ew-resize; touch-action: none; }
 .proposal-curtain .curtain-line::after { content: ''; position: absolute; top: 50%; left: -11px; width: 24px; height: 24px; margin-top: -12px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
 .proposal-curtain .curtain-tag { position: absolute; top: 8px; white-space: nowrap; padding: 2px 6px; border-radius: 4px; font-size: var(--fs-xs); background: rgba(0,0,0,0.6); color: #fff; }
+/* three variants of a layer side by side over the picture (plan R6.2) */
+.variants-view { position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 0; background: color-mix(in srgb, var(--bg) 82%, transparent); }
+.variants-view .variant { flex: 1 1 0; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.variants-view .variant-pic { width: 100%; background: var(--surface-2); border-radius: var(--r-sm); overflow: hidden; outline: 1px solid var(--line); }
+.variants-view .variant-pic img { width: 100%; height: 100%; display: block; object-fit: contain; }
+.variants-view figcaption { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-size: var(--fs-xs); color: var(--text-2); }

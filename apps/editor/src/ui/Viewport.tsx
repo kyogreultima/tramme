@@ -38,7 +38,7 @@ import { ensureDeclared, ensureSandboxDoc, moduleItemsOf } from '../plugins/sand
 import { fileProject, sameFileProject } from '../files.ts';
 import { handheld, NumberField, openMenu, Popover, shownKey, type MenuItem } from './controls.tsx';
 import { ProblemsButton } from './ProblemsPanel.tsx';
-import { curtainOn, ProposalCurtain, ProposalTools } from './ProposalDetails.tsx';
+import { curtainOn, hasVariants, ProposalCurtain, ProposalTools, VariantsView } from './ProposalDetails.tsx';
 import { Icon } from './icons.tsx';
 import { m, num, t, tr } from '../i18n/index.ts';
 import { picking, pixelAt } from '../dropper.ts';
@@ -1426,7 +1426,9 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
       </div>
       {!preview.renderer && !S.renderError.value && <div class="loading" role="status" style={{ left, top, width: sw, height: sh }}><Loader /><span>{t('viewport.loadingAssets')}</span></div>}
       {S.renderError.value && <div class="error" title={S.renderError.value}>{plainRenderMessage(S.renderError.value)}</div>}
-      {pending && !bare && curtainOn.value && S.showProposal.value && <ProposalCurtain left={left} top={top} width={sw} height={sh} />}
+      {pending && !bare && (hasVariants.value
+        ? <VariantsView left={left} top={top} width={sw} height={sh} />
+        : curtainOn.value && S.showProposal.value && <ProposalCurtain left={left} top={top} width={sw} height={sh} />)}
       {pending && !bare && (
         <div class="banner ai">
           <Icon name="chat" />
