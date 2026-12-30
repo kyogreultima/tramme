@@ -13,6 +13,20 @@ const text = (s: string, extra: Partial<Layer> = {}, props: Record<string, unkno
   ({ type: 'text', transform: { position: [540, 960] }, props: { text: s, size: 96, align: 'center', baseline: 'middle', ...props }, ...extra });
 const checks = async (d: TrammeDoc) => (await runChecks(d, builtinRegistry())).map((i) => `${i.check}:${(i.layers ?? []).join('+')}`);
 
+describe('the text past its box (plan R2.2)', () => {
+  const words = 'Une offre valable pour tous les nouveaux abonnés jusqu’à la fin du mois de décembre';
+  it('finds the lines that run past the height a block was given', async () => {
+    expect(await checks(doc({ block: text(words, {}, { width: 600, height: 120, size: 64 }) }))).toContain('text-overflow:block');
+    // shrunk to fit, a taller box, or no height: it holds
+    expect(await checks(doc({ block: text(words, {}, { width: 600, height: 120, size: 64, fit: 'shrink', minSize: 10 }) }))).not.toContain('text-overflow:block');
+    expect(await checks(doc({ block: text(words, {}, { width: 600, height: 900, size: 64 }) }))).not.toContain('text-overflow:block');
+    expect(await checks(doc({ block: text(words, {}, { width: 600, size: 64 }) }))).not.toContain('text-overflow:block');
+  });
+  it('leaves a block shortened on purpose', async () => {
+    expect(await checks(doc({ block: text(words, {}, { width: 600, size: 64, maxLines: 2 }) }))).not.toContain('text-overflow:block');
+  });
+});
+
 describe('quality checks', () => {
   it('place layers in composition space, through their groups', () => {
     const d = doc({ g: { type: 'group', transform: { position: [100, 0], scale: [2, 2] }, children: ['t'] } as Partial<Layer>, t: text('Hi', { transform: { position: [10, 20] } }) });

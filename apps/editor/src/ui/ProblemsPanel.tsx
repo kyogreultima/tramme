@@ -1,12 +1,16 @@
 // The problems of the film by the picture (plan R2): a quiet counter in the picture's toolbar that opens on the
-// list, each problem in words with a small picture of its moment (the layer outlined), "Go there" and "Ignore here".
+// list, each problem in words with a small picture of its moment (the layer outlined), "Go there", "Fix" when the
+// fix is safe (problem-fixes.ts, read again by the checks before it is offered) and "Ignore here".
 // The pictures are drawn one at a time on a renderer of their own, only while the list is open and the film is still.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Evaluator, sampleAt } from '@tramme/core';
 import { t } from '../i18n/index.ts';
 import { assetData } from '../preview.ts';
+import { FIXABLE, fixCandidates, safeFix, type Fix } from '../problem-fixes.ts';
 import { ignoredOf, ignoreOps, problems, showAllOps, type Problem } from '../problems.ts';
+import { sandboxedDoc } from '../installed.ts';
+import { movesOps, placedSelection } from './layer-actions.ts';
 import { commit, comp, S, select, setTime } from '../state.ts';
 import { Popover } from './controls.tsx';
 import { Icon } from './icons.tsx';
@@ -74,9 +78,43 @@ function useThumbs(list: Problem[]): Record<string, string> {
   return thumbs;
 }
 
+/** a safe fix for each problem of the list that has one, found one after the other while it is open and the film is still */
+const fixed = new Map<string, Fix | null>();
+function useFixes(list: Problem[]): Record<string, Fix> {
+  const [fixes, setFixes] = useState<Record<string, Fix>>({});
+  const version = S.version.value, playing = S.playing.value;
+  useEffect(() => {
+    setFixes({});
+    if (playing) return;
+    let live = true;
+    void (async () => {
+      const doc = S.doc.peek(), compId = S.compId.peek();
+      // a project drawn in its sandbox is checked there: its fixes are not read again here
+      if (sandboxedDoc(doc)) return;
+      const place = {
+        box: (id: string, at: number) => placedSelection([id], at).items[0]?.box ?? null,
+        move: (id: string, at: number, d: [number, number]) => movesOps(placedSelection([id], at), [d]),
+      };
+      for (const p of list) {
+        if (!live) return;
+        if (!FIXABLE.has(p.check)) continue;
+        const key = `${version}|${p.key}`;
+        if (!fixed.has(key)) {
+          if (fixed.size > 300) fixed.clear();
+          try { fixed.set(key, await safeFix(doc, S.registry.peek(), compId, p, fixCandidates(doc, compId, p, place), assetData)); } catch { fixed.set(key, null); }
+        }
+        const fix = fixed.get(key);
+        if (live && fix) setFixes((x) => ({ ...x, [p.key]: fix }));
+      }
+    })();
+    return () => { live = false; };
+  }, [version, playing, list.map((p) => p.key).join('|')]);
+  return fixes;
+}
+
 function ProblemsList({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
   const list = problems.value ?? [], shown = list.slice(0, MOST), quiet = ignoredOf(S.doc.value).length;
-  const thumbs = useThumbs(shown);
+  const thumbs = useThumbs(shown), fixes = useFixes(shown);
   return (
     <Popover anchor={anchor} onClose={onClose} class="problems-pop" align="right">
       <div class="problems-head">
@@ -92,6 +130,7 @@ function ProblemsList({ anchor, onClose }: { anchor: HTMLElement; onClose: () =>
                 <span class="problem-text">{p.text}</span>
                 <span class="problem-actions">
                   <button class="btn sm" data-problem-go onClick={() => goTo(p)}>{p.t !== undefined ? t('filmProblems.goAt', { time: p.t.toFixed(2) }) : t('filmProblems.go')}</button>
+                  {fixes[p.key] && <button class="btn sm primary" data-problem-fix title={fixes[p.key].label} onClick={() => commit(fixes[p.key].label, fixes[p.key].ops)}>{t('filmProblems.fix')}</button>}
                   <button class="btn ghost sm" data-problem-ignore onClick={() => ignore(p)}>{t('filmProblems.ignore')}</button>
                 </span>
               </div>

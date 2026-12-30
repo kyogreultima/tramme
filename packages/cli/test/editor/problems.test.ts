@@ -53,4 +53,43 @@ describe.skipIf(!CHROME)('the problems of the film', () => {
       await page.waitForFunction((n) => Number(document.querySelector('.problems-btn')?.getAttribute('data-problems')) === n, { timeout: 30_000 }, before);
     } finally { await p.close(); }
   }, 240_000);
+
+  it('fixes a text past the safe zone and a pale text in one step each (plan R2.2)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 6 });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'fr' })); });
+      await p.open();
+      await page.waitForFunction(() => document.querySelector('.problems-btn')?.getAttribute('data-problems') === '0', { timeout: 30_000 });
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, id = T.S.compId.peek(), at = `/compositions/${id}`;
+        T.commit('setup', [
+          { op: T.S.doc.peek().compositions[id].background === undefined ? 'add' : 'replace', path: `${at}/background`, value: '#ffffff' },
+          { op: 'add', path: `${at}/layers/edge`, value: { type: 'text', name: 'Bord', transform: { position: [40, 360] }, props: { text: 'Bord', size: 48, color: '#111111', align: 'left', baseline: 'middle' } } },
+          { op: 'add', path: `${at}/order/-`, value: 'edge' },
+          { op: 'add', path: `${at}/layers/pale`, value: { type: 'text', name: 'Pâle', transform: { position: [640, 360] }, props: { text: 'Bienvenue', size: 72, color: '#eeeeee', align: 'center', baseline: 'middle' } } },
+          { op: 'add', path: `${at}/order/-`, value: 'pale' },
+        ]);
+      });
+      await page.waitForFunction(() => Number(document.querySelector('.problems-btn')?.getAttribute('data-problems')) >= 2, { timeout: 30_000 });
+      await page.click('.problems-btn');
+      for (const [check, layer] of [['safe-zone', 'edge'], ['text-contrast', 'pale']]) {
+        await page.waitForFunction((c) => !!document.querySelector(`[data-problem="${c}"] [data-problem-fix]`), { timeout: 60_000 }, check);
+        expect(await page.evaluate((c) => document.querySelector(`[data-problem="${c}"] [data-problem-fix]`)!.textContent, check)).toBe('Corriger');
+        const before = await page.evaluate((id) => JSON.stringify((window as any).__tramme.S.doc.peek().compositions[(window as any).__tramme.S.compId.peek()].layers[id]), layer);
+        await page.evaluate((c) => document.querySelector<HTMLElement>(`[data-problem="${c}"] [data-problem-fix]`)!.click(), check);
+        await page.waitForFunction((c) => !document.querySelector(`[data-problem="${c}"]`), { timeout: 30_000 }, check);
+        // one step of undo takes it back
+        await page.evaluate(() => (window as any).__tramme.undo());
+        expect(await page.evaluate((id) => JSON.stringify((window as any).__tramme.S.doc.peek().compositions[(window as any).__tramme.S.compId.peek()].layers[id]), layer)).toBe(before);
+        // and fixed again
+        await page.waitForFunction((c) => !!document.querySelector(`[data-problem="${c}"] [data-problem-fix]`), { timeout: 60_000 }, check);
+        await page.evaluate((c) => document.querySelector<HTMLElement>(`[data-problem="${c}"] [data-problem-fix]`)!.click(), check);
+        await page.waitForFunction((c) => !document.querySelector(`[data-problem="${c}"]`), { timeout: 30_000 }, check);
+      }
+      const after = await page.evaluate(() => { const T = (window as any).__tramme, c = T.S.doc.peek().compositions[T.S.compId.peek()]; return { x: c.layers.edge.transform.position[0], color: c.layers.pale.props.color }; });
+      expect(after.x).toBeGreaterThan(100);
+      expect(after.color).toBe('#111111');
+    } finally { await p.close(); }
+  }, 240_000);
 });

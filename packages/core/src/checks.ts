@@ -22,7 +22,7 @@ import { plainText } from './rich-text.ts';
 import { fieldNames, fieldValue, projectVariables, type FieldScope } from './text-fields.ts';
 import { animatorStates } from './text-animator.ts';
 import { layoutDirection, mirrorCanvas } from './direction.ts';
-import { layoutTextBox, type TextBoxProps } from './text-wrap.ts';
+import { layoutTextBox, linesHeight, type TextBoxProps } from './text-wrap.ts';
 import { speakerIn, TALKING_CHECKS } from './talking-checks.ts';
 import { PICTURE_CHECKS, pictureOf } from './picture-checks.ts';
 import type { Composition, Layer, TrammeDoc, Vec2 } from './types.ts';
@@ -198,6 +198,33 @@ const textSize: CheckType = {
       message: `"${name(p)}" is about ${Math.round(px)} px high at ${s2(t)} s: too small to read on a phone (at least ${min} px).`,
       say: { text: '"{name}" is about {px} px high: too small to read on a phone (at least {min} px)', params: { name: name(p), px: Math.round(px), min } },
     }));
+  },
+};
+
+/** a text block (plan I1) whose words do not hold in its box: lines past its height, or a word wider than its column */
+const textOverflow: CheckType = {
+  name: 'text-overflow', title: 'Text past its box', description: 'a text block whose lines run past the height it was given, or with a word wider than its column',
+  texts: ['"{name}" does not fit its box: {lines} line(s) where {room} hold'],
+  run({ samples }) {
+    const out = new Map<string, QualityIssue>();
+    for (const s of samples) for (const p of s.layers) {
+      if (out.has(p.id) || p.node.type !== 'text' || p.opacity < 0.5 || !p.text?.trim()) continue;
+      const width = Number(p.props.width), height = Number(p.props.height);
+      if (!(width > 0)) continue;
+      const size = Number(p.props.size) || 64, weight = Number(p.props.weight) || 400, tracking = Number(p.props.tracking) || 0, lineHeight = Number(p.props.lineHeight) || 1.2;
+      const box = layoutTextBox({ ...(p.props as unknown as TextBoxProps), text: p.text, size, lineHeight, align: (p.props.align as TextBoxProps['align']) ?? 'left' }, (x, at) => estimateLineWidth(x, at, weight, tracking));
+      const most = Math.floor(Number(p.props.maxLines) || 0), shortened = most > 0 && box.lines.length >= most;
+      const tall = linesHeight(box.lines.length, box.size, lineHeight);
+      const spills = height > 0 && tall > height + 1, wide = box.cut && !shortened;
+      if (!spills && !wide) continue;
+      const room = height > 0 ? Math.max(1, Math.floor((height - box.size) / (lineHeight * box.size) + 1e-6) + 1) : box.lines.length;
+      out.set(p.id, {
+        check: 'text-overflow', severity: 'warning', t: s.t, layers: [p.id], rank: spills ? tall / height : 1,
+        message: `"${name(p)}" does not fit its box at ${s2(s.t)} s: ${box.lines.length} line(s) where ${room} hold${wide ? ', and a word is wider than its column' : ''}. Shrinking it to fit (fit: shrink), a taller box or fewer words would hold.`,
+        say: { text: '"{name}" does not fit its box: {lines} line(s) where {room} hold', params: { name: name(p), lines: box.lines.length, room } },
+      });
+    }
+    return [...out.values()];
   },
 };
 
@@ -991,7 +1018,7 @@ const textFields: CheckType = {
   },
 };
 
-export const BUILTIN_CHECKS: CheckType[] = [textFields, textSize, textTime, safeZone, overlap, crossing, overSubject, overDetail, textContrast, coverage, crowd, stillness, linearTravel, springSettle, twinMotion, abruptEntrance, straightTravel, uniformStagger, repeated, sequenceCheck, transitionsCheck, ...TALKING_CHECKS, ...PICTURE_CHECKS];
+export const BUILTIN_CHECKS: CheckType[] = [textFields, textSize, textOverflow, textTime, safeZone, overlap, crossing, overSubject, overDetail, textContrast, coverage, crowd, stillness, linearTravel, springSettle, twinMotion, abruptEntrance, straightTravel, uniformStagger, repeated, sequenceCheck, transitionsCheck, ...TALKING_CHECKS, ...PICTURE_CHECKS];
 
 /** every check of the registry on one composition, the failures of a check reported as issues */
 export async function runChecks(doc: TrammeDoc, registry: Registry, compId = doc.root, { step = 0.25, only, data = () => undefined, allowExpressions }: { step?: number; only?: string[]; data?: (assetId: string) => unknown; allowExpressions?: boolean } = {}): Promise<QualityIssue[]> {

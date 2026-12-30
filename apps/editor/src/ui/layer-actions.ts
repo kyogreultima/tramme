@@ -104,19 +104,19 @@ export function arrange(how: Arrange) {
 export function resetTransform() { const ops = resetTransformOps(S.doc.peek(), S.compId.peek(), selection()); if (ops.length) commit(t('panel.resetTransform'), ops); }
 
 /** the chosen layers that can move (the top of the selection, unlocked), where they are now, and their boxes on the picture */
-function placedSelection() {
-  const doc = S.doc.peek(), compId = S.compId.peek(), c = doc.compositions[compId], now = S.time.peek();
+export function placedSelection(ids: string[] = selection(), now = S.time.peek()) {
+  const doc = S.doc.peek(), compId = S.compId.peek(), c = doc.compositions[compId];
   const ev = new Evaluator(doc, S.registry.peek(), { data: assetData });
   const layerAt = (id: string) => ev.layerAt(id, now, compId);
   // in the order chosen: the first is the key layer
-  const top = new Set(topLayers(c, selection()));
-  const items = selection().filter((id) => top.has(id) && !c.layers[id].locked).map((id) => ({ id, g: geometry(layerAt, c, id, now), box: worldBox(layerAt, c, id, now) }))
+  const top = new Set(topLayers(c, ids));
+  const items = ids.filter((id) => top.has(id) && !c.layers[id].locked).map((id) => ({ id, g: geometry(layerAt, c, id, now), box: worldBox(layerAt, c, id, now) }))
     .filter((x): x is { id: string; g: NonNullable<ReturnType<typeof geometry>>; box: NonNullable<ReturnType<typeof worldBox>> } => !!x.g && !!x.box);
   return { doc, compId, c, now, items };
 }
 
 /** moves in the picture as each layer's position, moved in its parent's space, keyed at the playhead when its position is */
-function movesOps(sel: ReturnType<typeof placedSelection>, moves: Vec2[]) {
+export function movesOps(sel: ReturnType<typeof placedSelection>, moves: Vec2[]) {
   const { doc, compId, c, now, items } = sel;
   return items.flatMap(({ id, g }, i) => {
     const p = g.parent, [dx, dy] = deltaIn([p.a, p.b, p.c, p.d, p.e, p.f], moves[i]), pos = g.layer.transform.position as Vec2;

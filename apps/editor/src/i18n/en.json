@@ -6156,6 +6156,14 @@
     "more": "And {n} more: fix these first.",
     "showOne": "Show the ignored problem again",
     "showAll": "Show the {n} ignored problems again",
-    "showAllStep": "Show the ignored problems"
+    "showAllStep": "Show the ignored problems",
+    "fix": "Fix"
+  },
+  "problemFixes": {
+    "white": "Write the text in white",
+    "dark": "Write the text in near black",
+    "safe": "Move the text inside the safe zone",
+    "time": "Keep the text on screen {time} s",
+    "shrink": "Shrink the text to fit its box"
   }
 }
