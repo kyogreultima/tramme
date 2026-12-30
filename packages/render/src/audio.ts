@@ -502,6 +502,41 @@ export function playClip(ctx: BaseAudioContext, clip: AudioClip, buffer: AudioBu
   return src;
 }
 
+/** the grid a clip's span is widened to (s): the plays and exports of one cut ask for the same span, decoded once */
+const SPAN_GRID = 10;
+
+/**
+ * The part of their file a set of clips plays (file seconds, widened to a 10 s grid), so only that part is decoded
+ * (plan N13.3): null when the whole file is needed, for a loop, a speed curve or a clip played backwards.
+ */
+export function spanOf(clips: readonly AudioClip[]): [number, number] | null {
+  let lo = Infinity, hi = -Infinity;
+  for (const c of clips) {
+    if (c.reverse || c.rateCurve || c.loopStart !== undefined || c.loopEnd !== undefined) return null;
+    lo = Math.min(lo, c.offset); hi = Math.max(hi, c.offset + c.duration * c.rate);
+  }
+  if (!(hi > lo)) return null;
+  return [Math.max(0, Math.floor(lo / SPAN_GRID) * SPAN_GRID), Math.ceil(hi / SPAN_GRID) * SPAN_GRID + SPAN_GRID];
+}
+
+/**
+ * A file's sound for the clips that play it: only their span when the file is read by pieces and they need no more
+ * (an excerpt of an hour's film decodes its seconds, not the hour), the whole file otherwise. `from` is where the
+ * buffer starts in the file: a clip plays it with its offset less `from` (`inSpan`).
+ */
+export async function soundFor(ctx: BaseAudioContext, url: string, span: [number, number] | null): Promise<{ buffer: AudioBuffer; from: number }> {
+  if (span) {
+    const part = await import('./sound-pieces.ts').then((m) => m.decodeSpan(url, span[0], span[1])).catch(() => null);
+    if (part) return part;
+  }
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return { buffer: await decodeSound(ctx, await r.arrayBuffer()), from: 0 };
+}
+
+/** a clip placed in a buffer that starts `from` seconds into its file */
+export const inSpan = (clip: AudioClip, from: number): AudioClip => (from ? { ...clip, offset: clip.offset - from } : clip);
+
 export interface MixOptions {
   from?: number;
   to?: number;
@@ -554,21 +589,19 @@ export async function mixComposition(doc: TrammeDoc, compId: string, url: (asset
   // the pitch worklet, before any chain asks for it
   if (needsWorklets(doc, compId, clips)) await loadPitch(ctx).catch(() => {});
   const bus = mixTracks(ctx, doc, compId, ctx.destination);
-  const decoded = new Map<string, Promise<AudioBuffer | null>>();
+  const decoded = new Map<string, Promise<{ buffer: AudioBuffer; from: number } | null>>();
   for (const c of clips) {
     let p = decoded.get(c.asset);
     if (!p) {
-      p = Promise.resolve().then(() => fetch(url(c.asset))).then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.arrayBuffer();
-      }).then((d) => decodeSound(ctx, d)).catch((error) => {
+      // only the part of the file its clips play (plan N13.3)
+      p = soundFor(ctx, url(c.asset), spanOf(clips.filter((x) => x.asset === c.asset))).catch((error) => {
         if (opts.strict) throw new ExportAudioError(doc.assets[c.asset]?.name ?? c.asset, error);
         return null;
       });
       decoded.set(c.asset, p);
     }
-    const buf = await p;
-    if (buf) playClip(ctx, c, buf, bus(c), 0, a);
+    const got = await p;
+    if (got) playClip(ctx, inSpan(c, got.from), got.buffer, bus(c), 0, a);
   }
   const out = await ctx.startRendering();
   if (!mastered) return out;

@@ -121,6 +121,8 @@ it.skipIf(!CHROME)('opens, jumps through, draws and mixes an hour of 4K within i
     // the waveform and the spectrogram read the sound a piece at a time (N13.2): well under the 1.4 GB the hour's sound
     // weighs decoded, the pieces read and not yet collected included
     for (const step of ['wave', 'spectrum']) expect(measures[step].addedMb, `${step} ${JSON.stringify(measures)}`).toBeLessThan(800);
+    // the excerpt's sound decodes its own seconds, not the hour (N13.3)
+    expect(measures.mix.addedMb, JSON.stringify(measures)).toBeLessThan(400);
   } finally {
     await browser?.close();
     server.close();

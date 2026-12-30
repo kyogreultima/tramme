@@ -214,7 +214,8 @@ Opening and jumping cost a few pictures, as they should. The waveform and the ex
 and decode its hour of sound in one piece (48 kHz stereo in floats: 1.4 GB, copied several times): those are the
 steps N13.2 and N13.3 take apart. After N13.2 (the sound read by ranges and decoded a piece at a time, the spectrogram's windows
 cut as the pieces come): the waveform 5,756 → 290 to 620 MB, the spectrogram 130 to 320 MB, the spread from one run
-to the next being the pieces read and not yet collected.
+to the next being the pieces read and not yet collected. After N13.3 (only the part of a file its clips play decoded, on a 10 s grid, for the
+export and the preview alike): the excerpt's sound 4,006 → 63 MB, its level the same to the sample.
 
 ## Notes of the montage work (2026-10-29)
 

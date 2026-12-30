@@ -19,7 +19,7 @@ export const previewReady = signal(false);
 import { effect, signal } from '@preact/signals';
 import { audioClips, clipFileTime, curveAt, needsPitch, soundMix, type TrammeDoc, type EvaluatedFrame } from '@tramme/core';
 import { editorRegistry } from './vocabulary.ts';
-import { clipChain, decodeSound, liveMaster, loadPitch, masterGainDb, mixTracks, needsWorklets, playClip, Renderer } from '@tramme/render';
+import { clipChain, inSpan, liveMaster, loadPitch, masterGainDb, mixTracks, needsWorklets, playClip, Renderer, soundFor, spanOf } from '@tramme/render';
 import { comp, compIdOf, S, screenDoc, setRegistry, setTime, toast } from './state.ts';
 import { attachInstalled, attachIsolated, onSandboxStopped, pluginHost, pluginToolHost, SandboxClosed } from './plugins/index.ts';
 import { copiesIn, copyId, counted, installed, installedFor, installedTypes, offIn, permitted, sandboxedDoc, stopped, STRIKES } from './installed.ts';
@@ -67,7 +67,7 @@ class Preview {
   private levels = new Map<string, Promise<number>>();
   /** this playback's way in to the level: cut on stop, so the buses of a playback do not outlive it */
   private playOut: GainNode | null = null;
-  private buffers = new Map<string, Promise<AudioBuffer | null>>();
+  private buffers = new Map<string, Promise<{ buffer: AudioBuffer; from: number } | null>>();
   private sources: AudioBufferSourceNode[] = [];
   /** sound of video layers: media elements playing their cut, and the timers that start and stop them */
   private media: HTMLAudioElement[] = [];
@@ -669,7 +669,8 @@ class Preview {
     this.levelOf(doc, compId);
     // a video's sound played backwards is decoded whole, to be turned round (plan N5): an element only plays forwards
     const sounds = clips.filter((c) => doc.assets[c.asset].type !== 'video' || c.reverse);
-    const bufs = await Promise.all(sounds.map((c) => this.buffer(r.assets.url(c.asset))));
+    // each decoded for the part of its file it plays (plan N13.3)
+    const bufs = await Promise.all(sounds.map((c) => this.buffer(r.assets.url(c.asset), spanOf([c]))));
     // the pitch worklet, before the clock starts
     if (needsWorklets(doc, compIdOf(doc), clips)) await loadPitch(ctx).catch(() => {});
     if (!S.playing.peek() || !this.runs.live(run)) return;
@@ -681,7 +682,7 @@ class Preview {
     this.meters.source(MASTER_METER_ID, ctx, this.meterOut!);
     const output = mixTracks(ctx, doc, compId, this.playOut, (id, node) => this.meters.source(id, ctx, node));
     sounds.forEach((c, i) => {
-      const src = bufs[i] && playClip(ctx, c, bufs[i]!, output(c), startAt, from);
+      const got = bufs[i], src = got && playClip(ctx, inSpan(c, got.from), got.buffer, output(c), startAt, from);
       if (src) this.sources.push(src);
     });
     // a video's sound streams from its file (never decoded whole): one element per cut, started and stopped on the clock
@@ -740,9 +741,9 @@ class Preview {
     const cleanup = setTimeout(() => { scrubOut.disconnect(); this.timers = this.timers.filter((timer) => timer !== cleanup); }, (w.dur + 0.03) * 1000);
     this.timers.push(cleanup);
     for (const c of clips) {
-      void this.buffer(this.renderer.assets.url(c.asset)).then((buf) => {
-        if (!buf || !this.audio || S.playing.peek()) return;
-        const src = playClip(this.audio, c, buf, output(c), this.audio.currentTime + 0.005, w.from);
+      void this.buffer(this.renderer.assets.url(c.asset), spanOf([c])).then((got) => {
+        if (!got || !this.audio || S.playing.peek()) return;
+        const src = playClip(this.audio, inSpan(c, got.from), got.buffer, output(c), this.audio.currentTime + 0.005, w.from);
         if (!src) return;
         this.sources.push(src);
         // a scrub's window is short-lived: it leaves the list once it has played, so a long drag keeps none
@@ -809,12 +810,14 @@ class Preview {
     this.media = [];
   }
 
-  private buffer(url: string) {
-    let p = this.buffers.get(url);
-    if (!p) {
-      p = fetch(url).then((r) => r.arrayBuffer()).then((b) => decodeSound(this.audio!, b)).catch(() => null);
-      this.buffers.set(url, p);
-    }
+  /** a file's sound, or the span of it a clip plays (on a 10 s grid, so the plays of one cut share it); the last 12 kept */
+  private buffer(url: string, span: [number, number] | null) {
+    const key = span ? `${url}#${span[0]}-${span[1]}` : url;
+    let p = this.buffers.get(key);
+    if (p) { this.buffers.delete(key); this.buffers.set(key, p); return p; }
+    p = soundFor(this.audio!, url, span).catch(() => null);
+    this.buffers.set(key, p);
+    if (this.buffers.size > 12) this.buffers.delete(this.buffers.keys().next().value!);
     return p;
   }
 }
