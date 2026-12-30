@@ -2300,6 +2300,8 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **S4 · Corbeille** `fonction` `mesuré` `M`
   - Supprimer un projet l'efface pour de bon (« To keep it, first save its .tramme archive »). Corbeille de 30 jours, restauration, « Vider », place libérée annoncée ; même chose sur l'ordinateur et dans le navigateur. Annuler la suppression pendant 10 s dans tous les cas.
+  - [ ] **S4.1** La corbeille des stockages : supprimer met le projet à la corbeille (`trashed` dans le manifeste), la liste ne le montre plus ; la liste de la corbeille, restaurer, effacer pour de bon, vider (le nombre et la place libérée rendus) ; ce qui y est depuis plus de 30 jours s'efface tout seul ; mêmes routes sur le serveur, dans le navigateur, dans un dossier et sur l'ordinateur (Rust), testées par le contrat.
+  - [ ] **S4.2** La corbeille de l'accueil : « Annuler » pendant 10 s après chaque suppression (un projet ou plusieurs) ; la corbeille ouverte depuis l'accueil, ses projets avec leur date de départ, restaurer ou effacer chacun, « Vider » confirmé, la place libérée annoncée ; testé dans Chrome.
 
 - [ ] **S5 · Un film, plusieurs formats** `fonction` `lu` `XL`
   - **À faire** : « Décliner en… » 16:9, 9:16, 1:1, 4:5, 21:9 : des compositions **liées** ; changer un texte le change partout, changer sa place ne vaut que pour ce format. Placement repris par ancrages (coin, bord, centre, zone sûre) et par le suivi du sujet pour la vidéo (N4), textes recoupés (I1), débordements signalés. Export de tous les formats en une fois (D14). Suite de D1 : la correction de taille d'une destination passe par là.
