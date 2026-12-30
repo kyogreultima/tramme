@@ -297,6 +297,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Film repairs: enlarge 4 or 8 times in steps, denoise over time, deflicker, remove a fixed object, and remove black bars.
 - Isolated projects export their web scenes: each frame is captured and saved as a picture first.
 - New web scene starts from one of twelve starters (CSS, SVG, canvas, WebGL), its settings declared.
+- A web scene can be brought in as a .zip.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

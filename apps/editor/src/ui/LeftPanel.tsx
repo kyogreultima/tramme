@@ -46,7 +46,7 @@ import { mediaOf, TranscribeButton, transcribeItem } from './Transcribe.tsx';
 import { fileProject, requireFileProject, sameFileProject, safeName, takenPaths, upload, type FileProject } from '../files.ts';
 import { assetWithHash, contentHash } from '../hash.ts';
 import { kindOf, SOURCES_DIR } from '../sources.ts';
-import { droppedOf, pickedOf, sceneFoldersOf, writeSceneFolders, type Picked } from '../importer.ts';
+import { droppedOf, openSceneZips, pickedOf, sceneFoldersOf, writeSceneFolders, type Picked } from '../importer.ts';
 import { bumpScene } from '../webscene-preview.ts';
 import { m, t, tr } from '../i18n/index.ts';
 import { listCommands } from '../ai/commands.ts';
@@ -651,7 +651,7 @@ function LayerTree() {
 // ── assets ───────────────────────────────────────────────────
 /** what the resources' Import button offers: every file a project takes */
 // subtitles made elsewhere too: they become a video's transcript (plan N10)
-const IMPORTABLE = `${acceptOf('image', 'font', 'audio', 'video', 'model', 'module', 'json', 'lut', 'document')},${SUBTITLE_EXTENSIONS.map((e) => `.${e}`).join(',')}`;
+const IMPORTABLE = `${acceptOf('image', 'font', 'audio', 'video', 'model', 'module', 'json', 'lut', 'document')},${SUBTITLE_EXTENSIONS.map((e) => `.${e}`).join(',')},.zip`;
 const ASSET_ICON: Record<string, string> = { image: 'image', font: 'text', audio: 'audio', video: 'film', module: 'code', json: 'code', model: 'box' };
 const ASSET_LABEL: Record<string, string> = { image: m('panel.images'), font: m('panel.fonts'), audio: m('panel.sounds'), video: m('panel.videos'), module: m('panel.code'), json: m('panel.data'), model: m('panel.models'), lut: m('panel.luts') };
 
@@ -716,7 +716,8 @@ export async function importFiles(picked: FileList | File[] | Picked[], opts: { 
   const ops = [];
   const taken: Record<string, unknown> = { ...doc.assets };
   let paths: Set<string> | null = null;
-  const items = Array.from(picked as ArrayLike<File | Picked>, (x) => (x instanceof File ? pickedOf([x])[0] : x))
+  // a scene in a .zip opens into its folder (plan N17.4)
+  const items = (await openSceneZips(Array.from(picked as ArrayLike<File | Picked>, (x) => (x instanceof File ? pickedOf([x])[0] : x))))
     .filter((it) => !it.path.split('/').some((part) => part.startsWith('.')));
   // a folder holding a scene.json is a web scene: it comes in whole under scenes/<id>/
   const { scenes, rest } = sceneFoldersOf(items);

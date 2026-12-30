@@ -29,13 +29,16 @@ export function packProject(files: Map<string, Uint8Array>): Uint8Array {
   return zipSync(entries);
 }
 
-/** the files of an archive; throws when it is not a usable zip */
-export function unpackProject(zip: Uint8Array): Map<string, Uint8Array> {
+/** the files of any zip, entries checked before they are inflated (zip bombs): a web scene brought in as a .zip (plan N17.4) */
+export function unzipFiles(zip: Uint8Array): Map<string, Uint8Array> {
   if (zip.byteLength > LIMITS.archive) throw new Error('archive too large');
-  if (zip[0] !== 0x50 || zip[1] !== 0x4b) throw new Error('this file is not a .tramme archive (zip)');
+  if (zip[0] !== 0x50 || zip[1] !== 0x4b) throw new Error('this file is not a zip');
+  return guardedUnzip(zip);
+}
+
+function guardedUnzip(zip: Uint8Array): Map<string, Uint8Array> {
   let total = 0, entries = 0;
   const raw = unzipSync(zip, {
-    // refuse oversized entries before inflating them (zip bombs)
     filter: (f) => {
       if (++entries > LIMITS.files) throw new Error(`too many archive entries (${LIMITS.files} at most)`);
       total += f.originalSize;
@@ -43,7 +46,14 @@ export function unpackProject(zip: Uint8Array): Map<string, Uint8Array> {
       return !f.name.endsWith('/');
     },
   });
-  const files = new Map<string, Uint8Array>(Object.entries(raw));
+  return new Map<string, Uint8Array>(Object.entries(raw));
+}
+
+/** the files of an archive; throws when it is not a usable zip */
+export function unpackProject(zip: Uint8Array): Map<string, Uint8Array> {
+  if (zip.byteLength > LIMITS.archive) throw new Error('archive too large');
+  if (zip[0] !== 0x50 || zip[1] !== 0x4b) throw new Error('this file is not a .tramme archive (zip)');
+  const files = guardedUnzip(zip);
   // an archive made by hand may wrap everything in one folder: unwrap it
   const roots = new Set([...files.keys()].map((k) => k.split('/')[0]));
   if (!files.has(MANIFEST) && !LEGACIES.some((l) => files.has(l.manifest)) && roots.size === 1) {

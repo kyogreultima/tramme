@@ -7,7 +7,7 @@
 import { type EffectType, type ModifierType, nearestRate, type NodeType, type Registry, stringifyDoc, type TrammeDoc, validate } from '@tramme/core';
 import { fromLottie } from '@tramme/interop';
 import { builtinRegistry } from '@tramme/nodes';
-import { checkProject, codeInventory, DOCUMENT, MANIFEST, newProject, pathIssue, SceneSchema, srcPath, unpackProject, type CodeInventory, type Issue, type Manifest, type PluginCode, type Scene, formatOf } from '@tramme/project';
+import { checkProject, codeInventory, DOCUMENT, MANIFEST, newProject, pathIssue, SceneSchema, srcPath, unpackProject, unzipFiles, type CodeInventory, type Issue, type Manifest, type PluginCode, type Scene, formatOf } from '@tramme/project';
 import { probeVideo } from '@tramme/render';
 import { api } from './api.ts';
 import { confirmWith } from './confirm.ts';
@@ -280,6 +280,31 @@ export async function droppedOf(dt: DataTransfer): Promise<Picked[]> {
 
 /** a web scene among the files brought in: a folder that holds a scene.json, its files with their path inside it */
 export interface SceneFolder { name: string; files: Picked[] }
+
+/**
+ * A web scene brought in as a .zip (plan N17.4): each zip among the picked files that holds a scene.json opened into
+ * its files, as if its folder had been picked (named after the zip, its own single folder unwrapped); any other zip
+ * stays as it is.
+ */
+export async function openSceneZips(items: Picked[]): Promise<Picked[]> {
+  const out: Picked[] = [];
+  for (const it of items) {
+    if (!/\.zip$/i.test(it.file.name)) { out.push(it); continue; }
+    let files: Map<string, Uint8Array>;
+    try { files = unzipFiles(new Uint8Array(await it.file.arrayBuffer())); } catch { out.push(it); continue; }
+    const paths = [...files.keys()].filter((p) => !p.split('/').some((part) => part.startsWith('.') || part === '__MACOSX'));
+    if (!paths.some((p) => /(^|\/)scene\.json$/i.test(p))) { out.push(it); continue; }
+    const roots = new Set(paths.map((p) => p.split('/')[0]));
+    const wrapped = roots.size === 1 && paths.every((p) => p.includes('/'));
+    const name = it.file.name.replace(/\.zip$/i, '');
+    for (const p of paths) {
+      const inner = wrapped ? p.slice(p.indexOf('/') + 1) : p;
+      const file = new File([files.get(p)! as BlobPart], inner.split('/').pop()!);
+      out.push({ file, path: `${name}/${inner}` });
+    }
+  }
+  return out;
+}
 
 /** the web scene folders among picked files, and the files that belong to none */
 export function sceneFoldersOf(items: Picked[]): { scenes: SceneFolder[]; rest: Picked[] } {

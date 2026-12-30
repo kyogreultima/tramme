@@ -162,3 +162,24 @@ describe('web scene folders brought in', () => {
     expect(taken.has('scenes/ui-home-2/scene.json')).toBe(true);
   });
 });
+
+describe('a web scene in a .zip (plan N17.4)', () => {
+  it('opens into its folder, its single wrapping folder unwrapped; another zip stays as it is', async () => {
+    const { zipFiles } = await import('@tramme/project');
+    const { openSceneZips, sceneFoldersOf } = await import('../src/importer.ts');
+    const enc = (s: string) => new TextEncoder().encode(s);
+    const scene = zipFiles(new Map([['intro/scene.json', enc('{"duration":1,"size":[320,180],"entry":"index.html","parameters":{}}')], ['intro/index.html', enc('<p>hi</p>')], ['intro/img/a.png', enc('png')], ['__MACOSX/intro/._index.html', enc('x')]]));
+    const other = zipFiles(new Map([['notes.txt', enc('hello')]]));
+    const picked = [
+      { file: new File([scene as BlobPart], 'Intro.zip'), path: 'Intro.zip' },
+      { file: new File([other as BlobPart], 'notes.zip'), path: 'notes.zip' },
+    ];
+    const items = await openSceneZips(picked);
+    expect(items.map((i) => i.path).sort()).toEqual(['Intro/img/a.png', 'Intro/index.html', 'Intro/scene.json', 'notes.zip']);
+    const { scenes, rest } = sceneFoldersOf(items);
+    expect(scenes.map((s) => s.name)).toEqual(['Intro']);
+    expect(scenes[0].files.map((f) => f.path).sort()).toEqual(['img/a.png', 'index.html', 'scene.json']);
+    expect(await scenes[0].files.find((f) => f.path === 'index.html')!.file.text()).toBe('<p>hi</p>');
+    expect(rest.map((r) => r.path)).toEqual(['notes.zip']);
+  });
+});
