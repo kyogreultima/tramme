@@ -27,6 +27,7 @@ export function parseDiagram(text) {
   if (typeof text === 'object' && text !== null) return parseJson(text);
   if (isIndented(text)) return parseIndented(text);
   if (/^\s*timeline\b/i.test(String(text ?? ''))) return parseTimeline(text);
+  if (/^\s*sequenceDiagram\b/.test(String(text ?? ''))) return parseSequence(text);
   const out = { direction: null, nodes: [], edges: [], groups: [] };
   const ids = new Set();
   const node = (id, rest, line) => {
@@ -177,11 +178,147 @@ export function parseTimeline(text) {
     for (const ev of parts.slice(1).filter(Boolean)) {
       const id = `${period.id}e${out.nodes.filter((n) => n.of === period.id).length + 1}`;
       out.nodes.push({ id, label: ev, shape: 'rect', role: 'event', of: period.id });
+      if (section) section.nodeIds.push(id);
       out.edges.push({ from: period.id, to: id, kind: 'line', label: null, line: k + 1 });
     }
   });
   if (!out.nodes.some((n) => n.role === 'period')) throw new Error('the timeline has no period');
   return out;
+}
+
+// a sequence's message arrows, longest first: solid or dotted, with an arrowhead (>>), a cross (x), an open head ()) or none
+const SEQ_ARROW = /^\s*([^\s:+-][^:]*?)\s*(-->>|->>|--x|-x|--\)|-\)|-->|->)\s*([+-]?)\s*([^:]+?)\s*:\s*(.*)$/;
+const SEQ_BLOCKS = ['loop', 'alt', 'opt', 'par', 'critical', 'break', 'rect'];
+
+/**
+ * Mermaid's sequenceDiagram (plan P9.3): `participant A as Alice`, `actor B`, messages `A->>B: Hi` (solid),
+ * `B-->>A: Hello` (dotted, a reply), `-x`, `-)` and the headless `->`, notes (`Note right of A: …`, `Note over A,B: …`),
+ * `autonumber`, `title`, and the blocks loop, alt (with else), opt, par (with and), critical, break and rect, which frame
+ * their messages. A participant named only in a message joins in the order it first appears.
+ */
+export function parseSequence(text) {
+  const out = { direction: 'LR', nodes: [], edges: [], groups: [], kind: 'sequence', messages: [], notes: [], blocks: [], title: null, autonumber: false };
+  const known = new Map();
+  const who = (id, label = id, actor = false) => {
+    const key = id.trim();
+    if (!known.has(key)) { const n = { id: key, label: label.trim() || key, shape: actor ? 'stadium' : 'rect', role: actor ? 'actor' : 'participant' }; known.set(key, n); out.nodes.push(n); }
+    return known.get(key);
+  };
+  const open = [];
+  String(text).split('\n').forEach((raw, k) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('%%') || (k === 0 && /^sequenceDiagram\b/.test(line))) return;
+    let m;
+    if ((m = line.match(/^title\s*:?\s*(.+)$/i))) { out.title = m[1].trim(); return; }
+    if (/^autonumber\b/i.test(line)) { out.autonumber = true; return; }
+    if ((m = line.match(/^(participant|actor)\s+(.+?)(?:\s+as\s+(.+))?$/i))) { who(m[2], m[3] ?? m[2], m[1].toLowerCase() === 'actor'); return; }
+    if (/^(activate|deactivate|create|destroy|box)\b/i.test(line)) return;
+    if ((m = line.match(/^note\s+(left of|right of|over)\s+([^:]+?)\s*:\s*(.*)$/i))) {
+      const ids = m[2].split(',').map((x) => who(x).id);
+      out.notes.push({ at: out.messages.length, side: m[1].toLowerCase().split(' ')[0], ids, label: m[3], line: k + 1 });
+      return;
+    }
+    if ((m = line.match(new RegExp(`^(${SEQ_BLOCKS.join('|')})\\b\\s*(.*)$`, 'i')))) { open.push({ kind: m[1].toLowerCase(), label: m[2].trim(), from: out.messages.length, notes: out.notes.length, splits: [], line: k + 1 }); return; }
+    if ((m = line.match(/^(else|and)\b\s*(.*)$/i))) {
+      if (!open.length) throw new Error(`line ${k + 1}: "${m[1]}" outside alt or par`);
+      open[open.length - 1].splits.push({ at: out.messages.length, label: m[2].trim() });
+      return;
+    }
+    if (/^end$/i.test(line)) {
+      const b = open.pop();
+      if (!b) throw new Error(`line ${k + 1}: "end" closes no block`);
+      out.blocks.push({ ...b, to: out.messages.length, depth: open.length });
+      return;
+    }
+    if ((m = line.match(SEQ_ARROW))) {
+      const [, from, arrow, , to, label] = m;
+      out.messages.push({
+        from: who(from).id, to: who(to).id, label: label.trim(), line: k + 1,
+        dotted: arrow.startsWith('--'), head: arrow.endsWith('>>') ? 'triangle' : arrow.endsWith('x') ? 'cross' : arrow.endsWith(')') ? 'open' : 'none',
+      });
+      return;
+    }
+    throw new Error(`line ${k + 1}: "${line}" is not a sequence line (A->>B: message)`);
+  });
+  if (open.length) throw new Error(`the block "${open[open.length - 1].kind}" from line ${open[open.length - 1].line} has no "end"`);
+  if (!out.nodes.length) throw new Error('the sequence has no participant');
+  return out;
+}
+
+/**
+ * A sequence placed (plan P9.3): the participants side by side along the top, each one's lifeline down from it, the
+ * messages one row each in the text's order, a message to oneself as a loop; notes and blocks take rows of their own.
+ */
+export function layoutSequence(dia, of, typeSize) {
+  const ids = dia.nodes.map((n) => n.id);
+  const charW = typeSize * 0.6;
+  // the gap between two neighbours: room for the longest message between them
+  const xOf = {};
+  let x = of[ids[0]].w / 2;
+  ids.forEach((id, i) => {
+    if (i) {
+      const prev = ids[i - 1];
+      const between = dia.messages.filter((m) => { const a = ids.indexOf(m.from), b = ids.indexOf(m.to); return Math.min(a, b) <= i - 1 && Math.max(a, b) >= i; });
+      const need = Math.max(0, ...between.map((m) => (m.label.length * charW * 0.85 + typeSize * 2) / Math.max(1, Math.abs(ids.indexOf(m.from) - ids.indexOf(m.to)))));
+      x += Math.max((of[prev].w + of[id].w) / 2 + typeSize * 2, need);
+    }
+    xOf[id] = x;
+  });
+  const headH = Math.max(...ids.map((id) => of[id].h));
+  const row = typeSize * 2.6, noteH = typeSize * 2.2;
+  let y = headH + typeSize * 1.4;
+  const placed = {};
+  for (const id of ids) placed[id] = { ...of[id], x: Math.round(xOf[id] - of[id].w / 2), y: 0, cx: Math.round(xOf[id]), cy: Math.round(headH / 2), h: headH };
+  const messages = [], notes = [];
+  const rowOfMsg = [];
+  const blockStarts = (i) => dia.blocks.filter((b) => b.from === i).length + dia.blocks.filter((b) => b.splits.some((sp) => sp.at === i)).length;
+  dia.messages.forEach((m, i) => {
+    // the notes before this message, then the block headers that open here
+    for (const n of dia.notes.filter((n) => n.at === i)) { notes.push(noteBox(n, y)); y += noteH + typeSize * 0.6; }
+    y += blockStarts(i) * typeSize * 1.8;
+    const self = m.from === m.to;
+    const x0 = xOf[m.from], x1 = xOf[m.to];
+    messages.push({ ...m, n: i + 1, y: Math.round(y + row * (self ? 0.35 : 0.55)), x0: Math.round(x0), x1: Math.round(self ? x0 : x1), self });
+    rowOfMsg[i] = y;
+    y += row + (self ? typeSize * 1.2 : 0);
+  });
+  for (const n of dia.notes.filter((n) => n.at >= dia.messages.length)) { notes.push(noteBox(n, y)); y += noteH + typeSize * 0.6; }
+  function noteBox(n, top) {
+    const xs = n.ids.map((id) => xOf[id]);
+    const w = Math.max(n.label.length * charW + typeSize * 1.6, n.side === 'over' ? Math.max(...xs) - Math.min(...xs) + typeSize * 3 : 0);
+    const cx = n.side === 'over' ? (Math.min(...xs) + Math.max(...xs)) / 2 : n.side === 'left' ? xs[0] - typeSize * 0.6 - w / 2 : xs[0] + typeSize * 0.6 + w / 2;
+    return { ...n, x: Math.round(cx - w / 2), y: Math.round(top), w: Math.round(w), h: Math.round(noteH), cx: Math.round(cx), cy: Math.round(top + noteH / 2) };
+  }
+  const bottom = y + typeSize * 0.8;
+  // each block framed round its messages, across the participants they reach, a nested one inset
+  const blocks = dia.blocks.map((b) => {
+    const ms = messages.slice(b.from, b.to);
+    // what its messages reach: their lifelines, and a message to oneself its loop and its label
+    const reach = ms.flatMap((m) => (m.self ? [m.x0, m.x0 + typeSize * 2.4 + m.label.length * charW] : [m.x0, m.x1]));
+    const xs = reach.length ? reach : [xOf[ids[0]], xOf[ids[ids.length - 1]]];
+    const pad = typeSize * (1.6 - b.depth * 0.4);
+    const top = (b.from < dia.messages.length ? rowOfMsg[b.from] : bottom) - typeSize * 1.8;
+    const end = ms.length ? Math.max(...ms.map((m) => m.y + (m.self ? typeSize * 1.2 : 0))) + typeSize * 0.9 : bottom;
+    return {
+      kind: b.kind, label: b.label, x: Math.round(Math.min(...xs) - pad), y: Math.round(top), w: Math.round(Math.max(...xs) - Math.min(...xs) + pad * 2), h: Math.round(end - top),
+      splits: b.splits.map((sp) => ({ label: sp.label, y: Math.round((sp.at < dia.messages.length ? rowOfMsg[sp.at] : bottom) - typeSize * 0.9) })),
+    };
+  });
+  const lifelines = ids.map((id) => ({ id, x: Math.round(xOf[id]), y0: headH, y1: Math.round(bottom) }));
+  // the bounds round everything, from (0, 0)
+  const xs0 = [0, ...notes.map((n) => n.x), ...blocks.map((b) => b.x), ...messages.filter((m) => m.self).map(() => 0)];
+  const xs1 = [...ids.map((id) => placed[id].x + placed[id].w), ...notes.map((n) => n.x + n.w), ...blocks.map((b) => b.x + b.w), ...messages.filter((m) => m.self).map((m) => m.x0 + typeSize * 3 + m.label.length * charW)];
+  const minX = Math.min(...xs0), minY = Math.min(0, ...blocks.map((b) => b.y));
+  const sx = (o) => ({ ...o, x: o.x - minX, ...(o.cx !== undefined ? { cx: o.cx - minX } : {}) });
+  for (const id of ids) { placed[id] = sx(placed[id]); placed[id].y -= minY; placed[id].cy -= minY; }
+  return {
+    placed, routes: [], groups: [], order: ids, w: Math.round(Math.max(...xs1) - minX), h: Math.round(bottom - minY), direction: 'LR', kind: 'sequence',
+    lifelines: lifelines.map((l) => ({ ...l, x: l.x - minX, y0: l.y0 - minY, y1: l.y1 - minY })),
+    messages: messages.map((m) => ({ ...m, x0: m.x0 - minX, x1: m.x1 - minX, y: m.y - minY })),
+    notes: notes.map((n) => ({ ...sx(n), y: n.y - minY, cy: n.cy - minY })),
+    blocks: blocks.map((b) => ({ ...b, x: b.x - minX, y: b.y - minY, splits: b.splits.map((sp) => ({ ...sp, y: sp.y - minY })) })),
+    autonumber: dia.autonumber, ...(dia.title ? { title: dia.title } : {}),
+  };
 }
 
 /** a text that is an indented list, not flowchart text: several lines, no arrow, and indents or bullets */
@@ -242,6 +379,7 @@ export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null
     else if (n.shape === 'cylinder') h = Math.round(h + typeSize * 0.8);
     return [n.id, { ...n, lines, w, h }];
   }));
+  if (dia.kind === 'sequence') return layoutSequence(dia, of, typeSize);
   const outs = {}, ins = {};
   for (const n of dia.nodes) { outs[n.id] = []; ins[n.id] = []; }
   const seen = new Set();
@@ -495,11 +633,11 @@ const easeOf = (tokens) => (tokens?.enter?.type === 'ease' ? '@enter' : [0.16, 1
 
 const diagramTool = {
   name: 'diagram', title: 'Diagram',
-  description: 'a flow, architecture, cycle or tree written as flowchart text (a Mermaid subset) or JSON, laid out layered, ring or hub, and built as editable boxes, labels and edges that draw themselves in reading order; one route can be highlighted',
+  description: 'a flow, architecture, cycle, tree, timeline or sequence written as flowchart text (a Mermaid subset) or JSON, laid out layered, ring or hub, and built as editable boxes, labels and edges that draw themselves in reading order; one route can be highlighted',
   input: {
     type: 'object',
     properties: {
-      text: { type: 'string', title: 'Text', description: 'an indented list (a tree), or "flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship]" with Mermaid\'s shapes (A((circle)), B{diamond}, C[(database)], D([stadium]), E{{hexagon}}) and icons (F[icon:server API]), or the same as JSON { nodes, edges, groups }; leave the direction out and the format picks it (left to right in 16:9, top to bottom in 9:16), write LR, TB, RL or BT only to force one' },
+      text: { type: 'string', title: 'Text', description: 'an indented list (a tree), a Mermaid timeline or sequenceDiagram, or "flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship]" with Mermaid\'s shapes (A((circle)), B{diamond}, C[(database)], D([stadium]), E{{hexagon}}) and icons (F[icon:server API]), or the same as JSON { nodes, edges, groups }; leave the direction out and the format picks it (left to right in 16:9, top to bottom in 9:16), write LR, TB, RL or BT only to force one' },
       highlight: { type: 'string', title: 'Highlight', description: 'a node id: the rest dims and one route through the graph lifts in the accent' },
       at: { type: 'number', minimum: 0, title: 'Start (s)' },
       fit: { type: 'number', minimum: 0.1, maximum: 1, title: 'Fit', description: 'the fraction of the frame the diagram spans (0.8 by default)' },
@@ -611,6 +749,7 @@ const diagramTool = {
       if (a.xAxis) layer(take('dx-across'), { type: 'text', name: 'matrix across', in: at, transform: { position: world(gw / 2, gh + extra.bottom * 0.6) }, props: { text: String(a.xAxis), size: Math.round(ts * 0.85), align: 'center', color: ink, baseline: 'middle' } });
       if (a.yAxis) layer(take('dx-down'), { type: 'text', name: 'matrix down', in: at, transform: { position: world(-extra.left * 0.6, gh / 2), rotation: -90 }, props: { text: String(a.yAxis), size: Math.round(ts * 0.85), align: 'center', color: ink, baseline: 'middle' } });
     }
+    if (layout.kind === 'sequence') drawSequence(layout, { layer, take, world, k, ts, at, ink, plate, enter });
     // the edges under the boxes, drawn on between their ends' arrivals
     const rankOf = Object.fromEntries(layout.order.map((id, i) => [id, i]));
     const nodeAt = (id) => 0.35 + (rankOf[id] ?? 0) * 0.3;
@@ -671,10 +810,70 @@ const diagramTool = {
     ops.push({ op: 'add', path: `/compositions/${ctx.compId}/order/-`, value: gid });
     return {
       ops, label: 'Diagram',
-      text: `A ${layout.kind} diagram of ${dia.nodes.length} boxes and ${dia.edges.length} edges, laid ${layout.direction} at ${Math.round(k * 100)} %${a.highlight && lift.size ? `, the route into "${a.highlight}" lifted in the accent` : ''}. It reveals in reading order from ${r2(at)} s; every box, label and edge is its own layer of the group "${gid}" — move one, rewrite a label, retime a trim.`,
+      text: layout.kind === 'sequence' ? `A sequence of ${dia.messages.length} messages between ${dia.nodes.length} participants at ${Math.round(k * 100)} %, each message drawn on in turn from ${r2(at + SEQ_START)} s, ${SEQ_STEP} s apart; every box, lifeline, message and label is its own layer of the group "${gid}".` : `A ${layout.kind} diagram of ${dia.nodes.length} boxes and ${dia.edges.length} edges, laid ${layout.direction} at ${Math.round(k * 100)} %${a.highlight && lift.size ? `, the route into "${a.highlight}" lifted in the accent` : ''}. It reveals in reading order from ${r2(at)} s; every box, label and edge is its own layer of the group "${gid}" — move one, rewrite a label, retime a trim.`,
     };
   },
 };
+
+// a sequence's messages start once its participants are up, one every SEQ_STEP seconds
+const SEQ_START = 0.9, SEQ_STEP = 0.45;
+const SEQ_HEADS = { triangle: 'triangle', open: 'open', cross: 'bar', none: 'none' };
+
+/** a sequence drawn (plan P9.3): lifelines down from the participants, then each message in turn, its label with it */
+function drawSequence(layout, { layer, take, world, k, ts, at, ink, plate, enter }) {
+  const line = r2(Math.max(1.5, ts * 0.08)), fade = (t, v = 1) => ({ $k: [{ t: r2(t), v: 0 }, { t: r2(t + 0.25), v }] });
+  const msgAt = (i) => at + SEQ_START + i * SEQ_STEP;
+  // the frames behind everything, each up when its first message comes; its kind and label in its corner
+  for (const b of layout.blocks) {
+    const first = layout.messages.findIndex((m) => m.y >= b.y);
+    const t = msgAt(Math.max(0, first)) - 0.15;
+    layer(take(`dq-block-${b.kind}`), { type: 'shape.rect', name: `${b.kind} ${b.label}`.trim(), in: at, transform: { position: world(b.x + b.w / 2, b.y + b.h / 2), opacity: fade(t) }, props: { size: [r2(b.w * k), r2(b.h * k)], radius: Math.round(ts * 0.3), fill: null, stroke: ink, strokeWidth: line } });
+    layer(take(`dq-block-${b.kind}-t`), { type: 'text', name: `${b.kind} title`, in: at, transform: { position: world(b.x + ts / k * 0.5, b.y + ts / k * 0.45), opacity: fade(t) }, props: { text: b.label ? `${b.kind} · ${b.label}` : b.kind, size: Math.round(ts * 0.75), weight: 700, color: ink, baseline: 'top' } });
+    for (const sp of b.splits) {
+      layer(take(`dq-split`), { type: 'shape.path', name: `${b.kind} split`, in: at, transform: { position: [0, 0], opacity: fade(t) }, props: { path: { v: [world(b.x, sp.y), world(b.x + b.w, sp.y)], closed: false }, fill: null, stroke: ink, strokeWidth: line, dash: r2(ts * 0.4), dashGap: r2(ts * 0.3) } });
+      if (sp.label) layer(take(`dq-split-t`), { type: 'text', name: `${b.kind} split title`, in: at, transform: { position: world(b.x + ts / k * 0.5, sp.y + ts / k * 0.3), opacity: fade(t) }, props: { text: `[${sp.label}]`, size: Math.round(ts * 0.75), color: ink, baseline: 'top' } });
+    }
+  }
+  // each participant's lifeline, dashed, drawn down once the boxes are up
+  for (const l of layout.lifelines) layer(take(`dq-life-${l.id}`), {
+    type: 'shape.path', name: `lifeline ${l.id}`, in: at, transform: { position: [0, 0] },
+    props: { path: { v: [world(l.x, l.y0), world(l.x, l.y1)], closed: false }, fill: null, stroke: ink, strokeWidth: line, dash: r2(ts * 0.35), dashGap: r2(ts * 0.25), trimStart: 0, trimEnd: { $k: [{ t: r2(at + 0.3), v: 0, ease: enter }, { t: r2(at + SEQ_START), v: 1 }] } },
+  });
+  // the messages in the text's order: the arrow drawn from its sender to its receiver, the label with it
+  layout.messages.forEach((m, i) => {
+    const t = msgAt(i), loopW = ts / k * 2, loopH = ts / k * 1.2;
+    const v = m.self ? [world(m.x0, m.y), world(m.x0 + loopW, m.y), world(m.x0 + loopW, m.y + loopH), world(m.x0, m.y + loopH)] : [world(m.x0, m.y), world(m.x1, m.y)];
+    layer(take(`dq-msg-${i + 1}`), {
+      type: 'shape.path', name: `message ${m.n} ${m.from} to ${m.to}`, in: at, transform: { position: [0, 0] },
+      props: {
+        path: { v, closed: false }, fill: null, stroke: ink, strokeWidth: r2(Math.max(2, ts * 0.09)), lineCap: 'round', lineJoin: 'round',
+        endHead: m.dotted ? 'none' : SEQ_HEADS[m.head] ?? 'none', headSize: r2(ts * 0.6), ...(m.dotted ? { dash: r2(ts * 0.3), dashGap: r2(ts * 0.25) } : {}),
+        trimStart: 0, trimEnd: { $k: [{ t: r2(t), v: 0, ease: enter }, { t: r2(t + SEQ_STEP * 0.8), v: 1 }] },
+      },
+    });
+    // a dotted message's head drawn whole on its own, so the dashes leave it be; it lands as the line arrives
+    if (m.dotted && m.head !== 'none') {
+      const [ex, ey] = v[v.length - 1], [px, py] = v[v.length - 2], d = Math.hypot(ex - px, ey - py) || 1;
+      layer(take(`dq-msg-${i + 1}-head`), {
+        type: 'shape.path', name: `message ${m.n} head`, in: at,
+        transform: { position: [0, 0], opacity: { $k: [{ t: r2(t + SEQ_STEP * 0.5), v: 0 }, { t: r2(t + SEQ_STEP * 0.7), v: 1 }] } },
+        props: { path: { v: [[r2(ex - (ex - px) / d), r2(ey - (ey - py) / d)], [ex, ey]], closed: false }, fill: null, stroke: ink, strokeWidth: r2(Math.max(2, ts * 0.09)), lineCap: 'round', lineJoin: 'round', endHead: SEQ_HEADS[m.head], headSize: r2(ts * 0.6) },
+      });
+    }
+    const text = layout.autonumber ? `${m.n}. ${m.label}` : m.label;
+    if (text) layer(take(`dq-msg-${i + 1}-t`), {
+      type: 'text', name: `message ${m.n} label`, in: at,
+      transform: { position: m.self ? world(m.x0 + loopW + ts / k * 0.4, m.y + loopH / 2) : world((m.x0 + m.x1) / 2, m.y - ts / k * 0.45), opacity: fade(t + 0.1) },
+      props: { text, size: Math.round(ts * 0.8), align: m.self ? 'left' : 'center', color: ink, baseline: m.self ? 'middle' : 'bottom' },
+    });
+  });
+  // the notes, each when the message before it is in
+  for (const n of layout.notes) {
+    const t = msgAt(n.at) - 0.1;
+    layer(take('dq-note'), { type: 'shape.rect', name: `note ${n.label}`, in: at, transform: { position: world(n.cx, n.cy), opacity: fade(t) }, props: { size: [r2(n.w * k), r2(n.h * k)], radius: Math.round(ts * 0.2), fill: plate, stroke: ink, strokeWidth: line } });
+    layer(take('dq-note-t'), { type: 'text', name: `note ${n.label} label`, in: at, transform: { position: world(n.cx, n.cy), opacity: fade(t) }, props: { text: n.label, size: Math.round(ts * 0.8), align: 'center', color: ink, baseline: 'middle' } });
+  }
+}
 
 // ── the check ────────────────────────────────────────────────
 const diagramCheck = {
@@ -745,7 +944,7 @@ export const messages = {
     "a matrix: what its rows go from and to": "une matrice : ce que ses lignes vont de et à",
     "Edges": "Liens", "elbow (by default), curved or straight": "coudés (par défaut), courbes ou droits",
     "Text": "Texte",
-    "an indented list (a tree), or \"flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship]\" with Mermaid's shapes (A((circle)), B{diamond}, C[(database)], D([stadium]), E{{hexagon}}) and icons (F[icon:server API]), or the same as JSON { nodes, edges, groups }; leave the direction out and the format picks it (left to right in 16:9, top to bottom in 9:16), write LR, TB, RL or BT only to force one": "une liste indentée (un arbre), ou « flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship] » avec les formes de Mermaid (A((cercle)), B{losange}, C[(base)], D([stade]), E{{hexagone}}) et des icônes (F[icon:server API]), ou la même chose en JSON { nodes, edges, groups } ; sans direction, le format la choisit (de gauche à droite en 16:9, de haut en bas en 9:16), écrivez LR, TB, RL ou BT seulement pour en imposer une",
+    "an indented list (a tree), a Mermaid timeline or sequenceDiagram, or \"flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship]\" with Mermaid's shapes (A((circle)), B{diamond}, C[(database)], D([stadium]), E{{hexagon}}) and icons (F[icon:server API]), or the same as JSON { nodes, edges, groups }; leave the direction out and the format picks it (left to right in 16:9, top to bottom in 9:16), write LR, TB, RL or BT only to force one": "une liste indentée (un arbre), une frise (timeline) ou une séquence (sequenceDiagram) de Mermaid, ou « flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship] » avec les formes de Mermaid (A((cercle)), B{losange}, C[(base)], D([stade]), E{{hexagone}}) et des icônes (F[icon:server API]), ou la même chose en JSON { nodes, edges, groups } ; sans direction, le format la choisit (de gauche à droite en 16:9, de haut en bas en 9:16), écrivez LR, TB, RL ou BT seulement pour en imposer une",
     "Highlight": "Mettre en avant",
     "a node id: the rest dims and one route through the graph lifts in the accent": "l’id d’un nœud : le reste s’estompe et un chemin du graphe ressort à l’accent",
     "Start (s)": "Début (s)",
@@ -753,7 +952,7 @@ export const messages = {
     "the fraction of the frame the diagram spans (0.8 by default)": "la part du cadre que le diagramme occupe (0,8 par défaut)",
     "Type size (px)": "Corps (px)",
     'Diagram': 'Diagramme',
-    'a flow, architecture, cycle or tree written as flowchart text (a Mermaid subset) or JSON, laid out layered, ring or hub, and built as editable boxes, labels and edges that draw themselves in reading order; one route can be highlighted': 'un flux, une architecture, un cycle ou un arbre écrit en texte flowchart (un sous-ensemble de Mermaid) ou JSON, disposé en couches, anneau ou étoile, et construit en boîtes, libellés et arêtes éditables qui se tracent dans l\'ordre de lecture ; une route peut être mise en avant',
+    'a flow, architecture, cycle, tree, timeline or sequence written as flowchart text (a Mermaid subset) or JSON, laid out layered, ring or hub, and built as editable boxes, labels and edges that draw themselves in reading order; one route can be highlighted': 'un flux, une architecture, un cycle, un arbre, une frise ou une séquence écrit en texte flowchart (un sous-ensemble de Mermaid) ou JSON, disposé en couches, anneau ou étoile, et construit en boîtes, libellés et arêtes éditables qui se tracent dans l\'ordre de lecture ; une route peut être mise en avant',
     'Diagram legibility': 'Lisibilité d\'un diagramme',
     'a label overflowing its box or under its type size, an edge crossing a label, and more boxes than the format holds at once are a diagram nobody reads': 'un libellé qui déborde de sa boîte ou trop petit, une arête qui coupe un libellé, et plus de boîtes que le format n\'en tient font un diagramme que personne ne lit',
   },

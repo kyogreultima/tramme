@@ -1,6 +1,7 @@
 // A diagram's shapes, icons and curved edges (plan P9.1) drawn by Chrome: each box's outline where the layout put
 // it, an icon's strokes inside its box, a curved edge between two boxes. Then the kinds of diagram (plan P9.2): a
-// pyramid's levels, a timeline's axis, an organisation chart's ranks. Contributors without Chrome skip it.
+// pyramid's levels, a timeline's axis, an organisation chart's ranks. And a sequence (plan P9.3): its lifelines,
+// its messages drawn in order. Contributors without Chrome skip it.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyOps } from '@tramme/core';
@@ -50,7 +51,7 @@ describe.skipIf(!CHROME)('a diagram drawn', () => {
     const ctx: any = { doc, compId: doc.root, time: 0, readableColor: (names: string[], _r: number, fallback: string) => (names.includes('ink') ? '#000000' : names.includes('plate') ? '#FFFFFF' : fallback) };
     const next = applyOps(doc, (diagram.tools[0].run(input as never, ctx) as any).ops).doc;
     await page.call('open', next, { raster: 'cpu' });
-    const r = await page.call('still', 3.9);
+    const r = await page.call('still', (input.still as number) ?? 3.9);
     expect(r.errors).toEqual([]);
     const px = await page.pixels(r.url, W, H);
     if (process.env.LOOK) (await import('node:fs')).appendFileSync('/tmp/look-kinds.txt', r.url + '\n');
@@ -96,5 +97,36 @@ describe.skipIf(!CHROME)('a diagram drawn', () => {
     const [dx, dy] = down.transform.position, [ax, ay] = across.transform.position;
     expect(mx.dark(dx - 14, dy - 30, dx + 14, dy + 30)).toBeGreaterThan(20);
     expect(mx.dark(ax - 30, ay - 12, ax + 30, ay + 12)).toBeGreaterThan(20);
+  }, 60_000);
+
+  it('draws a sequence: lifelines, then each message in turn with its head (plan P9.3)', async () => {
+    const text = 'sequenceDiagram\n  participant A as Client\n  participant B as Server\n  A->>B: Request\n  B-->>A: Response';
+    const half = await drawn({ text, still: 0.9 + 0.12 });
+    const msg = (name: string) => half.layers.find((l) => l.name === name);
+    const [[ax, ay], [bx]] = msg('message 1 A to B').props.path.v, [[, ry]] = msg('message 2 B to A').props.path.v;
+    // partway through: the first message's line drawn from its sender, the second not started
+    expect(half.dark(ax + 8, ay - 2, ax + 30, ay + 3)).toBeGreaterThan(5);
+    expect(half.dark(Math.min(ax, bx) + 30, ry - 2, Math.max(ax, bx) - 30, ry + 3)).toBe(0);
+    const all = await drawn({ text, still: 3.9 });
+    // at the end both are drawn, the first one's head at the server, the reply dashed: gaps along it
+    expect(all.dark(bx - 14, ay - 8, bx - 2, ay + 8)).toBeGreaterThan(20);
+    let runs = 0, was = false;
+    for (let x = Math.min(ax, bx) + 20; x < Math.max(ax, bx) - 20; x++) { const ink = all.dark(x, ry - 1, x + 1, ry + 2) > 0; if (ink && !was) runs++; was = ink; }
+    expect(runs).toBeGreaterThan(3);
+    // the reply's head drawn whole at the client, not cut by the dashes
+    const head = all.layers.find((l) => l.name === 'message 2 head');
+    expect(head.props.endHead).toBe('triangle');
+    expect(all.dark(ax + 2, ry - 8, ax + 14, ry + 8)).toBeGreaterThan(20);
+    // the lifelines drawn down below the last message
+    const life = all.layers.find((l) => l.name === 'lifeline A').props.path.v;
+    expect(all.dark(life[0][0] - 2, ry + 10, life[0][0] + 3, life[1][1] - 4)).toBeGreaterThan(3);
+    // a loop's frame round its message, a note over two lifelines, a message to oneself
+    const more = await drawn({ text: 'sequenceDiagram\n  autonumber\n  A->>B: Ask\n  loop Retry\n    B->>B: Work\n  end\n  Note over A,B: Agreed\n  B-->>A: Answer', still: 4 });
+    const frame = more.layers.find((l) => l.name === 'loop Retry'), note = more.layers.find((l) => l.name === 'note Agreed');
+    const [fx, fy] = frame.transform.position, [fw, fh] = frame.props.size;
+    expect(more.dark(fx - fw / 2 - 2, fy - 4, fx - fw / 2 + 2, fy + 4)).toBeGreaterThan(2);
+    const [nx, ny] = note.transform.position;
+    expect(more.dark(nx - 30, ny - 10, nx + 30, ny + 10)).toBeGreaterThan(20);
+    expect(fh).toBeGreaterThan(0);
   }, 60_000);
 });

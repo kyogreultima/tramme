@@ -1775,6 +1775,44 @@ describe('diagrams', () => {
     expect(edge.props.path.o[0][0]).toBeGreaterThan(0);
   });
 
+  it('reads a Mermaid sequence and lays its messages out in order (plan P9.3)', async () => {
+    const seq = parseDiagram('sequenceDiagram\n  autonumber\n  participant A as Alice\n  actor B as Bob\n  A->>B: Hello Bob\n  loop Every minute\n    B-->>A: Hi Alice\n  end\n  alt fine\n    A->>A: think\n  else not\n    A-xB: lost\n  end\n  Note over A,B: done\n  A-)C: ping') as any;
+    expect(seq.kind).toBe('sequence');
+    expect(seq.nodes.map((n: any) => [n.id, n.label, n.role])).toEqual([['A', 'Alice', 'participant'], ['B', 'Bob', 'actor'], ['C', 'C', 'participant']]);
+    expect(seq.messages.map((m: any) => [m.from, m.to, m.dotted, m.head])).toEqual([['A', 'B', false, 'triangle'], ['B', 'A', true, 'triangle'], ['A', 'A', false, 'triangle'], ['A', 'B', false, 'cross'], ['A', 'C', false, 'open']]);
+    expect(seq.blocks.map((b: any) => [b.kind, b.label, b.from, b.to, b.splits.length])).toEqual([['loop', 'Every minute', 1, 2, 0], ['alt', 'fine', 2, 4, 1]]);
+    expect(seq.notes[0]).toMatchObject({ at: 4, side: 'over', ids: ['A', 'B'] });
+    expect(() => parseDiagram('sequenceDiagram\n  loop x\n  A->>B: y')).toThrow(/no "end"/);
+    expect(() => parseDiagram('sequenceDiagram\n  A to B')).toThrow(/not a sequence line/);
+    const lay = layoutDiagram(seq, { typeSize: 20 }) as any;
+    expect(lay.kind).toBe('sequence');
+    // the participants in a row, the messages one below the other in the text's order, each between its lifelines
+    expect(lay.placed.A.cy).toBe(lay.placed.C.cy);
+    expect(lay.placed.A.cx).toBeLessThan(lay.placed.B.cx);
+    const ys = lay.messages.map((m: any) => m.y);
+    expect([...ys].sort((p: number, q: number) => p - q)).toEqual(ys);
+    const life = Object.fromEntries(lay.lifelines.map((l: any) => [l.id, l.x]));
+    expect([lay.messages[0].x0, lay.messages[0].x1]).toEqual([life.A, life.B]);
+    expect(lay.messages[2].self).toBe(true);
+    // the loop frames its one message; the note sits below the alt's last message
+    expect(lay.blocks[0].y).toBeLessThan(lay.messages[1].y);
+    expect(lay.blocks[0].y + lay.blocks[0].h).toBeGreaterThan(lay.messages[1].y);
+    expect(lay.notes[0].y).toBeGreaterThan(lay.messages[3].y);
+    expect(lay.notes[0].y).toBeLessThan(lay.messages[4].y);
+    // the tool draws lifelines, arrows with their heads (dotted replies dashed) and the numbered labels
+    const { doc } = newProject({ name: 'S', width: 1920, height: 1080, fps: 30, duration: 6 });
+    const ls = ((await runTool(diagram.tools[0] as never, doc, { text: 'sequenceDiagram\n  autonumber\n  A->>B: Hello\n  B-->>A: Hi' })).ops as any[]).filter((o) => o.op === 'add' && /\/layers\//.test(o.path)).map((o) => o.value);
+    expect(ls.filter((l) => l.name.startsWith('lifeline')).length).toBe(2);
+    const reply = ls.find((l) => l.name === 'message 2 B to A');
+    // a dotted reply: its line dashed, its head a whole layer of its own
+    expect(reply.props.dash).toBeGreaterThan(0);
+    expect(reply.props.endHead).toBe('none');
+    expect(ls.find((l) => l.name === 'message 2 head').props).toMatchObject({ endHead: 'triangle' });
+    expect(ls.find((l) => l.name === 'message 1 label').props.text).toBe('1. Hello');
+    const t1 = ls.find((l) => l.name === 'message 1 A to B').props.trimEnd.$k[0].t, t2 = reply.props.trimEnd.$k[0].t;
+    expect(t2).toBeGreaterThan(t1);
+  });
+
   it('lays out an organisation chart, a tree, a cycle, a matrix, a pyramid and a timeline (plan P9.2)', async () => {
     const org = layoutDiagram(parseDiagram('- CEO\n  - Sales\n    - North\n    - South\n  - Product'), { typeSize: 20, kind: 'org' });
     const P = org.placed as Record<string, { cx: number; cy: number; x: number; w: number }>;
@@ -1803,7 +1841,7 @@ describe('diagrams', () => {
     const tl = parseDiagram('timeline\n  title The web\n  2002 : LinkedIn\n  2004 : Facebook : Google\n         : Gmail\n  section Later\n  2011 : Snapchat');
     expect(tl.nodes.filter((n: any) => n.role === 'period').map((n: any) => n.label)).toEqual(['2002', '2004', '2011']);
     expect(tl.nodes.filter((n: any) => n.of === 'p2').map((n: any) => n.label)).toEqual(['Facebook', 'Google', 'Gmail']);
-    expect(tl.groups[0]).toMatchObject({ title: 'Later', nodeIds: ['p3'] });
+    expect(tl.groups[0]).toMatchObject({ title: 'Later', nodeIds: ['p3', 'p3e1'] });
     expect(() => parseDiagram('timeline\n  : Orphan')).toThrow(/period first/);
     const tll = layoutDiagram(tl, { typeSize: 20 });
     const T = tll.placed as Record<string, { cx: number; cy: number }>;
