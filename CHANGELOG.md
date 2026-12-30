@@ -280,6 +280,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The tracker follows an object that turns and grows, and records its angle.
 - A track can be corrected by drawing its frame again on one picture: it is followed again from there, the rest kept.
 - Pin a picture on a screen filmed: its four corners are followed through the video.
+- Cut out one person only: the biggest, the one on the left, right or in the middle.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

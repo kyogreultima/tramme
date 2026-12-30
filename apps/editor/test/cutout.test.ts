@@ -95,7 +95,7 @@ describe('the cut-out of a person', () => {
     const doc = project(), root = doc.root, input = reg.tool('cutout').tool.input;
     const auto = (selection: string[] = []) => inputOf(fieldsOf(input, doc, root, reg, selection), {});
     // the only video, though not selected; only videos are offered
-    expect(auto()).toEqual({ layer: 'clip', subject: 'person', every: 0.5 });
+    expect(auto()).toEqual({ layer: 'clip', subject: 'person', who: 'all', every: 0.5 });
     expect(fieldsOf(input, doc, root, reg).find((f) => f.key === 'layer')?.options).toEqual([['clip', 'Clip']]);
     // two videos: the selected one, none when neither is
     doc.compositions[root].layers.broll = { type: 'video', props: { video: 'clip' } };
@@ -107,5 +107,20 @@ describe('the cut-out of a person', () => {
     const prev = new Uint8ClampedArray([0, 100, 255, 0]), cur = new Uint8ClampedArray([20, 120, 0, 255]);
     expect([...steady(prev, cur)]).toEqual([10, 110, 0, 255]);
     expect(steady(null, cur)).toBe(cur);
+  });
+});
+
+describe('one person cut out (plan N9.1)', () => {
+  it('keeps the person chosen in each shot, followed from look to look', async () => {
+    const { onlyOne } = await import('../src/cutout.ts');
+    const a = (x: number) => ({ x, y: 0.2, w: 0.15, h: 0.6 });
+    const looks = [
+      { t: 0, shot: 0, boxes: [a(0.1), a(0.6)] }, { t: 0.5, shot: 0, boxes: [a(0.12), a(0.62)] },
+      // another shot: the people change sides
+      { t: 1, shot: 1, boxes: [a(0.7), a(0.2)] },
+    ];
+    const right = onlyOne(looks, 'right');
+    expect(right.map((l) => l.boxes.map((b) => b.x))).toEqual([[0.6], [0.62], [0.7]]);
+    expect(onlyOne(looks, 'left').map((l) => l.boxes.map((b) => b.x))).toEqual([[0.1], [0.12], [0.2]]);
   });
 });

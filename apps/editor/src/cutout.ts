@@ -14,6 +14,7 @@ import { AVC_FROM_STREAM } from './avc.ts';
 import { t } from './i18n/index.ts';
 import { freshId, linkedTransform, siblingsOf } from './model.ts';
 import { canvas, CUT, distance, histogram, onDemand, peopleIn } from './perception.ts';
+import { peopleTracks, pickTrack, WHO, type Who } from './subject-follow.ts';
 import { madeBy, modelsFor, type ModelEntry, type ModelTask } from './models.ts';
 import { refineAlpha, refinementFor } from './matte-refine.ts';
 import { chosenModel, prefs } from './settings.ts';
@@ -205,6 +206,21 @@ export function cutoutLayers(doc: TrammeDoc, compId: string, source: string, mas
   return { ops, matte, front };
 }
 
+/**
+ * One person only (plan N9.1): in each shot, the people followed from look to look and the one `who` names kept
+ * (the biggest, the one on the left, on the right, in the middle); the others left out of the looks.
+ */
+export function onlyOne(looks: Look[], who: Who): Look[] {
+  const kept = new Set<Box>();
+  for (const shot of new Set(looks.map((l) => l.shot))) {
+    const mine = looks.filter((l) => l.shot === shot), back = new Map<object, Box>();
+    const frames = mine.map((l) => ({ t: l.t, boxes: l.boxes.map((b) => { const x = { ...b, label: 'person', score: 1 }; back.set(x, b); return x; }) }));
+    const tracks = peopleTracks({ version: 1, kind: 'subjects', width: 1, height: 1, frames }, -Infinity, Infinity), k = pickTrack(tracks, who);
+    if (k >= 0) for (const f of tracks[k]) kept.add(back.get(f.box)!);
+  }
+  return looks.map((l) => ({ ...l, boxes: l.boxes.filter((b) => kept.has(b)) }));
+}
+
 /** the people at time t in a shot: those of the nearest look in that shot (none when it was not looked at) */
 export function peopleAt(looks: Look[], t: number, shot: number): Box[] {
   let best: Look | null = null;
@@ -234,7 +250,7 @@ async function lookForPeople(track: InputVideoTrack, from: number, to: number, e
 }
 
 /** the mask video of the subject in [from, to) of a file: white where it is, black elsewhere and outside that span, timed like the file */
-async function matteVideo(url: string, from: number, to: number, subject: Subject, every: number, signal: AbortSignal, progress: Progress): Promise<{ blob: Blob; frames: number; empty: number }> {
+async function matteVideo(url: string, from: number, to: number, subject: Subject, every: number, signal: AbortSignal, progress: Progress, who: Who | 'all' = 'all'): Promise<{ blob: Blob; frames: number; empty: number }> {
   if (typeof VideoEncoder === 'undefined') throw new Error('this browser cannot encode video (WebCodecs)');
   const matte = await matting(subject);
   const input = new Input({ source: new UrlSource(url), formats: ALL_FORMATS });
@@ -247,7 +263,8 @@ async function matteVideo(url: string, from: number, to: number, subject: Subjec
     // even sizes: what the encoders take
     const sized = (side: number) => { const k = Math.min(1, side / Math.max(iw, ih)); return [Math.max(2, Math.round((iw * k) / 2) * 2), Math.max(2, Math.round((ih * k) / 2) * 2)]; };
     const [pw, ph] = sized(PROC), [W, H] = sized(MASK);
-    const people = subject === 'person' ? await lookForPeople(track, from, to, every, sized(LOOK), signal, progress) : null;
+    const found = subject === 'person' ? await lookForPeople(track, from, to, every, sized(LOOK), signal, progress) : null;
+    const people = found && who !== 'all' ? { ...found, looks: onlyOne(found.looks, who) } : found;
     const picture = canvas(pw, ph), small = canvas(pw, ph), out = canvas(W, H);
     out.g.imageSmoothingQuality = 'high';
     const sink = new CanvasSink(track, { width: pw, height: ph, fit: 'fill', poolSize: 2 });
@@ -304,13 +321,14 @@ async function matteVideo(url: string, from: number, to: number, subject: Subjec
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-const cutout: ToolType<{ layer?: string; subject?: Subject; behind?: string; from?: number; to?: number; every?: number }> = {
+const cutout: ToolType<{ layer?: string; subject?: Subject; who?: Who | 'all'; behind?: string; from?: number; to?: number; every?: number }> = {
   name: 'cutout', title: 'Cut out the subject', description: 'cuts the person (or the main subject) out of a video so titles and graphics can pass behind them',
   input: {
     type: 'object',
     properties: {
       layer: { type: 'string', format: 'layer', layerType: 'video', title: 'Video layer', description: 'the footage to cut out (the selected video by default)' },
       subject: { enum: ['person', 'any'], default: 'person', title: 'Subject', description: 'person: only the people found in the picture (by default); any: the main subject, whatever it is (a car, an object)' },
+      who: { enum: ['all', ...WHO], default: 'all', title: 'Whom', description: 'with person: everyone (by default), or one person only: the biggest, the one on the left, on the right or in the middle, followed through each shot' },
       behind: { type: 'string', format: 'layer', title: 'Behind the subject', description: 'a layer (a title) put between the video and the subject' },
       from: { type: 'number', minimum: 0, title: 'From (s)', description: 'composition time (the start of the video layer by default)' },
       to: { type: 'number', minimum: 0, title: 'To (s)', description: 'composition time (the end of the video layer by default)' },
@@ -321,7 +339,7 @@ const cutout: ToolType<{ layer?: string; subject?: Subject; behind?: string; fro
     when: 'a title or graphics behind a filmed person (big words the person stands in front of): cut out the span where they show, then keep those layers between the video and its cut-out in the stack',
     avoid: 'cutting out a whole long video for a title of a few seconds: give from and to, every frame goes through the model (about a second each)',
   },
-  async run({ layer: wanted, subject = 'person', behind, from, to, every = LOOK_EVERY }, ctx) {
+  async run({ layer: wanted, subject = 'person', who = 'all', behind, from, to, every = LOOK_EVERY }, ctx) {
     const c = ctx.doc.compositions[ctx.compId];
     const source = wanted ?? ctx.selection.find((id) => c.layers[id]?.type === 'video') ?? Object.keys(c.layers).find((id) => c.layers[id].type === 'video' && !c.layers[id].effects?.some((e) => e.type === 'fx.matte'));
     if (!source) throw new Error('the composition has no video layer');
@@ -340,16 +358,16 @@ const cutout: ToolType<{ layer?: string; subject?: Subject; behind?: string; fro
       const at = `${step} ${Math.floor((100 * done) / total)}`;
       if (at !== shown) { shown = at; ctx.progress?.(done, total, step); }
     };
-    const { blob, frames, empty } = await matteVideo(ctx.assetUrl(asset), start + a - lin, start + b - lin, subject, every, ctx.signal, progress);
+    const { blob, frames, empty } = await matteVideo(ctx.assetUrl(asset), start + a - lin, start + b - lin, subject, every, ctx.signal, progress, who);
     const src = await ctx.writeFile(`assets/cutout/${source}.mp4`, blob);
     const had = !!ctx.doc.assets[mask];
     const asAsset: Op = { op: had ? 'replace' : 'add', path: pointer('assets', mask), value: { type: 'video', src, name: t('perception.cutoutMask', { name: ctx.doc.assets[asset].name ?? asset }), madeBy: [madeBy(matteModel(subject)), ...(subject === 'person' ? [madeBy(chosenModel('detection'))] : [])] } };
-    const who = subject === 'person' ? 'person' : 'subject';
+    const whom = subject === 'person' ? (who === 'all' ? 'person' : 'person chosen') : 'subject';
     return {
       ops: [asAsset, ...ops], reload: had ? [mask] : [], label: t('perception.cutoutLabel', { name: l.name ?? source }),
       text: [
         `${subject === 'person' ? 'People' : 'Main subject'} cut out of "${source}" from ${r2(a)} to ${r2(b)} s (${frames} frames${empty ? `, nobody found in ${empty} of them: the mask is empty there` : ''}): mask video saved as asset "${mask}", layers "${matte}" (the mask, hidden) and "${front}" (the same video through the mask) right above "${source}".`,
-        `Layers between "${source}" and "${matte}" in the stack pass behind the ${who}: put the titles there.${behind ? ` "${behind}" is there now.` : ''} Outside ${r2(a)}–${r2(b)} s the mask is empty, so everything stays in front of the video.`,
+        `Layers between "${source}" and "${matte}" in the stack pass behind the ${whom}: put the titles there.${behind ? ` "${behind}" is there now.` : ''} Outside ${r2(a)}–${r2(b)} s the mask is empty, so everything stays in front of the video.`,
         `The cut-out follows the frame and transform of "${source}" (links). If you trim or move "${source}" in time, give "${matte}" and "${front}" the same in, out and start, then run cutout again for a new span.`,
       ].join('\n'),
       notice: t('perception.cutoutDone', { frames, from: r2(a), to: r2(b) }),

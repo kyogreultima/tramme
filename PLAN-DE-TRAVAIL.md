@@ -1893,6 +1893,12 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **N9 · Détourage propre** `amélioration` `lu` `L`
   - Bords des cheveux, tremblement d'une image à l'autre (lissage temporel), pinceau pour ajouter ou enlever, choix de la personne, débordement de la couleur du fond retiré (H13), aperçu rapide avant la longue passe. Mesurer sur des vidéos avec masque connu.
+    - [x] **N9.1** Choix de la personne : toutes, ou une seule (la plus grande, à gauche, à droite, au milieu), suivie d'un regard à l'autre.
+      - **Fait** : l'outil `cutout` prend `who` (« Qui ») : tout le monde par défaut, ou une seule personne (la plus grande, à gauche, à droite, au milieu), suivie d'un regard à l'autre dans chaque plan (`onlyOne`, sur `peopleTracks` et `pickTrack` de `subject-follow.ts`) ; test dans `cutout.test.ts`.
+    - [ ] **N9.2** Aperçu rapide : quatre moments détourés sur un damier, montrés avant la longue passe, rien d'écrit.
+    - [ ] **N9.3** Bord tenu dans le temps et débordement du fond : le calque détouré reçoit `fx.matteChoke` (stabilisé sur les trois images d'avant, la couleur reprise autour) au lieu d'un bord nu.
+    - [ ] **N9.4** Pinceau : ajouter ou enlever à la main, image par image ou sur une durée.
+    - [ ] **N9.5** Mesure sur des vidéos dont le masque est connu (bords de cheveux, tremblement).
 
 - [ ] **N10 · Sous-titres venus d'ailleurs** `fonction` `mesuré` `S`
   - Importer `.srt`, `.vtt`, `.ass`, `.sbv`, `.ttml` (aucun n'est accepté) : vers une transcription du projet (mots répartis dans la ligne quand il n'y a pas de temps par mot), styles et positions ASS repris au mieux. Glisser le fichier sur une vidéo le rattache.

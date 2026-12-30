@@ -3311,6 +3311,13 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "with person: everyone (by default), or one person only: the biggest, the one on the left, on the right or in the middle, followed through each shot": "avec personne : tout le monde (par défaut), ou une seule personne : la plus grande, celle de gauche, de droite ou du milieu, suivie dans chaque plan",
+    "all": "toutes",
+    "biggest": "la plus grande",
+    "centre": "au milieu",
+    "pixelate": "pixeliser",
+    "face": "visage",
+    "body": "corps",
     "the track of that name corrected rather than replaced: followed again from the frame drawn now, both ways, as far as it holds; the rest of the earlier track kept": "la piste de ce nom corrigée plutôt que remplacée : suivie de nouveau depuis le cadre dessiné maintenant, dans les deux sens, aussi loin qu'elle tient ; le reste de la piste précédente gardé",
     "or a flat thing filmed (a screen, a sign, a page) to follow: its four corners in the video at the current time, clockwise from the top left, x, y pairs in % of the picture (\"10, 20, 60, 18, 62, 70, 12, 72\")": "ou une chose plate filmée (un écran, un panneau, une page) à suivre : ses quatre coins dans la vidéo à l'instant courant, dans le sens des aiguilles d'une montre depuis le haut à gauche, des paires x, y en % de l'image (« 10, 20, 60, 18, 62, 70, 12, 72 »)",
     "with screen: the video it is filmed in (the selected or only one by default)": "avec écran : la vidéo où il est filmé (celle sélectionnée ou la seule par défaut)",
