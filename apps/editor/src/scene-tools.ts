@@ -3,7 +3,7 @@
 // nothing else; the document changes only through propose_changes.
 
 import { pathIssue, SceneSchema } from '@tramme/project';
-import { pointer, staticValue, type Op, type ToolContext, type ToolType, type TrammeDoc } from '@tramme/core';
+import { pointer, staticValue, ToolError, type Op, type ToolContext, type ToolType, type TrammeDoc } from '@tramme/core';
 import { replaceOnce } from './model.ts';
 
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -14,7 +14,7 @@ const MAX_FILES = 32;
 
 /** `scenes/<id>/<file>` for a scene file the tools may touch, or the reason it is refused */
 export function scenePath(id: unknown, file: unknown): string {
-  if (typeof id !== 'string' || !ID.test(id)) throw new Error(`scene id "${String(id)}": lowercase letters, digits and dashes, up to 64`);
+  if (typeof id !== 'string' || !ID.test(id)) throw new ToolError('needs-scene', `scene id "${String(id)}": lowercase letters, digits and dashes, up to 64`);
   if (typeof file !== 'string' || !file || file.startsWith('/') || file.includes('\\') || file.split('/').some((part) => part === '' || part === '.' || part === '..')) throw new Error(`scene file "${String(file)}": a relative path inside the scene`);
   const path = `scenes/${id}/${file}`;
   const bad = pathIssue(path) ?? (/[%#]/.test(path) ? 'invalid project path' : null);
@@ -152,7 +152,7 @@ const writeScene: ToolType<{ id: string; files: { path: string; content: string 
     example: { id: 'title', files: [{ path: 'scene.json', content: '{"duration":3,"size":[1920,1080],"entry":"index.html","parameters":{}}' }, { path: 'index.html', content: '<!doctype html>…' }] },
   },
   async run(input, ctx) {
-    if (!Array.isArray(input.files) || !input.files.length || input.files.length > MAX_FILES) throw new Error(`write 1 to ${MAX_FILES} files at once`);
+    if (!Array.isArray(input.files) || !input.files.length || input.files.length > MAX_FILES) throw new ToolError('needs-files', `write 1 to ${MAX_FILES} files at once`, { max: MAX_FILES });
     const pending = new Map<string, string>();
     for (const file of input.files) {
       if (typeof file?.content !== 'string' || file.content.length > MAX_FILE) throw new Error(`${String(file?.path)}: content is text of at most 1 MiB`);

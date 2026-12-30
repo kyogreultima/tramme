@@ -17,7 +17,7 @@ import { inputIssues, vocabularyDetail, vocabularyIndex } from './answers.ts';
 import { uid } from './calls.ts';
 import { isSceneTextPath } from '../scene-tools.ts';
 import { bumpScene } from '../webscene-preview.ts';
-import { api, type AiEvent } from '../api.ts';
+import { api, type AiEvent, ApiError } from '../api.ts';
 import { describeOp, fitLongest, freshId, replaceOnce } from '../model.ts';
 import { fit } from '../fit.ts';
 import { analyses, jpegOf, loadImage } from '../perception.ts';
@@ -25,7 +25,7 @@ import { fileProject, requireFileProject, sameFileProject, safeName } from '../f
 import { transcriptFor, transcriptIdOf } from '../speech.ts';
 import { placeTemplate, TEMPLATES } from '../templates.ts';
 import { S } from '../state.ts';
-import { t } from '../i18n/index.ts';
+import { t, tr } from '../i18n/index.ts';
 import { readProjectText } from '../plugins/read-project-text.ts';
 import { approvedProjectResource, readLimitedBody } from '../plugins/host.ts';
 import { pluginHost } from '../plugins/index.ts';
@@ -40,7 +40,11 @@ import { TRANSITION_PACKS, wantPacks } from '../packs.ts';
 
 const text =(s: string, isError = false): ToolResult => ({ content: [{ type: 'text', text: s }], isError });
 /** a thrown error as a result: its words for the model, and for the person its code when it is a tool's error (plan R1) */
-const failed = (s: string, e: unknown): ToolResult => { const said = toolErrorOf(e); return { ...text(s, true), ...(said ? { said } : {}) }; };
+/** what the person is told: the tool's own words, or a provider the server could not find (plan R1.4) */
+const failed = (s: string, e: unknown): ToolResult => {
+  const said = toolErrorOf(e) ?? (e instanceof ApiError && e.status === 503 && /^no provider\b/.test(e.message) ? { code: 'needs-provider', values: {} } : undefined);
+  return { ...text(s, true), ...(said ? { said } : {}) };
+};
 /** the longest side of a still the assistant sees */
 const STILL_SIDE = 768;
 const TEXT_FILE = /\.(js|mjs|json|svg|md|markdown)$/i;
@@ -578,7 +582,13 @@ ${r.content[0].type === 'text' ? r.content[0].text : ''}`);
     // a slip whose meaning is plain is put right here rather than costing the model another call; it is told how its input was read
     const { input, repaired } = repairToolInput(tool.input, given);
     const issues = toolInputIssues(tool.input, input);
-    if (issues.length) return text(`input refused by ${name}:\n${issues.join('\n')}`, true);
+    if (issues.length) {
+      // only fields left empty: the person is told which to fill in, by their names in the form (plan R1.4)
+      const missing = issues.every((x) => x.endsWith(': required')) ? issues.map((x) => x.slice(0, -': required'.length)) : null;
+      const props = ((tool.input as { properties?: Record<string, { title?: string }> } | undefined)?.properties ?? {});
+      const said = missing ? { code: 'needs-input', values: { fields: missing.map((k) => tr(props[k]?.title ?? k)).join(', ') } } : undefined;
+      return { ...text(`input refused by ${name}:\n${issues.join('\n')}`, true), ...(said ? { said } : {}) };
+    }
     let out;
     // a plugin brought from the library is no plugin written in this turn: it is not offered back to it
     const brought = name === 'library-use' ? new Set(this.wrotePlugins) : null;

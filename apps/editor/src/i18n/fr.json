@@ -8769,6 +8769,23 @@
     "needs-reference": "Choisissez une référence : une vidéo, une image ou un son du projet, ou l’adresse de son fichier.",
     "needs-sound-track": "Choisissez une piste son ou un bus dans la table de mixage, puis réessayez.",
     "needs-prompt": "Dites en quelques mots ce qu’il faut faire ou chercher, puis réessayez.",
-    "not-playing": "La vidéo ne joue pas à {at} s. Placez la tête de lecture sur la vidéo, puis réessayez."
+    "not-playing": "La vidéo ne joue pas à {at} s. Placez la tête de lecture sur la vidéo, puis réessayez.",
+    "needs-clip": "Sélectionnez d’abord un clip dans la timeline, puis réessayez.",
+    "needs-clips": "Sélectionnez au moins {min} clips dans la timeline, puis réessayez.",
+    "clip-locked": "Un clip est sur une piste verrouillée. Déverrouillez la piste (son cadenas), puis réessayez.",
+    "nothing-to-change": "Rien à changer ici. Vérifiez les clips choisis, leur piste et les temps, puis réessayez.",
+    "needs-media-file": "Choisissez une vidéo, un son ou une image du projet, ou importez-en un d’abord.",
+    "needs-video-sound": "Choisissez un clip vidéo qui a son propre son, sur une piste déverrouillée.",
+    "empty-range": "La partie choisie est vide : le fichier est peut-être trop court ou illisible. Choisissez un autre début et une autre fin, ou importez à nouveau le fichier.",
+    "needs-scene": "Choisissez une scène du film par son nom, puis réessayez.",
+    "needs-plugin": "Choisissez un module de ce projet, puis réessayez.",
+    "needs-reasons": "Écrivez en quelques phrases pourquoi cette référence est bonne et comment la voir (80 caractères au moins).",
+    "needs-files": "Écrivez entre 1 et {max} fichiers de la scène à la fois, puis réessayez.",
+    "needs-input": "Remplissez {fields}, puis réessayez.",
+    "needs-target": "Choisissez une image du projet à comparer, ou gardez d’abord une image de style dans le plan du film.",
+    "needs-plan": "Un premier plan de film a besoin de son idée, de ses genres d’image, de ses scènes et de ses directions. Remplissez-les, puis réessayez.",
+    "needs-assistant": "Connectez un assistant dans les Réglages, puis réessayez.",
+    "needs-provider": "Connectez un fournisseur pour cela dans Réglages, Fournisseurs, puis réessayez.",
+    "model-unreachable": "Le modèle n’a pas pu être téléchargé. Vérifiez la connexion à Internet, puis réessayez."
   }
 }

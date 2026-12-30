@@ -590,6 +590,9 @@ const generateSound: ToolType<{ kind: 'sfx' | 'music' | 'voice'; prompt: string;
     avoid: 'music under a voice without ducking it (duck); a voice-over text the user did not approve',
   },
   async run({ kind, prompt, name, duration, voice, style, provider, at, on, layers, gain, align, keep }, ctx) {
+    // what to make, and in words, before anything is asked or spent
+    if (!kind || !KIND_LABEL[kind]) throw new ToolError('needs-choice', `generate-sound: kind is one of ${Object.keys(KIND_LABEL).join(', ')}`);
+    if (!prompt?.trim()) throw new ToolError('needs-prompt', 'generate-sound: say what to make (prompt)');
     const p = prefs.peek();
     // a voice-over in the voice chosen in the settings, unless the call names one
     if (kind === 'voice') {
@@ -657,7 +660,7 @@ const soundKeep: ToolType<{ asset: string; title?: string; kind?: string; tags?:
   ai: { when: 'the user wants to reuse a sound (their brand sting, a sound they made) in other projects' },
   async run({ asset, title, kind = 'sfx', tags }, ctx) {
     const a = ctx.doc.assets[asset];
-    if (!a || a.type !== 'audio') throw new Error(`${asset} is not a sound of this project`);
+    if (!a || a.type !== 'audio') throw new ToolError('needs-sound', `${asset} is not a sound of this project`);
     const r = await fetch(ctx.assetUrl(asset), { signal: ctx.signal });
     if (!r.ok) throw new Error(`file not found: ${a.src}`);
     const blob = await r.blob(), typed = new Blob([blob], { type: TYPE[ext(a.src)] ?? blob.type });

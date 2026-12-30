@@ -406,6 +406,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Deleting a project puts it in a trash for 30 days, on the server, in the browser, in a folder and on the desktop; it can be restored, erased for good, or the trash emptied.
 - Opening a project draws its first picture before the editor's own packs and the storyboard load, several seconds sooner on a computer without a graphics card.
 - Media tools (transcripts, cut-outs, depth, faces, sound...) say what they need in your language: a video, a picture, a sound.
+- Every tool of the / menu, run with nothing filled in, now tells you in your language what to do (pick a clip, unlock a track, fill in a field, connect a provider) instead of the message written for the assistant; the audit sheet reads the editor in French by default.
 
 ### Fixed
 

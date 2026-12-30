@@ -5,7 +5,7 @@
 // The style frames drawn from the directions, and the one kept as the film's
 // target, are recorded in the same file.
 
-import { parseReading, pointer, retime, sceneText, type Op, type Reading, type ToolContext, type ToolType, type TrammeDoc } from '@tramme/core';
+import { parseReading, pointer, retime, sceneText, ToolError, type Op, type Reading, type ToolContext, type ToolType, type TrammeDoc } from '@tramme/core';
 import { m, t } from './i18n/index.ts';
 import { slug } from './model.ts';
 
@@ -309,7 +309,7 @@ const filmPlan: ToolType<FilmPlanInput> = {
     // a plan from a reading written again with all its scenes: each keeps the reading's scene it followed, by order
     if (reading && !fromReading && input.scenes && prev) scenes.forEach((s, i) => { const had = prev.scenes[i]; if (had?.follows && !s.follows) Object.assign(s, { follows: had.follows, reference: had.reference, seconds: s.seconds ?? had.seconds }); });
     const kinds = reading ? [...new Set(scenes.map((s) => s.kind))] : input.kinds ?? prev?.kinds;
-    if (!idea || !kinds?.length || !scenes.length || !directions) throw new Error('a first plan gives its idea, kinds, scenes and directions');
+    if (!idea || !kinds?.length || !scenes.length || !directions) throw new ToolError('needs-plan', 'a first plan gives its idea, kinds, scenes and directions');
     // the scenes that change, by name, with the fields that change
     for (const c of input.change ?? []) {
       const i = scenes.findIndex((s) => s.name === c.name);

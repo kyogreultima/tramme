@@ -3,7 +3,7 @@
 // keys call, so a cut made in words is the cut made by hand. Each takes ids
 // and times, never raw operations.
 
-import { addAdjustmentOps, addTrackOps, applyOps, detachAudioOps, insertOps, isLocked, linkOps, overwriteOps, rippleDeleteOps, rippleTrimOps, rollOps, slideOps, slipOps, toSequenceOps, unlinkOps, type Layer, type Op, type ToolContext, type ToolOutput, type ToolType } from '@tramme/core';
+import { addAdjustmentOps, addTrackOps, applyOps, detachAudioOps, insertOps, isLocked, linkOps, overwriteOps, rippleDeleteOps, rippleTrimOps, rollOps, slideOps, slipOps, ToolError, toSequenceOps, unlinkOps, type Layer, type Op, type ToolContext, type ToolOutput, type ToolType } from '@tramme/core';
 import { hasSound, mediaDuration } from './perception.ts';
 import { clipFromRange } from './subclips.ts';
 import { mediaLayer } from './model.ts';
@@ -29,6 +29,12 @@ const why = (ctx: ToolContext, ids: string[]): string => {
   return 'nothing to change here: check the clips, the track they are on and the times';
 };
 
+/** an edit that did nothing, said to both readers (plan R1): the clip to choose, the track to unlock, or nothing to change */
+const cannot = (tool: string, ctx: ToolContext, ids: string[]): ToolError => {
+  const c = ctx.doc.compositions[ctx.compId], known = ids.filter((id) => c.layers[id]);
+  return new ToolError(!known.length ? 'needs-clip' : known.some((id) => isLocked(c, id)) ? 'clip-locked' : 'nothing-to-change', `${tool}: ${why(ctx, ids)}`);
+};
+
 const done = (ops: Op[], label: string, text: string): ToolOutput => ({ ops, label, notice: label, text });
 
 /** the lengths of the files the clips play, read from their containers (a few kB each): what limits a trim at the end of a file */
@@ -51,7 +57,7 @@ async function layerOf(ctx: ToolContext, assetId: string, from?: number, to?: nu
   if (file.type === 'image') return { layer: mediaLayer(frame, 'image', media, { name: a.name ?? assetId, in: 0, out: STILL_LENGTH }), sound: false };
   if (file.type !== 'video' && file.type !== 'audio') return null;
   const range: [number, number] = a.range ?? [from ?? 0, to ?? (await mediaDuration(ctx.assetUrl(media)))];
-  if (!(range[1] > range[0])) throw new Error(`${assetId}: the range ${range[0]}–${range[1]} s is empty (the file may be too short, or unreadable)`);
+  if (!(range[1] > range[0])) throw new ToolError('empty-range', `${assetId}: the range ${range[0]}–${range[1]} s is empty (the file may be too short, or unreadable)`);
   const base: Layer = file.type === 'video' ? mediaLayer(frame, 'video', media, { name: a.name ?? assetId }) : { type: 'audio', name: a.name ?? assetId, props: { audio: media } };
   return { layer: clipFromRange(base, range[0], range[1]), sound: file.type === 'video' && await hasSound(ctx.assetUrl(media)) };
 }
@@ -59,7 +65,7 @@ async function layerOf(ctx: ToolContext, assetId: string, from?: number, to?: nu
 /** a clip put on a track: the composition made a sequence first when it is not one */
 async function place(a: { asset: string; track?: string; at?: number; from?: number; to?: number }, mode: 'insert' | 'overwrite', ctx: ToolContext): Promise<ToolOutput> {
   const built = await layerOf(ctx, a.asset, a.from, a.to);
-  if (!built) throw new Error(`${a.asset}: a video, a sound or a picture of the project is expected`);
+  if (!built) throw new ToolError('needs-media-file', `${a.asset}: a video, a sound or a picture of the project is expected`);
   const prep = ctx.doc.compositions[ctx.compId].tracks ? [] : toSequenceOps(ctx.doc, ctx.compId);
   const doc = prep.length ? applyOps(ctx.doc, prep).doc : ctx.doc, c = doc.compositions[ctx.compId], audio = built.layer.type === 'audio';
   let ops = prep;
@@ -71,7 +77,7 @@ async function place(a: { asset: string; track?: string; at?: number; from?: num
   }
   const next = ops.length > prep.length ? applyOps(doc, ops.slice(prep.length)).doc : doc;
   const r = placeClipOps(next, ctx.compId, ctx.doc.assets[a.asset].name || a.asset, { layer: built.layer, withSound: built.sound }, a.at ?? ctx.time, lane, mode);
-  if (!r) throw new Error(`${a.asset} cannot go on ${lane} (a track of the other kind, or locked)`);
+  if (!r) throw new ToolError('clip-locked', `${a.asset} cannot go on ${lane} (a track of the other kind, or locked)`);
   return done([...ops, ...r.ops], t('timeline.placeName', { name: ctx.doc.assets[a.asset].name || a.asset }), `${a.asset} ${mode === 'insert' ? 'inserted' : 'laid over the track'} as ${r.id} on ${lane} at ${(a.at ?? ctx.time).toFixed(2)} s${built.sound ? ', its sound on its own track, linked' : ''}.`);
 }
 
@@ -85,7 +91,7 @@ export const MONTAGE_TOOLS: ToolType[] = [
     ai: { when: 'a shot is cut out of an edit and the rest must close up behind it', avoid: 'layers that are not clips of a track (use the plain delete), or titles over the picture that must stay where they are' },
     run({ clips: ids }: { clips?: string[] }, ctx) {
       const list = pick(ids, ctx), ops = rippleDeleteOps(ctx.doc, ctx.compId, list);
-      if (!ops.length) throw new Error(`ripple_delete: ${why(ctx, list)}`);
+      if (!ops.length) throw cannot('ripple_delete', ctx, list);
       return done(ops, t('timeline.rippleDelete'), `Removed ${list.join(', ')} and closed the gap behind it.`);
     },
   },
@@ -110,7 +116,7 @@ export const MONTAGE_TOOLS: ToolType[] = [
     ai: { when: 'a shot should start later or end earlier and the track must close up (or open) behind it', avoid: 'a trim that must leave the next clips where they are (set the out point directly)' },
     async run(a: { clip: string; edge: 'in' | 'out'; to: number }, ctx) {
       const ops = rippleTrimOps(ctx.doc, ctx.compId, a.clip, a.edge, a.to, await lengthsOf(ctx, [a.clip]));
-      if (!ops.length) throw new Error(`ripple_trim: ${why(ctx, [a.clip])}`);
+      if (!ops.length) throw cannot('ripple_trim', ctx, [a.clip]);
       return done(ops, t(a.edge === 'in' ? 'timeline.trimStartToPlayhead' : 'timeline.trimEndToPlayhead'), `${a.clip}: its ${a.edge} edge is at ${a.to} s, the track after it moved.`);
     },
   },
@@ -121,7 +127,7 @@ export const MONTAGE_TOOLS: ToolType[] = [
     ai: { when: 'the cut between two shots is a little early or late (a line that starts before the picture changes)', avoid: 'shots that do not touch (there is no cut to move)' },
     async run(a: { left: string; right: string; to: number }, ctx) {
       const ops = rollOps(ctx.doc, ctx.compId, a.left, a.right, a.to, await lengthsOf(ctx, [a.left]));
-      if (!ops.length) throw new Error(`roll: ${why(ctx, [a.left, a.right])}`);
+      if (!ops.length) throw cannot('roll', ctx, [a.left, a.right]);
       return done(ops, t('timeline.roll'), `The cut between ${a.left} and ${a.right} moved to ${a.to} s.`);
     },
   },
@@ -132,7 +138,7 @@ export const MONTAGE_TOOLS: ToolType[] = [
     ai: { when: 'the moment wanted is just before or after what the shot shows, and its place in the edit is right', avoid: 'a clip whose start is animated or written as an expression (it cannot slip)' },
     async run(a: { clip: string; by: number }, ctx) {
       const ops = slipOps(ctx.doc, ctx.compId, a.clip, a.by, await lengthsOf(ctx, [a.clip]));
-      if (!ops.length) throw new Error(`slip: ${why(ctx, [a.clip])}`);
+      if (!ops.length) throw cannot('slip', ctx, [a.clip]);
       return done(ops, t('timeline.slip'), `${a.clip} now shows the file ${a.by} s ${a.by > 0 ? 'later' : 'earlier'}; its place in the edit is unchanged.`);
     },
   },
@@ -143,7 +149,7 @@ export const MONTAGE_TOOLS: ToolType[] = [
     ai: { when: 'a shot should come earlier or later in a sequence of shots without changing the length of the film', avoid: 'a clip with no neighbour on its track' },
     run(a: { clip: string; by: number }, ctx) {
       const ops = slideOps(ctx.doc, ctx.compId, a.clip, a.by);
-      if (!ops.length) throw new Error(`slide: ${why(ctx, [a.clip])}`);
+      if (!ops.length) throw cannot('slide', ctx, [a.clip]);
       return done(ops, t('timeline.slide'), `${a.clip} slid ${a.by} s between its neighbours.`);
     },
   },
@@ -157,7 +163,7 @@ export const MONTAGE_TOOLS: ToolType[] = [
       let doc = prep.length ? applyOps(ctx.doc, prep).doc : ctx.doc, ops = prep, lane = a.track ?? doc.compositions[ctx.compId].tracks?.find((x) => x.kind === 'audio' && !x.locked)?.id;
       if (!lane) { const add = addTrackOps(doc.compositions[ctx.compId], ctx.compId, 'audio'); ops = [...ops, ...add.ops]; doc = applyOps(doc, add.ops).doc; lane = add.id; }
       const r = detachAudioOps(doc, ctx.compId, a.clip, lane);
-      if (!r) throw new Error(`detach_audio: ${a.clip} is not a video with its own sound, or a track involved is locked`);
+      if (!r) throw new ToolError('needs-video-sound', `detach_audio: ${a.clip} is not a video with its own sound, or a track involved is locked`);
       return done([...ops, ...r.ops], t('timeline.detachAudio'), `The sound of ${a.clip} is the layer ${r.id} on ${lane}, linked to it; the video is muted.`);
     },
   },
@@ -168,7 +174,7 @@ export const MONTAGE_TOOLS: ToolType[] = [
     ai: { when: 'two clips must stay in step (a picture and its sound), or an L-cut needs the sound freed', avoid: 'clips of different shots' },
     run(a: { clips?: string[]; unlink?: boolean }, ctx) {
       const list = pick(a.clips, ctx), ops = a.unlink ? unlinkOps(ctx.doc, ctx.compId, list) : linkOps(ctx.doc, ctx.compId, list);
-      if (!ops.length) throw new Error(`link: ${list.length < 2 && !a.unlink ? 'two clips at least are needed' : why(ctx, list)}`);
+      if (!ops.length) throw list.length < 2 && !a.unlink ? new ToolError('needs-clips', 'link: two clips at least are needed', { min: 2 }) : cannot('link', ctx, list);
       return done(ops, t(a.unlink ? 'timeline.unlinkClips' : 'timeline.linkClips'), `${list.join(', ')} ${a.unlink ? 'unlinked' : 'linked'}.`);
     },
   },
@@ -180,7 +186,7 @@ export const MONTAGE_TOOLS: ToolType[] = [
     async run(a: { clips?: string[] }, ctx) {
       const list = pick(a.clips, ctx), { ops, notes } = await syncPlan(ctx.doc, ctx.compId, list, ctx.assetUrl, ctx.signal);
       const said = notes.map((n) => (n.kind === 'few' ? 'two clips with a sound are needed' : n.kind === 'nosound' ? `${n.clip} has no sound to compare` : `${n.a} and ${n.b} share no sound that can be lined up`));
-      if (!ops.length) throw new Error(`sync_clips: ${said.join('; ') || 'nothing to move: the clips already agree'}`);
+      if (!ops.length) throw new ToolError(notes.some((n) => n.kind === 'few') ? 'needs-clips' : 'nothing-to-change', `sync_clips: ${said.join('; ') || 'nothing to move: the clips already agree'}`, { min: 2 });
       return { ...done(ops, t('timeline.syncBySound'), `Lined up by sound.${said.length ? ` Not done: ${said.join('; ')}.` : ''}`) };
     },
   },
@@ -205,7 +211,7 @@ export const MONTAGE_TOOLS: ToolType[] = [
       const { lookPlan } = await import('./looks-run.ts');
       const list = pick(a.clips, ctx), { ops, notes } = await lookPlan(ctx.doc, ctx.compId, list, ctx.time);
       const said = notes.map((n) => (n.kind === 'few' ? 'two clips with a picture are needed' : `the picture of ${n.clip} cannot be read yet`));
-      if (!ops.length) throw new Error(`match_look: ${said.join('; ') || 'nothing to change'}`);
+      if (!ops.length) throw new ToolError(notes.some((n) => n.kind === 'few') ? 'needs-clips' : 'nothing-to-change', `match_look: ${said.join('; ') || 'nothing to change'}`, { min: 2 });
       return done(ops, t('timeline.matchLook'), `Colour wheels put on the clips after ${list[0]}.${said.length ? ` Not done: ${said.join('; ')}.` : ''}`);
     },
   },
@@ -220,7 +226,7 @@ export const MONTAGE_TOOLS: ToolType[] = [
     ai: { when: 'the film is about to be exported for a place (a social network, a master): check it first; a landscape film for a vertical place is better recomposed (a 9:16 version made by you) than reframed', avoid: 'a film that is still being made' },
     run(a: { preset: string; fix?: boolean; reframe?: ReframeMode }, ctx) {
       const p = PUBLISH_PRESETS.find((x) => x.id === a.preset);
-      if (!p) throw new Error(`publish: unknown format "${a.preset}" (${PUBLISH_PRESETS.map((x) => x.id).join(', ')})`);
+      if (!p) throw new ToolError('needs-choice', `publish: unknown format "${a.preset}" (${PUBLISH_PRESETS.map((x) => x.id).join(', ')})`);
       const c = ctx.doc.compositions[ctx.compId], issues = presetIssues(c, p);
       const said = issues.map((i) => `${i.code}: ${JSON.stringify(i.params)}${i.fix ? ` (fix: ${i.fix})` : ''}`);
       const target = exportTargetOf(c, p);

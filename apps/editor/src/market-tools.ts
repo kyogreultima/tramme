@@ -7,6 +7,7 @@ import { alone } from './confirm.ts';
 import { t } from './i18n/index.ts';
 import { installed } from './installed.ts';
 import type { MarketPlugin } from './market.ts';
+import { ToolError } from '@tramme/core';
 
 /** the marketplace's module, loaded when a tool runs (it reaches the editor's state, which lists these tools) */
 const market = () => import('./market.ts');
@@ -50,7 +51,7 @@ const take: ToolType<{ id: string; why: string }> = {
     const { catalogue, download, newer, readCatalogue } = await market();
     const list = catalogue.peek() ?? await readCatalogue();
     const p = list?.find((x) => x.id === id);
-    if (!p) throw new Error(`${id} is not in the marketplace: market-find lists what is`);
+    if (!p) throw new ToolError('needs-choice', `${id} is not in the marketplace: market-find lists what is`);
     const had = installed.peek().find((x) => x.manifest.id === id);
     if (had && !newer(p.version.version, had.manifest.version)) return `${p.name} is installed already: list_nodes { query } finds what it brings.`;
     // installing is the person's choice, never given in advance: a turn left alone names the plugin instead

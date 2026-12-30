@@ -6124,6 +6124,23 @@
     "needs-reference": "Choose a reference: a video, a picture or a sound of the project, or the address of its file.",
     "needs-sound-track": "Choose a sound track or a bus in the mixer, then try again.",
     "needs-prompt": "Say in a few words what to make or to look for, then try again.",
-    "not-playing": "The video does not play at {at} s. Move the playhead onto the video, then try again."
+    "not-playing": "The video does not play at {at} s. Move the playhead onto the video, then try again.",
+    "needs-clip": "Select a clip in the timeline first, then try again.",
+    "needs-clips": "Select at least {min} clips in the timeline, then try again.",
+    "clip-locked": "A clip is on a locked track. Unlock the track (its padlock), then try again.",
+    "nothing-to-change": "Nothing to change here. Check the clips chosen, their track and the times, then try again.",
+    "needs-media-file": "Choose a video, a sound or a picture of the project, or bring one in first.",
+    "needs-video-sound": "Choose a video clip that has its own sound, on an unlocked track.",
+    "empty-range": "The part chosen is empty: the file may be too short or unreadable. Choose another start and end, or bring the file in again.",
+    "needs-scene": "Choose a scene of the film by its name, then try again.",
+    "needs-plugin": "Choose a plugin of this project, then try again.",
+    "needs-reasons": "Write in a few sentences why this reference is good and how to see it (80 characters at least).",
+    "needs-files": "Write between 1 and {max} files of the scene at once, then try again.",
+    "needs-input": "Fill in {fields}, then try again.",
+    "needs-target": "Choose a picture of the project to compare with, or keep a style frame in the film plan first.",
+    "needs-plan": "A first film plan needs its idea, its kinds of picture, its scenes and its directions. Fill them in, then try again.",
+    "needs-assistant": "Connect an assistant in Settings, then try again.",
+    "needs-provider": "Connect a provider for this in Settings, Providers, then try again.",
+    "model-unreachable": "The model could not be downloaded. Check the internet connection, then try again."
   }
 }

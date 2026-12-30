@@ -5,7 +5,7 @@
 // agrees. It counts its rounds and each scene's failures within the turn, and
 // asks for takes of a scene that fails twice.
 
-import { isTalking, pointer, likeness, type Op, type ToolContext, type ToolType } from '@tramme/core';
+import { isTalking, likeness, pointer, ToolError, type Op, type ToolContext, type ToolType } from '@tramme/core';
 import { qualityChecksOf } from '../isolated-checks.ts';
 import { criticSystem, DONE_BAR, NO_USAGE, addUsage, parseVerdict, type Usage } from '@tramme/assistant';
 import { loadReferences, type Reference } from '../references/catalogue.ts';
@@ -134,7 +134,7 @@ const critique: ToolType<Input> = {
     if (limit <= 0) return measuredOnly('The critic is off (the setting "critic rounds" is 0): only what is measured ran. Fix it, and raise in the summary what you did not.');
     if (turn.rounds >= limit) return measuredOnly(`The critic's rounds are used (${turn.rounds} of ${limit}): finish, and say in the summary what is measured above and what the critic last asked for.`);
     const via = host.via();
-    if (!via) throw new Error('no assistant route is available for the critic');
+    if (!via) throw new ToolError('needs-assistant', 'no assistant route is available for the critic');
     if (!seesPictures(via.model)) return measuredOnly(`The critic needs a model that sees pictures: ${via.model} does not, so only what is measured ran. Choose a model that sees (a Claude, GPT or Gemini model, or a local vision model) to have the film reviewed.`);
 
     // the film in motion, the target and the plan: all the critic has
@@ -199,9 +199,9 @@ const sceneTakes: ToolType<TakesInput> = {
   },
   async run({ scene, make, keep }, ctx) {
     const root = ctx.doc.compositions[ctx.compId];
-    const wanted = scene.toLowerCase();
+    const wanted = (scene ?? '').toLowerCase();
     const found = scenesOf(ctx.doc, ctx.compId).find((s) => s.id === scene || s.name.toLowerCase() === wanted || s.comp === scene);
-    if (!found?.comp) throw new Error(`${scene}: no scene of that name that plays a composition of its own`);
+    if (!found?.comp) throw new ToolError('needs-scene', `${scene}: no scene of that name that plays a composition of its own`);
     const base = baseOf(found.comp), layerId = found.id;
     const all = Object.keys(ctx.doc.compositions).filter((c) => c === base || (baseOf(c) === base && TAKE.test(c)));
     if (keep) {

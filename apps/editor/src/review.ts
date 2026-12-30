@@ -3,7 +3,7 @@
 // are tools of the editor's vocabulary, run by the assistant before it sums
 // up (use_tool) or by the user from the / menu.
 
-import { groupIssues, likeness, pictureDiff, motionReport, REPORT_MAX, reportCounts, reportHead, reportLines, type MotionReport, type QualityIssue, type ToolContext, type ToolType, type TrammeDoc } from '@tramme/core';
+import { groupIssues, likeness, motionReport, pictureDiff, REPORT_MAX, reportCounts, reportHead, reportLines, ToolError, type MotionReport, type QualityIssue, type ToolContext, type ToolType, type TrammeDoc } from '@tramme/core';
 import { qualityChecksOf } from './isolated-checks.ts';
 import { editorEvaluator } from './evaluator.ts';
 import { sandboxedDoc } from './installed.ts';
@@ -217,7 +217,7 @@ const compare: ToolType<{ target?: string; t?: number; compId?: string }> = {
   async run({ target, t: at, compId }, ctx) {
     const plan = parsePlan(await ctx.readText(FILM_PLAN_PATH).catch(() => null));
     const want = target ?? plan?.target;
-    if (!want) throw new Error('give a target: an image asset of the project or a path in it, or keep a style frame in the film plan first (use_tool style-frames)');
+    if (!want) throw new ToolError('needs-target', 'give a target: an image asset of the project or a path in it, or keep a style frame in the film plan first (use_tool style-frames)');
     const asset = ctx.doc.assets[want];
     let url: string;
     if (asset?.type === 'image') url = ctx.assetUrl(want);

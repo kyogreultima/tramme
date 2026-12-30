@@ -4,7 +4,7 @@
 // the user from the / menu.
 
 import { signal } from '@preact/signals';
-import { pointer, type Op, type ToolType } from '@tramme/core';
+import { pointer, ToolError, type Op, type ToolType } from '@tramme/core';
 import { KEEP_PLUGIN } from './ai/answers.ts';
 import { api } from './api.ts';
 import { t } from './i18n/index.ts';
@@ -35,11 +35,11 @@ const keep: ToolType<{ plugin: string; name?: string }> = {
   ai: { when: 'the user wants to reuse a plugin (their brand, a node, a set of tools) in other projects' },
   async run({ plugin, name }, ctx) {
     const a = ctx.doc.assets[plugin];
-    if (!a || a.type !== 'module') throw new Error(`${plugin} is not a plugin of this project`);
+    if (!a || a.type !== 'module') throw new ToolError('needs-plugin', `${plugin} is not a plugin of this project`);
     const code = await ctx.readText(a.src);
     if (code === null) throw new Error(`file not found: ${a.src}`);
     const file = (name ?? a.src.split('/').pop() ?? '').toLowerCase();
-    if (!NAME.test(file)) throw new Error(`invalid name "${file}": lower case letters, digits, - and _, then .js`);
+    if (!NAME.test(file)) throw new ToolError('needs-choice', `invalid name "${file}": lower case letters, digits, - and _, then .js`);
     // installed on this device: the Plugins section of the settings lists it, every project can use it
     await installFile(file, code);
     await refreshLibrary();
@@ -52,7 +52,7 @@ const use: ToolType<{ name: string }> = {
   input: { type: 'object', properties: { name: { type: 'string', format: 'library', title: 'Plugin' } }, required: ['name'] },
   ai: { when: 'the user mentions a plugin of theirs from another project; list_nodes shows its nodes and tools once added' },
   async run({ name }, ctx) {
-    if (!NAME.test(name)) throw new Error(`invalid name "${name}"`);
+    if (!NAME.test(name)) throw new ToolError('needs-choice', `invalid name "${name}"`);
     if (name.startsWith('component-')) throw new Error(`${name} is a component, not a plugin: bring it in with component-use`);
     if (name.startsWith('reference-')) throw new Error(`${name} is a kept film (a reference), not a plugin: the references tool reads it`);
     const code = storageKind.peek() === 'folder' ? await installedCode(name) : await api.libraryGet(name);

@@ -42,6 +42,23 @@ const TOOL_ERRORS: Record<string, string> = {
   'needs-sound-track': m('toolErrors.needs-sound-track'),
   'needs-prompt': m('toolErrors.needs-prompt'),
   'not-playing': m('toolErrors.not-playing'),
+  'needs-clip': m('toolErrors.needs-clip'),
+  'needs-clips': m('toolErrors.needs-clips'),
+  'clip-locked': m('toolErrors.clip-locked'),
+  'nothing-to-change': m('toolErrors.nothing-to-change'),
+  'needs-media-file': m('toolErrors.needs-media-file'),
+  'needs-video-sound': m('toolErrors.needs-video-sound'),
+  'empty-range': m('toolErrors.empty-range'),
+  'needs-scene': m('toolErrors.needs-scene'),
+  'needs-plugin': m('toolErrors.needs-plugin'),
+  'needs-reasons': m('toolErrors.needs-reasons'),
+  'needs-files': m('toolErrors.needs-files'),
+  'needs-input': m('toolErrors.needs-input'),
+  'needs-target': m('toolErrors.needs-target'),
+  'needs-plan': m('toolErrors.needs-plan'),
+  'needs-assistant': m('toolErrors.needs-assistant'),
+  'needs-provider': m('toolErrors.needs-provider'),
+  'model-unreachable': m('toolErrors.model-unreachable'),
 };
 
 /** the media a tool needs, said by its kinds: a sound (or the sound of a video), a picture (a video or an image), a video, an image */

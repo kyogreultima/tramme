@@ -12,6 +12,7 @@ import { queryWords } from '../words.ts';
 import { loadReferences, REF_TAGS, type Reference } from './catalogue.ts';
 import { convergence, factsOf, isReferenceFile, parseOwn, referenceFile, type OwnReference } from './own.ts';
 import { searchReferences } from './search.ts';
+import { ToolError } from '@tramme/core';
 
 /** the user's kept films, read from the library; throws when the library cannot be reached */
 async function readOwn(): Promise<OwnReference[]> {
@@ -83,7 +84,7 @@ const keepReference: ToolType<{ title: string; why: string; tags: string[] }> = 
   },
   async run({ title, why, tags }, ctx) {
     const reasons = String(why ?? '').trim();
-    if (reasons.length < 80) throw new Error('why: the reasons in words are the entry; write at least 80 characters on the principle at work and how to see it');
+    if (reasons.length < 80) throw new ToolError('needs-reasons', 'why: the reasons in words are the entry; write at least 80 characters on the principle at work and how to see it');
     if (reasons.length > 900) throw new Error('why: at most 900 characters');
     const bad = (tags ?? []).filter((x) => !(REF_TAGS as readonly string[]).includes(x));
     if (bad.length || !tags?.length) throw new Error(`tags: ${bad.length ? `"${bad.join('", "')}" ${bad.length > 1 ? 'are' : 'is'} not in the list` : 'at least one tag'} (${REF_TAGS.join(', ')})`);

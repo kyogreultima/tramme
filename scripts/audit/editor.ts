@@ -1,5 +1,7 @@
 // The tools of the "/" menu run in the real editor, each in a new project, with a picture of what they made.
-//   node scripts/audit/editor.ts [--url http://127.0.0.1:8790] [--only title] [--part 0/3] [--media folder] [--out folder]
+//   node scripts/audit/editor.ts [--url http://127.0.0.1:8790] [--only title] [--part 0/3] [--media folder] [--out folder] [--lang fr] [--wait 700]
+// --wait: how long to let the picture draw before it is taken (ms); a computer without a graphics card needs several seconds.
+// It reads the editor in French by default (--lang en for English): what a person reads must be in their language (plan R1).
 // The editor must be running (docs of the plan, 0.5). --media: a folder with clip.mp4 and music.wav; without it the tools that need them are left out.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,7 +10,7 @@ import sharp from 'sharp';
 import { launch } from '../../packages/cli/src/browser.ts';
 
 const flag = (k: string) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? undefined : process.argv[i + 1]; };
-const url = flag('url') ?? 'http://127.0.0.1:8790', only = flag('only'), media = flag('media'), [part, parts] = (flag('part') ?? '0/1').split('/').map(Number);
+const lang = flag('lang') ?? 'fr', wait = Number(flag('wait') ?? 700), url = flag('url') ?? 'http://127.0.0.1:8790', only = flag('only'), media = flag('media'), [part, parts] = (flag('part') ?? '0/1').split('/').map(Number);
 const out = path.resolve(flag('out') ?? path.join(os.tmpdir(), 'tramme-audit')), sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(out, { recursive: true });
 
@@ -35,7 +37,16 @@ if (media) files.push(['clip', 'clip.mp4', 'video', 'video/mp4', fs.readFileSync
 const { browser, page } = await launch({ quiet: true });
 await page.setViewport({ width: 1600, height: 1000, deviceScaleFactor: 1 });
 // the guided tours stay closed: they open over the picture (KEY in apps/editor/src/tours/engine.ts)
-await page.evaluateOnNewDocument(() => { try { localStorage.setItem('tramme.tours', JSON.stringify({ seen: {}, auto: false })); } catch { /* not a page of the editor */ } });
+await page.evaluateOnNewDocument((language) => {
+  try {
+    localStorage.setItem('tramme.tours', JSON.stringify({ seen: {}, auto: false }));
+    localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), language }));
+  } catch { /* not a page of the editor */ }
+}, lang);
+// the words of the computer it runs on (no graphics card here), said once above the sheet and not as a fault of each tool
+const MESSAGES = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, `../../apps/editor/src/i18n/${lang}.json`), 'utf8'));
+const MACHINE = [MESSAGES.editor.softwareGpu as string];
+const machine = new Set<string>();
 const thrown: string[] = [];
 page.on('pageerror', (e) => thrown.push(String((e as Error).message).slice(0, 160)));
 /** a tool run as the menu does: its proposal is accepted */
@@ -67,9 +78,10 @@ for (const [k, [tool, input, at = 2, holds]] of jobs.entries()) {
   if (holds === 'film') await run('insert_clip', `{ asset: 'clip', at: 0 }`);
   const said = await run(tool, input);
   await page.evaluate((t) => { const e = (window as any).__tramme; e.select([]); e.setTime(t); }, at);
-  await sleep(700);
+  await sleep(wait);
   const error = await page.evaluate(() => { const S = (window as any).__tramme.S; return [S.renderError.value, ...S.toasts.value.filter((x: any) => x.kind === 'error').map((x: any) => x.text)].filter(Boolean).join(' / '); });
-  const bad = [...said.filter((x) => /^(FAILED|error)/.test(x)), error, ...thrown].filter(Boolean);
+  const told = error.split(' / ').filter((x) => { if (MACHINE.includes(x)) { machine.add(x); return false; } return true; }).join(' / ');
+  const bad = [...said.filter((x) => /^(FAILED|error)/.test(x)), told, ...thrown].filter(Boolean);
   if (bad.length) { failed++; console.log(`${tool} ${input}\n   ${bad.join('\n   ')}`); }
   const clip = await page.evaluate(() => { const b = [...document.querySelectorAll('canvas')].map((x) => x.getBoundingClientRect()).sort((p, q) => q.width * q.height - p.width * p.height)[0]; return { x: Math.max(0, b.x), y: Math.max(0, b.y), width: b.width, height: b.height }; });
   const left = (k % cols) * (tw + 4), top = Math.floor(k / cols) * (th + 24);
@@ -78,6 +90,7 @@ for (const [k, [tool, input, at = 2, holds]] of jobs.entries()) {
 }
 const file = path.join(out, `tools-${part}.jpg`);
 if (tiles.length) await sharp({ create: { width: cols * (tw + 4), height: Math.ceil(jobs.length / cols) * (th + 24), channels: 3, background: '#333' } }).composite(tiles).jpeg({ quality: 86 }).toFile(file);
+for (const x of machine) console.log(`this computer: ${x}`);
 console.log(`${jobs.length} tools, ${failed} to look at, ${file}`);
 await browser.close();
 process.exit(failed ? 1 : 0);

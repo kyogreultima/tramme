@@ -44,8 +44,8 @@ describe('the errors of the tools', () => {
     const fr = (FR as unknown as { toolErrors: Record<string, string> }).toolErrors;
     for (const code of TOOL_ERROR_CODES) {
       // in English here (the tests' language), in French in the catalogue; each says what to do
-      expect(toolErrorText({ code, values: {} }), code).toMatch(/\b(Choose|Select|Transcribe|Bring|Write|Give|Make|Move|Keep|Follow|Cut out|Place|Say|try again)\b/i);
-      expect(fr[code], code).toMatch(/(Choisissez|Sélectionnez|Transcrivez|Importez|Écrivez|Donnez|Créez|Placez|Gardez|Suivez|Détourez|Dites|réessayez)/i);
+      expect(toolErrorText({ code, values: {} }), code).toMatch(/\b(Choose|Select|Transcribe|Bring|Write|Give|Make|Move|Keep|Follow|Cut out|Place|Say|Unlock|Check|Fill in|Connect|try again)\b/i);
+      expect(fr[code], code).toMatch(/(Choisissez|Sélectionnez|Transcrivez|Importez|Écrivez|Donnez|Créez|Placez|Gardez|Suivez|Détourez|Dites|Déverrouillez|Vérifiez|Remplissez|Connectez|réessayez)/i);
     }
     expect(toolErrorText(noPicture())).toContain('Choose a video or a picture');
     // a code the interface does not word: the tool's own words are kept

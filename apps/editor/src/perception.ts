@@ -267,7 +267,7 @@ type Detector = (image: unknown, opts: { threshold: number }) => Promise<Detecti
 /** a model loaded on first use and kept; a failed load is tried again next time */
 export function onDemand<T>(what: string, load: () => Promise<T>): () => Promise<T> {
   let loading: Promise<T> | null = null;
-  return () => (loading ??= load().catch((e) => { loading = null; throw new Error(`${what} could not load: ${(e as Error).message}`); }));
+  return () => (loading ??= load().catch((e) => { loading = null; throw new ToolError('model-unreachable', `${what} could not load: ${(e as Error).message}`); }));
 }
 
 const PIPELINES = new Map<string, () => Promise<unknown>>();
