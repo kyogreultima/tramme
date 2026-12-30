@@ -2008,6 +2008,10 @@
     "swapWith": "Échanger avec…",
     "soundHere": "Le son de cette case"
   },
+  "bars": {
+    "done": "Bandes noires retirées",
+    "none": "Aucune bande noire trouvée"
+  },
   "panel": {
     "subtitlesNeedVideo": "{name} : déposez les sous-titres sur une vidéo, ou choisissez d'abord la vidéo.",
     "subtitlesEmpty": "{name} ne contient aucun sous-titre lisible.",
@@ -3336,6 +3340,22 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Remove black bars": "Retirer les bandes noires",
+    "finds the black bars of a video (top and bottom, or the sides) on eight of its pictures, and enlarges the picture just enough to fill the layer without them; the layer keeps its place and outline": "trouve les bandes noires d’une vidéo (en haut et en bas, ou sur les côtés) sur huit de ses images, et agrandit l’image juste assez pour remplir le calque sans elles ; le calque garde sa place et son contour",
+    "Denoise over time": "Débruiter dans le temps",
+    "the grain of a video averaged away with the frames around each one, what moves kept sharp": "le grain d’une vidéo fondu avec les images autour de chacune, ce qui bouge restant net",
+    "Frames each side": "Images de chaque côté",
+    "how many frames before and after are read: more smooths more and costs more": "combien d’images avant et après sont lues : plus lisse davantage et coûte plus",
+    "how different a frame may be at a pixel and still count: more smooths more, and can leave ghosts of what moves": "jusqu’à quel écart une image compte encore en un point : plus lisse davantage, et peut laisser des fantômes de ce qui bouge",
+    "Deflicker": "Supprimer le scintillement",
+    "the flicker of lamps evened out: each frame as bright as the frames around it": "le scintillement des lampes lissé : chaque image aussi claire que celles qui l’entourent",
+    "how many frames before and after its brightness is compared with": "à combien d’images avant et après sa luminosité est comparée",
+    "Remove a fixed object": "Retirer un objet fixe",
+    "a logo or a date stamped on the picture taken away, its place filled from around it": "un logo ou une date incrustés dans l’image retirés, leur place remplie depuis ce qui l’entoure",
+    "the box to fill, as fractions of the layer's box": "la zone à remplir, en fractions du cadre du calque",
+    "Soft edge": "Bord adouci",
+    "Times larger": "Fois plus grand",
+    "2, 4 or 8 times its size, in steps of 2: each step enlarges the one before": "2, 4 ou 8 fois sa taille, par étapes de 2 : chaque étape agrandit la précédente",
     "the picture in the picture as a rectangle or a circle (a rectangle by default)": "l’image dans l’image en rectangle ou en cercle (un rectangle par défaut)",
     "Corner radius (px)": "Rayon des coins (px)",
     "every panel's corners rounded (square by default)": "les coins de chaque case arrondis (carrés par défaut)",

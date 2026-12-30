@@ -235,7 +235,7 @@ const track: ToolType<TrackArgs> = {
 };
 
 /** the file at a small size, as luma, at each time asked, and where its shots change; a few pictures kept for the contact sheet */
-async function readLooks(ctx: ToolContext, vt: InputVideoTrack, times: number[]) {
+export async function readLooks(ctx: ToolContext, vt: InputVideoTrack, times: number[]) {
   const W = vt.displayWidth, H = vt.displayHeight, k = Math.min(1, LOOK / Math.max(W, H)), sw = Math.round(W * k), sh = Math.round(H * k);
   const look = canvas(sw, sh), sink = new CanvasSink(vt, { width: sw, height: sh, fit: 'fill', poolSize: 2 });
   const frames: GrayFrame[] = [], cuts: boolean[] = [], kept = new Map<number, HTMLCanvasElement>(), keepEvery = Math.max(1, Math.floor(times.length / 12));

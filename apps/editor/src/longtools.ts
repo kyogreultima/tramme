@@ -15,6 +15,8 @@ import { chosenModel } from './settings.ts';
 import { enlargeWithModel } from './esrgan-run.ts';
 import { RifeRun } from './rife.ts';
 import { madeBy } from './models.ts';
+import { fetchVideoRange } from '@tramme/render';
+import { ALL_FORMATS, Input, UrlSource } from 'mediabunny';
 import { t } from './i18n/index.ts';
 
 /** the layers of the composition showing an asset, and the asset of a layer or the one named */
@@ -29,13 +31,26 @@ function targetOf(ctx: Parameters<ToolType['run']>[1], wanted: string | undefine
   return { asset, a: ctx.doc.assets[asset], layers, c };
 }
 
-const upscale: ToolType<{ asset?: string }> = {
+/** how many 2× passes make an enlargement of `factor` (2, 4 or 8): each pass enlarges the one before (plan N16.1) */
+export const passesFor = (factor: number) => Math.max(1, Math.round(Math.log2(Math.max(2, Math.min(8, factor)))));
+
+const upscale: ToolType<{ asset?: string; factor?: number }> = {
   name: 'upscale', title: 'Enlarge a picture or a video', description: 'makes a picture or a video twice its size (a small source in a large composition), saved as a new asset the layers showing it then use; the original is kept. A video is a long job: it says how long, and resumes where it stopped',
-  input: { type: 'object', properties: { asset: { type: 'string', format: 'asset', assetType: ['image', 'video'], title: 'Picture or video', description: 'the selected layer\'s by default' } } },
+  input: { type: 'object', properties: {
+    asset: { type: 'string', format: 'asset', assetType: ['image', 'video'], title: 'Picture or video', description: 'the selected layer\'s by default' },
+    factor: { type: 'integer', enum: [2, 4, 8], default: 2, title: 'Times larger', description: '2, 4 or 8 times its size, in steps of 2: each step enlarges the one before' },
+  } },
   ai: { when: 'a source smaller than the frame it fills (a 720p clip in a 4K film, a small logo shown large): enlarge it once before it is shown big', avoid: 'a source already as large as it is shown (nothing to gain, a long wait for a video)' },
   async run(a, ctx) {
     const { asset, a: src, layers, c } = targetOf(ctx, a.asset, ['image', 'video']);
-    const id = `${asset}-2x`.slice(0, 64), had = !!ctx.doc.assets[id];
+    let passes = passesFor(a.factor ?? 2), times = 2 ** passes, capped = '';
+    // a video no larger than encoders take (8192 px a side): fewer steps when the source is already large
+    if (src.type === 'video' && passes > 1) {
+      const input = new Input({ source: new UrlSource(ctx.assetUrl(asset), { fetchFn: fetchVideoRange }), formats: ALL_FORMATS });
+      const w = await input.getPrimaryVideoTrack().then((v) => (v ? Math.max(v.displayWidth, v.displayHeight) : 0)).catch(() => 0).finally(() => input.dispose());
+      while (passes > 1 && w * 2 ** passes > 8192) { passes--; times = 2 ** passes; capped = ` (${times} times: more would pass 8192 px)`; }
+    }
+    const id = `${asset}-${times}x`.slice(0, 64), had = !!ctx.doc.assets[id], file = times > 2 ? `${asset}-${times}x` : asset;
     let path: string, made = 'lanczos', engine = '';
     if (src.type === 'image') {
       ctx.progress?.(0, 1, t('longjob.enlarging'));
@@ -43,29 +58,37 @@ const upscale: ToolType<{ asset?: string }> = {
       pic.g.drawImage(img, 0, 0);
       // the network the settings choose, when one is: the core's Lanczos when it is not, or when the network cannot load
       const entry = chosenModel('upscale');
-      let enlarged = null as ReturnType<typeof enlarge> | null;
-      if (entry.adapter.kind === 'esrgan') {
-        try { enlarged = await enlargeWithModel(entry, rgbaOf(pic.c), (d, n) => ctx.progress?.(d, n, t('longjob.enlarging')), ctx.signal); made = madeBy(entry); }
-        catch (e) { if ((e as Error).name === 'AbortError') throw e; engine = `${entry.name} could not run (${(e as Error).message}): Lanczos used instead`; }
+      let step: ReturnType<typeof enlarge> = rgbaOf(pic.c), model = entry.adapter.kind === 'esrgan';
+      for (let k = 0; k < passes; k++) {
+        let enlarged = null as ReturnType<typeof enlarge> | null;
+        if (model) {
+          try { enlarged = await enlargeWithModel(entry, step, (d, n) => ctx.progress?.(k * n + d, passes * n, t('longjob.enlarging')), ctx.signal); made = madeBy(entry); }
+          catch (e) { if ((e as Error).name === 'AbortError') throw e; engine = `${entry.name} could not run (${(e as Error).message}): Lanczos used instead`; model = false; }
+        }
+        step = enlarged ?? enlarge(step, 2);
       }
-      const big = canvasOf(enlarged ?? enlarge(rgbaOf(pic.c), 2));
+      const big = canvasOf(step);
       const blob = await new Promise<Blob>((res, rej) => big.toBlob((b) => (b ? res(b) : rej(new Error('the picture could not be encoded'))), 'image/png'));
-      path = await ctx.writeFile(`assets/upscale/${asset}.png`, blob);
+      path = await ctx.writeFile(`assets/upscale/${file}.png`, blob);
     } else {
       const { blob } = await runVideoJob(ctx, {
         id: jobId(`upscale-${asset}`, src), url: ctx.assetUrl(asset), step: t('longjob.enlarging'),
-        size: (w, h) => [w * 2, h * 2],
-        frames: (f: Frame) => [{ picture: canvasOf(enlarge(rgbaOf(f.picture), 2)), timestamp: f.timestamp, duration: f.duration }],
+        size: (w, h) => [w * times, h * times],
+        frames: (f: Frame) => {
+          let step: ReturnType<typeof enlarge> = rgbaOf(f.picture);
+          for (let k = 0; k < passes; k++) step = enlarge(step, 2);
+          return [{ picture: canvasOf(step), timestamp: f.timestamp, duration: f.duration }];
+        },
       });
-      path = await ctx.writeFile(`assets/upscale/${asset}.mp4`, blob);
+      path = await ctx.writeFile(`assets/upscale/${file}.mp4`, blob);
     }
-    const value = { ...src, src: path, name: `${src.name ?? asset} · ×2`, ...(src.box ? { box: src.box.map((v) => v * 2) as [number, number, number, number] } : {}) };
+    const value = { ...src, src: path, name: `${src.name ?? asset} · ×${times}`, ...(src.box ? { box: src.box.map((v) => v * times) as [number, number, number, number] } : {}) };
     delete (value as { hash?: string }).hash;
     const ops: Op[] = [{ op: had ? 'replace' : 'add', path: pointer('assets', id), value }];
     for (const l of layers) ops.push({ op: 'replace', path: pointer('compositions', ctx.compId, 'layers', l, 'props', c.layers[l].type), value: id });
     return {
       ops, reload: had ? [id] : [], label: t('longjob.enlarged'), notice: t('longjob.enlarged'),
-      text: `${asset} enlarged twice by ${made} (asset "${id}"); ${layers.length ? `the layers ${layers.join(', ')} now show it, at the same size on screen` : 'no layer showed it here'}. The original stays in the project.${engine ? ` ${engine}.` : ''}`,
+      text: `${asset} enlarged ${times} times by ${made}${passes > 1 ? ` in ${passes} steps of 2` : ''}${capped} (asset "${id}"); ${layers.length ? `the layers ${layers.join(', ')} now show it, at the same size on screen` : 'no layer showed it here'}. The original stays in the project.${engine ? ` ${engine}.` : ''}`,
     };
   },
 };

@@ -2008,6 +2008,10 @@
     "swapWith": "Swap with…",
     "soundHere": "Sound from this panel"
   },
+  "bars": {
+    "done": "Black bars taken away",
+    "none": "No black bars found"
+  },
   "panel": {
     "subtitlesNeedVideo": "{name}: drop the subtitles on a video, or choose the video first.",
     "subtitlesEmpty": "{name} holds no subtitle that could be read.",

@@ -107,6 +107,8 @@ export interface DrawEnv {
   onWaiting?: (layerId: string, prop: string) => void;
   /** a layer of the composition evaluated at this instant (or at composition time `t`), even hidden (layer inputs of effects) */
   layerAt?: (layerId: string, t?: number) => EvaluatedLayer | null;
+  /** the hosts at composition time `t`: a layer drawn as it was then reads its media at that time (a video's frame, plan N16.2) */
+  hostAt?: (t: number) => HostFactory;
   /** a morph between two scenes drawn at p, in the incoming scene's frame (plan G9): false when it cannot be */
   morph?: (ctx: CanvasRenderingContext2D, into: EvaluatedLayer, fromId: string, p: number, links: string) => boolean;
   /** the preview while it plays: a layer with a heavy effect has its effects worked out at half size (plan H16); exports never */
@@ -273,7 +275,7 @@ const SHEET_PIXELS = 24_000_000;
  * (`upTo`, its id), side by side in one picture (columns, then rows, from the top left; a null draws nothing):
  * the cells are the size of the layer's canvas (w × h, at x, y in the frame), smaller when they would take too much
  */
-function frameSheet(layers: (EvaluatedLayer | null)[], upTo: string, parent: DOMMatrix, w: number, h: number, x: number, y: number, env: DrawEnv): { ctx: CanvasRenderingContext2D; grid: [number, number, number] } {
+function frameSheet(layers: (EvaluatedLayer | null)[], upTo: string, parent: DOMMatrix, w: number, h: number, x: number, y: number, env: DrawEnv, at_: (number | null)[] = []): { ctx: CanvasRenderingContext2D; grid: [number, number, number] } {
   const n = layers.length, cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
   const s = Math.min(1, Math.sqrt(SHEET_PIXELS / Math.max(1, n * w * h)));
   const cw = Math.max(1, Math.floor(w * s)), ch = Math.max(1, Math.floor(h * s));
@@ -285,7 +287,9 @@ function frameSheet(layers: (EvaluatedLayer | null)[], upTo: string, parent: DOM
       const at = B.effects.findIndex((f) => f.id === upTo);
       one.save(); one.setTransform(1, 0, 0, 1, 0, 0); one.clearRect(0, 0, w, h); one.restore();
       one.setTransform(new DOMMatrix([1, 0, 0, 1, -x, -y]).multiply(parent));
-      drawLayer(one, { ...B, effects: at >= 0 ? B.effects.slice(0, at) : [], layer: { ...B.layer, blend: undefined } }, inner);
+      // each drawn with the hosts of its own time, so a video shows its frame of then (a shape needs only its props)
+      const when = at_[i], here = when !== null && when !== undefined && env.hostAt ? { ...inner, host: env.hostAt(when), t: when } : inner;
+      drawLayer(one, { ...B, effects: at >= 0 ? B.effects.slice(0, at) : [], layer: { ...B.layer, blend: undefined } }, here);
       ctx.drawImage(one.canvas, 0, 0, w, h, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch);
     });
   } finally { env.pool.release(one); }
@@ -698,7 +702,7 @@ function paintLayer(ctx: CanvasRenderingContext2D, L: EvaluatedLayer, env: DrawE
         const start = L.layer.in ?? 0, now = env.t - start, span = (L.layer.out ?? Infinity) - start;
         const times = type.frames(e.props as never, now, env.host(L.id).fps ?? 30).slice(0, 16);
         if (!times.length) continue;
-        const sheet = frameSheet(times.map((lt) => lt < 0 || lt > span ? null : env.layerAt!(L.id, start + lt)), e.id, parent!, off.canvas.width, off.canvas.height, x, y, env);
+        const sheet = frameSheet(times.map((lt) => lt < 0 || lt > span ? null : env.layerAt!(L.id, start + lt)), e.id, parent!, off.canvas.width, off.canvas.height, x, y, env, times.map((lt) => start + lt));
         sheets.push(sheet.ctx);
         frames.set(e, { canvas: sheet.ctx.canvas, grid: sheet.grid });
       }

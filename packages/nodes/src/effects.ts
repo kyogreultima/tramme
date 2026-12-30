@@ -2326,6 +2326,116 @@ export const echo: EffectType<{ count: number; gap: number; decay: number; mode:
   gl: { code: echoCode('pow(u_decay, i + 1.0)') },
 };
 
+/** the frames around this one, `n` on each side, nearest first: the times a repair over time reads (plan N16.2) */
+const around = (n: number, t: number, fps: number) => Array.from({ length: Math.max(1, Math.min(3, Math.round(n))) }, (_, k) => [t - (k + 1) / fps, t + (k + 1) / fps]).flat();
+
+/**
+ * Noise taken out over time (plan N16.2): each pixel averaged with the same pixel in the frames around it, a frame
+ * counting less the more it differs there, so what moves keeps its edges while the grain, different in every
+ * frame, melts away.
+ */
+export const denoiseTime: EffectType<{ frames: number; strength: number; around: string | null }> = {
+  type: 'fx.denoiseTime', title: 'Denoise over time', category: 'Finishing', stage: 'layer',
+  description: 'the grain of a video averaged away with the frames around each one, what moves kept sharp',
+  props: {
+    frames: { type: 'number', default: 2, min: 1, max: 3, step: 1, label: 'Frames each side', animatable: false, description: 'how many frames before and after are read: more smooths more and costs more' },
+    strength: { type: 'number', default: 0.06, min: 0.01, max: 0.3, step: 0.01, label: 'Strength', description: 'how different a frame may be at a pixel and still count: more smooths more, and can leave ghosts of what moves' },
+    around: FRAMES_PROP,
+  },
+  frames: (p, t, fps) => around(p.frames, t, fps),
+  canvas2d: { reach: () => Infinity },
+  gl: { code: `#include <frames>
+vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv), acc = c;
+  float sum = 1.0;
+  for (int k = 0; k < 6; k++) {
+    float i = float(k);
+    if (i >= u_around_grid.z) continue;
+    vec4 f = frameOf(u_around, u_around_grid, i, uv);
+    if (f.a <= 0.0) continue;
+    // how far the frame is from this one here, in light: grain differs a little, what moved differs a lot
+    float d = dot((f - c).rgb, vec3(0.2126, 0.7152, 0.0722));
+    float w = exp(-d * d / (2.0 * u_strength * u_strength));
+    acc += f * w; sum += w;
+  }
+  return acc / sum;
+}` },
+};
+
+/**
+ * Lights that flicker (plan N16.2), the strobe of mains-powered lamps filmed at another rate: each frame's
+ * brightness, measured on 16 points spread over it, brought to the mean of the frames around it.
+ */
+export const deflicker: EffectType<{ frames: number; strength: number; around: string | null }> = {
+  type: 'fx.deflicker', title: 'Deflicker', category: 'Finishing', stage: 'layer',
+  description: 'the flicker of lamps evened out: each frame as bright as the frames around it',
+  props: {
+    frames: { type: 'number', default: 3, min: 1, max: 3, step: 1, label: 'Frames each side', animatable: false, description: 'how many frames before and after its brightness is compared with' },
+    strength: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: 'Strength' },
+    around: FRAMES_PROP,
+  },
+  frames: (p, t, fps) => around(p.frames, t, fps),
+  canvas2d: { reach: () => Infinity },
+  gl: { code: `#include <frames>
+float luma(vec4 c) { return dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); }
+// a frame's brightness on a 4 × 4 grid of points; -1: this frame
+float meanOf(float i, out bool seen) {
+  float s = 0.0, a = 0.0;
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+    vec2 q = (vec2(float(x), float(y)) + 0.5) / 4.0;
+    vec4 f = i < 0.0 ? texture(uImage, q) : frameOf(u_around, u_around_grid, i, q);
+    s += luma(f); a += f.a;
+  }
+  seen = a > 0.0;
+  return s / 16.0;
+}
+vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv);
+  bool seen;
+  float here = meanOf(-1.0, seen), sum = here, n = 1.0;
+  for (int k = 0; k < 6; k++) {
+    float i = float(k);
+    if (i >= u_around_grid.z) continue;
+    float m = meanOf(i, seen);
+    if (seen) { sum += m; n += 1.0; }
+  }
+  float g = here > 0.002 ? clamp((sum / n) / here, 0.5, 2.0) : 1.0;
+  return vec4(min(c.rgb * mix(1.0, g, u_strength), vec3(c.a)), c.a);
+}` },
+};
+
+/**
+ * Something fixed on the screen taken away (plan N16.3): a logo, a date stamped on the picture. The box is filled
+ * from its edges, each point a blend of the four edge points facing it, nearer ones counting more; a soft rim hides
+ * the seam.
+ */
+export const removeObject: EffectType<{ center: [number, number]; size: [number, number]; feather: number }> = {
+  type: 'fx.removeObject', title: 'Remove a fixed object', category: 'Finishing', stage: 'layer',
+  description: 'a logo or a date stamped on the picture taken away, its place filled from around it',
+  props: {
+    center: { type: 'vec2', default: [0.85, 0.1], step: 0.01, label: 'Centre', description: 'in the layer\'s box: 0, 0 its top left, 1, 1 its bottom right' },
+    size: { type: 'vec2', default: [0.15, 0.08], step: 0.01, label: 'Size', description: 'the box to fill, as fractions of the layer\'s box' },
+    feather: { type: 'number', default: 4, min: 0, max: 40, step: 0.5, unit: 'px', label: 'Soft edge' },
+  },
+  canvas2d: { reach: () => 0 },
+  gl: { code: `${BOX_POINT}
+vec4 effect(vec2 uv) {
+  vec4 c = texture(uImage, uv);
+  vec2 p = uv * uRes, half_ = abs(boxPoint(u_center + u_size * 0.5) - boxPoint(u_center - u_size * 0.5)) * 0.5, mid = boxPoint(u_center);
+  vec2 lo = mid - half_ - 1.0, hi = mid + half_ + 1.0;
+  float f = max(u_feather * uScale, 0.0);
+  vec2 inside = min(p - lo, hi - p);
+  float edge = min(inside.x, inside.y);
+  if (edge <= -f) return c;
+  // the four edge points facing p, each weighted by how near it is
+  vec4 L = texture(uImage, vec2(lo.x, p.y) / uRes), Rt = texture(uImage, vec2(hi.x, p.y) / uRes);
+  vec4 T = texture(uImage, vec2(p.x, lo.y) / uRes), B = texture(uImage, vec2(p.x, hi.y) / uRes);
+  float dl = max(p.x - lo.x, 1.0), dr = max(hi.x - p.x, 1.0), dt = max(p.y - lo.y, 1.0), db = max(hi.y - p.y, 1.0);
+  vec4 fill = (L / dl + Rt / dr + T / dt + B / db) / (1.0 / dl + 1.0 / dr + 1.0 / dt + 1.0 / db);
+  return mix(c, fill, f > 0.0 ? smoothstep(-f, f, edge) : step(0.0, edge));
+}` },
+};
+
 export const trail: EffectType<{ length: number; copies: number; strength: number; frames: string | null }> = {
   type: 'fx.trail', title: 'Trail', category: 'Time', stage: 'layer',
   description: 'a smear of the layer\'s recent past behind it, fading towards the oldest: speed lines made of the thing itself',
