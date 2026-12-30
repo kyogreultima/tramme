@@ -195,10 +195,10 @@ function apply(label: string, ops: Op[], source: string): boolean {
   try {
     // the compositions that follow their content take their new duration in the same step (plan L12)
     // the other formats of a film take the same change of content in the same step (plan S5.2)
-    const fitted = withFitContent(history.doc, ops);
-    // the film as it stands, offered before the change (an automatic version, plan S8.1)
-    hooks.beforeChange?.(history.doc, fitted, source);
+    const fitted = withFitContent(history.doc, ops), before = history.doc;
     history.apply({ label, ops: [...fitted, ...linkedOps(history.doc, fitted)], source });
+    // the film as it stood before a change that went through (an automatic version, plan S8.1)
+    hooks.beforeChange?.(before, fitted, source);
   } catch (e) {
     S.draft.value = null;
     toast((e as Error).message, 'error', 7000);
@@ -314,7 +314,7 @@ export function rejectProposal() {
 /** called after each save (the thumbnail follows) */
 export const hooks = {
   afterSave: null as null | (() => void),
-  /** called before each change with the film as it was, the change and where it comes from (main.tsx: automatic versions) */
+  /** called after each change with the film as it was before it, the change and where it comes from (main.tsx: automatic versions) */
   beforeChange: null as null | ((before: TrammeDoc, ops: Op[], source: string) => void),
   /** what a change needs copied into the project, and its files (installed.ts, set when a project opens) */
   copies: null as null | ((doc: TrammeDoc, ops: Op[]) => { ops: Op[]; files: [string, Blob][]; names: string[] } | null),

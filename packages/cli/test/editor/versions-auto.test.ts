@@ -38,10 +38,11 @@ describe.skipIf(!CHROME)('versions kept on their own', () => {
       await until(() => file('thumbnail.webp').then((r) => r.ok || null), 'the project picture');
 
       // the three taken out at once: the film before it kept on its own, with the picture of the last save
-      await page.evaluate(() => {
+      const deleted = await page.evaluate(() => {
         const T = (window as any).__tramme, c = T.S.compId.peek();
-        T.commit('Delete', ['a', 'b', 'c'].map((id) => ({ op: 'remove', path: `/compositions/${c}/layers/${id}` })));
+        return T.commit('Delete', [...['a', 'b', 'c'].map((id) => ({ op: 'remove', path: `/compositions/${c}/layers/${id}` })), ...[2, 1, 0].map((k) => ({ op: 'remove', path: `/compositions/${c}/order/${k}` }))]);
       });
+      expect(deleted).toBe(true);
       const before = await until(async () => (await index())?.versions.find((v) => v.auto) ?? null, 'the version before the change');
       expect(before.label).toContain('Before layers were taken out');
       expect(before.thumb).toBeTruthy();
