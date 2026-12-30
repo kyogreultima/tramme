@@ -2289,6 +2289,10 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **S3 · Ranger ses projets** `fonction` `lu` `M`
   - La recherche par nom existe. Ajouter : dossiers, étiquettes, favoris, tri (date, nom, durée, format), sélection multiple, vignette animée au survol, taille occupée, projets récents ailleurs que sur l'accueil.
+  - Découpée en trois sous-cases (le format sur quatre stockages, l'accueil, l'éditeur : plus de dix fichiers) :
+  - [ ] **S3.1** Le classement dans le projet : le manifeste porte un dossier, des étiquettes et un favori (schéma, API, stockage du navigateur, application de bureau), changés par `PATCH`, refusés s'ils sont mal formés ; une copie garde son dossier et ses étiquettes, pas son favori.
+  - [ ] **S3.2** L'accueil range : tri par date, nom, durée ou format, favoris en tête ; dossiers et étiquettes en filtres ; sélection multiple (Maj ou Ctrl, appui long au doigt) et actions groupées (dossier, étiquette, favori, supprimer) ; la taille qu'occupe chaque projet.
+  - [ ] **S3.3** Vignette animée et projets récents : au survol d'une carte, le moteur joue le film en petit ; les derniers projets ouverts dans un menu de la barre du haut de l'éditeur.
 
 - [ ] **S4 · Corbeille** `fonction` `mesuré` `M`
   - Supprimer un projet l'efface pour de bon (« To keep it, first save its .tramme archive »). Corbeille de 30 jours, restauration, « Vider », place libérée annoncée ; même chose sur l'ordinateur et dans le navigateur. Annuler la suppression pendant 10 s dans tous les cas.
