@@ -5,6 +5,7 @@ import type { MenuItem } from './controls.tsx';
 import { openMenu } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { sheetOpen } from './ShortcutSheet.tsx';
+import { howToOpen } from './HowTo.tsx';
 import { isSeen, resetSeen, setAutoTours, startTour, toursFor, toursState, toursVersion, type TourPage } from '../tours/engine.ts';
 import { t } from '../i18n/index.ts';
 
@@ -13,7 +14,11 @@ export function helpMenu(e: MouseEvent, page: TourPage) {
   const tours = toursFor(page);
   const items: MenuItem[] = [
     // the keys of the editor (plan S9.1), where it has them
-    ...(page === 'editor' ? [{ label: t('shortcutSheet.title'), icon: 'keyboard', hint: '?', onClick: () => { sheetOpen.value = true; } } as MenuItem, 'sep' as const] : []),
+    ...(page === 'editor' ? [
+      { label: t('howto.title'), icon: 'help', onClick: () => { howToOpen.value = true; } } as MenuItem,
+      { label: t('shortcutSheet.title'), icon: 'keyboard', hint: '?', onClick: () => { sheetOpen.value = true; } } as MenuItem,
+      'sep' as const,
+    ] : []),
     { section: t('common.guidedTours') },
   ];
   if (!tours.length) items.push({ label: t('help.noTourForThis'), disabled: true, onClick: () => {} });

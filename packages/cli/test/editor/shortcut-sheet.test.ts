@@ -30,7 +30,7 @@ describe.skipIf(!CHROME)('the shortcut sheet', () => {
       await page.emulateMediaType('print');
       const shown = await page.evaluate(() => [...document.body.children].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.className));
       expect(shown).toEqual(['modal-back']);
-      await page.emulateMediaType(null);
+      await page.emulateMediaType(undefined);
       await page.evaluate(() => document.body.classList.remove('printing-sheet'));
 
       await page.keyboard.press('Escape');
@@ -39,7 +39,8 @@ describe.skipIf(!CHROME)('the shortcut sheet', () => {
       await page.click('[data-tour="help"]');
       await page.waitForSelector('.menu-item');
       const items = await page.$$('.menu-item');
-      await items[0].click();
+      const names = await Promise.all(items.map((i) => i.evaluate((e) => e.textContent ?? '')));
+      await items[names.findIndex((n) => n.includes('Keyboard shortcuts'))].click();
       await page.waitForSelector('[data-shortcut-sheet]');
     } finally {
       await p.close();

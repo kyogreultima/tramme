@@ -1326,3 +1326,9 @@ svg.i.flip { transform: rotate(180deg); }
   body.printing-sheet .modal-head button, body.printing-sheet .shortcut-sheet-bar { display: none; }
   body.printing-sheet .shortcut-sheet-row kbd { color: #000; }
 }
+.howto { display: flex; flex-direction: column; gap: 10px; min-width: min(520px, 86vw); }
+.howto-list { display: flex; flex-direction: column; max-height: 60vh; overflow: auto; }
+.howto-q { display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 4px; text-align: left; background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; border-radius: var(--r-xs); }
+.howto-q:hover { background: var(--hover); }
+.howto-a { padding: 0 4px 10px 22px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.howto-a p { margin: 0; color: var(--text-2); }
