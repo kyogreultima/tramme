@@ -26,6 +26,7 @@ const ARROW = /-{3,}>?|-\.+->|={2,}>|-->/;
 export function parseDiagram(text) {
   if (typeof text === 'object' && text !== null) return parseJson(text);
   if (isIndented(text)) return parseIndented(text);
+  if (/^\s*timeline\b/i.test(String(text ?? ''))) return parseTimeline(text);
   const out = { direction: null, nodes: [], edges: [], groups: [] };
   const ids = new Set();
   const node = (id, rest, line) => {
@@ -133,10 +134,10 @@ export function iconOf(label) {
 
 /**
  * An indented list as a tree (plan P9.1): each line a node, a line further in a child of the one above it; bullets
- * (-, *, •, 1.) and blank lines left out. The edges are lines, from parent to child; the direction top to bottom.
+ * (-, *, •, 1.) and blank lines left out. The edges are lines, from parent to child; the direction the format's.
  */
 export function parseIndented(text) {
-  const out = { direction: 'TB', nodes: [], edges: [], groups: [], kind: 'tree' };
+  const out = { direction: null, nodes: [], edges: [], groups: [], kind: 'tree' };
   const stack = [];
   String(text).split('\n').forEach((raw, k) => {
     if (!raw.trim()) return;
@@ -152,6 +153,37 @@ export function parseIndented(text) {
   if (!out.nodes.length) throw new Error('the diagram has no nodes');
   return out;
 }
+/**
+ * Mermaid's timeline (plan P9.2): `timeline`, `title …`, `section …`, and periods with their events, `2004 : Facebook :
+ * Google` (an event on a line of its own, `: Gmail`, belongs to the period above). Each period a stadium on the axis,
+ * each event a box joined to its period; the sections group their periods.
+ */
+export function parseTimeline(text) {
+  const out = { direction: 'LR', nodes: [], edges: [], groups: [], kind: 'timeline', title: null };
+  let period = null, section = null;
+  String(text).split('\n').forEach((raw, k) => {
+    const s2 = raw.trim();
+    if (!s2 || s2.startsWith('%%') || (k === 0 && /^timeline\b/i.test(s2))) return;
+    const t = s2.match(/^title\s+(.+)$/i);
+    if (t) { out.title = t[1].trim(); return; }
+    const sec = s2.match(/^section\s+(.+)$/i);
+    if (sec) { section = { id: `s${out.groups.length + 1}`, title: sec[1].trim(), nodeIds: [] }; out.groups.push(section); return; }
+    const parts = s2.split(/\s*:\s*/);
+    if (parts[0] !== '') {
+      period = { id: `p${out.nodes.filter((n) => n.role === 'period').length + 1}`, label: parts[0], shape: 'stadium', role: 'period' };
+      out.nodes.push(period);
+      if (section) section.nodeIds.push(period.id);
+    } else if (!period) throw new Error(`line ${k + 1}: an event needs its period first ("2004 : Facebook")`);
+    for (const ev of parts.slice(1).filter(Boolean)) {
+      const id = `${period.id}e${out.nodes.filter((n) => n.of === period.id).length + 1}`;
+      out.nodes.push({ id, label: ev, shape: 'rect', role: 'event', of: period.id });
+      out.edges.push({ from: period.id, to: id, kind: 'line', label: null, line: k + 1 });
+    }
+  });
+  if (!out.nodes.some((n) => n.role === 'period')) throw new Error('the timeline has no period');
+  return out;
+}
+
 /** a text that is an indented list, not flowchart text: several lines, no arrow, and indents or bullets */
 export const isIndented = (text) => {
   const lines = String(text ?? '').split('\n').filter((l) => l.trim());
@@ -178,15 +210,18 @@ export function wrapLabel(label, maxChars) {
   return lines.slice(0, 3);
 }
 
+/** the kinds of diagram a text can be laid out as (plan P9.2); 'auto' reads it from the graph */
+export const DIAGRAM_KINDS = ['auto', 'flow', 'org', 'tree', 'cycle', 'matrix', 'pyramid', 'timeline'];
+
 /**
  * The diagram placed: every node's box (its label wrapped), every edge's
  * route, the groups' bounds — in a space from (0, 0) to (w, h). Pure and
  * deterministic. `wide` says the format: 16:9 lays left to right, 9:16 top
  * to bottom, unless the text's direction says otherwise.
  *
- * @returns {{ placed: Record<string, { id: string, label: string, shape: string, lines: string[], x: number, y: number, w: number, h: number, cx: number, cy: number }>, routes: { from: string, to: string, kind: string, pts: { x: number, y: number }[], mid: { x: number, y: number } }[], groups: { id: string, title: string, nodeIds: string[], x: number, y: number, w: number, h: number }[], order: string[], w: number, h: number, direction: string, kind: string }}
+ * @returns {{ placed: Record<string, { id: string, label: string, shape: string, lines: string[], x: number, y: number, w: number, h: number, cx: number, cy: number }>, routes: { from: string, to: string, kind: string, pts: { x: number, y: number }[], mid: { x: number, y: number } }[], groups: { id: string, title: string, nodeIds: string[], x: number, y: number, w: number, h: number }[], order: string[], w: number, h: number, direction: string, kind: string, axis?: { y: number, x0: number, x1: number }, title?: string }}
  */
-export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null, edges = 'elbow' } = {}) {
+export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null, edges = 'elbow', kind: asked = 'auto' } = {}) {
   const dirs = { LR: 'h', RL: 'h', TB: 'v', BT: 'v' };
   // the text's direction when it says one; otherwise the format's
   const dirKey = dirs[dia.direction] ? dia.direction : wide ? 'LR' : 'TB';
@@ -217,8 +252,9 @@ export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null
     ins[e.to]?.push(e.from);
   }
   const ids = dia.nodes.map((n) => n.id);
-  const kind = layoutKind(ids, outs, ins, dia.edges.length);
-  const order = topoOrder(ids, outs);
+  // the kind asked, or the text's own (a list is a tree, a timeline a timeline), or what the graph's shape says
+  const kind = asked === 'cycle' ? 'ring' : asked && asked !== 'auto' && asked !== 'flow' ? asked : dia.kind && asked !== 'flow' ? dia.kind : layoutKind(ids, outs, ins, dia.edges.length);
+  const order = kind === 'pyramid' || kind === 'matrix' || kind === 'ring' && asked === 'cycle' ? ids.slice() : topoOrder(ids, outs);
   const placed = {};
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const put = (id, x, y) => {
@@ -228,7 +264,52 @@ export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null
     x1 = Math.max(x1, placed[id].x + n.w); y1 = Math.max(y1, placed[id].y + n.h);
   };
 
-  if (kind === 'ring' || kind === 'hub') {
+  if (kind === 'org' || kind === 'tree') {
+    // a tree (plan P9.2): each parent centred over its children, the leaves side by side in the text's order
+    const vertical = kind === 'org' || !horizontal;
+    const acrossOf = (id) => (vertical ? of[id].w : of[id].h), alongOf = (id) => (vertical ? of[id].h : of[id].w);
+    const gap = typeSize * (vertical ? 1.2 : 0.8), step = Math.max(...ids.map(alongOf)) + typeSize * (vertical ? 2.4 : 3);
+    let next = 0;
+    const at = {};
+    const seen = new Set();
+    const place = (id, depth) => {
+      seen.add(id);
+      const kids = outs[id].filter((c) => !seen.has(c));
+      kids.forEach((c) => seen.add(c));
+      if (!kids.length) { at[id] = { across: next + acrossOf(id) / 2, depth }; next += acrossOf(id) + gap; return; }
+      kids.forEach((c) => { seen.delete(c); place(c, depth + 1); });
+      at[id] = { across: (at[kids[0]].across + at[kids[kids.length - 1]].across) / 2, depth };
+    };
+    for (const id of ids) if (!ins[id].length && !seen.has(id)) place(id, 0);
+    for (const id of ids) if (!seen.has(id)) place(id, 0);
+    for (const id of ids) put(id, vertical ? at[id].across : at[id].depth * step, vertical ? at[id].depth * step : at[id].across);
+  } else if (kind === 'matrix') {
+    // a grid of equal cells in the text's order: two by two for four, three by three for nine
+    const cols = Math.ceil(Math.sqrt(ids.length)), cw = Math.max(...ids.map((id) => of[id].w)), ch = Math.max(...ids.map((id) => of[id].h));
+    for (const id of ids) { of[id].w = cw; of[id].h = ch; }
+    ids.forEach((id, i) => put(id, (i % cols) * (cw + typeSize * 0.6), Math.floor(i / cols) * (ch + typeSize * 0.6)));
+  } else if (kind === 'pyramid') {
+    // levels from the top down, each wider than the one above, the first a triangle's tip; each label sits low in its
+    // level (DROP of the way down), and the pyramid is as wide as that needs, its width at the label wider than the label
+    const n = ids.length, DROP = 0.72;
+    const widest = Math.max(Math.max(...ids.map((id) => of[id].w)) * 1.6, ...ids.map((id, i) => ((of[id].w + typeSize) * n) / (i + DROP)));
+    // tall enough that its sides rise steeply, never lower than a label's box
+    const lh = Math.max(Math.max(...ids.map((id) => of[id].h)) * 1.3, (widest * 0.8) / n);
+    ids.forEach((id, i) => {
+      const top = (widest * i) / n, bottom = (widest * (i + 1)) / n;
+      Object.assign(of[id], { shape: 'level', w: Math.round(bottom), h: Math.round(lh), top: Math.round(top), bottom: Math.round(bottom), labelDy: Math.round(lh * (DROP - 0.5)) });
+      put(id, 0, i * (lh + typeSize * 0.25));
+    });
+  } else if (kind === 'timeline') {
+    // the periods along the axis, each one's events stacked above it
+    const periods = ids.filter((id) => of[id].role === 'period');
+    const colW = Math.max(...ids.map((id) => of[id].w)) + typeSize * 1.2;
+    periods.forEach((pid, i) => {
+      put(pid, i * colW, 0);
+      let y = -of[pid].h / 2 - typeSize * 1.4;
+      for (const ev of ids.filter((id) => of[id].of === pid)) { put(ev, i * colW, y - of[ev].h / 2); y -= of[ev].h + typeSize * 0.7; }
+    });
+  } else if (kind === 'ring' || kind === 'hub') {
     const centreId = kind === 'hub' ? ids.find((id) => outs[id].length + ins[id].length === dia.edges.length) : null;
     const ring = ids.filter((id) => id !== centreId);
     const maxW = Math.max(...ring.concat(centreId ? [centreId] : []).map((id) => of[id].w));
@@ -282,7 +363,12 @@ export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null
   }
   const w = Math.max(1, Math.round(x1 - x0)), h = Math.max(1, Math.round(y1 - y0));
   // a ring or a hub has no reading direction: each edge leaves by the side facing its target
-  const routes = dia.edges.map((e) => routeEdge(placed[e.from], placed[e.to], kind === 'ring' || kind === 'hub' ? 'free' : dirKey, e.kind, edges));
+  // a ring or a hub has no reading direction; a tree's edges run along it; a timeline's from each period up to its events
+  const along = kind === 'org' ? 'TB' : kind === 'tree' ? (horizontal ? 'LR' : 'TB') : kind === 'timeline' ? 'BT' : dirKey;
+  const routes = dia.edges.map((e) => routeEdge(placed[e.from], placed[e.to], kind === 'ring' || kind === 'hub' || kind === 'matrix' ? 'free' : along, e.kind, edges));
+  // a timeline's axis: through its periods, from before the first to after the last
+  const periods = kind === 'timeline' ? ids.filter((id) => placed[id].role === 'period') : [];
+  const axis = periods.length ? { y: placed[periods[0]].cy, x0: placed[periods[0]].x - typeSize, x1: placed[periods[periods.length - 1]].x + placed[periods[periods.length - 1]].w + typeSize } : null;
   const groups = (dia.groups ?? []).map((g) => {
     const members = (g.nodeIds ?? []).filter((id) => placed[id]);
     if (!members.length) return null;
@@ -291,7 +377,7 @@ export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null
     const pad = typeSize * 0.8, head = g.title ? typeSize * 1.6 : 0;
     return { id: g.id, title: g.title, nodeIds: members, x: Math.round(bx0 - pad), y: Math.round(by0 - pad - head), w: Math.round(bx1 - bx0 + pad * 2), h: Math.round(by1 - by0 + pad * 2 + head) };
   }).filter(Boolean);
-  return { placed, routes, groups, order, w, h, direction: dirKey, kind };
+  return { placed, routes, groups, order, w, h, direction: kind === 'org' ? 'TB' : dirKey, kind, ...(axis ? { axis } : {}), ...(dia.title ? { title: dia.title } : {}) };
 }
 
 /** the shape a graph asks for: a cycle is a ring, a star is a hub, the rest is layered */
@@ -370,6 +456,7 @@ const scaledPath = (c, f) => ({ v: c.v.map(([x, y]) => [r2(x * f), r2(y * f)]), 
 /** a node's box as a layer, by its shape: a rectangle (square, round or stadium), a circle, or a path (diamond, hexagon, cylinder) */
 export function boxLayer(n, k, ts, fill, stroke) {
   const w = r2(n.w * k), h = r2(n.h * k), common = { fill, stroke, strokeWidth: 2 };
+  if (n.shape === 'level') return levelLayer(n, k, h, common);
   if (n.shape === 'circle') return { type: 'shape.ellipse', props: { size: [w, h], ...common } };
   if (n.shape === 'rect' || n.shape === 'round' || n.shape === 'stadium' || !n.shape) {
     const radius = n.shape === 'rect' || !n.shape ? Math.round(ts * 0.5) : n.shape === 'stadium' ? r2(h / 2) : r2(Math.min(w, h) / 2);
@@ -387,6 +474,13 @@ export function boxLayer(n, k, ts, fill, stroke) {
     closed: true,
   }, ...common } };
 }
+/** a pyramid's level (plan P9.2): its top as wide as the bottom of the level above, the first a tip */
+function levelLayer(n, k, h, common) {
+  const tw = ((n.top ?? 0) * k) / 2, bw = ((n.bottom ?? n.w) * k) / 2;
+  const v = (tw > 0.5 ? [[-tw, -h / 2], [tw, -h / 2]] : [[0, -h / 2]]).concat([[bw, h / 2], [-bw, h / 2]]);
+  return { type: 'shape.path', props: { path: { v: v.map(([x, y]) => [r2(x), r2(y)]), closed: true }, ...common } };
+}
+
 /** the front rim of a cylinder's top, the line that makes it read as a drum */
 function cylinderRim(n, k, ts, stroke) {
   const w = r2(n.w * k), h = r2(n.h * k), ry = Math.min(h * 0.18, ts * 0.55), rx = w / 2, c = 0.552, y = -h / 2 + ry;
@@ -411,6 +505,9 @@ const diagramTool = {
       fit: { type: 'number', minimum: 0.1, maximum: 1, title: 'Fit', description: 'the fraction of the frame the diagram spans (0.8 by default)' },
       typeSize: { type: 'number', minimum: 10, title: 'Type size (px)' },
       edges: { enum: ['elbow', 'curved', 'straight'], title: 'Edges', description: 'elbow (by default), curved or straight' },
+      kind: { enum: DIAGRAM_KINDS, title: 'Kind', description: 'auto (read from the text and its graph), flow, org (an organisation chart), tree, cycle, matrix (a grid), pyramid (levels from the top) or timeline (Mermaid timeline text)' },
+      xAxis: { type: 'string', title: 'Across', description: 'a matrix: what its columns go from and to ("Effort: low → high")' },
+      yAxis: { type: 'string', title: 'Down', description: 'a matrix: what its rows go from and to' },
     },
     required: ['text'],
   },
@@ -426,7 +523,10 @@ const diagramTool = {
     const typeSize = a.typeSize > 0 ? a.typeSize : Math.round(Math.min(c.width, c.height) * 0.026);
     // labels on three balanced lines at most within 24 letters' width, measured with the host's fitText (plan C1)
     const fitLabel = ctx.fitText ? (label) => ctx.fitText(String(label ?? ''), { width: typeSize * 0.6 * 24, lines: 3, max: typeSize, min: typeSize, weight: 600 }) : null;
-    const layout = layoutDiagram(dia, { wide, typeSize, fitLabel, edges: ['curved', 'straight'].includes(a.edges) ? a.edges : 'elbow' });
+    const layout = layoutDiagram(dia, { wide, typeSize, fitLabel, edges: ['curved', 'straight'].includes(a.edges) ? a.edges : 'elbow', kind: DIAGRAM_KINDS.includes(a.kind) ? a.kind : 'auto' });
+    // a title, a timeline's axis or a matrix's axes take room round the boxes: the layout's bounds grown for them
+    const extra = { top: layout.title ? typeSize * 2.4 : 0, left: layout.kind === 'matrix' && a.yAxis ? typeSize * 2 : 0, bottom: layout.kind === 'matrix' && a.xAxis ? typeSize * 2 : 0 };
+    layout.w += extra.left; layout.h += extra.top + extra.bottom;
     const at = a.at ?? ctx.time ?? 0;
     const fit = a.fit > 0 && a.fit <= 1 ? a.fit : 0.8;
     // within the frame's safe area where the host says it, inside `fit` of the frame either way
@@ -478,7 +578,7 @@ const diagramTool = {
     const dim = a.highlight && lift.size ? 0.35 : 1;
     const taken = new Set(Object.keys(doc.compositions?.[ctx.compId]?.layers ?? {}));
     const take = (base) => { let id = base, n = 1; while (taken.has(id)) { n++; id = `${base}-${n}`; } taken.add(id); return id; };
-    const ox = area.x + (area.w - layout.w * k) / 2, oy = area.y + (area.h - layout.h * k) / 2;
+    const ox = area.x + (area.w - layout.w * k) / 2 + extra.left * k, oy = area.y + (area.h - layout.h * k) / 2 + extra.top * k;
     const world = (x, y) => [r2(ox + x * k), r2(oy + y * k)];
     const ops = [];
     const children = [];
@@ -495,6 +595,21 @@ const diagramTool = {
         transform: { position: world(g.x + typeSize * 0.8, g.y + typeSize * 0.5), opacity: dim },
         props: { text: g.title, size: Math.round(ts * 0.85), weight: 700, color: ink, baseline: 'top' },
       });
+    }
+    // a timeline's axis, drawn on first; a title above all; a matrix's axes along its grid (plan P9.2)
+    if (layout.axis) layer(take('dx-axis'), {
+      type: 'shape.path', name: 'timeline axis', in: at, transform: { position: [0, 0] },
+      props: { path: { v: [world(layout.axis.x0, layout.axis.y), world(layout.axis.x1, layout.axis.y)], closed: false }, fill: null, stroke: ink, strokeWidth: r2(Math.max(2, ts * 0.12)), lineCap: 'round', trimStart: 0, trimEnd: { $k: [{ t: r2(at), v: 0, ease: enter }, { t: r2(at + 0.8), v: 1 }] } },
+    });
+    if (layout.title) layer(take('dx-title'), {
+      type: 'text', name: 'diagram title', in: at,
+      transform: { position: world((layout.w - extra.left) / 2, -extra.top / 2), opacity: { $k: [{ t: r2(at), v: 0 }, { t: r2(at + 0.3), v: 1 }] } },
+      props: { text: layout.title, size: Math.round(ts * 1.25), weight: 700, align: 'center', color: ink, baseline: 'middle' },
+    });
+    if (layout.kind === 'matrix') {
+      const gw = layout.w - extra.left, gh = layout.h - extra.top - extra.bottom;
+      if (a.xAxis) layer(take('dx-across'), { type: 'text', name: 'matrix across', in: at, transform: { position: world(gw / 2, gh + extra.bottom * 0.6) }, props: { text: String(a.xAxis), size: Math.round(ts * 0.85), align: 'center', color: ink, baseline: 'middle' } });
+      if (a.yAxis) layer(take('dx-down'), { type: 'text', name: 'matrix down', in: at, transform: { position: world(-extra.left * 0.6, gh / 2), rotation: -90 }, props: { text: String(a.yAxis), size: Math.round(ts * 0.85), align: 'center', color: ink, baseline: 'middle' } });
     }
     // the edges under the boxes, drawn on between their ends' arrivals
     const rankOf = Object.fromEntries(layout.order.map((id, i) => [id, i]));
@@ -543,7 +658,7 @@ const diagramTool = {
       }
       // the block of lines centred in its box: the capitals of the first line to the baseline of the last (plan C4)
       // a cylinder's label sits in its body, under the rim of its top
-      const size = Math.round(ts), [lx, ly] = world(n.cx + room / 2, n.cy + (n.shape === 'cylinder' ? typeSize * 0.35 : 0));
+      const size = Math.round(ts), [lx, ly] = world(n.cx + room / 2, n.cy + (n.shape === 'cylinder' ? typeSize * 0.35 : n.labelDy ?? 0));
       const first = r2(ly + CAP * size - (n.lines.length - 1) * LINE * size / 2);
       layer(take(`dt-${id}`), {
         type: 'text', name: `label ${n.label}`, in: at,
@@ -624,6 +739,10 @@ export const tools = [diagramTool];
 export const checks = [diagramCheck];
 export const messages = {
   fr: {
+    "Kind": "Type", "Across": "En largeur", "Down": "En hauteur",
+    "auto (read from the text and its graph), flow, org (an organisation chart), tree, cycle, matrix (a grid), pyramid (levels from the top) or timeline (Mermaid timeline text)": "auto (lu dans le texte et son graphe), flux, organigramme, arbre, cycle, matrice (une grille), pyramide (des niveaux depuis le sommet) ou frise (texte timeline de Mermaid)",
+    "a matrix: what its columns go from and to (\"Effort: low → high\")": "une matrice : ce que ses colonnes vont de et à (« Effort : faible → fort »)",
+    "a matrix: what its rows go from and to": "une matrice : ce que ses lignes vont de et à",
     "Edges": "Liens", "elbow (by default), curved or straight": "coudés (par défaut), courbes ou droits",
     "Text": "Texte",
     "an indented list (a tree), or \"flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship]\" with Mermaid's shapes (A((circle)), B{diamond}, C[(database)], D([stadium]), E{{hexagon}}) and icons (F[icon:server API]), or the same as JSON { nodes, edges, groups }; leave the direction out and the format picks it (left to right in 16:9, top to bottom in 9:16), write LR, TB, RL or BT only to force one": "une liste indentée (un arbre), ou « flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship] » avec les formes de Mermaid (A((cercle)), B{losange}, C[(base)], D([stade]), E{{hexagone}}) et des icônes (F[icon:server API]), ou la même chose en JSON { nodes, edges, groups } ; sans direction, le format la choisit (de gauche à droite en 16:9, de haut en bas en 9:16), écrivez LR, TB, RL ou BT seulement pour en imposer une",

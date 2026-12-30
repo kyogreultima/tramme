@@ -1,5 +1,6 @@
 // A diagram's shapes, icons and curved edges (plan P9.1) drawn by Chrome: each box's outline where the layout put
-// it, an icon's strokes inside its box, a curved edge between two boxes. Contributors without Chrome skip it.
+// it, an icon's strokes inside its box, a curved edge between two boxes. Then the kinds of diagram (plan P9.2): a
+// pyramid's levels, a timeline's axis, an organisation chart's ranks. Contributors without Chrome skip it.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyOps } from '@tramme/core';
@@ -40,5 +41,60 @@ describe.skipIf(!CHROME)('a diagram drawn', () => {
     const orders = layers.find((l) => l.name === 'box Orders'), icon = layers.find((l) => l.name === 'icon database Orders');
     const [ix, iy] = icon.transform.position as [number, number];
     expect(dark(Math.round(ix), Math.round(iy), Math.round(ix + orders.props.size[1] * 0.6), Math.round(iy + orders.props.size[1] * 0.6))).toBeGreaterThan(20);
+  }, 60_000);
+
+  const drawn = async (input: Record<string, unknown>) => {
+    const { doc } = newProject({ name: 'D', width: W, height: H, fps: 30, duration: 4 });
+    doc.compositions[doc.root].background = '#FFFFFF';
+    doc.tokens = { ink: { type: 'color', value: '#000000' }, plate: { type: 'color', value: '#FFFFFF' } } as never;
+    const ctx: any = { doc, compId: doc.root, time: 0, readableColor: (names: string[], _r: number, fallback: string) => (names.includes('ink') ? '#000000' : names.includes('plate') ? '#FFFFFF' : fallback) };
+    const next = applyOps(doc, (diagram.tools[0].run(input as never, ctx) as any).ops).doc;
+    await page.call('open', next, { raster: 'cpu' });
+    const r = await page.call('still', 3.9);
+    expect(r.errors).toEqual([]);
+    const px = await page.pixels(r.url, W, H);
+    if (process.env.LOOK) (await import('node:fs')).appendFileSync('/tmp/look-kinds.txt', r.url + '\n');
+    const dark = (x0: number, y0: number, x1: number, y1: number) => { let n = 0; for (let y = Math.max(0, Math.round(y0)); y < Math.min(H, y1); y++) for (let x = Math.max(0, Math.round(x0)); x < Math.min(W, x1); x++) if (px[(y * W + x) * 3] < 90) n++; return n; };
+    return { layers: Object.values(next.compositions[next.root].layers) as any[], dark };
+  };
+
+  it('draws a pyramid narrow at the top and wide at the bottom, and a timeline on its axis (plan P9.2)', async () => {
+    const pyr = await drawn({ text: 'flowchart\nA[Vision]\nB[Strategy]\nC[Tactics]', kind: 'pyramid' });
+    const top = pyr.layers.find((l) => l.name === 'box Vision'), bottom = pyr.layers.find((l) => l.name === 'box Tactics');
+    const [tx, ty] = top.transform.position, [bx, by] = bottom.transform.position;
+    const halfOf = (l: any) => Math.max(...l.props.path.v.map((q: number[]) => q[0]));
+    // ink at each level's own edges: the bottom one reaches wider than the tip
+    expect(halfOf(bottom)).toBeGreaterThan(halfOf(top) * 2);
+    // its bottom corners at the bottom level's full width; nothing that far out beside the tip
+    const lowY = by + Math.max(...bottom.props.path.v.map((q: number[]) => q[1])) - 3;
+    expect(pyr.dark(bx + halfOf(bottom) * 0.9, lowY - 4, bx + halfOf(bottom) + 3, lowY + 4)).toBeGreaterThan(3);
+    expect(pyr.dark(tx + halfOf(bottom) * 0.5, ty - 30, tx + halfOf(bottom) + 3, ty + 30)).toBe(0);
+    // the tip's label inside its triangle: no ink beside the label's ends but the triangle's own sides
+    const tipLabel = pyr.layers.find((l) => l.name === 'label Vision' || (l.type === 'text' && l.props.text === 'Vision'));
+    expect(tipLabel.transform.position[1]).toBeGreaterThan(ty);
+    const tl = await drawn({ text: 'timeline\n  title The web\n  2002 : LinkedIn\n  2004 : Facebook : Google\n  2011 : Snapchat' });
+    const axis = tl.layers.find((l) => l.name === 'timeline axis');
+    const [[x0, y0], [x1]] = axis.props.path.v;
+    // the axis drawn right across, between the periods
+    expect(tl.dark(x0 + 4, y0 - 3, x0 + 14, y0 + 3)).toBeGreaterThan(5);
+    expect(tl.dark(x1 - 14, y0 - 3, x1 - 4, y0 + 3)).toBeGreaterThan(5);
+    const title = tl.layers.find((l) => l.name === 'diagram title');
+    expect(title.transform.position[1]).toBeLessThan(y0);
+    const [, gy] = tl.layers.find((l) => l.name === 'box Google').transform.position;
+    expect(gy).toBeLessThan(tl.layers.find((l) => l.name === 'box Facebook').transform.position[1]);
+  }, 60_000);
+
+  it('draws an organisation chart in ranks and a matrix with its axes (plan P9.2)', async () => {
+    const org = await drawn({ text: '- CEO\n  - Sales\n    - North\n    - South\n  - Product', kind: 'org' });
+    const at = (name: string) => org.layers.find((l) => l.name === `box ${name}`).transform.position as [number, number];
+    expect(at('North')[1]).toBeGreaterThan(at('Sales')[1]);
+    expect(at('Sales')[1]).toBeGreaterThan(at('CEO')[1]);
+    // the line from Sales down to its children drawn between them
+    expect(org.dark(at('Sales')[0] - 3, (at('Sales')[1] + at('North')[1]) / 2 - 2, at('Sales')[0] + 3, (at('Sales')[1] + at('North')[1]) / 2 + 2)).toBeGreaterThan(0);
+    const mx = await drawn({ text: 'flowchart\nA[Quick wins]\nB[Big bets]\nC[Fill-ins]\nD[Money pits]', kind: 'matrix', xAxis: 'Effort', yAxis: 'Value' });
+    const down = mx.layers.find((l) => l.name === 'matrix down'), across = mx.layers.find((l) => l.name === 'matrix across');
+    const [dx, dy] = down.transform.position, [ax, ay] = across.transform.position;
+    expect(mx.dark(dx - 14, dy - 30, dx + 14, dy + 30)).toBeGreaterThan(20);
+    expect(mx.dark(ax - 30, ay - 12, ax + 30, ay + 12)).toBeGreaterThan(20);
   }, 60_000);
 });

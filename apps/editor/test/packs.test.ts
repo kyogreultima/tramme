@@ -1747,7 +1747,7 @@ describe('diagrams', () => {
     expect(isIndented(list)).toBe(true);
     expect(isIndented('flowchart\nA --> B')).toBe(false);
     const tree = parseDiagram(list);
-    expect(tree.direction).toBe('TB');
+    expect(tree.direction).toBeNull();
     expect(tree.nodes.map((n: any) => n.label)).toEqual(['Direction', 'Ventes', 'Nord', 'Sud', 'Produit', 'Conseil']);
     expect(tree.edges.map((e: any) => `${e.from}-${e.to}:${e.kind}`)).toEqual(['n1-n2:line', 'n2-n3:line', 'n2-n4:line', 'n1-n5:line']);
     // a diamond's box is grown so its label stays inside; a circle's is square
@@ -1773,6 +1773,56 @@ describe('diagrams', () => {
     expect(layers.filter((l) => l.name === 'icon database Orders').length).toBe(ICONS.database.length);
     const edge = layers.find((l) => l.name?.startsWith('edge A to B'));
     expect(edge.props.path.o[0][0]).toBeGreaterThan(0);
+  });
+
+  it('lays out an organisation chart, a tree, a cycle, a matrix, a pyramid and a timeline (plan P9.2)', async () => {
+    const org = layoutDiagram(parseDiagram('- CEO\n  - Sales\n    - North\n    - South\n  - Product'), { typeSize: 20, kind: 'org' });
+    const P = org.placed as Record<string, { cx: number; cy: number; x: number; w: number }>;
+    expect(org.kind).toBe('org');
+    // each parent centred over its children, the children a rank down
+    expect(P.n2.cx).toBeCloseTo((P.n3.cx + P.n4.cx) / 2, 0);
+    expect(P.n1.cx).toBeCloseTo((P.n2.cx + P.n5.cx) / 2, 0);
+    expect(P.n3.cy).toBeGreaterThan(P.n2.cy);
+    expect(P.n3.x + P.n3.w).toBeLessThanOrEqual(P.n4.x);
+    // the same list as a tree runs left to right in 16:9
+    const tree = layoutDiagram(parseDiagram('- CEO\n  - Sales\n  - Product'), { typeSize: 20, kind: 'tree', wide: true });
+    expect((tree.placed as any).n2.cx).toBeGreaterThan((tree.placed as any).n1.cx);
+    // a cycle asked of a chain: a ring in the text's order
+    expect(layoutDiagram(parseDiagram('flowchart\nA --> B --> C --> D'), { kind: 'cycle' }).kind).toBe('ring');
+    // a matrix: equal cells, two by two
+    const mx = layoutDiagram(parseDiagram('flowchart\nA[Quick wins]\nB[Big bets]\nC[Fill-ins]\nD[Money pits]'), { typeSize: 20, kind: 'matrix' });
+    const M = mx.placed as Record<string, { cx: number; cy: number; w: number }>;
+    expect([M.A.cy === M.B.cy, M.C.cy === M.D.cy, M.A.cx === M.C.cx, M.A.w === M.D.w]).toEqual([true, true, true, true]);
+    // a pyramid: levels from a tip, each top as wide as the bottom above
+    const py = layoutDiagram(parseDiagram('flowchart\nA[Vision]\nB[Strategy]\nC[Tactics]'), { typeSize: 20, kind: 'pyramid' });
+    const L = py.placed as unknown as Record<string, { top: number; bottom: number; shape: string; cy: number }>;
+    expect(L.A).toMatchObject({ shape: 'level', top: 0 });
+    expect(L.B.top).toBe(L.A.bottom);
+    expect(L.C.cy).toBeGreaterThan(L.B.cy);
+    // a timeline: Mermaid's text, periods on one axis, events above their period
+    const tl = parseDiagram('timeline\n  title The web\n  2002 : LinkedIn\n  2004 : Facebook : Google\n         : Gmail\n  section Later\n  2011 : Snapchat');
+    expect(tl.nodes.filter((n: any) => n.role === 'period').map((n: any) => n.label)).toEqual(['2002', '2004', '2011']);
+    expect(tl.nodes.filter((n: any) => n.of === 'p2').map((n: any) => n.label)).toEqual(['Facebook', 'Google', 'Gmail']);
+    expect(tl.groups[0]).toMatchObject({ title: 'Later', nodeIds: ['p3'] });
+    expect(() => parseDiagram('timeline\n  : Orphan')).toThrow(/period first/);
+    const tll = layoutDiagram(tl, { typeSize: 20 });
+    const T = tll.placed as Record<string, { cx: number; cy: number }>;
+    expect(tll.kind).toBe('timeline');
+    expect(T.p1.cy).toBe(T.p3.cy);
+    expect(T.p2e1.cy).toBeLessThan(T.p2.cy);
+    expect(T.p2e2.cy).toBeLessThan(T.p2e1.cy);
+    expect(tll.axis!.y).toBe(T.p1.cy);
+    // the tool draws a pyramid's levels, a timeline's axis and title, a matrix's axes
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 6 });
+    const names = async (input: any) => ((await runTool(diagram.tools[0] as never, doc, input)).ops as any[]).filter((o) => o.op === 'add' && /\/layers\//.test(o.path)).map((o) => o.value);
+    const pyr = await names({ text: 'flowchart\nA[Vision]\nB[Strategy]\nC[Tactics]', kind: 'pyramid' });
+    expect(pyr.find((l) => l.name === 'box Vision').props.path.v).toHaveLength(3);
+    expect(pyr.find((l) => l.name === 'box Tactics').props.path.v).toHaveLength(4);
+    const tlo = await names({ text: 'timeline\n  title The web\n  2002 : LinkedIn\n  2004 : Facebook' });
+    expect(tlo.some((l) => l.name === 'timeline axis')).toBe(true);
+    expect(tlo.find((l) => l.name === 'diagram title').props.text).toBe('The web');
+    const mat = await names({ text: 'flowchart\nA[a]\nB[b]\nC[c]\nD[d]', kind: 'matrix', xAxis: 'Effort', yAxis: 'Value' });
+    expect(mat.find((l) => l.name === 'matrix down').transform.rotation).toBe(-90);
   });
 
   it('routes a ring\'s edges by the sides facing each other, never through the boxes', () => {

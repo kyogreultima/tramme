@@ -323,6 +323,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Export a file per row of the versions table, each named from the row's own columns.
 - tramme render --data: a film per row of a table, named from a pattern and the row's columns.
 - Diagrams: indented lists as trees, Mermaid's node shapes, icons in nodes, and curved or straight edges.
+- Diagrams: organisation charts, trees, cycles, matrices with named axes, pyramids, and Mermaid timeline text.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
