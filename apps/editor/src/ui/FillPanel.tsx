@@ -51,7 +51,7 @@ export function FillPanel() {
                 <span>{labelOf(x, n)}</span>
                 {x.field.kind !== 'color' && x.field.kind !== 'duration' && x.field.kind !== 'music' && <button class="fill-time mono faint" title={t('fill.goTo')} onClick={() => go(x)}>{timecode(x.at, fps)}</button>}
               </div>
-              <FieldInput x={x} />
+              <FieldInput x={x} name={labelOf(x, n)} />
             </div>
           );
         })}
@@ -64,12 +64,12 @@ function colourName(token: string) {
   return token === 'accent' ? t('fill.accent') : token === 'plate' ? t('fill.background') : token === 'ink' ? t('fill.ink') : token === 'accent2' ? t('fill.accent2') : token;
 }
 
-function FieldInput({ x }: { x: ResolvedField }) {
+function FieldInput({ x, name }: { x: ResolvedField; name: string }) {
   const f = x.field;
-  if (f.kind === 'text') return <TextField x={x} max={f.max} />;
+  if (f.kind === 'text') return <TextField x={x} max={f.max} name={name} />;
   if (f.kind === 'image' || f.kind === 'logo' || f.kind === 'music') return <AssetField asset={f.asset} kind={f.kind} />;
   if (f.kind === 'color') {
-    return <span class="fill-colour row"><ColorField value={String(S.doc.value.tokens[f.token]?.value ?? '#000000')} tokens={{}} onCommit={(v) => commit(t('fill.colourChanged'), [{ op: 'replace', path: pointer('tokens', f.token, 'value'), value: v }])} /></span>;
+    return <span class="fill-colour row"><ColorField label={name} value={String(S.doc.value.tokens[f.token]?.value ?? '#000000')} tokens={{}} onCommit={(v) => commit(t('fill.colourChanged'), [{ op: 'replace', path: pointer('tokens', f.token, 'value'), value: v }])} /></span>;
   }
   const { min, max, now } = lengthBounds(S.doc.value);
   return (
@@ -83,7 +83,7 @@ function FieldInput({ x }: { x: ResolvedField }) {
   );
 }
 
-function TextField({ x, max }: { x: ResolvedField; max?: number }) {
+function TextField({ x, max, name }: { x: ResolvedField; max?: number; name: string }) {
   const text = x.text ?? '';
   const save = (next: string) => {
     if (next === text) return;
@@ -93,7 +93,7 @@ function TextField({ x, max }: { x: ResolvedField; max?: number }) {
   };
   return (
     <>
-      <textarea class="fill-text" spellcheck rows={Math.min(4, Math.max(1, Math.ceil(text.length / 32)))} value={text} data-fill-text
+      <textarea class="fill-text" aria-label={name} spellcheck rows={Math.min(4, Math.max(1, Math.ceil(text.length / 32)))} value={text} data-fill-text
         onInput={(e) => { const el = e.target as HTMLTextAreaElement; el.closest('.fill-row')?.classList.toggle('long', max !== undefined && el.value.length > max); const c = el.parentElement?.querySelector('.fill-count'); if (c) c.textContent = max ? `${el.value.length} / ${max}` : ''; }}
         onBlur={(e) => save((e.target as HTMLTextAreaElement).value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }} />

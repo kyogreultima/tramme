@@ -140,8 +140,13 @@ async function visit(page: Page, url: string, id: string, phone: boolean, checks
   // the contrast of each theme on the main screens; the rest on everything
   const main = checks === 'contrast';
 
-  // the atelier, a text layer selected
-  await click('header [role=tablist] button:nth-of-type(2)');
+  // the simple view (plan S6), then the atelier, a text layer selected (the view switch has three choices since S6:
+  // the view is set, not clicked by its place)
+  await page.evaluate(() => (window as any).__tramme.setPrefs({ view: 'simple' }));
+  await sleep(600);
+  await quiet();
+  await check('simple view');
+  await page.evaluate(() => (window as any).__tramme.setPrefs({ view: 'atelier' }));
   await page.evaluate(() => { (window as any).__tramme.select(['word']); });
   await sleep(600);
   await quiet();

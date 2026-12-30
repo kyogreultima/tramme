@@ -5,12 +5,12 @@ import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import type { PropDef, TrammeDoc } from '@tramme/core';
 import { playLoop, copyFrame, type Play } from '../hover-play.ts';
-import { t } from '../i18n/index.ts';
+import { t, tr } from '../i18n/index.ts';
 import { effectExample, EXAMPLE_SECONDS, EXAMPLE_W, propExample } from '../prop-example.ts';
 import { effectHelpText, propHelpText, type HelpOwner } from '../prop-help.ts';
 import { S } from '../state.ts';
 
-interface Card { x: number; y: number; text: string; doc: TrammeDoc | null }
+interface Card { x: number; y: number; text: string; doc: TrammeDoc | null; name?: string }
 export const helpCard = signal<Card | null>(null);
 /** the rest of the pointer on a name before its help shows (ms) */
 const REST = 450;
@@ -29,9 +29,11 @@ export function ownerOf(doc: TrammeDoc, path: string): HelpOwner | null {
 }
 
 /** the handlers that show a help after a rest of the pointer on an element, and hide it when the pointer leaves */
-export function helpOnHover(make: () => { text: string; doc: TrammeDoc | null } | null) {
+export function helpOnHover(make: () => { text: string; doc: TrammeDoc | null; name?: string } | null) {
   const leave = () => { if (timer) clearTimeout(timer); timer = null; helpCard.value = null; };
   return {
+    // the name in full heads the card: a name cut short in a narrow panel reads there (the interface's audit counts it as its tooltip)
+    'data-help': '',
     onPointerEnter: (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
       const el = e.currentTarget as HTMLElement;
@@ -51,11 +53,11 @@ export function helpOnHover(make: () => { text: string; doc: TrammeDoc | null } 
 export const propHelpOnHover = (doc: TrammeDoc, path: string, name: string, def: PropDef, label: string) => helpOnHover(() => {
   const owner = ownerOf(doc, path);
   if (!owner) return null;
-  return { text: propHelpText(owner, name, def, label), doc: propExample(S.registry.peek(), owner, name, def) };
+  return { name: label, text: propHelpText(owner, name, def, label), doc: propExample(S.registry.peek(), owner, name, def) };
 });
 
 /** an effect's help on hover */
-export const effectHelpOnHover = (type: string, def: { title?: string; description?: string }) => helpOnHover(() => ({ text: effectHelpText(type, def), doc: effectExample(S.registry.peek(), type) }));
+export const effectHelpOnHover = (type: string, def: { title?: string; description?: string }) => helpOnHover(() => ({ name: def.title ? tr(def.title) : type, text: effectHelpText(type, def), doc: effectExample(S.registry.peek(), type) }));
 
 /** the card, where the help asked to show */
 export function HelpCardHost() {
@@ -79,6 +81,7 @@ export function HelpCardHost() {
   const left = Math.min(card.x, innerWidth - 268), top = card.y + 200 > innerHeight ? Math.max(8, card.y - 230) : card.y;
   return (
     <div class="help-card" role="tooltip" data-help-card style={{ left, top }}>
+      {card.name && <strong class="help-card-name">{card.name}</strong>}
       <p>{card.text}</p>
       {card.doc && <canvas ref={canvas} width={240} height={135} aria-label={t('propHelp.example')} data-help-example />}
     </div>

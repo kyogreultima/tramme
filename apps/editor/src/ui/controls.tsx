@@ -514,13 +514,13 @@ export function Swatch({ color, onClick, title }: { color: string; onClick?: (e:
 }
 
 /** a colour value: hex, rgba or '@token'; `under`, the colour under it, shows how it reads (plan J14.1) */
-export function ColorField({ value, tokens, onCommit, onDraft, onPick, under }: { value: string; tokens: Record<string, Token>; onCommit: (v: string) => void; onDraft?: (v: string) => void; onPick?: () => void; under?: string | (() => string | undefined) }) {
+export function ColorField({ value, tokens, onCommit, onDraft, onPick, under, label }: { value: string; tokens: Record<string, Token>; onCommit: (v: string) => void; onDraft?: (v: string) => void; onPick?: () => void; under?: string | (() => string | undefined); /** its name for a screen reader, where no label element names it */ label?: string }) {
   const [open, setOpen] = useState<HTMLElement | null>(null);
   const resolved = resolveColor(value, tokens);
   return (
     <>
       <Swatch color={resolved} onClick={(e) => setOpen(open ? null : (e.currentTarget as HTMLElement))} title={t('common.pickAColor')} />
-      <TextInput value={value ?? ''} mono onCommit={(v) => { const t = v.trim(); if (t.startsWith('@') ? tokens[t.slice(1)] : isColor(t)) onCommit(t); }} />
+      <TextInput value={value ?? ''} mono label={label} onCommit={(v) => { const t = v.trim(); if (t.startsWith('@') ? tokens[t.slice(1)] : isColor(t)) onCommit(t); }} />
       {onPick && <button class="icon-btn sm" style={{ flex: 'none' }} title={t('common.pickInViewport')} onClick={onPick}><Icon name="target" /></button>}
       {open && (
         <Popover anchor={open} onClose={() => setOpen(null)} class="color-pop">

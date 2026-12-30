@@ -35,7 +35,7 @@ export function VoiceStudio({ id }: { id: string }) {
     setComparing(true);
   };
   return (
-    <div class="studio" data-studio>
+    <div class="voice-studio" data-studio>
       <button class="btn small primary" data-studio-run onClick={run}><Icon name="wand" size={12} />{t('voiceStudio.run')}</button>
       {before && <button class={`btn small${comparing ? ' on' : ''}`} data-studio-compare aria-pressed={comparing} title={t('voiceStudio.compareHint')} onClick={compare}>{comparing ? t('voiceStudio.before') : t('voiceStudio.after')}</button>}
     </div>

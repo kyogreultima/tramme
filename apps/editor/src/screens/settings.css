@@ -11,13 +11,13 @@
 .set-search svg.i { width: 14px; height: 14px; color: var(--text-3); flex: none; }
 .set-group { display: flex; flex-direction: column; gap: 2px; }
 .set-group-title { padding: 14px 10px 6px; color: var(--text-3); font: 500 var(--fs-xs)/1 var(--ui); }
-.set-nav-item { display: flex; align-items: center; gap: 9px; width: 100%; height: 34px; margin: 0; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); font-size: var(--fs-md); text-align: left; cursor: pointer; }
+.set-nav-item { display: flex; align-items: center; gap: 9px; width: 100%; height: 34px; flex: none; margin: 0; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); font-size: var(--fs-md); text-align: left; cursor: pointer; }
 .set-nav-item svg.i { width: 15px; height: 15px; flex: none; }
 .set-nav-item:hover { background: var(--hover); color: var(--text); }
 .set-nav-item.on { background: var(--hover); color: var(--text); font-weight: 600; }
 .set-nav-item.on svg.i { color: var(--accent-text); }
 .set-nav .grow { flex: 1; }
-.set-nav > .btn { justify-content: flex-start; }
+.set-nav > .btn { justify-content: flex-start; flex: none; min-height: 32px; }
 .set-pane { display: flex; flex-direction: column; gap: 22px; padding: 22px 26px; overflow: auto; user-select: text; container: setpane / inline-size; }
 .set-results:not(:has(.set-row))::after { content: attr(data-empty); color: var(--text-3); font-size: var(--fs-md); }
 .set-results .set-section:not(:has(.set-row)) { display: none; }

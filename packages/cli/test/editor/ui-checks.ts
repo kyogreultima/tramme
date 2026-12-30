@@ -28,7 +28,7 @@ export function overflowIn(scope: string): string[] {
   }
   for (const el of root.querySelectorAll<HTMLElement>('*')) {
     if (el.children.length || !shown(el)) continue;
-    if (getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1 && !el.closest('[title]')) bad.push(`cut with no tooltip: ${say(el)}`);
+    if (getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1 && !el.closest('[title], [data-help]')) bad.push(`cut with no tooltip: ${say(el)}`);
   }
   return bad;
 }

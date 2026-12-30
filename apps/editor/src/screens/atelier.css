@@ -344,8 +344,8 @@
 .loudness-loud .verdict, .loudness-quiet .verdict { color: var(--warn, #e8a33b); }
 .wave-clip { fill: var(--danger, #e5484d); opacity: .85; }
 canvas.spectrogram { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: auto; pointer-events: none; }
-.studio { display: flex; gap: 6px; flex-wrap: wrap; padding: 2px 0 6px; }
-.studio .btn.on { background: var(--warn, #e8a33b); color: var(--on-accent, #fff); }
+.voice-studio { display: flex; gap: 6px; flex-wrap: wrap; padding: 2px 0 6px; }
+.voice-studio .btn.on { background: var(--warn, #e8a33b); color: var(--on-accent, #fff); }
 .music-fit { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; min-width: min(420px, 86vw); }
 .music-fit-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-sm, 6px); flex-wrap: wrap; }
 .music-fit-row.on { border-color: var(--accent); }
@@ -1286,6 +1286,7 @@ svg.i.flip { transform: rotate(180deg); }
 .simple-transport { flex: none; }
 .simple-bar { gap: 10px; }
 .simple-scrub { flex: 1; min-width: 80px; accent-color: var(--accent); }
+.transport.simple-bar { flex-wrap: wrap; height: auto; min-height: 48px; padding-block: 6px; row-gap: 4px; }
 .simple-side { min-height: 0; overflow: auto; }
 .empty-film { gap: 10px; text-align: center; }
 .empty-film-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
@@ -1335,6 +1336,8 @@ svg.i.flip { transform: rotate(180deg); }
 .help-card { position: fixed; z-index: 60; width: 256px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-radius: var(--r-md); background: var(--float); box-shadow: var(--shadow-3); color: var(--text); pointer-events: none; }
 .help-card p { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-text); }
 .help-card canvas { width: 240px; height: 135px; border-radius: var(--r-sm); background: var(--surface-2); }
-.set-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.help-card-name { font-size: var(--fs-sm); font-weight: 600; }
+.set-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
+.set-section-head .btn { max-width: 100%; }
 .set-section-head h3 { margin: 0; }
 .set-label .set-default { font-size: var(--fs-xs); }
