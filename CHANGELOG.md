@@ -348,6 +348,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A Fill panel (plan S2.2) shows a template's fields in the order of the film: texts with their advised length, pictures replaced and framed, logo, music, brand colours and length; projects made from a template open on it.
 - Any project can be made one of your templates from its menu on the home screen (plan S2.3); your templates show above the app's, and using one opens a fresh copy.
 - Projects can be filed in a folder, with tags and as a favourite (plan S3.1), kept in the manifest on every storage.
+- The home screen sorts projects by latest change, name, length or format with favourites first, filters them by folder and tag, shows each one's size, and lets you pick several to file, tag, star or delete together.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

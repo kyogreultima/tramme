@@ -30,6 +30,8 @@ import { Icon } from './icons.tsx';
 import { FilmTemplates } from './FilmTemplates.tsx';
 import { filmArchive, type FilmFormat, type FilmTemplate } from '../films.ts';
 import { fromMyTemplate, makeTemplate, unmakeTemplate } from '../my-templates.ts';
+import { ALL, filterProjects, foldersOf, NONE, PROJECT_SORTS, sizeText, sortProjects, tagsOf, type ProjectSort } from '../project-order.ts';
+import { FolderDialog, RemoveMany, TagsDialog } from './FileDialog.tsx';
 import { Brand } from './Logo.tsx';
 import { ModelPicker } from './ModelPicker.tsx';
 import { Overlays } from './shell.tsx';
@@ -182,7 +184,22 @@ function Failure({ error, onClose }: { error: ImportError | Error; onClose: () =
   );
 }
 
-function Card({ m, onMenu }: { m: Manifest; onMenu: (e: MouseEvent | { clientX: number; clientY: number }) => void }) {
+const SORT_KEY = 'tramme.home.sort';
+/** the room a project takes, read once it is on screen and kept until it changes */
+const sizes = new Map<string, Promise<number>>();
+function useProjectSize(m: Manifest): string {
+  const [bytes, setBytes] = useState<number | null>(null);
+  useEffect(() => {
+    const key = `${m.id}|${m.modified}`;
+    if (!sizes.has(key)) sizes.set(key, api.info(m.id).then((r) => r.files.reduce((a, f) => a + (f.size ?? 0), 0)).catch(() => -1));
+    let live = true;
+    void sizes.get(key)!.then((n) => { if (live && n >= 0) setBytes(n); });
+    return () => { live = false; };
+  }, [m.id, m.modified]);
+  return bytes === null ? '' : sizeText(bytes, document.documentElement.lang || 'en');
+}
+
+function Card({ m, onMenu, selected, selecting, onSelect, onFavorite }: { m: Manifest; onMenu: (e: MouseEvent | { clientX: number; clientY: number }) => void; selected?: boolean; selecting?: boolean; onSelect?: () => void; onFavorite?: () => void }) {
   const [broken, setBroken] = useState(false);
   const inCloud = cloud || (tauri && inAccount(m));
   // the desktop app, signed in: projects of two places side by side, each says where it lives
@@ -192,9 +209,12 @@ function Card({ m, onMenu }: { m: Manifest; onMenu: (e: MouseEvent | { clientX: 
   // one row height (a vertical film fills it, cropped); the placeholder keeps the shape
   const vertical = (m.height ?? 9) > (m.width ?? 16);
   // where it is, its size, when it changed: shortened on a narrow card, whole in the tooltip
-  const sub = [twoPlaces ? place : '', dims(m), ago(m.modified)].filter(Boolean).join(' · ');
+  const size = useProjectSize(m);
+  const sub = [twoPlaces ? place : '', m.folder ?? '', dims(m), ago(m.modified), size].filter(Boolean).join(' · ');
+  // picked with others (Ctrl, Cmd or Shift, or while some are picked), opened otherwise
+  const press = (e: MouseEvent | KeyboardEvent) => { if (onSelect && (selecting || e.ctrlKey || e.metaKey || e.shiftKey)) onSelect(); else open(m.id); };
   return (
-    <div class="card interactive" role="button" tabIndex={0} onClick={() => open(m.id)} onKeyDown={(e) => e.key === 'Enter' && open(m.id)}
+    <div class={`card interactive${selected ? ' picked' : ''}`} role="button" tabIndex={0} aria-pressed={selecting ? !!selected : undefined} data-card={m.id} onClick={press} onKeyDown={(e) => e.key === 'Enter' && press(e)}
       onPointerDown={(e) => longPress(e, onMenu)} onContextMenu={(e) => { e.preventDefault(); onMenu(e); }}>
       <div class="card-thumb">
         {m.thumbnail && !broken
@@ -207,7 +227,10 @@ function Card({ m, onMenu }: { m: Manifest; onMenu: (e: MouseEvent | { clientX: 
       <div class="card-meta">
         <div class="card-name" title={m.name}>{m.name}</div>
         <div class="card-sub" title={sub}>{sub}</div>
+        {m.tags?.length ? <div class="card-tags">{m.tags.map((x) => <span key={x}>#{x}</span>)}</div> : null}
       </div>
+      {onFavorite && <button class={`icon-btn sm card-star${m.favorite ? ' on' : ''}`} aria-pressed={!!m.favorite} title={m.favorite ? t('home.unfavorite') : t('home.favorite')} data-star onClick={(e) => { e.stopPropagation(); onFavorite(); }}><Icon name="star" /></button>}
+      {selected && <span class="card-check" aria-hidden="true"><Icon name="check" /></span>}
       <button class="icon-btn sm card-more" title={t('home.actions')} onClick={(e) => { e.stopPropagation(); onMenu(e); }}><Icon name="more" /></button>
     </div>
   );
@@ -308,7 +331,14 @@ export function Home() {
   const [projects, setProjects] = useState<Manifest[] | null>(lastProjects);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [examples, setExamples] = useState<Example[]>([]);
-  const [dialog, setDialog] = useState<null | { kind: 'new' } | { kind: 'rename' | 'remove'; m: Manifest } | { kind: 'failure'; error: Error }>(null);
+  const [dialog, setDialog] = useState<null | { kind: 'new' } | { kind: 'rename' | 'remove'; m: Manifest } | { kind: 'folder' | 'tags' | 'remove-many'; list: Manifest[] } | { kind: 'failure'; error: Error }>(null);
+  // how the projects are ordered and narrowed (plan S3.2), the order kept on this device
+  const [sort, setSortState] = useState<ProjectSort>(() => (PROJECT_SORTS as string[]).includes(localStorage.getItem(SORT_KEY) ?? '') ? localStorage.getItem(SORT_KEY) as ProjectSort : 'date');
+  const setSort = (v: ProjectSort) => { setSortState(v); try { localStorage.setItem(SORT_KEY, v); } catch { /* private mode */ } };
+  const [folder, setFolder] = useState<string>(ALL);
+  const [tag, setTag] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const toggle = (id: string) => setSelected((had) => { const next = new Set(had); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const [busy, setBusy] = useState<{ label: string; done: number; total: number; bytes?: boolean } | null>(null);
   const [drag, setDrag] = useState(false);
   const [query, setQuery] = useState('');
@@ -323,6 +353,11 @@ export function Home() {
     ? `${api.fileUrl(withThumb.id, withThumb.thumbnail!)}?v=${encodeURIComponent(withThumb.modified)}` : null;
 
   const refresh = () => api.list().then(setProjects).catch((e) => setLoadError((e as Error).message));
+  /** favourites set or taken back, one after the other */
+  const favorite = async (list: Manifest[], on: boolean) => {
+    for (const m of list) { try { await api.update(m.id, { favorite: on }); } catch (x) { toast(`${m.name}: ${(x as Error).message}`, 'error'); } }
+    void refresh();
+  };
   // the home tour, the first time, once the page has its content
   useEffect(() => { if (projects !== null) { const timer = setTimeout(() => offerTours('home'), 500); return () => clearTimeout(timer); } }, [projects !== null]);
   useEffect(() => {
@@ -398,6 +433,11 @@ export function Home() {
     { label: t('common.open'), icon: 'folder', onClick: () => open(m.id) },
     { label: t('common.rename'), icon: 'edit', onClick: () => setDialog({ kind: 'rename', m }) },
     { label: t('common.duplicate'), icon: 'copy', onClick: async () => { try { await api.duplicate(m.id); refresh(); } catch (x) { toast(t('home.couldNotDuplicateError', { error: (x as Error).message }), 'error'); } } },
+    // filed (plan S3.2): a favourite, a folder, tags; or picked with others
+    { label: m.favorite ? t('home.unfavorite') : t('home.favorite'), icon: 'star', onClick: () => void favorite([m], !m.favorite) },
+    { label: t('home.moveToFolder'), icon: 'folder', onClick: () => setDialog({ kind: 'folder', list: [m] }) },
+    { label: t('home.tags'), icon: 'tag', onClick: () => setDialog({ kind: 'tags', list: [m] }) },
+    { label: t('home.select'), icon: 'check', onClick: () => toggle(m.id) },
     // one of the person's templates, offered beside the app's (plan S2.3)
     { label: m.template ? t('films.unmake') : t('films.make'), icon: 'grid4', onClick: async () => {
       try { await (m.template ? unmakeTemplate(m.id) : makeTemplate(m.id, S.registry.peek())); refresh(); toast(m.template ? t('films.unmade', { name: m.name }) : t('films.made', { name: m.name }), 'info'); }
@@ -469,10 +509,37 @@ export function Home() {
           {!projects && !loadError && <div class="cards">{[0, 1, 2].map((i) => <div key={i} class="card ghost-card"><div class="card-thumb" /><div class="card-meta"><i /><i /></div></div>)}</div>}
           {projects && projects.length === 0 && <p class="faint" style={{ margin: '8px 0 0' }}>{t('home.noFilmsYet')}</p>}
           {projects && projects.length > 0 && (() => {
-            const q = query.trim().toLowerCase();
-            const shown = q ? projects.filter((m) => m.name.toLowerCase().includes(q)) : projects;
-            if (!shown.length) return <p class="faint" style={{ margin: '8px 0 0' }}>{t('home.noProjectNamed', { query: query.trim() })}</p>;
-            return <div class="cards">{shown.map((m) => <Card key={m.id} m={m} onMenu={(e) => menu(e, m)} />)}</div>;
+            const folders = foldersOf(projects), tags = tagsOf(projects);
+            const shown = sortProjects(filterProjects(projects, { query, folder, tag }), sort);
+            const picked = projects.filter((m) => selected.has(m.id));
+            return <>
+              <div class="home-order" data-home-order>
+                <Select title={t('home.sortBy')} value={sort} onChange={(v) => setSort(v as ProjectSort)}
+                  options={[{ value: 'date', label: t('home.sortDate') }, { value: 'name', label: t('home.sortName') }, { value: 'length', label: t('home.sortLength') }, { value: 'format', label: t('home.sortFormat') }]} />
+                {folders.length > 0 && (
+                  <Select title={t('home.folder')} value={folder} onChange={setFolder}
+                    options={[{ value: ALL, label: t('home.allFolders') }, ...folders.map((f) => ({ value: f, label: f })), { value: NONE, label: t('home.noFolder') }]} />
+                )}
+                {tags.length > 0 && (
+                  <div class="chips home-tags" role="radiogroup" aria-label={t('home.tags')}>
+                    {tags.map((x) => <button key={x} class={`chip${tag === x ? ' on' : ''}`} role="radio" aria-checked={tag === x} onClick={() => setTag(tag === x ? null : x)}>#{x}</button>)}
+                  </div>
+                )}
+              </div>
+              {!shown.length
+                ? <p class="faint" style={{ margin: '8px 0 0' }}>{query.trim() ? t('home.noProjectNamed', { query: query.trim() }) : t('home.noProjectHere')}</p>
+                : <div class="cards">{shown.map((m) => <Card key={m.id} m={m} onMenu={(e) => menu(e, m)} selected={selected.has(m.id)} selecting={selected.size > 0} onSelect={() => toggle(m.id)} onFavorite={() => void favorite([m], !m.favorite)} />)}</div>}
+              {picked.length > 0 && (
+                <div class="home-picked" role="toolbar" aria-label={t('home.selected', { n: picked.length })} data-home-picked>
+                  <span>{t('home.selected', { n: picked.length })}</span>
+                  <button class="btn sm" onClick={() => void favorite(picked, !picked.every((m) => m.favorite))}><Icon name="star" />{picked.every((m) => m.favorite) ? t('home.unfavorite') : t('home.favorite')}</button>
+                  <button class="btn sm" data-picked-folder onClick={() => setDialog({ kind: 'folder', list: picked })}><Icon name="folder" />{t('home.moveToFolder')}</button>
+                  <button class="btn sm" data-picked-tags onClick={() => setDialog({ kind: 'tags', list: picked })}><Icon name="tag" />{t('home.tags')}</button>
+                  <button class="btn sm danger" data-picked-delete onClick={() => setDialog({ kind: 'remove-many', list: picked })}><Icon name="trash" />{t('common.delete')}</button>
+                  <button class="icon-btn sm" title={t('home.clearSelection')} onClick={() => setSelected(new Set())}><Icon name="x" /></button>
+                </div>
+              )}
+            </>;
           })()}
         </section>
         <FilmTemplates busy={!!busy} onUse={useTemplate} mine={(projects ?? []).filter((m) => m.template)} onUseMine={useMine} />
@@ -504,6 +571,9 @@ export function Home() {
       <BringOffer onDone={refresh} />
       {dialog?.kind === 'rename' && <Rename project={dialog.m} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog?.kind === 'remove' && <Remove project={dialog.m} onClose={() => setDialog(null)} onDone={refresh} />}
+      {dialog?.kind === 'folder' && <FolderDialog projects={dialog.list} folders={foldersOf(projects ?? [])} onClose={() => setDialog(null)} onDone={() => { setSelected(new Set()); void refresh(); }} />}
+      {dialog?.kind === 'tags' && <TagsDialog projects={dialog.list} tags={tagsOf(projects ?? [])} onClose={() => setDialog(null)} onDone={() => { setSelected(new Set()); void refresh(); }} />}
+      {dialog?.kind === 'remove-many' && <RemoveMany projects={dialog.list} onClose={() => setDialog(null)} onDone={() => { setSelected(new Set()); void refresh(); }} />}
       {dialog?.kind === 'failure' && <Failure error={dialog.error} onClose={() => setDialog(null)} />}
       <Overlays />
     </div>

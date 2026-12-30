@@ -94,6 +94,25 @@ a.brand:hover { background: var(--hover); }
 .home-empty .faint { max-width: 420px; line-height: 1.5; }
 .home-empty .btn { margin-top: 6px; }
 
+/* ordering and filing (plan S3.2): the order, a folder, tags; a picked card; the bar of what is picked */
+.home-order { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 12px; }
+.home-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-tags { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 11px; color: var(--text-3); overflow: hidden; max-height: 16px; }
+.card-star { position: absolute; top: 8px; right: 8px; opacity: 0; color: var(--text-2); background: var(--float); }
+.card:hover .card-star, .card:focus-within .card-star, .card-star.on { opacity: 1; }
+.card-star.on { color: var(--key); }
+.card-star.on svg.i { fill: currentColor; }
+.card.picked { box-shadow: 0 0 0 2px var(--accent); }
+.card-check { position: absolute; top: 8px; left: 8px; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.card-check svg.i { width: 14px; height: 14px; }
+.home-picked {
+  position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 10px;
+  border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-3); font-size: var(--fs-sm);
+}
+.home-picked > span { font-weight: 600; margin-right: 4px; }
+.file-folders { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+@media (hover: none) { .card-star { opacity: 1; } }
+
 /* the examples: the same language, in a horizontal card (the card class brings
    a column direction: the example puts its thumb beside its text again) */
 .examples { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
