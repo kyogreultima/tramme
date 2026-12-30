@@ -122,6 +122,8 @@ async function openProject(id: string) {
   installShortcutRemap();
   render(<App />, root);
   lift();
+  // the opening, measured (plan S13.1): the shell drawn, then the first picture (preview.ts), then the media
+  performance.mark('tramme:shell');
   loadChats(info.files).catch((e) => console.warn('[tramme] conversations :', (e as Error).message)).finally(startProject);
   await preview.start();
   // a video too heavy for this machine's preview: a proxy offered, once (proxy-offer.ts)

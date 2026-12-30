@@ -27,6 +27,8 @@ let history: History<TrammeDoc> | null = null;
 
 export const S = {
   ready: signal(false),
+  /** the preview drew its first picture of the project open: what draws away from it (the storyboard) waits for this (plan S13.1) */
+  pictured: signal(false),
   loadError: signal<string | null>(null),
   /** the open project (its manifest) */
   project: signal<Manifest>(null as unknown as Manifest),

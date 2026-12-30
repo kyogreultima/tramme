@@ -115,6 +115,7 @@ class Preview {
   }
 
   async start() {
+    S.pictured.value = false;
     this.meters.clear(true);
     this.prep.reset();
     // the scenes of the last project close; the view draws the scenes it does not show live from their own pictures
@@ -143,20 +144,36 @@ class Preview {
       const sandboxed = sandboxedDoc(doc0);
       // the sandbox's declarations are needed before the renderer opens: it registers from them, and the modules never load on the page
       const refused = sandboxed ? await ensureDeclared(pluginHost(new URL(S.docUrl.peek(), location.href).href), moduleItemsOf(doc0, new URL(S.docUrl.peek(), location.href).href)) : [];
+      performance.mark('tramme:declared');
       this.renderer = await Renderer.open(doc0, editorRegistry(), new URL(S.docUrl.peek(), location.href).href, this.canvas, { ...editorRenderer(sandboxed, compIdOf(doc0)), scale: S.previewScale.peek(), preserve: false, isolate: true, proxies: prefs.peek().proxies, failureLabels: { chooseFile: t('viewport.chooseFile'), chooseFolder: t('viewport.chooseFolder'), choose: (label) => t('viewport.chooseNamed', { name: t(label) }) } });
       this.applied = doc0;
+      performance.mark('tramme:opened');
       // a plugin the sandbox refused leaves the others: said once, its layers fail where they draw
       if (refused.length) toast(t('editor.pluginSandbox', { error: refused.join('; ') }), 'error', 9000);
-      await this.attachPlugins();
+      await this.attachPlugins([], { withPacks: false });
+      performance.mark('tramme:attached');
       setRegistry(this.renderer.registry);
       if (this.renderer.compositor.software) toast(t('editor.softwareGpu'), 'error');
       this.pluginTours();
       S.renderError.value = null;
     } catch (e) {
       S.renderError.value = (e as Error).message;
+      // no picture will come: what waited for it goes on
+      S.pictured.value = true;
       return;
     }
     effect(() => { this.wanted = screenDoc.value; void S.compId.value; this.sync(); });
+    // the editor's packs once the first picture is up: the menus and the assistant gain them a moment later
+    const r0 = this.renderer, doc0 = this.applied ?? S.doc.peek();
+    this.packsReady = (async () => {
+      await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+      const shipped = await shippedPacks();
+      await this.attachPacks(r0, doc0, shipped, reachedPacks(shipped, doc0));
+      if (this.renderer !== r0) return;
+      setRegistry(r0.registry);
+      this.pluginTours();
+      performance.mark('tramme:packs');
+    })().catch((e) => console.error('[packs]', e));
     let lastT = -1;
     effect(() => {
       const t = S.time.value, playing = S.playing.value;
@@ -193,6 +210,13 @@ class Preview {
     });
   }
 
+  /** the first picture of the opening drawn: measured (plan S13.1), and what draws away from the preview may start */
+  private firstPicture() {
+    if (S.pictured.peek()) return;
+    performance.mark('tramme:frame');
+    S.pictured.value = true;
+  }
+
   /** the tours exported by the project's plugins join the editor's */
   private pluginTours() {
     const r = this.renderer;
@@ -207,7 +231,11 @@ class Preview {
   }
 
   /** the plugins' tools and checks join the registry as sandbox-backed entries (no cost when there are none, or nothing new) */
-  private async attachPlugins(reload: string[] = []) {
+  /**
+   * withPacks false: the project's own plugins and the installed ones only, which its picture needs; the editor's packs
+   * it does not hold (offered to the assistant and in the menus) come after the first picture (attachPacks, plan S13.1).
+   */
+  private async attachPlugins(reload: string[] = [], { withPacks = true } = {}) {
     const r = this.renderer;
     if (!r) return;
     const doc = this.applied ?? S.doc.peek();
@@ -216,7 +244,11 @@ class Preview {
     const shipped = await shippedPacks(), packs = reachedPacks(shipped, doc);
     // the plugins installed on this device, in the project's sandbox (its own plugins win a shared name: attached first)
     const mine = installedFor(doc);
-    if (!(doc.plugins ?? []).length && !mine.length && !packs.length) return;
+    if (!(doc.plugins ?? []).length && !mine.length) {
+      // nothing of the project's own nor installed here: only the editor's packs, now or after the first picture
+      if (withPacks && packs.length) await this.attachPacks(r, doc, shipped, packs);
+      return;
+    }
     try {
       const base = new URL(S.docUrl.peek(), location.href).href;
       await attachIsolated(r.registry, pluginHost(base), doc, (id) => {
@@ -246,6 +278,13 @@ class Preview {
     } catch (e) {
       toast(t('editor.installedRefused', { error: (e as Error).message }), 'error', 9000);
     }
+    if (withPacks) await this.attachPacks(r, doc, shipped, packs);
+  }
+
+  /** the packs attached after the first picture, waited for by whatever rebuilds the registry */
+  private packsReady: Promise<void> = Promise.resolve();
+
+  private async attachPacks(r: Renderer, doc: TrammeDoc, shipped: Awaited<ReturnType<typeof shippedPacks>>, packs: ReturnType<typeof reachedPacks>) {
     // the editor's packs, reached the way the installed plugins are: their tools and checks bridged from the
     // sandbox, their nodes and presets offered until the project holds them; a proposal that draws with one
     // copies it in (installedTypes), the version recorded. A pack that cannot load is left out, never the others.
@@ -272,6 +311,7 @@ class Preview {
   /** the installed plugins changed (installed, updated, turned off): the registry is built again without the old ones */
   private async installedChanged() {
     if (!this.renderer || !this.applied) return;
+    await this.packsReady;
     this.prep.reset();
     await this.renderer.setDoc(this.applied, { compId: compIdOf(this.applied), fresh: true });
     await this.attachPlugins();
@@ -484,6 +524,7 @@ class Preview {
           const at = playing && this.sandboxLead > 0 ? Math.min(end, prefs.peek().exactFrames ? Math.floor((t + this.sandboxLead) * fps + 1e-6) / fps : t + this.sandboxLead) : t;
           const asked = performance.now();
           void this.drawSandboxFrame(at, samples, scale, playing).then(() => {
+            this.firstPicture();
             if (playing) this.sandboxLead = Math.min(SANDBOX_LEAD_MAX, this.sandboxLead * 0.8 + 0.2 * (performance.now() - asked) / 1000);
           }).catch((e) => {
             // closed on purpose under this frame: asked again of the next sandbox, nothing to report
@@ -503,6 +544,8 @@ class Preview {
         // a prepared passage: its picture, drawn ahead
       } else {
         const frame = r.render(t, { samples: 1, checker: true });
+        // the first picture of the opening, measured (plan S13.1)
+        this.firstPicture();
         this.docSamples = frame.motionBlur.samples;
         // drawn late while playing (a video frame not decoded in time, a frame slower than its span): prepared next time
         if (playing && prefs.peek().prepare && (r.incomplete || performance.now() - t0 > 1000 / frame.comp.fps)) this.prep.frames.noteLate(r.compId, Math.floor(t * frame.comp.fps + 1e-6));

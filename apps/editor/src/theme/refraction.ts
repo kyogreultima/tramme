@@ -149,16 +149,35 @@ export function installRefraction(doc: Document, onSlow?: () => void): () => voi
 
   const maps = new Map<string, string>();
   const watched = new Set<HTMLElement>();
-
-  const mapUrl = (width: number, height: number, radius: number) => {
+  /**
+   * The maps drawn, by a size rounded to 8 px (the filter stretches a map to its surface: a surface that grows by a few
+   * pixels while the page settles needs no new one), encoded off the main thread: a PNG encoded on it cost four seconds
+   * of an opening drawn in software (plan S13.1).
+   */
+  const pictures = new Map<string, Promise<string>>(), urls: string[] = [];
+  let stopped = false;
+  const mapUrl = (width: number, height: number, radius: number): Promise<string> => {
     // a big surface needs no pixel-sharp map: the filter stretches it
     const shrink = Math.max(1, Math.ceil(Math.max(width, height) / 360));
-    const w = Math.max(1, Math.round(width / shrink)), h = Math.max(1, Math.round(height / shrink));
+    const step = 8 * shrink;
+    const qw = Math.max(step, Math.round(width / step) * step), qh = Math.max(step, Math.round(height / step) * step);
+    const key = `${qw}x${qh}r${radius}`;
+    const known = pictures.get(key);
+    if (known) return known;
+    const w = Math.max(1, Math.round(qw / shrink)), h = Math.max(1, Math.round(qh / shrink));
     canvas.width = w;
     canvas.height = h;
-    const pixels = refractionMap(w, h, radius / shrink, bezelOf(width, height) / shrink);
+    const pixels = refractionMap(w, h, radius / shrink, bezelOf(qw, qh) / shrink);
     context.putImageData(new ImageData(pixels, w, h), 0, 0);
-    return canvas.toDataURL('image/png');
+    const made = new Promise<string>((done, fail) => canvas.toBlob((blob) => {
+      if (!blob) { fail(new Error('no map')); return; }
+      const url = URL.createObjectURL(blob);
+      if (stopped) URL.revokeObjectURL(url); else urls.push(url);
+      done(url);
+    }, 'image/png'));
+    pictures.set(key, made);
+    made.catch(() => pictures.delete(key));
+    return made;
   };
 
   const prune = () => {
@@ -174,16 +193,22 @@ export function installRefraction(doc: Document, onSlow?: () => void): () => voi
     if (width < 8 || height < 8) return;
     const radius = Math.round(parseFloat(win.getComputedStyle(element).borderTopLeftRadius) || 0);
     const id = `lg-${width}x${height}r${radius}`;
-    if (!maps.has(id)) {
-      const href = mapUrl(width, height, radius);
-      maps.set(id, href);
-      defs.append(lensFilter(doc, id, width, height, href, bezelOf(width, height)));
-    }
-    if (element.dataset.glassLens !== id) {
+    const show = () => {
+      if (stopped || !element.isConnected || element.dataset.glassLens === id) return;
       element.dataset.glassLens = id;
       element.style.setProperty('--glass-refract', `url(#${id})`);
       prune();
-    }
+    };
+    if (maps.has(id)) { show(); return; }
+    // the surface keeps the frosted look until its map is there
+    void mapUrl(width, height, radius).then((href) => {
+      if (stopped) return;
+      if (!maps.has(id)) {
+        maps.set(id, href);
+        defs.append(lensFilter(doc, id, width, height, href, bezelOf(width, height)));
+      }
+      show();
+    }, () => {});
   };
 
   const observer = new win.ResizeObserver((entries) => { for (const entry of entries) fit(entry.target as HTMLElement); });
@@ -209,6 +234,8 @@ export function installRefraction(doc: Document, onSlow?: () => void): () => voi
   });
 
   return () => {
+    stopped = true;
+    for (const url of urls) URL.revokeObjectURL(url);
     if (!measured) stopWeighing();
     if (frame) win.cancelAnimationFrame(frame);
     mutations.disconnect();

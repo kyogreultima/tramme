@@ -122,7 +122,8 @@ class Frames {
 
   constructor() {
     // nothing is drawn while the film plays: the frames go on once it stops
-    effect(() => { if (!S.playing.value) this.pump(); });
+    // drawn while nothing plays, and only once the preview has its own first picture: an opening shows the film first
+    effect(() => { if (!S.playing.value && S.pictured.value) this.pump(); });
   }
 
   private idOf(doc: TrammeDoc) {
@@ -143,7 +144,7 @@ class Frames {
   }
 
   private async pump() {
-    if (this.busy || S.playing.peek() || !S.ready.peek()) return;
+    if (this.busy || S.playing.peek() || !S.ready.peek() || !S.pictured.peek()) return;
     this.busy = true;
     try {
       for (let w = this.queue.shift(); w; w = this.queue.shift()) {
@@ -158,6 +159,8 @@ class Frames {
         if (this.cache.size > 800) this.cache.delete(this.cache.keys().next().value!);
         this.tick.value++;
         if (S.playing.peek()) break;
+        // one frame at a time, the page free between two: a click or a key never waits behind the storyboard
+        await new Promise((done) => setTimeout(done, 0));
       }
     } finally { this.busy = false; }
   }
