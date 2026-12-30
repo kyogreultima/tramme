@@ -9,7 +9,7 @@
 // voice does it all in one go, with an equaliser, dynamics and a level, the
 // state before it kept for a comparison.
 
-import { declick, declip, defaultDynamics, DENOISE_RATE, denoiseChannel, humFrequency, integratedLoudness, lowerBetween, noiseFigures, pointer, presetBands, reduceReverb, reduceWind, removeHum, staticValue, type Dynamics, type FrameDenoiser, type Layer, type Op, type ToolContext, type ToolType } from '@tramme/core';
+import { declick, declip, defaultDynamics, DENOISE_RATE, denoiseChannel, humFrequency, integratedLoudness, lowerBetween, noiseFigures, pointer, presetBands, reduceReverb, reduceWind, removeHum, staticValue, ToolError, type Dynamics, type FrameDenoiser, type Layer, type Op, type ToolContext, type ToolType } from '@tramme/core';
 import { speechOf } from './fillers.ts';
 import { encodeWav } from '@tramme/render';
 import { compOf } from './recipes.ts';
@@ -122,7 +122,7 @@ function voiceLayer(ctx: ToolContext, wanted?: string): { id: string; layer: Lay
   const id = wanted ?? ctx.selection.find((s) => c.layers[s]?.type === 'audio' || c.layers[s]?.type === 'video')
     ?? Object.keys(c.layers).find((s) => c.layers[s].type === 'audio' || c.layers[s].type === 'video');
   const layer: Layer | undefined = id ? c.layers[id] : undefined;
-  if (!id || !layer || (layer.type !== 'audio' && layer.type !== 'video')) throw new Error('a sound or a video layer is expected');
+  if (!id || !layer || (layer.type !== 'audio' && layer.type !== 'video')) throw new ToolError('needs-sound', 'a sound or a video layer is expected');
   const asset = String(layer.props?.[layer.type] ?? '');
   if (!ctx.doc.assets[asset]) throw new Error(`${id} plays no file`);
   return { id, layer, asset };

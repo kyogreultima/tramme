@@ -17,7 +17,7 @@ import { freshId, isToolAsset, linkedTransform, siblingsOf, transformOp } from '
 import { canvas, loadImage, pipelineOf } from './perception.ts';
 import { chosenModel } from './settings.ts';
 import { madeBy } from './models.ts';
-import { noPicture } from './tool-errors.ts';
+import { needsMedia, noPicture } from './tool-errors.ts';
 
 /** long side of the pictures the model reads */
 const PROC = 512;
@@ -263,7 +263,7 @@ function sourceOf(ctx: ToolContext, wanted?: string, types: readonly string[] = 
     return typeof media !== 'string' || !isToolAsset(media, ctx.doc.assets[media]);
   };
   const id = wanted ?? ctx.selection.find(ok) ?? Object.keys(c.layers).find(ok);
-  if (!id) throw new Error(`the composition has no ${types.join(' or ')} layer`);
+  if (!id) throw needsMedia(types, `the composition has no ${types.join(' or ')} layer`);
   return { id, l: c.layers[id] };
 }
 

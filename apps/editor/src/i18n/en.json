@@ -6112,6 +6112,18 @@
     "needs-colours": "Give a logo or a picture of the project, or the address of a web page with its colours.",
     "needs-events": "Write the events, one per line: time, name, then what changes (3.1 Petrol cash -18).",
     "needs-event-list": "Make an event list first with the Events tool, then try again.",
-    "events-unread": "Some lines could not be read. Write each as: time, name, then what changes (3.1 Petrol cash -18)."
+    "events-unread": "Some lines could not be read. Write each as: time, name, then what changes (3.1 Petrol cash -18).",
+    "needs-video": "Choose a video: select its layer in the picture or the timeline, or bring one into the project.",
+    "needs-picture": "Choose a video or a picture: select its layer, or bring one into the project.",
+    "needs-sound": "Choose a sound or a video with sound: select its layer, or bring one into the project.",
+    "needs-track": "Follow the object first with the Track tool, then try again.",
+    "needs-cutout": "Cut out the subject of a video first (Cut out the subject), then try again.",
+    "needs-glb": "Bring a 3D model (a .glb file) into the project first, then try again.",
+    "needs-character": "Place the character first (its sequence of pictures), then try again.",
+    "needs-script": "Write the script (the lines said, in order), then try again.",
+    "needs-reference": "Choose a reference: a video, a picture or a sound of the project, or the address of its file.",
+    "needs-sound-track": "Choose a sound track or a bus in the mixer, then try again.",
+    "needs-prompt": "Say in a few words what to make or to look for, then try again.",
+    "not-playing": "The video does not play at {at} s. Move the playhead onto the video, then try again."
   }
 }

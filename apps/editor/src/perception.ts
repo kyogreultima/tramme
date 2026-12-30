@@ -4,14 +4,14 @@
 // vocabulary, run by the assistant (use_tool) or from the / menu.
 
 import { ALL_FORMATS, AudioBufferSink, CanvasSink, Input, UrlSource } from 'mediabunny';
-import { analyseAudio, busyGrid, clearMargins, dominant, freeSides, keyOf, largestFree, pointer, type Op, type ToolContext, type ToolType } from '@tramme/core';
+import { analyseAudio, busyGrid, clearMargins, dominant, freeSides, keyOf, largestFree, pointer, ToolError, type Op, type ToolContext, type ToolType } from '@tramme/core';
 import { t } from './i18n/index.ts';
 import { freshId } from './model.ts';
 import { sceneMarkersOps } from './blade.ts';
 import { progressCallback, type DownloadProgress } from './model-cache.ts';
 import { madeBy, type ModelEntry } from './models.ts';
 import { chosenModel } from './settings.ts';
-import { noPicture } from './tool-errors.ts';
+import { needsMedia, noPicture } from './tool-errors.ts';
 
 export { dominant };
 export const RATE = 16000;
@@ -82,11 +82,11 @@ export async function decodeMono(url: string, signal: AbortSignal, seconds = Inf
 function mediaOf(ctx: ToolContext, asset: string | undefined, kinds: string[]): string {
   if (asset) {
     const a = ctx.doc.assets[asset];
-    if (!a || !kinds.includes(a.type)) throw new Error(`${asset}: a ${kinds.join(' or ')} asset is expected`);
+    if (!a || !kinds.includes(a.type)) throw needsMedia(kinds, `${asset}: a ${kinds.join(' or ')} asset is expected`);
     return asset;
   }
   for (const k of kinds) { const id = Object.entries(ctx.doc.assets).find(([, a]) => a.type === k)?.[0]; if (id) return id; }
-  throw new Error(`the project has no ${kinds.join(' or ')}`);
+  throw needsMedia(kinds, `the project has no ${kinds.join(' or ')}`);
 }
 
 /** what a JSON asset holds, read from its file */
@@ -242,7 +242,7 @@ const scenes: ToolType<{ layer?: string; sensitivity?: number }> = {
     const c = ctx.doc.compositions[ctx.compId];
     const id = wanted ?? ctx.selection.find((x) => c.layers[x]?.type === 'video') ?? Object.keys(c.layers).find((x) => c.layers[x].type === 'video');
     const l = id ? c.layers[id] : undefined;
-    if (!id || l?.type !== 'video' || typeof l.props?.video !== 'string') throw new Error('a video clip is expected');
+    if (!id || l?.type !== 'video' || typeof l.props?.video !== 'string') throw new ToolError('needs-video', 'a video clip is expected');
     const asset = l.props.video as string, kept = ctx.doc.assets[`shots-${asset}`];
     let data: { shots: { from: number; to: number }[] } | null = null, ops: Op[] = [], reload: string[] = [];
     if (kept?.type === 'json') { try { data = JSON.parse((await ctx.readText(kept.src)) ?? 'null'); } catch { data = null; } }

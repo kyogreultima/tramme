@@ -18,6 +18,7 @@ import { madeBy } from './models.ts';
 import { fetchVideoRange } from '@tramme/render';
 import { ALL_FORMATS, Input, UrlSource } from 'mediabunny';
 import { t } from './i18n/index.ts';
+import { needsMedia } from './tool-errors.ts';
 
 /** the layers of the composition showing an asset, and the asset of a layer or the one named */
 function targetOf(ctx: Parameters<ToolType['run']>[1], wanted: string | undefined, types: string[]) {
@@ -26,7 +27,7 @@ function targetOf(ctx: Parameters<ToolType['run']>[1], wanted: string | undefine
   const asset = wanted && ctx.doc.assets[wanted] ? wanted
     : wanted && c.layers[wanted] ? layerAsset(wanted)
     : ctx.selection.map(layerAsset).find(Boolean) ?? Object.keys(c.layers).map(layerAsset).find((a) => a && types.includes(ctx.doc.assets[a]?.type));
-  if (!asset || !ctx.doc.assets[asset] || !types.includes(ctx.doc.assets[asset].type)) throw new Error(`a ${types.join(' or ')} of the project is expected`);
+  if (!asset || !ctx.doc.assets[asset] || !types.includes(ctx.doc.assets[asset].type)) throw needsMedia(types, `a ${types.join(' or ')} of the project is expected`);
   const layers = Object.keys(c.layers).filter((id) => layerAsset(id) === asset);
   return { asset, a: ctx.doc.assets[asset], layers, c };
 }

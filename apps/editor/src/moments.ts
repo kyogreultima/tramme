@@ -4,7 +4,7 @@
 // of an insert lands on its word. The assistant chooses among them; the
 // check then measures the words that come late.
 
-import { MOMENT_FORMS, speechMoments, spokenAssets, spokenOfDoc, type Moment, type ToolContext, type ToolType, type TranscriptWord } from '@tramme/core';
+import { MOMENT_FORMS, speechMoments, spokenAssets, spokenOfDoc, ToolError, type Moment, type ToolContext, type ToolType, type TranscriptWord } from '@tramme/core';
 import { t } from './i18n/index.ts';
 
 /** what the composition says, in its time: the transcripts of the media it plays (the edit's first), never asked for */
@@ -40,7 +40,7 @@ const moments: ToolType<{ kinds?: string[] }> = {
   },
   async run(a, ctx) {
     const words = await spokenOf(ctx);
-    if (!words.length) throw new Error('moments: nothing said in this composition has a transcript (transcribe the video first)');
+    if (!words.length) throw new ToolError('no-transcript', 'moments: nothing said in this composition has a transcript (transcribe the video first)');
     const found = speechMoments(words).filter((m) => !a.kinds?.length || a.kinds.includes(m.kind));
     const kinds = [...new Set(found.map((m) => m.kind))];
     return {

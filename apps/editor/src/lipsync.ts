@@ -26,7 +26,7 @@ export const LIPSYNC_TOOLS: ToolType[] = [
       const c = ctx.doc.compositions[ctx.compId];
       const ok = (id: string) => c.layers[id]?.type === 'sequence';
       const id = wanted ?? ctx.selection.find(ok) ?? Object.keys(c.layers).find(ok);
-      if (!id) throw new Error('the composition has no sequence layer: place the character first');
+      if (!id) throw new ToolError('needs-character', 'the composition has no sequence layer: place the character first');
       const asset = transcript ?? transcriptOfDoc(ctx.doc);
       let words: { w: string; s: number; e: number }[] = [];
       let language: string | undefined;

@@ -3,7 +3,7 @@
 // the timeline's), the still is a copy of it held on that frame (speed 0, silent), and the rest of the clip,
 // keys and all, moves later by the hold; the film grows by the hold when the clip ran to its end.
 
-import { applyOps, pointer, shiftLayerValues, splitLayerOps, staticValue, type Layer, type Op, type Registry, type ToolType, type TrammeDoc } from '@tramme/core';
+import { applyOps, pointer, shiftLayerValues, splitLayerOps, staticValue, ToolError, type Layer, type Op, type Registry, type ToolType, type TrammeDoc } from '@tramme/core';
 import { m, t } from './i18n/index.ts';
 import { CARDS, cardOps } from './title-cards.ts';
 
@@ -14,10 +14,10 @@ export interface FreezeResult { ops: Op[]; still: string; rest: string; title?: 
 /** the freeze of a video layer at `at` for `hold` seconds, with a title card when there are words */
 export function freezeOps(doc: TrammeDoc, compId: string, id: string, at: number, hold: number, reg: Registry, title?: { text: string; subtitle?: string; card?: string }): FreezeResult {
   const c = doc.compositions[compId], l = c?.layers[id];
-  if (!l || l.type !== 'video') throw new Error('choose a video to freeze');
+  if (!l || l.type !== 'video') throw new ToolError('needs-video', 'choose a video to freeze');
   if (typeof staticValue(l.props?.rate) !== 'number' && l.props?.rate !== undefined) throw new Error('this video changes speed: freeze it where it plays at one speed');
   const cut = splitLayerOps(doc, compId, id, at);
-  if (!cut) throw new Error(`the video does not play at ${at} s`);
+  if (!cut) throw new ToolError('not-playing', `the video does not play at ${at} s`, { at });
   const ops: Op[] = [...cut.ops];
   let d = applyOps(doc, cut.ops).doc;
   const rest = d.compositions[compId].layers[cut.id], end = r4((rest.out ?? c.duration) + hold);
@@ -64,7 +64,7 @@ const freezeFrame: ToolType<Input> = {
   ai: { when: 'introducing a person or a thing with a beat (« That\'s me »), a comic pause, a key moment named', avoid: 'more than one or two in a film; a freeze on a shot that already holds still' },
   run(a, ctx) {
     const c = ctx.doc.compositions[ctx.compId], id = a.layer ?? ctx.selection.find((x) => c.layers[x]?.type === 'video');
-    if (!id) throw new Error('freeze-frame: choose a video');
+    if (!id) throw new ToolError('needs-video', 'freeze-frame: choose a video');
     const at = a.at ?? ctx.time, hold = a.hold ?? 2;
     const { ops, still } = freezeOps(ctx.doc, ctx.compId, id, at, hold, ctx.registry, a.text ? { text: a.text, subtitle: a.subtitle, card: a.card } : undefined);
     return { ops, label: t('freeze.done'), text: `"${id}" freezes at ${at} s for ${hold} s (the still is "${still}")${a.text ? `, "${a.text}" over it` : ''}, then plays on; what followed in the clip now starts ${hold} s later. Other layers after it have not moved: move them if they went with the clip.` };

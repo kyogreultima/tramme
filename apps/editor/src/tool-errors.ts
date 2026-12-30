@@ -30,7 +30,26 @@ const TOOL_ERRORS: Record<string, string> = {
   'needs-events': m('toolErrors.needs-events'),
   'needs-event-list': m('toolErrors.needs-event-list'),
   'events-unread': m('toolErrors.events-unread'),
+  'needs-video': m('toolErrors.needs-video'),
+  'needs-picture': m('toolErrors.needs-picture'),
+  'needs-sound': m('toolErrors.needs-sound'),
+  'needs-track': m('toolErrors.needs-track'),
+  'needs-cutout': m('toolErrors.needs-cutout'),
+  'needs-glb': m('toolErrors.needs-glb'),
+  'needs-character': m('toolErrors.needs-character'),
+  'needs-script': m('toolErrors.needs-script'),
+  'needs-reference': m('toolErrors.needs-reference'),
+  'needs-sound-track': m('toolErrors.needs-sound-track'),
+  'needs-prompt': m('toolErrors.needs-prompt'),
+  'not-playing': m('toolErrors.not-playing'),
 };
+
+/** the media a tool needs, said by its kinds: a sound (or the sound of a video), a picture (a video or an image), a video, an image */
+export function needsMedia(kinds: readonly string[], message: string): ToolError {
+  const k = new Set(kinds.map((x) => (x === 'sound' ? 'audio' : x)));
+  const code = k.has('audio') ? 'needs-sound' : k.has('video') && k.has('image') ? 'needs-picture' : k.has('video') ? 'needs-video' : 'needs-image';
+  return new ToolError(code, message);
+}
 
 /** a file brought in as a video or a picture that holds no picture (a sound only, a damaged file) */
 export const noPicture = () => new ToolError('no-picture', 'this file has no picture');

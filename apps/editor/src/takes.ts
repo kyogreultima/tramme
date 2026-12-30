@@ -8,7 +8,7 @@
 // (meta.script), where the assistant reads it, and given again or changed by
 // the tool's input.
 
-import { pointer, type Op, type ToolContext, type ToolType, type TranscriptWord } from '@tramme/core';
+import { pointer, ToolError, type Op, type ToolContext, type ToolType, type TranscriptWord } from '@tramme/core';
 import { captionsFollow, spliceLayer } from './cuts.ts';
 import { t } from './i18n/index.ts';
 
@@ -101,10 +101,10 @@ export const TAKES_TOOLS: ToolType[] = [
     ai: { when: 'a recording of someone reading or saying a script, with retakes; transcribe it first', avoid: 'an interview or a free talk with no script: there is nothing to read it against' },
     async run({ video: wanted, script: given }: { video?: string; script?: string }, ctx: ToolContext) {
       const script = (given ?? (typeof ctx.doc.meta.script === 'string' ? ctx.doc.meta.script : '')).trim();
-      if (!script) throw new Error('no script: give it (script), it is then kept with the project');
+      if (!script) throw new ToolError('needs-script', 'no script: give it (script), it is then kept with the project');
       const vids = Object.entries(ctx.doc.assets).filter(([, a]) => a.type === 'video');
       const asset = wanted ?? vids.find(([aid]) => ctx.selection.includes(aid))?.[0] ?? vids.at(-1)?.[0];
-      if (!asset) throw new Error('the project has no video: bring one in first');
+      if (!asset) throw new ToolError('needs-video', 'the project has no video: bring one in first');
       const comp = ctx.doc.compositions[ctx.compId];
       const lid = comp.order.find((id) => comp.layers[id]?.type === 'video' && comp.layers[id]?.props?.video === asset);
       if (!lid) throw new Error(`${asset} is not placed in this composition: place it first`);

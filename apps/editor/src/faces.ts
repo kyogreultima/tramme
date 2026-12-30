@@ -7,7 +7,7 @@
 
 import { ALL_FORMATS, BufferTarget, CanvasSink, CanvasSource, Input, Mp4OutputFormat, Output, Quality, UrlSource } from 'mediabunny';
 import { encodableVideo } from './encoders.ts';
-import { pointer, skinShape, type Op, type ToolType, type Vec2 } from '@tramme/core';
+import { pointer, skinShape, ToolError, type Op, type ToolType, type Vec2 } from '@tramme/core';
 import { AVC_FROM_STREAM } from './avc.ts';
 import { hubFile } from './cutout.ts';
 import { freshId, linkedTransform, siblingsOf } from './model.ts';
@@ -141,7 +141,7 @@ const skin: ToolType<SkinArgs> = {
     const c = ctx.doc.compositions[ctx.compId];
     const source = a.layer ?? ctx.selection.find((id) => c.layers[id]?.type === 'video') ?? Object.keys(c.layers).find((id) => c.layers[id].type === 'video' && c.layers[id].visible !== false);
     const l = source ? c.layers[source] : undefined;
-    if (!source || l?.type !== 'video') throw new Error('skin: a video layer is expected');
+    if (!source || l?.type !== 'video') throw new ToolError('needs-video', 'skin: a video layer is expected');
     const asset = String(l.props?.video ?? '');
     if (!ctx.doc.assets[asset]) throw new Error(`${source}: this layer has no video file`);
     const start = typeof l.props?.start === 'number' ? l.props.start : 0, lin = l.in ?? 0, lout = l.out ?? c.duration;

@@ -8,7 +8,7 @@
 // record, changed from a reference (an asset, a frame of the video) with a
 // mask, extended past its edges, and brought to the frame's size.
 
-import { enlarge, type ToolContext, type ToolType } from '@tramme/core';
+import { enlarge, ToolError, type ToolContext, type ToolType } from '@tramme/core';
 import { api, type ImageAsk, type MadeImage } from './api.ts';
 import { alone, chooseAmong, payFor } from './confirm.ts';
 import { FILM_PLAN_PATH, parsePlan } from './filmplan.ts';
@@ -232,7 +232,7 @@ const generateImage: ToolType<Input> = {
     const before = a.again ? await recordOf(ctx, 'image', a.again) : null;
     if (a.again && !ctx.doc.assets[a.again]) throw new Error(`${a.again}: no such picture in the project`);
     const words = a.prompt?.trim() || (before?.prompt ? String(before.prompt) : '');
-    if (!words) throw new Error('say what to draw (prompt), or name a picture made before to make again (again)');
+    if (!words) throw new ToolError('needs-prompt', 'say what to draw (prompt), or name a picture made before to make again (again)');
     const inherited = (before?.provider ? String(before.provider) : undefined) ?? (p.pictureProvider !== 'auto' ? p.pictureProvider : undefined);
     const changing = !!(a.reference ?? (a.again && (a.change || a.extend)));
     // a picture to change goes to a provider that changes pictures: the one that drew it before or the preference

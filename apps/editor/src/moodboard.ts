@@ -3,7 +3,7 @@
 // typography, materials, motion feel), and present them for user validation
 // before building.
 
-import { pointer, type Op, type ToolContext, type ToolOutput, type ToolType, type TrammeDoc } from '@tramme/core';
+import { pointer, ToolError, type Op, type ToolContext, type ToolOutput, type ToolType, type TrammeDoc } from '@tramme/core';
 import { alone, askMoodboard } from './confirm.ts';
 import { t } from './i18n/index.ts';
 import { slug } from './model.ts';
@@ -222,7 +222,7 @@ const extractMoodboard: ToolType<{ assets: string[]; notes?: string }> = {
   },
   async run(input, ctx): Promise<ToolOutput> {
     const refs = (input.assets ?? []).slice(0, 6);
-    if (!refs.length) throw new Error('give at least one image or video asset id or path');
+    if (!refs.length) throw new ToolError('needs-reference', 'give at least one image or video asset id or path');
     const images: { url: string; caption: string }[] = [];
     const lines: string[] = [];
     for (const ref of refs) {
@@ -325,7 +325,7 @@ const moodboardTool: ToolType<{
   async run(input, ctx): Promise<ToolOutput> {
     const dirs = input.directions ?? [];
     if (dirs.length < 1 || dirs.length > 3) {
-      throw new Error(`Give 1 to 3 moodboard directions (got ${dirs.length}).`);
+      throw new ToolError('needs-items', `Give 1 to 3 moodboard directions (got ${dirs.length}).`, { min: 1 });
     }
     const stored: MoodboardDirection[] = dirs.map(({ previewUrl: _previewUrl, ...rest }) => rest);
     const resolved: MoodboardDirection[] = dirs.map((d) => {

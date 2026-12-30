@@ -8757,6 +8757,18 @@
     "needs-colours": "Donnez un logo ou une image du projet, ou l’adresse d’une page web avec ses couleurs.",
     "needs-events": "Écrivez les événements, un par ligne : le temps, le nom, puis ce qui change (3,1 Essence cash -18).",
     "needs-event-list": "Créez d’abord une liste d’événements avec l’outil Événements, puis réessayez.",
-    "events-unread": "Certaines lignes n’ont pas pu être lues. Écrivez chacune ainsi : le temps, le nom, puis ce qui change (3,1 Essence cash -18)."
+    "events-unread": "Certaines lignes n’ont pas pu être lues. Écrivez chacune ainsi : le temps, le nom, puis ce qui change (3,1 Essence cash -18).",
+    "needs-video": "Choisissez une vidéo : sélectionnez son calque dans l’image ou la timeline, ou importez-en une dans le projet.",
+    "needs-picture": "Choisissez une vidéo ou une image : sélectionnez son calque, ou importez-en une dans le projet.",
+    "needs-sound": "Choisissez un son ou une vidéo avec du son : sélectionnez son calque, ou importez-en un dans le projet.",
+    "needs-track": "Suivez d’abord l’objet avec l’outil Suivre, puis réessayez.",
+    "needs-cutout": "Détourez d’abord le sujet d’une vidéo (Détourer le sujet), puis réessayez.",
+    "needs-glb": "Importez d’abord un modèle 3D (un fichier .glb) dans le projet, puis réessayez.",
+    "needs-character": "Placez d’abord le personnage (sa suite d’images), puis réessayez.",
+    "needs-script": "Écrivez le texte (les répliques dites, dans l’ordre), puis réessayez.",
+    "needs-reference": "Choisissez une référence : une vidéo, une image ou un son du projet, ou l’adresse de son fichier.",
+    "needs-sound-track": "Choisissez une piste son ou un bus dans la table de mixage, puis réessayez.",
+    "needs-prompt": "Dites en quelques mots ce qu’il faut faire ou chercher, puis réessayez.",
+    "not-playing": "La vidéo ne joue pas à {at} s. Placez la tête de lecture sur la vidéo, puis réessayez."
   }
 }

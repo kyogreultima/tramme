@@ -405,6 +405,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Formulas: TeX's spacing round relations and binary signs, upright function names, and script, fraction, root and big-operator sizes measured against KaTeX.
 - Deleting a project puts it in a trash for 30 days, on the server, in the browser, in a folder and on the desktop; it can be restored, erased for good, or the trash emptied.
 - Opening a project draws its first picture before the editor's own packs and the storyboard load, several seconds sooner on a computer without a graphics card.
+- Media tools (transcripts, cut-outs, depth, faces, sound...) say what they need in your language: a video, a picture, a sound.
 
 ### Fixed
 

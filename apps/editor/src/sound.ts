@@ -727,7 +727,7 @@ async function heardSpeech(ctx: ToolContext, asked: string[]): Promise<{ spans: 
   let by = '';
   for (const id of ids) {
     const l = c.layers[id];
-    if (!l || (l.type !== 'audio' && l.type !== 'video')) throw new Error(`${id} is not a sound layer`);
+    if (!l || (l.type !== 'audio' && l.type !== 'video')) throw new ToolError('needs-sound', `${id} is not a sound layer`);
     const asset = staticValue(l.props?.[l.type]);
     if (typeof asset !== 'string') continue;
     const heard = await speechOf(ctx, asset);
@@ -754,7 +754,7 @@ function duckBy(heard: { spans: [number, number][]; voices: Set<string>; by: str
     const ops: Op[] = [], writtenTracks = new Set<string>();
     for (const id of targets) {
       const l = c.layers[id];
-      if (!l || (l.type !== 'audio' && l.type !== 'video')) throw new Error(`${id} is not a sound layer`);
+      if (!l || (l.type !== 'audio' && l.type !== 'video')) throw new ToolError('needs-sound', `${id} is not a sound layer`);
       const trackIndex = c.tracks?.findIndex((track) => track.id === l.track && track.kind === 'audio' && !track.bus && !track.locked) ?? -1;
       const blockKeys = trackIndex >= 0 ? spans.map(([start, end]) => volumeBlockKeys(Math.max(0, start - lead), end, depth, attack, release, c.duration)) : [];
       if (trackIndex >= 0 && blockKeys.every((keys) => keys !== null)) {

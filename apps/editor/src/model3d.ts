@@ -2,7 +2,7 @@
 // project (joined to a message, or brought with the sources), this tool adds
 // the model.3d layer that draws it, centred on the time asked.
 
-import { pointer, type ToolContext, type ToolType } from '@tramme/core';
+import { pointer, ToolError, type ToolContext, type ToolType } from '@tramme/core';
 import { freshId, mediaAssetsOf } from './model.ts';
 import { t } from './i18n/index.ts';
 
@@ -23,7 +23,7 @@ export const MODEL_TOOLS: ToolType[] = [
     run({ asset: wanted, at, duration, height }, ctx: ToolContext) {
       const assets = Object.entries(ctx.doc.assets).filter(([, a]) => a.type === 'model');
       const id = wanted ?? mediaAssetsOf(ctx.doc, ctx.compId, ctx.selection, ['model'])[0] ?? assets.at(-1)?.[0];
-      if (!id) throw new Error('the project has no .glb asset: join one to a message (or bring one in) and run again');
+      if (!id) throw new ToolError('needs-glb', 'the project has no .glb asset: join one to a message (or bring one in) and run again');
       const c = ctx.doc.compositions[ctx.compId];
       const start = Math.max(0, Math.min(at ?? ctx.time, c.duration - 0.5));
       const dur = Math.max(0.5, Math.min(duration ?? 5, c.duration - start));

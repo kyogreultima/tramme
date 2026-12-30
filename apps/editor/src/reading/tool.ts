@@ -7,7 +7,7 @@
 // and the reading shown to the user as an outline before anything is made,
 // unless they accept readings in advance.
 
-import { analyseAudio, assignSlots, type Asset, parseReading, pointer, readingIssues, readingText, ReadingSchema, MoveSchema, SlotSchema, READINGS_DIR, scenesFromCuts, TRANSITIONS, TEXT_RHYTHMS, type Move, type Op, type Reading, type ReadingScene, type Slot, type ToolContext, type ToolType, type UserAsset } from '@tramme/core';
+import { analyseAudio, assignSlots, MoveSchema, parseReading, pointer, readingIssues, READINGS_DIR, ReadingSchema, readingText, scenesFromCuts, SlotSchema, TEXT_RHYTHMS, ToolError, TRANSITIONS, type Asset, type Move, type Op, type Reading, type ReadingScene, type Slot, type ToolContext, type ToolType, type UserAsset } from '@tramme/core';
 import { readingFromLottie } from '@tramme/interop';
 import type { Usage } from '@tramme/assistant';
 import { consult, dataImage, seesPictures, type ConsultRequest, type Via } from '../ai/consult.ts';
@@ -294,7 +294,7 @@ const readReference: ToolType<Input> = {
     const linked = link ? await fromLink(ctx, link) : null;
     const refs = Object.entries(ctx.doc.assets).filter(([, a]) => a.reference).map(([id]) => id);
     const asset = linked?.id ?? wanted ?? refs[0];
-    if (!asset) throw new Error('name the reference to read: a video, a gif or a Lottie of the project (asset), or a link to its file (url)');
+    if (!asset) throw new ToolError('needs-reference', 'name the reference to read: a video, a gif or a Lottie of the project (asset), or a link to its file (url)');
     const a = linked?.asset ?? ctx.doc.assets[asset];
     if (!a) throw new Error(`${asset}: no such asset`);
     const lottie = a.type === 'json';

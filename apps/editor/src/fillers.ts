@@ -7,7 +7,7 @@
 // captions reconnected to it. Each cut is listed with its moment, and put
 // back by its number (restore).
 
-import { energySpeech, hesitationsOf, joinAcross, keepsAround, linkedIds, pointer, remapTranscript, spansOf, transcriptIdOf, type Layer, type Op, type Span, type ToolContext, type ToolType, type Transcript } from '@tramme/core';
+import { energySpeech, hesitationsOf, joinAcross, keepsAround, linkedIds, pointer, remapTranscript, spansOf, ToolError, transcriptIdOf, type Layer, type Op, type Span, type ToolContext, type ToolType, type Transcript } from '@tramme/core';
 import { hubFile } from './cutout.ts';
 import { chosenModel } from './settings.ts';
 import { madeBy } from './models.ts';
@@ -157,7 +157,7 @@ const fillers: ToolType<FillersArgs> = {
     const comp = ctx.doc.compositions[ctx.compId];
     const files = Object.entries(ctx.doc.assets).filter(([, x]) => x.type === 'video' || x.type === 'audio');
     const asset = a.video ?? files.find(([id]) => ctx.selection.some((s) => comp.layers[s]?.props?.[comp.layers[s].type] === id))?.[0] ?? files.filter(([, x]) => x.type === 'video').at(-1)?.[0];
-    if (!asset || !ctx.doc.assets[asset]) throw new Error('fillers: a sound or a video of the project is expected');
+    if (!asset || !ctx.doc.assets[asset]) throw new ToolError('needs-sound', 'fillers: a sound or a video of the project is expected');
     const type = ctx.doc.assets[asset].type;
     // the layers playing it, in time (an edit made before is one chain)
     const chain = comp.order.filter((id) => comp.layers[id]?.type === type && comp.layers[id].props?.[type] === asset).sort((x, y) => (comp.layers[x].in ?? 0) - (comp.layers[y].in ?? 0));

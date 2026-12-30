@@ -2,7 +2,7 @@
 // subject) becomes the alpha of a PNG saved as a new image asset, and placed
 // in the composition as its own layer — titles can pass behind it.
 
-import { pointer, type Op, type ToolContext, type ToolType } from '@tramme/core';
+import { pointer, ToolError, type Op, type ToolContext, type ToolType } from '@tramme/core';
 import { canvas, loadImage } from './perception.ts';
 import { averaged, decontaminate, mirrored, refineAlpha } from './matte-refine.ts';
 import { encodePng } from './png-encode.ts';
@@ -85,7 +85,7 @@ export const REMOVEBG_TOOLS: ToolType[] = [
       }
       const images = Object.entries(ctx.doc.assets).filter(([, a]) => a.type === 'image');
       const id = wanted ?? mediaAssetsOf(ctx.doc, ctx.compId, ctx.selection, ['image'])[0] ?? images.filter(([aid, a]) => !isToolAsset(aid, a)).at(-1)?.[0];
-      if (!id) throw new Error('the project has no picture: bring one in first');
+      if (!id) throw new ToolError('needs-image', 'the project has no picture: bring one in first');
       const { nid, had, op, width: iw, height: ih } = await cutAsset(id, subject, ctx);
       const ops: Op[] = [op];
       const comp = ctx.doc.compositions[ctx.compId];

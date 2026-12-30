@@ -1,4 +1,4 @@
-import { AudioEffectSchema, audioEffectJsonSchema, type AudioEffect, type Composition, type ToolType } from '@tramme/core';
+import { audioEffectJsonSchema, AudioEffectSchema, ToolError, type AudioEffect, type Composition, type ToolType } from '@tramme/core';
 import { VOICE_EFFECTS } from '@tramme/render';
 import { addTrackEffectOps, appendTrackEffectsOps, bypassTrackEffectOps, moveTrackEffectOps, removeTrackEffectOps, setTrackEffectOps } from './ui/timeline/mixer.ts';
 
@@ -56,7 +56,7 @@ export const chainTool: ToolType<ChainInput> = {
     const audio = (c.tracks ?? []).filter((t) => t.kind === 'audio');
     const id = input.track ?? selected ?? (audio.length === 1 ? audio[0].id : undefined);
     const track = audio.find((t) => t.id === id);
-    if (!track) throw new Error('choose a sound track or bus');
+    if (!track) throw new ToolError('needs-sound-track', 'choose a sound track or bus');
     const before = track.effects ?? [];
     if (input.action === 'list') return { text: `${track.name ?? id} (${id}): ${chainText(before)}` };
     if (track.locked) throw new Error('the sound track is locked');

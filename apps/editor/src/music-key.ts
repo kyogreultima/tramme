@@ -3,14 +3,14 @@
 // smallest move between them, and the layer's pitch voice set to it (its
 // length kept).
 
-import { isAudioAnalysis, keyName, keyOf, keyShift, parseKey, pointer, staticValue, type MusicKey, type Op, type ToolContext, type ToolType } from '@tramme/core';
+import { isAudioAnalysis, keyName, keyOf, keyShift, parseKey, pointer, staticValue, ToolError, type MusicKey, type Op, type ToolContext, type ToolType } from '@tramme/core';
 import { analyses, decodeMono, RATE } from './perception.ts';
 import { t } from './i18n/index.ts';
 
 /** a sound layer's file and its key: the saved analysis's, or read now */
 async function layerKey(ctx: ToolContext, id: string, read: (id: string) => unknown): Promise<{ asset: string; key: MusicKey | null }> {
   const l = ctx.doc.compositions[ctx.compId].layers[id];
-  if (!l || (l.type !== 'audio' && l.type !== 'video')) throw new Error(`${id} is not a sound layer`);
+  if (!l || (l.type !== 'audio' && l.type !== 'video')) throw new ToolError('needs-sound', `${id} is not a sound layer`);
   const asset = staticValue(l.props?.[l.type]);
   if (typeof asset !== 'string') throw new Error(`${id} plays no file`);
   const saved = read(`analysis-${asset}`.slice(0, 64));

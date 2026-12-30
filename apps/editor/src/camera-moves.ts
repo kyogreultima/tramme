@@ -4,7 +4,7 @@
 // sized so the picture always covers the frame: a pan first enlarges the picture by what it travels, a
 // shake by what it moves and turns.
 
-import { pointer, staticValue, type Composition, type Layer, type Op, type ToolType, type TrammeDoc, type Vec2 } from '@tramme/core';
+import { pointer, staticValue, ToolError, type Composition, type Layer, type Op, type ToolType, type TrammeDoc, type Vec2 } from '@tramme/core';
 import { m, t } from './i18n/index.ts';
 
 export const CAMERA_MOVES = ['slowZoomIn', 'slowZoomOut', 'impactZoom', 'handheld', 'panLeft', 'panRight', 'panUp', 'panDown'] as const;
@@ -33,7 +33,7 @@ export function slack(c: Pick<Composition, 'width' | 'height'>, size: Vec2, scal
  */
 export function cameraMoveOps(doc: TrammeDoc, compId: string, id: string, move: CameraMove, o: { at?: number; amount?: number } = {}): Op[] {
   const c = doc.compositions[compId], l = c?.layers[id];
-  if (!c || !movable(l)) throw new Error('choose a video or a picture to move');
+  if (!c || !movable(l)) throw new ToolError('needs-picture', 'choose a video or a picture to move');
   const first = (p: unknown) => { const v = staticValue(p); return Array.isArray(v) ? v : (p as { $k?: { v: unknown }[] })?.$k?.[0]?.v; };
   const s0 = ((first(l!.transform?.scale) as Vec2 | undefined) ?? [1, 1]).map(Number) as Vec2;
   const p0 = ((first(l!.transform?.position) as Vec2 | undefined) ?? [c.width / 2, c.height / 2]).map(Number) as Vec2;
@@ -83,7 +83,7 @@ const cameraMove: ToolType<Input> = {
   ai: { when: 'still pictures or static shots that need life (a slow zoom), a beat that needs weight (a punch-in on the hit), a calm shot made urgent (hand-held), a wide picture explored (a pan)', avoid: 'a move on every shot; a punch-in and a shake on the same clip; a move on footage that already moves a lot' },
   run(a, ctx) {
     const ids = (a.layers?.length ? a.layers : ctx.selection).filter((id) => movable(ctx.doc.compositions[ctx.compId]?.layers[id]));
-    if (!ids.length) throw new Error('camera-move: choose a video or a picture');
+    if (!ids.length) throw new ToolError('needs-picture', 'camera-move: choose a video or a picture');
     const move = a.move ?? 'slowZoomIn', ops = ids.flatMap((id) => cameraMoveOps(ctx.doc, ctx.compId, id, move, { at: a.at ?? ctx.time, amount: a.amount }));
     return { ops, label: t(CAMERA_MOVE_NAMES[move]), text: `${move} on ${ids.join(', ')}, over each clip's time; the picture is enlarged where the move needs it so the frame stays covered. Look at a strip of frames to judge the pace.` };
   },

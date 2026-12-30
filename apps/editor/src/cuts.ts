@@ -6,7 +6,7 @@
 // The video layer is split into the spans where something is said, laid back
 // to back — the piece tightens, and the rest of the timeline is left alone.
 
-import { isLocked, linkedIds, pointer, shiftKeysOps, shiftLayerOps, shiftLayerValues, subtree, transcriptIdOf, type Op, type Span, type ToolContext, type ToolType, type Transcript } from '@tramme/core';
+import { isLocked, linkedIds, pointer, shiftKeysOps, shiftLayerOps, shiftLayerValues, subtree, ToolError, transcriptIdOf, type Op, type Span, type ToolContext, type ToolType, type Transcript } from '@tramme/core';
 import { editTranscript, speechOf } from './fillers.ts';
 import { freshId } from './model.ts';
 import { spliceLinked } from './splice.ts';
@@ -89,7 +89,7 @@ export const CUTS_TOOLS: ToolType[] = [
     async run({ video: wanted, min = 0.5, keep = 0.12, close = false }, ctx: ToolContext) {
       const vids = Object.entries(ctx.doc.assets).filter(([, a]) => a.type === 'video');
       const asset = wanted ?? vids.find(([aid]) => ctx.selection.includes(aid))?.[0] ?? vids.at(-1)?.[0];
-      if (!asset) throw new Error('the project has no video: bring one in first');
+      if (!asset) throw new ToolError('needs-video', 'the project has no video: bring one in first');
       const comp = ctx.doc.compositions[ctx.compId];
       const lid = comp.order.find((id) => comp.layers[id]?.type === 'video' && comp.layers[id]?.props?.video === asset);
       if (!lid) throw new Error(`${asset} is not placed in this composition: place it first`);

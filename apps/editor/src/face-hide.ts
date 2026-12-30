@@ -5,7 +5,7 @@
 // so the check knows them. Privacy first: the masks cover more than the face, and the check « faces-uncovered »
 // says at which moment a face found is not under one.
 
-import { headOf, isSubjects, pictureRect, pointer, sampleKeyframes, staticValue, type CheckType, type Op, type QualityIssue, type Rect, type Subjects, type ToolType, type TrammeDoc, type Vec2 } from '@tramme/core';
+import { headOf, isSubjects, pictureRect, pointer, sampleKeyframes, staticValue, ToolError, type CheckType, type Op, type QualityIssue, type Rect, type Subjects, type ToolType, type TrammeDoc, type Vec2 } from '@tramme/core';
 import { t } from './i18n/index.ts';
 import { freshId, siblingsOf } from './model.ts';
 import { subjectsOf } from './shorts.ts';
@@ -98,7 +98,7 @@ export function faceMasks(doc: TrammeDoc, compId: string, id: string, subjects: 
  */
 export function hideFacesOps(doc: TrammeDoc, compId: string, id: string, subjects: Subjects, opts: { spare?: Who | 'none'; extend?: number; style?: 'pixelate' | 'blur' } = {}): { ops: Op[]; copy: string; hidden: number; people: number } {
   const c = doc.compositions[compId], l = c.layers[id];
-  if (!l || l.type !== 'video') throw new Error('choose a video to hide its faces');
+  if (!l || l.type !== 'video') throw new ToolError('needs-video', 'choose a video to hide its faces');
   const { masks, people } = faceMasks(doc, compId, id, subjects, opts);
   const short = Math.min(...placingOf(doc, compId, id, subjects).size);
   const effect = opts.style === 'blur'
@@ -137,7 +137,7 @@ const hideFaces: ToolType<Input> = {
   async run(a, ctx) {
     const c = ctx.doc.compositions[ctx.compId], id = a.layer ?? ctx.selection.find((x) => c.layers[x]?.type === 'video');
     const l = id ? c.layers[id] : undefined;
-    if (!id || !l || l.type !== 'video') throw new Error('hide-faces: choose a video');
+    if (!id || !l || l.type !== 'video') throw new ToolError('needs-video', 'hide-faces: choose a video');
     const asset = String(staticValue(l.props?.video) ?? '');
     const subjects = await subjectsOf(ctx, asset);
     if (!subjects) return { text: `No one has been looked for in "${asset}" yet: run the subjects tool on it, then hide-faces again.`, notice: t('faceFollow.findFirst') };

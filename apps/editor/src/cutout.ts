@@ -9,7 +9,7 @@
 
 import { ALL_FORMATS, BufferTarget, CanvasSink, CanvasSource, Input, Mp4OutputFormat, Output, Quality, UrlSource, type InputVideoTrack } from 'mediabunny';
 import { encodableVideo } from './encoders.ts';
-import { pointer, type Op, type ToolType, type TrammeDoc } from '@tramme/core';
+import { pointer, ToolError, type Op, type ToolType, type TrammeDoc } from '@tramme/core';
 import { AVC_FROM_STREAM } from './avc.ts';
 import { t } from './i18n/index.ts';
 import { freshId, linkedTransform, siblingsOf } from './model.ts';
@@ -389,9 +389,9 @@ const cutout: ToolType<{ layer?: string; subject?: Subject; who?: Who | 'all'; b
   async run({ layer: wanted, subject = 'person', who = 'all', behind, from, to, every = LOOK_EVERY, preview }, ctx) {
     const c = ctx.doc.compositions[ctx.compId];
     const source = wanted ?? ctx.selection.find((id) => c.layers[id]?.type === 'video') ?? Object.keys(c.layers).find((id) => c.layers[id].type === 'video' && !c.layers[id].effects?.some((e) => e.type === 'fx.matte'));
-    if (!source) throw new Error('the composition has no video layer');
+    if (!source) throw new ToolError('needs-video', 'the composition has no video layer');
     const l = c.layers[source];
-    if (l?.type !== 'video') throw new Error(`${source}: a video layer is expected`);
+    if (l?.type !== 'video') throw new ToolError('needs-video', `${source}: a video layer is expected`);
     const asset = l.props?.video;
     if (typeof asset !== 'string' || !ctx.doc.assets[asset]) throw new Error(`${source}: this layer has no video file`);
     const start = typeof l.props?.start === 'number' ? l.props.start : 0, lin = l.in ?? 0, lout = l.out ?? c.duration;
@@ -487,7 +487,7 @@ const touch: ToolType<TouchArgs> = {
   async run(a, ctx) {
     const c = ctx.doc.compositions[ctx.compId];
     const source = a.layer ?? ctx.selection.find((id) => c.layers[id]?.type === 'video' && cutoutOf(c, id)) ?? Object.keys(c.layers).find((id) => c.layers[id].type === 'video' && cutoutOf(c, id));
-    if (!source) throw new Error('cutout-touch: no video has been cut out yet');
+    if (!source) throw new ToolError('needs-cutout', 'cutout-touch: no video has been cut out yet');
     const { parseRegion } = await import('./tracking.ts');
     const found = cutoutOf(c, source), end = found ? c.layers[found.front].out ?? c.duration : c.duration;
     const { ops, layer } = touchCutoutOps(ctx.doc, ctx.compId, source, a.action, parseRegion(a.region), a.from ?? ctx.time, a.to ?? end);

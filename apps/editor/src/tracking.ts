@@ -6,7 +6,7 @@
 // the assistant runs them (use_tool), the user too (/ menu).
 
 import { ALL_FORMATS, CanvasSink, Input, UrlSource, type InputVideoTrack } from 'mediabunny';
-import { applyMat, followCorners, following, grayFrame, staticValue, type Quad, invertMat, isTrack, layerMatrix, matMul, pictureRect, pointer, trackId, type Evaluator, type EvaluatedTransform, type Box, type Composition, type GrayFrame, type Mat2D, type Op, type ToolContext, type ToolType, type Track, type Vec2 } from '@tramme/core';
+import { applyMat, followCorners, following, grayFrame, invertMat, isTrack, layerMatrix, matMul, pictureRect, pointer, staticValue, ToolError, trackId, type Quad, type Evaluator, type EvaluatedTransform, type Box, type Composition, type GrayFrame, type Mat2D, type Op, type ToolContext, type ToolType, type Track, type Vec2 } from '@tramme/core';
 import { editorEvaluator } from './evaluator.ts';
 import { sampleLayerClock } from './isolated-clock.ts';
 import { sandboxedDoc } from './installed.ts';
@@ -101,7 +101,7 @@ export async function rectangleBox(ctx: ToolContext, rect: string, videoId: stri
 export function videoLayer(ctx: ToolContext, wanted?: string): string {
   const c = compOf(ctx), videos = Object.keys(c.layers).filter((id) => c.layers[id].type === 'video');
   const id = wanted ?? ctx.selection.find((s) => c.layers[s]?.type === 'video') ?? (videos.length === 1 ? videos[0] : undefined);
-  if (!id) throw new Error(videos.length ? `which video? Select it or name it (${videos.join(', ')})` : 'the composition has no video layer');
+  if (!id) throw new ToolError('needs-video', videos.length ? `which video? Select it or name it (${videos.join(', ')})` : 'the composition has no video layer');
   if (c.layers[id]?.type !== 'video') throw new Error(`${id} is not a video layer`);
   return id;
 }
@@ -337,7 +337,7 @@ const callout: ToolType<CalloutArgs> = {
   async run(a, ctx) {
     const c = compOf(ctx), tracks = Object.keys(ctx.doc.assets).filter((id) => id.startsWith('track-') && ctx.doc.assets[id].type === 'json');
     const id = a.track ?? tracks.at(-1);
-    if (!id) throw new Error('no track yet: follow the object with the track tool first');
+    if (!id) throw new ToolError('needs-track', 'no track yet: follow the object with the track tool first');
     if (!ctx.doc.assets[id]) throw new Error(`unknown asset: ${id}`);
     const data = await readJson(ctx, id);
     if (!isTrack(data)) throw new Error(`${id} is not a track`);

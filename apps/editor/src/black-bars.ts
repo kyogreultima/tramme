@@ -3,7 +3,7 @@
 // enlarged just enough for what is inside them to fill the layer, the layer keeping its place and its outline.
 
 import { ALL_FORMATS, Input, UrlSource } from 'mediabunny';
-import { blackBars, pointer, staticValue, type Bars, type Layer, type Op, type ToolType, type TrammeDoc, type Vec2 } from '@tramme/core';
+import { blackBars, pointer, staticValue, ToolError, type Bars, type Layer, type Op, type ToolType, type TrammeDoc, type Vec2 } from '@tramme/core';
 import { fetchVideoRange } from '@tramme/render';
 import { t } from './i18n/index.ts';
 import { readLooks } from './tracking.ts';
@@ -49,7 +49,7 @@ const blackBarsTool: ToolType<{ layer?: string }> = {
   async run(a, ctx) {
     const c = ctx.doc.compositions[ctx.compId], id = a.layer ?? ctx.selection.find((x) => c.layers[x]?.type === 'video');
     const l = id ? c.layers[id] : undefined;
-    if (!id || !l || l.type !== 'video') throw new Error('black-bars: choose a video');
+    if (!id || !l || l.type !== 'video') throw new ToolError('needs-video', 'black-bars: choose a video');
     const asset = String(staticValue(l.props?.video) ?? '');
     const input = new Input({ source: new UrlSource(ctx.assetUrl(asset), { fetchFn: fetchVideoRange }), formats: ALL_FORMATS });
     let bars: Bars;

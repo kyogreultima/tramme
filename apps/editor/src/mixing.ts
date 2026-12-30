@@ -11,7 +11,7 @@
 // each effect, and five moments are given to check by ear: a human does the
 // final listen.
 
-import { audioClips, bandPowers, noiseFigures, NOISY_SNR, curveAt, integratedLoudness, loudnessSeries, monoLoss, outOfProfile, pictureMotion, pointer, powerDb, profileOf, rhythmOf, soundFigures, soundMix, truePeak, type AudioClip, type Op, type QualityIssue, type RhythmFigures, type RhythmProfile, type SoundFigures, type ToolContext, type ToolType } from '@tramme/core';
+import { audioClips, bandPowers, curveAt, integratedLoudness, loudnessSeries, monoLoss, noiseFigures, NOISY_SNR, outOfProfile, pictureMotion, pointer, powerDb, profileOf, rhythmOf, soundFigures, soundMix, ToolError, truePeak, type AudioClip, type Op, type QualityIssue, type RhythmFigures, type RhythmProfile, type SoundFigures, type ToolContext, type ToolType } from '@tramme/core';
 import { editorEvaluator } from './evaluator.ts';
 import { sandboxedDoc } from './installed.ts';
 import { mixComposition } from '@tramme/render';
@@ -199,7 +199,7 @@ const soundProfile: ToolType<{ assets: string[] }> = {
   ai: { when: 'the user gives films whose sound they like', avoid: "making a profile from one's own film" },
   async run({ assets }, ctx) {
     const ids = [...new Set(assets)];
-    if (!ids.length) throw new Error('Give at least one reference film or audio asset.');
+    if (!ids.length) throw new ToolError('needs-reference', 'Give at least one reference film or audio asset.');
     const refs: RhythmFigures[] = [];
     for (const id of ids) {
       const a = ctx.doc.assets[id];

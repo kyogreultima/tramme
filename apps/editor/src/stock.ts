@@ -6,7 +6,7 @@
 // be used, shown and changed: CC0, public domain, CC BY (credited) and the
 // Pexels licence; never share-alike, no-derivatives or non-commercial.
 
-import { pointer, type Op, type ToolContext, type ToolType } from '@tramme/core';
+import { pointer, ToolError, type Op, type ToolContext, type ToolType } from '@tramme/core';
 import { unzipSync } from 'fflate';
 import { api, reach } from './api.ts';
 import { alone, askUser } from './confirm.ts';
@@ -321,7 +321,7 @@ const stock: ToolType<Input> = {
       const kept = await keepHit(ctx, hit, a);
       return { ops: kept.ops, ...(kept.reload?.length ? { reload: kept.reload } : {}), label: t('stock.kept', { title: hit.title }), text: kept.text, notice: t('stock.kept', { title: hit.title }) };
     }
-    if (!a.query?.trim()) throw new Error('say what to look for (query), or the result to keep (use)');
+    if (!a.query?.trim()) throw new ToolError('needs-prompt', 'say what to look for (query), or the result to keep (use)');
     const { hits, failed } = await searchStock(a.kind as Exclude<StockKind, 'real'>, a.query, Math.min(8, a.count ?? 6), ctx.signal);
     hits.forEach((h) => seen.set(keyOf(h), h));
     const down = failed.length ? `${failed.join(', ')} did not answer${hits.length ? ' (the others did)' : ''}.` : '';

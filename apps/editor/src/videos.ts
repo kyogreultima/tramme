@@ -10,7 +10,7 @@
 // as its opening frame, and `again` makes the same clip again from its record.
 // The user says yes before it costs money, as for the pictures and the sounds.
 
-import { pointer, type Layer, type Op, type ToolContext, type ToolType } from '@tramme/core';
+import { pointer, ToolError, type Layer, type Op, type ToolContext, type ToolType } from '@tramme/core';
 import { HYDRACEPT_VIDEO_SECONDS, videoSecondsOf, type HydraceptVideoSeconds } from '@tramme/api';
 import { VideoFrames } from '@tramme/render';
 import { api, type MadeVideo, type VideoAsk } from './api.ts';
@@ -140,7 +140,7 @@ const generateVideo: ToolType<Input> = {
     const before = a.again ? await recordOf(ctx, 'video', a.again) : null;
     if (a.again && !ctx.doc.assets[a.again]) throw new Error(`${a.again}: no such clip in the project`);
     const words = a.prompt?.trim() || (before?.prompt ? String(before.prompt) : '');
-    if (!words) throw new Error('say what the shot shows (prompt), or name a clip made before to make again (again)');
+    if (!words) throw new ToolError('needs-prompt', 'say what the shot shows (prompt), or name a clip made before to make again (again)');
     const provider = a.provider ?? (before?.provider ? String(before.provider) : undefined) ?? (p.videoProvider !== 'auto' ? p.videoProvider : undefined);
     const ratio: Ratio = a.ratio && a.ratio !== 'auto' ? a.ratio
       : RATIOS.includes(String(before?.ratio) as Ratio) ? String(before?.ratio) as Ratio

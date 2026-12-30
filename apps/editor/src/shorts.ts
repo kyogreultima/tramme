@@ -5,7 +5,7 @@
 // an ordinary composition: editable, checked, exported like any other.
 
 import { ALL_FORMATS, CanvasSink, Input, UrlSource } from 'mediabunny';
-import { applyOps, isAudioAnalysis, isSubjects, isTranscript, pointer, remapTranscript, transcriptIdOf, type Composition, type Layer, type Op, type Subjects, type ToolContext, type ToolType, type Transcript, type TrammeDoc, type AudioAnalysis } from '@tramme/core';
+import { applyOps, isAudioAnalysis, isSubjects, isTranscript, pointer, remapTranscript, ToolError, transcriptIdOf, type Composition, type Layer, type Op, type Subjects, type ToolContext, type ToolType, type Transcript, type TrammeDoc, type AudioAnalysis } from '@tramme/core';
 import { qualityChecksOf } from './isolated-checks.ts';
 import { TEMPLATES } from './templates.ts';
 import { sheetOf } from './review.ts';
@@ -426,7 +426,7 @@ const shorts: ToolType<{ asset: string; format?: Format; min?: number; max?: num
   },
   async run({ asset, format = 'vertical', min = 15, max = 45, count = 3, plan }, ctx) {
     const a = ctx.doc.assets[asset];
-    if (!a || a.type !== 'video') throw new Error(`${asset}: a video asset of the project is expected`);
+    if (!a || a.type !== 'video') throw new ToolError('needs-video', `${asset}: a video asset of the project is expected`);
     if (!plan?.length && !ctx.doc.assets[transcriptIdOf(asset)]) {
       // nobody speaks: the candidates come from the sound and the cuts, described the same way
       const { audio, shots } = await analysesOf(ctx, asset);

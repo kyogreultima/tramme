@@ -3,7 +3,7 @@
 // keyed from the people the « Find the people » tool saw (the same track the shorts follow, on the head
 // rather than the middle), a drift too small to matter left out and every move eased, so the frame glides.
 
-import { headOf, parentOf, pointer, staticValue, type Op, type Subjects, type ToolType, type TrammeDoc } from '@tramme/core';
+import { headOf, parentOf, pointer, staticValue, ToolError, type Op, type Subjects, type ToolType, type TrammeDoc } from '@tramme/core';
 import { freshId } from './model.ts';
 import { blurGround } from './publish.ts';
 import { t } from './i18n/index.ts';
@@ -23,7 +23,7 @@ export function cropOf(fit: unknown, box: [number, number], picture: [number, nu
 /** the focus keys that keep the subject in the frame, in the composition's time (the file's time read through the layer's start and in point) */
 export function subjectFocusOps(doc: TrammeDoc, compId: string, id: string, subjects: Subjects, opts: FollowOptions = {}): { ops: Op[]; keys: number; path: ReturnType<typeof subjectPath> } {
   const c = doc.compositions[compId], l = c?.layers[id];
-  if (!l || l.type !== 'video') throw new Error('choose a video to follow a subject in');
+  if (!l || l.type !== 'video') throw new ToolError('needs-video', 'choose a video to follow a subject in');
   const start = Number(staticValue(l.props?.start) ?? 0), from = l.in ?? 0, to = l.out ?? c.duration;
   const path = subjectPath(subjects, start, start + (to - from), opts);
   const track = followKeys(path, opts);
@@ -71,7 +71,7 @@ const followFace: ToolType<Input> = {
   async run(a, ctx) {
     const c = ctx.doc.compositions[ctx.compId], id = a.layer ?? ctx.selection.find((x) => c.layers[x]?.type === 'video');
     const l = id ? c.layers[id] : undefined;
-    if (!id || !l || l.type !== 'video') throw new Error('follow-face: choose a video');
+    if (!id || !l || l.type !== 'video') throw new ToolError('needs-video', 'follow-face: choose a video');
     const asset = String(staticValue(l.props?.video) ?? '');
     const subjects = await subjectsOf(ctx, asset);
     if (!subjects) return { text: `No one has been looked for in "${asset}" yet: run the subjects tool on it, then follow-face again.`, notice: t('faceFollow.findFirst') };
@@ -107,7 +107,7 @@ const followSubject: ToolType<SubjectInput> = {
   async run(a, ctx) {
     const c = ctx.doc.compositions[ctx.compId], id = a.layer ?? ctx.selection.find((x) => c.layers[x]?.type === 'video');
     const l = id ? c.layers[id] : undefined;
-    if (!id || !l || l.type !== 'video') throw new Error('follow-subject: choose a video');
+    if (!id || !l || l.type !== 'video') throw new ToolError('needs-video', 'follow-subject: choose a video');
     const asset = String(staticValue(l.props?.video) ?? '');
     const subjects = await subjectsOf(ctx, asset);
     if (!subjects) return { text: `No one has been looked for in "${asset}" yet: run the subjects tool on it, then follow-subject again.`, notice: t('faceFollow.findFirst') };

@@ -6,7 +6,7 @@
 
 import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSink, CanvasSource, Input, Mp4OutputFormat, Output, Quality, UrlSource } from 'mediabunny';
 import { encodableVideo } from './encoders.ts';
-import { pointer, type ToolType, type TrammeDoc } from '@tramme/core';
+import { pointer, ToolError, type ToolType, type TrammeDoc } from '@tramme/core';
 import { fetchVideoRange } from '@tramme/render';
 import { AVC_FROM_STREAM } from './avc.ts';
 import { canvas } from './perception.ts';
@@ -116,7 +116,7 @@ const proxy: ToolType<ProxyArgs> = {
     const c = ctx.doc.compositions[ctx.compId];
     const fromLayer = ctx.selection.map((id) => c.layers[id]).find((l) => l?.type === 'video')?.props?.video;
     const asset = a.video ?? (typeof fromLayer === 'string' ? fromLayer : Object.entries(ctx.doc.assets).find(([, x]) => x.type === 'video' && !x.proxy)?.[0]);
-    if (!asset || ctx.doc.assets[asset]?.type !== 'video') throw new Error('proxy: which video file? Select its layer or name it');
+    if (!asset || ctx.doc.assets[asset]?.type !== 'video') throw new ToolError('needs-video', 'proxy: which video file? Select its layer or name it');
     const made = await encodeProxy(ctx.assetUrl(asset), a.height ?? PROXY_HEIGHT, ctx.signal, (done, total) => ctx.progress?.(done, total, t('proxy.encoding')));
     if (!made) return `${asset} is already small: no proxy needed`;
     const id = `proxy-${asset}`.slice(0, 64), path = await ctx.writeFile(`assets/proxy/${asset}.mp4`, made.blob);

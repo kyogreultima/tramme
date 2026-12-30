@@ -3,7 +3,7 @@
 // here), three versions planned by fitMusicPlans, and the one chosen laid
 // as pieces of the same sound, joined on bars.
 
-import { analyseAudio, fitMusicPlans, isAudioAnalysis, placements, planLength, pointer, staticValue, type FitPlan, type FitSource, type Layer, type Op, type ToolType, type TrammeDoc } from '@tramme/core';
+import { analyseAudio, fitMusicPlans, isAudioAnalysis, placements, planLength, pointer, staticValue, ToolError, type FitPlan, type FitSource, type Layer, type Op, type ToolType, type TrammeDoc } from '@tramme/core';
 import { decodeMono, RATE } from './perception.ts';
 import { freshId } from './model.ts';
 import { m, t } from './i18n/index.ts';
@@ -20,7 +20,7 @@ export async function musicSource(doc: TrammeDoc, asset: string, urlOf: (asset: 
 /** the sound layer to fit, and how long the film runs from where it starts */
 export function fitTarget(doc: TrammeDoc, compId: string, id: string, length?: number): { layer: Layer; asset: string; target: number } {
   const c = doc.compositions[compId], layer = c?.layers[id];
-  if (!layer || (layer.type !== 'audio' && layer.type !== 'video')) throw new Error(`${id} is not a sound layer`);
+  if (!layer || (layer.type !== 'audio' && layer.type !== 'video')) throw new ToolError('needs-sound', `${id} is not a sound layer`);
   const asset = staticValue(layer.props?.[layer.type]);
   if (typeof asset !== 'string') throw new Error(`${id} plays no file`);
   const rate = Number(staticValue(layer.props?.rate) ?? 1);
