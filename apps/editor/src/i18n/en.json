@@ -6142,5 +6142,20 @@
     "needs-assistant": "Connect an assistant in Settings, then try again.",
     "needs-provider": "Connect a provider for this in Settings, Providers, then try again.",
     "model-unreachable": "The model could not be downloaded. Check the internet connection, then try again."
+  },
+  "filmProblems": {
+    "title": "Problems",
+    "reading": "Reading the film…",
+    "none": "No problem found",
+    "one": "1 problem to look at",
+    "count": "{n} problems to look at",
+    "go": "Go there",
+    "goAt": "Go to {time} s",
+    "ignore": "Ignore here",
+    "ignoredStep": "Ignore a problem",
+    "more": "And {n} more: fix these first.",
+    "showOne": "Show the ignored problem again",
+    "showAll": "Show the {n} ignored problems again",
+    "showAllStep": "Show the ignored problems"
   }
 }

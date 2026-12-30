@@ -8,6 +8,7 @@
 // rather than nothing. One sample per frame: a plugin layer's motion blur
 // takes its picture at the first sub-time.
 
+import { addModuleMessages } from '../i18n/index.ts';
 import type { EffectType, Handle, Host, ModifierType, NodeType, PluginModule, Rect, Registry, TrammeDoc } from '@tramme/core';
 import { Evaluator } from '@tramme/core';
 import { sandboxedDoc } from '../installed.ts';
@@ -74,7 +75,15 @@ const declareCache = new Map<string, PluginDecl>();
 /** the declarations of a project's plugin, once the sandbox has them */
 export function sandboxDeclaration(id: string): PluginDecl | null { return declareCache.get(id) ?? null; }
 /** remembered as the sandbox reports a plugin's declarations (the page's registry may be built from them) */
-export function noteSandboxDeclaration(d: PluginDecl) { declareCache.set(d.id, d); }
+export function noteSandboxDeclaration(d: PluginDecl) {
+  declareCache.set(d.id, d);
+  addPluginMessages(d);
+}
+
+/** a plugin's words in the person's language (its checks' and tools' messages), never in place of words already translated */
+export function addPluginMessages(d: Pick<PluginDecl, 'messages'>) {
+  if (d.messages) addModuleMessages({ messages: d.messages }, { keep: true });
+}
 /**
  * The plugins loaded in the sandbox, each on its own, their declarations
  * remembered (before a registry is built from them). One that cannot load (a

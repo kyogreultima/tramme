@@ -55,13 +55,16 @@ export function addMessages(lang: Locale, messages: Record<string, string>) {
   content[lang] = { ...content[lang], ...messages };
 }
 
-/** a module's `messages` export: { en: { … }, fr: { … } } */
-export function addModuleMessages(module: unknown) {
+/**
+ * a module's `messages` export: { en: { … }, fr: { … } }; `keep`: a plugin's words never replace a translation already
+ * there (another plugin's, Tramme's), they only add their own
+ */
+export function addModuleMessages(module: unknown, { keep = false }: { keep?: boolean } = {}) {
   const messages = (module as { messages?: unknown })?.messages;
   if (!messages || typeof messages !== 'object') return;
   for (const [lang, dict] of Object.entries(messages as Record<string, unknown>)) {
     if ((lang === 'fr' || lang === 'en') && dict && typeof dict === 'object') {
-      addMessages(lang, Object.fromEntries(Object.entries(dict as Record<string, unknown>).filter(([, v]) => typeof v === 'string')) as Record<string, string>);
+      addMessages(lang, Object.fromEntries(Object.entries(dict as Record<string, unknown>).filter(([k, v]) => typeof v === 'string' && !(keep && k in content[lang]))) as Record<string, string>);
     }
   }
 }

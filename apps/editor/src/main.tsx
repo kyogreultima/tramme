@@ -221,6 +221,8 @@ boot().then(() => {
   void resumeMoves();
   // signed in, the preferences are the account's, the same on every device (prefs-sync.ts)
   startPrefsSync();
+  // the problems of the film read again once the editing rests (plan R2): the counter by the picture, the layer list's filter
+  void import('./problems.ts').then((x) => x.startProblems()).catch(() => {});
   // the timecode drops frame numbers at 29.97 and 59.94 as the settings say (plan N3)
   effect(() => setDropFrame(prefs.value.dropFrame));
   // a medium saved over by another program read again: its files' versions noted as a project opens, compared when

@@ -7,7 +7,7 @@
 
 import type { PluginModule, Registry, ToolContext, TrammeDoc } from '@tramme/core';
 import type { PluginHost } from './host.ts';
-import { declarationsModule, noteSandboxDeclaration, sandboxNode } from './sandbox-draw.ts';
+import { declarationsModule, noteSandboxDeclaration, sandboxNode, addPluginMessages } from './sandbox-draw.ts';
 
 /**
  * What the page's registry takes from a plugin module: the tools and checks
@@ -119,6 +119,7 @@ export async function attachInstalled(registry: Registry, host: PluginHost, list
   await Promise.all(missing.map(async (p) => {
     try {
       const d = (await host.ensure([{ id: p.id, url: p.url }])).get(p.id)!;
+      addPluginMessages(d);
       // what draws, from its declarations (drawn by the sandbox until the copy of step 4 is in the project)
       const draws = declarationsModule(d, p.id);
       const nodes = (draws.nodes ?? []).filter((n) => !registry.hasNode(n.type));

@@ -378,6 +378,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Label marks: a speech bubble, a banner, a badge, a star rating and a corner « new » ribbon.
 - Time marks that follow their length: a progress bar, five countdowns, a timer and a gauge.
 - Tools say their errors in your language with what to do, while the assistant keeps the precise English sentence.
+- A Problems counter by the picture: the quality checks are read again in the background once you stop editing, each problem said in words with a small picture of its moment, Go there and Ignore here (kept with the project).
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

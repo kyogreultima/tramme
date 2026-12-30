@@ -5,7 +5,7 @@ import { isSubtitleFile, SUBTITLE_EXTENSIONS } from '@tramme/interop';
 import { attachSubtitles } from '../subtitles-import.ts';
 import { openMusicFit } from './MusicFit.tsx';
 import { hasShy, LAYER_FILTERS, layersFieldOps, passes, withoutShy, type LayerFilter } from '../tidy.ts';
-import { qualityChecksOf } from '../isolated-checks.ts';
+import { problemLayers } from '../problems.ts';
 import { LABEL_COLOURS, LABEL_COLOUR_NAMES } from '../label-colours.ts';
 import { openLayerNote } from './LayerNote.tsx';
 import { makeUniqueOps, swapCompOps, swappableComps, timeCurveOps, type TimeChange } from '../nesting.ts';
@@ -559,15 +559,13 @@ const filter = signal('');
 /** the kind of layers the tree is narrowed to (plan L9): animated, texts, hidden, with a problem */
 const kindFilter = signal<LayerFilter | null>(null);
 /** the layers the checks found a problem on, read a moment after each change while that filter is on */
-const problems = signal<Set<string>>(new Set());
 
 function LayerTree() {
   const c = comp.value, now = uiTime.value, sel = S.selection.value, q = filter.value.trim().toLowerCase(), kind = kindFilter.value;
   const narrowed = q || kind;
   const items = withoutShy(narrowed
-    ? flatTree(c).filter(({ id, layer }) => (!q || `${layerName(id, layer)} ${id}`.toLowerCase().includes(q)) && (!kind || passes(id, layer, kind, problems.value)))
+    ? flatTree(c).filter(({ id, layer }) => (!q || `${layerName(id, layer)} ${id}`.toLowerCase().includes(q)) && (!kind || passes(id, layer, kind, problemLayers.value)))
     : flatTree(c, S.collapsed.value), S.hideShy.value && kind !== 'hidden');
-  useProblems(kind === 'problem');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ id: string; where: 'before' | 'after' | 'inside' } | null>(null);
   const compId = S.compId.value;
@@ -1191,18 +1189,3 @@ function FilterButton() {
   );
 }
 
-/** while the "with a problem" filter is on: the checks run a moment after each change, the layers they name kept */
-function useProblems(on: boolean) {
-  const doc = S.doc.value, compId = S.compId.value;
-  useEffect(() => {
-    if (!on) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      const ctx = { doc, registry: S.registry.peek(), compId, time: 0, selection: [] } as unknown as ToolContext;
-      void qualityChecksOf(ctx, compId, assetData).then((issues) => {
-        if (live) problems.value = new Set(issues.filter((i) => i.severity === 'warning').flatMap((i) => i.layers ?? []));
-      }).catch(() => { if (live) problems.value = new Set(); });
-    }, 400);
-    return () => { live = false; clearTimeout(timer); };
-  }, [on, doc, compId]);
-}

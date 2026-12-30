@@ -37,6 +37,7 @@ import { pluginHost } from '../plugins/index.ts';
 import { ensureDeclared, ensureSandboxDoc, moduleItemsOf } from '../plugins/sandbox-draw.ts';
 import { fileProject, sameFileProject } from '../files.ts';
 import { handheld, NumberField, openMenu, Popover, shownKey, type MenuItem } from './controls.tsx';
+import { ProblemsButton } from './ProblemsPanel.tsx';
 import { Icon } from './icons.tsx';
 import { m, num, t, tr } from '../i18n/index.ts';
 import { picking, pixelAt } from '../dropper.ts';
@@ -1190,6 +1191,8 @@ export function Viewport({ bare: bareProp = false, inset: insetProp = INSET, ove
       {!bare && currentRemote?.error && <div class="hint" style={{ position: 'absolute', top: 48, right: 12, zIndex: 4 }}>{t('viewport.isolatedUnavailable', { error: plainRenderMessage(currentRemote.error) })}</div>}
       {!bare && <div class="toolbar" data-tour="viewport-tools" onPointerDown={(e) => e.stopPropagation()}>
         <button class="zoom" onClick={zoomMenu} title={t('viewport.zoomCtrlWheel')}>{Math.round(scale * 100)} %</button>
+        {/* first after the zoom: still in sight where the toolbar scrolls (a phone) */}
+        <ProblemsButton />
         <span class="sep" />
         <button class={`icon-btn sm round${safe ? ' on' : ''}`} title={t('viewport.safeZones')} onClick={() => { S.safe.value = !safe; }}><Icon name="safe" /></button>
         <button class={`icon-btn sm round${grid ? ' on' : ''}`} title={t('viewport.grid')} onClick={() => { S.grid.value = !grid; }}><Icon name="grid" /></button>

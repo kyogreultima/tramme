@@ -8787,5 +8787,20 @@
     "needs-assistant": "Connectez un assistant dans les Réglages, puis réessayez.",
     "needs-provider": "Connectez un fournisseur pour cela dans Réglages, Fournisseurs, puis réessayez.",
     "model-unreachable": "Le modèle n’a pas pu être téléchargé. Vérifiez la connexion à Internet, puis réessayez."
+  },
+  "filmProblems": {
+    "title": "Problèmes",
+    "reading": "Lecture du film…",
+    "none": "Aucun problème trouvé",
+    "one": "1 problème à regarder",
+    "count": "{n} problèmes à regarder",
+    "go": "Y aller",
+    "goAt": "Aller à {time} s",
+    "ignore": "Ignorer ici",
+    "ignoredStep": "Ignorer un problème",
+    "more": "Et {n} de plus : corrigez d’abord ceux-ci.",
+    "showOne": "Remontrer le problème ignoré",
+    "showAll": "Remontrer les {n} problèmes ignorés",
+    "showAllStep": "Remontrer les problèmes ignorés"
   }
 }
