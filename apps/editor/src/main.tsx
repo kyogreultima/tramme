@@ -18,6 +18,7 @@ import { addVersion, bigChange, workTime } from './versions.ts';
 import { api } from './api.ts';
 import { preview } from './preview.ts';
 import { bringBackUnsaved, comp, commit, elsewhere, hooks, load, S, screenDoc, select, setTime, undo } from './state.ts';
+import { browserRoom, ROOM_LOW, roomAsk, roomLeft, setRoomSource } from './space.ts';
 import { holdProject } from './tabs.ts';
 import { measureRhythm } from './critic/rhythm.ts';
 import { transcribeAsset } from './speech.ts';
@@ -55,7 +56,7 @@ import { resumeMoves } from './ui/BringDialog.tsx';
 import { startPrefsSync } from './prefs-sync.ts';
 import { startProject } from './start.ts';
 import { t } from './i18n/index.ts';
-import { boot } from './mode.ts';
+import { boot, personal } from './mode.ts';
 import { initDesktop } from './desktop.ts';
 import { carryBodies, followBars, startBackButton } from './device.ts';
 import { watchUpdates } from './version.ts';
@@ -125,6 +126,12 @@ async function openProject(id: string) {
   lift();
   // the opening, measured (plan S13.1): the shell drawn, then the first picture (preview.ts), then the media
   performance.mark('tramme:shell');
+  // little room left where the projects live in this browser: said now, with what can go (plan S13.4)
+  if (personal) setRoomSource(browserRoom);
+  void roomLeft().then((left) => {
+    if (left === null || left >= ROOM_LOW) return;
+    toast(t('room.lowToast', { left: t('topbar.nMb', { n: Math.round(left / 1e6) }) }), 'error', 12000, { label: t('room.see'), run: () => { roomAsk.value = { need: 0, left, answer: () => { roomAsk.value = null; } }; } });
+  });
   // the project held by this tab, or shown as worked on in another one (plan S13.3); held, a change this browser kept and
   // the server never received (a tab closed before its save) is brought back (plan S13.2)
   void holdProject(id).then(() => { if (!elsewhere.peek()) return bringBackUnsaved(); }).catch((e) => console.warn('[tramme] recovery:', (e as Error).message));
@@ -151,7 +158,7 @@ async function openProject(id: string) {
     const { mixComposition } = await import('@tramme/render');
     return mixComposition(S.doc.peek(), S.compId.peek(), (id) => new URL(S.doc.peek().assets[id].src, new URL(S.docUrl.peek(), location.href)).href, o);
   };
-  (window as any).__tramme = { S, screenDoc, preview, select, setTime, undo, commit, setPrefs, runTool, callTool, decided, transcribe: transcribeAsset, exportQueue, send, running, chat, chatId, stop, aiRoute, rhythm, mixAudio };
+  (window as any).__tramme = { api, setRoomSource, S, screenDoc, preview, select, setTime, undo, commit, setPrefs, runTool, callTool, decided, transcribe: transcribeAsset, exportQueue, send, running, chat, chatId, stop, aiRoute, rhythm, mixAudio };
 }
 
 const query = new URLSearchParams(location.search);

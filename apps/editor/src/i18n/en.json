@@ -5952,5 +5952,27 @@
     "workHere": "Work here",
     "taking": "Saving the other tab…",
     "cannotEdit": "This project is being worked on in another tab. Press Work here to change it in this one."
+  },
+  "room": {
+    "title": "Not enough room for this file",
+    "lowTitle": "Little room left",
+    "lead": "This file needs {need} and {left} are left where this browser keeps your projects. Let something go below, then go on.",
+    "lowLead": "{left} are left where this browser keeps your projects. A large file will not fit. What this project can let go of:",
+    "reading": "Looking at what can go…",
+    "versions": "Automatic versions",
+    "versionsHint": "The ones made on their own before big changes. Your named versions stay.",
+    "proxies": "Light copies of videos",
+    "proxiesHint": "The preview plays the original files again. Exports always used them.",
+    "renders": "Exports kept in the project",
+    "rendersHint": "The films exported here. Copies you saved elsewhere stay.",
+    "trash": "The trash",
+    "trashHint": "Projects put in the trash, erased for good.",
+    "free": "Let go",
+    "freeing": "Letting go…",
+    "giveUp": "Give the file up",
+    "goOn": "Go on",
+    "givenUp": "{name} was not added: there was not enough room.",
+    "lowToast": "Only {left} left where this browser keeps your projects.",
+    "see": "See what can go"
   }
 }

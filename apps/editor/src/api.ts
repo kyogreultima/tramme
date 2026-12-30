@@ -5,6 +5,7 @@
 // desktop app the app answers the storage, and the page the providers, with
 // the keys of the system keychain put back by the app (tauri.ts).
 
+import { roomFor } from './space.ts';
 import type { TrammeDoc, Op } from '@tramme/core';
 import { isMedia, LIMITS, pathIssue, type Manifest } from '@tramme/project';
 import type { KeyedProvider, KeyStatus, Voice } from '@tramme/api';
@@ -261,6 +262,8 @@ export const api = {
    */
   async writeAny(id: string, path: string, blob: Blob, onProgress?: (sent: number, total: number) => void): Promise<{ path: string; size: number; etag: string; modified: string }> {
     filePath(path);
+    // a file that will not fit is said before it fails, with what can go (plan S13.4)
+    if (blob.size > 1024 * 1024 && !(await roomFor(blob.size))) throw new Error(t('room.givenUp', { name: path.split('/').pop() ?? path }));
     if (blob.size <= LIMITS.file || !isMedia(path)) {
       const r = await api.write(id, path, blob);
       onProgress?.(blob.size, blob.size);

@@ -8593,5 +8593,27 @@
     "workHere": "Travailler ici",
     "taking": "Enregistrement de l’autre onglet…",
     "cannotEdit": "Ce projet est travaillé dans un autre onglet. Appuyez sur Travailler ici pour le modifier dans celui-ci."
+  },
+  "room": {
+    "title": "Pas assez de place pour ce fichier",
+    "lowTitle": "Peu de place restante",
+    "lead": "Ce fichier demande {need} et il reste {left} là où ce navigateur garde vos projets. Libérez quelque chose ci-dessous, puis continuez.",
+    "lowLead": "Il reste {left} là où ce navigateur garde vos projets. Un gros fichier n’y tiendra pas. Ce que ce projet peut laisser partir :",
+    "reading": "Recherche de ce qui peut partir…",
+    "versions": "Versions automatiques",
+    "versionsHint": "Celles faites d’office avant les grands changements. Vos versions nommées restent.",
+    "proxies": "Copies légères des vidéos",
+    "proxiesHint": "L’aperçu relit les fichiers d’origine. Les exports les ont toujours utilisés.",
+    "renders": "Exports gardés dans le projet",
+    "rendersHint": "Les films exportés ici. Les copies enregistrées ailleurs restent.",
+    "trash": "La corbeille",
+    "trashHint": "Les projets mis à la corbeille, effacés pour de bon.",
+    "free": "Libérer",
+    "freeing": "Libération…",
+    "giveUp": "Renoncer au fichier",
+    "goOn": "Continuer",
+    "givenUp": "{name} n’a pas été ajouté : la place manquait.",
+    "lowToast": "Il ne reste que {left} là où ce navigateur garde vos projets.",
+    "see": "Voir ce qui peut partir"
   }
 }

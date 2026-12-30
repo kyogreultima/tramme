@@ -543,3 +543,7 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 }
 /* the project worked on in another tab: the notice holds its button, so it takes the pointer, above the toasts (the studio shows them at the top) */
 .later-doc.elsewhere { z-index: 71; pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; }
+/* little room left (plan S13.4): what can go, one row each */
+.room-items { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.room-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-md); background: var(--surface-2); }
+.room-item .faint { font-size: var(--fs-sm); }
