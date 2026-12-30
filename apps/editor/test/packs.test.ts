@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
-import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix } from '../../../plugins/charts.js';
+import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy } from '../../../plugins/charts.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
@@ -1109,6 +1109,20 @@ describe('charts', () => {
     }
     expect(calendarCells(['2025-01-08', '2025-01-12', '2025-01-13'])).toEqual({ cells: [{ week: 0, day: 2 }, { week: 0, day: 6 }, { week: 1, day: 0 }], weeks: 2 });
     expect(mix('#000000', '#FF8000', 0.5)).toBe('rgb(128,64,0)');
+  });
+
+  it('counts histograms, box plots and groups as statistics do (plan P4.4)', () => {
+    const xs = [12, 15, 17, 18, 21, 22, 22, 24, 25, 27, 28, 31, 33, 38, 45];
+    const bins = histogram(xs);
+    expect(bins.map((b: { from: number }) => b.from)).toEqual([10, 20, 30, 40]);
+    expect(bins.map((b: { count: number }) => b.count)).toEqual([4, 7, 3, 1]);
+    expect(bins.reduce((a: number, b: { count: number }) => a + b.count, 0)).toBe(xs.length);
+    // the top edge belongs to the last bin
+    expect(histogram([0, 10], 2)).toEqual([{ from: 0, to: 5, count: 1 }, { from: 5, to: 10, count: 1 }]);
+    // quartiles as spreadsheets compute them (QUARTILE.INC), whiskers to the last value within 1.5 box
+    expect(boxStats([1, 2, 3, 4, 5, 6, 7, 8, 100])).toEqual({ q1: 3, median: 5, q3: 7, low: 1, high: 8, outliers: [100] });
+    expect(boxStats([1, 2, 3, 4])).toMatchObject({ q1: 1.75, median: 2.5, q3: 3.25 });
+    expect(numbersBy([{ team: 'A', t: 1 }, { team: 'B', t: 2 }, { team: 'A', t: null }], { labelColumn: 'team', valueColumn: 't' })).toEqual([{ label: 'A', values: [1] }, { label: 'B', values: [2] }]);
   });
 
   it('1.1: reads a CSV the way spreadsheets write them', () => {

@@ -305,6 +305,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Series charts: grouped, stacked and 100 % bars, horizontal bars, areas, stacked areas and several lines from one table.
 - Radar, gauge, waterfall and funnel charts.
 - Heat map, calendar heat map, treemap and bubble charts.
+- Histogram, box plot, population pyramid and pictogram charts.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

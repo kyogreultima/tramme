@@ -1498,8 +1498,194 @@ const bubblesNode = {
   },
 };
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.8.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
-export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
+
+/* ---------- histogram, box plot, pyramid, pictograms (plan P4.4) ---------- */
+
+/** a round step for n bins over a span: 1, 2 or 5 times a power of ten */
+const roundStep = (span, n) => { const raw = span / Math.max(1, n), pow = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 2.5, 5, 10].map((m) => m * pow).find((x) => x >= raw) ?? raw; };
+
+/** the bins of a histogram: round edges, every value in one (the last edge included), their counts; Sturges' number of bins when none is asked */
+export function histogram(values, bins = 0) {
+  const xs = values.filter(Number.isFinite);
+  if (!xs.length) return [];
+  const lo = Math.min(...xs), hi = Math.max(...xs);
+  if (lo === hi) return [{ from: lo, to: hi, count: xs.length }];
+  const n = bins > 0 ? bins : Math.ceil(Math.log2(xs.length) + 1), step = roundStep(hi - lo, n);
+  const start = Math.floor(lo / step) * step, count = Math.max(1, Math.ceil((hi - start) / step - 1e-9));
+  const out = Array.from({ length: count }, (_, i) => ({ from: Number((start + i * step).toPrecision(12)), to: Number((start + (i + 1) * step).toPrecision(12)), count: 0 }));
+  for (const x of xs) out[Math.min(count - 1, Math.floor((x - start) / step + 1e-9))].count++;
+  return out;
+}
+
+/** a value at a share of sorted values (linear between the two around it, as spreadsheets do) */
+const quantile = (sorted, q) => { const at = (sorted.length - 1) * q, i = Math.floor(at); return sorted[i] + (sorted[Math.min(sorted.length - 1, i + 1)] - sorted[i]) * (at - i); };
+/** a box plot's figures: quartiles, median, whiskers to the last values within 1.5 times the box, the values past them */
+export function boxStats(values) {
+  const xs = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!xs.length) return null;
+  const q1 = quantile(xs, 0.25), median = quantile(xs, 0.5), q3 = quantile(xs, 0.75), iqr = q3 - q1;
+  const inside = xs.filter((x) => x >= q1 - 1.5 * iqr && x <= q3 + 1.5 * iqr);
+  return { q1, median, q3, low: inside[0], high: inside[inside.length - 1], outliers: xs.filter((x) => x < q1 - 1.5 * iqr || x > q3 + 1.5 * iqr) };
+}
+
+/** the numbers of a column, grouped by the names of another (one group when none is named) */
+export function numbersBy(raw, p = {}) {
+  const { rows, columns } = tableOf_(raw);
+  const named = (k) => columns.find((c) => c.key.toLowerCase() === String(k ?? '').trim().toLowerCase());
+  const value = named(p.valueColumn) ?? named('value') ?? columns.find((c) => c.type === 'number');
+  if (!value) return [];
+  const group = named(p.labelColumn) ?? named('label');
+  const groups = new Map();
+  for (const r of rows.filter((x) => rowPasses(x, p.filter))) {
+    const v = typeof r[value.key] === 'number' ? r[value.key] : NaN;
+    if (!Number.isFinite(v)) continue;
+    const name = group ? String(r[group.key] ?? '') : '';
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(v);
+  }
+  return [...groups].map(([label, values]) => ({ label, values }));
+}
+
+const histogramNode = {
+  type: 'chart.histogram', title: 'Histogram', category: 'Charts', ...BOX,
+  ai: { when: 'how many values fall in each range (ages, prices, durations)', avoid: 'categories: a bar chart shows them' },
+  props: sized({
+    data: DATA, valueColumn: { ...BINDING.valueColumn, description: 'the column of the numbers counted; empty: the first column of numbers' }, filter: BINDING.filter,
+    values: { type: 'json', default: [12, 15, 17, 18, 21, 22, 22, 24, 25, 27, 28, 31, 33, 38, 45], label: 'Values', animatable: false, description: 'numbers, used when there is no data set' },
+    bins: { type: 'number', default: 0, min: 0, step: 1, label: 'Bins', animatable: false, description: '0: as many as the values call for (Sturges), with round edges' },
+    fill: { type: 'paint', default: '#2EC4B6', label: 'Bars' },
+    size: { type: 'vec2', default: [900, 500], label: 'Size', unit: 'px' },
+  }),
+  render: {
+    canvas2d(ctx, p, host) {
+      const raw = rawOf(p, host), xs = Array.isArray(raw) && raw.every((v) => typeof v === 'number') ? raw : numbersBy(raw, p).flatMap((g) => g.values);
+      const bins = histogram(xs, Math.floor(p.bins || 0));
+      const [w, h] = p.size;
+      if (!bins.length || w <= 0 || h <= 0) return;
+      const size = p.labelSize || Math.round(Math.min(w, h) * 0.04), g = grown(host), top = niceMax(Math.max(...bins.map((b) => b.count)));
+      const y1 = h - size * 1.6, y0 = size, bw = w / bins.length;
+      ctx.save(); ctx.translate(-w / 2, -h / 2); ctx.font = FONT(p, host, size); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
+      bins.forEach((b, i) => {
+        const bh = (b.count / top) * (y1 - y0) * g;
+        ctx.fillStyle = p.fill; ctx.fillRect(i * bw + 1, y1 - bh, bw - 2, bh);
+        if (b.count && g > 0.6) { ctx.fillStyle = LABEL; ctx.fillText(String(b.count), i * bw + bw / 2, y1 - bh - size * 0.3); }
+        ctx.fillStyle = 'rgba(160,160,160,0.95)'; ctx.fillText(fmt(b.from), i * bw, h - size * 0.3);
+      });
+      ctx.fillText(fmt(bins[bins.length - 1].to), w - size, h - size * 0.3);
+      ctx.restore();
+    },
+  },
+};
+
+const boxNode = {
+  type: 'chart.box', title: 'Box plot', category: 'Charts', ...BOX,
+  ai: { when: 'how values spread within groups (salaries by team, times by route): median, middle half, extremes', avoid: 'an audience that does not read box plots: say the median in words too' },
+  props: sized({
+    data: DATA, labelColumn: { ...BINDING.labelColumn, label: 'Group column', description: 'the column of the groups; empty: one box of every value' },
+    valueColumn: { ...BINDING.valueColumn, description: 'the column of the numbers' }, filter: BINDING.filter,
+    values: { type: 'json', default: [{ label: 'A', value: 12 }, { label: 'A', value: 15 }, { label: 'A', value: 14 }, { label: 'A', value: 30 }, { label: 'B', value: 9 }, { label: 'B', value: 11 }, { label: 'B', value: 13 }, { label: 'B', value: 10 }], label: 'Values', animatable: false, description: '[{ group, value }, …] used when there is no data set' },
+    fill: { type: 'paint', default: '#2EC4B6', label: 'Boxes' },
+    size: { type: 'vec2', default: [800, 500], label: 'Size', unit: 'px' },
+  }),
+  render: {
+    canvas2d(ctx, p, host) {
+      const groups = numbersBy(rawOf(p, host), p).map((x) => ({ ...x, s: boxStats(x.values) })).filter((x) => x.s);
+      const [w, h] = p.size;
+      if (!groups.length || w <= 0 || h <= 0) return;
+      const size = p.labelSize || Math.round(Math.min(w, h) * 0.04), g = grown(host);
+      const lo = Math.min(...groups.flatMap((x) => [x.s.low, ...x.s.outliers])), hi = Math.max(...groups.flatMap((x) => [x.s.high, ...x.s.outliers]));
+      const pad = (hi - lo || 1) * 0.08, a = lo - pad, b = hi + pad;
+      const y1 = h - size * 1.6, y0 = size, y = (v) => y1 - ((v - a) / (b - a)) * (y1 - y0), slot = w / groups.length, bw = slot * 0.4;
+      ctx.save(); ctx.translate(-w / 2, -h / 2); ctx.font = FONT(p, host, size); ctx.globalAlpha = g;
+      groups.forEach((x, i) => {
+        const cx = slot * (i + 0.5), s2 = x.s;
+        ctx.strokeStyle = LABEL; ctx.lineWidth = Math.max(1.5, size * 0.08);
+        ctx.beginPath(); ctx.moveTo(cx, y(s2.low)); ctx.lineTo(cx, y(s2.q1)); ctx.moveTo(cx, y(s2.q3)); ctx.lineTo(cx, y(s2.high));
+        ctx.moveTo(cx - bw / 4, y(s2.low)); ctx.lineTo(cx + bw / 4, y(s2.low)); ctx.moveTo(cx - bw / 4, y(s2.high)); ctx.lineTo(cx + bw / 4, y(s2.high)); ctx.stroke();
+        ctx.fillStyle = p.fill; ctx.fillRect(cx - bw / 2, y(s2.q3), bw, y(s2.q1) - y(s2.q3));
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.beginPath(); ctx.moveTo(cx - bw / 2, y(s2.median)); ctx.lineTo(cx + bw / 2, y(s2.median)); ctx.stroke();
+        ctx.fillStyle = LABEL; for (const o of s2.outliers) { ctx.beginPath(); ctx.arc(cx, y(o), size * 0.22, 0, Math.PI * 2); ctx.fill(); }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(x.label, cx, h - size * 0.3);
+      });
+      ctx.restore();
+    },
+  },
+};
+
+const pyramidNode = {
+  type: 'chart.pyramid', title: 'Population pyramid', category: 'Charts', ...BOX,
+  ai: { when: 'two groups compared band by band (men and women by age, before and after)', avoid: 'more than two groups' },
+  props: sized({
+    data: DATA, labelColumn: { ...BINDING.labelColumn, description: 'the column of the bands (ages); empty: the first column of words' },
+    valueColumns: { type: 'string', default: '', label: 'Series columns', group: 'Data', animatable: false, description: 'the two columns, left then right, separated by a comma; empty: the first two columns of numbers' },
+    filter: BINDING.filter,
+    values: { type: 'json', default: [{ label: '0-19', Men: 12, Women: 11 }, { label: '20-39', Men: 14, Women: 14 }, { label: '40-59', Men: 13, Women: 13.5 }, { label: '60-79', Men: 9, Women: 10.5 }, { label: '80+', Men: 2.5, Women: 4 }], label: 'Values', animatable: false, description: '[{ band, left: value, right: value }, …] from the youngest; drawn from the bottom' },
+    left: { type: 'paint', default: '#4D96FF', label: 'Left' },
+    right: { type: 'paint', default: '#FF6B6B', label: 'Right' },
+    size: { type: 'vec2', default: [800, 500], label: 'Size', unit: 'px' },
+  }),
+  render: {
+    canvas2d(ctx, p, host) {
+      const { labels, series } = multiOf(rawOf(p, host), p);
+      const [w, h] = p.size;
+      if (!labels.length || series.length < 2 || w <= 0 || h <= 0) return;
+      const size = p.labelSize || Math.round(Math.min(w, h) * 0.04), g = grown(host), mid = size * 3.2;
+      const top = niceMax(Math.max(...series.slice(0, 2).flatMap((x) => x.values.filter(Number.isFinite))));
+      const half = (w - mid) / 2, row = (h - size * 1.8) / labels.length;
+      ctx.save(); ctx.translate(-w / 2, -h / 2); ctx.font = FONT(p, host, size); ctx.textBaseline = 'middle';
+      ctx.fillStyle = LABEL; ctx.textAlign = 'right'; ctx.fillText(series[0].name, half - size * 0.3, size * 0.8); ctx.textAlign = 'left'; ctx.fillText(series[1].name, half + mid + size * 0.3, size * 0.8);
+      labels.forEach((l, i) => {
+        const yy = h - row * (i + 1), [a, b] = [series[0].values[i], series[1].values[i]];
+        if (Number.isFinite(a)) { const len = (a / top) * half * g; ctx.fillStyle = p.left; ctx.fillRect(half - len, yy + row * 0.1, len, row * 0.8); }
+        if (Number.isFinite(b)) { const len = (b / top) * half * g; ctx.fillStyle = p.right; ctx.fillRect(half + mid, yy + row * 0.1, len, row * 0.8); }
+        ctx.fillStyle = LABEL; ctx.textAlign = 'center'; ctx.fillText(l, half + mid / 2, yy + row / 2);
+      });
+      ctx.restore();
+    },
+  },
+};
+
+/** a person drawn in a box: a head and shoulders */
+function person(ctx, x, y, s) {
+  ctx.beginPath(); ctx.arc(x + s / 2, y + s * 0.26, s * 0.2, 0, Math.PI * 2);
+  ctx.moveTo(x + s * 0.14, y + s); ctx.quadraticCurveTo(x + s * 0.14, y + s * 0.5, x + s / 2, y + s * 0.5); ctx.quadraticCurveTo(x + s * 0.86, y + s * 0.5, x + s * 0.86, y + s); ctx.closePath();
+}
+
+const pictogramNode = {
+  type: 'chart.pictogram', title: 'Pictogram', category: 'Charts', ...BOX,
+  ai: { when: 'a share said as people (« 7 people in 10 »): a figure everyone can picture', avoid: 'more than 100 symbols' },
+  props: sized({
+    count: { type: 'number', default: 7, min: 0, label: 'How many', description: 'the symbols filled (a part of one filled in part)' },
+    of: { type: 'number', default: 10, min: 1, step: 1, label: 'Out of', animatable: false },
+    symbol: { type: 'enum', default: 'person', options: ['person', 'circle', 'square'], label: 'Symbol', animatable: false },
+    perRow: { type: 'number', default: 0, min: 0, step: 1, label: 'Per row', animatable: false, description: '0: as fits' },
+    fill: { type: 'paint', default: '#2EC4B6', label: 'Filled' },
+    rest: { type: 'color', default: '#3A3F4A', label: 'Empty', animatable: false },
+    size: { type: 'vec2', default: [800, 200], label: 'Size', unit: 'px' },
+  }),
+  render: {
+    canvas2d(ctx, p, host) {
+      const [w, h] = p.size, n = Math.min(200, Math.max(1, Math.round(p.of)));
+      if (w <= 0 || h <= 0) return;
+      const filled = Math.max(0, Math.min(n, Number(p.count) || 0)) * grown(host, 1.2);
+      // as many per row as makes the symbols biggest, unless the layer says
+      let cols = p.perRow > 0 ? Math.min(n, Math.round(p.perRow)) : 1;
+      if (!(p.perRow > 0)) for (let c = 1, best = 0; c <= n; c++) { const fit = Math.min(w / c, h / Math.ceil(n / c)); if (fit > best + 1e-9) { best = fit; cols = c; } }
+      const rows = Math.ceil(n / cols), cell = Math.min(w / cols, h / rows), s2 = cell * 0.82;
+      const x0 = -w / 2 + (w - cell * cols) / 2, y0 = -h / 2 + (h - cell * rows) / 2;
+      const shape = (x, y) => { if (p.symbol === 'person') person(ctx, x, y, s2); else { ctx.beginPath(); if (p.symbol === 'circle') ctx.arc(x + s2 / 2, y + s2 / 2, s2 / 2, 0, Math.PI * 2); else ctx.rect(x, y, s2, s2); } };
+      for (let i = 0; i < n; i++) {
+        const x = x0 + (i % cols) * cell + (cell - s2) / 2, y = y0 + Math.floor(i / cols) * cell + (cell - s2) / 2;
+        shape(x, y); ctx.fillStyle = p.rest; ctx.fill();
+        const part = Math.max(0, Math.min(1, filled - i));
+        if (part > 0) { ctx.save(); ctx.beginPath(); ctx.rect(x, y, s2 * part, s2); ctx.clip(); shape(x, y); ctx.fillStyle = p.fill; ctx.fill(); ctx.restore(); }
+      }
+    },
+  },
+};
+
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.9.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chartTool];
 export const checks = [chartCheck];
 export const presets = [
@@ -1526,6 +1712,19 @@ export const messages = {
     'Curve': 'Courbure', 'Fill under': 'Remplir dessous', 'Dots': 'Points', 'Draw over': 'Tracé en', 'Text colour': 'Couleur du texte',
     'Thickness': 'Épaisseur', 'Centre text': 'Texte central', 'Percents': 'Pourcentages',
     'Data set': 'Jeu de données', 'Chart title': 'Titre du graphique', 'Add a chart': 'Ajouter un graphique',
+    'Histogram': 'Histogramme des valeurs', 'Box plot': 'Boîte à moustaches', 'Population pyramid': 'Pyramide des âges', 'Pictogram': 'Pictogrammes', 'Bins': 'Classes', 'Boxes': 'Boîtes', 'Group column': 'Colonne des groupes',
+    'Left': 'Gauche', 'Right': 'Droite', 'How many': 'Combien', 'Out of': 'Sur', 'Symbol': 'Symbole', 'Per row': 'Par ligne', 'Filled': 'Pleins', 'Empty': 'Vides', 'person': 'personne', 'circle': 'rond', 'square': 'carré',
+    'the column of the numbers counted; empty: the first column of numbers': 'la colonne des nombres comptés ; vide : la première colonne de nombres',
+    'numbers, used when there is no data set': 'des nombres, utilisés quand il n’y a pas de jeu de données',
+    '0: as many as the values call for (Sturges), with round edges': '0 : autant que les valeurs en demandent (Sturges), aux bornes rondes',
+    'the column of the groups; empty: one box of every value': 'la colonne des groupes ; vide : une boîte de toutes les valeurs',
+    'the column of the numbers': 'la colonne des nombres',
+    '[{ group, value }, …] used when there is no data set': '[{ groupe, valeur }, …] utilisées quand il n’y a pas de jeu de données',
+    'the column of the bands (ages); empty: the first column of words': 'la colonne des tranches (âges) ; vide : la première colonne de mots',
+    'the two columns, left then right, separated by a comma; empty: the first two columns of numbers': 'les deux colonnes, gauche puis droite, séparées par une virgule ; vide : les deux premières colonnes de nombres',
+    '[{ band, left: value, right: value }, …] from the youngest; drawn from the bottom': '[{ tranche, gauche : valeur, droite : valeur }, …] depuis la plus jeune ; dessinées depuis le bas',
+    'the symbols filled (a part of one filled in part)': 'les symboles pleins (une partie d’un symbole remplie en partie)',
+    '0: as fits': '0 : selon la place',
     'Heat map': 'Carte de chaleur', 'Calendar heat map': 'Calendrier de chaleur', 'Treemap': 'Arbre', 'Bubbles': 'Bulles', 'Lowest': 'Le plus bas', 'Highest': 'Le plus haut', 'Date column': 'Colonne des dates',
     'the column of the dates (YYYY-MM-DD); empty: the first column of dates': 'la colonne des dates (AAAA-MM-JJ) ; vide : la première colonne de dates',
     '[{ label, column: value, … }, …] used when there is no data set': '[{ label, colonne : valeur, … }, …] utilisées quand il n’y a pas de jeu de données',
