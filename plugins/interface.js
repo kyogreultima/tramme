@@ -99,11 +99,20 @@ export const insetOf = (screenW) => Math.round(screenW * 0.06);
 // ── the pieces ───────────────────────────────────────────────
 
 /** a piece: the common props, a box hung from its top edge (so a stack of them does not overlap), a drawing in the piece's own 0..w × 0..h space */
+/** the states a piece the pointer can touch animates (plan P11.4): hovered and pressed, each from 0 to 1 */
+const TOUCH = {
+  hover: { type: 'number', default: 0, min: 0, max: 1, step: 0.001, label: 'Hover', description: 'the pointer over it, 0 to 1: a light tint; key it for the pointer to come and go' },
+  press: { type: 'number', default: 0, min: 0, max: 1, step: 0.001, label: 'Press', description: 'pressed, 0 to 1: it sinks a little and darkens; key it up and down for a tap' },
+};
+/** the pieces the pointer can touch: they take the hover and press states */
+const TOUCHABLE = new Set(['ui.row', 'ui.plan', 'ui.button', 'ui.toggle', 'ui.field', 'ui.select', 'ui.tabs', 'ui.payment']);
+
 function piece(type, title, ai, props, height, draw) {
   const h = (p) => height(p, unit(p));
+  const touch = TOUCHABLE.has(type);
   return {
     type, title, category: 'UI', ai,
-    props: { ...props, ...COMMON },
+    props: { ...props, ...COMMON, ...(touch ? TOUCH : {}) },
     // added from the menu: as wide in any frame as 340 px is in a 720 px one (plan C7)
     sized: { at: 720, props: ['width'] },
     bounds: (p) => ({ x: -p.width / 2, y: 0, w: p.width, h: h(p) }),
@@ -111,10 +120,16 @@ function piece(type, title, ai, props, height, draw) {
     render: {
       canvas2d(ctx, p, host) {
         if (!(p.width > 0)) return;
-        const u = unit(p);
+        const u = unit(p), H = h(p), c = palette(p);
+        const hover = touch ? Math.min(1, Math.max(0, Number(p.hover) || 0)) : 0, press = touch ? Math.min(1, Math.max(0, Number(p.press) || 0)) : 0;
         ctx.save();
         ctx.translate(-p.width / 2, 0);
-        directed(draw, (p) => p.width / 2)(ctx, p, host, { u, w: p.width, h: h(p), c: palette(p) });
+        // pressed, the piece sinks about its middle (3 % at most)
+        if (press > 0) { ctx.translate(p.width / 2, H / 2); ctx.scale(1 - 0.03 * press, 1 - 0.03 * press); ctx.translate(-p.width / 2, -H / 2); }
+        directed(draw, (p) => p.width / 2)(ctx, p, host, { u, w: p.width, h: H, c });
+        // the pointer's tint over it, then the press's shade: the theme's ink, faint
+        const tint = hover * 0.06 + press * 0.1;
+        if (tint > 0.001) { ctx.save(); ctx.globalAlpha *= tint; rrect(ctx, 0, 0, p.width, H, Math.min(16 * u, H / 2)); ctx.fillStyle = press > hover ? c.text : p.accent; ctx.fill(); ctx.restore(); }
         ctx.restore();
       },
     },
@@ -366,9 +381,27 @@ const button = piece('ui.button', 'Button',
     state: { type: 'enum', default: 'idle', options: ['idle', 'hover', 'pressed', 'disabled', 'loading', 'success', 'error'], label: 'State', animatable: false },
     kind: { type: 'enum', default: 'primary', options: ['primary', 'secondary', 'ghost'], label: 'Kind', animatable: false },
     doneLabel: text('', 'Result label', 'the label in the success or error state; empty: the label'),
+    phase: { type: 'number', default: 0, min: 0, max: 3, step: 0.001, label: 'Phase', description: 'one number for the whole round: 0 the label, 1 loading, 2 to 3 the result arriving (success, or error with a shake); key it 0 → 1 → 2 → 3' },
+    outcome: { type: 'enum', default: 'success', options: ['success', 'error'], label: 'Outcome', animatable: false, description: 'what the phase ends on' },
   },
   (p, u) => 52 * u,
   (ctx, p, host, { u, w, h, c }) => {
+    // the phase, keyed, picks the state: the label, then loading, then the outcome (the error shakes as it lands)
+    const phase = Math.min(3, Math.max(0, Number(p.phase) || 0));
+    if (phase > 0) {
+      const state = phase < 1 ? (p.state === 'idle' ? 'idle' : p.state) : phase < 2 ? 'loading' : p.outcome === 'error' ? 'error' : 'success';
+      const shake = state === 'error' ? Math.sin((phase - 2) * Math.PI * 6) * (1 - (phase - 2)) * 8 * u : 0;
+      ctx.save(); ctx.translate(shake, 0);
+      if (phase >= 2) { const pop = 1 + 0.06 * Math.sin(Math.min(1, phase - 2) * Math.PI); ctx.translate(w / 2, h / 2); ctx.scale(pop, pop); ctx.translate(-w / 2, -h / 2); }
+      this_button(ctx, { ...p, state, phase: 0 }, host, { u, w, h, c });
+      ctx.restore();
+      return;
+    }
+    this_button(ctx, p, host, { u, w, h, c });
+  });
+
+/** a button drawn in one state (the button piece's own drawing, called again by its phase) */
+function this_button(ctx, p, host, { u, w, h, c }) {
     ctx.save();
     if (p.state === 'pressed') { ctx.translate(w / 2, h / 2); ctx.scale(0.97, 0.97); ctx.translate(-w / 2, -h / 2); }
     if (p.state === 'disabled') ctx.globalAlpha *= 0.4;
@@ -393,7 +426,7 @@ const button = piece('ui.button', 'Button',
       say(ctx, p, host, label, x0 + mark + 8 * u, h / 2, { size: 16 * u, weight: 700, color: ink, max: w - 24 * u - mark });
     } else say(ctx, p, host, p.label, w / 2, h / 2, { size: 16 * u, weight: 700, color: ink, align: 'center', max: w - 24 * u });
     ctx.restore();
-  });
+}
 
 // ── forms (plan P11.1) ───────────────────────────────────────
 
@@ -438,10 +471,13 @@ const field = piece('ui.field', 'Field',
     state: { type: 'enum', default: 'idle', options: FIELD_STATES, label: 'State', animatable: false, description: 'focus shows the caret and the accent border; error and success colour the border and the message' },
     message: text('', 'Message', 'a line under the box: a hint, an error or a confirmation; empty: none'),
     hidden: { type: 'bool', default: false, label: 'Hidden', animatable: false, description: 'a password: dots in place of the letters' },
+    shake: { type: 'number', default: 0, min: 0, max: 1, step: 0.001, label: 'Shake', description: 'an error\'s shake, 0 to 1: key it from 0 to 1 as the error comes' },
   },
   fieldH,
   (ctx, p, host, { u, w, h, c }) => {
     if (p.state === 'disabled') ctx.globalAlpha *= 0.5;
+    const shake = Math.min(1, Math.max(0, Number(p.shake) || 0));
+    if (shake > 0 && shake < 1) ctx.translate(Math.sin(shake * Math.PI * 6) * (1 - shake) * 8 * u, 0);
     const top = fieldTop(p, u), pad = 14 * u;
     if (p.label) say(ctx, p, host, p.label, 0, 10 * u, { size: 14 * u, weight: 600, color: c.text, max: w });
     const bh = fieldBox(ctx, p, host, { u, w, c }, top), cy = top + bh / 2;
@@ -587,7 +623,7 @@ const table = piece('ui.table', 'Table',
     });
   });
 
-export const meta = { id: 'tramme/interface', name: 'interface', version: '1.2.0', description: 'Interface pieces (rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons, tables) in a light or a dark palette, and a tool that fills a device screen with them', api: 1 };
+export const meta = { id: 'tramme/interface', name: 'interface', version: '1.3.0', description: 'Interface pieces (rows, cards, forms, lists, tabs, menus, windows, settings, a calendar, a player, a profile, messages, a payment card, a dashboard…) in a light or a dark palette, and a tool that fills a device screen with them', api: 1 };
 // ── navigation (plan P11.2) ──────────────────────────────────
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
@@ -1022,7 +1058,7 @@ function contentGroup(comp, into) {
 
 const screenTool = {
   name: 'screen', title: 'Fill a screen with pieces',
-  description: 'rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons and tables stacked from the top of the screen device-screen made, each sized from that screen and entering in turn',
+  description: 'interface pieces (rows, cards, a cart, rings, bars, toasts, toggles, buttons, tables, fields, lists, search, tabs, menus, windows, settings, a calendar, a player, a profile, messages, a payment card, a dashboard) stacked from the top of the screen device-screen made, each sized from that screen and entering in turn',
   input: {
     type: 'object',
     properties: {
@@ -1030,7 +1066,7 @@ const screenTool = {
       theme: { enum: ['light', 'dark'], title: 'Theme', description: 'light by default; the screen takes the theme\'s colour' },
       title: { type: 'string', title: 'Title', description: 'a line above the pieces' },
       pieces: {
-        type: 'array', title: 'Pieces', description: 'from the top down: { piece: row, plan, cart, ring, bar, badge, toast, toggle, button or table, props?, at? }, the props being the content: names, figures, states',
+        type: 'array', title: 'Pieces', description: 'from the top down: { piece (one of the pack\'s pieces: row, field, tabs, calendar…), props?, at? }, the props being the content: names, figures, states',
         items: { type: 'object', properties: { piece: { enum: PIECES }, props: { type: 'object' }, at: { type: 'number', minimum: 0 } }, required: ['piece'] },
       },
       gap: { type: 'number', minimum: 0, title: 'Gap (px)', description: 'between pieces: half a margin by default' },
@@ -1231,6 +1267,16 @@ export const messages = {
     "the values of the small curve; fewer than two: none": "les valeurs de la petite courbe ; moins de deux : aucune",
     "Curve label": "Libellé de la courbe",
     "the tiles coming in, then the curve drawn on: key it from 0 to 1": "les tuiles qui arrivent, puis la courbe tracée : animez-la de 0 à 1",
+    "Hover": "Survol",
+    "the pointer over it, 0 to 1: a light tint; key it for the pointer to come and go": "le pointeur dessus, de 0 à 1 : une légère teinte ; animez-le pour que le pointeur vienne et reparte",
+    "Press": "Appui",
+    "pressed, 0 to 1: it sinks a little and darkens; key it up and down for a tap": "appuyé, de 0 à 1 : la pièce s’enfonce un peu et fonce ; animez-le aller-retour pour un toucher",
+    "Phase": "Phase",
+    "one number for the whole round: 0 the label, 1 loading, 2 to 3 the result arriving (success, or error with a shake); key it 0 → 1 → 2 → 3": "un nombre pour tout le parcours : 0 le libellé, 1 le chargement, de 2 à 3 le résultat qui arrive (succès, ou erreur avec une secousse) ; animez-le 0 → 1 → 2 → 3",
+    "Outcome": "Issue",
+    "what the phase ends on": "ce sur quoi la phase finit",
+    "Shake": "Secousse",
+    "an error's shake, 0 to 1: key it from 0 to 1 as the error comes": "la secousse d’une erreur, de 0 à 1 : animez-la de 0 à 1 quand l’erreur arrive",
     'Fill a screen with pieces': 'Remplir un écran de pièces', 'Into': 'Dans', 'Pieces': 'Pièces', 'Gap (px)': 'Espace (px)',
     'a smaller line under the text; empty: none': 'une ligne plus petite sous le texte ; vide : aucune',
     'ticked, and its text dimmed': 'cochée, et son texte atténué',
@@ -1255,11 +1301,11 @@ export const messages = {
     '0: off, 1: on; key it from 0 to 1 for the switch to slide': '0 : éteint, 1 : allumé ; keyframez-le de 0 à 1 pour faire glisser l\'interrupteur',
     'the column titles: the first at the left, the last at the right, one between them centred': 'les titres des colonnes : le premier à gauche, le dernier à droite, un entre les deux au centre',
     '[{ avatar (initials or an image asset), name, value, sub? }, …]': '[{ avatar (initiales ou une image), name, value, sub ? }, …]',
-    'rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons and tables stacked from the top of the screen device-screen made, each sized from that screen and entering in turn': 'des lignes, cartes d\'offre, un panier, anneaux, barres, pastilles, notifications, interrupteurs, boutons et tableaux empilés depuis le haut de l\'écran fait par device-screen, chacun dimensionné d\'après cet écran et entrant à son tour',
+    "interface pieces (rows, cards, a cart, rings, bars, toasts, toggles, buttons, tables, fields, lists, search, tabs, menus, windows, settings, a calendar, a player, a profile, messages, a payment card, a dashboard) stacked from the top of the screen device-screen made, each sized from that screen and entering in turn": "des pièces d’interface (lignes, cartes, un panier, anneaux, barres, notifications, interrupteurs, boutons, tableaux, champs, listes, recherche, onglets, menus, fenêtres, paramètres, un calendrier, un lecteur, un profil, des messages, une carte de paiement, un tableau de bord) empilées depuis le haut de l’écran fait par device-screen, chacune dimensionnée d’après cet écran et entrant à son tour",
     'the content group device-screen made ("Phone · content"), by its id or its name': 'le groupe de contenu fait par device-screen (« Phone · content »), par son identifiant ou son nom',
     'light by default; the screen takes the theme\'s colour': 'clair par défaut ; l\'écran prend la couleur du thème',
     'a line above the pieces': 'une ligne au-dessus des pièces',
-    'from the top down: { piece: row, plan, cart, ring, bar, badge, toast, toggle, button or table, props?, at? }, the props being the content: names, figures, states': 'de haut en bas : { piece : row, plan, cart, ring, bar, badge, toast, toggle, button ou table, props ?, at ? }, les props étant le contenu : noms, chiffres, états',
+    "from the top down: { piece (one of the pack's pieces: row, field, tabs, calendar…), props?, at? }, the props being the content: names, figures, states": "de haut en bas : { piece (une des pièces du pack : row, field, tabs, calendar…), props ?, at ? }, les props étant le contenu : noms, chiffres, états",
     'between pieces: half a margin by default': 'entre les pièces : une demi-marge par défaut',
     'the film\'s typeface, for every piece': 'la police du film, pour chaque pièce',
   },

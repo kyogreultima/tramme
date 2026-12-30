@@ -332,6 +332,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Interface pieces: a field typed letter by letter, a drop-down list that unfolds, a search bar with its results, and success and error buttons.
 - Interface pieces: tabs with a sliding mark, a menu that opens, a dialog window over a dimmed screen, and a settings list.
 - Interface pieces: a calendar, a media player, a profile header, a chat message or notification, a neutral payment card and a dashboard.
+- Interface pieces: hover and press states to key, a button phase from loading to success or error, and a field's shake on error.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

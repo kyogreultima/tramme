@@ -1,7 +1,7 @@
 // The interface pack's form pieces (plan P11.1) drawn by Chrome: a field's text typed so far and its border in the
 // state's colour, a drop-down list unfolded over what is below it, a search bar's results under it. Then the
-// navigation pieces (plan P11.2): tabs, a menu, a window over a dimmed screen, settings. And the contents (plan P11.3).
-// Contributors without Chrome skip it.
+// navigation pieces (plan P11.2): tabs, a menu, a window over a dimmed screen, settings. And the contents (plan P11.3),
+// and the animated states in both themes (plan P11.4). Contributors without Chrome skip it.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHROME } from '../src/browser.ts';
@@ -72,5 +72,19 @@ describe.skipIf(!CHROME)('the form pieces drawn', () => {
       const dash = await pictureOf('ui.dashboard', { theme }, theme === 'dark' ? '#0D1014' : '#F4F5F8');
       expect(count(dash, blue), theme).toBeGreaterThan(300);
     }
+  }, 60_000);
+
+  it('runs a button through loading to its result, in both themes, and darkens a pressed row (plan P11.4)', async () => {
+    const green = (r: number, g: number, b: number) => g > 120 && r < 110 && b < 150 && g - r > 40;
+    for (const [theme, bg] of [['light', '#F4F5F8'], ['dark', '#0D1014']] as const) {
+      const idle = await pictureOf('ui.button', { theme, phase: 0 }, bg), loading = await pictureOf('ui.button', { theme, phase: 1.5 }, bg), done = await pictureOf('ui.button', { theme, phase: 3, doneLabel: 'Paid' }, bg);
+      expect(count(idle, blue), theme).toBeGreaterThan(5000);
+      expect(count(loading, blue), theme).toBeGreaterThan(5000);
+      expect(count(done, green), theme).toBeGreaterThan(5000);
+      expect(count(done, blue), theme).toBeLessThan(200);
+    }
+    const lum = (px: Uint8Array | number[]) => { let s = 0; for (let y = 70; y < 100; y++) for (let x = 300; x < 600; x++) s += px[(y * W + x) * 3]; return s; };
+    const up = await pictureOf('ui.row', {}), down = await pictureOf('ui.row', { press: 1 });
+    expect(lum(down)).toBeLessThan(lum(up));
   }, 60_000);
 });

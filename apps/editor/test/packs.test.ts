@@ -2969,6 +2969,30 @@ describe('interface pieces', () => {
     expect(strokes(0.8)).toBeLessThan(strokes(1));
   });
 
+  it('animates the states: hover, press, a button\'s round from loading to its result, a field\'s shake (plan P11.4)', async () => {
+    // hover and press on the pieces the pointer touches, none on the others
+    for (const n of iface.nodes) expect('press' in n.props, n.type).toBe(['ui.row', 'ui.plan', 'ui.button', 'ui.toggle', 'ui.field', 'ui.select', 'ui.tabs', 'ui.payment'].includes(n.type));
+    const overlays = (extra: Record<string, unknown>) => draw('ui.row', extra).calls.filter((c) => c.startsWith('roundRect(')).length;
+    expect(overlays({ hover: 0.5 })).toBe(overlays({}) + 1);
+    expect(draw('ui.row', { press: 1 }).calls).toContain('scale(1,1)');
+    // the button's phase: the label, then the spinner (no label), then the outcome's label and mark
+    expect(draw('ui.button', { phase: 0.5 }).texts).toEqual(['Continue']);
+    expect(draw('ui.button', { phase: 1.5 }).texts).toEqual([]);
+    expect(draw('ui.button', { phase: 3, doneLabel: 'Sent' }).texts).toEqual(['Sent']);
+    // the first move is the piece's own centring, the second the shake
+    const shakeAt = (phase: number) => Number(draw('ui.button', { phase, outcome: 'error' }).calls.filter((c) => c.startsWith('translate('))[1].slice(10).split(',')[0]);
+    expect(Math.abs(shakeAt(2.08))).toBeGreaterThan(0);
+    expect(shakeAt(3)).toBe(0);
+    // the field shakes while its shake runs, and stands still at both ends
+    const moved = (shake: number) => draw('ui.field', { shake }).calls.filter((c) => c.startsWith('translate(')).length;
+    expect(moved(0.1)).toBe(moved(0) + 1);
+    expect(moved(1)).toBe(moved(0));
+    // the screen tool takes every piece
+    const { doc, content } = await phone();
+    const out = await runTool(screenTool, doc, { into: content, theme: 'dark', pieces: [{ piece: 'tabs' }, { piece: 'field', props: { state: 'focus' } }, { piece: 'calendar' }] });
+    expect(out.ops.filter((o: any) => o.op === 'add' && /\/layers\/ui-/.test(o.path)).map((o: any) => o.value.type)).toEqual(['ui.tabs', 'ui.field', 'ui.calendar']);
+  });
+
   it('light and dark are two palettes, not one inverted', () => {
     const fills = (theme: string) => draw('ui.row', { theme }).calls.filter((c) => c.startsWith('fill(')).length;
     expect(fills('light')).toBe(fills('dark'));
