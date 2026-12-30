@@ -316,7 +316,8 @@ describe('the packs index', () => {
 
 describe('codeview', () => {
   it('lexes the languages it says, nothing dropped', () => {
-    expect(lex('const a = "x"; // c', 'js').map((t) => t.kind)).toEqual(['kw', 'ws', 'id', 'ws', 'op', 'ws', 'str', 'punct', 'ws', 'com']);
+    // the name a const declares is its own kind (drawn as a plain name in the kit's colours: plan P13.1)
+    expect(lex('const a = "x"; // c', 'js').map((t) => t.kind)).toEqual(['kw', 'ws', 'cdecl', 'ws', 'op', 'ws', 'str', 'punct', 'ws', 'com']);
     const py = lex('def f(x):\n\treturn 1', 'py');
     expect(py[0]).toMatchObject({ text: 'def', kind: 'kw' });
     // the newline and its tab are one whitespace token
@@ -325,8 +326,86 @@ describe('codeview', () => {
     expect(lex('s = "日本"', 'py').map((t) => t.text).join('')).toBe('s = "日本"');
     // a token colour the eye follows: the identifier called like a function is its own kind
     expect(lex('ship()', 'js')[0].kind).toBe('fn');
-    expect(lex('{"a": 1}', 'json').map((t) => t.kind)).toContain('type');
+    // an object's key is its own kind (drawn as before in the kit's colours: plan P13.1)
+    expect(lex('{"a": 1}', 'json').map((t) => t.kind)).toContain('key');
     expect(lex('# head', 'sh')[0].kind).toBe('com');
+  });
+
+  it('the eleven older languages keep their look in the kit colours, character for character (plan P13.1)', () => {
+    // each character as the kit draws it before the finer kinds: a accent, s second accent, c comment, i text
+    const SAMPLES: Record<string, string> = {
+  js: "import { ship } from './ship.js';\n// ready?\nexport async function go(n = 2) {\n  const s = `x${n}` + \"a\\\"b\";\n  if (n > 0x1F) return ship(n, true, null);\n  obj.prop = this.value ?? undefined; /* done */\n}",
+  ts: "interface User { name: string; age?: number }\nconst u: User = { name: 'Ada', age: 36 } as const;\nexport type Id = keyof User;\nfunction id<T>(x: T): T { return x; }",
+  py: "import os\n# comment\ndef greet(name: str = \"you\") -> None:\n    \"\"\"Say hi.\"\"\"\n    if name is not None and len(name) > 3:\n        print(f'hi {name}', True)\n    return None\nclass Dog(Animal): pass",
+  rs: "use std::io;\nfn main() -> Result<(), String> {\n    let mut v: Vec<i32> = vec![1, 2, 3];\n    // sum\n    let s = r#\"raw\"#;\n    match v.len() { 0 => Ok(()), _ => Err(\"x\".to_string()) }\n}\nimpl<'a> Foo<'a> {}",
+  go: "package main\nimport \"fmt\"\nfunc main() {\n\tx := []int{1, 2}\n\tch := make(chan int)\n\tgo func() { ch <- 1 }()\n\tfmt.Println(`raw`, x, nil) // ok\n}",
+  sh: "#!/bin/bash\nset -e\nfor f in *.txt; do\n  echo \"file: ${f}\" && cat \"$f\" | wc -l\ndone\nbuild() { npm run build; }\nexport PATH=$HOME/bin:$PATH",
+  json: "{\n  \"name\": \"tramme\",\n  \"version\": 2,\n  \"ok\": true,\n  \"list\": [1.5, -3e2, null],\n  \"nested\": { \"a\": \"b\" }\n}",
+  css: "/* card */\n@media (max-width: 600px) {\n  .card > #title:hover {\n    color: #fff;\n    margin: 0 1.5rem;\n    transition: opacity 200ms ease;\n    font-family: \"Inter\", sans-serif;\n  }\n}",
+  html: "<!DOCTYPE html>\n<!-- page -->\n<div class=\"box\" id='main'>\n  <a href=\"/x\">Link &amp; more</a>\n  <img src=\"a.png\" alt=\"\"/>\n</div>",
+  yaml: "# config\nname: tramme\nversion: 2\nenabled: true\nlist:\n  - a\n  - \"b c\"\nanchor: &base\n  key: ~\nref: *base\n---",
+  sql: "-- top users\nSELECT u.id, COUNT(*) AS n\nFROM users u\nLEFT JOIN orders o ON o.user_id = u.id\nWHERE u.name LIKE 'A%' AND \"Col\" IS NOT NULL\nGROUP BY u.id ORDER BY n DESC LIMIT 10;",
+};
+    const BEFORE: Record<string, string> = {
+     "js": "aaaaaa i iiii i aaaa sssssssssssi cc cccccc aaaaaa aaaaa aaaaaaaa aaii i ii i   aaaaa i i sssssss i ssssssi   aa ii i iiiii aaaaaa aaaaiii aaaai aaaaii   iiiiiiii i aaaaiiiiii ii aaaaaaaaai cc cccc cc i",
+     "ts": "aaaaaaaaa iiii i iiiii aaaaaai iiiii aaaaaa i aaaaa ii iiii i i iiiii sssssi iiii ii i aa aaaaai aaaaaa iiii ii i aaaaa iiiii aaaaaaaa iiiiiiii iii i i aaaaaa ii i",
+     "py": "aaaaaa ii c ccccccc aaa aaaaaiiiiii iii i sssssi ii aaaai     ssssss ssssss     aa iiii aa aaa aaaa aaa aaaiiiiii i ii         aaaaaiisss sssssssi aaaai     aaaaaa aaaa aaaaa aaaiiiiiiiii aaaa",
+     "rs": "aaa iiiiiiii aa aaaaii ii iiiiiiiiii iiiiiii i     aaa aaa ii iiiiiiii i iiiiiii ii iii     cc ccc     aaa i i ssssssssi     aaaaa iiaaaii i i ii aaiiiii i ii aaaisssiaaaaaaaaaiii i i aaaaisss sssssii ii",
+     "go": "aaaaaaa iiii aaaaaa sssss aaaa aaaaii i  i ii iiiiiiii ii  ii ii aaaaiaaaa iiii  aa aaaaii i ii ii i iii  iiiiaaaaaaaisssssi ii aaai cc cc i",
+     "sh": "ccccccccccc aaa ii aaa i aa iiiiii aa   iiii ssssss sssss ii iii ssss i ii ii aaaa aaaaaii i iii iii iiiiii i aaaaaa iiiiiiiiiiiiiiiiiiii",
+     "json": "i   iiiiiii ssssssssi   iiiiiiiiii ii   iiiii aaaai   iiiiiii iiiii iiiii aaaaii   iiiiiiiii i iiii sss i i",
+     "css": "cc cccc cc aaaaaa iiiiiiiiiii iiiiii i   aaaaa i aaaaaaiiiiii i     iiiiii aaaai     iiiiiii i iiiiiii     iiiiiiiiiii iiiiiii iiiii iiiii     iiiiiiiiiiii sssssssi iiiiiiiiiii   i i",
+     "html": "aaaaaaaaa aaaaa cccc cccc ccc aaaa iiiiiisssss iiissssssi   aa iiiiissssiiiii iiiii iiiiaaai   aaaa iiiisssssss iiiissii aaaaai",
+     "yaml": "c cccccc iiiii iiiiii iiiiiiii i iiiiiiii aaaa iiiii   i i   i ss ss iiiiiii aaaaa   iiii a iiii aaaaa iii",
+     "sql": "cc ccc ccccc aaaaaa iiiii aaaaaiii aa i aaaa iiiii i aaaa aaaa iiiiii i aa iiiiiiiii i iiii aaaaa iiiiii aaaa ssss aaa iiiii aa aaa aaaa aaaaa aa iiii aaaaa aa i aaaa aaaaa iii"
+    };
+    const accent = new Set(['kw', 'fn', 'builtin', 'const', 'tag', 'sel', 'deco', 'del']);
+    const kit = (k: string) => (k === 'com' ? 'c' : accent.has(k) ? 'a' : k === 'str' ? 's' : 'i');
+    for (const [lang, code] of Object.entries(SAMPLES)) {
+      expect(lex(code, lang).map((t) => [...t.text].map((ch) => (/\s/.test(ch) ? ' ' : kit((t as { kit?: string }).kit ?? t.kind))).join('')).join(''), lang).toBe(BEFORE[lang]);
+    }
+  });
+
+  it('reads the newer languages: strings with code inside, escapes, parameters, markup split (plan P13.1)', () => {
+    const kinds = (code: string, lang: string) => lex(code, lang).filter((t) => t.kind !== 'ws').map((t) => `${t.kind}:${t.text}`);
+    // a template's code coloured as code by a theme, drawn as the string by the kit
+    const tpl = lex('`a${n.x}b`', 'js');
+    expect(tpl.map((t) => t.kind)).toEqual(['str', 'tplp', 'id', 'punct', 'prop', 'tplp', 'str']);
+    expect(tpl.every((t) => t.kind === 'str' || (t as { kit?: string }).kit === 'str')).toBe(true);
+    expect(kinds('printf("%d\\n", n);', 'c')).toEqual(['fn:printf', 'punct:(', 'str:"', 'esc:%d', 'esc:\\n', 'str:"', 'punct:,', 'id:n', 'punct:)', 'punct:;']);
+    expect(kinds('function f(a, b = 1) {}', 'js').filter((k) => k.startsWith('param'))).toEqual(['param:a', 'param:b']);
+    expect(kinds('const add = (x, y) => x + y;', 'js').slice(0, 7)).toEqual(['kw:const', 'cdecl:add', 'op:=', 'punct:(', 'param:x', 'punct:,', 'param:y']);
+    expect(kinds('echo "hi $USER" | wc -l', 'sh')).toEqual(['builtin:echo', 'str:"hi ', 'var:$USER', 'str:"', 'op:|', 'cmd:wc', 'opt:-l']);
+    expect(kinds('<a href="/x">', 'html')).toEqual(['tagp:<', 'tag:a', 'attr:href', 'punct:=', 'str:"/x"', 'punct:>']);
+    expect(kinds('puts "Hi #{name}"', 'rb')).toEqual(['builtin:puts', 'str:"Hi ', 'tplp:#{', 'id:name', 'tplp:}', 'str:"']);
+    expect(kinds('local t = setmetatable({}, M)', 'lua')).toEqual(['kw:local', 'id:t', 'op:=', 'builtin:setmetatable', 'punct:(', 'punct:{', 'punct:}', 'punct:,', 'id:M', 'punct:)']);
+    // every language keeps the whole text
+    const any = 'x = "a" // b\n# c\n<d e="f">';
+    for (const lang of (codeview.nodes as unknown as { props: { lang: { options: string[] } } }[])[0].props.lang.options) expect(lex(any, lang).map((t) => t.text).join(''), lang).toBe(any);
+  });
+
+  it('draws a named theme: its panel, its colours, each readable on it (plan P13.1)', () => {
+    const drawn: { style: string; text: string }[] = [];
+    const ctx = new Proxy({ measureText: (s: string) => ({ width: String(s).length * 10 }) } as Record<string, unknown>, {
+      get: (t, k: string) => (k in t ? t[k] : k === 'fillText' ? (text: string) => drawn.push({ style: String(t.fillStyle), text }) : k === 'fill' ? () => drawn.push({ style: String(t.fillStyle), text: '' }) : () => {}),
+      set: (t, k: string, v) => { t[k] = v; return true; },
+    }) as never;
+    const props = { code: 'const a = "x"; // note', lang: 'js', theme: 'github-dark', from: '', progress: 1, highlight: [], size: 20, panel: [600, 300], ink: '#ffffff', accent: '#2ec4b6', accent2: '#2ec4b6', plate: '#000000', font: null };
+    codeview.nodes[0].render.canvas2d!(ctx, props as never, { frame: 0 } as never);
+    expect(drawn[0]).toEqual({ style: '#24292e', text: '' });
+    const of = (text: string) => drawn.find((d) => d.text === text)!.style;
+    expect(of('const')).toBe('#f97583');
+    expect(of('"x"')).toBe('#9ecbff');
+    for (const d of drawn.slice(1)) expect(contrastOf(d.style, '#24292e'), d.text).toBeGreaterThanOrEqual(d.text.startsWith('//') ? 3 : 4.5);
+    // every theme's colours read on its own panel
+    for (const name of Object.keys(codeview.THEMES)) {
+      const colour = codeview.themeColours(name, 'js'), plate = (codeview.THEMES as Record<string, { plate: string }>)[name].plate;
+      for (const kind of ['kw', 'str', 'num', 'fn', 'id', 'type', 'com']) expect(contrastOf(colour(kind), plate), `${name} ${kind}`).toBeGreaterThanOrEqual(kind === 'com' ? 3 : 4.5);
+    }
+    // the still in SVG takes the theme too
+    const svg = (codeview.nodes[0] as unknown as { export: { svg(p: object): string } }).export.svg({ ...props, progress: 0.5 });
+    expect(svg).toContain('fill="#24292e"');
+    expect(svg).toContain('fill="#f97583"');
   });
 
   it('diffs two versions by their shared tokens', () => {
@@ -370,7 +449,7 @@ describe('codeview', () => {
 
   it('lexes YAML and SQL', () => {
     const yaml = lex('name: tramme\nport: 8080 # dev', 'yaml').filter((t) => t.kind !== 'ws');
-    expect(yaml.map((t) => t.kind)).toEqual(['type', 'punct', 'id', 'type', 'punct', 'num', 'com']);
+    expect(yaml.map((t) => t.kind)).toEqual(['key', 'punct', 'id', 'key', 'punct', 'num', 'com']);
     const sql = lex("SELECT name FROM users WHERE id = 'a';", 'sql').filter((t) => t.kind !== 'ws');
     expect(sql.slice(0, 4).map((t) => t.kind)).toEqual(['kw', 'id', 'kw', 'id']);
     expect(sql.find((t) => t.text === "'a'")?.kind).toBe('str');

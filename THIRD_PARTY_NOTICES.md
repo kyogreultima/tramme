@@ -37,6 +37,7 @@ The packs carry their data in the repository (`plugins/<pack>/`), read at author
 | Data | License | Use |
 |---|---|---|
 | [Lucide](https://lucide.dev) (`plugins/icons/lucide.json`, and 24 of its icons copied into `plugins/diagram.js`) | ISC | The icons pack's pictograms (converted from the SVG set), and the diagram pack's node icons |
+| Editor themes as shiki carries them ([shiki](https://shiki.style), `@shikijs/themes`): GitHub, Dracula, Nord, One Dark Pro, Catppuccin, Ayu, Visual Studio Code's Dark+ and Light+ | MIT | The code view's named themes: their colours only, fitted per kind of token (`plugins/codeview.js`, `THEMES`) |
 | [Caveat](https://fonts.google.com/specimen/Caveat) (`plugins/handmade/Caveat-Medium.woff2`, the latin subset, weight 500) | OFL-1.1 | The handmade pack's handwritten typeface |
 | [Natural Earth](https://www.naturalearthdata.com) (`plugins/maps/*.json` and `plugins/maps/regions/*.json`, converted by `scripts/packs/maps.ts`) | Public domain | The maps pack's countries, first-level regions (states, provinces, départements) and populated places |
 | [NASA Blue Marble shaded relief and bathymetry](https://earthobservatory.nasa.gov/features/BlueMarble) (`plugins/maps/relief-1024.json`, its relief kept by `scripts/packs/maps_relief.py` from the npm package `@freetiler/nasa-bluemarble`) | NASA open data (credit: NASA Earth Observatory) | The maps pack's shaded relief |

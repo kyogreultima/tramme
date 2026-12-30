@@ -334,6 +334,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Interface pieces: a calendar, a media player, a profile header, a chat message or notification, a neutral payment card and a dashboard.
 - Interface pieces: hover and press states to key, a button phase from loading to success or error, and a field's shake on error.
 - Live tables: a table read from a web address keeps the address and when it was read, and the media panel can read it again on your word (never during an export); renders always use the copy frozen in the project.
+- Code view: 15 more languages (C, C++, Java, C#, Kotlin, Swift, PHP, Ruby, Lua, TOML, Dockerfile, diff, Markdown and more) and nine known editor themes (GitHub, Dracula, Nord, One Dark Pro, Catppuccin, Ayu, Dark+, Light+), coloured as shiki does on nine characters in ten, every colour kept readable; older documents look the same.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -450,6 +451,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A web scene's server closes even while the browser keeps its connection open.
 - Projects with code start again: the plugin sandbox's worker is back under the size Chrome can start it from.
 - Formulas: radicals and matrix delimiters are drawn stretched to their content.
+- Code view: the SVG still of code being typed no longer fails.
 
 ## [0.39.1] - 2026-12-07
 

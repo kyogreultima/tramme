@@ -37,57 +37,186 @@ export function typingTimes(text, seed = 1, cps = 18, letters = (s) => [...s]) {
 // ── the lexer ────────────────────────────────────────────────
 const words = (list) => new RegExp(`(?:${list.join('|')})\\b`, 'y');
 
-const JS_KW = ['const', 'let', 'var', 'function', 'return', 'if', 'else', 'for', 'while', 'do', 'class', 'extends', 'new', 'import', 'from', 'export', 'default', 'async', 'await', 'try', 'catch', 'finally', 'throw', 'typeof', 'instanceof', 'in', 'of', 'switch', 'case', 'break', 'continue', 'delete', 'void', 'yield', 'static', 'get', 'set', 'this', 'super', 'null', 'undefined', 'true', 'false'];
-const TS_KW = JS_KW.concat(['interface', 'enum', 'implements', 'private', 'public', 'protected', 'readonly', 'namespace', 'declare', 'abstract', 'as', 'satisfies', 'keyof', 'infer', 'never', 'unknown', 'any', 'string', 'number', 'boolean', 'object', 'symbol']);
-const PY_KW = ['def', 'return', 'if', 'elif', 'else', 'for', 'while', 'in', 'not', 'and', 'or', 'import', 'from', 'as', 'class', 'try', 'except', 'finally', 'raise', 'with', 'lambda', 'yield', 'pass', 'break', 'continue', 'global', 'nonlocal', 'del', 'assert', 'async', 'await', 'is', 'None', 'True', 'False'];
-const RS_KW = ['fn', 'let', 'mut', 'const', 'struct', 'enum', 'impl', 'trait', 'pub', 'use', 'mod', 'match', 'if', 'else', 'loop', 'while', 'for', 'in', 'return', 'break', 'continue', 'where', 'async', 'await', 'move', 'ref', 'dyn', 'crate', 'self', 'Self', 'super', 'as', 'type', 'unsafe', 'extern', 'static', 'true', 'false'];
-const GO_KW = ['func', 'package', 'import', 'var', 'const', 'type', 'struct', 'interface', 'map', 'chan', 'go', 'defer', 'if', 'else', 'for', 'range', 'return', 'switch', 'case', 'default', 'break', 'continue', 'fallthrough', 'select', 'goto', 'nil', 'true', 'false'];
+const wordsI = (list) => new RegExp(`(?:${list.join('|')})\\b`, 'iy');
+const PY_BUILTIN = ['print', 'len', 'range', 'open', 'str', 'int', 'float', 'list', 'dict', 'set', 'tuple', 'bool', 'super', 'isinstance', 'enumerate', 'zip', 'map', 'filter', 'sorted', 'sum', 'min', 'max', 'abs', 'type'];
+const RS_NUM = ['u8', 'u16', 'u32', 'u64', 'u128', 'usize', 'i8', 'i16', 'i32', 'i64', 'i128', 'isize', 'f32', 'f64', 'bool', 'char', 'str'];
+const SH_BUILTIN_KW = ['set', 'source', 'export', 'local', 'shift', 'trap', 'return'];
+const SQL_TYPES = ['integer', 'int', 'bigint', 'smallint', 'text', 'varchar', 'char', 'boolean', 'bool', 'timestamp', 'date', 'time', 'real', 'float', 'double', 'decimal', 'numeric', 'json', 'jsonb', 'uuid', 'blob'];
+const C_PRIM = ['char', 'double', 'float', 'int', 'long', 'short', 'void', 'bool', 'size_t', 'signed', 'unsigned'];
+const JAVA_PRIM = ['boolean', 'byte', 'char', 'double', 'float', 'int', 'long', 'short', 'void'];
+const CS_PRIM = ['bool', 'byte', 'char', 'decimal', 'double', 'float', 'int', 'long', 'object', 'string', 'void'];
+const PHP_PRIM = ['string', 'int', 'float', 'bool', 'void', 'array', 'mixed', 'iterable', 'object', 'callable', 'never'];
+const PHP_BUILTIN = ['count', 'strlen', 'array_map', 'array_filter', 'implode', 'explode', 'isset', 'empty', 'print_r', 'var_dump', 'json_encode', 'json_decode', 'in_array', 'sprintf'];
+const LUA_BUILTIN = ['print', 'pairs', 'ipairs', 'setmetatable', 'getmetatable', 'tostring', 'tonumber', 'type', 'require', 'error', 'assert', 'pcall', 'select', 'next', 'rawget', 'rawset', 'unpack'];
+const JS_KW = ['const', 'let', 'var', 'function', 'return', 'if', 'else', 'for', 'while', 'do', 'class', 'extends', 'new', 'import', 'from', 'export', 'default', 'async', 'await', 'try', 'catch', 'finally', 'throw', 'typeof', 'instanceof', 'in', 'of', 'switch', 'case', 'break', 'continue', 'delete', 'void', 'yield', 'static', 'get', 'set'];
+const JS_CONST = ['null', 'undefined', 'true', 'false'];
+const TS_KW = JS_KW.concat(['interface', 'enum', 'implements', 'private', 'public', 'protected', 'readonly', 'namespace', 'declare', 'abstract', 'as', 'satisfies', 'keyof', 'infer']);
+const TS_PRIM = ['never', 'unknown', 'any', 'string', 'number', 'boolean', 'object', 'symbol'];
+const PY_KW = ['def', 'return', 'if', 'elif', 'else', 'for', 'while', 'in', 'not', 'and', 'or', 'import', 'from', 'as', 'class', 'try', 'except', 'finally', 'raise', 'with', 'lambda', 'yield', 'pass', 'break', 'continue', 'global', 'nonlocal', 'del', 'assert', 'async', 'await', 'is'];
+const RS_KW = ['fn', 'let', 'mut', 'const', 'struct', 'enum', 'impl', 'trait', 'pub', 'use', 'mod', 'match', 'if', 'else', 'loop', 'while', 'for', 'in', 'return', 'break', 'continue', 'where', 'async', 'await', 'move', 'ref', 'dyn', 'crate', 'super', 'as', 'type', 'unsafe', 'extern', 'static'];
+const GO_KW = ['func', 'package', 'import', 'var', 'const', 'type', 'struct', 'interface', 'map', 'chan', 'go', 'defer', 'if', 'else', 'for', 'range', 'return', 'switch', 'case', 'default', 'break', 'continue', 'fallthrough', 'select', 'goto'];
+const GO_TYPES = ['int', 'int8', 'int16', 'int32', 'int64', 'uint', 'uint8', 'uint16', 'uint32', 'uint64', 'float32', 'float64', 'string', 'bool', 'byte', 'rune', 'error', 'any'];
 const SH_KW = ['if', 'then', 'else', 'elif', 'fi', 'for', 'while', 'do', 'done', 'case', 'esac', 'function', 'return', 'export', 'local', 'source', 'set', 'shift', 'trap', 'in'];
+const SH_CMD = ['echo', 'cd', 'cat', 'grep', 'ls', 'rm', 'cp', 'mv', 'mkdir', 'printf', 'read', 'exit', 'test', 'wc', 'sed', 'awk', 'curl', 'git', 'npm', 'pnpm', 'node', 'sudo', 'chmod', 'touch', 'find', 'xargs', 'sort', 'head', 'tail', 'tar'];
 const SQL_KW = ['select', 'from', 'where', 'and', 'or', 'not', 'insert', 'into', 'values', 'update', 'set', 'delete', 'create', 'table', 'drop', 'alter', 'add', 'join', 'left', 'right', 'inner', 'outer', 'on', 'as', 'group', 'by', 'order', 'having', 'limit', 'offset', 'distinct', 'union', 'all', 'null', 'is', 'in', 'like', 'between', 'case', 'when', 'then', 'else', 'end', 'primary', 'key', 'foreign', 'references', 'index', 'with', 'returning', 'asc', 'desc', 'true', 'false', 'count', 'sum', 'avg', 'min', 'max'];
+const C_KW = ['auto', 'break', 'case', 'char', 'const', 'continue', 'default', 'do', 'double', 'else', 'enum', 'extern', 'float', 'for', 'goto', 'if', 'inline', 'int', 'long', 'register', 'return', 'short', 'signed', 'sizeof', 'static', 'struct', 'switch', 'typedef', 'union', 'unsigned', 'void', 'volatile', 'while', 'bool', 'size_t'];
+const CPP_KW = C_KW.concat(['class', 'namespace', 'template', 'typename', 'public', 'private', 'protected', 'virtual', 'override', 'new', 'delete', 'using', 'try', 'catch', 'throw', 'operator', 'friend', 'constexpr', 'noexcept', 'explicit', 'mutable', 'static_cast', 'dynamic_cast']);
+const JAVA_KW = ['abstract', 'assert', 'boolean', 'break', 'byte', 'case', 'catch', 'char', 'class', 'const', 'continue', 'default', 'do', 'double', 'else', 'enum', 'extends', 'final', 'finally', 'float', 'for', 'if', 'implements', 'import', 'instanceof', 'int', 'interface', 'long', 'native', 'new', 'package', 'private', 'protected', 'public', 'return', 'short', 'static', 'super', 'switch', 'synchronized', 'throw', 'throws', 'transient', 'try', 'void', 'volatile', 'while', 'var', 'record', 'yield'];
+const CS_KW = ['abstract', 'as', 'async', 'await', 'base', 'bool', 'break', 'byte', 'case', 'catch', 'char', 'class', 'const', 'continue', 'decimal', 'default', 'delegate', 'do', 'double', 'else', 'enum', 'event', 'explicit', 'extern', 'finally', 'float', 'for', 'foreach', 'get', 'if', 'implicit', 'in', 'int', 'interface', 'internal', 'is', 'lock', 'long', 'namespace', 'new', 'object', 'operator', 'out', 'override', 'params', 'private', 'protected', 'public', 'readonly', 'record', 'ref', 'return', 'sealed', 'set', 'static', 'string', 'struct', 'switch', 'throw', 'try', 'typeof', 'using', 'var', 'virtual', 'void', 'while', 'yield'];
+const KT_KW = ['package', 'import', 'class', 'interface', 'object', 'fun', 'val', 'var', 'if', 'else', 'when', 'for', 'while', 'do', 'return', 'break', 'continue', 'is', 'in', 'as', 'try', 'catch', 'finally', 'throw', 'data', 'sealed', 'enum', 'open', 'override', 'private', 'public', 'internal', 'protected', 'abstract', 'companion', 'suspend', 'inline', 'lateinit', 'by', 'init', 'constructor'];
+const SWIFT_KW = ['import', 'class', 'struct', 'enum', 'protocol', 'extension', 'func', 'let', 'var', 'if', 'else', 'guard', 'switch', 'case', 'default', 'for', 'in', 'while', 'repeat', 'return', 'break', 'continue', 'throw', 'throws', 'try', 'catch', 'do', 'init', 'deinit', 'public', 'private', 'internal', 'fileprivate', 'open', 'static', 'override', 'mutating', 'async', 'await', 'some', 'any', 'where', 'as', 'is', 'inout', 'typealias', 'weak', 'lazy'];
+const PHP_KW = ['abstract', 'and', 'array', 'as', 'break', 'case', 'catch', 'class', 'clone', 'const', 'continue', 'declare', 'default', 'do', 'echo', 'else', 'elseif', 'empty', 'enum', 'extends', 'final', 'finally', 'fn', 'for', 'foreach', 'function', 'global', 'if', 'implements', 'include', 'instanceof', 'interface', 'isset', 'list', 'match', 'namespace', 'new', 'or', 'print', 'private', 'protected', 'public', 'readonly', 'require', 'require_once', 'return', 'static', 'switch', 'throw', 'trait', 'try', 'unset', 'use', 'while', 'yield'];
+const RB_KW = ['alias', 'and', 'begin', 'break', 'case', 'class', 'def', 'do', 'else', 'elsif', 'end', 'ensure', 'for', 'if', 'in', 'module', 'next', 'not', 'or', 'redo', 'rescue', 'retry', 'return', 'then', 'undef', 'unless', 'until', 'when', 'while', 'yield'];
+const LUA_KW = ['and', 'break', 'do', 'else', 'elseif', 'end', 'for', 'function', 'goto', 'if', 'in', 'local', 'not', 'or', 'repeat', 'return', 'then', 'until', 'while'];
+const DOCKER_KW = ['FROM', 'RUN', 'CMD', 'LABEL', 'EXPOSE', 'ENV', 'ADD', 'COPY', 'ENTRYPOINT', 'VOLUME', 'USER', 'WORKDIR', 'ARG', 'ONBUILD', 'STOPSIGNAL', 'HEALTHCHECK', 'SHELL', 'AS'];
 
 const STR = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/y;
+const DQ = /"(?:[^"\\\n]|\\.)*"/y;
 const NUM = /0[xXbBoO][0-9a-fA-F_]+n?|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?n?/y;
 const ID = /[A-Za-z_$][\w$]*/y;
 const FN = /[A-Za-z_$][\w$]*(?=[ \t]*\()/y;
 const TYPE = /[A-Z][A-Za-z0-9_]*\b/y;
+/** a name read after a dot: a property, a field, a method held without a call */
+const PROP = /(?<=\.)[A-Za-z_$][\w$]*/y;
 const OP = /[+\-*/%=<>!&|^~?:]+/y;
 const PUNCT = /[{}[\]();,.@#]/y;
 const WS = /\s+/y;
+const SLASH = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y;
+const HASH = /#[^\n]*/y;
+/** a regular expression literal where one can stand (after an operator, a bracket, `return` or a line's start) */
+const REGEX = /(?<=(?:^|[(,=:[!&|?{};]|\breturn)[ \t]*)\/(?![*/])(?:[^/\\\n[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[dgimsuyv]*/my;
+/** a name directly before "(" */
+const callOf = (list) => new RegExp(`(?:${list.join('|')})(?=[ \\t]*\\()`, 'y');
 
-/** the lexer's table: one row of sticky regexes per language, applied in order */
+/** a string's escapes and printf placeholders as their own tokens (drawn as the string in the kit's colours) */
+const escapes = (text) => {
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(/\\(?:x[0-9a-fA-F]{2}|u\{?[0-9a-fA-F]+\}?|.)|%[-+ #0]*\d*(?:\.\d+)?[diouxXeEfgGcsqvp%]/g)) {
+    if (m.index > last) out.push({ text: text.slice(last, m.index), kind: 'str' });
+    out.push({ text: m[0], kind: 'esc', kit: 'str' });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last), kind: 'str' });
+  return out;
+};
+
+/**
+ * A string with code inside it (a JavaScript template's ${…}, Ruby's #{…}): the string's parts, the
+ * delimiters, the code lexed in `lang`; every token drawn as the string in the kit's colours.
+ */
+const interpolated = (open, lang) => (text) => {
+  const out = [];
+  let i = 0, last = 0;
+  while (i < text.length) {
+    if (text[i] === '\\') { i += 2; continue; }
+    if (text.startsWith(open, i)) {
+      let depth = 1, j = i + open.length;
+      for (; j < text.length && depth; j++) { if (text[j] === '{') depth++; else if (text[j] === '}') depth--; }
+      if (depth) break;
+      if (i > last) out.push(...escapes(text.slice(last, i)));
+      out.push({ text: open, kind: 'tplp', kit: 'str' });
+      for (const t of lex(text.slice(i + open.length, j - 1), lang)) out.push({ ...t, kit: 'str' });
+      out.push({ text: '}', kind: 'tplp', kit: 'str' });
+      i = last = j;
+      continue;
+    }
+    i++;
+  }
+  if (last < text.length) out.push(...escapes(text.slice(last)));
+  return out;
+};
+
+/** a shell's or PHP's double-quoted string: its $variables apart (drawn as the string in the kit's colours) */
+const withVars = (text) => {
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(/\$\{[^}\n]*\}|\$[A-Za-z_]\w*(?:->\w+)?/g)) {
+    if (m.index > last) out.push(...escapes(text.slice(last, m.index)));
+    out.push({ text: m[0], kind: 'var', kit: 'str' });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(...escapes(text.slice(last)));
+  return out;
+};
+
+/** the parameters a declaration names: after "function name(", "func (r T) name(", or before ") =>" */
+const JS_PARAM = /(?<=\bfunction\b[^(\n]*\((?:[^()\n]*,)?[ \t]*(?:\.\.\.)?)[A-Za-z_$][\w$]*(?=[ \t]*[,)=:?])|(?<=\((?:[^()\n]*,)?[ \t]*)[A-Za-z_$][\w$]*(?=[ \t]*(?:[:=][^()\n]*)?(?:,[^()\n]*)?\)[ \t]*(?::[^=\n]*)?=>)|[A-Za-z_$][\w$]*(?=[ \t]*=>)/y;
+/** a typed parameter (C, Java, C#): a name after its type, inside a declaration's brackets */
+const TYPED_PARAM = /(?<=\((?:[^()\n]*,)?[ \t]*(?:final[ \t]+)?[\w<>[\],.]+[ \t]+)[a-z_]\w*(?=[ \t]*[,)])/y;
+
+/**
+ * A C-like language's row (C, C++, Java, C#, Kotlin, Swift, PHP): its comments, what comes `before` the rest,
+ * its strings, then constants, keywords, built-in names, calls, names after a dot, types, names, operators.
+ */
+const cLike = ({ kw, prim = [], consts = ['true', 'false', 'null'], builtin = [], com = SLASH, str = STR, before = [], op = OP }) => [
+  [WS, 'ws'], [com, 'com'], ...before, [str, escapes], [NUM, 'num'], [words(consts), 'const'], ...(prim.length ? [[words(prim), 'prim']] : []), [words(kw), 'kw'],
+  ...(builtin.length ? [[callOf(builtin), 'builtin'], [words(builtin), 'builtin']] : []), [FN, 'fn'], [PROP, 'prop'], [TYPE, 'type'], [ID, 'id'], [op, 'op'], [PUNCT, 'punct'],
+];
+
+/**
+ * The lexer's table: one row of sticky regexes per language, applied in order; a row is [regex, kind] or
+ * [regex, kind, the kind the kit's colours draw it as], or [regex, a function that splits the match].
+ * The kinds: kw (a keyword), builtin (the language's own names: this, self, a built-in function), prim (a
+ * primitive type), const (true, nil…), str, esc (an escape or a placeholder in a string), tplp (a string's
+ * code delimiters), regex, num, unit, com, fn (a call or a definition), call (Python's calls), type, ns (a
+ * namespace), param (a declared parameter), cdecl (a name declared constant), field (a declared field),
+ * assign (a name assigned), prop (after a dot), member (Lua's fields), key (an object's key, a CSS property),
+ * value (a CSS value), qual (SQL's qualified names), tag, tagp (a tag's brackets) and attr (markup), sel (a CSS
+ * selector), pseudo, hex (a CSS colour), var ($name), cmd (a shell command), arg (its words), opt (its flags),
+ * deco (an annotation), import (an imported path), ins and del (a diff's lines), id, op, punct, ws.
+ */
 const RULES = {
-  js: [[WS, 'ws'], [ /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y, 'com'], [STR, 'str'], [NUM, 'num'], [words(JS_KW), 'kw'], [FN, 'fn'], [TYPE, 'type'], [ID, 'id'], [OP, 'op'], [PUNCT, 'punct']],
-  ts: [[WS, 'ws'], [ /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y, 'com'], [STR, 'str'], [NUM, 'num'], [words(TS_KW), 'kw'], [FN, 'fn'], [TYPE, 'type'], [ID, 'id'], [OP, 'op'], [PUNCT, 'punct']],
-  py: [[WS, 'ws'], [/#[^\n]*/y, 'com'], [/"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)/y, 'str'], [STR, 'str'], [NUM, 'num'], [words(PY_KW), 'kw'], [FN, 'fn'], [TYPE, 'type'], [/[A-Za-z_][\w$]*/y, 'id'], [OP, 'op'], [PUNCT, 'punct']],
-  rs: [[WS, 'ws'], [/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y, 'com'], [/r?#*"(?:[^"\\]|\\.)*"#*/y, 'str'], [STR, 'str'], [NUM, 'num'], [words(RS_KW), 'kw'], [/'\w+\b/y, 'type'], [FN, 'fn'], [TYPE, 'type'], [ID, 'id'], [/->|=>|::|[-+*/%=<>!&|^~?:]+/y, 'op'], [PUNCT, 'punct']],
-  go: [[WS, 'ws'], [/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y, 'com'], [/`[^`]*`/y, 'str'], [STR, 'str'], [NUM, 'num'], [words(GO_KW), 'kw'], [FN, 'fn'], [TYPE, 'type'], [ID, 'id'], [/<-|:=|[-+*/%=<>!&|^~?:]+/y, 'op'], [PUNCT, 'punct']],
-  sh: [[WS, 'ws'], [/#[^\n]*/y, 'com'], [STR, 'str'], [NUM, 'num'], [words(SH_KW), 'kw'], [/\$\{?[\w]+\}?/y, 'type'], [/[A-Za-z_][\w-]*(?=[ \t]*\()/y, 'fn'], [/[A-Za-z_][\w-]*/y, 'id'], [OP, 'op'], [/[{}[\]();,.@#]/y, 'punct']],
-  json: [[WS, 'ws'], [/"(?:[^"\\]|\\.)*"(?=[ \t]*:)/y, 'type'], [/"(?:[^"\\]|\\.)*"/y, 'str'], [/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y, 'num'], [/\b(?:true|false|null)\b/y, 'kw'], [OP, 'op'], [/[{}[\],:]/y, 'punct']],
-  css: [[WS, 'ws'], [/\/\*[\s\S]*?(?:\*\/|$)/y, 'com'], [STR, 'str'], [/@[\w-]+/y, 'kw'], [/\d+(?:\.\d+)?(?:px|em|rem|vh|vw|vmin|s|ms|deg|%)?/y, 'num'], [/[-a-zA-Z]+(?=[ \t]*:)/y, 'type'], [/[.#][\w-]+/y, 'fn'], [/[a-zA-Z-][\w-]*/y, 'id'], [OP, 'op'], [/[{}();,]/y, 'punct']],
-  html: [[WS, 'ws'], [/<!--[\s\S]*?(?:-->|$)/y, 'com'], [/<!DOCTYPE[^>]*>/iy, 'kw'], [/<\/?[a-zA-Z][\w-]*/y, 'kw'], [/"[^"]*"|'[^']*'/y, 'str'], [/[a-zA-Z-]+(?==)/y, 'type'], [/[<>\/=]/y, 'punct'], [/&[\w#]+;/y, 'num'], [/[^\s<]+/y, 'id']],
-  yaml: [[WS, 'ws'], [/#[^\n]*/y, 'com'], [/---|\.\.\./y, 'punct'], [/[\w.-]+(?=[ \t]*:(?:\s|$))/y, 'type'], [STR, 'str'], [/(?:true|false|null|yes|no|on|off|~)(?=\s|$)/iy, 'kw'], [/-?\d+(?:\.\d+)?(?=\s|$|,|\])/y, 'num'], [/[&*][\w-]+/y, 'fn'], [/[:\-|>[\]{},?]/y, 'punct'], [/[^\s#:,[\]{}]+/y, 'id']],
-  sql: [[WS, 'ws'], [/--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y, 'com'], [/'(?:[^']|'')*'/y, 'str'], [/"(?:[^"]|"")*"/y, 'type'], [NUM, 'num'], [new RegExp(`(?:${SQL_KW.join('|')})\\b`, 'iy'), 'kw'], [FN, 'fn'], [ID, 'id'], [/[<>!=]=?|\|\||[-+*/%]/y, 'op'], [/[(),;.]/y, 'punct']],
+  js: [[WS, 'ws'], [SLASH, 'com'], [/`(?:[^`\\]|\\.)*`/y, interpolated('${', 'js')], [/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/y, escapes], [REGEX, 'regex'], [NUM, 'num'], [words(JS_CONST), 'const'], [words(['this', 'super']), 'builtin'], [words(JS_KW), 'kw'], [/(?<=\bconst[ \t]+)[A-Za-z_$][\w$]*/y, 'cdecl'], [JS_PARAM, 'param'], [FN, 'fn'], [PROP, 'prop'], [ID, 'id'], [/:/y, 'punct'], [OP, 'op'], [PUNCT, 'punct']],
+  ts: [[WS, 'ws'], [SLASH, 'com'], [/`(?:[^`\\]|\\.)*`/y, interpolated('${', 'ts')], [/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/y, escapes], [REGEX, 'regex'], [NUM, 'num'], [words(JS_CONST), 'const'], [words(['this', 'super', 'void'].concat(TS_PRIM)), 'builtin'], [words(TS_KW), 'kw'], [words(['type']), 'kw', 'id'], [/(?<=\bconst[ \t]+)[A-Za-z_$][\w$]*/y, 'cdecl'], [JS_PARAM, 'param'], [FN, 'fn'], [/(?<=^[ \t]*(?:(?:private|public|protected|readonly|static)[ \t]+)*)[A-Za-z_$][\w$]*(?=\??[ \t]*:)/my, 'field'], [PROP, 'prop'], [TYPE, 'type'], [ID, 'id'], [/:/y, 'punct'], [OP, 'op'], [PUNCT, 'punct']],
+  py: [[WS, 'ws'], [HASH, 'com'], [/"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)/y, 'str'], [STR, escapes], [NUM, 'num'], [words(['None', 'True', 'False']), 'const'], [/(?<=\bdef[ \t]+)__\w+__/y, 'builtin'], [/(?<=\bdef[ \t]+)[A-Za-z_]\w*/y, 'fn'], [/(?<=\bclass[ \t]+)[A-Za-z_]\w*(?=[ \t]*\()/y, 'type', 'fn'], [/(?<=\bclass[ \t]+)[A-Za-z_]\w*/y, 'type'], [words(PY_KW), 'kw'], [callOf(PY_BUILTIN), 'builtin'], [FN, 'call', 'fn'], [words(['self', 'cls']), 'builtin', 'id'], [words(PY_BUILTIN), 'builtin', 'id'], [PROP, 'prop'], [/[A-Za-z_][\w$]*/y, 'id'], [/->|:/y, 'punct'], [OP, 'op'], [PUNCT, 'punct']],
+  rs: [[WS, 'ws'], [SLASH, 'com'], [/r#*"(?:[^"\\]|\\.)*"#*/y, 'str'], [/"(?:[^"\\]|\\.)*"/y, escapes], [STR, 'str'], [NUM, 'num'], [words(['true', 'false']), 'const'], [words(['self']), 'builtin'], [words(RS_KW), 'kw'], [/'\w+\b/y, 'type'], [/[a-z_]\w*!/y, 'fn', 'id'], [/[A-Za-z_]\w*(?=::)/y, 'ns'], [FN, 'fn'], [PROP, 'prop'], [words(RS_NUM), 'type'], [TYPE, 'type'], [ID, 'id'], [/->|=>|::|[-+*/%=<>!&|^~?:.]+/y, 'op'], [PUNCT, 'punct']],
+  go: [[WS, 'ws'], [SLASH, 'com'], [/(?<=\bimport[ \t]*(?:\([\s]*(?:"[^"\n]*"[\s]*)*)?)"[^"\n]*"/y, 'import', 'str'], [/`[^`]*`/y, 'str'], [STR, escapes], [NUM, 'num'], [words(['nil', 'true', 'false']), 'const'], [/(?<=\bpackage[ \t]+)\w+/y, 'type'], [words(GO_KW), 'kw'], [/(?<=\bfunc[ \t]*(?:\([^()]*\)[ \t]*)?(?:[A-Za-z_]\w*[ \t]*)?\((?:[^()]*,)?[ \t]*)[A-Za-z_]\w*(?=[ \t]+[*[\]\w.]+[ \t]*[,)])/y, 'param'], [FN, 'fn'], [/(?<=[a-z]\w*\.)[A-Z]\w*(?=[ \t]*[,)\]{}]|[ \t]*$)/my, 'type'], [PROP, 'prop'], [words(GO_TYPES), 'prim'], [TYPE, 'type'], [ID, 'id'], [/<-|:=|[-+*/%=<>!&|^~?:]+/y, 'op'], [PUNCT, 'punct']],
+  sh: [[WS, 'ws'], [HASH, 'com'], [DQ, withVars], [/'[^'\n]*'/y, 'str'], [NUM, 'num'], [words(SH_BUILTIN_KW), 'builtin'], [words(SH_KW), 'kw'], [/\$\{?[\w]+\}?/y, 'var'], [/(?<=\s)-{1,2}[A-Za-z][\w-]*/y, 'opt'], [/[A-Za-z_][\w-]*(?=[ \t]*\()/y, 'fn'], [/[A-Za-z_]\w*(?==)/y, 'var'], [/(?<=(?:^|[;|&(]|\b(?:then|do|else|elif))[ \t]*)(?:echo|cd|printf|read|exit|test|eval)\b/my, 'builtin', 'id'], [/(?<=(?:^|[;|&(]|\b(?:then|do|else|elif))[ \t]*)[A-Za-z_][\w.-]*/my, 'cmd'], [/[^\s;|&()<>"'$`#=]+/y, 'arg'], [OP, 'op'], [/[{}[\]();,.@#]/y, 'punct']],
+  json: [[WS, 'ws'], [/"(?:[^"\\]|\\.)*"(?=[ \t]*:)/y, 'key'], [/"(?:[^"\\]|\\.)*"/y, escapes], [/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y, 'num'], [/\b(?:true|false|null)\b/y, 'const'], [/:/y, 'punct'], [OP, 'op'], [/[{}[\],:]/y, 'punct']],
+  css: [[WS, 'ws'], [/\/\*[\s\S]*?(?:\*\/|$)/y, 'com'], [STR, 'str'], [/@[\w-]+/y, 'kw'], [/\d+(?:\.\d+)?/y, 'num'], [/(?<=\d)(?:px|em|rem|vh|vw|vmin|s|ms|deg|%)/y, 'unit'], [/(?<=:[^;{}\n]*)#[0-9a-fA-F]{3,8}(?![\w-])/y, 'hex', 'sel'], [/[.#][\w-]+/y, 'sel'], [/(?<=[\w\])]::?)[a-z][\w-]*(?=[^;{}\n]*\{)/y, 'pseudo', 'id'], [/(?<![\w.#-])[a-z][\w-]*(?![\w-]*[ \t]*:[ \t\d])(?=[^;{}\n]*\{)/y, 'tag', 'id'], [/[-a-zA-Z]+(?=[ \t]*:)/y, 'key'], [/(?<=:[^;{}\n]*)[a-zA-Z-][\w-]*/y, 'value'], [/[a-zA-Z-][\w-]*/y, 'id'], [/:/y, 'punct'], [OP, 'op'], [/[{}();,]/y, 'punct']],
+  html: [[WS, 'ws'], [/<!--[\s\S]*?(?:-->|$)/y, 'com'], [/<!DOCTYPE[^>]*>/iy, (text) => text.split(/(<!|>|\s+)/).filter(Boolean).map((part, k) => ({ text: part, kind: /^\s/.test(part) ? 'ws' : part === '<!' || part === '>' ? 'tagp' : k === 1 ? 'tag' : 'attr', kit: 'kw' }))], [/<\/?(?=[a-zA-Z])/y, 'tagp', 'tag'], [/(?<=<\/?)[a-zA-Z][\w-]*/y, 'tag'], [/"[^"]*"|'[^']*'/y, 'str'], [/(?<=<[a-zA-Z][^<>]*\s)[a-zA-Z-]+(?=[\s=/>]|$)/y, 'attr'], [/[<>\/=]/y, 'punct'], [/&[\w#]+;/y, 'num'], [/[^\s<]+/y, 'id']],
+  yaml: [[WS, 'ws'], [HASH, 'com'], [/---|\.\.\./y, 'punct'], [/[\w.-]+(?=[ \t]*:(?:\s|$))/y, 'key'], [STR, 'str'], [/(?:true|false|null|yes|no|on|off|~)(?=\s|$)/iy, 'const'], [/-?\d+(?:\.\d+)?(?=\s|$|,|\])/y, 'num'], [/[&*][\w-]+/y, 'fn'], [/[:\-|>[\]{},?]/y, 'punct'], [/[^\s#:,[\]{}]+/y, 'id']],
+  sql: [[WS, 'ws'], [/--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y, 'com'], [/'(?:[^']|'')*'/y, 'str'], [/"(?:[^"]|"")*"/y, 'type'], [NUM, 'num'], [/(?<=\btable[ \t]+)\w+/iy, 'id', 'fn'], [wordsI(['count', 'sum', 'avg', 'min', 'max']), 'builtin'], [wordsI(SQL_KW), 'kw'], [wordsI(SQL_TYPES), 'prim'], [wordsI(['default', 'unique', 'check', 'constraint', 'cascade', 'autoincrement', 'serial']), 'kw', 'id'], [FN, 'fn'], [/[A-Za-z_]\w*(?=\.)/y, 'qual'], [/(?<=\.)[A-Za-z_]\w*/y, 'qual'], [ID, 'id'], [/[<>!=]=?|\|\||[-+*/%]/y, 'op'], [/[(),;.]/y, 'punct']],
+  c: cLike({ kw: C_KW, prim: C_PRIM, consts: ['true', 'false', 'NULL'], before: [[/#[ \t]*\w+/y, 'kw'], [/<[\w./]+\.h>/y, 'str'], [TYPED_PARAM, 'param']], str: DQ }),
+  cpp: cLike({ kw: CPP_KW, prim: C_PRIM, consts: ['true', 'false', 'nullptr', 'NULL'], builtin: ['this'], before: [[/#[ \t]*\w+/y, 'kw'], [/<[\w./]+>/y, 'str'], [/[A-Za-z_]\w*(?=::)/y, 'ns'], [TYPED_PARAM, 'param']], str: DQ }),
+  java: cLike({ kw: JAVA_KW, prim: JAVA_PRIM, builtin: ['this'], before: [[/@\w+/y, 'deco'], [/(?<=\b(?:import|package)[ \t]+)[\w.*]+/y, 'id'], [TYPED_PARAM, 'param']] }),
+  cs: cLike({ kw: CS_KW, prim: CS_PRIM, builtin: ['this'], before: [[/\[\w+(?:\([^)\n]*\))?\]/y, 'deco'], [/\$"(?:[^"\\\n]|\\.)*"/y, interpolated('{', 'cs')], [TYPED_PARAM, 'param']] }),
+  kt: cLike({ kw: KT_KW, builtin: ['this', 'it'], before: [[/@\w+/y, 'deco'], [/"""[\s\S]*?(?:"""|$)/y, 'str'], [/"(?:[^"\\\n]|\\.)*"/y, interpolated('${', 'kt')]] }),
+  swift: cLike({ kw: SWIFT_KW, consts: ['true', 'false', 'nil'], builtin: ['self', 'Self'], before: [[/@\w+/y, 'deco']] }),
+  php: cLike({ kw: PHP_KW, prim: PHP_PRIM, consts: ['true', 'false', 'null', 'TRUE', 'FALSE', 'NULL'], builtin: PHP_BUILTIN, com: /\/\/[^\n]*|#(?!\[)[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y, str: /'(?:[^'\\\n]|\\.)*'/y, before: [[/<\?/y, 'op'], [/(?<=<\?)php/y, 'const'], [/\?>/y, 'op'], [/"(?:[^"\\\n]|\\.)*"/y, withVars], [/\$this\b/y, 'builtin'], [/\$[A-Za-z_]\w*/y, 'var']], op: /->|=>|::|[+\-*/%=<>!&|^~?:.]+/y }),
+  rb: [[WS, 'ws'], [HASH, 'com'], [/"(?:[^"\\\n]|\\.)*"/y, interpolated('#{', 'rb')], [/'(?:[^'\\\n]|\\.)*'/y, 'str'], [/%w\[[^\]]*\]/y, 'str'], [/:[A-Za-z_]\w*[?!]?/y, 'const'], [NUM, 'num'], [words(['nil', 'true', 'false']), 'const'], [words(['self']), 'builtin'], [words(RB_KW), 'kw'], [words(['puts', 'print', 'p', 'raise', 'loop', 'lambda']), 'builtin'], [/@{1,2}[A-Za-z_]\w*/y, 'var'], [/(?<=\bdef[ \t]+)[A-Za-z_]\w*[?!=]?/y, 'fn'], [/[a-z_]\w*(?=[ \t]*=(?![=~>]))/y, 'assign'], [/[a-z_]\w*[?!]?(?=[ \t]*\()/y, 'fn'], [/(?<=\.)[a-z_]\w*[?!]?/y, 'fn'], [TYPE, 'type'], [/[a-z_]\w*[?!]?/y, 'id'], [/\.\.\.?/y, 'op'], [OP, 'op'], [/[{}[\]();,.|]/y, 'punct']],
+  lua: [[WS, 'ws'], [/--\[\[[\s\S]*?(?:\]\]|$)|--[^\n]*/y, 'com'], [/\[\[[\s\S]*?(?:\]\]|$)/y, 'str'], [STR, escapes], [NUM, 'num'], [words(['nil', 'true', 'false']), 'const'], [words(['self']), 'builtin'], [words(LUA_KW), 'kw'], [/(?<=\bfunction[ \t]+)[\w.:]+/y, 'fn'], [callOf(LUA_BUILTIN), 'builtin'], [FN, 'fn'], [/(?<=[.:])[A-Za-z_]\w*/y, 'member'], [ID, 'id'], [/\.\.\.?|[+\-*/%^#=<>~]+/y, 'op'], [/[{}[\]();,.:]/y, 'punct']],
+  toml: [[WS, 'ws'], [HASH, 'com'], [/\[\[?[^\]\n]*\]\]?/y, 'type'], [/"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)/y, 'str'], [STR, 'str'], [/[\w.-]+(?=[ \t]*=)/y, 'key'], [/\d{4}-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d)?(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?)?/y, 'num'], [/[+-]?(?:inf|nan)\b|[+-]?\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?/y, 'num'], [words(['true', 'false']), 'const'], [/[=,{}[\].]/y, 'punct'], [/[^\s=,{}[\]#]+/y, 'id']],
+  docker: [[WS, 'ws'], [HASH, 'com'], [wordsI(DOCKER_KW), 'kw'], [DQ, withVars], [STR, 'str'], [/\$\{?\w+\}?/y, 'var'], [/--[\w-]+/y, 'opt'], [NUM, 'num'], [/[^\s"'$]+/y, 'arg']],
+  diff: [[/(?:diff|index|---|\+\+\+)[^\n]*/y, 'com'], [/@@[^\n]*/y, 'fn'], [/\+[^\n]*/y, 'ins'], [/-[^\n]*/y, 'del'], [/[^\n]+/y, 'id'], [/\n/y, 'ws']],
+  md: [[WS, 'ws'], [/#{1,6} [^\n]*/y, 'kw'], [/```[\s\S]*?(?:```|$)|`[^`\n]*`/y, 'str'], [/\*\*[^*\n]+\*\*|__[^_\n]+__/y, 'const'], [/\*[^*\n]+\*|_[^_\n]+_/y, 'type'], [/!?\[[^\]\n]*\]/y, 'prop'], [/\([^)\s]+\)/y, 'attr'], [/(?:[-*+]|\d+\.) /y, 'punct'], [/>[^\n]*/y, 'com'], [/[^\s`*_[!>(]+|[`*_[!>(]/y, 'id']],
 };
 const LANGS = Object.keys(RULES);
 
 /**
  * Code into tokens, one pass of sticky regexes per language, the whole text
- * kept (nothing dropped, the fallback one code point at a time). `lang`:
- * 'js', 'ts', 'py', 'rs', 'go', 'sh', 'json', 'yaml', 'sql', 'css' or 'html'.
+ * kept (nothing dropped, the fallback one code point at a time). `lang`: one of
+ * the table's (LANGS), JavaScript's otherwise. A token may carry `kit`, the kind the
+ * kit's colours draw it as (so a finer kind never changes an older document's look).
+ * @param {string} code
+ * @param {string} [lang]
+ * @returns {{ text: string, kind: string, kit?: string }[]}
  */
 export function lex(code, lang = 'js') {
   const rules = RULES[lang] ?? RULES.js;
   const src = String(code);
+  /** @type {{ text: string, kind: string, kit?: string }[]} */
   const out = [];
   let i = 0;
   while (i < src.length) {
     let hit = null;
-    for (const [re, kind] of rules) {
+    for (const [re, kind, kit] of rules) {
       re.lastIndex = i;
       const m = re.exec(src);
-      if (m && m[0].length > 0) { hit = { text: m[0], kind }; break; }
+      if (m && m[0].length > 0) { hit = typeof kind === 'function' ? kind(m[0]) : [kit ? { text: m[0], kind, kit } : { text: m[0], kind }]; i += m[0].length; break; }
     }
-    if (hit) { out.push(hit); i += hit.text.length; continue; }
+    if (hit) { out.push(...hit); continue; }
     const cp = src.codePointAt(i);
     const n = cp > 0xffff ? 2 : 1;
     out.push({ text: src.slice(i, i + n), kind: 'punct' });
@@ -214,7 +343,7 @@ const once = (key, make) => {
 
 /** a token's text split where it crosses a line, keeping its kind */
 function segments(tk) {
-  return String(tk.text).split('\n').map((part, k) => ({ text: part, kind: tk.kind, head: k === 0 }));
+  return String(tk.text).split('\n').map((part, k) => ({ text: part, kind: tk.kind, kit: tk.kit, head: k === 0 }));
 }
 
 /** the lines of tokens laid out to their x positions (needs a measuring ctx) */
@@ -229,7 +358,7 @@ function layoutLines(text, lang, ctx, size) {
         if (!seg.head) { lines.push([]); x = 0; }
         if (seg.text) {
           const w = ctx.measureText(seg.text).width;
-          lines[lines.length - 1].push({ text: seg.text, kind: seg.kind, x, w, i: idx });
+          lines[lines.length - 1].push({ text: seg.text, kind: seg.kind, kit: seg.kit, x, w, i: idx });
           x += w;
         }
       }
@@ -279,6 +408,55 @@ export function readable(colour, plate, min = 4.5) {
   return to ? '#ffffff' : '#000000';
 }
 
+// ── the themes ───────────────────────────────────────────────
+/**
+ * Named themes, their colours only, taken from shiki's (MIT; the themes MIT too: GitHub's, Dracula, Nord, One Dark
+ * Pro, Catppuccin, Ayu, Visual Studio Code's Dark+ and Light+) by scripts/audit/codeview-shiki.ts --fit: for each
+ * kind of token, the colour the theme gives most often to the characters this lexer puts in it ("lang.kind" where
+ * the theme's grammar for that language colours it apart). 'kit' is the document's own colours.
+ */
+export const THEMES = {
+  'github-dark': {plate: '#24292e', ink: '#e1e4e8', arg: '#9ecbff', assign: '#ffab70', attr: '#b392f0', builtin: '#79b8ff', call: '#e1e4e8', cdecl: '#79b8ff', cmd: '#b392f0', com: '#6a737d', const: '#79b8ff', deco: '#f97583', esc: '#79b8ff', field: '#ffab70', fn: '#b392f0', hex: '#79b8ff', id: '#e1e4e8', import: '#b392f0', key: '#79b8ff', kw: '#f97583', member: '#b392f0', ns: '#b392f0', num: '#79b8ff', op: '#f97583', opt: '#79b8ff', param: '#ffab70', prim: '#f97583', prop: '#e1e4e8', pseudo: '#b392f0', punct: '#e1e4e8', qual: '#79b8ff', regex: '#9ecbff', sel: '#b392f0', str: '#9ecbff', tag: '#85e89d', tagp: '#e1e4e8', tplp: '#9ecbff', type: '#b392f0', unit: '#f97583', value: '#79b8ff', var: '#e1e4e8', 'java.type': '#e1e4e8'},
+  'github-light': {plate: '#fff', ink: '#24292e', arg: '#032f62', assign: '#e36209', attr: '#6f42c1', builtin: '#005cc5', call: '#24292e', cdecl: '#005cc5', cmd: '#6f42c1', com: '#6a737d', const: '#005cc5', deco: '#d73a49', esc: '#005cc5', field: '#e36209', fn: '#6f42c1', hex: '#005cc5', id: '#24292e', import: '#6f42c1', key: '#005cc5', kw: '#d73a49', member: '#6f42c1', ns: '#6f42c1', num: '#005cc5', op: '#d73a49', opt: '#005cc5', param: '#e36209', prim: '#d73a49', prop: '#24292e', pseudo: '#6f42c1', punct: '#24292e', qual: '#005cc5', regex: '#032f62', sel: '#6f42c1', str: '#032f62', tag: '#22863a', tagp: '#24292e', tplp: '#032f62', type: '#6f42c1', unit: '#d73a49', value: '#005cc5', var: '#24292e', 'java.type': '#24292e'},
+  'dracula': {plate: '#282a36', ink: '#f8f8f2', arg: '#f1fa8c', assign: '#f8f8f2', attr: '#50fa7b', builtin: '#8be9fd', call: '#f8f8f2', cdecl: '#f8f8f2', cmd: '#50fa7b', com: '#6272a4', const: '#bd93f9', deco: '#8be9fd', esc: '#bd93f9', field: '#f8f8f2', fn: '#50fa7b', hex: '#bd93f9', id: '#f8f8f2', import: '#f1fa8c', key: '#8be9fd', kw: '#ff79c6', member: '#f8f8f2', ns: '#f8f8f2', num: '#bd93f9', op: '#ff79c6', opt: '#bd93f9', param: '#ffb86c', prim: '#ff79c6', prop: '#f8f8f2', pseudo: '#50fa7b', punct: '#f8f8f2', qual: '#bd93f9', regex: '#ff5555', sel: '#50fa7b', str: '#f1fa8c', tag: '#ff79c6', tagp: '#f8f8f2', tplp: '#ff79c6', type: '#8be9fd', unit: '#ff79c6', value: '#bd93f9', var: '#f8f8f2', 'go.prim': '#8be9fd', 'java.prim': '#8be9fd', 'php.builtin': '#bd93f9', 'py.builtin': '#bd93f9', 'rb.var': '#bd93f9', 'rs.builtin': '#bd93f9', 'sh.var': '#bd93f9'},
+  'nord': {plate: '#2e3440', ink: '#d8dee9', arg: '#a3be8c', assign: '#d8dee9', attr: '#8fbcbb', builtin: '#88c0d0', call: '#88c0d0', cdecl: '#d8dee9', cmd: '#88c0d0', com: '#616e88', const: '#81a1c1', deco: '#d08770', esc: '#ebcb8b', field: '#d8dee9', fn: '#88c0d0', hex: '#b48ead', id: '#d8dee9', import: '#a3be8c', key: '#8fbcbb', kw: '#81a1c1', member: '#d8dee9', ns: '#d8dee9', num: '#b48ead', op: '#81a1c1', opt: '#a3be8c', param: '#d8dee9', prim: '#81a1c1', prop: '#d8dee9', pseudo: '#8fbcbb', punct: '#eceff4', qual: '#d8dee9', regex: '#eceff4', sel: '#8fbcbb', str: '#a3be8c', tag: '#81a1c1', tagp: '#81a1c1', tplp: '#81a1c1', type: '#8fbcbb', unit: '#81a1c1', value: '#81a1c1', var: '#d8dee9', 'c.str': '#8fbcbb', 'css.key': '#d8dee9', 'css.kw': '#d08770', 'go.type': '#d8dee9', 'html.punct': '#81a1c1', 'lua.punct': '#d8dee9', 'php.builtin': '#81a1c1', 'php.const': '#d8dee9', 'rs.builtin': '#81a1c1', 'sql.punct': '#d8dee9', 'ts.builtin': '#8fbcbb'},
+  'one-dark-pro': {plate: '#282c34', ink: '#abb2bf', arg: '#98c379', assign: '#e06c75', attr: '#d19a66', builtin: '#e5c07b', call: '#61afef', cdecl: '#e5c07b', cmd: '#61afef', com: '#7f848e', const: '#d19a66', deco: '#e5c07b', esc: '#d19a66', field: '#e06c75', fn: '#61afef', hex: '#d19a66', id: '#abb2bf', import: '#98c379', key: '#e06c75', kw: '#c678dd', member: '#abb2bf', ns: '#e5c07b', num: '#d19a66', op: '#abb2bf', opt: '#d19a66', param: '#e06c75', prim: '#c678dd', prop: '#e06c75', pseudo: '#56b6c2', punct: '#abb2bf', qual: '#d19a66', regex: '#e06c75', sel: '#d19a66', str: '#98c379', tag: '#e06c75', tagp: '#abb2bf', tplp: '#c678dd', type: '#e5c07b', unit: '#e06c75', value: '#d19a66', var: '#e06c75', 'c.op': '#c678dd', 'css.key': '#abb2bf', 'go.id': '#e06c75', 'html.num': '#e06c75', 'java.id': '#e5c07b', 'java.op': '#56b6c2', 'js.id': '#e5c07b', 'lua.builtin': '#56b6c2', 'lua.id': '#e06c75', 'php.const': '#abb2bf', 'php.id': '#e06c75', 'php.prim': '#e5c07b', 'py.builtin': '#56b6c2', 'py.prop': '#abb2bf', 'rb.builtin': '#56b6c2', 'rb.op': '#56b6c2', 'rs.id': '#e06c75', 'sh.builtin': '#56b6c2', 'ts.id': '#e06c75'},
+  'catppuccin-mocha': {plate: '#1e1e2e', ink: '#cdd6f4', arg: '#a6e3a1', assign: '#cdd6f4', attr: '#f9e2af', builtin: '#f38ba8', call: '#89b4fa', cdecl: '#cdd6f4', cmd: '#89b4fa', com: '#9399b2', const: '#fab387', deco: '#fab387', esc: '#a6e3a1', field: '#cdd6f4', fn: '#89b4fa', hex: '#cdd6f4', id: '#cdd6f4', import: '#a6e3a1', key: '#89b4fa', kw: '#cba6f7', member: '#cdd6f4', ns: '#f9e2af', num: '#fab387', op: '#94e2d5', opt: '#a6e3a1', param: '#eba0ac', prim: '#cba6f7', prop: '#cdd6f4', pseudo: '#94e2d5', punct: '#9399b2', qual: '#cdd6f4', regex: '#f5c2e7', sel: '#f9e2af', str: '#a6e3a1', tag: '#89b4fa', tagp: '#94e2d5', tplp: '#9399b2', type: '#f9e2af', unit: '#cba6f7', value: '#cdd6f4', var: '#cdd6f4', 'html.num': '#f38ba8', 'html.punct': '#94e2d5', 'java.type': '#cba6f7', 'lua.builtin': '#89b4fa', 'lua.const': '#f38ba8', 'lua.punct': '#cdd6f4', 'php.const': '#cdd6f4', 'rb.builtin': '#89b4fa', 'sh.com': '#f5c2e7', 'sql.punct': '#cdd6f4', 'ts.builtin': '#cba6f7'},
+  'ayu-dark': {plate: '#0d1017', ink: '#bfbdb6', arg: '#aad94c', assign: '#bfbdb6', attr: '#ffb454', builtin: '#39bae6', call: '#ffb454', cdecl: '#bfbdb6', cmd: '#59c2ff', com: '#5a6673', const: '#d2a6ff', deco: '#e6c08a', esc: '#95e6cb', field: '#bfbdb6', fn: '#ffb454', hex: '#95e6cb', id: '#bfbdb6', import: '#aad94c', key: '#39bae6', kw: '#ff8f40', member: '#bfbdb6', ns: '#59c2ff', num: '#d2a6ff', op: '#f29668', opt: '#95e6cb', param: '#d2a6ff', prim: '#ff8f40', prop: '#bfbdb6', pseudo: '#95e6cb', punct: '#bfbdb6', qual: '#95e6cb', regex: '#95e6cb', sel: '#ffb454', str: '#aad94c', tag: '#39bae6', tagp: '#39bae6', tplp: '#ff8f40', type: '#59c2ff', unit: '#ff8f40', value: '#f29668', var: '#bfbdb6', 'c.prim': '#59c2ff', 'go.prim': '#39bae6', 'html.num': '#95e6cb', 'html.punct': '#39bae6', 'java.prim': '#39bae6', 'lua.builtin': '#f07178', 'php.const': '#95e6cb', 'py.builtin': '#f07178', 'rb.builtin': '#f07178', 'rb.var': '#ffb454', 'sh.builtin': '#f07178'},
+  'dark-plus': {plate: '#1e1e1e', ink: '#d4d4d4', arg: '#ce9178', assign: '#9cdcfe', attr: '#9cdcfe', builtin: '#dcdcaa', call: '#d4d4d4', cdecl: '#4fc1ff', cmd: '#dcdcaa', com: '#6a9955', const: '#569cd6', deco: '#4ec9b0', esc: '#9cdcfe', field: '#9cdcfe', fn: '#dcdcaa', hex: '#ce9178', id: '#9cdcfe', import: '#ce9178', key: '#9cdcfe', kw: '#569cd6', member: '#4ec9b0', ns: '#4ec9b0', num: '#b5cea8', op: '#d4d4d4', opt: '#569cd6', param: '#9cdcfe', prim: '#569cd6', prop: '#9cdcfe', pseudo: '#d7ba7d', punct: '#d4d4d4', qual: '#d4d4d4', regex: '#d16969', sel: '#d7ba7d', str: '#ce9178', tag: '#569cd6', tagp: '#808080', tplp: '#569cd6', type: '#4ec9b0', unit: '#b5cea8', value: '#ce9178', var: '#9cdcfe', 'c.id': '#d4d4d4', 'c.kw': '#c586c0', 'css.kw': '#c586c0', 'go.prim': '#4ec9b0', 'html.id': '#d4d4d4', 'html.num': '#569cd6', 'html.punct': '#808080', 'java.id': '#d4d4d4', 'java.prim': '#4ec9b0', 'js.kw': '#c586c0', 'lua.kw': '#c586c0', 'php.builtin': '#569cd6', 'php.const': '#d4d4d4', 'py.id': '#d4d4d4', 'py.kw': '#c586c0', 'py.prop': '#d4d4d4', 'rb.id': '#d4d4d4', 'rb.kw': '#c586c0', 'rs.builtin': '#569cd6', 'sh.kw': '#c586c0', 'sql.id': '#d4d4d4', 'ts.builtin': '#4ec9b0'},
+  'light-plus': {plate: '#ffffff', ink: '#000000', arg: '#a31515', assign: '#001080', attr: '#e50000', builtin: '#795e26', call: '#000000', cdecl: '#0070c1', cmd: '#795e26', com: '#008000', const: '#0000ff', deco: '#267f99', esc: '#001080', field: '#001080', fn: '#795e26', hex: '#0451a5', id: '#001080', import: '#a31515', key: '#0451a5', kw: '#0000ff', member: '#267f99', ns: '#267f99', num: '#098658', op: '#000000', opt: '#0000ff', param: '#001080', prim: '#0000ff', prop: '#001080', pseudo: '#800000', punct: '#000000', qual: '#000000', regex: '#811f3f', sel: '#800000', str: '#a31515', tag: '#800000', tagp: '#800000', tplp: '#0000ff', type: '#267f99', unit: '#098658', value: '#0451a5', var: '#001080', 'c.id': '#000000', 'c.kw': '#af00db', 'css.key': '#e50000', 'css.kw': '#af00db', 'go.prim': '#267f99', 'html.id': '#000000', 'html.num': '#0000ff', 'html.punct': '#800000', 'html.str': '#0000ff', 'java.id': '#000000', 'java.prim': '#267f99', 'js.kw': '#af00db', 'lua.kw': '#af00db', 'php.builtin': '#0000ff', 'php.const': '#000000', 'py.id': '#000000', 'py.kw': '#af00db', 'py.prop': '#000000', 'rb.id': '#000000', 'rb.kw': '#af00db', 'rs.builtin': '#0000ff', 'sh.kw': '#af00db', 'sql.id': '#000000', 'ts.builtin': '#267f99'},
+};
+const THEME_NAMES = ['kit', ...Object.keys(THEMES)];
+/** a kind the theme does not name takes another's colour */
+const FALLBACK = { builtin: 'kw', const: 'num', tag: 'kw', attr: 'prop', sel: 'fn', var: 'id', cmd: 'fn', deco: 'kw', ins: 'str', del: 'kw', prop: 'id', type: 'id' };
+
+/**
+ * A named theme's colour for each kind in a language (an entry "lang.kind" where the theme's grammar for that
+ * language colours it apart), read against its panel (comments at 3:1, the rest at 4.5:1).
+ */
+export function themeColours(name, lang = '') {
+  const t = THEMES[name] ?? THEMES['github-dark'];
+  return (kind) => {
+    let k = kind, c;
+    while (k && !(c = t[`${lang}.${k}`] ?? t[k])) k = FALLBACK[k];
+    return readable(c ?? t.ink, t.plate, kind === 'com' ? 3 : 4.5);
+  };
+}
+
+/** the kinds the document's own accent colours (the 'kit' theme), the rest in its text colour */
+const KIT_ACCENT = new Set(['kw', 'fn', 'builtin', 'const', 'tag', 'sel', 'deco', 'del']);
+const KIT_ACCENT2 = new Set(['str', 'ins']);
+
+/** the colour of a token on the panel: its kind's in the theme, or the kit's accents and text colour for its kit kind (the kit's comments drawn faint) */
+function kindPainter(p, pal) {
+  if (p.theme && p.theme !== 'kit' && THEMES[p.theme]) {
+    const of = themeColours(p.theme, p.lang);
+    return { colour: (seg) => of(seg.kind), alpha: () => 1, plate: THEMES[p.theme].plate, ink: of('id') };
+  }
+  const kit = (seg) => seg.kit ?? seg.kind;
+  return { colour: (seg) => KIT_ACCENT.has(kit(seg)) ? pal.accent : KIT_ACCENT2.has(kit(seg)) ? pal.accent2 : pal.ink, alpha: (seg) => kit(seg) === 'com' ? 0.55 : 1, plate: p.plate, ink: pal.ink };
+}
+
 /** the node's colours, each read against its panel */
 const paletteOf = (p) => ({ ink: readable(p.ink, p.plate), accent: readable(p.accent, p.plate), accent2: readable(p.accent2 ?? p.accent, p.plate) });
 
@@ -295,6 +473,7 @@ const codeNode = {
   props: {
     code: { type: 'string', default: 'const ready = true;\nship();', label: 'Code', description: 'the code shown, in the language set; multiline' },
     lang: { type: 'enum', default: 'js', options: LANGS, label: 'Language', animatable: false },
+    theme: { type: 'enum', default: 'kit', options: THEME_NAMES, label: 'Theme', animatable: false, description: 'kit: the colours below; a named theme (GitHub, Dracula, Nord…) brings its panel and its colours, each kept readable on it' },
     from: { type: 'string', default: '', label: 'Previous version', description: 'the code it changes from: the tokens both share slide, the rest leaves and arrives, over "progress"' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: '1: the whole code shown (or the change done); key it for the typing' },
     highlight: { type: 'json', shape: 'list', items: { type: 'number', default: 1 }, default: [], label: 'Highlight', description: 'the lines (1-based) to lift; the others dim, the view scrolls to the first' },
@@ -322,13 +501,13 @@ const codeNode = {
       const hl = (p.highlight ?? []).map((n) => Number(n) - 1).filter((n) => n >= 0);
       const first = hl.length ? Math.min(...hl) : 0;
       const start = lineCount > visible ? Math.max(0, Math.min(first - 1, lineCount - visible)) : 0;
-      // the panel
-      ctx.fillStyle = p.plate;
+      // the panel, in the theme's colour when one is chosen
+      const pal = paletteOf(p), paint = kindPainter(p, pal);
+      ctx.fillStyle = paint.plate;
       ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(18, size)); ctx.fill();
       // the highlighted lines' band, under everything
       const bandY = (n) => -h / 2 + pad + (n - start) * lineH;
-      const pal = paletteOf(p);
-      ctx.fillStyle = pal.ink;
+      ctx.fillStyle = paint.ink;
       for (const n of hl) {
         if (n < start || n >= start + visible) continue;
         ctx.globalAlpha = 0.08;
@@ -337,22 +516,22 @@ const codeNode = {
       }
       // the line numbers
       ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-      ctx.fillStyle = pal.ink;
+      ctx.fillStyle = paint.ink;
       ctx.globalAlpha = 0.35;
       const gutter = Math.max(2, String(lineCount).length);
       for (let n = start; n < Math.min(lineCount, start + visible); n++) ctx.fillText(String(n + 1), -w / 2 + pad + gutter * size * 0.32, bandY(n) + (lineH - size) / 2);
       ctx.globalAlpha = 1;
       const x0 = -w / 2 + pad + gutter * size * 0.32 + size * 0.9;
-      const kindColor = (kind) => (kind === 'kw' || kind === 'fn') ? pal.accent : kind === 'str' ? pal.accent2 : pal.ink;
       const inView = (n) => n >= start && n < start + visible;
       const dimmed = (n) => hl.length > 0 && !hl.includes(n);
       ctx.textAlign = 'left';
-      const drawSeg = (text, kind, x, y, alpha) => {
-        ctx.fillStyle = kindColor(kind);
-        ctx.globalAlpha = alpha * (kind === 'com' ? 0.55 : 1);
+      const drawSeg = (text, seg, x, y, alpha) => {
+        ctx.fillStyle = paint.colour(seg);
+        ctx.globalAlpha = alpha * paint.alpha(seg);
         ctx.fillText(text, x, y);
         ctx.globalAlpha = 1;
       };
+      const caretColour = paint.colour({ kind: 'kw' });
       if (changing) {
         // the change: what both share slides to its place, the rest fades out, the new types in
         const tgt = layoutLines(target, p.lang, ctx, size), src = layoutLines(source, p.lang, ctx, size);
@@ -371,14 +550,14 @@ const codeNode = {
           if (!a || !b) continue;
           const seg = (() => { for (const s of tgt[b.line] ?? []) if (s.i === ib) return s; return null; })();
           if (!seg) continue;
-          drawSeg(seg.text, seg.kind, a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e, dimmed(b.line) ? 0.35 : 1);
+          drawSeg(seg.text, seg, a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e, dimmed(b.line) ? 0.35 : 1);
         }
         for (const ia of removed) {
           const a = pos(src, from, ia);
           if (!a) continue;
           const seg = (() => { for (const s of src[a.line] ?? []) if (s.i === ia) return s; return null; })();
           if (!seg) continue;
-          drawSeg(seg.text, seg.kind, a.x, a.y, (1 - Math.min(1, e * 2)) * (dimmed(a.line) ? 0.35 : 1));
+          drawSeg(seg.text, seg, a.x, a.y, (1 - Math.min(1, e * 2)) * (dimmed(a.line) ? 0.35 : 1));
         }
         // the new ones type in over the second half, in reading order
         const e2 = Math.min(1, Math.max(0, (e - 0.5) * 2));
@@ -390,9 +569,9 @@ const codeNode = {
           if (!seg) continue;
           shown++;
           if (shown / Math.max(1, added.length) > e2) { caretAt = { x: b.x, y: b.y }; break; }
-          drawSeg(seg.text, seg.kind, b.x, b.y, dimmed(b.line) ? 0.35 : 1);
+          drawSeg(seg.text, seg, b.x, b.y, dimmed(b.line) ? 0.35 : 1);
         }
-        if (caretAt && Math.floor(host.frame ?? 0) % 30 < 18) { ctx.fillStyle = pal.accent; ctx.fillRect(caretAt.x, caretAt.y + size * 0.1, Math.max(2, size * 0.09), size); }
+        if (caretAt && Math.floor(host.frame ?? 0) % 30 < 18) { ctx.fillStyle = caretColour; ctx.fillRect(caretAt.x, caretAt.y + size * 0.1, Math.max(2, size * 0.09), size); }
       } else if (p.progress < 0.999) {
         // the typing: characters at the seeded rhythm, the caret after the last one
         const letters = host.graphemes ? (s) => host.graphemes(s) : (s) => [...s];
@@ -415,29 +594,29 @@ const codeNode = {
             if (!inView(n)) { if (remain < chars.length) break outer; continue; }
             if (remain <= 0) { caret = { x: x0 + x, y: bandY(n) }; break outer; }
             const text = chars.slice(0, remain).join('');
-            drawSeg(text, seg.kind, x0 + x, bandY(n), dimmed(n) ? 0.35 : 1);
+            drawSeg(text, seg, x0 + x, bandY(n), dimmed(n) ? 0.35 : 1);
             if (remain < chars.length) { caret = { x: x0 + x + ctx.measureText(text).width, y: bandY(n) }; break outer; }
             x += seg.w;
           }
           if (inView(n)) caret = { x: x0 + x, y: bandY(n) };
           if (shownChars - walked <= 0) break;
         }
-        if (caret && Math.floor(host.frame ?? 0) % 30 < 18) { ctx.fillStyle = pal.accent; ctx.fillRect(caret.x, caret.y + size * 0.1, Math.max(2, size * 0.09), size); }
+        if (caret && Math.floor(host.frame ?? 0) % 30 < 18) { ctx.fillStyle = caretColour; ctx.fillRect(caret.x, caret.y + size * 0.1, Math.max(2, size * 0.09), size); }
       } else {
         // at rest: the whole code, read from the panel's top
         const lines = layoutLines(target, p.lang, ctx, size);
         for (let n = start; n < Math.min(lines.length, start + visible); n++) {
-          for (const seg of lines[n]) drawSeg(seg.text, seg.kind, x0 + seg.x, bandY(n), dimmed(n) ? 0.35 : 1);
+          for (const seg of lines[n]) drawSeg(seg.text, seg, x0 + seg.x, bandY(n), dimmed(n) ? 0.35 : 1);
         }
       }
     },
   },
   export: {
-    svg(p) {
+    svg(p, host = {}) {
       // a still: the code as text, coloured, the whole of it (progress held at its value)
-      const plate = typeof p.plate === 'string' ? p.plate : '#0D1117';
-      const ink = readable(typeof p.ink === 'string' ? p.ink : '#e6edf3', plate), accent = readable(typeof p.accent === 'string' ? p.accent : '#2ec4b6', plate), accent2 = typeof p.accent2 === 'string' ? readable(p.accent2, plate) : accent;
-      const color = (kind) => (kind === 'kw' || kind === 'fn') ? accent : kind === 'str' ? accent2 : ink;
+      const kitPlate = typeof p.plate === 'string' ? p.plate : '#0D1117';
+      const ink = readable(typeof p.ink === 'string' ? p.ink : '#e6edf3', kitPlate), accent = readable(typeof p.accent === 'string' ? p.accent : '#2ec4b6', kitPlate), accent2 = typeof p.accent2 === 'string' ? readable(p.accent2, kitPlate) : accent;
+      const paint = kindPainter({ ...p, plate: kitPlate }, { ink, accent, accent2 }), plate = paint.plate;
       const [w, h] = p.panel;
       const size = p.size, lineH = size * 1.55, pad = Math.max(14, size * 0.55);
       const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -455,12 +634,12 @@ const codeNode = {
         const parts = String(tk.text).split('\n');
         parts.forEach((part, k) => {
           if (k > 0) { rows.push(row); row = []; x = 0; }
-          if (part) { row.push({ part, kind: tk.kind, x }); x += part.length * size * 0.6; }
+          if (part) { row.push({ part, tk, x }); x += part.length * size * 0.6; }
         });
       }
       rows.push(row);
       const body = rows.map((row, n) => row.map((seg) =>
-        `<tspan x="${(pad + seg.x).toFixed(1)}" y="${(pad + n * lineH + size).toFixed(1)}" fill="${color(seg.kind)}"${seg.kind === 'com' ? ' fill-opacity="0.55"' : ''}>${esc(seg.part)}</tspan>`
+        `<tspan x="${(pad + seg.x).toFixed(1)}" y="${(pad + n * lineH + size).toFixed(1)}" fill="${paint.colour(seg.tk)}"${paint.alpha(seg.tk) < 1 ? ` fill-opacity="${paint.alpha(seg.tk)}"` : ''}>${esc(seg.part)}</tspan>`
       ).join('')).join('');
       // the node's own space is centred on the layer, as on the canvas
       return `<g transform="translate(${-w / 2} ${-h / 2})"><rect x="0" y="0" width="${w}" height="${h}" rx="14" fill="${plate}"/><text font-family="ui-monospace, Menlo, Consolas, monospace" font-size="${size}">${body}</text></g>`;
@@ -582,6 +761,7 @@ const codeScreen = {
       code: { type: 'string', title: 'Code', description: 'the code, or a session ("$ npm test", "> 3 passed", "...") for a terminal' },
       fixed: { type: 'string', title: 'Fixed version', description: 'when given, the code changes into it: the tokens both share slide, the rest leaves and arrives' },
       lang: { enum: LANGS, title: 'Language', description: 'js by default' },
+      theme: { enum: THEME_NAMES, title: 'Theme', description: 'kit (the document\'s colours) by default; or a known editor theme' },
       title: { type: 'string', title: 'Window title', description: 'the file name, in the bar' },
       lines: { type: 'array', title: 'Highlight', items: { type: 'integer' }, description: 'the lines (1-based) to lift; the view scrolls to the first' },
       size: { type: 'number', title: 'Type size', description: '24 px at least on a 1080-high frame, 28 in 9:16; larger by default' },
@@ -644,7 +824,7 @@ const codeScreen = {
       props: isSession(code)
         ? { script: shownCode, size, panel: [screenW, screenH], ink, accent, accent2, plate, ...(font ? { font } : {}), progress: { $k: [{ t: 0.15, v: 0 }, { t: r2(0.15 + typeDur), v: 1 }] } }
         : {
-            code: shownCode, lang, size, panel: [screenW, screenH], ink, accent, accent2, plate, ...(font ? { font } : {}),
+            code: shownCode, lang, size, panel: [screenW, screenH], ink, accent, accent2, plate, ...(font ? { font } : {}), ...(a.theme && a.theme !== 'kit' ? { theme: a.theme } : {}),
             ...(lifted.length ? { highlight: lifted } : {}),
             ...(fixed ? { from: shownCode, code: fixed } : {}),
             progress: { $k: [{ t: 0.15, v: 0 }, { t: r2(0.15 + typeDur), v: 1 }] },
@@ -697,7 +877,7 @@ const codeLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/codeview', name: 'codeview', version: '1.0.1', description: 'Code and a terminal on screen: a lexer\'s colours, typing at a human rhythm, a change between two versions, a session that runs', api: 1 };
+export const meta = { id: 'tramme/codeview', name: 'codeview', version: '1.1.0', description: 'Code and a terminal on screen: a lexer\'s colours in 26 languages, known editor themes, typing at a human rhythm, a change between two versions, a session that runs', api: 1 };
 export const nodes = [codeNode, terminalNode];
 export const tools = [codeScreen];
 export const checks = [codeLegibility];
@@ -712,6 +892,9 @@ export const messages = {
     'Language': 'Langage', 'Previous version': 'Version précédente', 'Progress': 'Progression', 'Highlight': 'Lignes soulignées',
     'Type size': 'Corps', 'Panel': 'Panneau', 'Code colour': 'Couleur du code', 'Accent': 'Accent', 'Second accent': 'Second accent', 'Font': 'Police',
     'Session': 'Session', 'Text colour': 'Couleur du texte',
+    'Theme': 'Thème',
+    'kit: the colours below; a named theme (GitHub, Dracula, Nord…) brings its panel and its colours, each kept readable on it': 'trousse : les couleurs ci-dessous ; un thème nommé (GitHub, Dracula, Nord…) apporte son panneau et ses couleurs, chacune gardée lisible dessus',
+    "kit (the document's colours) by default; or a known editor theme": 'trousse (les couleurs du document) par défaut ; ou un thème d’éditeur connu',
     'the code shown, in the language set; multiline': 'le code montré, dans le langage choisi ; multi-ligne',
     'the code it changes from: the tokens both share slide, the rest leaves and arrives, over "progress"': 'le code dont il part : les tokens partagés glissent, les autres partent et arrivent, sur « progress »',
     '1: the whole code shown (or the change done); key it for the typing': '1 : tout le code montré (ou le changement fait) ; keyframez-le pour la frappe',
