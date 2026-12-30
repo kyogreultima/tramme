@@ -15,6 +15,7 @@ import { t } from './i18n/index.ts';
 import { freshId, linkedTransform, siblingsOf } from './model.ts';
 import { canvas, CUT, distance, histogram, onDemand, peopleIn } from './perception.ts';
 import { peopleTracks, pickTrack, WHO, type Who } from './subject-follow.ts';
+import { sheetOf } from './review.ts';
 import { madeBy, modelsFor, type ModelEntry, type ModelTask } from './models.ts';
 import { refineAlpha, refinementFor } from './matte-refine.ts';
 import { chosenModel, prefs } from './settings.ts';
@@ -322,7 +323,50 @@ async function matteVideo(url: string, from: number, to: number, subject: Subjec
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-const cutout: ToolType<{ layer?: string; subject?: Subject; who?: Who | 'all'; behind?: string; from?: number; to?: number; every?: number }> = {
+/** a checker of light and dark greys, where a cut-out shows what it lets through */
+function checker(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, w: number, h: number) {
+  const s = Math.max(6, Math.round(Math.min(w, h) / 24));
+  for (let y = 0; y < h; y += s) for (let x = 0; x < w; x += s) { g.fillStyle = ((x + y) / s) % 2 ? '#9AA0A6' : '#5F6368'; g.fillRect(x, y, s, s); }
+}
+
+/**
+ * A quick look before the long pass (plan N9.2): four moments of the span cut out and laid on a checker, side by
+ * side; nothing written, nothing laid in the composition.
+ */
+async function previewSheet(url: string, from: number, to: number, subject: Subject, who: Who | 'all', signal: AbortSignal): Promise<string | null> {
+  const matte = await matting(subject);
+  const input = new Input({ source: new UrlSource(url), formats: ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) throw new Error('this file has no picture');
+    const iw = track.displayWidth, ih = track.displayHeight, k = Math.min(1, PROC / Math.max(iw, ih)), pw = Math.max(2, Math.round(iw * k)), ph = Math.max(2, Math.round(ih * k));
+    const times = [0.1, 0.37, 0.63, 0.9].map((x) => +(from + (to - from) * x).toFixed(3));
+    const sink = new CanvasSink(track, { width: pw, height: ph, fit: 'fill', poolSize: 2 }), picture = canvas(pw, ph), cells: { image: HTMLCanvasElement; label: string }[] = [];
+    for await (const f of sink.canvasesAtTimestamps(times)) {
+      if (signal.aborted) throw new Error('stopped');
+      if (!f) continue;
+      picture.g.drawImage(f.canvas as CanvasImageSource, 0, 0);
+      let where: Float32Array | null = null;
+      if (subject === 'person') {
+        const boxes = await peopleIn(picture.c), looks = [{ t: 0, shot: 0, boxes }];
+        where = gate(who === 'all' ? boxes : onlyOne(looks, who)[0].boxes, pw, ph);
+      }
+      const rgba = picture.g.getImageData(0, 0, pw, ph);
+      const alpha = refineAlpha(rgba.data, keep(await matte(picture.c), where), pw, ph, { ...refinementFor(pw, ph), specks: 0 });
+      for (let i = 0; i < alpha.length; i++) rgba.data[i * 4 + 3] = Math.round(alpha[i] * 255);
+      const cell = canvas(pw, ph), lay = canvas(pw, ph);
+      checker(cell.g, pw, ph);
+      lay.g.putImageData(rgba, 0, 0);
+      cell.g.drawImage(lay.c, 0, 0);
+      cells.push({ image: cell.c as HTMLCanvasElement, label: `${f.timestamp.toFixed(2)} s` });
+    }
+    return cells.length ? sheetOf(cells, pw, ph, cells.length) : null;
+  } finally {
+    input.dispose();
+  }
+}
+
+const cutout: ToolType<{ layer?: string; subject?: Subject; who?: Who | 'all'; behind?: string; from?: number; to?: number; every?: number; preview?: boolean }> = {
   name: 'cutout', title: 'Cut out the subject', description: 'cuts the person (or the main subject) out of a video so titles and graphics can pass behind them',
   input: {
     type: 'object',
@@ -330,6 +374,7 @@ const cutout: ToolType<{ layer?: string; subject?: Subject; who?: Who | 'all'; b
       layer: { type: 'string', format: 'layer', layerType: 'video', title: 'Video layer', description: 'the footage to cut out (the selected video by default)' },
       subject: { enum: ['person', 'any'], default: 'person', title: 'Subject', description: 'person: only the people found in the picture (by default); any: the main subject, whatever it is (a car, an object)' },
       who: { enum: ['all', ...WHO], default: 'all', title: 'Whom', description: 'with person: everyone (by default), or one person only: the biggest, the one on the left, on the right or in the middle, followed through each shot' },
+      preview: { type: 'boolean', title: 'Quick look', description: 'four moments cut out and shown on a checker, nothing written: a look before the long pass' },
       behind: { type: 'string', format: 'layer', title: 'Behind the subject', description: 'a layer (a title) put between the video and the subject' },
       from: { type: 'number', minimum: 0, title: 'From (s)', description: 'composition time (the start of the video layer by default)' },
       to: { type: 'number', minimum: 0, title: 'To (s)', description: 'composition time (the end of the video layer by default)' },
@@ -340,7 +385,7 @@ const cutout: ToolType<{ layer?: string; subject?: Subject; who?: Who | 'all'; b
     when: 'a title or graphics behind a filmed person (big words the person stands in front of): cut out the span where they show, then keep those layers between the video and its cut-out in the stack',
     avoid: 'cutting out a whole long video for a title of a few seconds: give from and to, every frame goes through the model (about a second each)',
   },
-  async run({ layer: wanted, subject = 'person', who = 'all', behind, from, to, every = LOOK_EVERY }, ctx) {
+  async run({ layer: wanted, subject = 'person', who = 'all', behind, from, to, every = LOOK_EVERY, preview }, ctx) {
     const c = ctx.doc.compositions[ctx.compId];
     const source = wanted ?? ctx.selection.find((id) => c.layers[id]?.type === 'video') ?? Object.keys(c.layers).find((id) => c.layers[id].type === 'video' && !c.layers[id].effects?.some((e) => e.type === 'fx.matte'));
     if (!source) throw new Error('the composition has no video layer');
@@ -351,6 +396,10 @@ const cutout: ToolType<{ layer?: string; subject?: Subject; who?: Who | 'all'; b
     const start = typeof l.props?.start === 'number' ? l.props.start : 0, lin = l.in ?? 0, lout = l.out ?? c.duration;
     const a = Math.max(lin, from ?? lin), b = Math.min(lout, to ?? lout);
     if (b <= a) throw new Error(`nothing to cut out: ${source} shows from ${r2(lin)} to ${r2(lout)} s`);
+    if (preview) {
+      const image = await previewSheet(ctx.assetUrl(asset), start + a - lin, start + b - lin, subject, who, ctx.signal);
+      return { text: `A quick look at the cut-out of "${source}" at four moments between ${r2(a)} and ${r2(b)} s, on a checker: nothing was written. Run cutout without preview for the whole span.`, notice: t('perception.cutoutPreviewed'), ...(image ? { images: [{ url: image, caption: t('perception.cutoutPreviewed') }] } : {}) };
+    }
     // one mask per layer: run again, it is rewritten. The layers are laid out first: a wrong input fails before the long work
     const mask = `cutout-${source}`.slice(0, 64);
     const { ops, matte, front } = cutoutLayers(ctx.doc, ctx.compId, source, mask, behind);

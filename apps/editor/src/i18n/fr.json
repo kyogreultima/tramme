@@ -3182,6 +3182,7 @@
     "tone": { "warm": "chaleureuse", "narrator": "narrateur grave", "lively": "enjouée", "soft": "douce", "clear": "claire" }
   },
   "perception": {
+    "cutoutPreviewed": "Un aperçu du détourage : rien d'écrit encore.",
     "beatsDone": "Musique analysée : {tempo} bpm, {beats} temps, {bars} mesures, {sections} changement(s) de section. L'assistant peut maintenant couper et animer sur le temps.",
     "noPulse": "Pas de pulsation régulière dans ce son ; {hits} coups trouvés, et son volume dans le temps.",
     "shotsDone": "{cuts} coupe(s) trouvée(s) entre les plans.",
@@ -3311,6 +3312,8 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Quick look": "Aperçu rapide",
+    "four moments cut out and shown on a checker, nothing written: a look before the long pass": "quatre moments détourés montrés sur un damier, rien d'écrit : un coup d'œil avant la longue passe",
     "with person: everyone (by default), or one person only: the biggest, the one on the left, on the right or in the middle, followed through each shot": "avec personne : tout le monde (par défaut), ou une seule personne : la plus grande, celle de gauche, de droite ou du milieu, suivie dans chaque plan",
     "all": "toutes",
     "biggest": "la plus grande",
