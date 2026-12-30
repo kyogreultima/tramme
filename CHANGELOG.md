@@ -409,6 +409,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Opening a project draws its first picture before the editor's own packs and the storyboard load, several seconds sooner on a computer without a graphics card.
 - Media tools (transcripts, cut-outs, depth, faces, sound...) say what they need in your language: a video, a picture, a sound.
 - Every tool of the / menu, run with nothing filled in, now tells you in your language what to do (pick a clip, unlock a track, fill in a field, connect a provider) instead of the message written for the assistant; the audit sheet reads the editor in French by default.
+- The export panel lists the same problems as the Problems counter, with the export's own points (missing file, frozen end, sound), and the same Go there, Fix and Ignore here buttons.
 
 ### Fixed
 

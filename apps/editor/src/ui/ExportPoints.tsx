@@ -1,11 +1,16 @@
 // The points to look at before an export (plan D13), read when the panel opens and
-// again after each change: one line, "2 points to look at", that opens on the points,
-// each with its moment to go to. The export button is never held back by them.
+// again after each change: one line, "2 points to look at", that opens on the points.
+// Since plan R2.3 they are the problems panel's list: its problems (the quality checks,
+// read in the background) and the points only an export asks about (a missing file, a
+// frozen end, a sound too loud or a silence), with the same Go there, Fix and Ignore here.
+// The export button is never held back by them.
 
 import { useEffect, useState } from 'preact/hooks';
-import { comp, S, setTime } from '../state.ts';
+import { S } from '../state.ts';
 import { t } from '../i18n/index.ts';
 import type { ExportPoint } from '../export-checks.ts';
+import { exportList, ignoredOf, problems } from '../problems.ts';
+import { ProblemRows } from './ProblemsPanel.tsx';
 
 /** the points of the composition shown, for the document as it stands; null while they are read */
 function usePoints(): ExportPoint[] | null {
@@ -32,25 +37,14 @@ function usePoints(): ExportPoint[] | null {
 }
 
 export function ExportPoints() {
-  const points = usePoints();
-  if (points === null) return <div class="faint export-points">{t('export.points.reading')}</div>;
-  if (!points.length) return <div class="faint export-points">{t('export.points.none')}</div>;
-  const go = (p: ExportPoint) => {
-    if (p.t !== undefined) setTime(p.t);
-    const id = p.layers?.find((x) => comp.peek().layers[x]);
-    if (id) S.selection.value = [id];
-  };
+  const points = usePoints(), found = problems.value;
+  if (points === null || found === null) return <div class="faint export-points">{t('export.points.reading')}</div>;
+  const list = exportList(found, points, ignoredOf(S.doc.value));
+  if (!list.length) return <div class="faint export-points">{t('export.points.none')}</div>;
   return (
     <details class="export-points">
-      <summary>{points.length === 1 ? t('export.points.one') : t('export.points.count', { n: points.length })}</summary>
-      <ul>
-        {points.map((p, i) => (
-          <li key={i}>
-            <span>{p.text}</span>
-            {p.t !== undefined && <button class="btn ghost sm" onClick={() => go(p)}>{t('export.points.at', { time: p.t.toFixed(2) })}</button>}
-          </li>
-        ))}
-      </ul>
+      <summary>{list.length === 1 ? t('export.points.one') : t('export.points.count', { n: list.length })}</summary>
+      <ProblemRows list={list} />
     </details>
   );
 }

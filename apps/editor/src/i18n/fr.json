@@ -3174,7 +3174,6 @@
     "points.none": "Rien à regarder avant l’export.",
     "points.one": "1 point à regarder avant l’export",
     "points.count": "{n} points à regarder avant l’export",
-    "points.at": "À {time} s",
     "points.empty": "Le calque « {name} » n’a rien à montrer (aucun fichier choisi, ou aucun mot)",
     "points.frozenEnd": "Le film finit sur une image figée à partir de {from} s",
     "points.missing": "Le fichier {file} manque dans le projet",

@@ -5,6 +5,7 @@
 
 import { effect, signal } from '@preact/signals';
 import type { Op, QualityIssue, ToolContext, TrammeDoc } from '@tramme/core';
+import type { ExportPoint } from './export-checks.ts';
 import { t } from './i18n/index.ts';
 import { S } from './state.ts';
 
@@ -48,6 +49,15 @@ export function problemsOf(issues: QualityIssue[], ignored: string[] = []): Prob
     out.push({ key, check: i.check, text: i.say ? t(i.say.text, i.say.params) : i.message, rank: i.rank ?? 0, ...(i.t !== undefined ? { t: i.t } : {}), ...(i.layers?.length ? { layers: i.layers } : {}) });
   }
   return out.sort((a, b) => (a.t ?? 0) - (b.t ?? 0) || b.rank - a.rank);
+}
+
+/** an export's own point as a problem of the list (no check reads it again, so no fix) */
+const asProblem = (p: ExportPoint): Problem => ({ key: `export|${[...(p.layers ?? [])].sort().join(',')}|${p.text}`, check: 'export', text: p.text, rank: 0, ...(p.t !== undefined ? { t: p.t } : {}), ...(p.layers?.length ? { layers: p.layers } : {}) });
+
+/** the problems and the export's own points in one list, each once, the ignored ones left out */
+export function exportList(found: Problem[], points: ExportPoint[], ignored: string[]): Problem[] {
+  const said = new Set(found.map((p) => p.text)), quiet = new Set(ignored);
+  return [...found, ...points.filter((p) => !said.has(p.text)).map(asProblem).filter((p) => !quiet.has(p.key))];
 }
 
 /** the problems of the composition shown, for the document as it stands; null before the first reading */

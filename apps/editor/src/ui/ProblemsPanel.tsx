@@ -112,15 +112,12 @@ function useFixes(list: Problem[]): Record<string, Fix> {
   return fixes;
 }
 
-function ProblemsList({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
-  const list = problems.value ?? [], shown = list.slice(0, MOST), quiet = ignoredOf(S.doc.value).length;
+/** the rows of a list of problems: each in words with its small picture, Go there, Fix when safe, Ignore here; and the ignored shown again */
+export function ProblemRows({ list }: { list: Problem[] }) {
+  const shown = list.slice(0, MOST), quiet = ignoredOf(S.doc.value).length;
   const thumbs = useThumbs(shown), fixes = useFixes(shown);
   return (
-    <Popover anchor={anchor} onClose={onClose} class="problems-pop" align="right">
-      <div class="problems-head">
-        <strong>{t('filmProblems.title')}</strong>
-        <span class="faint">{problems.value === null ? t('filmProblems.reading') : list.length ? (list.length === 1 ? t('filmProblems.one') : t('filmProblems.count', { n: list.length })) : t('filmProblems.none')}</span>
-      </div>
+    <>
       {!!shown.length && (
         <ul class="problems-list" data-problems-list>
           {shown.map((p) => (
@@ -129,7 +126,7 @@ function ProblemsList({ anchor, onClose }: { anchor: HTMLElement; onClose: () =>
               <div class="problem-body">
                 <span class="problem-text">{p.text}</span>
                 <span class="problem-actions">
-                  <button class="btn sm" data-problem-go onClick={() => goTo(p)}>{p.t !== undefined ? t('filmProblems.goAt', { time: p.t.toFixed(2) }) : t('filmProblems.go')}</button>
+                  {(p.t !== undefined || !!p.layers?.length) && <button class="btn sm" data-problem-go onClick={() => goTo(p)}>{p.t !== undefined ? t('filmProblems.goAt', { time: p.t.toFixed(2) }) : t('filmProblems.go')}</button>}
                   {fixes[p.key] && <button class="btn sm primary" data-problem-fix title={fixes[p.key].label} onClick={() => commit(fixes[p.key].label, fixes[p.key].ops)}>{t('filmProblems.fix')}</button>}
                   <button class="btn ghost sm" data-problem-ignore onClick={() => ignore(p)}>{t('filmProblems.ignore')}</button>
                 </span>
@@ -144,6 +141,19 @@ function ProblemsList({ anchor, onClose }: { anchor: HTMLElement; onClose: () =>
           {quiet === 1 ? t('filmProblems.showOne') : t('filmProblems.showAll', { n: quiet })}
         </button>
       )}
+    </>
+  );
+}
+
+function ProblemsList({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
+  const list = problems.value ?? [];
+  return (
+    <Popover anchor={anchor} onClose={onClose} class="problems-pop" align="right">
+      <div class="problems-head">
+        <strong>{t('filmProblems.title')}</strong>
+        <span class="faint">{problems.value === null ? t('filmProblems.reading') : list.length ? (list.length === 1 ? t('filmProblems.one') : t('filmProblems.count', { n: list.length })) : t('filmProblems.none')}</span>
+      </div>
+      <ProblemRows list={list} />
     </Popover>
   );
 }

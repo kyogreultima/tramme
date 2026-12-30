@@ -2,7 +2,7 @@
 // and "Ignore here" kept with the project.
 import { describe, expect, it } from 'vitest';
 import { applyOps, type QualityIssue, type TrammeDoc } from '@tramme/core';
-import { ignoredOf, ignoreOps, problemKey, problemsOf, showAllOps } from '../src/problems.ts';
+import { exportList, ignoredOf, ignoreOps, problemKey, problemsOf, showAllOps } from '../src/problems.ts';
 
 const doc = (): TrammeDoc => ({ schema: 1, meta: { title: 'x' }, tokens: {}, assets: {}, compositions: { main: { width: 1280, height: 720, fps: 30, duration: 4, layers: {}, order: [] } }, root: 'main' } as unknown as TrammeDoc);
 const issue = (x: Partial<QualityIssue>): QualityIssue => ({ check: 'text-size', severity: 'warning', message: 'm', ...x });
@@ -40,5 +40,13 @@ describe('the problems of the film', () => {
     d = applyOps(d, showAllOps(d)).doc;
     expect(ignoredOf(d)).toEqual([]);
     expect(showAllOps(d)).toEqual([]);
+  });
+
+  it('gives the export one list: the problems, then its own points each once (plan R2.3)', () => {
+    const found = problemsOf([issue({ check: 'safe-zone', t: 1, layers: ['a'], say: { text: 'past {t}', params: { t: '1.00' } } })]);
+    const list = exportList(found, [{ text: 'past 1.00', t: 1, layers: ['a'] }, { text: 'The file x.mp4 is missing from the project' }, { text: 'The film ends on a frozen picture from 4.00 s', t: 4 }], []);
+    expect(list.map((p) => p.check)).toEqual(['safe-zone', 'export', 'export']);
+    // an export point ignored here stays quiet
+    expect(exportList(found, [{ text: 'The file x.mp4 is missing from the project' }], [list[1].key])).toHaveLength(1);
   });
 });

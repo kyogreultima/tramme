@@ -3174,7 +3174,6 @@
     "points.none": "Nothing to look at before the export.",
     "points.one": "1 point to look at before the export",
     "points.count": "{n} points to look at before the export",
-    "points.at": "At {time} s",
     "points.empty": "The layer “{name}” has nothing to show (no file chosen, or no words)",
     "points.frozenEnd": "The film ends on a frozen picture from {from} s",
     "points.missing": "The file {file} is missing from the project",

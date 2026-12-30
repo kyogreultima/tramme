@@ -775,6 +775,7 @@ svg.i.flip { transform: rotate(180deg); }
 .export-points { font-size: var(--fs-sm); }
 .export-points summary { cursor: pointer; color: var(--key); }
 .export-points ul { margin: 6px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow: auto; }
+.export-points .problems-list { padding-left: 0; gap: 8px; max-height: 280px; }
 .export-points li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--text-2); }
 .export-problem { display: flex; flex-direction: column; gap: 6px; }
 .export-problem .prop-note.err { white-space: normal; font-family: inherit; font-size: var(--fs-sm); }

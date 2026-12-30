@@ -92,4 +92,35 @@ describe.skipIf(!CHROME)('the problems of the film', () => {
       expect(after.color).toBe('#111111');
     } finally { await p.close(); }
   }, 240_000);
+
+  it('shows the same list before the export (plan R2.3)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 6 });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'fr' })); });
+      await p.open();
+      await page.waitForFunction(() => document.querySelector('.problems-btn')?.getAttribute('data-problems') === '0', { timeout: 30_000 });
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, at = `/compositions/${T.S.compId.peek()}`;
+        T.commit('setup', [
+          { op: 'add', path: `${at}/layers/edge`, value: { type: 'text', name: 'Bord', transform: { position: [40, 360] }, props: { text: 'Bord', size: 48, color: '#ffffff', align: 'left', baseline: 'middle' } } },
+          { op: 'add', path: `${at}/order/-`, value: 'edge' },
+          { op: 'add', path: `${at}/layers/pic`, value: { type: 'image', name: 'Photo', transform: { position: [640, 360] }, props: { size: [400, 300] } } },
+          { op: 'add', path: `${at}/order/-`, value: 'pic' },
+        ]);
+      });
+      await page.waitForFunction(() => Number(document.querySelector('.problems-btn')?.getAttribute('data-problems')) >= 2, { timeout: 30_000 });
+      await page.click('[data-tour="export"]');
+      await page.waitForFunction(() => /point/.test(document.querySelector('details.export-points summary')?.textContent ?? ''), { timeout: 60_000 });
+      await page.evaluate(() => { (document.querySelector('details.export-points') as HTMLDetailsElement).open = true; });
+      const rows = await page.$$eval('.export-points [data-problems-list] .problem', (xs) => xs.map((x) => ({ check: x.getAttribute('data-problem'), text: x.querySelector('.problem-text')!.textContent })));
+      expect(rows.some((r) => r.check === 'safe-zone' && /zone de sécurité/.test(r.text ?? ''))).toBe(true);
+      expect(rows.some((r) => r.check === 'empty-layer' && /Photo/.test(r.text ?? ''))).toBe(true);
+      // each once, the same buttons
+      expect(new Set(rows.map((r) => r.text)).size).toBe(rows.length);
+      await page.waitForFunction(() => !!document.querySelector('.export-points [data-problem="safe-zone"] [data-problem-fix]'), { timeout: 60_000 });
+      await page.evaluate(() => document.querySelector<HTMLElement>('.export-points [data-problem="safe-zone"] [data-problem-fix]')!.click());
+      await page.waitForFunction(() => !document.querySelector('.export-points [data-problem="safe-zone"]'), { timeout: 30_000 });
+    } finally { await p.close(); }
+  }, 240_000);
 });
