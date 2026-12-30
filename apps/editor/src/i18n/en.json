@@ -2438,6 +2438,7 @@
       "porcelain": "Porcelain",
       "frost": "Frost",
       "liquidGlass": "Refractive glass (experimental)",
+      "contrast": "High contrast",
       "system": "System"
     },
     "settingsForThisComputer": "Settings for this computer, kept in this browser. Exports always render at full quality, whatever is chosen here.",
@@ -2665,7 +2666,18 @@
     "comfortable": "Comfortable",
     "compact": "Compact",
     "textSize": "Text size",
-    "textSizeHint": "The size of the interface's words, from 90 to 130 %. The film's own texts do not change."
+    "textSizeHint": "The size of the interface's words, from 90 to 130 %. The film's own texts do not change.",
+    "accent": "Accent colour",
+    "accentHint": "The colour of what is chosen, of the main buttons and of the focus. Each one is checked to stay readable on every theme.",
+    "accentOwn": "High contrast keeps its own yellow, chosen to be seen from far.",
+    "accents": {
+      "theme": "The theme's own",
+      "blue": "Blue",
+      "violet": "Violet",
+      "rose": "Rose",
+      "amber": "Amber",
+      "green": "Green"
+    }
   },
   "timeline": {
     "echoHeard": "The film was heard in the take. Use headphones for the next one.",

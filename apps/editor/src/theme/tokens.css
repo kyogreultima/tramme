@@ -209,3 +209,29 @@
   --error-bg: rgba(226, 236, 250, 0.96); --error-text: #9b2424;
   --tour-overlay: #1a2128; --tour-overlay-opacity: 0.34;
 }
+
+/* fort contraste (plan S11.3) : noir et blanc, rien de transparent, des contours qui se voient ;
+   chaque texte à 7:1 au moins sur chaque surface (accents.test.ts), l'accent jaune, choisi pour son contraste */
+:root[data-theme="contrast"] {
+  color-scheme: dark;
+  --bg: #000000; --surface: #0a0a0a; --surface-2: #121212; --raised: #161616;
+  --field: #1c1c1c; --field-hover: #262626; --field-active: #303030; --stage: #000000;
+  --text: #ffffff; --text-2: #f0f0f0; --text-3: #d6d6d6; --text-4: #a8a8a8;
+  --line: #8c8c8c; --line-strong: #c8c8c8; --line-soft: #5a5a5a;
+  --hover: #262626; --press: #333333;
+  --accent: #ffd400; --accent-hover: #ffe14d; --accent-soft: #332b00; --accent-line: #ffd400; --accent-text: #ffd400; --on-accent: #000000;
+  --ok: #5ef0a0; --danger: #ff9e9e; --key: #ffc766; --expr: #9ccaff; --link: #b4ec8c; --on-danger: #000000;
+  --ok-soft: #0b2a19; --danger-soft: #3a1414; --key-soft: #33260a; --expr-soft: #0f2238; --link-soft: #18280e;
+  --t-shape: #9ccaff; --t-text: #ffc766; --t-image: #5ef0a0; --t-group: #d6d6d6; --t-code: #9ccaff; --t-audio: #ff9ec0;
+  --float: #161616; --scrim: rgba(0, 0, 0, 0.86);
+  --shadow-1: 0 0 0 1px var(--line);
+  --shadow-2: 0 0 0 1px var(--line-strong);
+  --shadow-3: 0 0 0 2px var(--line-strong);
+  --picture-shadow: 0 0 0 1px var(--line-strong);
+  --checker-a: #1c1c1c; --checker-b: #111111;
+  --scroll: #8c8c8c; --scroll-hover: #c8c8c8;
+  --code: #9ccaff;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-line);
+}
+/* rien ne laisse voir derrière lui : ni flou ni verre */
+:root[data-theme="contrast"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

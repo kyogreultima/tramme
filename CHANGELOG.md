@@ -365,6 +365,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Common problems in the help: twelve problems, each with its cause, what to do and the way to the setting that helps.
 - Settings: each setting shows its default, each section can put its defaults back, settings save to a file and read back (money and permission choices stay out), and the project's own settings have a group of their own.
 - Appearance settings: a compact density and a text size from 90 to 130 %, applied before the first paint.
+- Appearance settings: an accent colour checked on every theme, and a high-contrast theme (7:1 text, visible outlines, nothing see-through).
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

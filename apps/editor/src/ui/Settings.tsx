@@ -7,7 +7,7 @@
 // chosen on the right; a search shows the settings matching it, whatever
 // their section.
 
-import { TEXT_SIZES } from '../theme/pref.ts';
+import { ACCENT_IDS, TEXT_SIZES, type Accent } from '../theme/pref.ts';
 import { fmtSeconds } from '../model.ts';
 import { Plugins } from './PluginsSettings.tsx';
 import type { FunctionComponent } from 'preact';
@@ -74,6 +74,11 @@ const THEME_NAME: Record<string, string> = {
   porcelain: m('settings.themes.porcelain'),
   frost: m('settings.themes.frost'),
   'liquid-glass': m('settings.themes.liquidGlass'),
+  contrast: m('settings.themes.contrast'),
+};
+const ACCENT_NAME: Record<Accent, string> = {
+  theme: m('settings.accents.theme'), blue: m('settings.accents.blue'), violet: m('settings.accents.violet'),
+  rose: m('settings.accents.rose'), amber: m('settings.accents.amber'), green: m('settings.accents.green'),
 };
 
 function ThemeCards({ value, onPick }: { value: Preferences['theme']; onPick: (id: Preferences['theme']) => void }) {
@@ -110,6 +115,11 @@ function Appearance() {
       )}
       <Row label={t('settings.view')} hint={t('settings.viewHint')}>
         <ViewSwitch />
+      </Row>
+      <Row label={t('settings.accent')} hint={t('settings.accentHint')} pref="accent">
+        {p.theme === 'contrast'
+          ? <span class="faint">{t('settings.accentOwn')}</span>
+          : <Select value={p.accent} options={ACCENT_IDS.map((a) => [a, t(ACCENT_NAME[a])])} onChange={(v) => setPrefs({ accent: v as Accent })} />}
       </Row>
       <Row label={t('settings.density')} hint={t('settings.densityHint')} pref="density">
         <Seg value={p.density} options={[['comfortable', t('settings.comfortable')], ['compact', t('settings.compact')]]} onChange={(v) => setPrefs({ density: v as Preferences['density'] })} />

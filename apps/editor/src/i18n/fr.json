@@ -2438,6 +2438,7 @@
       "porcelain": "Porcelaine",
       "frost": "Verre dépoli",
       "liquidGlass": "Verre réfractif (expérimental)",
+      "contrast": "Fort contraste",
       "system": "Système"
     },
     "settingsForThisComputer": "Réglages de cet ordinateur, gardés dans ce navigateur. Les exports sont toujours rendus en pleine qualité, quoi qu'il soit choisi ici.",
@@ -2665,7 +2666,18 @@
     "comfortable": "Confortable",
     "compact": "Compacte",
     "textSize": "Taille du texte",
-    "textSizeHint": "La taille des mots de l’interface, de 90 à 130 %. Les textes du film ne changent pas."
+    "textSizeHint": "La taille des mots de l’interface, de 90 à 130 %. Les textes du film ne changent pas.",
+    "accent": "Couleur d’accent",
+    "accentHint": "La couleur de ce qui est choisi, des boutons principaux et du focus. Chacune est vérifiée pour rester lisible sur chaque thème.",
+    "accentOwn": "Le fort contraste garde son jaune, choisi pour se voir de loin.",
+    "accents": {
+      "theme": "Celle du thème",
+      "blue": "Bleu",
+      "violet": "Violet",
+      "rose": "Rose",
+      "amber": "Ambre",
+      "green": "Vert"
+    }
   },
   "timeline": {
     "echoHeard": "Le son du film s'entend dans la prise. Utilisez un casque pour la suivante.",

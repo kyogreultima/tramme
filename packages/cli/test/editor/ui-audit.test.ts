@@ -22,7 +22,7 @@ import { auditIn, CONTROLS, overflowIn, unreachableIn } from './ui-checks.ts';
 
 const FILE = path.join(import.meta.dirname, '../fixtures/ui-findings.json');
 const ACCEPT = process.env.TRAMME_UI_ACCEPT === '1';
-const THEMES = ['studio', 'obsidian', 'carbon', 'dusk', 'paper', 'linen', 'porcelain', 'frost', 'liquid-glass'];
+const THEMES = ['studio', 'obsidian', 'carbon', 'dusk', 'paper', 'linen', 'porcelain', 'frost', 'liquid-glass', 'contrast'];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** a finding without its numbers: what is compared */
 const keyOf = (f: string) => f.replace(/\d+(\.\d+)?/g, '#');

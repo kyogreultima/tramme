@@ -8,6 +8,6 @@ try {
   const raw = localStorage.getItem(PREFERENCES_KEY) ?? localStorage.getItem(FORMER_PREFERENCES_KEY);
   const saved = JSON.parse(raw ?? '{}') as Parameters<typeof savedTheme>[0] & Parameters<typeof savedLook>[0] & { view?: unknown };
   const view = viewOf(raw, saved);
-  showTheme(document, savedTheme(saved), view, matchMedia('(prefers-color-scheme: light)').matches);
-  showLook(document, savedLook(saved));
+  const theme = showTheme(document, savedTheme(saved), view, matchMedia('(prefers-color-scheme: light)').matches);
+  showLook(document, savedLook(saved), theme);
 } catch { /* no storage, no preferences: the default theme, as the stylesheet has it */ }
