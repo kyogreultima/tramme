@@ -362,6 +362,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A shortcut sheet: ? opens every command with the key you gave it, grouped, searchable and printable.
 - How do I…: 61 questions answered in English and French, searched offline in either language, each naming your own keys and taking you where it is done.
 - Help on hover: every property and effect has a sentence in both languages and, for most, a small animated example, shown when the pointer rests on its name.
+- Common problems in the help: twelve problems, each with its cause, what to do and the way to the setting that helps.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

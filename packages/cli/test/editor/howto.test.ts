@@ -47,6 +47,20 @@ describe.skipIf(!CHROME)('how do I', () => {
       await page.click('[data-howto-item="export"] .howto-q');
       await page.click('[data-howto-item="export"] [data-howto-go]');
       await page.waitForSelector('.export-pop');
+
+      // the common problems: a cause and what to do, and the way to the setting that helps
+      await page.keyboard.press('Escape');
+      await page.click('[data-tour="help"]');
+      await page.waitForSelector('.menu-item');
+      const items = await page.$$('.menu-item');
+      const names = await Promise.all(items.map((i) => i.evaluate((e) => e.textContent ?? '')));
+      await items[names.findIndex((n) => n.includes('Common problems'))].click();
+      await page.waitForSelector('[data-howto="problems"]');
+      expect(await page.$$eval('[data-howto-item]', (els) => els.length)).toBeGreaterThanOrEqual(10);
+      await page.click('[data-howto-item="stutter"] .howto-q');
+      expect(await page.$eval('[data-howto-item="stutter"] .howto-a', (e) => e.textContent ?? '')).toContain('Heavy');
+      await page.click('[data-howto-item="stutter"] [data-howto-go]');
+      await page.waitForSelector('.modal-body.settings', { timeout: 10_000 });
     } finally {
       await p.close();
     }

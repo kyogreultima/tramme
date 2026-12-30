@@ -1,19 +1,21 @@
 // "How do I…" (plan S9.2): the questions searched as one types, in either language, offline; an answer opened in place,
-// naming the person's own keys, with a button that takes them where it is done.
+// naming the person's own keys, with a button that takes them where it is done. Its second page, the common problems
+// (plan S9.4): each with its cause and what to do.
 
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { commandById } from '../commands.ts';
-import { findHowTo, OTHER_KEYS, type HowTo } from '../howto.ts';
+import { findHowTo, HOW_TO, OTHER_KEYS, PROBLEMS, type HowTo } from '../howto.ts';
 import { inEveryLanguage, t } from '../i18n/index.ts';
 import { openSettings } from '../settings.ts';
 import { toast } from '../state.ts';
 import { keyOf, runCommand } from './command-actions.ts';
-import { Modal, shownKey } from './controls.tsx';
+import { Modal, Seg, shownKey } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { sheetOpen } from './ShortcutSheet.tsx';
 
-export const howToOpen = signal(false);
+/** the help's dialog, on its questions or its common problems, or closed */
+export const howToOpen = signal<false | 'how' | 'problems'>(false);
 
 /** a command's key as shown, or that it has none */
 const keyText = (id: string) => { const k = keyOf(id); return k ? shownKey(k) : t('howto.noKey'); };
@@ -41,19 +43,21 @@ function go(h: HowTo) {
 
 export function HowToDialog() {
   if (!howToOpen.value) return null;
-  return <Dialog />;
+  return <Dialog first={howToOpen.value} />;
 }
 
-function Dialog() {
+function Dialog({ first }: { first: 'how' | 'problems' }) {
+  const [page, setPage] = useState(first);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
-  const found = findHowTo(query, inEveryLanguage);
+  const found = findHowTo(query, inEveryLanguage, page === 'how' ? HOW_TO : PROBLEMS);
   // the words typed go to the search, also when a menu that opened the dialog gives the focus back to its button as it closes
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => { const id = requestAnimationFrame(() => field.current?.focus()); return () => cancelAnimationFrame(id); }, []);
   return (
-    <Modal title={t('howto.title')} onClose={() => { howToOpen.value = false; }}>
-      <div class="modal-body howto" data-howto>
+    <Modal title={page === 'how' ? t('howto.title') : t('problems.tab')} onClose={() => { howToOpen.value = false; }}>
+      <div class="modal-body howto" data-howto={page}>
+        <Seg value={page} onChange={(v) => { setPage(v as 'how' | 'problems'); setOpen(null); }} options={[['how', t('problems.howTab')], ['problems', t('problems.tab')]]} role="tablist" />
         <input ref={field} type="search" value={query} autoFocus placeholder={t('howto.ask')} aria-label={t('howto.ask')} onInput={(e) => { setQuery((e.target as HTMLInputElement).value); setOpen(null); }} />
         {!found.length && <div class="faint">{t('commands.nothingFound')}</div>}
         <div class="howto-list">
@@ -61,7 +65,8 @@ function Dialog() {
             <div key={h.id} class={`howto-item${open === h.id ? ' open' : ''}`} data-howto-item={h.id}>
               <button class="howto-q" aria-expanded={open === h.id} onClick={() => setOpen(open === h.id ? null : h.id)}><Icon name={open === h.id ? 'chevronDown' : 'next'} size={12} />{t(h.q)}</button>
               {open === h.id && <div class="howto-a">
-                <p>{answerOf(h)}</p>
+                {h.cause && <p><b>{t('problems.cause')}</b> {t(h.cause)}</p>}
+                <p>{h.cause && <b>{t('problems.fix')} </b>}{answerOf(h)}</p>
                 {h.go && <button class="btn sm" data-howto-go onClick={() => go(h)}>{t('howto.showMe')}</button>}
               </div>}
             </div>

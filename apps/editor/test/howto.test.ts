@@ -7,7 +7,7 @@ import { flatten } from '../src/i18n/index.ts';
 import EN from '../src/i18n/en.json' with { type: 'json' };
 import FR from '../src/i18n/fr.json' with { type: 'json' };
 import { COMMANDS, commandById } from '../src/commands.ts';
-import { findHowTo, HOW_TO, OTHER_KEYS } from '../src/howto.ts';
+import { findHowTo, HOW_TO, OTHER_KEYS, PROBLEMS } from '../src/howto.ts';
 
 const en = flatten(EN), fr = flatten(FR);
 const both = (key: string) => [en[key] ?? key, fr[key] ?? key];
@@ -50,5 +50,19 @@ describe('how do I', () => {
     expect(keys.slice(0, 4)).toContain('sheet');
     expect(findHowTo('nothing of the sort xyz', both)).toEqual([]);
     expect(findHowTo('', both).length).toBe(HOW_TO.length);
+  });
+
+  it('lists the common problems, each with its cause and what to do in both languages, found by their words', () => {
+    expect(PROBLEMS.length).toBeGreaterThanOrEqual(10);
+    for (const h of PROBLEMS) for (const key of [h.q, h.cause!, h.a]) {
+      expect(en[key], key).toBeTruthy();
+      expect(fr[key], key).toBeTruthy();
+    }
+    for (const h of PROBLEMS) if (h.go && 'command' in h.go) expect(commandById(h.go.command), h.id).toBeTruthy();
+    expect(findHowTo('webm', both, PROBLEMS)[0].id).toBe('webm');
+    expect(findHowTo('police', both, PROBLEMS)[0].id).toBe('font');
+    expect(findHowTo('saccade', both, PROBLEMS)[0].id).toBe('stutter');
+    // a word of the cause finds it too
+    expect(findHowTo('ProRes', both, PROBLEMS)[0].id).toBe('videoBlack');
   });
 });

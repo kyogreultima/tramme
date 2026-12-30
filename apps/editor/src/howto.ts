@@ -1,13 +1,14 @@
 // "How do I…" (plan S9.2): sixty questions and their answers in both languages, searched offline, each leading where
 // it is done: a command of the table (plan K18), a panel of the top bar, a section of the settings or the shortcut
 // sheet. An answer names a command and its key as the person has set them ({name}, {key} and the keys of others).
+// Beside them, the common problems (plan S9.4), each with its cause and what to do.
 
 import { m } from './i18n/index.ts';
 import type { SettingsSection } from './settings.ts';
 
 /** where an answer leads: a command run, a button of the top bar pressed, a section of the settings, the shortcut sheet, the home screen */
 export type HowToGo = { command: string } | { open: 'export' | 'versions' | 'history' | 'formats' } | { settings: SettingsSection } | { sheet: true } | { home: true };
-export interface HowTo { id: string; q: string; a: string; go?: HowToGo }
+export interface HowTo { id: string; q: string; a: string; go?: HowToGo; /** a common problem's cause (plan S9.4); `q` is then the problem, `a` what to do */ cause?: string }
 
 export const HOW_TO: HowTo[] = [
   { id: 'undo', q: m('howto.undo'), a: m('howto.undoA'), go: { command: 'undo' } },
@@ -73,6 +74,22 @@ export const HOW_TO: HowTo[] = [
   { id: 'organize', q: m('howto.organize'), a: m('howto.organizeA'), go: { home: true } },
 ];
 
+/** the common problems (plan S9.4): each with its cause and what to do, leading where it is done */
+export const PROBLEMS: HowTo[] = [
+  { id: 'stutter', q: m('problems.stutter'), cause: m('problems.stutterCause'), a: m('problems.stutterFix'), go: { settings: 'preview' } },
+  { id: 'exportStopped', q: m('problems.exportStopped'), cause: m('problems.exportStoppedCause'), a: m('problems.exportStoppedFix'), go: { open: 'export' } },
+  { id: 'webm', q: m('problems.webm'), cause: m('problems.webmCause'), a: m('problems.webmFix'), go: { open: 'export' } },
+  { id: 'noSound', q: m('problems.noSound'), cause: m('problems.noSoundCause'), a: m('problems.noSoundFix'), go: { open: 'export' } },
+  { id: 'videoBlack', q: m('problems.videoBlack'), cause: m('problems.videoBlackCause'), a: m('problems.videoBlackFix') },
+  { id: 'font', q: m('problems.font'), cause: m('problems.fontCause'), a: m('problems.fontFix') },
+  { id: 'conflict', q: m('problems.conflict'), cause: m('problems.conflictCause'), a: m('problems.conflictFix') },
+  { id: 'readOnly', q: m('problems.readOnly'), cause: m('problems.readOnlyCause'), a: m('problems.readOnlyFix') },
+  { id: 'space', q: m('problems.space'), cause: m('problems.spaceCause'), a: m('problems.spaceFix'), go: { home: true } },
+  { id: 'textCut', q: m('problems.textCut'), cause: m('problems.textCutCause'), a: m('problems.textCutFix'), go: { command: 'safe' } },
+  { id: 'assistant', q: m('problems.assistant'), cause: m('problems.assistantCause'), a: m('problems.assistantFix'), go: { settings: 'providers' } },
+  { id: 'shortcut', q: m('problems.shortcut'), cause: m('problems.shortcutCause'), a: m('problems.shortcutFix'), go: { settings: 'shortcuts' } },
+];
+
 /** the keys an answer may name besides its own command's: the placeholder, and the command whose key it shows */
 export const OTHER_KEYS: Record<string, string> = { search: 'search', undo: 'undo', prevKey: 'prevKey', goOut: 'goOut', ellipse: 'tool.ellipse', pencil: 'tool.pencil' };
 
@@ -86,7 +103,7 @@ export function findHowTo(query: string, texts: (key: string) => string[], list:
   const words = norm(query).split(' ').filter((w) => w.length > 1 || w === '?');
   if (!words.length) return list;
   const scored = list.map((h) => {
-    const q = norm(texts(h.q).join(' ')), a = norm(texts(h.a).join(' ')), qWords = q.split(' ');
+    const q = norm(texts(h.q).join(' ')), a = norm([...texts(h.a), ...(h.cause ? texts(h.cause) : [])].join(' ')), qWords = q.split(' ');
     let score = 0;
     for (const w of words) {
       // the word itself in the question, the start of one of its words, anywhere in it, then in the answer

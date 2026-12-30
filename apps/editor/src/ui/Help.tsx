@@ -15,7 +15,8 @@ export function helpMenu(e: MouseEvent, page: TourPage) {
   const items: MenuItem[] = [
     // the keys of the editor (plan S9.1), where it has them
     ...(page === 'editor' ? [
-      { label: t('howto.title'), icon: 'help', onClick: () => { howToOpen.value = true; } } as MenuItem,
+      { label: t('howto.title'), icon: 'help', onClick: () => { howToOpen.value = 'how'; } } as MenuItem,
+      { label: t('problems.tab'), icon: 'alert', onClick: () => { howToOpen.value = 'problems'; } } as MenuItem,
       { label: t('shortcutSheet.title'), icon: 'keyboard', hint: '?', onClick: () => { sheetOpen.value = true; } } as MenuItem,
       'sep' as const,
     ] : []),
