@@ -2925,6 +2925,25 @@ describe('interface pieces', () => {
     expect(iface.typedOf('héllo', 0.5)).toBe('hél');
   });
 
+  it('navigates: tabs whose mark slides, a menu that opens, a window over a dimmed screen, settings (plan P11.2)', () => {
+    // the tabs: the mark's rectangle moves with the active index, half-way at 0.5
+    const markX = (active: number) => { const ctx = recorder(); node('ui.tabs').render.canvas2d!(ctx, propsOf('ui.tabs', { active }) as never, host); return Number(ctx.calls.filter((c) => c.startsWith('roundRect(')).at(-1)!.slice(10).split(',')[0]); };
+    expect(markX(0.5)).toBeGreaterThan(markX(0));
+    expect(markX(0.5)).toBeLessThan(markX(1));
+    expect(draw('ui.tabs').texts).toEqual(['Overview', 'Activity', 'Settings']);
+    // the menu: nothing closed, its items and shortcuts open, the divider not an item
+    expect(draw('ui.menu', { open: 0 }).texts).toEqual([]);
+    expect(draw('ui.menu', { open: 1 }).texts).toEqual(['Rename', 'F2', 'Duplicate', '⌘D', 'Delete']);
+    expect(iface.pieceHeight('menu', {})).toBe(12 + 3 * 42 + 13);
+    // the window: its title, text and two buttons; gone at 0
+    expect(draw('ui.dialog', { open: 0 }).texts).toEqual([]);
+    expect(draw('ui.dialog').texts).toEqual(expect.arrayContaining(['Delete this project?', 'Cancel', 'Delete']));
+    // the settings: section titles in capitals, each setting, the values written, a switch for each on
+    const st = draw('ui.settings');
+    expect(st.texts).toEqual(['NOTIFICATIONS', 'Push', 'Email digest', 'ACCOUNT', 'Language', 'English', 'Plan', 'Pro']);
+    expect(iface.pieceHeight('settings', {})).toBe(2 * (30 + 2 * 52 + 16));
+  });
+
   it('light and dark are two palettes, not one inverted', () => {
     const fills = (theme: string) => draw('ui.row', { theme }).calls.filter((c) => c.startsWith('fill(')).length;
     expect(fills('light')).toBe(fills('dark'));

@@ -1140,6 +1140,26 @@
         "line": "a search bar: the query typed letter by letter (key the typing), then its results appearing one under the oth…"
       },
       {
+        "name": "ui.tabs",
+        "kind": "node",
+        "line": "a row of tabs: the active one marked, the mark sliding to another when the active index is keyed (1 to 2 slid…"
+      },
+      {
+        "name": "ui.menu",
+        "kind": "node",
+        "line": "a menu opening from a button or a corner"
+      },
+      {
+        "name": "ui.dialog",
+        "kind": "node",
+        "line": "a dialog that pops over the screen"
+      },
+      {
+        "name": "ui.settings",
+        "kind": "node",
+        "line": "a settings screen: sections with their title, each setting a switch (on 0 to 1, keyed to slide) or a value wi…"
+      },
+      {
         "name": "screen",
         "kind": "tool",
         "line": "an interface built in layers in a phone or a browser, after device-screen"

@@ -347,12 +347,17 @@ const toggle = piece('ui.toggle', 'Toggle',
     card(ctx, c, w, h, 14 * u, u);
     const pad = 16 * u, tw = 52 * u, th = 30 * u, x = w - pad - tw, y = (h - th) / 2, k = Math.min(1, Math.max(0, Number(p.on) || 0));
     say(ctx, p, host, p.label, pad, h / 2, { size: 16 * u, weight: 600, color: c.text, max: x - pad * 2 });
-    rrect(ctx, x, y, tw, th, th / 2); ctx.fillStyle = c.track; ctx.fill();
-    if (k > 0.001) { ctx.save(); ctx.globalAlpha = k * (ctx.globalAlpha ?? 1); rrect(ctx, x, y, tw, th, th / 2); ctx.fillStyle = p.accent; ctx.fill(); ctx.restore(); }
-    const kr = (th - 6 * u) / 2;
-    ctx.save(); ctx.shadowColor = c.shadow; ctx.shadowBlur = 4 * u; ctx.shadowOffsetY = u;
-    ctx.beginPath(); ctx.arc(x + 3 * u + kr + k * (tw - 6 * u - kr * 2), h / 2, kr, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.restore();
+    drawSwitch(ctx, x, y, tw, th, k, c, p.accent, u);
   });
+
+/** a switch, `k` from off (0) to on (1): the track tinted by the accent as the knob slides */
+function drawSwitch(ctx, x, y, tw, th, k, c, accent, u) {
+  rrect(ctx, x, y, tw, th, th / 2); ctx.fillStyle = c.track; ctx.fill();
+  if (k > 0.001) { ctx.save(); ctx.globalAlpha = k * (ctx.globalAlpha ?? 1); rrect(ctx, x, y, tw, th, th / 2); ctx.fillStyle = accent; ctx.fill(); ctx.restore(); }
+  const kr = (th - 6 * u) / 2;
+  ctx.save(); ctx.shadowColor = c.shadow; ctx.shadowBlur = 4 * u; ctx.shadowOffsetY = u;
+  ctx.beginPath(); ctx.arc(x + 3 * u + kr + k * (tw - 6 * u - kr * 2), y + th / 2, kr, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.restore();
+}
 
 const button = piece('ui.button', 'Button',
   { when: 'a call to action or a form button in one of its states: idle, hover, pressed, disabled, loading', avoid: 'two primary buttons on one screen' },
@@ -583,7 +588,141 @@ const table = piece('ui.table', 'Table',
   });
 
 export const meta = { id: 'tramme/interface', name: 'interface', version: '1.2.0', description: 'Interface pieces (rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons, tables) in a light or a dark palette, and a tool that fills a device screen with them', api: 1 };
-export const nodes = [row, plan, cart, ring, bar, badge, toast, toggle, button, table, field, select, search];
+// ── navigation (plan P11.2) ──────────────────────────────────
+
+const listOf = (v) => (Array.isArray(v) ? v : []);
+const tabs = piece('ui.tabs', 'Tabs',
+  { when: 'a row of tabs: the active one marked, the mark sliding to another when the active index is keyed (1 to 2 slides it over)', avoid: 'more than five tabs on a phone; tabs whose names do not fit' },
+  {
+    tabs: { type: 'json', default: ['Overview', 'Activity', 'Settings'], label: 'Tabs', animatable: false, description: 'their names, in order' },
+    active: { type: 'number', default: 0, min: 0, step: 0.001, label: 'Active', description: 'the active tab, from 0; key it and the mark slides from one tab to the next' },
+    style: { type: 'enum', default: 'underline', options: ['underline', 'pill'], label: 'Style', animatable: false, description: 'a line under the active tab, or a pill behind it' },
+  },
+  (p, u) => 48 * u,
+  (ctx, p, host, { u, w, h, c }) => {
+    const names = listOf(p.tabs).map(String), n = Math.max(1, names.length), tw = w / n;
+    const a = Math.min(n - 1, Math.max(0, Number(p.active) || 0));
+    if (p.style === 'pill') { rrect(ctx, 0, 0, w, h, h / 2); ctx.fillStyle = c.track; ctx.fill(); rrect(ctx, a * tw + 4 * u, 4 * u, tw - 8 * u, h - 8 * u, (h - 8 * u) / 2); ctx.fillStyle = c.surface; ctx.fill(); }
+    else { ctx.fillStyle = c.line; ctx.fillRect(0, h - Math.max(1, u), w, Math.max(1, u)); ctx.fillStyle = p.accent; rrect(ctx, a * tw + 12 * u, h - 3 * u, tw - 24 * u, 3 * u, 1.5 * u); ctx.fill(); }
+    // a tab's ink: the accent (or the text, on a pill) the nearer the mark, the secondary colour away from it
+    names.forEach((t, i) => {
+      const near = Math.max(0, 1 - Math.abs(i - a));
+      say(ctx, p, host, t, i * tw + tw / 2, h / 2 - (p.style === 'pill' ? 0 : 1 * u), { size: 15 * u, weight: near > 0.5 ? 700 : 600, color: near > 0.5 ? (p.style === 'pill' ? c.text : p.accent) : c.sub, align: 'center', max: tw - 12 * u });
+    });
+  });
+
+const menuItemsOf = (p) => listOf(p.items).map((it) => (typeof it === 'string' ? { label: it } : { label: String(it?.label ?? ''), shortcut: it?.shortcut ? String(it.shortcut) : '', danger: !!it?.danger, divider: !!it?.divider }));
+const menuH = (p, u) => 12 * u + menuItemsOf(p).reduce((acc, it) => acc + (it.divider ? 13 * u : 42 * u), 0);
+const menu = piece('ui.menu', 'Menu',
+  { when: 'a menu opening from a button or a corner: its items, a shortcut at their right, a red one for a delete, the pointer\'s band moving down it', avoid: 'more than eight items; a menu over pieces that should stay readable' },
+  {
+    items: { type: 'json', default: [{ label: 'Rename', shortcut: 'F2' }, { label: 'Duplicate', shortcut: '⌘D' }, { divider: true }, { label: 'Delete', danger: true }], label: 'Items', animatable: false, description: '[{ label, shortcut?, danger? } or { divider: true }, …]' },
+    open: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Open', description: '0: closed, 1: open; key it and the menu grows from its top corner' },
+    from: { type: 'enum', default: 'right', options: ['left', 'right'], label: 'Opens from', animatable: false, description: 'the top corner it grows from' },
+    highlight: { type: 'number', default: -1, min: -1, step: 0.001, label: 'Highlight', description: 'the item under the pointer, from 0 (dividers not counted); -1: none' },
+  },
+  menuH,
+  (ctx, p, host, { u, w, h, c }) => {
+    const open = Math.min(1, Math.max(0, Number(p.open) || 0));
+    if (open <= 0) return;
+    const e = 1 - Math.pow(1 - open, 3), ox = p.from === 'left' ? 0 : w;
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, open * 2);
+    ctx.translate(ox, 0); ctx.scale(0.9 + 0.1 * e, 0.85 + 0.15 * e); ctx.translate(-ox, 0);
+    ctx.save(); ctx.shadowColor = c.shadow; ctx.shadowBlur = 18 * u; ctx.shadowOffsetY = 6 * u; rrect(ctx, 0, 0, w, h, 14 * u); ctx.fillStyle = c.surface; ctx.fill(); ctx.restore();
+    ctx.strokeStyle = c.line; ctx.lineWidth = Math.max(1, u); rrect(ctx, 0, 0, w, h, 14 * u); ctx.stroke();
+    let y = 6 * u, k = 0;
+    const hi = Number(p.highlight), pad = 14 * u;
+    for (const it of menuItemsOf(p)) {
+      if (it.divider) { ctx.fillStyle = c.line; ctx.fillRect(pad, y + 6 * u, w - pad * 2, Math.max(1, u)); y += 13 * u; continue; }
+      if (hi >= 0 && Math.abs(hi - k) < 1) { ctx.save(); ctx.globalAlpha *= 0.12 * (1 - Math.abs(hi - k)); rrect(ctx, 6 * u, y, w - 12 * u, 42 * u, 8 * u); ctx.fillStyle = it.danger ? c.danger : p.accent; ctx.fill(); ctx.restore(); }
+      const sw = it.shortcut ? widthOf(ctx, p, host, it.shortcut, 13 * u, 500) + 8 * u : 0;
+      say(ctx, p, host, it.label, pad, y + 21 * u, { size: 15 * u, weight: 500, color: it.danger ? c.danger : c.text, max: w - pad * 2 - sw });
+      if (it.shortcut) say(ctx, p, host, it.shortcut, w - pad, y + 21 * u, { size: 13 * u, weight: 500, color: c.sub, align: 'right' });
+      y += 42 * u; k++;
+    }
+    ctx.restore();
+  });
+
+const dialogH = (p, u) => (24 + 26 + (p.text ? 8 + 22 * Math.max(1, Math.ceil(String(p.text).length / 34)) : 0) + 24 + 48 + 20) * u;
+const dialog = piece('ui.dialog', 'Window',
+  { when: 'a dialog that pops over the screen: a title, a sentence, a main button and a second one, the screen dimmed behind', avoid: 'a dialog with more than two buttons; a long text in it' },
+  {
+    title: text('Delete this project?', 'Title'),
+    text: text('Its scenes and files go too. This cannot be undone.', 'Text', 'one or two sentences; empty: none'),
+    confirm: text('Delete', 'Main button'),
+    cancel: text('Cancel', 'Second button', 'empty: none'),
+    danger: { type: 'bool', default: true, label: 'Destructive', animatable: false, description: 'the main button in the error colour' },
+    open: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Open', description: '0: gone, 1: shown; key it and the window grows in, the screen dimming behind it' },
+    backdrop: { type: 'bool', default: true, label: 'Dim behind', animatable: false, description: 'darken what is behind the window (the device\'s screen clips it)' },
+  },
+  dialogH,
+  (ctx, p, host, { u, w, h, c }) => {
+    const open = Math.min(1, Math.max(0, Number(p.open) || 0));
+    if (open <= 0) return;
+    const e = 1 - Math.pow(1 - open, 3);
+    if (p.backdrop) { ctx.save(); ctx.globalAlpha *= 0.45 * open; ctx.fillStyle = '#000000'; ctx.fillRect(-w * 3, -h * 6, w * 7, h * 13); ctx.restore(); }
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, open * 1.6);
+    ctx.translate(w / 2, h / 2); ctx.scale(0.92 + 0.08 * e, 0.92 + 0.08 * e); ctx.translate(-w / 2, -h / 2);
+    ctx.save(); ctx.shadowColor = c.shadow; ctx.shadowBlur = 28 * u; ctx.shadowOffsetY = 10 * u; rrect(ctx, 0, 0, w, h, 22 * u); ctx.fillStyle = c.surface; ctx.fill(); ctx.restore();
+    const pad = 22 * u;
+    say(ctx, p, host, p.title, pad, 24 * u + 13 * u, { size: 19 * u, weight: 800, color: c.text, max: w - pad * 2 });
+    if (p.text) {
+      // the text broken at spaces into lines of about the box's width
+      setFont(ctx, p, host, 15 * u, 500);
+      const lines = [], words = String(p.text).split(/\s+/);
+      let line = '';
+      for (const wd of words) { const t = line ? `${line} ${wd}` : wd; if (ctx.measureText(t).width > w - pad * 2 && line) { lines.push(line); line = wd; } else line = t; }
+      if (line) lines.push(line);
+      lines.slice(0, Math.max(1, Math.ceil(String(p.text).length / 34))).forEach((l, i) => say(ctx, p, host, l, pad, 24 * u + 26 * u + 8 * u + i * 22 * u + 11 * u, { size: 15 * u, color: c.sub, max: w - pad * 2 }));
+    }
+    const by = h - 20 * u - 48 * u, bw = p.cancel ? (w - pad * 2 - 10 * u) / 2 : w - pad * 2;
+    if (p.cancel) { rrect(ctx, pad, by, bw, 48 * u, 12 * u); ctx.fillStyle = c.track; ctx.fill(); say(ctx, p, host, p.cancel, pad + bw / 2, by + 24 * u, { size: 15 * u, weight: 700, color: c.text, align: 'center', max: bw - 12 * u }); }
+    const cx = p.cancel ? pad + bw + 10 * u : pad;
+    rrect(ctx, cx, by, bw, 48 * u, 12 * u); ctx.fillStyle = p.danger ? c.danger : p.accent; ctx.fill();
+    say(ctx, p, host, p.confirm, cx + bw / 2, by + 24 * u, { size: 15 * u, weight: 700, color: c.onAccent, align: 'center', max: bw - 12 * u });
+    ctx.restore();
+  });
+
+const sectionsOf = (p) => listOf(p.sections).map((sec) => ({ title: String(sec?.title ?? ''), items: listOf(sec?.items).map((it) => ({ label: String(it?.label ?? ''), value: it?.value !== undefined ? String(it.value) : '', on: it?.on !== undefined ? Number(it.on) : null })) }));
+const settingsH = (p, u) => sectionsOf(p).reduce((acc, sec) => acc + (sec.title ? 30 * u : 0) + sec.items.length * 52 * u + 16 * u, 0);
+const settings = piece('ui.settings', 'Settings',
+  { when: 'a settings screen: sections with their title, each setting a switch (on 0 to 1, keyed to slide) or a value with a chevron', avoid: 'more than eight settings on a phone screen' },
+  {
+    sections: {
+      type: 'json', label: 'Sections', animatable: false, description: '[{ title, items: [{ label, on? (0 to 1: a switch) or value? (a word and a chevron) }] }, …]',
+      default: [{ title: 'Notifications', items: [{ label: 'Push', on: 1 }, { label: 'Email digest', on: 0 }] }, { title: 'Account', items: [{ label: 'Language', value: 'English' }, { label: 'Plan', value: 'Pro' }] }],
+    },
+    flip: { type: 'number', default: 0, min: 0, max: 1, step: 0.001, label: 'Flip', description: 'slides every switch that is off towards on: key it for a setting to change on screen' },
+  },
+  settingsH,
+  (ctx, p, host, { u, w, c }) => {
+    let y = 0;
+    const pad = 16 * u, flip = Math.min(1, Math.max(0, Number(p.flip) || 0));
+    for (const sec of sectionsOf(p)) {
+      if (sec.title) { say(ctx, p, host, sec.title.toUpperCase(), 4 * u, y + 15 * u, { size: 12 * u, weight: 700, color: c.sub, max: w }); y += 30 * u; }
+      const bh = sec.items.length * 52 * u;
+      rrect(ctx, 0, y, w, bh, 14 * u); ctx.fillStyle = c.surface; ctx.fill(); ctx.strokeStyle = c.line; ctx.lineWidth = Math.max(1, u); ctx.stroke();
+      sec.items.forEach((it, i) => {
+        const cy = y + i * 52 * u + 26 * u;
+        if (i) { ctx.fillStyle = c.line; ctx.fillRect(pad, cy - 26 * u, w - pad, Math.max(1, u)); }
+        if (it.on !== null) {
+          const tw = 46 * u, th = 28 * u;
+          say(ctx, p, host, it.label, pad, cy, { size: 15 * u, weight: 500, color: c.text, max: w - pad * 3 - tw });
+          drawSwitch(ctx, w - pad - tw, cy - th / 2, tw, th, it.on >= 1 ? 1 : Math.min(1, Math.max(0, it.on) + flip), c, p.accent, u);
+        } else {
+          const vw = it.value ? widthOf(ctx, p, host, it.value, 15 * u, 500) + 8 * u : 0;
+          say(ctx, p, host, it.label, pad, cy, { size: 15 * u, weight: 500, color: c.text, max: w - pad * 3 - vw - 14 * u });
+          if (it.value) say(ctx, p, host, it.value, w - pad - 18 * u, cy, { size: 15 * u, color: c.sub, align: 'right', max: w * 0.45 });
+          ctx.save(); ctx.translate(w - pad - 5 * u, cy); ctx.rotate(-Math.PI / 2); glyph(ctx, 'chevron', 0, 0, 12 * u, c.sub, 2 * u); ctx.restore();
+        }
+      });
+      y += bh + 16 * u;
+    }
+  });
+
+export const nodes = [row, plan, cart, ring, bar, badge, toast, toggle, button, table, field, select, search, tabs, menu, dialog, settings];
 
 // ── laying a screen ──────────────────────────────────────────
 
@@ -770,6 +909,33 @@ export const messages = {
     "the lines under the bar": "les lignes sous la barre",
     "Results shown": "Résultats montrés",
     "how many of the results are in: key it to bring them one by one": "la part des résultats arrivés : animez-la pour les amener un par un",
+    "Tabs": "Onglets",
+    "their names, in order": "leurs noms, dans l’ordre",
+    "Active": "Actif",
+    "the active tab, from 0; key it and the mark slides from one tab to the next": "l’onglet actif, à partir de 0 ; animez-le et le repère glisse d’un onglet au suivant",
+    "Style": "Style",
+    "a line under the active tab, or a pill behind it": "un trait sous l’onglet actif, ou une pilule derrière lui",
+    "Menu": "Menu",
+    "[{ label, shortcut?, danger? } or { divider: true }, …]": "[{ label, shortcut?, danger? } ou { divider: true }, …]",
+    "0: closed, 1: open; key it and the menu grows from its top corner": "0 : fermé, 1 : ouvert ; animez-le et le menu grandit depuis son coin du haut",
+    "Opens from": "S’ouvre depuis",
+    "the top corner it grows from": "le coin du haut d’où il grandit",
+    "the item under the pointer, from 0 (dividers not counted); -1: none": "l’élément sous le pointeur, à partir de 0 (séparateurs non comptés) ; -1 : aucun",
+    "Window": "Fenêtre",
+    "one or two sentences; empty: none": "une ou deux phrases ; vide : aucune",
+    "Main button": "Bouton principal",
+    "Second button": "Second bouton",
+    "empty: none": "vide : aucun",
+    "Destructive": "Destructif",
+    "the main button in the error colour": "le bouton principal dans la couleur d’erreur",
+    "0: gone, 1: shown; key it and the window grows in, the screen dimming behind it": "0 : absente, 1 : montrée ; animez-la et la fenêtre grandit, l’écran s’assombrissant derrière",
+    "Dim behind": "Assombrir derrière",
+    "darken what is behind the window (the device's screen clips it)": "assombrir ce qui est derrière la fenêtre (l’écran de l’appareil le découpe)",
+    "Settings": "Paramètres",
+    "Sections": "Sections",
+    "[{ title, items: [{ label, on? (0 to 1: a switch) or value? (a word and a chevron) }] }, …]": "[{ title, items: [{ label, on? (0 à 1 : un interrupteur) ou value? (un mot et un chevron) }] }, …]",
+    "Flip": "Bascule",
+    "slides every switch that is off towards on: key it for a setting to change on screen": "fait glisser vers « activé » chaque interrupteur éteint : animez-la pour qu’un réglage change à l’écran",
     'Fill a screen with pieces': 'Remplir un écran de pièces', 'Into': 'Dans', 'Pieces': 'Pièces', 'Gap (px)': 'Espace (px)',
     'a smaller line under the text; empty: none': 'une ligne plus petite sous le texte ; vide : aucune',
     'ticked, and its text dimmed': 'cochée, et son texte atténué',

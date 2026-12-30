@@ -1,6 +1,7 @@
 // The interface pack's form pieces (plan P11.1) drawn by Chrome: a field's text typed so far and its border in the
-// state's colour, a drop-down list unfolded over what is below it, a search bar's results under it. Contributors
-// without Chrome skip it.
+// state's colour, a drop-down list unfolded over what is below it, a search bar's results under it. Then the
+// navigation pieces (plan P11.2): tabs, a menu, a window over a dimmed screen, settings. Contributors without Chrome
+// skip it.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHROME } from '../src/browser.ts';
@@ -44,5 +45,18 @@ describe.skipIf(!CHROME)('the form pieces drawn', () => {
     const bare = await pictureOf('ui.search', { typed: 0.5 }), found = await pictureOf('ui.search', { typed: 1 });
     expect(count(bare, ink, 130, 260)).toBe(0);
     expect(count(found, ink, 130, 260)).toBeGreaterThan(200);
+  }, 60_000);
+
+  it('slides the tabs\' mark, dims the screen behind a window, draws settings with their switches (plan P11.2)', async () => {
+    const blueX = (px: Uint8Array | number[]) => { let s = 0, n = 0; for (let y = 0; y < 120; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 3; if (blue(px[i], px[i + 1], px[i + 2])) { s += x; n++; } } return n ? s / n : -1; };
+    const t0 = await pictureOf('ui.tabs', { active: 0 }), t1 = await pictureOf('ui.tabs', { active: 2 });
+    expect(blueX(t1) - blueX(t0)).toBeGreaterThan(150);
+    const dim = await pictureOf('ui.dialog', { open: 1 });
+    // the corner of the frame darkened behind the window
+    expect(dim[(530 * W + 10) * 3]).toBeLessThan(160);
+    const set = await pictureOf('ui.settings', {});
+    expect(count(set, blue)).toBeGreaterThan(200);
+    const menu = await pictureOf('ui.menu', { open: 1, highlight: 2 });
+    expect(count(menu, red)).toBeGreaterThan(40);
   }, 60_000);
 });
