@@ -5,13 +5,14 @@
 //
 //   node scripts/packs/maps.ts            # write plugins/maps/
 //   node scripts/packs/maps.ts regions    # only plugins/maps/regions/
+//   node scripts/packs/maps.ts places     # only plugins/maps/places.json
 //
 // Sources (written here so the provenance is the script's):
 //   martynafford/natural-earth-geojson (a conversion of Natural Earth 5.1.1):
 //     110m/cultural/ne_110m_admin_0_countries.json
 //     50m/cultural/ne_50m_admin_0_countries.json
 //     10m/cultural/ne_10m_admin_1_states_provinces.json (plan P7.1)
-//     10m/cultural/ne_10m_populated_places_simple.json
+//     10m/cultural/ne_10m_populated_places.json (with the French names, plan P7.2)
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -64,15 +65,18 @@ const countries = async (file: string, step: number) => {
 };
 
 const places = async () => {
-  const data = await fetchJson(RAW + '10m/cultural/ne_10m_populated_places_simple.json');
+  // the full populated places: the simple file has no French names (plan P7.2)
+  const data = await fetchJson(RAW + '10m/cultural/ne_10m_populated_places.json');
   return {
     source: 'Natural Earth (public domain), populated places',
     places: data.features.map((f: { properties: Record<string, unknown>; geometry: { coordinates: number[] } }) => {
-      const p = f.properties;
+      const p = Object.fromEntries(Object.entries(f.properties).map(([k, v]) => [k.toLowerCase(), v]));
       const alt = String(p.namealt ?? '').split(/[|,]/).map((s: string) => s.trim()).filter(Boolean);
+      const name = String(p.name ?? ''), fr = String(p.name_fr ?? '').trim();
       return {
-        name: String(p.name ?? ''),
+        name,
         alt,
+        ...(fr && fr !== name ? { fr } : {}),
         country: String(p.adm0name ?? ''),
         lon: Math.round(f.geometry.coordinates[0] * Q) / Q,
         lat: Math.round(f.geometry.coordinates[1] * Q) / Q,
@@ -147,6 +151,7 @@ async function regions() {
 }
 
 if (process.argv[2] === 'regions') { await regions(); process.exit(0); }
+if (process.argv[2] === 'places') { writeFileSync(join(OUT, 'places.json'), JSON.stringify(await places())); process.exit(0); }
 
 writeFileSync(join(OUT, 'countries-110m.json'), JSON.stringify(await countries('110m/cultural/ne_110m_admin_0_countries.json', 0.02)));
 writeFileSync(join(OUT, 'countries-50m.json'), JSON.stringify(await countries('50m/cultural/ne_50m_admin_0_countries.json', 0.005)));

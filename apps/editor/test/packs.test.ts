@@ -8,7 +8,7 @@ import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, valida
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
 import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel, labelPlan, outsideLabels, marksOf, contrast as chartContrast, inkOn, lookOf, STYLES, tweenSeries, revealRank, focusAlpha, rectOutline, sliceOutline } from '../../../plugins/charts.js';
-import { valuesByCountry, unpackRing, regionNamed, regionId } from '../../../plugins/maps.js';
+import { valuesByCountry, unpackRing, regionNamed, regionId, countryName, isoOf } from '../../../plugins/maps.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
@@ -776,6 +776,24 @@ describe('maps', () => {
     const layer: any = Object.values((out.ops as any[]).find((o) => o.path.startsWith('/compositions/') && o.value.layers)!.value.layers)[0];
     expect(layer.props.highlight).toEqual(['Bretagne']);
     await expect(runTool(maps.tools[0], doc, { places: 'Rennes, Atlantis', regions: true })).rejects.toThrow(/Atlantis/);
+  });
+
+  it('finds and writes places and countries in French (plan P7.2)', async () => {
+    expect(findPlace(places, countries, 'Mayence', 'fr')[0]).toMatchObject({ name: 'Mainz', label: 'Mayence', kind: 'place' });
+    expect(findPlace(places, countries, 'Londres', 'fr')[0]).toMatchObject({ name: 'London', label: 'Londres' });
+    expect(findPlace(places, countries, 'Allemagne', 'fr')[0]).toMatchObject({ name: 'Germany', label: 'Allemagne', kind: 'country' });
+    // a French name found from an English project too, written in English there; the curly apostrophe folded
+    expect(findPlace(places, countries, 'Londres')[0].label).toBe('London');
+    expect(findPlace(places, countries, 'Côte d’Ivoire')[0].name).toBe("Côte d'Ivoire");
+    // France has no code in the atlas (-99): its own is known
+    expect(isoOf({ name: 'France', iso: '-99' })).toBe('FR');
+    expect(countryName({ name: 'Benin', iso: 'BJ' }, 'fr')).toBe('Bénin');
+    expect(valuesByCountry([{ pays: 'Allemagne', v: 2 }, { pays: 'FR', v: 4 }], { low: '#000000', high: '#FFFFFF' }, countries).matched).toBe(2);
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 6 });
+    (doc as any).meta = { ...(doc as any).meta, lang: 'fr' };
+    const out = await runTool(maps.tools[0], doc, { places: 'Londres, Mayence' });
+    const layer: any = Object.values((out.ops as any[]).find((o) => o.path.startsWith('/compositions/') && o.value.layers)!.value.layers)[0];
+    expect(layer.props.pins.map((x: any) => x.name)).toEqual(['Londres', 'Mayence']);
   });
 
   it('projects the world it says, the globe refusing its far side', () => {

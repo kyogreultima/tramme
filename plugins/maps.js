@@ -41,7 +41,7 @@ export function project(kind, lonlat, opts = {}) {
 
 // ── finding places ───────────────────────────────────────────
 /** accents and case folded, so "sao paulo" finds São Paulo */
-export const fold = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+export const fold = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2019\u02bc]/g, "'").toLowerCase().trim();
 
 const ALIASES = { nyc: 'new york', bombay: 'mumbai', pekin: 'beijing', peking: 'beijing', saigon: 'ho chi minh city', kolkata: 'calcutta', calcutta: 'kolkata' };
 
@@ -62,21 +62,37 @@ function centroidOf(rings) {
  * ("NYC", "Bombay"), several answers when the name is not alone in the world
  * ("Paris"), the best first (exact name, then people, then size).
  */
-export function findPlace(places, countries, query) {
+export function findPlace(places, countries, query, lang = 'en') {
   const q = ALIASES[fold(query)] ?? fold(query);
   if (!q) return [];
+  const fr = String(lang).toLowerCase().startsWith('fr');
   const out = [];
   for (const p of places ?? []) {
-    const names = [p.name, ...(p.alt ?? [])].map(fold);
+    // its English name, its other names, its French one (plan P7.2)
+    const names = [p.name, ...(p.alt ?? []), ...(p.fr ? [p.fr] : [])].map(fold);
     if (!names.includes(q)) continue;
-    out.push({ name: p.name, country: p.country, lon: p.lon, lat: p.lat, pop: p.pop ?? 0, kind: 'place', exact: fold(p.name) === q });
+    out.push({ name: p.name, label: fr && p.fr ? p.fr : p.name, country: p.country, lon: p.lon, lat: p.lat, pop: p.pop ?? 0, kind: 'place', exact: fold(p.name) === q || (!!p.fr && fold(p.fr) === q) });
   }
   for (const c of countries ?? []) {
-    if (fold(c.name) !== q) continue;
+    if (fold(c.name) !== q && fold(countryName(c, 'fr')) !== q && fold(countryName(c, lang)) !== q) continue;
     const at = centroidOf(c.rings) ?? { x: 0, y: 0 };
-    out.push({ name: c.name, country: '', lon: at.x, lat: at.y, pop: 1e12, kind: 'country', exact: true });
+    out.push({ name: c.name, label: countryName(c, lang), country: '', lon: at.x, lat: at.y, pop: 1e12, kind: 'country', exact: true });
   }
   return out.sort((a, b) => (b.exact ? 1 : 0) - (a.exact ? 1 : 0) || b.pop - a.pop);
+}
+
+/** a country's two-letter code: the atlas's, or its own where Natural Earth writes -99 (France, Norway, Kosovo) */
+const NO_CODE = { france: 'FR', norway: 'NO', kosovo: 'XK' };
+export const isoOf = (c) => (/^[A-Z]{2}$/.test(String(c?.iso ?? '')) ? c.iso : NO_CODE[fold(c?.name)] ?? '');
+/** a country's name in a language (plan P7.2), from the names the browser itself holds; its atlas name where it has none */
+const displayNames = new Map();
+export function countryName(c, lang = 'en') {
+  const iso = isoOf(c);
+  if (!iso || !lang || String(lang).toLowerCase().startsWith('en')) return c?.name ?? '';
+  try {
+    if (!displayNames.has(lang)) displayNames.set(lang, new Intl.DisplayNames([lang], { type: 'region' }));
+    return displayNames.get(lang).of(iso) ?? c.name;
+  } catch { return c.name; }
 }
 
 // ── routes and flights ───────────────────────────────────────
@@ -224,7 +240,8 @@ export function valuesByCountry(table, p, countries, regions = []) {
   const out = new Map();
   if (!code || !value) return { fill: out, lo: 0, hi: 0 };
   const byKey = new Map();
-  for (const c of countries ?? []) { byKey.set(String(c.iso ?? '').toLowerCase(), c.name); byKey.set(String(c.name).toLowerCase(), c.name); }
+  // a country by its code, its name or its French name (plan P7.2)
+  for (const c of countries ?? []) { const iso = isoOf(c); if (iso) byKey.set(iso.toLowerCase(), c.name); byKey.set(String(countryName(c, 'fr')).toLowerCase(), c.name); byKey.set(String(c.name).toLowerCase(), c.name); }
   // a region (plan P7.1) by its code (FR-29, US-TX) or its name, kept apart from a country of the same name
   for (const r of regions ?? []) { const id = regionId(r); if (r.code) byKey.set(String(r.code).toLowerCase(), id); if (!byKey.has(String(r.name).toLowerCase())) byKey.set(String(r.name).toLowerCase(), id); }
   const found = [];
@@ -462,12 +479,14 @@ const map = {
     const comp = ctx.doc.compositions[ctx.compId];
     const asks = String(a.places ?? '').split(',').map((s) => s.trim()).filter(Boolean);
     if (!asks.length) throw new Error('name the places to show');
+    // the names written on the map in the project's language (plan P7.2)
+    const lang = typeof ctx.doc.meta?.lang === 'string' ? ctx.doc.meta.lang : 'en';
     const placesData = JSON.parse(await ctx.packFile('places.json'));
     const countries110 = JSON.parse(await ctx.packFile('countries-110m.json'));
     // an ambiguous name is a question, never a guess
     const found = [], later = [];
     for (const ask of asks) {
-      const hits = findPlace(placesData.places, countries110.countries, ask);
+      const hits = findPlace(placesData.places, countries110.countries, ask, lang);
       // with the regions asked, a name the atlas does not hold may be one of them, looked up once the countries are known
       if (!hits.length && a.regions) { later.push(ask); continue; }
       if (!hits.length) throw new Error(`"${ask}" is in no place or country of the atlas — check the spelling, or say the country after it`);
@@ -510,7 +529,7 @@ const map = {
     const center = [r2(lons.reduce((s, x) => s + x, 0) / lons.length), r2(Math.max(-75, Math.min(75, lats.reduce((s, x) => s + x, 0) / lats.length)))];
     const fit = fitZoom(projection, shown.length > 1 ? shown : [...shown, [center[0] + 10, center[1] + 6], [center[0] - 10, center[1] - 6]], center, comp.width, comp.height);
     const camZoom = +Math.min(48, Math.max(0.6, fit)).toFixed(3);
-    const pins = found.map((f) => ({ name: f.name, lon: f.lon, lat: f.lat }));
+    const pins = found.map((f) => ({ name: f.label ?? f.name, lon: f.lon, lat: f.lat }));
     const routes = a.route && pins.length > 1 ? pins.slice(0, -1).map((p, i) => ({ from: [p.lon, p.lat], to: [pins[i + 1].lon, pins[i + 1].lat] })) : [];
     // the asset holds only the shapes shown
     const data = { source: 'natural-earth', detail, countries: used.slice(0, SHOWN_MAX).map((c) => ({ name: c.name, rings: c.rings })), ...(regions.length ? { regions } : {}), places: pins };
@@ -602,7 +621,7 @@ const mapLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/maps', name: 'maps', version: '1.2.0', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
+export const meta = { id: 'tramme/maps', name: 'maps', version: '1.3.0', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
 export const nodes = [mapView];
 export const tools = [map];
 export const checks = [mapLegibility];
