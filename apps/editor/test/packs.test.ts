@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
-import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel, labelPlan, outsideLabels, marksOf, contrast as chartContrast, inkOn, lookOf, STYLES } from '../../../plugins/charts.js';
+import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel, labelPlan, outsideLabels, marksOf, contrast as chartContrast, inkOn, lookOf, STYLES, tweenSeries, revealRank, focusAlpha, rectOutline, sliceOutline } from '../../../plugins/charts.js';
 import { valuesByCountry } from '../../../plugins/maps.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
@@ -1210,6 +1210,36 @@ describe('charts', () => {
     expect(lookOf({ style: 'bold', corner: 8 }, {}).cornerPx).toBe(8);
     // every style's colours read under black or white ink
     for (const st of Object.values(STYLES)) for (const c of st.colours ?? []) expect(chartContrast(c, inkOn(c))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('moves data from one set to the next, matched by label (plan P6)', () => {
+    const from = [{ label: 'a', value: 10 }, { label: 'b', value: 20 }, { label: 'gone', value: 8 }];
+    const to = [{ label: 'b', value: 40 }, { label: 'a', value: 11 }, { label: 'new', value: 6 }];
+    expect(tweenSeries(from, to, 0)).toEqual(from.map((d, i) => ({ ...d, shown: d.value, at: i, weight: 1 })));
+    const half = tweenSeries(from, to, 0.5);
+    const of = (l: string) => half.find((d: any) => d.label === l);
+    expect(of('a')).toMatchObject({ value: 10.5, shown: 11, at: 0.5, weight: 1 });
+    expect(of('b')).toMatchObject({ value: 30, shown: 30, at: 0.5 });
+    expect(of('gone')).toMatchObject({ value: 4, weight: 0.5, at: 2 });
+    expect(of('new')).toMatchObject({ value: 3, weight: 0.5, at: 2 });
+    expect(tweenSeries(from, to, 1).map((d: any) => d.label)).toEqual(['b', 'a', 'new']);
+    // a line grows its new point from the one before it
+    const grow = tweenSeries([{ label: 'd1', value: 5 }, { label: 'd2', value: 7 }], [{ label: 'd1', value: 5 }, { label: 'd2', value: 7 }, { label: 'd3', value: 9 }], 0.5, 'neighbour');
+    expect(grow[2]).toMatchObject({ label: 'd3', value: 8, at: 1.5, weight: 1 });
+  });
+
+  it('reveals in the order of the story, puts one forward, outlines a bar and a slice (plan P6)', () => {
+    expect(revealRank(['Q3', 1], ['Q1', 'Q2', 'Q3', 'Q4'])).toEqual([1, 2, 0, 3]);
+    expect(revealRank(null, ['x', 'y'])).toEqual([0, 1]);
+    expect(focusAlpha('Q2', 'q2', 1)).toBe(1);
+    expect(focusAlpha('Q2', 'Q1', 1)).toBeCloseTo(0.2);
+    expect(focusAlpha('', 'Q1', 1)).toBe(1);
+    const box = rectOutline(0, 0, 10, 20, 4), ring = sliceOutline(0, 0, 5, 10, 0, Math.PI / 2, 4);
+    expect(box).toHaveLength(16);
+    expect(ring).toHaveLength(16);
+    expect(box[4]).toEqual([10, 0]);
+    expect(ring[0][0]).toBeCloseTo(10);
+    expect(ring[8][1]).toBeCloseTo(5);
   });
 
   it('1.1: reads a CSV the way spreadsheets write them', () => {

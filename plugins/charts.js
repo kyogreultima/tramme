@@ -306,6 +306,8 @@ const fmt = (v) => (Number.isInteger(v) ? String(v) : (Math.round(v * 10) / 10).
 /** the reveal of bar i: 0..1 eased, staggered by index */
 const barProgress = (t, i, stagger) => ease_(Math.min(1, Math.max(0, (t - i * stagger) / 0.7)));
 const ease_ = (t) => 1 - Math.pow(1 - t, 3);
+/** a number rolling up as its shape grows (plan P6): whole numbers stay whole on the way */
+const rolled = (v, g) => (g >= 1 ? v : Number.isInteger(v) ? Math.round(v * g) : v * g);
 
 const DATA = { type: 'asset', assetType: 'json', default: null, nullable: true, label: 'Data set', animatable: false, description: 'a JSON file of the project: a table brought in, a list of { label, value } (or { series: […] }); empty: the values below' };
 /** how a chart reads its table (plan P3): the columns, the rows kept, their order, the first n and the rest as « Others » */
@@ -329,6 +331,7 @@ const barNode = {
     values: { type: 'json', default: [{ label: 'Q1', value: 32 }, { label: 'Q2', value: 51 }, { label: 'Q3', value: 44 }, { label: 'Q4', value: 68 }], label: 'Values', animatable: false, description: '[{ label, value }, …] used when there is no data set' },
     orientation: { type: 'enum', default: 'vertical', options: ['vertical', 'horizontal'], label: 'Orientation', animatable: false },
     fill: { type: 'paint', default: '#2EC4B6', label: 'Bars' },
+    toDonut: { type: 'number', default: 0, min: 0, max: 1, step: 0.01, label: 'Into a donut', group: 'Motion', description: '0: bars, 1: a donut of the same values; keyframe it to turn one into the other' },
     max: { type: 'number', default: 0, min: 0, label: 'Scale to', animatable: false, description: '0: the data\'s own maximum, rounded to a readable grid' },
     showValues: { type: 'bool', default: true, label: 'Values', animatable: false },
     showGrid: { type: 'bool', default: true, label: 'Grid', animatable: false },
@@ -341,7 +344,7 @@ const barNode = {
   render: {
     canvas2d(ctx, p, host) {
       const fmt = numberer(p, host);
-      const data = seriesOf(p, host);
+      const moving = movingSeries(p, host, 'zero'), data = moving.data;
       if (!data.length) return;
       const [w, h] = p.size;
       if (w <= 0 || h <= 0) return;
@@ -349,7 +352,10 @@ const barNode = {
       const labelSize = p.labelSize || Math.round(u * 0.042);
       const t = host.t - (host.layerIn ?? 0);
       const stagger = data.length > 12 ? 0.03 : 0.09;
-      const max = p.max > 0 ? p.max : niceMax(Math.max(...data.map((d) => d.value)));
+      const topOf = (list) => niceMax(Math.max(...list.map((d) => d.value), 0));
+      const max = p.max > 0 ? p.max : moving.k > 0 ? lerp_(topOf(moving.from), topOf(moving.to), moving.k) : topOf(data);
+      const rank = revealRank(p.order, data.map((d) => d.label)), grown = (i) => barProgress(t, rank[i], stagger);
+      const dim = (d) => d.weight * focusAlpha(p.focus, d.label, p.focusAmount);
       const values = data.map((d) => Math.max(0, d.value));
       const look = lookOf(p, host), picture = pictureOf(p, host);
       // the layer's origin is its centre: draw in the chart's own 0..w × 0..h box, moved there
@@ -362,20 +368,23 @@ const barNode = {
 
       if (p.orientation === 'horizontal') {
         const labelW = Math.min(w * 0.32, Math.max(...data.map((d) => d.label.length), 3) * labelSize * 0.62);
-        const plotW = w - labelW - u * 0.06, plotH = h, row = plotH / data.length, barH = row * 0.6;
+        const plotW = w - labelW - u * 0.06, plotH = h, row = plotH / Math.max(1, moving.n), barH = row * 0.6;
         if (p.showGrid && look.grid > 0) {
           ctx.strokeStyle = `rgba(128,128,128,${look.grid})`; ctx.lineWidth = 1;
           for (const v of ticks(0, max, 4)) { if (v > max + 1e-9) continue; const x = labelW + (plotW * v) / max; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, plotH); ctx.stroke(); ctx.fillStyle = 'rgba(128,128,128,0.8)'; ctx.textAlign = 'center'; ctx.fillText(fmt(v), x, plotH + labelSize * 0.9); }
         }
         data.forEach((d, i) => {
-          const y = i * row + (row - barH) / 2;
+          const y = d.at * row + (row - barH) / 2, g = grown(i);
+          ctx.globalAlpha = dim(d);
           ctx.fillStyle = 'rgba(128,128,128,0.9)', ctx.textAlign = 'right';
           ctx.fillText(clip(d.label, labelW - u * 0.015), labelW - u * 0.015, y + barH / 2 + labelSize * 0.35);
-          const bw = (Math.max(0, d.value) / max) * plotW * barProgress(t, i, stagger);
+          const bw = (Math.max(0, d.value) / max) * plotW * g;
           fillBar(ctx, labelW, y, Math.max(1, bw), barH, p.style === 'project' && host.palette?.length ? host.palette[0] : p.fill, look, p, u, picture);
-          if (p.showValues && barProgress(t, i, stagger) > 0.55) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.textAlign = 'left'; ctx.fillText(fmt(d.value), labelW + bw + u * 0.012, y + barH / 2 + labelSize * 0.35); }
+          // the number rolls up with its bar (plan P6)
+          if (p.showValues && g > 0.05) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.textAlign = 'left'; ctx.fillText(fmt(rolled(d.shown, g)), labelW + bw + u * 0.012, y + barH / 2 + labelSize * 0.35); }
+          ctx.globalAlpha = 1;
         });
-        drawMarks(ctx, marksOf(p, data.map((d) => d.value), data.map((d) => d.label)), { band: p.bandColor, at: (v) => labelW + (Math.max(0, v) / max) * plotW, point: (i, v) => [labelW + (Math.max(0, v) / max) * plotW, i * row + row / 2], span: [0, plotH], horizontal: true, size: labelSize, fmt });
+        drawMarks(ctx, marksOf(p, data.map((d) => d.value), data.map((d) => d.label)), { band: p.bandColor, at: (v) => labelW + (Math.max(0, v) / max) * plotW, point: (i, v) => [labelW + (Math.max(0, v) / max) * plotW, data[i].at * row + row / 2], span: [0, plotH], horizontal: true, size: labelSize, fmt });
         ctx.restore();
         return;
       }
@@ -383,19 +392,44 @@ const barNode = {
       // labels flat, tilted or every k-th, and the room they need under the bars (plan P5.2)
       const plan = labelPlan(data.map((d) => ctx.measureText(d.label).width), w / data.length, labelSize, h * 0.32);
       const plotH = h - (p.showGrid ? labelSize * 1.6 : 0) - plan.room, baseline = h - plan.room;
-      const { slot, barW, x } = barSlots(w, data.length);
+      const { slot, barW, x } = barSlots(w, moving.n);
+      // bars into a donut (plan P6): each bar's outline slides onto its slice
+      const ring = ease_(Math.max(0, Math.min(1, Number(p.toDonut) || 0)));
+      if (ring > 0) {
+        const arcs = donutArcs(data.map((d) => Math.max(0, d.value) * d.weight)), K = 24;
+        const r1 = Math.max(0, u / 2 - u * 0.06), r0 = r1 * (1 - 0.32);
+        data.forEach((d, i) => {
+          const bh = (Math.max(0, d.value) / max) * plotH * grown(i);
+          const a = rectOutline(x(d.at), baseline - bh, barW, Math.max(1, bh), K), b = sliceOutline(w / 2, h / 2, r0, r1, arcs[i].a0, arcs[i].a1, K);
+          ctx.beginPath(); a.forEach(([ax, ay], j) => { const px = lerp_(ax, b[j][0], ring), py = lerp_(ay, b[j][1], ring); if (j) ctx.lineTo(px, py); else ctx.moveTo(px, py); }); ctx.closePath();
+          ctx.globalAlpha = dim(d) * (1 - ring); ctx.fillStyle = p.style === 'project' && host.palette?.length ? host.palette[0] : p.fill; ctx.fill();
+          ctx.globalAlpha = dim(d) * ring; ctx.fillStyle = p.style && p.style !== 'plain' ? look.colour(i) : sliceColor(i, data.length); ctx.fill();
+          ctx.globalAlpha = 1;
+        });
+        // the axis fades, the shares come in where the slices land
+        ctx.globalAlpha = Math.max(0, 1 - ring * 2);
+        data.forEach((d, i) => { if (Math.round(d.at) % plan.every === 0) { ctx.fillStyle = 'rgba(128,128,128,0.9)'; axisLabel(ctx, d.label, x(d.at) + barW / 2, baseline + labelSize, plan, slot * 0.94); } });
+        ctx.globalAlpha = Math.max(0, (ring - 0.6) / 0.4);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        data.forEach((d, i) => { if (arcs[i].share < 0.06) return; const mid = (arcs[i].a0 + arcs[i].a1) / 2, lr = (r0 + r1) / 2; ctx.fillText(`${d.label} ${formatNumber(arcs[i].share * 100, { format: 'percentage', decimals: 0, lang: host.lang })}`, w / 2 + Math.cos(mid) * lr, h / 2 + Math.sin(mid) * lr); });
+        ctx.globalAlpha = 1;
+        ctx.restore();
+        return;
+      }
       if (p.showGrid && look.grid > 0) {
         ctx.strokeStyle = `rgba(128,128,128,${look.grid})`; ctx.lineWidth = 1;
         for (const v of ticks(0, max, 4)) { if (v > max + 1e-9) continue; const y = baseline - (plotH * v) / max; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); ctx.fillStyle = 'rgba(128,128,128,0.8)'; ctx.textAlign = 'left'; ctx.fillText(fmt(v), 0, y - u * 0.012); }
       }
       const every = plan.every;
       data.forEach((d, i) => {
-        const bx = x(i), bh = (Math.max(0, d.value) / max) * plotH * barProgress(t, i, stagger);
+        const g = grown(i), bx = x(d.at), bh = (Math.max(0, d.value) / max) * plotH * g;
+        ctx.globalAlpha = dim(d);
         fillBar(ctx, bx, baseline - bh, barW, Math.max(1, bh), p.style === 'project' && host.palette?.length ? host.palette[0] : p.fill, look, p, u, picture);
-        if (p.showValues && barProgress(t, i, stagger) > 0.55) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.textAlign = 'center'; ctx.fillText(fmt(d.value), bx + barW / 2, baseline - bh - u * 0.02); }
-        if (i % every === 0) { ctx.fillStyle = 'rgba(128,128,128,0.9)'; axisLabel(ctx, d.label, bx + barW / 2, baseline + labelSize, plan, plan.tilt ? (plan.room - labelSize) / Math.SQRT1_2 : slot * 0.94); }
+        if (p.showValues && g > 0.05) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.textAlign = 'center'; ctx.fillText(fmt(rolled(d.shown, g)), bx + barW / 2, baseline - bh - u * 0.02); }
+        if (Math.round(d.at) % every === 0) { ctx.fillStyle = 'rgba(128,128,128,0.9)'; axisLabel(ctx, d.label, bx + barW / 2, baseline + labelSize, plan, plan.tilt ? (plan.room - labelSize) / Math.SQRT1_2 : slot * 0.94); }
+        ctx.globalAlpha = 1;
       });
-      drawMarks(ctx, marksOf(p, data.map((d) => d.value), data.map((d) => d.label)), { band: p.bandColor, at: (v) => baseline - (Math.max(0, v) / max) * plotH, point: (i, v) => [x(i) + barW / 2, baseline - (Math.max(0, v) / max) * plotH], span: [0, w], horizontal: false, size: labelSize, fmt });
+      drawMarks(ctx, marksOf(p, data.map((d) => d.value), data.map((d) => d.label)), { band: p.bandColor, at: (v) => baseline - (Math.max(0, v) / max) * plotH, point: (i, v) => [x(data[i].at) + barW / 2, baseline - (Math.max(0, v) / max) * plotH], span: [0, w], horizontal: false, size: labelSize, fmt });
       ctx.restore();
     },
   },
@@ -413,6 +447,9 @@ const lineNode = {
     fill: { type: 'paint', default: '#2EC4B6', label: 'Line' },
     max: { type: 'number', default: 0, min: 0, label: 'Scale to', animatable: false, description: '0: the data\'s own maximum, rounded to a readable grid' },
     dots: { type: 'bool', default: true, label: 'Dots', animatable: false },
+    zoomFrom: { type: 'number', default: 0, min: 0, label: 'Show from', group: 'Motion', description: 'the first point shown, from 1; 0: the start; keyframe it to zoom on a period' },
+    zoomTo: { type: 'number', default: 0, min: 0, label: 'Show to', group: 'Motion', description: 'the last point shown; 0: the end' },
+    live: { type: 'bool', default: false, label: 'Live point', group: 'Motion', animatable: false, description: 'the last point beats; with « Next values » holding one more point, it slides in' },
     drawFor: { type: 'number', default: 1.1, min: 0.2, unit: 's', label: 'Draw over', animatable: false },
     size: { type: 'vec2', default: [900, 420], label: 'Size', unit: 'px' },
     font: { type: 'asset', assetType: 'font', default: null, nullable: true, label: 'Font', animatable: false },
@@ -422,14 +459,18 @@ const lineNode = {
   render: {
     canvas2d(ctx, p, host) {
       const fmt = numberer(p, host);
-      const data = seriesOf(p, host);
+      const moving = movingSeries(p, host, 'neighbour'), data = moving.data.filter((d) => d.weight > 0.001);
       if (!data.length) return;
       const [w, h] = p.size;
       if (w <= 0 || h <= 0) return;
       const u = Math.min(w, h);
       const t = host.t - (host.layerIn ?? 0);
-      const max = p.max > 0 ? p.max : niceMax(Math.max(...data.map((d) => d.value)));
-      const pts = linePoints(w, h - u * 0.06, data.map((d) => Math.max(0, d.value)), max);
+      const topOf = (list) => niceMax(Math.max(...list.map((d) => d.value), 0));
+      const max = p.max > 0 ? p.max : moving.k > 0 ? lerp_(topOf(moving.from), topOf(moving.to), moving.k) : topOf(data);
+      // the period shown (plan P6): places from 1, 0 for the ends; the points outside slide off the plot
+      const last = Math.max(0, moving.n - 1), z0 = p.zoomFrom > 0 ? Math.min(last, p.zoomFrom - 1) : 0, z1 = p.zoomTo > 0 ? Math.max(z0 + 0.001, Math.min(last, p.zoomTo - 1)) : last;
+      const baseY = h - u * 0.06, xOf = (at) => (z1 > z0 ? ((at - z0) / (z1 - z0)) * w : w / 2);
+      const pts = data.map((d) => [xOf(d.at), baseY - (Math.max(0, d.value) / Math.max(1e-9, max)) * baseY]);
       const revealed = Math.min(1, t / Math.max(0.001, p.drawFor));
       // the layer's origin is its centre: draw in the chart's own 0..w × 0..h box, moved there
       ctx.save();
@@ -438,6 +479,7 @@ const lineNode = {
       ctx.save();
       // the draw-on: the line is clipped to the fraction of the width its progress covers
       ctx.beginPath(); ctx.rect(0, 0, w * revealed, h); ctx.clip();
+      ctx.globalAlpha = focusAlpha(p.focus, 'line', p.focusAmount);
       ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]);
       if (p.smooth === 'smooth') {
@@ -467,10 +509,17 @@ const lineNode = {
           if (revealed >= at) { ctx.beginPath(); ctx.arc(x, y, Math.max(2.5, u * 0.011), 0, Math.PI * 2); ctx.fill(); }
         });
       }
+      // a live point (plan P6): the last one beats
+      if (p.live && revealed >= 1) {
+        const [lx, ly] = pts[pts.length - 1], beat = (t % 1.2) / 1.2;
+        ctx.globalAlpha = 1 - beat; ctx.strokeStyle = p.fill; ctx.lineWidth = Math.max(1.5, u * 0.005);
+        ctx.beginPath(); ctx.arc(lx, ly, Math.max(2.5, u * 0.011) * (1 + beat * 3), 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
       ctx.restore();
       ctx.font = FONT(p, host, u * 0.042); drawMarks(ctx, marksOf(p, data.map((d) => d.value), data.map((d) => d.label)), { band: p.bandColor, at: (v) => (h - u * 0.06) - (Math.max(0, v) / Math.max(1, max)) * (h - u * 0.06), point: (i) => pts[i], span: [0, w], horizontal: false, size: u * 0.042, fmt });
       // the last value, when the line is fully drawn
-      if (revealed >= 1) { ctx.font = FONT(p, host, u * 0.055, 800); ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.textAlign = pts[pts.length - 1][0] > w - u * 0.12 ? 'right' : 'left'; ctx.fillText(fmt(data[data.length - 1].value), Math.min(w - u * 0.01, pts[pts.length - 1][0] + u * 0.015), pts[pts.length - 1][1] - u * 0.03); }
+      if (revealed >= 1) { ctx.font = FONT(p, host, u * 0.055, 800); ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.textAlign = pts[pts.length - 1][0] > w - u * 0.12 ? 'right' : 'left'; ctx.fillText(fmt(data[data.length - 1].shown), Math.min(w - u * 0.01, pts[pts.length - 1][0] + u * 0.015), pts[pts.length - 1][1] - u * 0.03); }
       ctx.restore();
     },
   },
@@ -495,12 +544,13 @@ const donutNode = {
   render: {
     canvas2d(ctx, p, host) {
       const fmt = numberer(p, host);
-      const data = seriesOf(p, host);
+      const data = movingSeries(p, host, 'zero').data;
       if (!data.length) return;
       const [w, h] = p.size;
       const u = Math.min(w, h);
       const t = host.t - (host.layerIn ?? 0);
-      const arcs = donutArcs(data.map((d) => d.value));
+      const arcs = donutArcs(data.map((d) => Math.max(0, d.value)));
+      const rank = revealRank(p.order, data.map((d) => d.label));
       const outside = p.labels === 'outside';
       const r = Math.max(0, Math.min(w, h) / 2 - u * (outside ? 0.26 : 0.06)), thickness = r * Math.max(0, Math.min(2, p.thickness));
       const pct = (share) => formatNumber(share * 100, { format: 'percentage', decimals: share < 0.1 ? 1 : 0, lang: host.lang });
@@ -508,18 +558,20 @@ const donutNode = {
       ctx.lineCap = 'butt';
       data.forEach((d, i) => {
         const { a0, share } = arcs[i];
-        const sweep = (arcs[i].a1 - a0) * ease_(Math.min(1, Math.max(0, (t - i * stagger) / 0.6)));
+        const sweep = (arcs[i].a1 - a0) * ease_(Math.min(1, Math.max(0, (t - rank[i] * stagger) / 0.6)));
         if (sweep <= 0) return;
+        ctx.globalAlpha = d.weight * focusAlpha(p.focus, d.label, p.focusAmount);
         // each slice in its own turn of the palette: the accent first, then its tints
         ctx.strokeStyle = p.style && p.style !== 'plain' ? lookOf(p, host).colour(i) : sliceColor(i, data.length);
         ctx.lineWidth = thickness;
         ctx.beginPath(); ctx.arc(0, 0, r - thickness / 2, a0, a0 + sweep); ctx.stroke();
-        if (p.labels !== 'outside' && p.labels !== 'none' && p.showPercents && share >= 0.06 && (t - i * stagger) > 0.45) {
+        if (p.labels !== 'outside' && p.labels !== 'none' && p.showPercents && share >= 0.06 && (t - rank[i] * stagger) > 0.45) {
           const mid = a0 + (arcs[i].a1 - a0) / 2, lr = r - thickness / 2;
           ctx.font = FONT(p, host, u * 0.055, 800);
           ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(pct(share), Math.cos(mid) * lr, Math.sin(mid) * lr);
         }
+        ctx.globalAlpha = 1;
       });
       if (outside && t > 0.6) {
         const size = Math.max(10, u * 0.042), spots = outsideLabels(arcs.map((a) => (a.a0 + a.a1) / 2), r, size * 1.35, h / 2 - size);
@@ -533,6 +585,82 @@ const donutNode = {
       if (p.innerLabel) { ctx.font = FONT(p, host, u * 0.085, 800); ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.innerLabel, 0, 0); }
     },
   },
+};
+
+// ── P6: data in motion ───────────────────────────────────────
+const lerp_ = (a, b, k) => a + (b - a) * k;
+/**
+ * A data set on its way to another (plan P6), at k from 0 to 1, matched by label: a value slides to its new one, an item
+ * moves to its new place (`at`, fractional), one that leaves fades out (`weight`), one that comes fades in from nothing,
+ * or, with enter 'neighbour', from the point before it (a line growing a new point). `shown` is the number to write,
+ * whole while both ends are whole, so a counter rolls like one.
+ */
+export function tweenSeries(from, to, k, enter = 'zero') {
+  const whole = (d) => ({ ...d, shown: d.value });
+  if (!to || !(k > 0)) return from.map((d, i) => ({ ...whole(d), at: i, weight: 1 }));
+  if (k >= 1) return to.map((d, i) => ({ ...whole(d), at: i, weight: 1 }));
+  const key = (d) => String(d.label);
+  const toAt = new Map(to.map((d, i) => [key(d), i])), fromAt = new Map(from.map((d, i) => [key(d), i]));
+  const roll = (a, b) => { const v = lerp_(a, b, k); return { value: v, shown: Number.isInteger(a) && Number.isInteger(b) ? Math.round(v) : v }; };
+  const out = [];
+  from.forEach((d, i) => {
+    const j = toAt.get(key(d));
+    if (j === undefined) out.push({ ...d, ...roll(d.value, enter === 'zero' ? 0 : d.value), at: i, weight: 1 - k });
+    else out.push({ ...d, ...roll(d.value, to[j].value), at: lerp_(i, j, k), weight: 1 });
+  });
+  to.forEach((d, j) => {
+    if (fromAt.has(key(d))) return;
+    const before = enter === 'neighbour' && j > 0 ? fromAt.get(key(to[j - 1])) : undefined;
+    if (before !== undefined) out.push({ ...d, ...roll(from[before].value, d.value), at: lerp_(before, j, k), weight: 1 });
+    else out.push({ ...d, ...roll(0, d.value), at: j, weight: k });
+  });
+  return out.sort((a, b) => a.at - b.at);
+}
+/** a chart's data at this frame: its values, on their way to the next ones while `change` runs (plan P6) */
+function movingSeries(p, host, enter) {
+  const from = seriesOf(p, host);
+  const k = ease_(Math.max(0, Math.min(1, Number(p.change) || 0)));
+  if (!(k > 0) || (!p.thenValues && !p.thenData)) return { data: tweenSeries(from, null, 0), n: from.length, k: 0, from, to: from };
+  const to = seriesOf({ ...p, values: p.thenValues ?? p.values, data: p.thenData ?? null }, host);
+  return { data: tweenSeries(from, to, k, enter), n: lerp_(from.length, to.length, k), k, from, to };
+}
+/** where an item comes in a reveal told in the order of a story (plan P6): its place in `order` (labels or places from 1), the rest after, in theirs */
+export function revealRank(order, labels) {
+  const list = Array.isArray(order) ? order : [];
+  if (!list.length) return labels.map((_, i) => i);
+  const rank = labels.map((l, i) => { const at = list.findIndex((o) => (typeof o === 'number' ? o - 1 === i : String(o).toLowerCase() === String(l).toLowerCase())); return at; });
+  let next = list.length;
+  return rank.map((r) => (r >= 0 ? r : next++));
+}
+/** how much an item steps back while another is put forward (plan P6): 1 for the one in focus or with none, down to 0.2 */
+export const focusAlpha = (focus, name, amount) => (!focus || String(focus).toLowerCase() === String(name).toLowerCase() ? 1 : 1 - 0.8 * Math.max(0, Math.min(1, Number(amount) || 0)));
+
+/** a closed outline, k points to each of its four sides: a bar's rectangle, or a ring's slice (plan P6: bars into a donut) */
+export function rectOutline(x, y, w, h, k) {
+  const out = [];
+  for (let i = 0; i < k; i++) out.push([x + (w * i) / k, y]);
+  for (let i = 0; i < k; i++) out.push([x + w, y + (h * i) / k]);
+  for (let i = 0; i < k; i++) out.push([x + w - (w * i) / k, y + h]);
+  for (let i = 0; i < k; i++) out.push([x, y + h - (h * i) / k]);
+  return out;
+}
+export function sliceOutline(cx, cy, r0, r1, a0, a1, k) {
+  const out = [];
+  for (let i = 0; i < k; i++) { const a = a0 + ((a1 - a0) * i) / k; out.push([cx + Math.cos(a) * r1, cy + Math.sin(a) * r1]); }
+  for (let i = 0; i < k; i++) { const r = r1 - ((r1 - r0) * i) / k; out.push([cx + Math.cos(a1) * r, cy + Math.sin(a1) * r]); }
+  for (let i = 0; i < k; i++) { const a = a1 - ((a1 - a0) * i) / k; out.push([cx + Math.cos(a) * r0, cy + Math.sin(a) * r0]); }
+  for (let i = 0; i < k; i++) { const r = r0 + ((r1 - r0) * i) / k; out.push([cx + Math.cos(a0) * r, cy + Math.sin(a0) * r]); }
+  return out;
+}
+
+/** the props that set data in motion (plan P6) */
+const MOTION = {
+  thenValues: { type: 'json', default: null, nullable: true, label: 'Next values', group: 'Motion', animatable: false, description: 'the data the chart moves to while « Change » runs from 0 to 1; matched by label' },
+  thenData: { type: 'asset', assetType: 'json', default: null, nullable: true, label: 'Next data set', group: 'Motion', animatable: false },
+  change: { type: 'number', default: 0, min: 0, max: 1, step: 0.01, label: 'Change', group: 'Motion', description: '0: the values, 1: the next ones; keyframe it to move from one to the other' },
+  order: { type: 'json', default: null, nullable: true, label: 'Reveal order', group: 'Motion', animatable: false, description: 'labels or places from 1, in the order the story shows them; empty: left to right' },
+  focus: { type: 'string', default: '', label: 'Put forward', group: 'Motion', animatable: false, description: 'a label (or a series) to keep bright while the rest steps back' },
+  focusAmount: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: 'Step back', group: 'Motion', description: 'how far the rest steps back; keyframe it from 0' },
 };
 
 // the slices' turns: the accent, then tints of it, so a chart reads as one family
@@ -1293,13 +1421,14 @@ const seriesNode = {
             pts.forEach((pt) => { if (!pt) return; if (!started) { ctx.moveTo(pt[0], pt[1]); started = true; } else ctx.lineTo(pt[0], pt[1]); });
             for (let i = base.length - 1; i >= 0; i--) if (pts[i]) ctx.lineTo(base[i][0], base[i][1]);
             ctx.closePath();
-            ctx.globalAlpha = stacked ? 0.9 : 0.35; ctx.fillStyle = colour(k); ctx.fill(); ctx.globalAlpha = 1;
+            ctx.globalAlpha = (stacked ? 0.9 : 0.35) * focusAlpha(p.focus, s.name, p.focusAmount); ctx.fillStyle = colour(k); ctx.fill(); ctx.globalAlpha = 1;
           }
+          ctx.globalAlpha = focusAlpha(p.focus, s.name, p.focusAmount);
           ctx.strokeStyle = colour(k); ctx.lineWidth = Math.max(2, u * 0.006); ctx.lineJoin = 'round';
           ctx.beginPath();
           let pen = false;
           pts.forEach((pt) => { if (!pt) { pen = false; return; } if (!pen) { ctx.moveTo(pt[0], pt[1]); pen = true; } else ctx.lineTo(pt[0], pt[1]); });
-          ctx.stroke();
+          ctx.stroke(); ctx.globalAlpha = 1;
         });
         drawMarks(ctx, marksOf(p, series[0].values, labels), { band: p.bandColor, at: (v) => y1 - (v / top) * across, point: (i, v) => [x0 + slot * (i + 0.5), y1 - (v / top) * across], span: [x0, x1], horizontal: false, size, fmt });
         ctx.restore();
@@ -1313,8 +1442,10 @@ const seriesNode = {
           else { const v = s.values[i]; if (!Number.isFinite(v)) return; from = 0; to = Math.max(0, v); thick = inner / series.length; at = gap + k * thick; }
           const a = scale(from), b = scale(to);
           if (b - a <= 0) return;
+          ctx.globalAlpha = focusAlpha(p.focus, s.name, p.focusAmount);
           if (horizontal) fillBar(ctx, x0 + a, y0 + slot * i + at, b - a, Math.max(1, thick * 0.94), colour(k), stacked ? { ...look, corner: 0, cornerPx: 0 } : look, p, u, picture);
           else fillBar(ctx, x0 + slot * i + at, y1 - b, Math.max(1, thick * 0.94), b - a, colour(k), stacked ? { ...look, corner: 0, cornerPx: 0 } : look, p, u, picture);
+          ctx.globalAlpha = 1;
         });
       });
       // the marks over the bars (a percent chart's scale is the share, so its goal is a share too); a note on the first series, or on the totals when stacked
@@ -2226,14 +2357,17 @@ const tableNode = {
   },
 };
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.15.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.16.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
 /** the charts whose numbers are written with a format (plan P5.1) */
 /** the charts that carry marks over their data (plan P5.3) */
 const MARKED = new Set(['chart.bar', 'chart.line', 'chart.series']);
 /** the charts with a look (plan P5.4) */
 const LOOKED = new Set(['chart.bar', 'chart.series', 'chart.donut']);
+/** the charts whose data moves (plan P6); the series chart puts one series forward */
+const MOVING = new Set(['chart.bar', 'chart.line', 'chart.donut']);
+const FOCUS = { focus: MOTION.focus, focusAmount: MOTION.focusAmount };
 const NUMBERED = new Set(['chart.bar', 'chart.line', 'chart.donut', 'chart.series', 'chart.gauge', 'chart.waterfall', 'chart.funnel', 'chart.heatmap', 'chart.treemap', 'chart.bubbles', 'chart.histogram', 'chart.pyramid', 'chart.sankey']);
-export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, sankeyNode, ganttNode, bumpNode, cloudNode, tableNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...(NUMBERED.has(n.type) ? NUMBERS : {}), ...n.props, ...(MARKED.has(n.type) ? MARKS : {}), ...(LOOKED.has(n.type) ? LOOK : {}), direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
+export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, sankeyNode, ganttNode, bumpNode, cloudNode, tableNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...(NUMBERED.has(n.type) ? NUMBERS : {}), ...n.props, ...(MARKED.has(n.type) ? MARKS : {}), ...(LOOKED.has(n.type) ? LOOK : {}), ...(MOVING.has(n.type) ? MOTION : n.type === 'chart.series' ? FOCUS : {}), direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chartTool];
 export const checks = [chartCheck];
 export const presets = [
@@ -2260,6 +2394,16 @@ export const messages = {
     'Curve': 'Courbure', 'Fill under': 'Remplir dessous', 'Dots': 'Points', 'Draw over': 'Tracé en', 'Text colour': 'Couleur du texte',
     'Thickness': 'Épaisseur', 'Centre text': 'Texte central', 'Percents': 'Pourcentages',
     'Data set': 'Jeu de données', 'Chart title': 'Titre du graphique', 'Add a chart': 'Ajouter un graphique',
+    'Motion': 'Mouvement', 'Next values': 'Valeurs suivantes', 'Next data set': 'Jeu de données suivant', 'Change': 'Passage', 'Reveal order': 'Ordre d’apparition', 'Put forward': 'Mettre en avant', 'Step back': 'Effacer le reste', 'Into a donut': 'En anneau', 'Show from': 'Montrer de', 'Show to': 'Montrer jusqu’à', 'Live point': 'Point en direct',
+    'the data the chart moves to while « Change » runs from 0 to 1; matched by label': 'les données vers lesquelles le graphique passe quand « Passage » va de 0 à 1 ; reliées par leur nom',
+    '0: the values, 1: the next ones; keyframe it to move from one to the other': '0 : les valeurs, 1 : les suivantes ; posez-y des images clés pour passer des unes aux autres',
+    'labels or places from 1, in the order the story shows them; empty: left to right': 'des noms ou des places à partir de 1, dans l’ordre où le récit les montre ; vide : de gauche à droite',
+    'a label (or a series) to keep bright while the rest steps back': 'un nom (ou une série) qui reste vif pendant que le reste s’efface',
+    'how far the rest steps back; keyframe it from 0': 'à quel point le reste s’efface ; animez-le depuis 0',
+    '0: bars, 1: a donut of the same values; keyframe it to turn one into the other': '0 : des barres, 1 : un anneau des mêmes valeurs ; animez-le pour passer de l’un à l’autre',
+    'the first point shown, from 1; 0: the start; keyframe it to zoom on a period': 'le premier point montré, à partir de 1 ; 0 : le début ; animez-le pour zoomer sur une période',
+    'the last point shown; 0: the end': 'le dernier point montré ; 0 : la fin',
+    'the last point beats; with « Next values » holding one more point, it slides in': 'le dernier point bat ; si « Valeurs suivantes » a un point de plus, il arrive en glissant',
     'Look': 'Apparence', 'Style': 'Style', 'Corners': 'Coins', 'Gradient': 'Dégradé', 'Picture in the bars': 'Image dans les barres', 'plain': 'tels quels', 'soft': 'doux', 'bold': 'appuyé', 'minimal': 'épuré', 'project': 'couleurs du projet',
     "its corners, its grid, its weight and its colours; « project »: the project's colours": 'ses coins, sa grille, sa graisse et ses couleurs ; « couleurs du projet » : celles du projet',
     "-1: the style's own": '-1 : ceux du style', 'each bar fading towards its foot': 'chaque barre s’estompant vers son pied', 'a picture showing through each bar': 'une image visible à travers chaque barre',
