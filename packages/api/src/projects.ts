@@ -122,7 +122,7 @@ export async function projectInfo(bucket: Bucket, id: string) {
 
 export async function updateProject(bucket: Bucket, id: string, req: Request) {
   const m = await readManifest(bucket, id);
-  const b = await readJson<{ name?: string; thumbnail?: string | null }>(req);
+  const b = await readJson<{ name?: string; thumbnail?: string | null; template?: boolean }>(req);
   if (b.name !== undefined) {
     const name = String(b.name).trim();
     if (!name || name.length > 200) throw new HttpError(400, 'invalid name');
@@ -133,6 +133,10 @@ export async function updateProject(bucket: Bucket, id: string, req: Request) {
     if (!/^thumbnail\.(webp|png|jpg)$/.test(b.thumbnail)) throw new HttpError(400, 'thumbnail: thumbnail.webp, .png or .jpg');
     m.thumbnail = b.thumbnail;
   }
+  // one of the person's templates, or no longer (plan S2.3)
+  if (b.template === true) m.template = true;
+  else if (b.template === false) delete m.template;
+  else if (b.template !== undefined) throw new HttpError(400, 'template: true or false');
   m.modified = new Date().toISOString();
   return json(await writeManifest(bucket, m));
 }
@@ -149,7 +153,9 @@ export async function duplicateProject(bucket: Bucket, id: string, req: Request)
   const b = await readJson<{ name?: string }>(req).catch(() => ({}) as { name?: string });
   const name = (b.name ?? `${src.name} (copy)`).trim().slice(0, 200);
   const now = new Date().toISOString();
-  const m: Manifest = { ...src, id: await freeId(bucket, name), name, created: now, modified: now };
+  // a copy is a project of its own: a template's copy is not a template (plan S2.3)
+  const { template: _template, ...kept } = src;
+  const m: Manifest = { ...kept, id: await freeId(bucket, name), name, created: now, modified: now };
   for (const o of await allKeys(bucket, key(id))) {
     const path = o.key.slice(key(id).length);
     if (path === MANIFEST || path.startsWith('renders/') || isChatPath(path)) continue;

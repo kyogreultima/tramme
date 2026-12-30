@@ -49,6 +49,9 @@ pub struct Manifest {
     pub thumbnail: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app: Option<String>,
+    /// offered on the home screen as one of the person's templates (plan S2.3)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<bool>,
 }
 
 const ID: fn(&str) -> bool = |id| {
@@ -289,6 +292,7 @@ pub fn new_project(
         duration: Some(duration),
         thumbnail: None,
         app: Some("tramme".into()),
+        template: None,
     };
     let doc = serde_json::json!({
         "schema": "tramme/1",

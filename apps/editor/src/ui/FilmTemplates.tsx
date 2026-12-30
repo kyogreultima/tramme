@@ -9,7 +9,10 @@ import { Renderer } from '@tramme/render';
 import { FILM_FORMATS, FILMS, filmSeconds, previewFilm, type FilmFormat, type FilmTemplate, type FilmUsage } from '../films.ts';
 import { S } from '../state.ts';
 import { t } from '../i18n/index.ts';
+import type { Manifest } from '@tramme/project';
+import { api } from '../api.ts';
 import { Seg } from './controls.tsx';
+import { Icon } from './icons.tsx';
 
 const USAGES: FilmUsage[] = ['sell', 'inform', 'people', 'celebrate'];
 const USAGE_LABEL: Record<FilmUsage, () => string> = { sell: () => t('films.usage.sell'), inform: () => t('films.usage.inform'), people: () => t('films.usage.people'), celebrate: () => t('films.usage.celebrate') };
@@ -25,7 +28,7 @@ const docOf = (f: FilmTemplate, format: FilmFormat, reg: Registry) => {
 };
 let stills: Promise<unknown> = Promise.resolve();
 
-export function FilmTemplates({ onUse, busy }: { onUse: (f: FilmTemplate, format: FilmFormat) => void; busy: boolean }) {
+export function FilmTemplates({ onUse, busy, mine = [], onUseMine }: { onUse: (f: FilmTemplate, format: FilmFormat) => void; busy: boolean; mine?: Manifest[]; onUseMine?: (m: Manifest) => void }) {
   const [usage, setUsage] = useState<'all' | FilmUsage>('all');
   const [format, setFormat] = useState<FilmFormat>('16:9');
   const shown = FILMS.filter((f) => usage === 'all' || f.usage === usage);
@@ -41,6 +44,22 @@ export function FilmTemplates({ onUse, busy }: { onUse: (f: FilmTemplate, format
         </div>
         <Seg size="sm" value={format} ariaLabel={t('films.format')} options={(Object.keys(FILM_FORMATS) as FilmFormat[]).map((k) => [k, k])} onChange={(v) => setFormat(v as FilmFormat)} />
       </div>
+      {mine.length > 0 && (
+        <div class="templates-mine" data-mine>
+          <h3 class="templates-sub">{t('films.mine')}</h3>
+          <div class="templates-grid">
+            {mine.map((m) => (
+              <button key={m.id} class="template card interactive" disabled={busy} data-mine-id={m.id} title={t('films.use')} onClick={() => onUseMine?.(m)}>
+                <span class="template-thumb" style={{ aspectRatio: `${m.width ?? 16} / ${m.height ?? 9}` }}>
+                  {m.thumbnail ? <img src={`${api.fileUrl(m.id, m.thumbnail)}?v=${encodeURIComponent(m.modified)}`} alt="" loading="lazy" /> : <Icon name="film" />}
+                </span>
+                <span class="example-text"><b>{m.name}</b>{m.width && m.height ? <span class="faint mono">{m.width}×{m.height}{m.duration ? ` · ${t('films.seconds', { n: Math.round(m.duration) })}` : ''}</span> : null}</span>
+              </button>
+            ))}
+          </div>
+          <h3 class="templates-sub">{t('films.provided')}</h3>
+        </div>
+      )}
       <div class="templates-grid">
         {shown.map((f) => <Tile key={`${f.id}|${format}`} f={f} format={format} busy={busy} onUse={() => onUse(f, format)} />)}
       </div>

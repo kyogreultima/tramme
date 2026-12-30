@@ -8025,7 +8025,13 @@
       "line": "Un voyage va tout changer.",
       "name": "La Longue Route",
       "date": "Au cinéma le 12 juillet"
-    }
+    },
+    "mine": "Vos modèles",
+    "provided": "Modèles de l’application",
+    "make": "En faire un modèle",
+    "unmake": "Ne plus en faire un modèle",
+    "made": "{name} est maintenant un de vos modèles",
+    "unmade": "{name} n’est plus un de vos modèles"
   },
   "fill": {
     "title": "Remplir",

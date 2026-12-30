@@ -145,6 +145,24 @@ export function storageContract(name: string, makeBucket: () => Bucket) {
       expect(list.map((x) => x.id)).toEqual([copy.id]);
     });
 
+    it('marks a project as one of the person\'s templates, and a copy of it as a project of its own (plan S2.3)', async () => {
+      const { call, create } = setup();
+      const m = await create({ name: 'Mine' });
+      const patch = (body: unknown) => call(`/api/projects/${m.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      const on = (await (await patch({ template: true })).json()) as Manifest;
+      expect(on.template).toBe(true);
+      expect(((await (await call('/api/projects')).json()) as Manifest[]).find((x) => x.id === m.id)?.template).toBe(true);
+      const copy = (await (await call(`/api/projects/${m.id}/duplicate`, { method: 'POST', body: JSON.stringify({ name: 'From mine' }) })).json()) as Manifest;
+      expect(copy.name).toBe('From mine');
+      expect(copy.template).toBeUndefined();
+      expect((await patch({ template: 'yes' })).status).toBe(400);
+      const off = (await (await patch({ template: false })).json()) as Manifest;
+      expect('template' in off).toBe(false);
+      // a rename says nothing of it, and leaves it as it is
+      await patch({ template: true });
+      expect(((await (await patch({ name: 'Mine again' })).json()) as Manifest).template).toBe(true);
+    });
+
     it('puts a large file together from its parts', async () => {
       const { call, create } = setup();
       const m = await create();

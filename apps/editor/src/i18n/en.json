@@ -5402,7 +5402,13 @@
       "line": "One trip will change everything.",
       "name": "The Long Road",
       "date": "In cinemas 12 July"
-    }
+    },
+    "mine": "Your templates",
+    "provided": "Templates of the app",
+    "make": "Make it a template",
+    "unmake": "No longer a template",
+    "made": "{name} is now one of your templates",
+    "unmade": "{name} is no longer one of your templates"
   },
   "fill": {
     "title": "Fill",

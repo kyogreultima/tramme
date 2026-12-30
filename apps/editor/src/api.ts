@@ -175,7 +175,7 @@ export const api = {
   create: (opts: { id?: string; name: string; width?: number; height?: number; fps?: number; duration?: number; created?: string; empty?: boolean }, place?: 'cloud') =>
     call<Manifest>(place ? `/api/projects?place=${place}` : '/api/projects', jsonInit('POST', opts)),
   info: (id: string) => call<{ manifest: Manifest; files: ProjectFile[] }>(P(id)),
-  update: (id: string, patch: { name?: string; thumbnail?: string | null }) => call<Manifest>(P(id), jsonInit('PATCH', patch)),
+  update: (id: string, patch: { name?: string; thumbnail?: string | null; template?: boolean }) => call<Manifest>(P(id), jsonInit('PATCH', patch)),
 
   // ── the plugin library, shared by the projects ─────────────────
   library: () => call<{ name: string; size: number; modified: string }[]>('/api/library'),

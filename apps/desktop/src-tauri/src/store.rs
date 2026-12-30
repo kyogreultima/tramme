@@ -130,6 +130,8 @@ pub struct CreateBody {
 pub struct UpdateBody {
     pub name: Option<String>,
     pub thumbnail: Option<Option<String>>,
+    #[serde(default)]
+    pub template: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -480,6 +482,12 @@ impl Store {
             }
             None => {}
         }
+        // one of the person's templates, or no longer (plan S2.3)
+        match body.template {
+            Some(true) => m.template = Some(true),
+            Some(false) => m.template = None,
+            None => {}
+        }
         self.touch(&mut m)?;
         Ok(m)
     }
@@ -512,6 +520,8 @@ impl Store {
             duration: src.duration,
             thumbnail: src.thumbnail.clone(),
             app: src.app.clone(),
+            // a copy is a project of its own: a template's copy is not a template
+            template: None,
         };
         for f in self.all_file_data(id) {
             if f.path == MANIFEST || f.path.starts_with("renders/") || format::is_chat_path(&f.path) {
@@ -1169,12 +1179,30 @@ mod tests {
         let (store, _dir) = store();
         let m = create(&store);
         store.put_file(&m.id, "thumbnail.webp", b"pic", None).unwrap();
-        let m2 = store.update_project(&m.id, UpdateBody { name: Some("Autre".into()), thumbnail: Some(Some("thumbnail.webp".into())) }).unwrap();
+        let m2 = store.update_project(&m.id, UpdateBody { name: Some("Autre".into()), thumbnail: Some(Some("thumbnail.webp".into())), template: None }).unwrap();
         assert_eq!(m2.name, "Autre");
         assert_eq!(m2.thumbnail.as_deref(), Some("thumbnail.webp"));
-        assert_eq!(store.update_project(&m.id, UpdateBody { name: None, thumbnail: Some(Some("other.webp".into())) }).unwrap_err().status, 400);
-        let m3 = store.update_project(&m.id, UpdateBody { name: None, thumbnail: Some(None) }).unwrap();
+        assert_eq!(store.update_project(&m.id, UpdateBody { name: None, thumbnail: Some(Some("other.webp".into())), template: None }).unwrap_err().status, 400);
+        let m3 = store.update_project(&m.id, UpdateBody { name: None, thumbnail: Some(None), template: None }).unwrap();
         assert_eq!(m3.thumbnail, None);
+    }
+
+    #[test]
+    fn update_template_and_its_copy() {
+        let (store, _dir) = store();
+        let m = create(&store);
+        let on = store.update_project(&m.id, UpdateBody { name: None, thumbnail: None, template: Some(true) }).unwrap();
+        assert_eq!(on.template, Some(true));
+        assert!(serde_json::to_string(&on).unwrap().contains("\"template\":true"));
+        // a copy is a project of its own, not a template
+        let copy = store.duplicate_project(&m.id, DuplicateBody::default()).unwrap();
+        assert_eq!(copy.template, None);
+        let off = store.update_project(&m.id, UpdateBody { name: None, thumbnail: None, template: Some(false) }).unwrap();
+        assert_eq!(off.template, None);
+        assert!(!serde_json::to_string(&off).unwrap().contains("template"));
+        // a body that says nothing of it leaves it as it is
+        let body: UpdateBody = serde_json::from_str(r#"{"name":"Encore"}"#).unwrap();
+        assert_eq!(body.template, None);
     }
 
     // ── the raw bucket ───────────────────────────────────────────

@@ -82,6 +82,8 @@ export const ManifestSchema = z.strictObject({
   duration: z.number().positive().optional(),
   thumbnail: z.string().optional(),
   app: z.string().optional(),
+  /** offered on the home screen as one of the person's templates (plan S2.3) */
+  template: z.boolean().optional(),
 });
 export type Manifest = z.infer<typeof ManifestSchema>;
 

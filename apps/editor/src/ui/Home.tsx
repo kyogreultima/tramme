@@ -29,6 +29,7 @@ import { handheld, Modal, longPress, openMenu, Seg, Select } from './controls.ts
 import { Icon } from './icons.tsx';
 import { FilmTemplates } from './FilmTemplates.tsx';
 import { filmArchive, type FilmFormat, type FilmTemplate } from '../films.ts';
+import { fromMyTemplate, makeTemplate, unmakeTemplate } from '../my-templates.ts';
 import { Brand } from './Logo.tsx';
 import { ModelPicker } from './ModelPicker.tsx';
 import { Overlays } from './shell.tsx';
@@ -371,6 +372,8 @@ export function Home() {
     // shipped with the app, checked: their code never asks
     return importArchive(await r.blob(), p, { ask: null });
   });
+  /** one of the person's templates made into a project: a fresh copy, named after it, opened */
+  const useMine = (m: Manifest) => run(t('films.making', { name: m.name }), async () => fromMyTemplate(m, m.name));
   /** a template made into a project: the film built in this format, its music synthesised, imported as an example is (shipped code: nothing asks) */
   const useTemplate = (f: FilmTemplate, format: FilmFormat) => run(t('films.making', { name: f.title() }), async (p) =>
     importArchive(await filmArchive(f, format, S.registry.peek()), p, { ask: null }));
@@ -395,6 +398,11 @@ export function Home() {
     { label: t('common.open'), icon: 'folder', onClick: () => open(m.id) },
     { label: t('common.rename'), icon: 'edit', onClick: () => setDialog({ kind: 'rename', m }) },
     { label: t('common.duplicate'), icon: 'copy', onClick: async () => { try { await api.duplicate(m.id); refresh(); } catch (x) { toast(t('home.couldNotDuplicateError', { error: (x as Error).message }), 'error'); } } },
+    // one of the person's templates, offered beside the app's (plan S2.3)
+    { label: m.template ? t('films.unmake') : t('films.make'), icon: 'grid4', onClick: async () => {
+      try { await (m.template ? unmakeTemplate(m.id) : makeTemplate(m.id, S.registry.peek())); refresh(); toast(m.template ? t('films.unmade', { name: m.name }) : t('films.made', { name: m.name }), 'info'); }
+      catch (x) { toast((x as Error).message, 'error'); }
+    } },
     { label: t('home.saveToComputerTramme'), icon: 'download', onClick: async () => {
       try {
         const r = await fetch(api.exportUrl(m.id));
@@ -467,7 +475,7 @@ export function Home() {
             return <div class="cards">{shown.map((m) => <Card key={m.id} m={m} onMenu={(e) => menu(e, m)} />)}</div>;
           })()}
         </section>
-        <FilmTemplates busy={!!busy} onUse={useTemplate} />
+        <FilmTemplates busy={!!busy} onUse={useTemplate} mine={(projects ?? []).filter((m) => m.template)} onUseMine={useMine} />
         {examples.length > 0 && (
           <section data-tour="home-examples">
             <div class="home-h"><h2>{t('home.examples')}</h2><span class="faint">{t('home.aCopyBecomesYour')}</span></div>

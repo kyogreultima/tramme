@@ -6,7 +6,7 @@
 //   GET    /api/projects                        manifests, most recent first
 //   POST   /api/projects                        new project {name, width, height, fps, duration, empty?}
 //   GET    /api/projects/:id                    manifest and file list
-//   PATCH  /api/projects/:id                    rename {name}, thumbnail
+//   PATCH  /api/projects/:id                    rename {name}, thumbnail, template
 //   DELETE /api/projects/:id
 //   POST   /api/projects/:id/duplicate          {name?}
 //   GET    /api/projects/:id/export             the project as a .tramme archive
