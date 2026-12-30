@@ -366,6 +366,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Settings: each setting shows its default, each section can put its defaults back, settings save to a file and read back (money and permission choices stay out), and the project's own settings have a group of their own.
 - Appearance settings: a compact density and a text size from 90 to 130 %, applied before the first paint.
 - Appearance settings: an accent colour checked on every theme, and a high-contrast theme (7:1 text, visible outlines, nothing see-through).
+- Nothing lost when a tab closes: each change and the words being typed are kept in the browser at once and come back at the next opening.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -494,6 +495,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The home screen's template previews draw again: their silent preview no longer names the music it leaves out.
 - Refractive glass theme: words on floating controls and menus stay readable over a dark picture, and the glass stays frosted on computers where bending the picture slows the interface.
 - Guided tours: they wait until the interface is left alone, never open over a window, stand beside what they describe (a sheet on a phone) and offer « Never again ».
+- Escape in a text field gives the typed words up instead of saving them.
 
 ## [0.39.1] - 2026-12-07
 

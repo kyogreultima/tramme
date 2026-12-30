@@ -17,7 +17,7 @@ import { fromLaterVersion, upgradeDoc, type Op, type TrammeDoc } from '@tramme/c
 import { addVersion, bigChange, workTime } from './versions.ts';
 import { api } from './api.ts';
 import { preview } from './preview.ts';
-import { comp, commit, hooks, load, S, screenDoc, select, setTime, undo } from './state.ts';
+import { bringBackUnsaved, comp, commit, hooks, load, S, screenDoc, select, setTime, undo } from './state.ts';
 import { measureRhythm } from './critic/rhythm.ts';
 import { transcribeAsset } from './speech.ts';
 import { aiRoute, callTool, chat, chatId, decided, loadChats, runTool, watchCompanion } from './ai/index.ts';
@@ -124,6 +124,8 @@ async function openProject(id: string) {
   lift();
   // the opening, measured (plan S13.1): the shell drawn, then the first picture (preview.ts), then the media
   performance.mark('tramme:shell');
+  // a change this browser kept and the server never received (a tab closed before its save): brought back (plan S13.2)
+  void bringBackUnsaved().catch((e) => console.warn('[tramme] recovery:', (e as Error).message));
   loadChats(info.files).catch((e) => console.warn('[tramme] conversations :', (e as Error).message)).finally(startProject);
   await preview.start();
   // a video too heavy for this machine's preview: a proxy offered, once (proxy-offer.ts)

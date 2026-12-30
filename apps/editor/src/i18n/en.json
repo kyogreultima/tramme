@@ -5941,5 +5941,9 @@
     "shortcut": "A keyboard shortcut does nothing",
     "shortcutCause": "The key is given to two commands, or the cursor is in a field where keys type letters.",
     "shortcutFix": "Click on the picture or the timeline first. In Settings, Shortcuts, keys given twice are shown and can be changed."
+  },
+  "recovery": {
+    "label": "Changes not saved last time",
+    "broughtBack": "The changes made last time and not saved yet are back."
   }
 }

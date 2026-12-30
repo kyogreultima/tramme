@@ -666,14 +666,14 @@ function Field({ def, value, ctx, label, onDraft, onCommit, onPick, address }: {
     case 'string':
       // a column of the layer's table (plan P3): chosen among the columns it has
       if (def.format === 'column' && def.columnsOf && address) return <ColumnField def={def} value={String(value ?? '')} ctx={ctx} address={address} onCommit={onCommit} />;
-      return <TextInput value={String(value ?? '')} onCommit={onCommit} label={tr(def.label)} />;
+      return <TextInput value={String(value ?? '')} onCommit={onCommit} onDraft={onDraft} onCancel={cancelDraft} label={tr(def.label)} />;
     case 'text':
       return def.format === 'code'
         // GLSL: in colour, its compile error at its line, examples for an effect or a shader layer (plan H15.2)
         ? <CodeEditor value={String(value ?? '')} onCommit={onCommit} error={address ? S.layerErrors.value.get(address.split('.')[0]) : null} examples={GLSL_EXAMPLES[address?.includes('.effects.') ? 'effect' : 'shader']} kind={address?.includes('.effects.') ? 'effect' : 'shader'} />
         // the text layer's text, in several styles (plan I3)
-        : def.rich ? <RichTextField value={value} onCommit={typed(ctx, onCommit)} />
-        : <TextInput area value={String(value ?? '')} onCommit={typed(ctx, onCommit)} label={tr(def.label)} />;
+        : def.rich ? <RichTextField value={value} onCommit={typed(ctx, onCommit)} onDraft={onDraft} onCancel={cancelDraft} />
+        : <TextInput area value={String(value ?? '')} onCommit={typed(ctx, onCommit)} onDraft={onDraft} onCancel={cancelDraft} label={tr(def.label)} />;
     case 'comp': {
       const opts = Object.entries(ctx.doc.compositions).filter(([id]) => id !== ctx.compId).map(([id, c]) => [id, c.name] as [string, string]);
       return <Select value={String(value ?? '')} options={[['', t('inspector.none')], ...opts]} onChange={(v) => onCommit(v || null)} />;

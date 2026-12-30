@@ -8582,5 +8582,9 @@
     "shortcut": "Un raccourci clavier ne fait rien",
     "shortcutCause": "La touche est donnée à deux commandes, ou le curseur est dans un champ où les touches tapent des lettres.",
     "shortcutFix": "Cliquez d’abord sur l’image ou la timeline. Dans Réglages, Raccourcis, les touches données deux fois sont montrées et peuvent être changées."
+  },
+  "recovery": {
+    "label": "Changements non enregistrés la dernière fois",
+    "broughtBack": "Les changements faits la dernière fois et pas encore enregistrés sont revenus."
   }
 }

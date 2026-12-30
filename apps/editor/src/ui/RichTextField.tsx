@@ -45,20 +45,24 @@ export function RichTools({ apply, class: cls = '', style }: { apply: (patch: (s
   );
 }
 
-export function RichTextField({ value, onCommit }: { value: unknown; onCommit: (v: RichText) => void }) {
+/** onDraft: the words as they are typed, before Enter or leaving the field: the picture follows them, and a tab closed meanwhile keeps them (plan S13.2) */
+export function RichTextField({ value, onCommit, onDraft, onCancel }: { value: unknown; onCommit: (v: RichText) => void; onDraft?: (v: RichText) => void; onCancel?: () => void }) {
   const [draft, setDraft] = useState<RichText | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const cur: RichText = draft ?? (isRuns(value) ? value : plainText(value));
   const words = plainText(cur);
   // Enter then the blur it causes: one commit, not two (each would be its own undo)
   const handled = useRef<RichText | null>(null);
+  const dropped = useRef(false);
   const done = () => {
-    if (draft === null || handled.current === draft) return;
+    // Escape gave the words up: the blur that follows commits nothing
+    if (draft === null || handled.current === draft || dropped.current) { dropped.current = false; return; }
     handled.current = draft;
     // typed marks made into runs, when asked for (a text already in runs is left as typed)
     const out = prefs.peek().quickMarks && typeof draft === 'string' ? quickStyle(draft, { highlight: HIGHLIGHT }) : draft;
     setDraft(null);
-    if (JSON.stringify(out) !== JSON.stringify(value)) onCommit(out);
+    // drafted as typed, the value shown is already the typed one: what was typed is committed all the same
+    if (onDraft || JSON.stringify(out) !== JSON.stringify(value)) onCommit(out);
   };
   /** the chosen passage, or nothing chosen */
   const chosen = (): [number, number] | null => { const el = area.current; return el && el.selectionEnd > el.selectionStart ? [el.selectionStart, el.selectionEnd] : null; };
@@ -76,11 +80,11 @@ export function RichTextField({ value, onCommit }: { value: unknown; onCommit: (
       <RichTools apply={apply} />
       <div class="field area">
         <textarea ref={area} value={words} spellcheck={false} rows={2}
-          onInput={(e) => { handled.current = null; const next = (e.target as HTMLTextAreaElement).value, c = changed(words, next); setDraft(editRuns(cur, c.from, c.to, c.insert)); }}
+          onInput={(e) => { handled.current = null; dropped.current = false; const next = (e.target as HTMLTextAreaElement).value, c = changed(words, next), edited = editRuns(cur, c.from, c.to, c.insert); setDraft(edited); onDraft?.(edited); }}
           onBlur={done}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); done(); (e.target as HTMLElement).blur(); }
-            if (e.key === 'Escape') { setDraft(null); (e.target as HTMLElement).blur(); }
+            if (e.key === 'Escape') { dropped.current = true; setDraft(null); onCancel?.(); (e.target as HTMLElement).blur(); }
           }} />
       </div>
       {isRuns(cur) && <div class="rich-preview" aria-hidden="true">{cur.map((r, i) => <span key={i} style={look(r.style)}>{r.text}</span>)}</div>}

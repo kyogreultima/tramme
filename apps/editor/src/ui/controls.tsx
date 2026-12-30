@@ -362,19 +362,27 @@ export function NumberField({ value, step = 1, min, max, unit, axis, onDraft, on
   );
 }
 
-export function TextInput({ value, onCommit, placeholder, mono, area, code, label }: { value: string; onCommit: (v: string) => void; placeholder?: string; mono?: boolean; area?: boolean; code?: boolean; /** its name for a screen reader, where no label element names it */ label?: string }) {
+export function TextInput({ value, onCommit, onDraft, onCancel, placeholder, mono, area, code, label }: {
+  value: string; onCommit: (v: string) => void;
+  /** the words as they are typed, before Enter or leaving the field: the picture follows them, and a tab closed meanwhile keeps them (plan S13.2) */
+  onDraft?: (v: string) => void; onCancel?: () => void;
+  placeholder?: string; mono?: boolean; area?: boolean; code?: boolean; /** its name for a screen reader, where no label element names it */ label?: string;
+}) {
   const [text, setText] = useState<string | null>(null);
   // Enter then the blur it causes: one commit, not two (each would be its own undo)
   const handled = useRef<string | null>(null);
-  const done = () => { if (text !== null && text !== value && handled.current !== text) { handled.current = text; onCommit(text); } setText(null); };
+  // drafted as typed, the value shown is already the typed one: what was typed is committed all the same
+  // Escape gave the words up: the blur that follows commits nothing
+  const dropped = useRef(false);
+  const done = () => { if (text !== null && !dropped.current && (onDraft || text !== value) && handled.current !== text) { handled.current = text; onCommit(text); } dropped.current = false; setText(null); };
   if (area || code) {
     return (
       <div class={`field area${code ? ' code' : ''}`}>
         <textarea value={text ?? value} placeholder={placeholder} aria-label={label} spellcheck={false} rows={code ? Math.min(12, Math.max(3, (text ?? value).split('\n').length + 1)) : 2}
-          onInput={(e) => { handled.current = null; setText((e.target as HTMLTextAreaElement).value); }} onBlur={done}
+          onInput={(e) => { handled.current = null; dropped.current = false; const v = (e.target as HTMLTextAreaElement).value; setText(v); onDraft?.(v); }} onBlur={done}
           onKeyDown={(e) => {
             if ((e.key === 'Enter' && (e.ctrlKey || e.metaKey)) || (e.key === 'Enter' && !code && !e.shiftKey)) { e.preventDefault(); done(); (e.target as HTMLElement).blur(); }
-            if (e.key === 'Escape') { setText(null); (e.target as HTMLElement).blur(); }
+            if (e.key === 'Escape') { dropped.current = true; setText(null); onCancel?.(); (e.target as HTMLElement).blur(); }
             if (e.key === 'Tab' && code) { e.preventDefault(); const el = e.target as HTMLTextAreaElement; const s = el.selectionStart; el.setRangeText('  ', s, el.selectionEnd, 'end'); setText(el.value); }
           }} />
       </div>
@@ -383,8 +391,8 @@ export function TextInput({ value, onCommit, placeholder, mono, area, code, labe
   return (
     <div class="field">
       <input value={text ?? value} placeholder={placeholder} aria-label={label} spellcheck={false} class={mono ? 'mono' : ''}
-        onInput={(e) => { handled.current = null; setText((e.target as HTMLInputElement).value); }} onBlur={done}
-        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setText(null); (e.target as HTMLInputElement).blur(); } }} />
+        onInput={(e) => { handled.current = null; dropped.current = false; const v = (e.target as HTMLInputElement).value; setText(v); onDraft?.(v); }} onBlur={done}
+        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { dropped.current = true; setText(null); onCancel?.(); (e.target as HTMLInputElement).blur(); } }} />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { isolatedDoc } from './layer-ops.ts';
 import type { DrawTool } from './draw-tools.ts';
 import { api, ApiError } from './api.ts';
 import { t } from './i18n/index.ts';
+import { dropUnsaved, keepUnsaved, unsavedOf } from './recovery.ts';
 
 export interface Proposal {
   id: string;
@@ -174,6 +175,39 @@ export function load(doc: TrammeDoc, project: Manifest, docUrl: string, etag: st
     S.version.value++;
     S.ready.value = true;
   });
+}
+
+/**
+ * A change this browser kept for the project open and the server never received (plan S13.2): brought back as one step
+ * that undo takes away. Made on the version the server has now, it saves as any change; made on an older one, the save
+ * meets the newer version and asks which to keep. Nothing kept, or nothing different: nothing happens.
+ */
+export async function bringBackUnsaved(): Promise<boolean> {
+  const id = S.project.peek()?.id;
+  if (!id || !history || laterDoc.peek().length) return false;
+  try { return await bringBack(id); } finally { recoveryLooked.value = id; }
+}
+async function bringBack(id: string): Promise<boolean> {
+  if (!history) return false;
+  const kept = await unsavedOf(id);
+  if (!kept) return false;
+  let doc: TrammeDoc;
+  try { doc = JSON.parse(kept.text) as TrammeDoc; } catch { await dropUnsaved(id); return false; }
+  const now = history.doc as unknown as Record<string, unknown>, then = doc as unknown as Record<string, unknown>;
+  const ops: Op[] = [
+    ...Object.keys(then).filter((k) => JSON.stringify(then[k]) !== JSON.stringify(now[k])).map((k) => ({ op: 'add', path: `/${k}`, value: then[k] }) as Op),
+    ...Object.keys(now).filter((k) => !(k in then)).map((k) => ({ op: 'remove', path: `/${k}` }) as Op),
+  ];
+  if (!ops.length) { await dropUnsaved(id); return false; }
+  const current = docEtag;
+  // made on an older version: the save names that one, so the server says another came since
+  if (kept.base && kept.base !== current) docEtag = kept.base;
+  // the document as it was kept, whole: nothing added to it on the way (the linked formats were already in it)
+  try { history.apply({ label: t('recovery.label'), ops, source: 'recovery' }); }
+  catch (e) { docEtag = current; console.warn('[tramme] recovery:', (e as Error).message); return false; }
+  batch(() => { S.draft.value = null; S.doc.value = history!.doc; S.version.value++; S.save.value = 'dirty'; });
+  toast(t('recovery.broughtBack'), 'info', 9000, { label: t('commands.undo'), run: () => undo() });
+  return true;
 }
 
 /** apply a transaction; returns false (and tells the user) when the document would become invalid */
@@ -349,12 +383,35 @@ async function writeNow(doc: TrammeDoc) {
     const r = await api.write(p.id, DOCUMENT, stringifyDoc(doc), { ifMatch: docEtag || undefined, type: 'application/json' });
     docEtag = r.etag;
     S.project.value = { ...S.project.peek(), modified: r.modified };
+    // the server holds this version: kept in the browser no more, unless a later change waits
+    if (S.doc.peek() === doc) void dropUnsaved(p.id);
   } catch (e) {
     if (e instanceof ApiError && e.status === 412) throw new SaveHeld('conflict');
     if (e instanceof ApiError && e.status === 401 && e.message === 'signed_out') throw new SaveHeld('signedOut');
     throw e;
   }
 }
+
+// each change kept in this browser the moment it is made, until the server has it (plan S13.2); what is being typed
+// (a draft) too, at most a fifth of a second late however fast the keys come, so a field left mid-word keeps its words
+let draftTimer: ReturnType<typeof setTimeout> | undefined;
+/** the project open was looked at for a change kept from last time: until then nothing kept is dropped */
+const recoveryLooked = signal('');
+effect(() => {
+  const doc = S.doc.value, state = S.save.value, typing = S.draft.value;
+  if (!doc || laterDoc.value.length) return;
+  const id = S.project.peek()?.id;
+  if (!id) return;
+  if (typing) {
+    // the draft as it stands when the timer runs out: one write for a burst of keys
+    draftTimer ??= setTimeout(() => { draftTimer = undefined; const now = S.draft.peek(); if (now) void keepUnsaved(id, stringifyDoc(now), docEtag); }, 200);
+    return;
+  }
+  clearTimeout(draftTimer); draftTimer = undefined;
+  if (state === 'dirty') void keepUnsaved(id, stringifyDoc(doc), docEtag);
+  // saved, and no typing left (a field given up with Escape): nothing to bring back
+  else if (state === 'saved' && recoveryLooked.value === id) void dropUnsaved(id);
+});
 
 effect(() => {
   const doc = S.doc.value, state = S.save.value;
