@@ -190,8 +190,9 @@ export function cutoutLayers(doc: TrammeDoc, compId: string, source: string, mas
       { op: 'add', path: pointer('compositions', compId, 'layers', front), value: {
         type: 'video', name: t('perception.cutoutSubject', { name }), ...timing, ...(l.blend ? { blend: l.blend } : {}), transform,
         props: { ...l.props, ...frame },
-        // the look of the source (its effects), then the mask
-        effects: [...effects, { id: freshId(Object.fromEntries(effects.map((e) => [e.id, 1])), 'cutout'), type: 'fx.matte', props: { source: matte, mode: 'luma' } }],
+        // the look of the source (its effects), then the mask; its edge held still over the frames before and given
+        // the subject's own colour, not the ground's (fx.matteChoke, plan N9.3): every setting left to change
+        effects: [...effects, { id: freshId(Object.fromEntries(effects.map((e) => [e.id, 1])), 'cutout'), type: 'fx.matte', props: { source: matte, mode: 'luma' } }, { id: freshId(Object.fromEntries(effects.map((e) => [e.id, 1])), 'edge'), type: 'fx.matteChoke', props: { choke: 0.5, feather: 1, smooth: 0.5 } }],
       } },
     );
     list.splice(list.indexOf(source) + 1, 0, matte, front);

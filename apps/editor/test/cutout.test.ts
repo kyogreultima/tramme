@@ -33,7 +33,7 @@ describe('the cut-out of a person', () => {
     expect(c.layers[matte]).toMatchObject({ type: 'video', visible: false, in: 1, out: 9, props: { video: 'cutout-clip', start: 2, fit: 'cover', muted: true } });
     // the person: the same footage with its look, through the mask, silent
     expect(c.layers[front]).toMatchObject({ type: 'video', in: 1, out: 9, props: { video: 'clip', start: 2, muted: true } });
-    expect(c.layers[front].effects).toEqual([{ id: 'look', type: 'fx.color', props: { saturation: 1.2 } }, { id: 'cutout', type: 'fx.matte', props: { source: matte, mode: 'luma' } }]);
+    expect(c.layers[front].effects).toEqual([{ id: 'look', type: 'fx.color', props: { saturation: 1.2 } }, { id: 'cutout', type: 'fx.matte', props: { source: matte, mode: 'luma' } }, { id: 'edge', type: 'fx.matteChoke', props: { choke: 0.5, feather: 1, smooth: 0.5 } }]);
     // both follow the frame and the movement of the footage
     const ev = new Evaluator(out, reg);
     for (const t of [1, 4.5, 8.9]) {

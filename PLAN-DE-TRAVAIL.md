@@ -1896,7 +1896,8 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
     - [x] **N9.1** Choix de la personne : toutes, ou une seule (la plus grande, à gauche, à droite, au milieu), suivie d'un regard à l'autre.
       - **Fait** : l'outil `cutout` prend `who` (« Qui ») : tout le monde par défaut, ou une seule personne (la plus grande, à gauche, à droite, au milieu), suivie d'un regard à l'autre dans chaque plan (`onlyOne`, sur `peopleTracks` et `pickTrack` de `subject-follow.ts`) ; test dans `cutout.test.ts`.
     - [ ] **N9.2** Aperçu rapide : quatre moments détourés sur un damier, montrés avant la longue passe, rien d'écrit.
-    - [ ] **N9.3** Bord tenu dans le temps et débordement du fond : le calque détouré reçoit `fx.matteChoke` (stabilisé sur les trois images d'avant, la couleur reprise autour) au lieu d'un bord nu.
+    - [x] **N9.3** Bord tenu dans le temps et débordement du fond : le calque détouré reçoit `fx.matteChoke` (stabilisé sur les trois images d'avant, la couleur reprise autour) au lieu d'un bord nu.
+      - **Fait** : le calque détouré reçoit `fx.matteChoke` (H13) après le masque : bord resserré d'un demi-pixel et adouci, tenu sur les trois images d'avant (`smooth` 0,5) et redonné de la couleur du sujet autour plutôt que celle du fond ; chaque réglage reste à changer ; test dans `cutout.test.ts`.
     - [ ] **N9.4** Pinceau : ajouter ou enlever à la main, image par image ou sur une durée.
     - [ ] **N9.5** Mesure sur des vidéos dont le masque est connu (bords de cheveux, tremblement).
 
