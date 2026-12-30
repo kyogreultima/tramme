@@ -23,16 +23,16 @@ describe('the code view of a web scene', () => {
     for (const bad of ['scenes', 'scenes/Title', 'scenes/a/b', '../scenes/a', 'assets/a', '', 3, undefined]) expect(sceneFolder(bad)).toBeNull();
   });
 
-  it('lists the scene\'s text files and shows the entry first, read only', async () => {
+  it('lists the scene\'s text files and shows the entry first, to edit', async () => {
     vi.spyOn(api, 'info').mockResolvedValue({ manifest: {}, files: [
       { path: 'scenes/title/scene.json', size: 1 }, { path: 'scenes/title/index.html', size: 1 }, { path: 'scenes/title/logo.png', size: 1 }, { path: 'scenes/other/index.html', size: 1 },
     ] } as never);
     const read = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => fileResponse(String(url).includes('index.html') ? '<h1>Hello</h1>' : '{}'));
     await act(async () => { render(h(SceneCode, { projectId: 'p1', folder: 'scenes/title' }), host); });
     await settle();
-    expect(host.querySelector('pre')!.textContent).toBe('<h1>Hello</h1>');
-    expect(host.textContent).toContain('Read only');
-    expect(host.querySelector('[contenteditable], textarea')).toBeNull();
+    // the entry first, editable since plan N17.5, saved by its button (nothing to save yet)
+    expect(host.querySelector<HTMLTextAreaElement>('textarea[data-scene-code]')!.value).toBe('<h1>Hello</h1>');
+    expect(host.querySelector<HTMLButtonElement>('[data-scene-save]')!.disabled).toBe(true);
     expect(read.mock.calls.map(([u]) => String(u)).every((u) => u.includes('scenes/title/'))).toBe(true);
   });
 
