@@ -59,6 +59,7 @@ const TOOL_ERRORS: Record<string, string> = {
   'needs-assistant': m('toolErrors.needs-assistant'),
   'needs-provider': m('toolErrors.needs-provider'),
   'model-unreachable': m('toolErrors.model-unreachable'),
+  'paid-cap': m('toolErrors.paid-cap'),
 };
 
 /** the media a tool needs, said by its kinds: a sound (or the sound of a video), a picture (a video or an image), a video, an image */

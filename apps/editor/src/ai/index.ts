@@ -6,7 +6,7 @@
 // models (Ollama, LM Studio) straight from the browser. The conversation is
 // shared by all of them.
 
-import { note, tokensOf } from '../spend.ts';
+import { ceilings, journal, note, shortTokens, spent, tokensOf } from '../spend.ts';
 import { toolErrorText } from '../tool-errors.ts';
 import { installed, offIn } from '../installed.ts';
 import { computed, signal } from '@preact/signals';
@@ -660,6 +660,15 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
     }
     return session.server.turn(again ?? prompt, model, system, runner, signal, again === null ? { images, target, effort, cacheTtl } : { target, effort, cacheTtl });
   };
+  // what the project has spent before this turn, against its ceiling (plan R5): over it, the turn does not start
+  turnSpend.tokens = 0; turnSpend.capped = false; turnSpend.warned = new Set();
+  turnSpend.before = spent(journal(project.id)).tokens;
+  for (const c of ceilings(0, turnSpend.before, prefs.peek())) {
+    const values = { used: shortTokens(c.used), cap: shortTokens(c.cap) };
+    turnSpend.warned.add(`${c.key}-${c.level}`);
+    yield { type: 'item', item: { id: uid(), role: 'assistant', text: c.level === 'over' ? t('spend.projectOver', values) : t('spend.projectNear', values) } };
+    if (c.level === 'over') { yield { type: 'done' }; return; }
+  }
   // what the turn costs, told at its end
   const started = Date.now(), calls = runner.calls;
   const tally: Tally = { usage: NO_USAGE, seen: 0, reported: false };
@@ -669,15 +678,15 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
   // the turn, then its scenes built apart and their assembly; a stop ends it, and the usage line below still tells what was spent
   const work = async function* (): AsyncGenerator<AiEvent> {
     yield* resuming(attempt, signal, tally);
-    if (!current()) return;
+    if (!current() || turnSpend.capped) return;
     // a film planned this turn with scenes to build is built scene by scene, each in a fresh context, then assembled in this one
-    if (aiSettings.peek().scenesApart === 'auto' && !signal.aborted) {
+    if (aiSettings.peek().scenesApart === 'auto' && !signal.aborted && !turnSpend.capped) {
       const readPlan = async () => {
         const result = await api.readText(project.id, FILM_PLAN_PATH).catch(() => null);
         return current() ? parsePlan(result?.text) : null;
       };
       const planned = await readPlan();
-      if (!current()) return;
+      if (!current() || turnSpend.capped) return;
       // the plan must be this turn's: an old plan does not start a run on an unrelated message
       // keep short films (<= 30 s and <= 6 scenes) in one coherent context; split long films apart
       const liveDoc = runner.liveDoc();
@@ -687,13 +696,13 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
         // the brief and the plan as the director left them: each scene reads them with its first message, under the same system prompt as every turn
         const briefNow = (await readBrief()) ?? brief;
         const moodboardNow = (await readMoodboard()) ?? moodboard;
-        if (!current()) return;
+        if (!current() || turnSpend.capped) return;
         const sceneParts = systemParts(reference, briefNow, mine, assistantPackLines(packs), planText(planned, { scene: true }), signatures, undefined, moodboardNow);
         const via = viaFor(route, model);
         // what each scene's turn used, for its own line and to leave out of the director's
         const sceneUse = new Map<string, { tools: number; images: number }>();
         const sceneTurn = (scenePrompt: string, scene: PlanScene) => (async function* (): AsyncGenerator<AiEvent> {
-          if (!current()) return;
+          if (!current() || turnSpend.capped) return;
           const own = new ServerSession(), mine2: Tally = { usage: NO_USAGE, seen: 0, reported: false }, before = runner.calls;
           let sid: string | undefined;
           runner.scope = { comp: scene.comp!, root: S.doc.peek().root, tokens: [] };
@@ -716,14 +725,14 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
           line: (scene, u, ms) => ({ ...u, tools: sceneUse.get(scene.id)?.tools ?? 0, images: sceneUse.get(scene.id)?.images ?? 0, ms, model, route: USAGE_ROUTE[route], scene: scene.name }),
           signal,
         });
-        if (!current()) return;
+        if (!current() || turnSpend.capped) return;
         // stopped by a failure that waits for the user (the account's limit): no assembly of a film with scenes missing,
         // the user is told what is left, built when they ask to go on
         if (!signal.aborted && result.stopped) yield { type: 'item', item: { id: uid(), role: 'assistant', text: t('studio.scenesStopped', { n: result.skipped.filter((s) => s.why.startsWith('not built')).length }) } };
         else if (!signal.aborted) {
           // the director assembles with the plan as the scenes left it, told only when it moved
           const after = systemParts(reference, briefNow, mine, assistantPackLines(packs), planText((await readPlan()) ?? planned), signatures, undefined, moodboardNow).variable;
-          if (!current()) return;
+          if (!current() || turnSpend.capped) return;
           const changed = after !== session.given ? after : '';
           session.given = after;
           yield* resuming(attempt, signal, tally, withProject(assemblyNote(result), changed));
@@ -744,6 +753,11 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
   yield { type: 'done' };
 }
 
+/** what the turn under way has spent against the ceilings of the settings (plan R5): its tokens (its scenes built apart
+ * included), the project's before it, the warnings already given, and whether a ceiling stopped it */
+const turnSpend = { tokens: 0, before: 0, warned: new Set<string>(), capped: false };
+
+
 /** what a turn has cost so far, and the pictures it looked at */
 interface Tally { usage: Usage; seen: number; reported: boolean }
 
@@ -759,7 +773,20 @@ async function* resuming(attempt: (again: string | null) => AsyncGenerator<AiEve
     failure = '';
     try {
       for await (const ev of attempt(again)) {
-        if (ev.type === 'usage') { tally.usage = addUsage(tally.usage, ev.usage); tally.reported = true; continue; }
+        if (ev.type === 'usage') {
+          tally.usage = addUsage(tally.usage, ev.usage); tally.reported = true;
+          // a ceiling of the settings: said at 80 %, the turn stopped at 100 %
+          turnSpend.tokens += tokensOf(ev.usage);
+          for (const c of ceilings(turnSpend.tokens, turnSpend.before, prefs.peek())) {
+            const said = `${c.key}-${c.level}`;
+            if (turnSpend.warned.has(said)) continue;
+            turnSpend.warned.add(said);
+            const values = { used: shortTokens(c.used), cap: shortTokens(c.cap) };
+            yield { type: 'item', item: { id: uid(), role: 'assistant', text: c.key === 'turn' ? (c.level === 'over' ? t('spend.turnOver', values) : t('spend.turnNear', values)) : (c.level === 'over' ? t('spend.projectOver', values) : t('spend.projectNear', values)) } };
+            if (c.level === 'over') { turnSpend.capped = true; return; }
+          }
+          continue;
+        }
         if (ev.type === 'item' && ev.item.image) tally.seen++;
         // an error the turn will get over is held back, told below with the wait
         if (ev.type === 'error' && resumable(ev.message, n)) failure = ev.message;

@@ -136,3 +136,8 @@ html.vault:not(.compact) .set-row:not(.stack) .set-control { justify-content: fl
   .set-pane { padding: 12px; }
   .theme-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* this project's spending (plan R5) */
+.spend-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.spend-table th, .spend-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.spend-table th { color: var(--text-2); font-weight: 500; }

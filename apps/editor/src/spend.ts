@@ -89,3 +89,12 @@ export function spent(list: SpendEntry[]): { tokens: number; paid: number } {
 export const shortTokens = (n: number) => (n < 1000 ? String(Math.round(n)) : n < 1e6 ? `${Math.round(n / 1000)} k` : `${(n / 1e6).toFixed(1)} M`);
 /** a short length: 40 s, 2 min */
 export const shortLength = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.round(ms / 60_000)} min`);
+
+/** the ceilings the turn has reached: a warning at 80 %, the stop at 100 % (0 in the settings: no ceiling) */
+export function ceilings(tokens: number, before: number, p: { capTurnTokens: number; capProjectTokens: number }): { key: string; level: 'near' | 'over'; used: number; cap: number }[] {
+  const out: { key: string; level: 'near' | 'over'; used: number; cap: number }[] = [];
+  const check = (key: string, used: number, cap: number) => { if (cap > 0 && used >= cap * 0.8) out.push({ key, level: used >= cap ? 'over' : 'near', used, cap }); };
+  check('turn', tokens, p.capTurnTokens);
+  check('project', before + tokens, p.capProjectTokens);
+  return out;
+}

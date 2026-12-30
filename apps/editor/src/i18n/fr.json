@@ -2679,7 +2679,13 @@
       "rose": "Rose",
       "amber": "Ambre",
       "green": "Vert"
-    }
+    },
+    "capTurnTokens": "Jetons par message",
+    "capTurnTokensHint": "L’assistant arrête un message qui en prend plus (un avertissement à 80 %). 0 : aucun plafond.",
+    "capProjectTokens": "Jetons par projet",
+    "capProjectTokensHint": "L’assistant s’arrête dans un projet au-delà (un avertissement à 80 %). 0 : aucun plafond.",
+    "capProjectPaid": "Générations payantes par projet",
+    "capProjectPaidHint": "Voix, sons, images et secondes de clip qu’un projet peut faire faire. 0 : aucun plafond."
   },
   "timeline": {
     "echoHeard": "Le son du film s'entend dans la prise. Utilisez un casque pour la suivante.",
@@ -8788,7 +8794,8 @@
     "needs-plan": "Un premier plan de film a besoin de son idée, de ses genres d’image, de ses scènes et de ses directions. Remplissez-les, puis réessayez.",
     "needs-assistant": "Connectez un assistant dans les Réglages, puis réessayez.",
     "needs-provider": "Connectez un fournisseur pour cela dans Réglages, Fournisseurs, puis réessayez.",
-    "model-unreachable": "Le modèle n’a pas pu être téléchargé. Vérifiez la connexion à Internet, puis réessayez."
+    "model-unreachable": "Le modèle n’a pas pu être téléchargé. Vérifiez la connexion à Internet, puis réessayez.",
+    "paid-cap": "Ce projet a atteint son plafond de {max} générations payantes. Relevez-le dans les réglages de l’assistant pour en faire d’autres."
   },
   "filmProblems": {
     "title": "Problèmes",
@@ -8839,6 +8846,27 @@
     "tokens": "{from} à {to} jetons",
     "length": "{from} à {to}",
     "turnUsually": "Un message prend en général {what} ici",
-    "fromTurns": "D’après les {n} derniers messages de ce projet"
+    "fromTurns": "D’après les {n} derniers messages de ce projet",
+    "turnNear": "Ce message a utilisé {used} jetons, près de son plafond de {cap} (réglages de l’assistant).",
+    "turnOver": "Ce message a atteint son plafond de {cap} jetons et s’est arrêté. Relevez le plafond dans les réglages de l’assistant, ou envoyez une demande plus courte.",
+    "projectNear": "Ce projet a utilisé {used} jetons, près de son plafond de {cap} (réglages de l’assistant).",
+    "projectOver": "Ce projet a atteint son plafond de {cap} jetons : l’assistant s’arrête ici. Relevez le plafond dans les réglages de l’assistant pour continuer.",
+    "paidNear": "Cela fera {used} générations payantes dans ce projet, près de son plafond de {cap}.",
+    "caps": "Plafonds",
+    "journal": "Dépenses de ce projet",
+    "journalEmpty": "Rien n’a encore été dépensé dans ce projet.",
+    "day": "Jour",
+    "provider": "Fournisseur",
+    "kind": "Type",
+    "amount": "Dépensé",
+    "kindTurn": "messages",
+    "kindVoice": "voix",
+    "kindSfx": "effets sonores",
+    "kindMusic": "musique",
+    "kindImage": "images",
+    "kindClip": "clips",
+    "nTurns": "{n} messages · {tokens} jetons",
+    "nMade": "{n} faites",
+    "title": "Dépenses"
   }
 }

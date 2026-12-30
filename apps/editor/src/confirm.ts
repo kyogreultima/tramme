@@ -9,7 +9,8 @@ import { signal } from '@preact/signals';
 import type { Reading } from '@tramme/core';
 import type { MoodboardDirection, MoodboardReference } from './moodboard.ts';
 import { prefs } from './settings.ts';
-import { estimate, journal, note, shortLength, type SpendKind } from './spend.ts';
+import { estimate, journal, note, shortLength, spent, type SpendKind } from './spend.ts';
+import { ToolError } from '@tramme/core';
 import { t } from './i18n/index.ts';
 
 export interface Question {
@@ -141,6 +142,9 @@ export async function payFor(title: string, text: string, yes: string, instead: 
   // when it is made, it is noted in the project's journal (plan R5): its kind, the provider, how long it took
   const started = Date.now();
   const made = (provider: string) => { if (spend?.projectId) note(spend.projectId, { at: Date.now(), kind: spend.kind, provider, count, ms: Date.now() - started }); };
+  // the project's ceiling of paid generations (plan R5): over it nothing is made, near it the question says so
+  const used = spend?.projectId ? spent(journal(spend.projectId)).paid : 0;
+  if (p.capProjectPaid > 0 && used + count > p.capProjectPaid) throw new ToolError('paid-cap', `this project's ceiling of ${p.capProjectPaid} paid generations is reached (${used} made; Assistant settings): ${instead}, or ask the user to raise it`, { max: p.capProjectPaid, used });
   if (turn?.auto) {
     if (turn.paid + count > p.paidPerTurn) throw new Error(`the allowance of ${p.paidPerTurn} paid generations for this turn is used up (Sound settings): ${instead}, and tell the user what is left to make`);
     turn.paid += count;
@@ -149,6 +153,7 @@ export async function payFor(title: string, text: string, yes: string, instead: 
   // what one usually takes in this project, from its past ones
   const e = spend?.projectId ? estimate(journal(spend.projectId), spend.kind) : null;
   const usually = e?.ms ? `\n\n${t('spend.usually', { from: shortLength(e.ms[0]), to: shortLength(e.ms[1]), n: e.n })}` : '';
-  if (p.confirmPaid && !await confirmWith(title, text + usually, yes)) throw new Error(`the user declined (it costs money): ask before trying again, or ${instead}`);
+  const near = p.capProjectPaid > 0 && used + count >= p.capProjectPaid * 0.8 ? `\n\n${t('spend.paidNear', { used: used + count, cap: p.capProjectPaid })}` : '';
+  if ((p.confirmPaid || near) && !await confirmWith(title, text + usually + near, yes)) throw new Error(`the user declined (it costs money): ask before trying again, or ${instead}`);
   return made;
 }

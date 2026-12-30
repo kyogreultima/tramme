@@ -2679,7 +2679,13 @@
       "rose": "Rose",
       "amber": "Amber",
       "green": "Green"
-    }
+    },
+    "capTurnTokens": "Tokens per message",
+    "capTurnTokensHint": "The assistant stops a message that takes more (a warning at 80 %). 0: no ceiling.",
+    "capProjectTokens": "Tokens per project",
+    "capProjectTokensHint": "The assistant stops in this project past it (a warning at 80 %). 0: no ceiling.",
+    "capProjectPaid": "Paid generations per project",
+    "capProjectPaidHint": "Voices, sounds, pictures and clip seconds a project may have made. 0: no ceiling."
   },
   "timeline": {
     "echoHeard": "The film was heard in the take. Use headphones for the next one.",
@@ -6140,7 +6146,8 @@
     "needs-plan": "A first film plan needs its idea, its kinds of picture, its scenes and its directions. Fill them in, then try again.",
     "needs-assistant": "Connect an assistant in Settings, then try again.",
     "needs-provider": "Connect a provider for this in Settings, Providers, then try again.",
-    "model-unreachable": "The model could not be downloaded. Check the internet connection, then try again."
+    "model-unreachable": "The model could not be downloaded. Check the internet connection, then try again.",
+    "paid-cap": "This project reached its ceiling of {max} paid generations. Raise it in Assistant settings to make more."
   },
   "filmProblems": {
     "title": "Problems",
@@ -6191,6 +6198,27 @@
     "tokens": "{from} to {to} tokens",
     "length": "{from} to {to}",
     "turnUsually": "A message usually takes {what} here",
-    "fromTurns": "From the last {n} messages of this project"
+    "fromTurns": "From the last {n} messages of this project",
+    "turnNear": "This message has used {used} tokens, near its ceiling of {cap} (Assistant settings).",
+    "turnOver": "This message reached its ceiling of {cap} tokens and was stopped. Raise the ceiling in Assistant settings, or send a shorter request.",
+    "projectNear": "This project has used {used} tokens, near its ceiling of {cap} (Assistant settings).",
+    "projectOver": "This project reached its ceiling of {cap} tokens: the assistant stops here. Raise the ceiling in Assistant settings to go on.",
+    "paidNear": "This will make {used} paid generations in this project, near its ceiling of {cap}.",
+    "caps": "Ceilings",
+    "journal": "This project's spending",
+    "journalEmpty": "Nothing spent in this project yet.",
+    "day": "Day",
+    "provider": "Provider",
+    "kind": "Kind",
+    "amount": "Spent",
+    "kindTurn": "messages",
+    "kindVoice": "voices",
+    "kindSfx": "sound effects",
+    "kindMusic": "music",
+    "kindImage": "pictures",
+    "kindClip": "clips",
+    "nTurns": "{n} messages · {tokens} tokens",
+    "nMade": "{n} made",
+    "title": "Spending"
   }
 }

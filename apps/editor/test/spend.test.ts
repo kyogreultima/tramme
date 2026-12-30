@@ -1,7 +1,7 @@
 // The journal of what the assistant and the paid generations spend (plan R5.1): noted by project, summed by day and
 // provider, and the range of the next one taken from the project's own past (nothing before there are two).
 import { describe, expect, it } from 'vitest';
-import { byDay, estimate, journal, MOST, note, spent, shortLength, shortTokens, type SpendEntry } from '../src/spend.ts';
+import { byDay, ceilings, estimate, journal, MOST, note, spent, shortLength, shortTokens, type SpendEntry } from '../src/spend.ts';
 
 const store = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } }; };
 const day = (d: number, h = 10) => new Date(2026, 11, d, h).getTime();
@@ -43,5 +43,13 @@ describe('the journal of spending', () => {
   it('writes amounts short', () => {
     expect([shortTokens(850), shortTokens(12_400), shortTokens(1_400_000)]).toEqual(['850', '12 k', '1.4 M']);
     expect([shortLength(40_000), shortLength(130_000)]).toEqual(['40 s', '2 min']);
+  });
+
+  it('warns at 80 % of a ceiling and stops at 100 %, nothing without a ceiling', () => {
+    const p = { capTurnTokens: 100_000, capProjectTokens: 1_000_000 };
+    expect(ceilings(50_000, 0, p)).toEqual([]);
+    expect(ceilings(85_000, 0, p)).toEqual([{ key: 'turn', level: 'near', used: 85_000, cap: 100_000 }]);
+    expect(ceilings(100_000, 900_000, p).map((c) => `${c.key}:${c.level}`)).toEqual(['turn:over', 'project:over']);
+    expect(ceilings(10_000_000, 10_000_000, { capTurnTokens: 0, capProjectTokens: 0 })).toEqual([]);
   });
 });

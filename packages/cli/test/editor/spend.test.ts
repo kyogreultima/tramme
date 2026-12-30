@@ -40,4 +40,30 @@ describe.skipIf(!CHROME)('the spending said before', () => {
       await asked;
     } finally { await p.close(); }
   }, 240_000);
+
+  it('stops paid generations at the project ceiling and shows the journal in the settings (plan R5.2)', async () => {
+    const p = await openProject(editor.url, { width: 1280, height: 720, duration: 6 });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'fr', capProjectPaid: 2 })); });
+      await p.open();
+      await page.evaluate(() => {
+        const id = (window as any).__tramme.S.project.peek().id, at = new Date(2026, 11, 28, 10).getTime();
+        localStorage.setItem(`tramme.spend.${id}`, JSON.stringify([
+          { at, kind: 'turn', provider: 'claude', tokens: 42_000, ms: 30_000 },
+          { at, kind: 'voice', provider: 'elevenlabs', count: 1, ms: 8000 },
+          { at, kind: 'image', provider: 'openai', count: 1, ms: 9000 },
+        ]));
+      });
+      const said: string[] = await page.evaluate(async () => { const T = (window as any).__tramme, out: string[] = []; for await (const x of T.runTool('generate-sound', { kind: 'sfx', prompt: 'un whoosh court' })) if (x.type === 'error') out.push(x.message); return out; });
+      expect(said).toEqual(['Ce projet a atteint son plafond de 2 générations payantes. Relevez-le dans les réglages de l’assistant pour en faire d’autres.']);
+      // the journal in the settings, by day, provider and kind
+      await page.click('[data-tour="settings"]');
+      await page.waitForFunction(() => [...document.querySelectorAll('button, a')].some((x) => x.textContent?.trim() === 'Dépenses'), { timeout: 20_000 });
+      await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('button, a')].find((x) => x.textContent?.trim() === 'Dépenses')!.click());
+      await page.waitForSelector('[data-spend-journal] tbody tr', { timeout: 10_000 });
+      const rows = await page.$$eval('[data-spend-journal] tbody tr', (xs) => xs.map((x) => [...x.querySelectorAll('td')].map((c) => c.textContent).join(' | ')));
+      expect(rows).toEqual(['2026-12-28 | claude | messages | 1 messages · 42 k jetons', '2026-12-28 | elevenlabs | voix | 1 faites', '2026-12-28 | openai | images | 1 faites']);
+    } finally { await p.close(); }
+  }, 240_000);
 });

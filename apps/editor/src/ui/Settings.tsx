@@ -23,6 +23,7 @@ import { planFreesWatermark } from '../watermark.ts';
 import { preview, previewInfo } from '../preview.ts';
 import { DEFAULT_PREFERENCES, preferencesFile, prefs, readPreferencesFile, refractionOff, resetPrefs, retryRefraction, setLanguage, setPrefs, settingsOpen, settingsSection, THEMES, type Preferences, type SettingsSection, type ThemeInfo } from '../settings.ts';
 import { S, toast } from '../state.ts';
+import { byDay, journal, shortTokens, type SpendKind } from '../spend.ts';
 import { Modal, NumberField, pickTextFile, saveTextFile, Select, Seg, Toggle } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { useListen } from './listen.ts';
@@ -412,6 +413,42 @@ const NOTIFY_HINT: Record<ReturnType<typeof notificationState>, string> = {
   unsupported: m('settings.notifyBlocked'),
 };
 
+/** what the assistant and the paid generations may spend (plan R5): the ceilings, and the open project's journal by day and provider */
+const KIND_NAME: Record<SpendKind, () => string> = { turn: () => t('spend.kindTurn'), voice: () => t('spend.kindVoice'), sfx: () => t('spend.kindSfx'), music: () => t('spend.kindMusic'), image: () => t('spend.kindImage'), clip: () => t('spend.kindClip') };
+function Spending() {
+  const p = prefs.value, projectId = S.project.value?.id ?? '';
+  const rows = projectId ? byDay(journal(projectId)).slice(0, 30) : [];
+  const cap = (k: 'capTurnTokens' | 'capProjectTokens' | 'capProjectPaid') => (
+    <NumberField value={p[k]} min={0} step={k === 'capProjectPaid' ? 1 : 1000} onCommit={(v) => setPrefs({ [k]: Math.max(0, Math.round(v)) })} />
+  );
+  return (
+    <>
+      <Section title={t('spend.caps')}>
+        <Row label={t('settings.capTurnTokens')} hint={t('settings.capTurnTokensHint')} pref="capTurnTokens">{cap('capTurnTokens')}</Row>
+        <Row label={t('settings.capProjectTokens')} hint={t('settings.capProjectTokensHint')} pref="capProjectTokens">{cap('capProjectTokens')}</Row>
+        <Row label={t('settings.capProjectPaid')} hint={t('settings.capProjectPaidHint')} pref="capProjectPaid">{cap('capProjectPaid')}</Row>
+      </Section>
+      {projectId && (
+        <Section title={t('spend.journal')}>
+          {!rows.length ? <div class="faint">{t('spend.journalEmpty')}</div> : (
+            <table class="spend-table" data-spend-journal>
+              <thead><tr><th>{t('spend.day')}</th><th>{t('spend.provider')}</th><th>{t('spend.kind')}</th><th>{t('spend.amount')}</th></tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={`${r.day}|${r.provider}|${r.kind}`}>
+                    <td>{r.day}</td><td>{r.provider || '—'}</td><td>{KIND_NAME[r.kind]?.() ?? r.kind}</td>
+                    <td>{r.kind === 'turn' ? t('spend.nTurns', { n: r.count, tokens: shortTokens(r.tokens) }) : t('spend.nMade', { n: r.count })}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Section>
+      )}
+    </>
+  );
+}
+
 function Model() {
   return (
     <Section title={t('settings.model')} hint={t('settings.modelHint')}>
@@ -663,6 +700,7 @@ const GROUPS: { title: () => string; panes: Pane[] }[] = [
       { id: 'providers', icon: 'key', title: () => t('settings.providers'), body: Providers },
       { id: 'model', icon: 'wand', title: () => t('settings.model'), body: Model },
       { id: 'behavior', icon: 'chat', title: () => t('settings.behavior'), body: Behavior },
+      { id: 'spending', icon: 'clock', title: () => t('spend.title'), body: Spending },
       // the local companion is a program of a computer: none on a phone
       ...(platform === 'android' ? [] : [{ id: 'connection' as SettingsSection, icon: 'link', title: () => t('settings.connection'), body: Connection }]),
     ],
