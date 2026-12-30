@@ -71,7 +71,10 @@ export async function dropOnFrame(frame: string | null, fill: string, at: Vec2) 
 /** files dropped on a track: imported, then placed from `at`, one after another */
 export async function dropOnTrack(dt: DataTransfer, at: number, trackId: string, mode: 'insert' | 'overwrite') {
   dropHint.value = null;
-  const ids = await importFiles(await droppedOf(dt));
+  // the video clip under the pointer takes a subtitle file dropped on it (plan N10)
+  const c = S.doc.peek().compositions[S.compId.peek()];
+  const video = Object.keys(c.layers).find((id) => c.layers[id].track === trackId && c.layers[id].type === 'video' && (c.layers[id].in ?? 0) <= at && at < (c.layers[id].out ?? c.duration));
+  const ids = await importFiles(await droppedOf(dt), { video });
   await placeAssetsInRow(ids, at, trackId, mode);
 }
 

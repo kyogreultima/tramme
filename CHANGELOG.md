@@ -284,6 +284,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A cut-out's edge is held still from frame to frame and takes the subject's colour rather than the background's.
 - A quick look at a cut-out, four moments on a checker, before the long pass.
 - Touch up a cut-out by hand: add a part of the picture or take one out, over a span.
+- Subtitles made elsewhere (.srt, .vtt, .ass, .sbv, .ttml) dropped on a video become its transcript, with captions dressed as the file says.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

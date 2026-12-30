@@ -1,5 +1,7 @@
 // Left column: the layer tree, the assets and the design tokens.
 
+import { isSubtitleFile, SUBTITLE_EXTENSIONS } from '@tramme/interop';
+import { attachSubtitles } from '../subtitles-import.ts';
 import { openMusicFit } from './MusicFit.tsx';
 import { hasShy, LAYER_FILTERS, layersFieldOps, passes, withoutShy, type LayerFilter } from '../tidy.ts';
 import { qualityChecksOf } from '../isolated-checks.ts';
@@ -618,7 +620,8 @@ function LayerTree() {
 
 // ── assets ───────────────────────────────────────────────────
 /** what the resources' Import button offers: every file a project takes */
-const IMPORTABLE = acceptOf('image', 'font', 'audio', 'video', 'model', 'module', 'json', 'lut', 'document');
+// subtitles made elsewhere too: they become a video's transcript (plan N10)
+const IMPORTABLE = `${acceptOf('image', 'font', 'audio', 'video', 'model', 'module', 'json', 'lut', 'document')},${SUBTITLE_EXTENSIONS.map((e) => `.${e}`).join(',')}`;
 const ASSET_ICON: Record<string, string> = { image: 'image', font: 'text', audio: 'audio', video: 'film', module: 'code', json: 'code', model: 'box' };
 const ASSET_LABEL: Record<string, string> = { image: m('panel.images'), font: m('panel.fonts'), audio: m('panel.sounds'), video: m('panel.videos'), module: m('panel.code'), json: m('panel.data'), model: m('panel.models'), lut: m('panel.luts') };
 
@@ -675,7 +678,8 @@ async function importLottie(f: File, project: FileProject) {
 }
 
 /** files or whole folders (a folder chosen or dropped keeps its paths) into the project */
-export async function importFiles(picked: FileList | File[] | Picked[]): Promise<string[]> {
+/** files brought in; `video`: the video clip they were dropped on (a subtitle file goes with it, plan N10) */
+export async function importFiles(picked: FileList | File[] | Picked[], opts: { video?: string } = {}): Promise<string[]> {
   const placed: string[] = [];
   const project = fileProject();
   const doc = S.doc.peek();
@@ -706,6 +710,8 @@ export async function importFiles(picked: FileList | File[] | Picked[]): Promise
   const added = new Map<string, string>(), already: string[] = [], documents: string[] = [];
   for (let f of Array.from(files)) {
     if (!sameFileProject(project)) return [];
+    // subtitles made elsewhere: the transcript of a video, not an asset (plan N10)
+    if (isSubtitleFile(f.name)) { await attachSubtitles(f, opts.video); continue; }
     // a PDF or markdown document is material for the assistant, not an asset a layer shows:
     // it joins the project's sources, where the Direction tab lists it and the sources tool reads it
     if (kindOf(f) === 'document') {

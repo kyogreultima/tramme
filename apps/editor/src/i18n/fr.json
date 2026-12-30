@@ -1990,6 +1990,10 @@
     "camera": "Caméra (2,5D)"
   },
   "panel": {
+    "subtitlesNeedVideo": "{name} : déposez les sous-titres sur une vidéo, ou choisissez d'abord la vidéo.",
+    "subtitlesEmpty": "{name} ne contient aucun sous-titre lisible.",
+    "subtitlesAttached": "Sous-titres de {name}",
+    "subtitlesAttachedSaid": "{n} sous-titres forment maintenant la transcription de {name}.",
     "animatedPlays": "{name} se lit comme une vidéo sans son, chaque image à son rythme, en boucle.",
     "videoConvertName": "{name} : ce format vidéo ne se lit pas dans un navigateur. Enregistrez-le en MP4 ou en WebM, puis ajoutez-le de nouveau. Avec FFmpeg : {command}",
     "audioConvertName": "{name} : ce format de son ne se lit pas dans un navigateur. Enregistrez-le en WAV, MP3 ou M4A, puis ajoutez-le de nouveau. Avec FFmpeg : {command}",

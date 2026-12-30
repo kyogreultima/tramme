@@ -1990,6 +1990,10 @@
     "camera": "Camera (2.5D)"
   },
   "panel": {
+    "subtitlesNeedVideo": "{name}: drop the subtitles on a video, or choose the video first.",
+    "subtitlesEmpty": "{name} holds no subtitle that could be read.",
+    "subtitlesAttached": "Subtitles from {name}",
+    "subtitlesAttachedSaid": "{n} subtitles are now the transcript of {name}.",
     "animatedPlays": "{name} plays as a video without sound, each frame at its own pace, looping.",
     "videoConvertName": "{name}: this video format does not play in a browser. Save it as MP4 or WebM, then add it again. With FFmpeg: {command}",
     "audioConvertName": "{name}: this sound format does not play in a browser. Save it as WAV, MP3 or M4A, then add it again. With FFmpeg: {command}",

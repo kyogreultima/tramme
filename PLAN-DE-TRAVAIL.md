@@ -1905,8 +1905,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
       - Bloqué : les modèles de détourage (Hugging Face) ne se téléchargent pas dans l'environnement de travail ; il faut une machine qui les atteint et quelques vidéos avec leur masque (jeux publics de matting vidéo, à vérifier pour leur licence).
   - **Fait** : une seule personne au choix (N9.1), aperçu rapide sur damier (N9.2), bord tenu dans le temps et redonné de la couleur du sujet (N9.3), retouche à la main par zones et durées (N9.4) ; N9.5 (mesure sur des vidéos à masque connu) bloquée : les modèles ne se téléchargent pas ici.
 
-- [ ] **N10 · Sous-titres venus d'ailleurs** `fonction` `mesuré` `S`
+- [x] **N10 · Sous-titres venus d'ailleurs** `fonction` `mesuré` `S`
   - Importer `.srt`, `.vtt`, `.ass`, `.sbv`, `.ttml` (aucun n'est accepté) : vers une transcription du projet (mots répartis dans la ligne quand il n'y a pas de temps par mot), styles et positions ASS repris au mieux. Glisser le fichier sur une vidéo le rattache.
+  - **Fait** : `packages/interop/src/subtitles-read.ts` lit SubRip, WebVTT (orateurs `<v>` et temps dans la ligne), SubStation Alpha (karaoké `\\k`, `\\pos`, style : police, taille, couleurs, contour, alignement, marge), SBV et Timed Text (horloges, unités, images, ticks) ; `subtitlesTranscript` en fait une transcription (mots répartis dans la ligne par leur longueur quand le fichier ne donne pas leurs temps, chaque ligne commence un groupe de sous-titres) ; un fichier glissé sur un clip vidéo de la timeline, ou importé quand une vidéo est choisie ou seule, devient la transcription de son fichier, montrée par un calque de sous-titres depuis le début propre de la vidéo et habillé comme le dit un ASS (`apps/editor/src/subtitles-import.ts`) ; tests `subtitles-read.test.ts` et `subtitles-import.test.ts`.
 
 - [ ] **N11 · Enregistrer** `fonction` `lu` `M`
   - Caméra, écran, ou les deux (image dans l'image), avec le son du système quand le navigateur le permet, prompteur (existe), reprise d'une phrase, compte à rebours. Le résultat arrive sur la timeline, deux pistes calées, prêt pour `screencast` et `walkthrough`.
