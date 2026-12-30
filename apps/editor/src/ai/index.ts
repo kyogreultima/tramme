@@ -6,6 +6,7 @@
 // models (Ollama, LM Studio) straight from the browser. The conversation is
 // shared by all of them.
 
+import { note, tokensOf } from '../spend.ts';
 import { toolErrorText } from '../tool-errors.ts';
 import { installed, offIn } from '../installed.ts';
 import { computed, signal } from '@preact/signals';
@@ -737,6 +738,8 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
   if (harvest) yield { type: 'item', item: { id: uid(), role: 'assistant', text: harvest } };
   const wanted = realNote([...realWanted]);
   if (wanted) yield { type: 'item', item: { id: uid(), role: 'assistant', text: wanted } };
+  // the turn in the project's journal (plan R5): its tokens when the route told them, how long it took
+  note(project.id, { at: Date.now(), kind: 'turn', provider: model, ms: Date.now() - started, ...(reported ? { tokens: tokensOf(usage) } : {}) });
   yield { type: 'item', item: { id: uid(), role: 'assistant', usage: { ...usage, tools: runner.calls - calls - apart, images: seen, ms: Date.now() - started, model, route: USAGE_ROUTE[route], ...(reported ? {} : { unknown: true as const }), ...(consultsOf() ? { consults: consultsOf() } : {}) } } };
   yield { type: 'done' };
 }

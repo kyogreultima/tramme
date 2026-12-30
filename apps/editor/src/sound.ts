@@ -607,8 +607,9 @@ const generateSound: ToolType<{ kind: 'sfx' | 'music' | 'voice'; prompt: string;
     if (film && duration === undefined) duration = film.duration;
     const plan = film ? musicSections({ ...film, duration: duration! }, prompt) : undefined;
     // it costs money: the user says yes first, or the turn's allowance does (Sound settings)
-    await payFor(t('sound.paidTitle'), t('sound.paidText', { kind: KIND_LABEL[kind](), prompt: clip(prompt, 140) }), t('sound.paidYes'), 'use the library or synth');
+    const paid = await payFor(t('sound.paidTitle'), t('sound.paidText', { kind: KIND_LABEL[kind](), prompt: clip(prompt, 140) }), t('sound.paidYes'), 'use the library or synth', 1, kind);
     const made = await api.generate({ kind, prompt, duration, voice, style, model, provider, plan }, ctx.signal);
+    paid(made.provider);
     const times = await timesOf(ctx, { at, on: on ?? (at === undefined ? 'now' : undefined), layers });
     const { buffer, figures } = await measure(made.blob);
     // an effect or a bed that talks is refused before it enters the project; another try is the user's to pay for

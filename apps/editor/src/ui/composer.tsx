@@ -4,6 +4,7 @@
 // the message). What the message is about rides with it (the studio adds the
 // scene and the point of the picture a note is pinned on).
 
+import { estimate, journal, shortLength, shortTokens } from '../spend.ts';
 import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { aiRoute } from '../ai/index.ts';
@@ -229,6 +230,15 @@ export interface ComposerProps {
   tour?: string;
 }
 
+/** what a message is likely to take, from the project's last turns (plan R5): nothing before there are two */
+function TurnEstimate() {
+  void running.value;
+  const e = estimate(journal(S.project.value?.id ?? ''), 'turn');
+  if (!e) return null;
+  const parts = [e.tokens && t('spend.tokens', { from: shortTokens(e.tokens[0]), to: shortTokens(e.tokens[1]) }), e.ms && t('spend.length', { from: shortLength(e.ms[0]), to: shortLength(e.ms[1]) })].filter(Boolean);
+  return <div class="composer-estimate faint" data-turn-estimate title={t('spend.fromTurns', { n: e.n })}>{t('spend.turnUsually', { what: parts.join(' · '), n: e.n })}</div>;
+}
+
 export function Composer({ placeholder, anchor, tools, context, onSent, area: given, tour, list }: ComposerProps) {
   const [text, setText] = useState('');
   const own = useRef<HTMLTextAreaElement>(null);
@@ -305,6 +315,7 @@ export function Composer({ placeholder, anchor, tools, context, onSent, area: gi
             onClick={() => { commandMenu.sync(); mention.sync(); }}
             onKeyDown={keyDown} />
         </MarkedField>
+        {text.trim() && !text.trimStart().startsWith('/') && <TurnEstimate />}
         <div class="bar">
           <button class="icon-btn sm" title={t('assistant.attachImagesSoundsOr')} disabled={!available} onClick={() => files.current?.click()}><Icon name="attach" /></button>
           <input ref={files} type="file" multiple hidden accept={ATTACHABLE} onChange={(e) => { join((e.target as HTMLInputElement).files); (e.target as HTMLInputElement).value = ''; }} />

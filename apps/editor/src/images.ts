@@ -141,8 +141,10 @@ const held = new Map<string, { made: MadeImage[]; extra: Record<string, unknown>
 
 /** pictures drawn by a provider, paid for first: the user's yes or the turn's allowance, each one counted (a tool's `paid` says what it costs and what to do instead) */
 export async function drawTakes(ctx: ToolContext, ask: ImageAsk, paid: { what: string; instead: string }): Promise<MadeImage[]> {
-  await payFor(t('image.paidTitle'), paid.what, t('image.paidYes'), paid.instead, ask.n ?? 1);
-  return api.generateImages(ask, ctx.signal);
+  const made = await payFor(t('image.paidTitle'), paid.what, t('image.paidYes'), paid.instead, ask.n ?? 1, 'image');
+  const takes = await api.generateImages(ask, ctx.signal);
+  made(takes[0]?.provider ?? '');
+  return takes;
 }
 
 /** takes held for this session with what the tool needs to keep one later; the id to keep them by */

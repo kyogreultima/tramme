@@ -374,3 +374,6 @@ code.cmd { display: block; margin-top: 4px; padding: 6px 8px; border-radius: var
 .mic-time { color: var(--accent-text); font-size: var(--fs-sm); }
 /* a live dictation's words as they come (MicButton): one line, its end in sight */
 .mic-live { min-width: 0; max-width: 46ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); font-size: var(--fs-sm); }
+
+/* what a message is likely to take here (plan R5) */
+.composer-estimate { font-size: var(--fs-xs); padding: 0 10px 2px; }

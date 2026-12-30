@@ -9,6 +9,8 @@ import { signal } from '@preact/signals';
 import type { Reading } from '@tramme/core';
 import type { MoodboardDirection, MoodboardReference } from './moodboard.ts';
 import { prefs } from './settings.ts';
+import { estimate, journal, note, shortLength, type SpendKind } from './spend.ts';
+import { t } from './i18n/index.ts';
 
 export interface Question {
   title: string;
@@ -129,12 +131,24 @@ export function answer(yes: boolean) {
  * user's yes otherwise (unless the settings say not to ask). Throws when it is
  * not, saying what to do instead.
  */
-export async function payFor(title: string, text: string, yes: string, instead: string, count = 1): Promise<void> {
+/** the project the journal notes the generations of (main.tsx gives it: the project open) */
+let projectOf = (): string => '';
+export function spendProject(f: () => string) { projectOf = f; }
+
+export async function payFor(title: string, text: string, yes: string, instead: string, count = 1, kind?: SpendKind): Promise<(provider: string) => void> {
+  const spend = kind ? { kind, projectId: projectOf() } : null;
   const p = prefs.peek();
+  // when it is made, it is noted in the project's journal (plan R5): its kind, the provider, how long it took
+  const started = Date.now();
+  const made = (provider: string) => { if (spend?.projectId) note(spend.projectId, { at: Date.now(), kind: spend.kind, provider, count, ms: Date.now() - started }); };
   if (turn?.auto) {
     if (turn.paid + count > p.paidPerTurn) throw new Error(`the allowance of ${p.paidPerTurn} paid generations for this turn is used up (Sound settings): ${instead}, and tell the user what is left to make`);
     turn.paid += count;
-    return;
+    return made;
   }
-  if (p.confirmPaid && !await confirmWith(title, text, yes)) throw new Error(`the user declined (it costs money): ask before trying again, or ${instead}`);
+  // what one usually takes in this project, from its past ones
+  const e = spend?.projectId ? estimate(journal(spend.projectId), spend.kind) : null;
+  const usually = e?.ms ? `\n\n${t('spend.usually', { from: shortLength(e.ms[0]), to: shortLength(e.ms[1]), n: e.n })}` : '';
+  if (p.confirmPaid && !await confirmWith(title, text + usually, yes)) throw new Error(`the user declined (it costs money): ask before trying again, or ${instead}`);
+  return made;
 }

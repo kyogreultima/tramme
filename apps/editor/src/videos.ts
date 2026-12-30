@@ -172,10 +172,11 @@ const generateVideo: ToolType<Input> = {
     const at = recordAt;
     const fit = a.fit ?? 'cover', background = a.background ?? false;
     // it costs money: the user says yes first, or the turn's allowance does; each second of the clip counts
-    await payFor(t('video.paidTitle'), t('video.paidText', { prompt: clip(prompt, 140), seconds: duration }), t('video.paidYes'), 'use footage already in the project', duration);
+    const paid = await payFor(t('video.paidTitle'), t('video.paidText', { prompt: clip(prompt, 140), seconds: duration }), t('video.paidYes'), 'use footage already in the project', duration, 'clip');
     const still = source ? await sourceOf(ctx, source, frameAt) : undefined;
     const ask: VideoAsk = { prompt, ratio, duration, provider, ...(still ? { source: still } : {}) };
     const made: MadeVideo = await api.generateVideo(ask, ctx.signal);
+    paid(made.provider);
     const label = a.again ? String(ctx.doc.assets[a.again].name ?? a.again.replace(/^video-/, '')) : a.name ?? words.toLowerCase().split(/\s+/).slice(0, 4).join('-');
     const record: Record<string, unknown> = {
       prompt: words, provider: made.provider, model: made.model, ratio, duration, fit,

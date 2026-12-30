@@ -4,6 +4,7 @@
 // storage is this browser's, served by the service worker (mode.ts): it is
 // started first.
 
+import { spendProject } from './confirm.ts';
 import { installShortcutRemap } from './ui/command-actions.ts';
 import { exportQueue } from './export-queue.ts';
 import { startMeasuring, trackPage } from './analytics.ts';
@@ -223,6 +224,8 @@ boot().then(() => {
   startPrefsSync();
   // the problems of the film read again once the editing rests (plan R2): the counter by the picture, the layer list's filter
   void import('./problems.ts').then((x) => x.startProblems()).catch(() => {});
+  // the paid generations noted in the journal of the project open (plan R5)
+  spendProject(() => S.project.peek()?.id ?? '');
   // the timecode drops frame numbers at 29.97 and 59.94 as the settings say (plan N3)
   effect(() => setDropFrame(prefs.value.dropFrame));
   // a medium saved over by another program read again: its files' versions noted as a project opens, compared when

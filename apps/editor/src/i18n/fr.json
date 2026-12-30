@@ -8833,5 +8833,12 @@
     "now": "Maintenant",
     "proposed": "Proposé",
     "loop": "Boucle"
+  },
+  "spend": {
+    "usually": "Les précédentes de ce projet ont pris {from} à {to} ({n} faites).",
+    "tokens": "{from} à {to} jetons",
+    "length": "{from} à {to}",
+    "turnUsually": "Un message prend en général {what} ici",
+    "fromTurns": "D’après les {n} derniers messages de ce projet"
   }
 }

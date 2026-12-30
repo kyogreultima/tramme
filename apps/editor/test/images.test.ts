@@ -81,7 +81,7 @@ describe('pictures', () => {
 
   it('a turn alone counts every take against its allowance', async () => {
     confirm.turnBegins(true);
-    await expect(confirm.payFor('t', 'x', 'y', 'ask', 4)).resolves.toBeUndefined();
+    await expect(confirm.payFor('t', 'x', 'y', 'ask', 4)).resolves.toBeTypeOf('function');
     await expect(confirm.payFor('t', 'x', 'y', 'ask', 7)).rejects.toThrow(/allowance/);
     confirm.turnEnds();
   });

@@ -22,7 +22,7 @@ vi.spyOn(URL, 'createObjectURL').mockImplementation(() => { throw new Error('no 
 
 vi.mock('../src/confirm.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/confirm.ts')>();
-  return { ...actual, payFor: vi.fn(async () => {}) };
+  return { ...actual, payFor: vi.fn(async () => () => {}) };
 });
 
 const videos = await import('../src/videos.ts');
@@ -95,7 +95,7 @@ describe('clips', () => {
     expect([layer.in, layer.out]).toEqual([5, 9]);
     expect(ctx.stills).toEqual([5]);
     expect(generate).toHaveBeenCalledWith(expect.objectContaining({ duration: 4, source: expect.stringMatching(/^data:image\/png/) }), expect.anything());
-    expect(vi.mocked(confirm.payFor)).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.any(String), expect.any(String), 4);
+    expect(vi.mocked(confirm.payFor)).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.any(String), expect.any(String), 4, 'clip');
     const saved = JSON.parse(files.get('assets/videos/boat.video.json') as string);
     expect(saved.sourceAt).toBe(5);
     expect(validate(next, reg)).toEqual([]);
@@ -122,7 +122,7 @@ describe('clips', () => {
     const layer = next.compositions[next.root].layers['clip-1'];
     expect([layer.in, layer.out]).toEqual([2, 10]);
     expect(generate).toHaveBeenCalledWith(expect.objectContaining({ duration: 8 }), expect.anything());
-    expect(vi.mocked(confirm.payFor)).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.any(String), expect.any(String), 8);
+    expect(vi.mocked(confirm.payFor)).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.any(String), expect.any(String), 8, 'clip');
     expect(out.text).toMatch(/follow the new 8 s length/);
     expect(out.text).not.toMatch(/every layer/);
     const saved = JSON.parse(files.get('assets/videos/boat.video.json') as string);

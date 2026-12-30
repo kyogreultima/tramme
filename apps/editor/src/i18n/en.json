@@ -6185,5 +6185,12 @@
     "now": "Now",
     "proposed": "Proposed",
     "loop": "Loop"
+  },
+  "spend": {
+    "usually": "This project's earlier ones took {from} to {to} ({n} made).",
+    "tokens": "{from} to {to} tokens",
+    "length": "{from} to {to}",
+    "turnUsually": "A message usually takes {what} here",
+    "fromTurns": "From the last {n} messages of this project"
   }
 }
