@@ -3,7 +3,7 @@
 import { rateOptions } from '../rates.ts';
 import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
-import { audioClips, exportSizeOf, FRAME_RATES, pointer, rateLabel, type TrammeDoc } from '@tramme/core';
+import { audioClips, docForRow, exportSizeOf, FRAME_RATES, pointer, rateLabel, type TrammeDoc } from '@tramme/core';
 import { DOCUMENT } from '@tramme/project';
 import { api } from '../api.ts';
 import { addVersion, listVersions, VERSIONS_INDEX, type Snap } from '../versions.ts';
@@ -46,6 +46,7 @@ import { go } from '../nav.ts';
 import { encodableDeep, warmEncoder } from '../encoders.ts';
 import { cloudRequestOf, exportOptionsOf, exportSettings, keepsAlpha, loadExportSettings, saveExportSettings, transparentDoc } from '../export-settings.ts';
 import { ExportSettings } from './ExportSettings.tsx';
+import { versionTable } from '../row-versions.ts';
 
 const FORMATS: [string, string, number, number][] = [
   ['9x16', '9:16 · 1080×1920', 1080, 1920],
@@ -254,10 +255,12 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   const sizeOf = (cid: string) => { const o = exportOptionsOf(exportSettings.peek(), S.doc.peek().compositions[cid], cid === S.compId.peek() ? target : null, format); return `${o.width}x${o.height}`; };
   const queueBatch = (files: import('./ExportBatch.tsx').BatchFile[]) => {
     void allowNotifications();
-    const doc = S.doc.peek();
+    const doc = S.doc.peek(), rows = versionTable.peek();
     for (const { item, name } of files) {
       exportQueue.add(jobOf({
         id: `${Date.now()}-${exportQueue.jobs.length}`, label: name, compId: item.compId, range: item.range, fileName: name,
+        // a row's version of the film (plan P8.3): the document as that row makes it
+        ...(item.row !== undefined && rows[item.row] ? { doc: docForRow(doc, rows[item.row]) } : {}),
         scale: exportOptionsOf(exportSettings.peek(), doc.compositions[item.compId], item.compId === S.compId.peek() ? target : null, format).scale,
         after: async (r) => { await saveBlob(r.blob, r.name); },
       }));

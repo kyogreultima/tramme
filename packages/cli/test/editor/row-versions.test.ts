@@ -61,4 +61,43 @@ describe.skipIf(!CHROME)('a video per row', () => {
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 180_000);
+
+  it('exports a file per row, named with its columns (plan P8.3)', async () => {
+    const p = await openProject(editor.url, { width: 320, height: 180, duration: 1 });
+    try {
+      const { page } = p;
+      await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), view: 'atelier', language: 'en' })); });
+      await p.open();
+      const table = { format: 'tramme/table', columns: [{ key: 'name', type: 'string' }], rows: [{ name: 'Ben' }, { name: 'Chloé' }] };
+      expect((await fetch(`${editor.url}/api/projects/${p.id}/files/assets/data/clients.json`, { method: 'PUT', body: JSON.stringify(table), headers: { origin: editor.url } })).ok).toBe(true);
+      await page.evaluate(() => {
+        const T = (window as any).__tramme, c = T.S.compId.peek();
+        T.commit('setup', [
+          { op: 'add', path: `/compositions/${c}/layers/t`, value: { type: 'text', name: 'T', transform: { position: [60, 90] }, props: { text: 'Hi {{name}}', size: 24 } } },
+          { op: 'add', path: `/compositions/${c}/order/-`, value: 't' },
+          { op: 'add', path: '/assets/clients', value: { type: 'json', src: 'assets/data/clients.json', name: 'Clients' } },
+          { op: 'add', path: '/meta/variables', value: { name: { sample: 'Ada' } } },
+          { op: 'add', path: '/meta/versions', value: { data: 'clients' } },
+        ]);
+      });
+      await page.waitForSelector('[data-versions-step]', { timeout: 15_000 });
+      await page.waitForFunction(() => document.querySelector('.versions .hint:last-child')?.textContent?.includes('2 rows'), { timeout: 10_000 });
+      // the export panel, a file per row, a pattern with the column
+      await page.evaluate(() => { const b = [...document.querySelectorAll<HTMLElement>('button')].find((x) => (x.getAttribute('title') ?? x.textContent ?? '').trim() === 'Export' || x.textContent?.trim() === 'Export'); b?.click(); });
+      await page.waitForSelector('.export-batch .field.select', { timeout: 15_000 });
+      await page.click('.export-batch .field.select');
+      await page.waitForFunction(() => [...document.querySelectorAll('[role=option]')].some((o) => o.textContent?.includes('Row of the versions table (2)')), { timeout: 10_000 });
+      await page.evaluate(() => ([...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) => o.textContent?.includes('Row of the versions table (2)'))!).click());
+      await page.waitForSelector('.export-batch input.input', { timeout: 10_000 });
+      await page.evaluate(() => { const i = document.querySelector<HTMLInputElement>('.export-batch input.input')!; i.focus(); i.select(); });
+      await page.keyboard.type('offer-{name}');
+      await page.keyboard.press('Tab');
+      await page.waitForFunction(() => [...document.querySelectorAll('.export-batch-names li')].map((x) => x.textContent).join(',').includes('offer-Chloé'), { timeout: 10_000 });
+      await page.evaluate(() => ([...document.querySelectorAll<HTMLElement>('.export-batch .btn')].at(-1)!).click());
+      await page.waitForFunction(() => (window as any).__tramme.exportQueue.jobs.filter((j: any) => j.status === 'done' || j.status === 'error').length >= 2, { timeout: 180_000 });
+      const jobs = await page.evaluate(() => (window as any).__tramme.exportQueue.jobs.map((j: any) => ({ label: j.label, status: j.status, error: j.error ?? '', name: j.doc?.meta?.variables?.name?.value ?? null })));
+      expect(jobs.map((j: any) => [j.label, j.name, j.status, j.error])).toEqual([['offer-Ben', 'Ben', 'done', ''], ['offer-Chloé', 'Chloé', 'done', '']]);
+      expect(p.errors).toEqual([]);
+    } finally { await p.close(); }
+  }, 300_000);
 });

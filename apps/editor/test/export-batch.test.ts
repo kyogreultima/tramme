@@ -43,4 +43,17 @@ describe('an export in several files', () => {
     expect(safeFileName('???')).toBe('export');
     expect(safeFileName('x'.repeat(300))).toHaveLength(150);
   });
+
+  it('makes a file per row of the versions table, named with its columns (plan P8.3)', () => {
+    const doc = film();
+    const rows = [{ Prénom: 'Ben', produit: 'Vélo' }, { Prénom: 'Chloé', produit: 'Vélo' }];
+    // without a versions table, no file per row
+    expect(batchItems(doc, doc.root, 'rows', rows)).toEqual([]);
+    doc.assets.clients = { type: 'json', src: 'assets/data/clients.json' };
+    (doc.meta as any).versions = { data: 'clients' };
+    const items = batchItems(doc, doc.root, 'rows', rows);
+    expect(items.map((x) => [x.label, x.row, x.compId])).toEqual([['Ben', 0, doc.root], ['Chloé', 1, doc.root]]);
+    // the row's columns as words of the pattern, whatever their case
+    expect(fileNames('{project}-{prénom}-{PRODUIT}', items.map((x) => ({ vars: { ...x.values, project: 'Promo' } })))).toEqual(['Promo-Ben-Vélo', 'Promo-Chloé-Vélo']);
+  });
 });
