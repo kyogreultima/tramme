@@ -2944,6 +2944,31 @@ describe('interface pieces', () => {
     expect(iface.pieceHeight('settings', {})).toBe(2 * (30 + 2 * 52 + 16));
   });
 
+  it('shows contents: a calendar, a player, a profile, a message, a neutral card and a dashboard (plan P11.3)', () => {
+    // the calendar: March 2026 starts on a Sunday, its weeks from Monday; the month named in the language
+    expect(iface.monthGrid(2026, 3, 1)[0]).toEqual([null, null, null, null, null, null, 1]);
+    expect(iface.monthGrid(2026, 3, 0)[0][0]).toBe(1);
+    expect(draw('ui.calendar', { locale: 'fr' }).texts[0]).toBe('Mars 2026');
+    expect(draw('ui.calendar').texts).toContain('31');
+    // the player: the times from the progress, as m:ss
+    expect(draw('ui.player', { progress: 0.5, duration: 200 }).texts).toEqual(['Morning light', 'The Quiet Rooms', '1:40', '-1:40']);
+    // the profile: name, handle, figures and button
+    expect(draw('ui.profile').texts).toEqual(['AL', 'Ada Lemaire', '@ada · Designer', '48', 'Projects', '1.2k', 'Followers', '310', 'Following', 'Follow']);
+    // the message: typing dots first (no text), then the text; a notification with its sender and time
+    expect(draw('ui.message', { typed: 0.1 }).texts).toEqual(['Sam']);
+    expect(draw('ui.message', { typed: 1 }).texts.join(' ')).toBe('Sam Are you around for a call at 4? now');
+    const note = draw('ui.message', { kind: 'notification' }).texts;
+    expect(note.slice(0, 2)).toEqual(['Sam', 'now']);
+    expect(note[2]).toMatch(/^Are you/);
+    // the card: masked but for the last four figures, whatever is typed
+    expect(draw('ui.payment', { last4: '4000 1234 5678 9010' }).texts).toContain('•••• •••• •••• 9010');
+    expect(iface.pieceHeight('payment', {}, 340)).toBeCloseTo(340 / 1.586, 6);
+    // the dashboard: the tiles in, then the curve drawn on with the progress
+    const strokes = (progress: number) => draw('ui.dashboard', { progress }).calls.filter((c) => c.startsWith('lineTo(')).length;
+    expect(draw('ui.dashboard', { progress: 0 }).texts).toEqual([]);
+    expect(strokes(0.8)).toBeLessThan(strokes(1));
+  });
+
   it('light and dark are two palettes, not one inverted', () => {
     const fills = (theme: string) => draw('ui.row', { theme }).calls.filter((c) => c.startsWith('fill(')).length;
     expect(fills('light')).toBe(fills('dark'));

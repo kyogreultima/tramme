@@ -503,7 +503,7 @@ const select = piece('ui.select', 'Select',
 const resultsOf = (p) => (Array.isArray(p.results) ? p.results : []).map((o) => String(o ?? ''));
 const searchH = (p, u) => 48 * u + (resultsOf(p).length ? 8 * u + resultsOf(p).length * 44 * u + 8 * u : 0);
 const search = piece('ui.search', 'Search',
-  { when: 'a search bar: the query typed letter by letter (key the typing), then its results appearing one under the other with the typed part in bold', avoid: 'more than five results; results that do not contain the query' },
+  { when: 'a search bar and its results: the query typed letter by letter (key the typing), then its results appearing one under the other with the typed part in bold', avoid: 'more than five results; results that do not contain the query' },
   {
     query: text('lin', 'Query', 'what is typed'),
     placeholder: text('Search', 'Placeholder'),
@@ -592,7 +592,7 @@ export const meta = { id: 'tramme/interface', name: 'interface', version: '1.2.0
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 const tabs = piece('ui.tabs', 'Tabs',
-  { when: 'a row of tabs: the active one marked, the mark sliding to another when the active index is keyed (1 to 2 slides it over)', avoid: 'more than five tabs on a phone; tabs whose names do not fit' },
+  { when: 'a row of tabs whose mark slides: the active one marked, the mark sliding to another when the active index is keyed (1 to 2 slides it over)', avoid: 'more than five tabs on a phone; tabs whose names do not fit' },
   {
     tabs: { type: 'json', default: ['Overview', 'Activity', 'Settings'], label: 'Tabs', animatable: false, description: 'their names, in order' },
     active: { type: 'number', default: 0, min: 0, step: 0.001, label: 'Active', description: 'the active tab, from 0; key it and the mark slides from one tab to the next' },
@@ -688,7 +688,7 @@ const dialog = piece('ui.dialog', 'Window',
 const sectionsOf = (p) => listOf(p.sections).map((sec) => ({ title: String(sec?.title ?? ''), items: listOf(sec?.items).map((it) => ({ label: String(it?.label ?? ''), value: it?.value !== undefined ? String(it.value) : '', on: it?.on !== undefined ? Number(it.on) : null })) }));
 const settingsH = (p, u) => sectionsOf(p).reduce((acc, sec) => acc + (sec.title ? 30 * u : 0) + sec.items.length * 52 * u + 16 * u, 0);
 const settings = piece('ui.settings', 'Settings',
-  { when: 'a settings screen: sections with their title, each setting a switch (on 0 to 1, keyed to slide) or a value with a chevron', avoid: 'more than eight settings on a phone screen' },
+  { when: 'a settings screen of switches: sections with their title, each setting a switch (on 0 to 1, keyed to slide) or a value with a chevron', avoid: 'more than eight settings on a phone screen' },
   {
     sections: {
       type: 'json', label: 'Sections', animatable: false, description: '[{ title, items: [{ label, on? (0 to 1: a switch) or value? (a word and a chevron) }] }, …]',
@@ -722,7 +722,252 @@ const settings = piece('ui.settings', 'Settings',
     }
   });
 
-export const nodes = [row, plan, cart, ring, bar, badge, toast, toggle, button, table, field, select, search, tabs, menu, dialog, settings];
+// ── contents (plan P11.3) ────────────────────────────────────
+
+/** the days of a month in weeks: null before the first and after the last, the week starting on `first` (1: Monday) */
+export function monthGrid(year, month, first = 1) {
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate(), lead = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() - first + 7) % 7;
+  const cells = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, r) => cells.slice(r * 7, r * 7 + 7));
+}
+const monthOf = (p) => { const m = /^(\d{4})-(\d{1,2})$/.exec(String(p.month ?? '')); return m ? [+m[1], Math.min(12, Math.max(1, +m[2]))] : [2026, 1]; };
+const calendarH = (p, u) => (52 + 28 + monthGrid(...monthOf(p), p.firstDay ?? 1).length * 44 + 12) * u;
+const calendar = piece('ui.calendar', 'Calendar',
+  { when: 'a month to pick a date in: its days, the day chosen in the accent (key it to move), dots under the days with something on them', avoid: 'a calendar too small to read its figures; more than one month on a phone' },
+  {
+    month: text('2026-03', 'Month', 'YYYY-MM'),
+    locale: text('en', 'Language', 'how the month and the days are named: en, fr'),
+    firstDay: { type: 'number', default: 1, min: 0, max: 6, step: 1, label: 'First day', animatable: false, description: 'the day a week starts on: 1 Monday, 0 Sunday' },
+    selected: { type: 'number', default: 12, min: 0, max: 31, step: 0.001, label: 'Day chosen', description: 'the day in the accent; key it and the mark moves from day to day; 0: none' },
+    events: { type: 'json', default: [4, 12, 19, 27], label: 'Days with events', animatable: false, description: 'the days with a dot under them' },
+    today: { type: 'number', default: 0, min: 0, max: 31, step: 1, label: 'Today', animatable: false, description: 'the day ringed; 0: none' },
+  },
+  calendarH,
+  (ctx, p, host, { u, w, h, c }) => {
+    card(ctx, c, w, h, 20 * u, u);
+    const [y, m] = monthOf(p), grid = monthGrid(y, m, p.firstDay ?? 1), pad = 12 * u, cw = (w - pad * 2) / 7;
+    let title = `${y}-${m}`, names = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    try {
+      title = new Intl.DateTimeFormat(p.locale || 'en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+      const day = new Intl.DateTimeFormat(p.locale || 'en', { weekday: 'narrow', timeZone: 'UTC' });
+      names = Array.from({ length: 7 }, (_, i) => day.format(new Date(Date.UTC(2023, 0, 1 + ((p.firstDay ?? 1) + i) % 7))));
+    } catch { /* the English letters */ }
+    say(ctx, p, host, title.charAt(0).toUpperCase() + title.slice(1), pad + 6 * u, 28 * u, { size: 17 * u, weight: 800, color: c.text, max: w - pad * 2 });
+    names.forEach((n, i) => say(ctx, p, host, n, pad + cw * (i + 0.5), 66 * u, { size: 12 * u, weight: 600, color: c.sub, align: 'center' }));
+    const at = (d) => { for (let r = 0; r < grid.length; r++) { const i = grid[r].indexOf(d); if (i >= 0) return [pad + cw * (i + 0.5), 80 * u + r * 44 * u + 22 * u]; } return null; };
+    // the chosen day's disc, sliding between two days when the choice is keyed between them
+    const sel = Number(p.selected) || 0;
+    if (sel >= 1) {
+      const a = at(Math.floor(sel)), b = at(Math.min(31, Math.ceil(sel))) ?? a, f = sel - Math.floor(sel);
+      if (a) { ctx.beginPath(); ctx.arc(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 17 * u, 0, Math.PI * 2); ctx.fillStyle = p.accent; ctx.fill(); }
+    }
+    const events = new Set(listOf(p.events).map(Number));
+    grid.forEach((week) => week.forEach((d) => {
+      if (!d) return;
+      const [x, yy] = at(d), on = sel >= 1 && Math.abs(d - sel) < 0.5;
+      if (d === p.today && !on) { ctx.beginPath(); ctx.arc(x, yy, 17 * u, 0, Math.PI * 2); ctx.strokeStyle = p.accent; ctx.lineWidth = 1.5 * u; ctx.stroke(); }
+      say(ctx, p, host, String(d), x, yy, { size: 15 * u, weight: on ? 800 : 500, color: on ? c.onAccent : c.text, align: 'center' });
+      if (events.has(d)) { ctx.beginPath(); ctx.arc(x, yy + 12 * u, 2.2 * u, 0, Math.PI * 2); ctx.fillStyle = on ? c.onAccent : p.accent; ctx.fill(); }
+    }));
+  });
+
+/** a time in seconds as m:ss */
+export const clock = (sec) => { const t = Math.max(0, Math.round(Number(sec) || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const player = piece('ui.player', 'Player',
+  { when: 'a music or podcast player: its cover, title and artist, the progress moving with the time, play or pause', avoid: 'a real album cover or a real artist without the rights' },
+  {
+    title: text('Morning light', 'Title'),
+    artist: text('The Quiet Rooms', 'Artist'),
+    cover: { type: 'asset', assetType: 'image', default: null, nullable: true, label: 'Cover', animatable: false, description: 'a square picture; empty: a gradient in the accent' },
+    duration: { type: 'number', default: 214, min: 1, unit: 's', label: 'Length', animatable: false },
+    progress: { type: 'number', default: 0.35, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'how far it has played; key it to move the bar and the times' },
+    playing: { type: 'bool', default: true, label: 'Playing', animatable: false, description: 'a pause mark while it plays, a play mark when it stops' },
+  },
+  (p, u) => (16 + 64 + 18 + 26 + 18 + 56 + 14) * u,
+  (ctx, p, host, { u, w, h, c }) => {
+    card(ctx, c, w, h, 20 * u, u);
+    const pad = 16 * u, d = 64 * u, img = imageOf(host, p.cover);
+    ctx.save(); rrect(ctx, pad, pad, d, d, 12 * u); ctx.clip();
+    if (img) ctx.drawImage(img, pad, pad, d, d);
+    else { const g = ctx.createLinearGradient(pad, pad, pad + d, pad + d); g.addColorStop(0, p.accent); g.addColorStop(1, c.text); ctx.fillStyle = g; ctx.fillRect(pad, pad, d, d); }
+    ctx.restore();
+    const x = pad + d + 14 * u;
+    say(ctx, p, host, p.title, x, pad + 22 * u, { size: 17 * u, weight: 700, color: c.text, max: w - x - pad });
+    say(ctx, p, host, p.artist, x, pad + 44 * u, { size: 14 * u, color: c.sub, max: w - x - pad });
+    const v = Math.min(1, Math.max(0, Number(p.progress) || 0)), by = pad + d + 18 * u;
+    rrect(ctx, pad, by, w - pad * 2, 5 * u, 2.5 * u); ctx.fillStyle = c.track; ctx.fill();
+    rrect(ctx, pad, by, Math.max(5 * u, (w - pad * 2) * v), 5 * u, 2.5 * u); ctx.fillStyle = p.accent; ctx.fill();
+    ctx.beginPath(); ctx.arc(pad + (w - pad * 2) * v, by + 2.5 * u, 7 * u, 0, Math.PI * 2); ctx.fillStyle = p.accent; ctx.fill();
+    say(ctx, p, host, clock(v * p.duration), pad, by + 20 * u, { size: 12 * u, weight: 600, color: c.sub });
+    say(ctx, p, host, `-${clock((1 - v) * p.duration)}`, w - pad, by + 20 * u, { size: 12 * u, weight: 600, color: c.sub, align: 'right' });
+    // the controls: back, play or pause in a disc, forward
+    const cy = by + 26 * u + 18 * u + 28 * u, cx = w / 2;
+    ctx.beginPath(); ctx.arc(cx, cy, 26 * u, 0, Math.PI * 2); ctx.fillStyle = p.accent; ctx.fill();
+    ctx.fillStyle = c.onAccent;
+    if (p.playing) { ctx.fillRect(cx - 8 * u, cy - 10 * u, 5 * u, 20 * u); ctx.fillRect(cx + 3 * u, cy - 10 * u, 5 * u, 20 * u); }
+    else { ctx.beginPath(); ctx.moveTo(cx - 6 * u, cy - 11 * u); ctx.lineTo(cx + 11 * u, cy); ctx.lineTo(cx - 6 * u, cy + 11 * u); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = c.text;
+    for (const dir of [-1, 1]) {
+      const sx = cx + dir * 74 * u;
+      for (const k of [0, 1]) { const ox = sx + dir * (k * 9 - 4) * u; ctx.beginPath(); ctx.moveTo(ox - dir * 5 * u, cy - 8 * u); ctx.lineTo(ox + dir * 5 * u, cy); ctx.lineTo(ox - dir * 5 * u, cy + 8 * u); ctx.closePath(); ctx.fill(); }
+    }
+  });
+
+const statsOf = (p) => listOf(p.stats).map((st) => ({ label: String(st?.label ?? ''), value: String(st?.value ?? '') }));
+const profile = piece('ui.profile', 'Profile',
+  { when: 'a profile header with figures: the avatar, a name, a handle or a role, a few figures, a follow button', avoid: 'a real person without their consent; more than three figures' },
+  {
+    avatar: text('AL', 'Avatar', 'initials, or an image asset\'s id'),
+    name: text('Ada Lemaire', 'Name'),
+    handle: text('@ada · Designer', 'Handle', 'a line under the name; empty: none'),
+    stats: { type: 'json', default: [{ label: 'Projects', value: '48' }, { label: 'Followers', value: '1.2k' }, { label: 'Following', value: '310' }], label: 'Figures', animatable: false, description: '[{ label, value }, …]' },
+    action: text('Follow', 'Button', 'empty: none'),
+  },
+  (p, u) => (20 + 84 + 14 + 26 + (p.handle ? 22 : 0) + 18 + (statsOf(p).length ? 52 : 0) + (p.action ? 16 + 44 : 0) + 20) * u,
+  (ctx, p, host, { u, w, h, c }) => {
+    card(ctx, c, w, h, 20 * u, u);
+    const d = 84 * u, cx = w / 2, cy = 20 * u + d / 2, img = imageOf(host, p.avatar);
+    if (img) { ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, d / 2, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(img, cx - d / 2, cy - d / 2, d, d); ctx.restore(); }
+    else {
+      ctx.save(); ctx.globalAlpha *= 0.16; ctx.beginPath(); ctx.arc(cx, cy, d / 2, 0, Math.PI * 2); ctx.fillStyle = p.accent; ctx.fill(); ctx.restore();
+      say(ctx, p, host, String(p.avatar ?? '').length <= 3 ? String(p.avatar) : initialsOf(p.name), cx, cy, { size: 28 * u, weight: 800, color: p.accent, align: 'center' });
+    }
+    let y = 20 * u + d + 14 * u + 13 * u;
+    say(ctx, p, host, p.name, cx, y, { size: 20 * u, weight: 800, color: c.text, align: 'center', max: w - 32 * u });
+    if (p.handle) { y += 24 * u; say(ctx, p, host, p.handle, cx, y, { size: 14 * u, color: c.sub, align: 'center', max: w - 32 * u }); }
+    y += 13 * u + 18 * u;
+    const st = statsOf(p);
+    if (st.length) {
+      const cw = (w - 32 * u) / st.length;
+      st.forEach((s2, i) => {
+        say(ctx, p, host, s2.value, 16 * u + cw * (i + 0.5), y + 12 * u, { size: 18 * u, weight: 800, color: c.text, align: 'center', max: cw });
+        say(ctx, p, host, s2.label, 16 * u + cw * (i + 0.5), y + 34 * u, { size: 12 * u, color: c.sub, align: 'center', max: cw });
+      });
+      y += 52 * u;
+    }
+    if (p.action) { y += 16 * u; rrect(ctx, 16 * u, y, w - 32 * u, 44 * u, 12 * u); ctx.fillStyle = p.accent; ctx.fill(); say(ctx, p, host, p.action, cx, y + 22 * u, { size: 15 * u, weight: 700, color: c.onAccent, align: 'center' }); }
+  });
+
+const message = piece('ui.message', 'Message',
+  { when: 'a chat bubble or a notification arriving: a chat bubble from someone (typing dots first, then the text), one sent from the right, or a notification banner with the app\'s name and the time', avoid: 'a real person\'s name and words without their consent; a long message in a bubble' },
+  {
+    kind: { type: 'enum', default: 'bubble', options: ['bubble', 'notification'], label: 'Kind', animatable: false },
+    side: { type: 'enum', default: 'in', options: ['in', 'out'], label: 'Side', animatable: false, description: 'a bubble from someone (left) or sent (right, in the accent)' },
+    from: text('Sam', 'From', 'the sender, or the app for a notification'),
+    text: text('Are you around for a call at 4?', 'Text'),
+    time: text('now', 'Time'),
+    typed: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Typed', description: 'below 0.2 the typing dots, then the text appearing; key it from 0 to 1' },
+  },
+  (p, u) => (p.kind === 'notification' ? 78 : 22 + 18 + 22 * Math.max(1, Math.ceil(String(p.text).length / 30)) + 16) * u,
+  (ctx, p, host, { u, w, h, c }) => {
+    const typed = Math.min(1, Math.max(0, Number(p.typed ?? 1)));
+    if (p.kind === 'notification') {
+      ctx.save(); ctx.shadowColor = c.shadow; ctx.shadowBlur = 18 * u; ctx.shadowOffsetY = 6 * u; rrect(ctx, 0, 0, w, h, 18 * u); ctx.fillStyle = c.surface; ctx.fill(); ctx.restore();
+      const pad = 14 * u, d = 40 * u;
+      rrect(ctx, pad, (h - d) / 2, d, d, 10 * u); ctx.fillStyle = p.accent; ctx.fill();
+      glyph(ctx, 'check', pad + d / 2, h / 2, d * 0.5, c.onAccent, 2.4 * u);
+      const x = pad + d + 12 * u, tw = widthOf(ctx, p, host, p.time, 12 * u, 500);
+      say(ctx, p, host, p.from, x, h / 2 - 11 * u, { size: 14 * u, weight: 700, color: c.text, max: w - x - pad - tw - 8 * u });
+      say(ctx, p, host, p.time, w - pad, h / 2 - 11 * u, { size: 12 * u, color: c.sub, align: 'right' });
+      say(ctx, p, host, p.text, x, h / 2 + 11 * u, { size: 14 * u, color: c.sub, max: w - x - pad });
+      return;
+    }
+    const out = p.side === 'out', pad = 14 * u, maxW = w * 0.78;
+    if (!out) say(ctx, p, host, p.from, 4 * u, 10 * u, { size: 12 * u, weight: 600, color: c.sub, max: w });
+    const top = 22 * u;
+    if (typed < 0.2) {
+      // the typing dots in a small bubble, rising and falling in turn
+      const bw = 64 * u, bh = 40 * u, x0 = out ? w - bw : 0;
+      rrect(ctx, x0, top, bw, bh, bh / 2); ctx.fillStyle = out ? p.accent : c.track; ctx.fill();
+      for (let i = 0; i < 3; i++) { const t = (host?.t ?? 0) * 3 - i * 0.25, lift = Math.max(0, Math.sin(t * Math.PI)) * 4 * u; ctx.beginPath(); ctx.arc(x0 + 18 * u + i * 14 * u, top + bh / 2 - lift, 4 * u, 0, Math.PI * 2); ctx.fillStyle = out ? c.onAccent : c.sub; ctx.fill(); }
+      return;
+    }
+    setFont(ctx, p, host, 15 * u, 500);
+    const words = String(p.text).split(/\s+/), lines = [];
+    let line = '';
+    for (const wd of words) { const t = line ? `${line} ${wd}` : wd; if (ctx.measureText(t).width > maxW - pad * 2 && line) { lines.push(line); line = wd; } else line = t; }
+    if (line) lines.push(line);
+    const bw = Math.min(maxW, Math.max(...lines.map((l) => ctx.measureText(l).width)) + pad * 2), bh = lines.length * 22 * u + 18 * u, x0 = out ? w - bw : 0;
+    ctx.save(); ctx.globalAlpha *= Math.min(1, (typed - 0.2) / 0.2);
+    rrect(ctx, x0, top, bw, bh, 18 * u); ctx.fillStyle = out ? p.accent : c.track; ctx.fill();
+    lines.forEach((l, i) => say(ctx, p, host, l, x0 + pad, top + 9 * u + i * 22 * u + 11 * u, { size: 15 * u, weight: 500, color: out ? c.onAccent : c.text, max: bw - pad * 2 }));
+    ctx.restore();
+    if (p.time) say(ctx, p, host, p.time, out ? w - 4 * u : 4 * u, top + bh + 9 * u, { size: 11 * u, color: c.sub, align: out ? 'right' : 'left' });
+  });
+
+const payment = piece('ui.payment', 'Payment card',
+  { when: 'a payment card on a checkout or a wallet screen: a neutral card in the accent with its chip, a masked number, a name and an expiry, a light sweeping across it', avoid: 'a real bank\'s or network\'s card, logo or a real card number' },
+  {
+    holder: text('ADA LEMAIRE', 'Name'),
+    last4: text('4242', 'Last four', 'the only figures shown; the rest is masked'),
+    expiry: text('09/29', 'Expiry'),
+    label: text('Debit', 'Card label', 'a word at the top: no real brand'),
+    shine: { type: 'number', default: 0, min: 0, max: 1, step: 0.001, label: 'Shine', description: 'a light crossing the card from left to right: key it from 0 to 1' },
+  },
+  (p) => p.width / 1.586,
+  (ctx, p, host, { u, w, h, c }) => {
+    const r = 18 * u, pad = 22 * u;
+    ctx.save();
+    rrect(ctx, 0, 0, w, h, r); ctx.clip();
+    const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, p.accent); g.addColorStop(1, c.text === '#14171C' ? '#14171C' : '#0D1014');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    const shine = Number(p.shine) || 0;
+    if (shine > 0 && shine < 1) { const sx = -w * 0.4 + shine * w * 1.8, sg = ctx.createLinearGradient(sx - w * 0.2, 0, sx + w * 0.2, h); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.28)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = sg; ctx.fillRect(0, 0, w, h); }
+    ctx.restore();
+    say(ctx, p, host, p.label, pad, pad + 8 * u, { size: 14 * u, weight: 700, color: '#FFFFFF', max: w / 2 });
+    // the chip, and the contactless waves beside it
+    const cy = h * 0.42;
+    rrect(ctx, pad, cy - 15 * u, 42 * u, 30 * u, 6 * u); ctx.fillStyle = '#E3C77A'; ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = u; ctx.beginPath(); ctx.moveTo(pad + 14 * u, cy - 15 * u); ctx.lineTo(pad + 14 * u, cy + 15 * u); ctx.moveTo(pad + 28 * u, cy - 15 * u); ctx.lineTo(pad + 28 * u, cy + 15 * u); ctx.moveTo(pad, cy); ctx.lineTo(pad + 42 * u, cy); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2 * u; ctx.lineCap = 'round';
+    for (let i = 1; i <= 3; i++) { ctx.beginPath(); ctx.arc(pad + 58 * u, cy, i * 6 * u, -0.7, 0.7); ctx.stroke(); }
+    say(ctx, p, host, `•••• •••• •••• ${String(p.last4 ?? '').replace(/\D/g, '').slice(-4)}`, pad, h * 0.66, { size: 18 * u, weight: 700, color: '#FFFFFF', max: w - pad * 2 });
+    say(ctx, p, host, p.holder, pad, h - pad - 4 * u, { size: 13 * u, weight: 600, color: 'rgba(255,255,255,0.85)', max: w * 0.6 });
+    say(ctx, p, host, p.expiry, w - pad, h - pad - 4 * u, { size: 13 * u, weight: 600, color: 'rgba(255,255,255,0.85)', align: 'right' });
+  });
+
+const tilesOf = (p) => listOf(p.tiles).map((t) => ({ label: String(t?.label ?? ''), value: String(t?.value ?? ''), delta: t?.delta !== undefined ? String(t.delta) : '' }));
+const dashboardH = (p, u) => (Math.ceil(tilesOf(p).length / 2) * 92 + (listOf(p.series).length > 1 ? 12 + 150 : 0)) * u;
+const dashboard = piece('ui.dashboard', 'Dashboard',
+  { when: 'a dashboard of key figures: in tiles two by two, their change in green or red, and a small curve drawn on under them', avoid: 'more than six tiles on a phone; figures nobody can check' },
+  {
+    tiles: { type: 'json', default: [{ label: 'Revenue', value: '€48.2k', delta: '+12%' }, { label: 'Orders', value: '1 284', delta: '+4%' }, { label: 'Refunds', value: '23', delta: '-8%' }, { label: 'Visitors', value: '32k', delta: '+18%' }], label: 'Tiles', animatable: false, description: '[{ label, value, delta? }, …]: a delta starting with + is green, with - red' },
+    series: { type: 'json', default: [12, 18, 15, 22, 27, 25, 31, 36], label: 'Curve', animatable: false, description: 'the values of the small curve; fewer than two: none' },
+    chartLabel: text('This week', 'Curve label'),
+    progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'the tiles coming in, then the curve drawn on: key it from 0 to 1' },
+  },
+  dashboardH,
+  (ctx, p, host, { u, w, c }) => {
+    const pr = Math.min(1, Math.max(0, Number(p.progress ?? 1))), tl = tilesOf(p), gap = 12 * u, tw = (w - gap) / 2, th = 80 * u;
+    tl.forEach((t, i) => {
+      const a = Math.min(1, Math.max(0, pr * (tl.length + 2) - i));
+      if (a <= 0) return;
+      const x = (i % 2) * (tw + gap), y = Math.floor(i / 2) * (th + gap);
+      ctx.save(); ctx.globalAlpha *= a;
+      ctx.save(); ctx.translate(x, y); card(ctx, c, tw, th, 16 * u, u); ctx.restore();
+      say(ctx, p, host, t.label, x + 14 * u, y + 20 * u, { size: 12 * u, weight: 600, color: c.sub, max: tw - 28 * u });
+      say(ctx, p, host, t.value, x + 14 * u, y + 48 * u, { size: 22 * u, weight: 800, color: c.text, max: tw - 28 * u });
+      if (t.delta) say(ctx, p, host, t.delta, x + tw - 14 * u, y + 20 * u, { size: 12 * u, weight: 700, color: t.delta.startsWith('-') ? c.danger : c.success, align: 'right' });
+      ctx.restore();
+    });
+    const series = listOf(p.series).map(Number).filter(Number.isFinite);
+    if (series.length < 2) return;
+    const top = Math.ceil(tl.length / 2) * (th + gap), ch = 150 * u, ca = Math.min(1, Math.max(0, pr * (tl.length + 2) - tl.length + 1));
+    if (ca <= 0) return;
+    ctx.save(); ctx.globalAlpha *= ca; ctx.translate(0, top); card(ctx, c, w, ch, 16 * u, u); ctx.restore();
+    ctx.save(); ctx.globalAlpha *= ca; say(ctx, p, host, p.chartLabel, 14 * u, top + 20 * u, { size: 12 * u, weight: 600, color: c.sub, max: w - 28 * u }); ctx.restore();
+    const lo = Math.min(...series), hi = Math.max(...series), x0 = 14 * u, x1 = w - 14 * u, y0 = top + 38 * u, y1 = top + ch - 16 * u;
+    const pt = (v, i) => [x0 + ((x1 - x0) * i) / (series.length - 1), y1 - ((v - lo) / (hi - lo || 1)) * (y1 - y0)];
+    const draw = Math.min(1, Math.max(0, pr * (tl.length + 2) - tl.length)) * (series.length - 1);
+    if (draw <= 0) return;
+    ctx.strokeStyle = p.accent; ctx.lineWidth = 3 * u; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    series.forEach((v, i) => { if (i > Math.ceil(draw)) return; let [x, y] = pt(v, i); if (i > draw) { const [px, py] = pt(series[i - 1], i - 1), f = draw - (i - 1); x = px + (x - px) * f; y = py + (y - py) * f; } if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+    ctx.stroke();
+  });
+
+export const nodes = [row, plan, cart, ring, bar, badge, toast, toggle, button, table, field, select, search, tabs, menu, dialog, settings, calendar, player, profile, message, payment, dashboard];
 
 // ── laying a screen ──────────────────────────────────────────
 
@@ -936,6 +1181,56 @@ export const messages = {
     "[{ title, items: [{ label, on? (0 to 1: a switch) or value? (a word and a chevron) }] }, …]": "[{ title, items: [{ label, on? (0 à 1 : un interrupteur) ou value? (un mot et un chevron) }] }, …]",
     "Flip": "Bascule",
     "slides every switch that is off towards on: key it for a setting to change on screen": "fait glisser vers « activé » chaque interrupteur éteint : animez-la pour qu’un réglage change à l’écran",
+    "Calendar": "Calendrier",
+    "Month": "Mois",
+    "YYYY-MM": "AAAA-MM",
+    "how the month and the days are named: en, fr": "la langue des noms du mois et des jours : en, fr",
+    "First day": "Premier jour",
+    "the day a week starts on: 1 Monday, 0 Sunday": "le jour où commence la semaine : 1 lundi, 0 dimanche",
+    "Day chosen": "Jour choisi",
+    "the day in the accent; key it and the mark moves from day to day; 0: none": "le jour dans l’accent ; animez-le et la marque passe de jour en jour ; 0 : aucun",
+    "Days with events": "Jours avec événements",
+    "the days with a dot under them": "les jours marqués d’un point",
+    "Today": "Aujourd’hui",
+    "the day ringed; 0: none": "le jour cerclé ; 0 : aucun",
+    "Player": "Lecteur",
+    "Artist": "Artiste",
+    "Cover": "Pochette",
+    "a square picture; empty: a gradient in the accent": "une image carrée ; vide : un dégradé de l’accent",
+    "Length": "Durée",
+    "Progress": "Progression",
+    "how far it has played; key it to move the bar and the times": "la part déjà jouée ; animez-la pour faire avancer la barre et les temps",
+    "Playing": "En lecture",
+    "a pause mark while it plays, a play mark when it stops": "une marque pause pendant la lecture, une marque lecture à l’arrêt",
+    "Profile": "Profil",
+    "Avatar": "Avatar",
+    "initials, or an image asset's id": "des initiales, ou l’identifiant d’une image",
+    "Name": "Nom",
+    "Handle": "Identifiant",
+    "a line under the name; empty: none": "une ligne sous le nom ; vide : aucune",
+    "Figures": "Chiffres",
+    "[{ label, value }, …]": "[{ label, value }, …]",
+    "Side": "Côté",
+    "a bubble from someone (left) or sent (right, in the accent)": "une bulle reçue (à gauche) ou envoyée (à droite, dans l’accent)",
+    "From": "De",
+    "the sender, or the app for a notification": "l’expéditeur, ou l’application pour une notification",
+    "Time": "Heure",
+    "below 0.2 the typing dots, then the text appearing; key it from 0 to 1": "sous 0,2 les points de frappe, puis le texte qui apparaît ; animez-le de 0 à 1",
+    "Payment card": "Carte de paiement",
+    "Last four": "Quatre derniers chiffres",
+    "the only figures shown; the rest is masked": "les seuls chiffres montrés ; le reste est masqué",
+    "Expiry": "Expiration",
+    "Card label": "Mention de la carte",
+    "a word at the top: no real brand": "un mot en haut : aucune marque réelle",
+    "Shine": "Reflet",
+    "a light crossing the card from left to right: key it from 0 to 1": "une lumière qui traverse la carte de gauche à droite : animez-la de 0 à 1",
+    "Dashboard": "Tableau de bord",
+    "Tiles": "Tuiles",
+    "[{ label, value, delta? }, …]: a delta starting with + is green, with - red": "[{ label, value, delta? }, …] : un écart qui commence par + est vert, par - rouge",
+    "Curve": "Courbe",
+    "the values of the small curve; fewer than two: none": "les valeurs de la petite courbe ; moins de deux : aucune",
+    "Curve label": "Libellé de la courbe",
+    "the tiles coming in, then the curve drawn on: key it from 0 to 1": "les tuiles qui arrivent, puis la courbe tracée : animez-la de 0 à 1",
     'Fill a screen with pieces': 'Remplir un écran de pièces', 'Into': 'Dans', 'Pieces': 'Pièces', 'Gap (px)': 'Espace (px)',
     'a smaller line under the text; empty: none': 'une ligne plus petite sous le texte ; vide : aucune',
     'ticked, and its text dimmed': 'cochée, et son texte atténué',

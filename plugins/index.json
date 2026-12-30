@@ -926,7 +926,7 @@
       {
         "name": "math.geometry",
         "kind": "node",
-        "line": "a geometry lesson: a triangle and its altitude, a circle through a point, a midpoint, a moving point whose co…"
+        "line": "a geometry construction that moves"
       },
       {
         "name": "math.plot",
@@ -946,12 +946,12 @@
       {
         "name": "geometry",
         "kind": "tool",
-        "line": "a construction shown step by step, then a point moved to show what stays true"
+        "line": "a construction drawn step by step"
       },
       {
         "name": "plot",
         "kind": "tool",
-        "line": "a function shown: its curve, then its derivative as a sliding tangent, or its integral as an area"
+        "line": "a function's graph on its axes"
       }
     ]
   },
@@ -1137,12 +1137,12 @@
       {
         "name": "ui.search",
         "kind": "node",
-        "line": "a search bar: the query typed letter by letter (key the typing), then its results appearing one under the oth…"
+        "line": "a search bar and its results"
       },
       {
         "name": "ui.tabs",
         "kind": "node",
-        "line": "a row of tabs: the active one marked, the mark sliding to another when the active index is keyed (1 to 2 slid…"
+        "line": "a row of tabs whose mark slides"
       },
       {
         "name": "ui.menu",
@@ -1157,7 +1157,37 @@
       {
         "name": "ui.settings",
         "kind": "node",
-        "line": "a settings screen: sections with their title, each setting a switch (on 0 to 1, keyed to slide) or a value wi…"
+        "line": "a settings screen of switches"
+      },
+      {
+        "name": "ui.calendar",
+        "kind": "node",
+        "line": "a month to pick a date in"
+      },
+      {
+        "name": "ui.player",
+        "kind": "node",
+        "line": "a music or podcast player"
+      },
+      {
+        "name": "ui.profile",
+        "kind": "node",
+        "line": "a profile header with figures"
+      },
+      {
+        "name": "ui.message",
+        "kind": "node",
+        "line": "a chat bubble or a notification arriving"
+      },
+      {
+        "name": "ui.payment",
+        "kind": "node",
+        "line": "a payment card on a checkout or a wallet screen"
+      },
+      {
+        "name": "ui.dashboard",
+        "kind": "node",
+        "line": "a dashboard of key figures"
       },
       {
         "name": "screen",

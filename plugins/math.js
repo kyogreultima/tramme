@@ -897,7 +897,7 @@ export function geometryLayout(text, motion, w, h) {
 const geometryNode = {
   type: 'math.geometry', title: 'Geometry', category: 'Math',
   description: 'a figure of points, segments, lines, circles and angles defined from each other, drawn in order, its parts following when a point moves',
-  ai: { when: 'a geometry lesson: a triangle and its altitude, a circle through a point, a midpoint, a moving point whose construction follows', avoid: 'a figure the model did not check; more than a dozen parts on screen' },
+  ai: { when: 'a geometry construction that moves: a triangle and its altitude, a circle through a point, a midpoint, a moving point whose construction follows', avoid: 'a figure the model did not check; more than a dozen parts on screen' },
   props: {
     figure: { type: 'string', default: 'A = (0, 0)\nB = (4, 0)\nC = (1, 3) -> (3, 2.5)\npolygon A B C\nH = foot C A B\nsegment C H\nright C H B', label: 'Figure', animatable: false, description: 'one line each: points "A = (0, 0)", a moving point "C = (1, 3) -> (3, 1)", "M = mid A B", "H = foot C A B", "I = cross A B C D", "P = on A B 0.5"; parts "segment A B", "line A B", "ray A B", "circle A B", "circle O 2", "polygon A B C", "angle B A C", "right A H C"' },
     glyphs: { type: 'asset', assetType: 'json', default: null, nullable: true, packFile: 'glyphs.json', label: 'Glyphs', animatable: false, description: 'the font\'s glyph table, copied into the project by the formula tool' },
@@ -1246,7 +1246,7 @@ const geometryTool = {
     },
     required: ['figure'],
   },
-  ai: { when: 'a construction shown step by step, then a point moved to show what stays true', avoid: 'coordinates not checked; a figure crowded past a dozen parts' },
+  ai: { when: 'a construction drawn step by step: then a point moved to show what stays true', avoid: 'coordinates not checked; a figure crowded past a dozen parts' },
   async run({ figure, seconds }, ctx) {
     const comp = ctx.doc.compositions[ctx.compId];
     const text = (Array.isArray(figure) ? figure : String(figure ?? '').split('\n')).map((r) => String(r).trim()).filter(Boolean).join('\n');
@@ -1293,7 +1293,7 @@ const plotTool = {
     },
     required: ['expr'],
   },
-  ai: { when: 'a function shown: its curve, then its derivative as a sliding tangent, or its integral as an area', avoid: 'a function not checked; bounds outside the range shown' },
+  ai: { when: 'a function\'s graph on its axes: its curve, then its derivative as a sliding tangent, or its integral as an area', avoid: 'a function not checked; bounds outside the range shown' },
   async run({ expr, xMin = -5, xMax = 5, tangentFrom, tangentTo, areaFrom, areaTo, seconds }, ctx) {
     const comp = ctx.doc.compositions[ctx.compId];
     parseExpr(expr);

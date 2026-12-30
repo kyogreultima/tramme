@@ -1,7 +1,7 @@
 // The interface pack's form pieces (plan P11.1) drawn by Chrome: a field's text typed so far and its border in the
 // state's colour, a drop-down list unfolded over what is below it, a search bar's results under it. Then the
-// navigation pieces (plan P11.2): tabs, a menu, a window over a dimmed screen, settings. Contributors without Chrome
-// skip it.
+// navigation pieces (plan P11.2): tabs, a menu, a window over a dimmed screen, settings. And the contents (plan P11.3).
+// Contributors without Chrome skip it.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHROME } from '../src/browser.ts';
@@ -58,5 +58,19 @@ describe.skipIf(!CHROME)('the form pieces drawn', () => {
     expect(count(set, blue)).toBeGreaterThan(200);
     const menu = await pictureOf('ui.menu', { open: 1, highlight: 2 });
     expect(count(menu, red)).toBeGreaterThan(40);
+  }, 60_000);
+
+  it('draws the contents: the chosen day, the player\'s progress, the card, the dashboard\'s curve (plan P11.3)', async () => {
+    const blueX = (px: Uint8Array | number[]) => { let s = 0, n = 0; for (let i = 0; i < W * H; i++) if (blue(px[i * 3], px[i * 3 + 1], px[i * 3 + 2])) { s += i % W; n++; } return n ? s / n : -1; };
+    const d5 = await pictureOf('ui.calendar', { selected: 2, events: [] }), d8 = await pictureOf('ui.calendar', { selected: 8, events: [] });
+    expect(blueX(d8) - blueX(d5)).toBeGreaterThan(200);
+    const early = await pictureOf('ui.player', { progress: 0.1 }), late = await pictureOf('ui.player', { progress: 0.9 });
+    expect(count(late, blue)).toBeGreaterThan(count(early, blue));
+    const card = await pictureOf('ui.payment', {});
+    expect(count(card, blue)).toBeGreaterThan(2000);
+    for (const theme of ['light', 'dark']) {
+      const dash = await pictureOf('ui.dashboard', { theme }, theme === 'dark' ? '#0D1014' : '#F4F5F8');
+      expect(count(dash, blue), theme).toBeGreaterThan(300);
+    }
   }, 60_000);
 });

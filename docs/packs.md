@@ -191,7 +191,7 @@ Logos in 3D: the path layers of a logo extruded with a bevel into a .glb, turnin
 Rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons and tables in a light or a dark palette, and a tool that fills a device screen with them
 
 - Tools: `/screen` — Fill a screen with pieces
-- Nodes: `ui.row` — Row, `ui.plan` — Plan card, `ui.cart` — Cart, `ui.ring` — Ring, `ui.bar` — Bar, `ui.badge` — Badge, `ui.toast` — Toast, `ui.toggle` — Toggle, `ui.button` — Button, `ui.table` — Table, `ui.field` — Field, `ui.select` — Select, `ui.search` — Search, `ui.tabs` — Tabs, `ui.menu` — Menu, `ui.dialog` — Window, `ui.settings` — Settings
+- Nodes: `ui.row` — Row, `ui.plan` — Plan card, `ui.cart` — Cart, `ui.ring` — Ring, `ui.bar` — Bar, `ui.badge` — Badge, `ui.toast` — Toast, `ui.toggle` — Toggle, `ui.button` — Button, `ui.table` — Table, `ui.field` — Field, `ui.select` — Select, `ui.search` — Search, `ui.tabs` — Tabs, `ui.menu` — Menu, `ui.dialog` — Window, `ui.settings` — Settings, `ui.calendar` — Calendar, `ui.player` — Player, `ui.profile` — Profile, `ui.message` — Message, `ui.payment` — Payment card, `ui.dashboard` — Dashboard
 - Checks: none
 
 ## Transitions
