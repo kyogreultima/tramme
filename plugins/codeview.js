@@ -406,6 +406,109 @@ const EXT_LANG = {
   lua: 'lua', toml: 'toml', diff: 'diff', patch: 'diff', md: 'md', markdown: 'md',
 };
 
+// ── the annotations ──────────────────────────────────────────
+/** the colour errors are drawn in, kept readable on the panel */
+const ERROR = '#f85149';
+const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+
+/**
+ * Where the annotations stand (plan P13.3): each word marked (every occurrence on its line), each note (at the end of
+ * its line, its arrow pointing back at it), each error (the text underlined, or the whole line, its message below).
+ * Lines are numbered as in the whole file; one outside the panel's window, or folded away, is left out. Null when
+ * there is none.
+ */
+function annotationsOf(p, numbers, lines, ctx, x0, inView, bandY, lineH, size, w, h) {
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+  const marks = list(p.marks), notes = list(p.notes), errors = list(p.errors);
+  if (!marks.length && !notes.length && !errors.length) return null;
+  const row = (line) => { const n = numbers.indexOf(Math.round(Number(line))); return n >= 0 && inView(n) ? n : -1; };
+  const xOf = (n, upto) => ctx.measureText(lines[n].slice(0, upto)).width;
+  const spans = (n, text) => {
+    const out = [], src = lines[n] ?? '';
+    if (!text) { const lead = src.length - src.trimStart().length; if (src.trim()) out.push([lead, src.trimEnd().length]); return out; }
+    for (let i = src.indexOf(text); i >= 0 && out.length < 12; i = src.indexOf(text, i + text.length)) out.push([i, i + text.length]);
+    return out;
+  };
+  const u = ease(p.annotate ?? 1);
+  const out = { u, marks: [], notes: [], errors: [], right: w / 2 - size * 0.6, bottom: h / 2 - size * 0.4, lineH };
+  for (const m of marks) {
+    const n = row(m.line);
+    if (n >= 0) for (const [a, b] of spans(n, String(m.text ?? ''))) out.marks.push({ x: x0 + xOf(n, a), w: xOf(n, b) - xOf(n, a), y: bandY(n) });
+  }
+  for (const e of errors) {
+    const n = row(e.line);
+    if (n < 0) continue;
+    const [a, b] = spans(n, String(e.text ?? ''))[0] ?? [0, 0];
+    out.errors.push({ x: x0 + xOf(n, a), w: Math.max(size, xOf(n, b) - xOf(n, a)), y: bandY(n), message: String(e.message ?? '') });
+  }
+  for (const note of notes) {
+    const n = row(note.line);
+    if (n >= 0 && note.text) out.notes.push({ x: x0 + ctx.measureText((lines[n] ?? '').trimEnd()).width, y: bandY(n), text: String(note.text) });
+  }
+  return out;
+}
+
+/** the words marked: a box of the accent behind each occurrence, growing from its left edge */
+function drawMarks(ctx, a, paint, fade) {
+  if (!a.marks.length || a.u <= 0) return;
+  ctx.fillStyle = paint.colour({ kind: 'kw' });
+  ctx.globalAlpha = 0.22 * fade;
+  for (const m of a.marks) { ctx.beginPath(); ctx.roundRect(m.x - 3, m.y + a.lineH * 0.08, (m.w + 6) * a.u, a.lineH * 0.84, 4); ctx.fill(); }
+  ctx.globalAlpha = 1;
+}
+
+/** the notes and the errors: a note's bubble at its line's end with an arrow back to it, an error's wave and its message */
+function drawNotes(ctx, a, paint, fade, size, family) {
+  if (a.u <= 0) return;
+  const red = readable(ERROR, paint.plate);
+  const small = size * 0.72;
+  // the errors: a wave under the text, drawn from left to right, the message in a bubble below
+  for (const e of a.errors) {
+    const y = e.y + a.lineH * 0.92, amp = Math.max(2, size * 0.11), step = Math.max(6, size * 0.4);
+    ctx.strokeStyle = red; ctx.lineWidth = Math.max(2, size * 0.08); ctx.globalAlpha = fade;
+    ctx.beginPath(); ctx.moveTo(e.x, y);
+    for (let x = 0; x <= e.w * a.u; x += step / 2) ctx.lineTo(e.x + x, y + (Math.round(x / (step / 2)) % 2 ? -amp : amp));
+    ctx.stroke();
+    if (e.message) bubble(ctx, e.message, e.x, y + amp + size * 0.25, red, paint, fade * a.u, small, family, a.right, a.bottom, false);
+  }
+  // the notes: at the end of the line, an arrow from the bubble back to the code
+  for (const n of a.notes) {
+    const gap = size * 2.6, y = n.y + a.lineH / 2;
+    const x = Math.min(n.x + gap, a.right - size * 4);
+    const box = bubble(ctx, n.text, x, n.y + a.lineH * 0.1, paint.colour({ kind: 'kw' }), paint, fade * a.u, small, family, a.right, a.bottom, true);
+    // the arrow, from the bubble's left edge back toward the line's end
+    const tip = n.x + size * 0.35, from = box.x - size * 0.2;
+    if (from - tip > size * 0.4) {
+      ctx.strokeStyle = paint.colour({ kind: 'kw' }); ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = Math.max(1.5, size * 0.07); ctx.globalAlpha = fade * a.u;
+      const end = from - (from - tip) * a.u;
+      ctx.beginPath(); ctx.moveTo(from, y); ctx.lineTo(end, y); ctx.stroke();
+      const head = size * 0.3;
+      ctx.beginPath(); ctx.moveTo(end - head * 0.2, y); ctx.lineTo(end + head, y - head * 0.6); ctx.lineTo(end + head, y + head * 0.6); ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** a bubble of text: a tint of its colour behind, a bar of it at its left, the text in the panel's text colour; its box */
+function bubble(ctx, text, x, y, colour, paint, alpha, size, family, right, bottom, shrink) {
+  ctx.font = `500 ${size}px ${family}`;
+  const pad = size * 0.5;
+  let t = text, tw = ctx.measureText(t).width;
+  const room = right - x - pad * 2;
+  // too long for the room: cut, with an ellipsis (a note is a few words)
+  while (tw > room && t.length > 1) { t = t.slice(0, -1); tw = ctx.measureText(`${t}…`).width; }
+  if (t !== text) t = `${t}…`;
+  const bw = tw + pad * 2, bh = size * 1.6;
+  const bx = shrink ? x : Math.min(x, right - bw), by = Math.min(y, bottom - bh);
+  ctx.globalAlpha = alpha * 0.16; ctx.fillStyle = colour;
+  ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, size * 0.35); ctx.fill();
+  ctx.globalAlpha = alpha; ctx.fillRect(bx, by, Math.max(2, size * 0.12), bh);
+  ctx.fillStyle = paint.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(t, bx + pad, by + bh / 2);
+  ctx.textBaseline = 'top';
+  return { x: bx, y: by, w: bw, h: bh };
+}
+
 /** what fits: the lines a panel of this height holds at this type size */
 export function maxLines(panelHeight, size) {
   const pad = Math.max(14, size * 0.55);
@@ -515,6 +618,10 @@ const codeNode = {
     name: { type: 'string', default: '', label: 'File name', description: 'shown in a tab above the code; empty: no tab' },
     files: { type: 'json', shape: 'table', items: { name: { type: 'string', default: 'file.js' }, code: { type: 'string', default: '' }, lang: { type: 'string', default: '' } }, default: [], label: 'Files', animatable: false, description: 'several files, one tab each ([{ name, code, lang }]; the language from the name when left empty); they take the place of the code above' },
     file: { type: 'number', default: 0, min: 0, step: 0.001, label: 'Open file', description: 'the tab shown (0 the first); key it to go from one file to the next: the tab marker slides, the code crossfades' },
+    marks: { type: 'json', shape: 'table', items: { line: { type: 'number', default: 1 }, text: { type: 'string', default: '' } }, default: [], label: 'Marked words', animatable: false, description: 'a word or a few on a line (1-based), every occurrence on it boxed in the accent' },
+    notes: { type: 'json', shape: 'table', items: { line: { type: 'number', default: 1 }, text: { type: 'string', default: '' } }, default: [], label: 'Notes', animatable: false, description: 'a few words at the end of a line, an arrow pointing back at it' },
+    errors: { type: 'json', shape: 'table', items: { line: { type: 'number', default: 1 }, text: { type: 'string', default: '' }, message: { type: 'string', default: '' } }, default: [], label: 'Errors', animatable: false, description: 'the text underlined with a red wave (the whole line when left empty), its message below' },
+    annotate: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Annotations shown', description: '0 to 1: the boxes grow, the arrows reach their line, the waves draw; key it after the typing' },
     fold: { type: 'json', shape: 'table', items: { from: { type: 'number', default: 2 }, to: { type: 'number', default: 4 } }, default: [], label: 'Folded lines', animatable: false, description: 'ranges of lines (1-based) folded into one line that says how many it holds' },
     from: { type: 'string', default: '', label: 'Previous version', description: 'the code it changes from: the tokens both share slide, the rest leaves and arrives, over "progress"' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: '1: the whole code shown (or the change done); key it for the typing' },
@@ -620,6 +727,9 @@ const codeNode = {
         ctx.fillText(text, x, y);
         ctx.globalAlpha = 1;
       };
+      // the annotations (plan P13.3), on the code at rest or typed, revealed with "annotate"
+      const notes = changing ? null : annotationsOf(p, numbers, target.split('\n'), ctx, x0, inView, bandY, lineH, size, w, h);
+      if (notes) drawMarks(ctx, notes, paint, fade);
       if (changing) {
         // the change: what both share slides to its place, the rest fades out, the new types in
         const tgt = layoutLines(target, lang, ctx, size), src = layoutLines(source, lang, ctx, size);
@@ -697,6 +807,7 @@ const codeNode = {
           for (const seg of lines[n]) drawSeg(seg.text, seg, x0 + seg.x, bandY(n), dimmed(n) ? 0.35 : 1);
         }
       }
+      if (notes) { drawNotes(ctx, notes, paint, fade, size, family); ctx.font = `500 ${size}px ${family}`; }
       };
       // the open file, or the two a move goes between, each faded by its share
       const fileOf = (k) => ({ code: String(files[k].code ?? ''), lang: files[k].lang && RULES[files[k].lang] ? files[k].lang : langOfFile(files[k].name) ?? p.lang });
@@ -856,6 +967,9 @@ const codeScreen = {
       fixed: { type: 'string', title: 'Fixed version', description: 'when given, the code changes into it: the tokens both share slide, the rest leaves and arrives' },
       lang: { enum: LANGS, title: 'Language', description: 'js by default' },
       files: { type: 'array', title: 'Files', items: { type: 'object', properties: { name: { type: 'string' }, code: { type: 'string' }, lang: { enum: LANGS } }, required: ['name', 'code'] }, description: 'several files instead of the code: one tab each, shown one after the other' },
+      marks: { type: 'array', title: 'Marked words', items: { type: 'object', properties: { line: { type: 'integer' }, text: { type: 'string' } }, required: ['line', 'text'] }, description: 'a word or a few on a line to box in the accent, after the typing' },
+      notes: { type: 'array', title: 'Notes', items: { type: 'object', properties: { line: { type: 'integer' }, text: { type: 'string' } }, required: ['line', 'text'] }, description: 'a few words pointed at a line\'s end, after the typing' },
+      errors: { type: 'array', title: 'Errors', items: { type: 'object', properties: { line: { type: 'integer' }, text: { type: 'string' }, message: { type: 'string' } }, required: ['line'] }, description: 'text underlined in red with its message, after the typing' },
       fold: { type: 'array', title: 'Folded lines', items: { type: 'array', items: { type: 'integer' } }, description: 'ranges [from, to] (1-based) folded into one line, to keep a long file on screen' },
       theme: { enum: THEME_NAMES, title: 'Theme', description: 'kit (the document\'s colours) by default; or a known editor theme' },
       title: { type: 'string', title: 'Window title', description: 'the file name, in the bar' },
@@ -938,6 +1052,8 @@ const codeScreen = {
             ...(lifted.length ? { highlight: lifted } : {}),
             ...(fixed ? { from: shownCode, code: fixed } : {}),
             ...(folds.length && !cut ? { fold: folds } : {}),
+            // the annotations, numbered as in the file, shown once the typing is over
+            ...annotationProps(a, at, shown.length, r2(0.15 + typeDur)),
             progress: { $k: [{ t: 0.15, v: 0 }, { t: r2(0.15 + typeDur), v: 1 }] },
           },
     };
@@ -956,6 +1072,14 @@ const codeScreen = {
     };
   },
 };
+
+/** the tool's annotations moved into the window shown (lines cut away dropped), revealed after `after` seconds */
+function annotationProps(a, at, count, after) {
+  const keep = (list) => (Array.isArray(list) ? list.filter((x) => x && Number.isInteger(Number(x.line))).map((x) => ({ ...x, line: Number(x.line) - at })).filter((x) => x.line >= 1 && x.line <= count) : []);
+  const marks = keep(a.marks), notes = keep(a.notes), errors = keep(a.errors);
+  if (!marks.length && !notes.length && !errors.length) return {};
+  return { ...(marks.length ? { marks } : {}), ...(notes.length ? { notes } : {}), ...(errors.length ? { errors } : {}), annotate: { $k: [{ t: after, v: 0 }, { t: Math.round((after + 0.6) * 100) / 100, v: 1 }] } };
+}
 
 // ── the check ────────────────────────────────────────────────
 const codeLegibility = {
@@ -995,7 +1119,7 @@ const codeLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/codeview', name: 'codeview', version: '1.2.0', description: 'Code and a terminal on screen: a lexer\'s colours in 26 languages, known editor themes, typing at a human rhythm, a change between two versions, a session that runs', api: 1 };
+export const meta = { id: 'tramme/codeview', name: 'codeview', version: '1.3.0', description: 'Code and a terminal on screen: a lexer\'s colours in 26 languages, known editor themes, typing at a human rhythm, a change between two versions, a session that runs', api: 1 };
 export const nodes = [codeNode, terminalNode];
 export const tools = [codeScreen];
 export const checks = [codeLegibility];
@@ -1011,6 +1135,14 @@ export const messages = {
     'Type size': 'Corps', 'Panel': 'Panneau', 'Code colour': 'Couleur du code', 'Accent': 'Accent', 'Second accent': 'Second accent', 'Font': 'Police',
     'Session': 'Session', 'Text colour': 'Couleur du texte',
     'Theme': 'Thème',
+    'Marked words': 'Mots soulignés', 'Notes': 'Notes', 'Errors': 'Erreurs', 'Annotations shown': 'Annotations montrées',
+    'a word or a few on a line (1-based), every occurrence on it boxed in the accent': 'un mot ou quelques-uns sur une ligne (à partir de 1), chaque occurrence encadrée de l’accent',
+    'a few words at the end of a line, an arrow pointing back at it': 'quelques mots au bout d’une ligne, une flèche qui la désigne',
+    'the text underlined with a red wave (the whole line when left empty), its message below': 'le texte souligné d’une vague rouge (toute la ligne s’il est laissé vide), son message dessous',
+    '0 to 1: the boxes grow, the arrows reach their line, the waves draw; key it after the typing': 'de 0 à 1 : les cadres grandissent, les flèches rejoignent leur ligne, les vagues se tracent ; keyframez-le après la frappe',
+    'a word or a few on a line to box in the accent, after the typing': 'un mot ou quelques-uns d’une ligne à encadrer de l’accent, après la frappe',
+    "a few words pointed at a line's end, after the typing": 'quelques mots pointés vers le bout d’une ligne, après la frappe',
+    'text underlined in red with its message, after the typing': 'du texte souligné de rouge avec son message, après la frappe',
     'File name': 'Nom du fichier', 'Files': 'Fichiers', 'Open file': 'Fichier ouvert', 'Folded lines': 'Lignes repliées',
     'shown in a tab above the code; empty: no tab': 'montré dans un onglet au-dessus du code ; vide : pas d’onglet',
     'several files, one tab each ([{ name, code, lang }]; the language from the name when left empty); they take the place of the code above': 'plusieurs fichiers, un onglet chacun ([{ name, code, lang }] ; le langage d’après le nom s’il est laissé vide) ; ils prennent la place du code ci-dessus',

@@ -2427,6 +2427,23 @@ describe('the fixes of the packs', () => {
     expect(issues({ code: long, size: 30, panel: [1600, 800], fold: [[5, 55]] })).toHaveLength(0);
   });
 
+  it('codeview: annotations follow the window a long file is cut to, shown once the typing is over (plan P13.3)', async () => {
+    const big = Array.from({ length: 400 }, (_, i) => `const v${i + 1} = ${i + 1};`).join('\n');
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 10 });
+    const out = await runTool(codeview.tools[0], doc, { code: big, lines: [300], marks: [{ line: 300, text: 'v300' }], notes: [{ line: 301, text: 'next' }], errors: [{ line: 2, message: 'cut away' }] });
+    const comp = Object.values(applyOps(doc, out.ops).doc.compositions).find((c) => c.name.startsWith('Code'))!;
+    const screen = Object.values(comp.layers).find((l) => l.type === 'codeview.code')!;
+    const code = String(screen.props!.code).split('\n');
+    const marks = screen.props!.marks as { line: number; text: string }[], notes = screen.props!.notes as { line: number }[];
+    expect(code[marks[0].line - 1]).toContain('v300');
+    expect(code[notes[0].line - 1]).toBe('const v301 = 301;');
+    // the error's line is not in the window: left out
+    expect(screen.props!.errors).toBeUndefined();
+    const keys = (screen.props!.annotate as { $k: { t: number; v: number }[] }).$k;
+    const typed = (screen.props!.progress as { $k: { t: number }[] }).$k[1].t;
+    expect(keys).toEqual([{ t: typed, v: 0 }, { t: Math.round((typed + 0.6) * 100) / 100, v: 1 }]);
+  });
+
   it('codeview: the typing reveals the text in order, line breaks counted', () => {
     const code = 'ab\ncd\nef';
     const at = (progress: number) => {

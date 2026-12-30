@@ -57,4 +57,24 @@ describe.skipIf(!CHROME)('the code view drawn', () => {
     expect(count(folded, bright)).toBeLessThan(count(open, bright) * 0.6);
     expect(count(folded, bright, 0, W, 380, 520)).toBeLessThan(count(open, bright, 0, W, 380, 520));
   }, 60_000);
+
+  it('marks a word, points a note at a line, underlines an error with its message (plan P13.3)', async () => {
+    const code = 'const total = price * count;\nconsole.log(totl);';
+    const base = { code, ink: '#ffffff', accent: '#2ec4b6', plate: '#000000' };
+    const teal = near('#2ec4b6', 40), red = (r: number, g: number, b: number) => r > 200 && g < 110 && b < 110;
+    const none = await pictureOf({ ...base });
+    const marked = await pictureOf({ ...base, marks: [{ line: 1, text: 'price' }] });
+    // the box behind "price": a dim teal over the word's place on line 1 only
+    const dimTeal = (r: number, g: number, b: number) => g > 25 && g < 80 && b > 25 && b < 80 && r < 30;
+    expect(count(marked, dimTeal, 0, W, 40, 80)).toBeGreaterThan(count(none, dimTeal, 0, W, 40, 80) + 300);
+    expect(count(marked, dimTeal, 0, W, 90, 140)).toBe(count(none, dimTeal, 0, W, 90, 140));
+    // a note at the end of line 1: teal right of the code, its arrow and bar
+    const noted = await pictureOf({ ...base, notes: [{ line: 1, text: 'the sum' }] });
+    expect(count(noted, teal, 495, W, 30, 100)).toBeGreaterThan(count(none, teal, 495, W, 30, 100) + 100);
+    // an error on line 2: a red wave under "totl" and a message below it; nothing red at annotate 0
+    const wrong = await pictureOf({ ...base, errors: [{ line: 2, text: 'totl', message: 'totl is not defined' }] });
+    const hidden = await pictureOf({ ...base, errors: [{ line: 2, text: 'totl', message: 'totl is not defined' }], annotate: 0 });
+    expect(count(wrong, red, 0, W, 100, 200)).toBeGreaterThan(120);
+    expect(count(hidden, red)).toBe(0);
+  }, 90_000);
 });

@@ -336,6 +336,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Live tables: a table read from a web address keeps the address and when it was read, and the media panel can read it again on your word (never during an export); renders always use the copy frozen in the project.
 - Code view: 15 more languages (C, C++, Java, C#, Kotlin, Swift, PHP, Ruby, Lua, TOML, Dockerfile, diff, Markdown and more) and nine known editor themes (GitHub, Dracula, Nord, One Dark Pro, Catppuccin, Ayu, Dark+, Light+), coloured as shiki does on nine characters in ten, every colour kept readable; older documents look the same.
 - Code view: a file name in a tab, several files in tabs (the marker slides and the code crossfades from one to the next) and folded blocks shown as one line that says how many it holds; the code-screen tool takes several files and folds.
+- Code view: a word boxed on its line, a note with an arrow at a line's end, an error underlined with a red wave and its message, revealed together after the typing.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
