@@ -411,6 +411,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Media tools (transcripts, cut-outs, depth, faces, sound...) say what they need in your language: a video, a picture, a sound.
 - Every tool of the / menu, run with nothing filled in, now tells you in your language what to do (pick a clip, unlock a track, fill in a field, connect a provider) instead of the message written for the assistant; the audit sheet reads the editor in French by default.
 - The export panel lists the same problems as the Problems counter, with the export's own points (missing file, frozen end, sound), and the same Go there, Fix and Ignore here buttons.
+- Every tool, node and effect now tells the assistant when to use it and what to avoid, and the tools no guide named have their place in the guides read on demand; the instructions read on every request did not grow.
 
 ### Fixed
 

@@ -80,7 +80,7 @@ const place = { enum: ['top', 'center', 'bottom'], title: 'Place' };
 function templateTool(name: string, properties: Record<string, unknown>, required: string[] = []): ToolType<Partial<TemplateArgs>> {
   const tpl = TEMPLATES[name];
   return {
-    name, title: tpl.title, description: tpl.description,
+    name, title: tpl.title, description: tpl.description, ...(tpl.ai ? { ai: tpl.ai } : {}),
     input: { type: 'object', properties, required },
     run(input, ctx) {
       const transcript = name === 'captions' ? input.transcript ?? transcriptOfDoc(ctx.doc) : input.transcript;

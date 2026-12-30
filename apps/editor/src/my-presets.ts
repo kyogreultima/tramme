@@ -77,7 +77,7 @@ const save: ToolType<Input> = {
       licence: { type: 'string', title: 'Licence', description: 'when it is meant to be shared (CC-BY-4.0, CC0-1.0...)' },
     },
   },
-  ai: { when: 'the user wants to reuse a look, a title, an animation or a colour they made in other places or films' },
+  ai: { when: 'the user wants to reuse a look, a title, an animation or a colour they made in other places or films', avoid: 'a preset kept for one use; a name the user would not recognise' },
   async run(a, ctx) {
     const r = await savePreset(a, ctx as unknown as PresetEnv);
     return r.ops.length ? r : { label: r.label, text: r.text, notice: r.notice };

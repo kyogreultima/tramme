@@ -20,6 +20,7 @@ export const MODEL_TOOLS: ToolType[] = [
         height: { type: 'number', title: 'Height (px)' },
       },
     },
+    ai: { when: 'a .glb model of the project shown in the frame, turned or lit', avoid: 'a model that is not an asset yet: bring it in first (stock or a generated model)' },
     run({ asset: wanted, at, duration, height }, ctx: ToolContext) {
       const assets = Object.entries(ctx.doc.assets).filter(([, a]) => a.type === 'model');
       const id = wanted ?? mediaAssetsOf(ctx.doc, ctx.compId, ctx.selection, ['model'])[0] ?? assets.at(-1)?.[0];

@@ -266,7 +266,7 @@ export function unpackComponent(doc: TrammeDoc, lib: LibraryComponent): { ops: O
 const keepComponent: ToolType<{ component: string; name?: string }> = {
   name: 'component-keep', title: 'Keep a component in the library', description: 'copies a component of this project (with the compositions it holds, its styles and tokens) into the library shared by the projects',
   input: { type: 'object', properties: { component: { type: 'string', title: 'Component', description: 'its composition id' }, name: { type: 'string', title: 'Name in the library' } }, required: ['component'] },
-  ai: { when: 'the user wants a component (a card, a lower third, a badge) in their other projects' },
+  ai: { when: 'the user wants a component (a card, a lower third, a badge) in their other projects', avoid: 'a component kept without a name the user would know it by' },
   async run({ component, name }, ctx) {
     if (!ctx.doc.compositions[component]) throw new ToolError('needs-component', `component-keep: no composition "${component}"`);
     const packed = packComponent(ctx.doc, component);
@@ -281,7 +281,7 @@ const keepComponent: ToolType<{ component: string; name?: string }> = {
 const useComponent: ToolType<{ name?: string }> = {
   name: 'component-use', title: 'Bring a component from the library', description: 'the components of the library (list), or copies one into this project, ready to instantiate',
   input: { type: 'object', properties: { name: { type: 'string', format: 'component-library', title: 'Component', description: 'its file in the library (component-….js); left out, the tool lists them' } } },
-  ai: { when: 'the user mentions a component of theirs from another project: list, bring it in, then instantiate it' },
+  ai: { when: 'the user mentions a component of theirs from another project: list, bring it in, then instantiate it', avoid: 'bringing a component the project already holds: instantiate it instead' },
   async run({ name }, ctx) {
     if (!name) {
       await refreshLibrary();

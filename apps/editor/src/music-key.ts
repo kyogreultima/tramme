@@ -28,7 +28,7 @@ export const matchKeyTool: ToolType<{ layer: string; to: string }> = {
       to: { type: 'string', title: 'Into', description: 'another sound layer whose key it takes, or a key: "C major", "F# minor", "Bbm"' },
     },
   },
-  ai: { when: 'two musics or a music and a sung or melodic sound play together, or follow one another, in keys that clash' },
+  ai: { when: 'two musics or a music and a sung or melodic sound play together, or follow one another, in keys that clash', avoid: 'speech; a move of more than three semitones, which changes the music' },
   async run({ layer: id, to }, ctx) {
     const read = await analyses(ctx), c = ctx.doc.compositions[ctx.compId], l = c.layers[id];
     const { key: from } = await layerKey(ctx, id, read);

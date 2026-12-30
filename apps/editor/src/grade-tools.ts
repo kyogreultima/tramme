@@ -22,6 +22,7 @@ const scopes: ToolType<{ at?: number; compId?: string; neutral?: string | number
     compId: { type: 'string', title: 'Composition' },
     neutral: { type: ['string', 'array'], title: 'Neutral patch', description: 'a known white or grey surface, x, y, width, height in percent of the rendered frame' },
   } },
+  ai: { when: 'before and after a colour correction: read the levels, then correct', avoid: 'judging a grade by eye alone; a frame where a title covers the picture' },
   async run({ at, compId, neutral }, ctx) {
     const id = compId ?? ctx.compId, time = at ?? ctx.time, comp = ctx.doc.compositions[id];
     if (!comp) throw new Error(`unknown composition: ${id}`);
@@ -67,6 +68,7 @@ const look: ToolType<{ look?: string; layer?: string; amount?: number }> = {
     layer: { type: 'string', format: 'layer', title: 'Layer' },
     amount: { type: 'number', minimum: 0, maximum: 1, title: 'Amount', description: '0 has no effect, 1 is the full preset, 0.25 by default' },
   } },
+  ai: { when: 'after the footage is corrected (grade-scopes): a dose of a look for the mood', avoid: 'a dose above 0.5 on skin; a look on footage that is not corrected' },
   run(input, ctx) {
     if (!input.look) return { text: looks.map((preset) => `${preset.name} — ${preset.title}. ${preset.description}.`).join('\n') };
     const preset = looks.find((entry) => entry.name === input.look);

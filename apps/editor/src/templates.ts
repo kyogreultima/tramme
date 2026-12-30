@@ -1,3 +1,4 @@
+import type { AiNotes } from '@tramme/core';
 // Ready-made dressings for a talking video: captions, section titles, key
 // words, a lower third. Each builds ordinary layers (text, shapes, captions)
 // with keyframed entrances and exits, in the project's colours and font, laid
@@ -25,6 +26,8 @@ export interface TemplateArgs {
 export interface Template {
   title: string;
   description: string;
+  /** when the assistant reaches for it, and what to keep clear of (plan R4) */
+  ai?: AiNotes;
   build(doc: TrammeDoc, compId: string, a: TemplateArgs): { label: string; ops: Op[] };
 }
 
@@ -70,6 +73,7 @@ export const TEMPLATES: Record<string, Template> = {
   captions: {
     title: 'Captions',
     description: 'the words said, a few at a time, the spoken word in color on its pill (transcript required)',
+    ai: { when: 'every film where someone speaks, once the voice is transcribed: the words on screen as they are said', avoid: 'a film with no voice; a second set of captions where captions already run' },
     build(doc, compId, a) {
       if (!a.transcript || !doc.assets[a.transcript]) throw new ToolError('no-transcript', 'captions: a transcription asset is expected (transcript)');
       const { c, add, done } = adder(doc, compId);
@@ -92,6 +96,7 @@ export const TEMPLATES: Record<string, Template> = {
   title: {
     title: 'Section title',
     description: 'a title and, below it, a smaller line, with a colored bar that draws itself',
+    ai: { when: 'the opening of a film or a chapter head: a short line, a subtitle if needed', avoid: 'a sentence longer than a line; a title over a face (run subjects first)' },
     build(doc, compId, a) {
       const { c, add, done } = adder(doc, compId);
       const { accent, font } = look(doc);
@@ -125,6 +130,7 @@ export const TEMPLATES: Record<string, Template> = {
   keyword: {
     title: 'Keyword',
     description: 'a word or a short phrase in large type, popping up the moment it is said',
+    ai: { when: 'one word the voice stresses, shown big for a moment', avoid: 'more than one word every few seconds; a word the voice does not say' },
     build(doc, compId, a) {
       const { c, add, done } = adder(doc, compId);
       const { accent, font } = look(doc);
@@ -152,6 +158,7 @@ export const TEMPLATES: Record<string, Template> = {
   'lower-third': {
     title: 'Name and role lower third',
     description: 'bottom left, a name (text) and a role (subtitle) on a sliding band',
+    ai: { when: 'the first time a person speaks on screen: their name and role', avoid: 'a lower third over captions at the bottom of the frame: move one of them' },
     build(doc, compId, a) {
       const { c, add, done } = adder(doc, compId);
       const { accent, font } = look(doc);
@@ -180,6 +187,7 @@ export const TEMPLATES: Record<string, Template> = {
   progress: {
     title: 'Progress bar',
     description: 'a thin bar at the bottom that draws itself over the composition (default: its whole length)',
+    ai: { when: 'a tutorial or a list of steps: how far the film has gone', avoid: 'a film under 20 s, or one that shows its progress another way' },
     build(doc, compId, a) {
       const { c, add, done } = adder(doc, compId);
       const { accent } = look(doc);
@@ -197,6 +205,7 @@ export const TEMPLATES: Record<string, Template> = {
   'end-card': {
     title: 'End card',
     description: 'a plate in the brand\'s colours (the plate and ink tokens) with a line of text and the accent bar, for the end of a piece',
+    ai: { when: 'the last seconds: one line, the call to action or the address', avoid: 'more than one line; an end card on a film that ends on an end screen already' },
     build(doc, compId, a) {
       const { c, add, done } = adder(doc, compId);
       const { accent, font } = look(doc);

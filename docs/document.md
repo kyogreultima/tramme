@@ -236,6 +236,18 @@ A film put together from clips is a composition with `"kind": "sequence"` and a 
 - The draw order of `order` follows the tracks (a higher track above a lower one, a later clip above an earlier one); layers with no track keep their place.
 - An audio layer may point at a video asset: it plays that file's sound, which is how a video's sound is detached.
 
+### Editing a sequence
+
+The edit tools change a sequence the way the timeline does, keep linked clips together and refuse a clip on a locked track. Each one acts on the clips given, or on the clips selected; with neither, it says to select one. For example, `use_tool ripple_trim { clip: "shot2", edge: "out", to: 6.5 }`.
+
+- `ripple_delete`: clips removed, what follows on their tracks moved earlier by the time removed.
+- `insert_clip` and `overwrite_clip`: a clip of the project put at a time, the rest of the track pushed later, or written over what is there.
+- `ripple_trim` (one edge of a clip, the rest of the track following), `roll` (the cut between two neighbours), `slip` (another part of the file in the same place), `slide` (the clip moved, its neighbours lengthened or shortened).
+- `detach_audio` (a video's sound on its own linked layer), `link` (clips moved and cut together), `sync_clips` (clips lined up by their sound, two cameras or a separate recorder).
+- `add_adjustment`: a clip whose effects apply to the tracks under it over its length; `match_look`: the other clips given the colour of the first one, as editable colour wheels.
+- Footage: `stabilize` (the shake taken out), `proxy` (a lighter copy the preview plays), `black-bars` (bars found and filled), `freeze-frame` (a still held with a title card), `camera-move` (a slow zoom, a punch-in, a hand-held shake or a pan).
+- `publish`: what stands between the film and a format (length, proportions, loudness) before an export.
+
 ### Tracks
 
 Where something filmed is over time. The `track` tool follows an object through a video once, framed by a rectangle drawn over it at the current time, a region of the picture, or its name for what the detector knows (person, car, dog, bicycle…), and saves a JSON asset `track-<video asset>-<name>` (`assets/tracks/…`):
@@ -636,3 +648,41 @@ Before building a film, explore distinct visual universes with the user rather t
 
 - **From references (`extract-moodboard`)**: pass 1–6 reference image or video asset IDs (or project paths like `assets/frames/...` or `assets/chat/...`). Tramme samples representative frames, extracts their dominant colour roles (`plate`, `ink`, `accent` + dominant hexes), and returns preview images directly to you so you can read the user's aesthetic DNA (lighting, contrast, typography feel, pacing, texture).
 - **Interactive moodboard validation (`moodboard`)**: synthesize 2–3 genuinely distinct directions (`name`, `mood`, `palette` swatches, `typography`, `materials`, `motion`, optional `references`) and call `use_tool "moodboard"`. When the user is present, Tramme shows an interactive Moodboard card in the chat where they can inspect swatches and specs, add feedback notes, validate one direction (which saves `assets/moodboard.json` and writes `@plate`, `@ink`, `@accent`, and swatch tokens), or ask to explore other directions. When running unattended (`alone()`), Tramme saves the recommended direction automatically so headless runs never stall.
+
+## Dressing a speaker, tool by tool
+
+What the chapter on a video where someone speaks asks for, by tool. Each lays ordinary layers that stay editable.
+
+- `lower-third` (a name and a role on a sliding band), `end-card` (a plate in the brand's colours with a line and the accent bar), `text-style` and `caption-style` (a look given to text layers or to the captions in one gesture: type, colours, a background, how the spoken word stands out).
+- `follow-face` and `follow-subject`: a wide video kept on the person in a vertical or square frame, after the subjects tool; `hide-faces`: faces pixelated or blurred, every one or every one but one.
+- `cutout-touch`: a part of the frame added to a cut-out or taken out of it, by hand, after cutout; `studio_voice`: a voice made to sound recorded in a studio in one go (repaired, cleaned, equalised, compressed).
+
+## Sound and music tools
+
+Beside the library searches and the generated sounds the rules name:
+
+- `music-find`: credited music found through the anonymous Openverse search and kept in the sound library; `sound-ban`: a sound and its family left out of later searches (undo brings them back); `sound-keep`: a sound of the project copied to the library shared by the projects.
+- `fit_music`: a music made to last the film or a length, cut at its bars (three versions); `match_key`: a music moved by semitones into the key of another or a key named.
+- `sound-profile`: reference films or sounds measured, the ranges kept for the sound check.
+- `meters`: the peaks, the loudness and the clipping of the open mixer, read live while it plays.
+
+For example, `use_tool fit_music { layer: "music", version: 1 }` after `music-find` has brought a track in.
+
+## Covers, titles and marks
+
+Ready pieces laid as ordinary layers in the brand's colours and font, their words fitted to the frame whatever its format:
+
+- `title-card` (62 titles and bands: name bands, chapter heads, credits, quotes, key figures, lists, before and after), `intro` (twelve openings of 3 to 6 s), `end-screen` (ten end screens with the slots the platform fills), `show-package` (an intro, a lower third, a transition and an end screen that go together).
+- `cover-design`: twelve thumbnail designs over a cover composition (big title, person over the title, before and after, number, question, arrow, band, ring, split, quote, quiet, versus); the cover checks then say what reads too small.
+- `mark`: an animated mark at the playhead (arrows that draw themselves, a hand-drawn circle or underline, brackets, a frame to aim, a magnifying glass, a spotlight, a step number, bubbles, a countdown, a progress bar, a gauge).
+- `kit-from`: a style kit made from the brand's own material (a logo, a picture or a web page): its colours and typeface on the project.
+
+For example, `use_tool cover-design { design: "number", number: "3", text: "erreurs à éviter" }` on a cover composition, then `use_tool mark { mark: "arrow-hand", at: 2 }` on the film.
+
+## Kept pieces and pictures
+
+What a project keeps for the others, and pictures turned into editable shapes:
+
+- `detach`: an instance of a component turned into plain layers drawn the same, to retouch it alone.
+- `component-keep` and `component-use`: a component copied to the shared library, or one of it copied into this project; `preset-save`: a layer kept as a preset of one kind (the layer, a group, its effects, its animations, its text style or its colour).
+- `svg-paths`: an SVG of the assets turned into path layers that can draw themselves; `vectorize`: a logo or a drawing traced into one path layer per colour; `upscale`: a small picture or video made twice its size, the original kept.

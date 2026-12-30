@@ -20,6 +20,7 @@ export const solid: NodeType = {
   title: '3D solid',
   category: 'Media',
   description: 'A box, slab, sphere, torus, capsule or cylinder with a matte, glossy, glass or metal material, lit by an environment picture or a studio gradient.',
+  ai: { when: 'a simple object in 3D that catches the light: a glass sphere, a metal ring, a product stand', avoid: 'a real product or a character: bring a model (.glb) instead; more than a few in one frame', example: { shape: 'torus', material: 'metal' } },
   props: {
     shape: { type: 'enum', default: 'sphere', options: ['box', 'slab', 'sphere', 'torus', 'capsule', 'cylinder'], animatable: false, label: 'Shape' },
     size: { type: 'json', default: [240, 240, 240], animatable: false, label: 'Size', description: '[width, height, depth] in px' },

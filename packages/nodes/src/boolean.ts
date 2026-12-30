@@ -10,6 +10,7 @@ export const booleanShape = {
   ...outlineNode<Painted & { op: ShapeOp; $path?: PathValue | null }>({
     type: 'shape.boolean', title: 'Shape operation', description: 'shapes combined: their union, the first less the others, what they share, what only one covers, or the pieces they cut each other into; the shapes inside stay editable',
     props: { op: { type: 'enum', default: 'union', options: SHAPE_OPS, label: 'Operation', animatable: false } },
+    ai: { when: 'a shape cut out of another or shapes merged (a ring, a badge with a notch, a speech bubble) that stays editable', avoid: 'hiding part of a picture or a text: a mask does that', example: { op: 'subtract' } },
     outline: (p) => p.$path ?? EMPTY,
   }),
   container: true,

@@ -216,7 +216,7 @@ const checkScene: ToolType<{ id: string }> = {
   name: 'check_scene', title: 'Check a web scene',
   description: 'checks a web scene: scene.json matches the format, its entry is an HTML file of the scene, its scripts hold nothing that breaks determinism (free Date.now, Math.random, fetch, requestAnimationFrame), and its page runs: stills of the scene alone at its start, middle and end, drawn by the scene itself (an error of the page is reported). render_still shows it in the film too',
   input: { type: 'object', required: ['id'], properties: { id: { type: 'string', title: 'Scene' } } },
-  ai: { when: 'after writing or editing a scene, before adding or changing its layer' },
+  ai: { when: 'after writing or editing a scene, before adding or changing its layer', avoid: 'adding or changing the scene\'s layer before the check passes' },
   async run(input, ctx) {
     scenePath(input.id, 'scene.json');
     const problems = await sceneProblems(input.id, ctx);

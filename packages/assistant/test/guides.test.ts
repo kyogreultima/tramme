@@ -21,6 +21,11 @@ describe('the guides read on demand', () => {
     for (const kept of ['Rules:', 'Motion: space before time', 'Sound: a video without sound', '## Structure', '## Properties']) expect(fixed).toContain(kept);
   });
 
+  it('keeps the part read on every request under its budget (plan R4): what new work needs goes in a guide', () => {
+    // 96,168 characters when the plan's vocabulary was placed in its guides; a rule added here makes room first
+    expect(systemParts(reference).fixed.length).toBeLessThanOrEqual(96_200);
+  });
+
   it('shrinks the system prompt by a quarter at least', () => {
     const whole = systemParts(reference).fixed.length + guidesOf(reference).reduce((n, g) => n + g.text.length, 0);
     expect(systemParts(reference).fixed.length).toBeLessThan(whole * 0.75);

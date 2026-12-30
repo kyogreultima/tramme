@@ -21,15 +21,19 @@ const REFERENCE_GUIDES: Record<string, Part> = {
   'Film plan and style frames': { name: 'film-plan', line: 'the film plan\'s file, its kinds of picture and the style frames, before writing a plan' },
   'Surfaces': { name: 'surfaces', line: 'the surfaces under and over a scene (paper, gradients, grain, glows): their presets' },
   'The charter and the moments': { name: 'speaking', line: '' },
-  'Stock': { name: 'stock', line: 'the free libraries (photos, clips, textures, environments, models) and their credits' },
+  'Stock': { name: 'stock', line: 'free libraries and credits; music and sound tools; pieces kept for other projects' },
   'Tilts, the corner pin and the push-in': { name: 'tilts', line: 'layers turned in perspective, a picture pinned on four corners, the push-in' },
-  'Interface pieces, finance charts and the comparison': { name: 'interface', line: 'interface pieces (device frames, rows, cards, toasts, tables), finance charts, the comparison with a style frame' },
+  'Interface pieces, finance charts and the comparison': { name: 'interface', line: 'interface pieces (device frames, cards, tables), finance charts, covers, titles, marks, the style-frame comparison' },
   'The critic and the takes': { name: 'critic', line: 'the review by the critic and the takes of a scene' },
   'Scene by scene': { name: 'scenes', line: 'a long film built scene by scene, each apart' },
   'Scene builders': { name: 'builders', line: 'before the first scene builder (assets/builds/*.js, build_scene): the kit, what it owns, an example' },
   'The library of references': { name: 'references', line: 'the library of the craft\'s references and the films kept' },
   'Start from a reference': { name: 'remake', line: 'a video made the same way as a reference the user gives (/remake): its reading, the outline, the plan that follows it and the checks' },
   'Moodboard and creative exploration': { name: 'moodboard', line: 'before directing a new film or reading visual references: extract-moodboard (from images/videos) and moodboard (explore 2-3 directions and validate with the user before building)' },
+  'Dressing a speaker, tool by tool': { name: 'speaking', line: '' },
+  'Sound and music tools': { name: 'stock', line: '' },
+  'Covers, titles and marks': { name: 'interface', line: '' },
+  'Kept pieces and pictures': { name: 'stock', line: '' },
   'Web scenes': { name: 'webscene', line: 'before writing a web scene (write_scene, edit_scene, check_scene): Canvas2D/WebGL2/GLSL scenes, Studio Kit helpers from /vendor/scene-runtime.js, and editable parameters' },
 };
 
@@ -37,6 +41,7 @@ const REFERENCE_GUIDES: Record<string, Part> = {
 const SUBSECTION_GUIDES: Record<string, Part> = {
   'Event lists': { name: 'events', line: '' },
   'Sequences': { name: 'sequences', line: 'a film put together from clips: a sequence composition, its tracks, clips and edits' },
+  'Editing a sequence': { name: 'sequences', line: '' },
   'Tracks': { name: 'tracking', line: 'where something filmed is over time: the track tool\'s file and what reads it' },
 };
 

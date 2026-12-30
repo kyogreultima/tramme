@@ -527,6 +527,7 @@ const synth: ToolType<{ name: string; code: string; duration: number; seed?: num
   },
   ai: {
     when: 'when no sound of the library fits: a sound in the rhythm of the music, a tone in its key, a riser of an exact length, a designed logo sound. Start from a preset of the library (search "synth": its code is the example), look at the waveform, adjust',
+    avoid: 'a sound the library has (search it first); long music (find or generate it)',
     example: { name: 'logo-whoosh', duration: 0.9, code: "const n = kit.noise('pink'), f = ctx.createBiquadFilter(); f.type = 'bandpass'; kit.env(f.frequency, [[0, 300], [0.5, 2500], [0.9, 500]], 'exp'); const g = ctx.createGain(); kit.env(g.gain, [[0, 0.001], [0.5, 1], [0.9, 0.001]], 'exp'); n.connect(f).connect(g).connect(ctx.destination); n.start(0);", on: 'entrances' },
   },
   async run({ name, code, duration, seed = 1, at, on, layers, gain = prefs.peek().effectsDb, align }, ctx) {
@@ -657,7 +658,7 @@ const soundKeep: ToolType<{ asset: string; title?: string; kind?: string; tags?:
     },
     required: ['asset'],
   },
-  ai: { when: 'the user wants to reuse a sound (their brand sting, a sound they made) in other projects' },
+  ai: { when: 'the user wants to reuse a sound (their brand sting, a sound they made) in other projects', avoid: 'a sound whose licence forbids reuse' },
   async run({ asset, title, kind = 'sfx', tags }, ctx) {
     const a = ctx.doc.assets[asset];
     if (!a || a.type !== 'audio') throw new ToolError('needs-sound', `${asset} is not a sound of this project`);
@@ -685,7 +686,7 @@ const duck: ToolType<{ layers?: unknown; under?: string; voice?: unknown; depth?
       lead: { type: 'number', minimum: 0, maximum: 1, title: 'Ahead (s)', description: 'how long before the voice the music is already down (0 by default: down as the first word starts)' },
     },
   },
-  ai: { when: 'music or an ambience plays under someone speaking: always, so the voice stays clear; no transcript is needed' },
+  ai: { when: 'music or an ambience plays under someone speaking: always, so the voice stays clear; no transcript is needed', avoid: 'a film with no voice; ducking the voice itself' },
   async run({ layers, under, voice, depth = prefs.peek().duckDb, attack = 0.15, release = 0.5, lead = 0 }, ctx) {
     const c = ctx.doc.compositions[ctx.compId];
     const voiceId = listOf(voice).length ? undefined : under ?? transcriptOfDoc(ctx.doc);
@@ -1005,7 +1006,7 @@ async function fetchedCredits(ctx: ToolContext): Promise<string[]> {
 const credits: ToolType<Record<string, never>> = {
   name: 'credits', title: 'Credits', description: 'lists where each sound, picture, clip, texture and model of the project comes from and its licence (assets/CREDITS.md, and assets/sounds/CREDITS.md for the sounds), to ship with the video',
   input: { type: 'object', properties: {} },
-  ai: { when: 'when the sound is done, before an export: the credits go with the video' },
+  ai: { when: 'when the sound is done, before an export: the credits go with the video', avoid: 'leaving out a source whose licence asks for attribution' },
   async run(_, ctx) {
     const c = ctx.doc.compositions[ctx.compId], all = await soundLibrary();
     const assets = [...new Set(audioClips(ctx.doc, ctx.compId).map((x) => x.asset))];

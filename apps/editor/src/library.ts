@@ -32,7 +32,7 @@ const keep: ToolType<{ plugin: string; name?: string }> = {
     },
     required: ['plugin'],
   },
-  ai: { when: 'the user wants to reuse a plugin (their brand, a node, a set of tools) in other projects' },
+  ai: { when: 'the user wants to reuse a plugin (their brand, a node, a set of tools) in other projects', avoid: 'a plugin that holds the project\'s own private data' },
   async run({ plugin, name }, ctx) {
     const a = ctx.doc.assets[plugin];
     if (!a || a.type !== 'module') throw new ToolError('needs-plugin', `${plugin} is not a plugin of this project`);
@@ -50,7 +50,7 @@ const keep: ToolType<{ plugin: string; name?: string }> = {
 const use: ToolType<{ name: string }> = {
   name: 'library-use', title: 'Use a plugin of the library', description: 'copies a plugin of the library into this project and adds it to the document',
   input: { type: 'object', properties: { name: { type: 'string', format: 'library', title: 'Plugin' } }, required: ['name'] },
-  ai: { when: 'the user mentions a plugin of theirs from another project; list_nodes shows its nodes and tools once added' },
+  ai: { when: 'the user mentions a plugin of theirs from another project; list_nodes shows its nodes and tools once added', avoid: 'copying a plugin the project already holds' },
   async run({ name }, ctx) {
     if (!NAME.test(name)) throw new ToolError('needs-choice', `invalid name "${name}"`);
     if (name.startsWith('component-')) throw new Error(`${name} is a component, not a plugin: bring it in with component-use`);

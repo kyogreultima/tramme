@@ -125,7 +125,7 @@ export async function checksText(ctx: ToolContext): Promise<string> {
 const check: ToolType<{ frames?: number }> = {
   name: 'check', title: 'Check the composition', description: "runs the quality checks (readability, safe zone, overlaps, pacing; the sound: the master's loudness and peak, each effect on its cue and heard over the bed, the music under the voice, dips and silences) and shows a contact sheet of the key moments and the picture of the mix",
   input: { type: 'object', properties: { frames: { type: 'integer', minimum: 2, maximum: 12, title: 'Frames' } } },
-  ai: { when: 'before summing up any change, and whenever the user asks if it looks right; read the issues, look at the sheet, fix what matters' },
+  ai: { when: 'before summing up any change, and whenever the user asks if it looks right; read the issues, look at the sheet, fix what matters', avoid: 'dismissing a warning: fix it, or say why it stays' },
   async run({ frames = 8 }, ctx) {
     const sound = await soundReport(ctx, { image: true });
     const issues = [...await qualityChecksOf(ctx, ctx.compId, await checkData(ctx)), ...sound.issues];
@@ -158,7 +158,7 @@ const motion: ToolType<{ t: number; span?: number; steps?: number }> = {
     },
     required: ['t'],
   },
-  ai: { when: 'checking an entrance, a transition or a bounce: span 0.4 to 1 s, 6 to 8 frames. The figures say how far it travels, how fast at the peak, whether the speed is even (the linear tell), how it turns, how far it overshoots and when it settles: judge with them, not only the spacing. The Pixels lines read the frames themselves: a background that moves when it should hold, something crossing against the move' },
+  ai: { when: 'checking an entrance, a transition or a bounce: span 0.4 to 1 s, 6 to 8 frames. The figures say how far it travels, how fast at the peak, whether the speed is even (the linear tell), how it turns, how far it overshoots and when it settles: judge with them, not only the spacing. The Pixels lines read the frames themselves: a background that moves when it should hold, something crossing against the move', avoid: 'spans over 2 s: the frames are too far apart to read a movement' },
   async run({ t: from, span = 0.6, steps = 6 }, ctx) {
     const c = ctx.doc.compositions[ctx.compId];
     const to = Math.min(c.duration, from + span);

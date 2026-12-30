@@ -22,6 +22,7 @@ export const LIPSYNC_TOOLS: ToolType[] = [
         mouths: { type: 'string', format: 'json', title: 'Mouths', description: '{"closed":1,"mbp":2,"fv":3,"ai":4,"e":5,"o":6,"u":7,"l":8,"d":9}: which drawing each mouth shape shows' },
       },
     },
+    ai: { when: 'a drawn character whose mouth speaks the voice, after the transcript is read', avoid: 'filmed people (it keys drawings only); a sequence without mouth drawings' },
     async run({ sequence: wanted, transcript, mouths }, ctx: ToolContext) {
       const c = ctx.doc.compositions[ctx.compId];
       const ok = (id: string) => c.layers[id]?.type === 'sequence';

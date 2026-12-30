@@ -237,7 +237,7 @@ const stat: ToolType<StatArgs> = {
     },
     required: ['value'],
   },
-  ai: { when: 'one striking number said in the voice-over or the key result of a story' },
+  ai: { when: 'one striking number said in the voice-over or the key result of a story', avoid: 'two figures on screen at once; a figure the voice does not say' },
   run(a, ctx) {
     if (!/\d/.test(a.value)) throw new ToolError('needs-digits', 'stat: the value needs digits');
     const doc = ctx.doc, c = compOf(ctx), s = style(doc), at = atOf(ctx, a.at), end = r(at + (a.duration ?? 3));
@@ -793,7 +793,7 @@ const kit: ToolType<{ kit: string; scheme?: 'light' | 'dark'; background?: boole
     },
     required: ['kit'],
   },
-  ai: { when: 'at the start of a project or when the user asks for a style; apply it before recipes so they pick it up' },
+  ai: { when: 'at the start of a project or when the user asks for a style; apply it before recipes so they pick it up', avoid: 'a second kit over the first without the user asking; a kit applied after the recipes, which keep their old colours' },
   run(a, ctx) {
     const found = ctx.registry.listKits().find((k) => k.kit.name === a.kit);
     if (!found) throw new ToolError('needs-choice', `unknown kit: ${a.kit} (${ctx.registry.listKits().map((k) => k.kit.name).join(', ')})`);

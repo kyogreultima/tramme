@@ -46,7 +46,7 @@ const take: ToolType<{ id: string; why: string }> = {
     },
     required: ['id', 'why'],
   },
-  ai: { when: 'market-find found a plugin that does what the user asks' },
+  ai: { when: 'market-find found a plugin that does what the user asks', avoid: 'installing without the user\'s yes; a plugin for what the editor\'s own tools already do' },
   async run({ id, why }) {
     const { catalogue, download, newer, readCatalogue } = await market();
     const list = catalogue.peek() ?? await readCatalogue();

@@ -78,7 +78,7 @@ export const fitMusicTool: ToolType<{ layer: string; version?: number; length?: 
       length: { type: 'number', minimum: 1, title: 'Length (s)', description: 'how long it should last; the film from where it starts by default' },
     },
   },
-  ai: { when: 'a music is longer or shorter than the film: fit it rather than cutting it anywhere or leaving silence' },
+  ai: { when: 'a music is longer or shorter than the film: fit it rather than cutting it anywhere or leaving silence', avoid: 'speech and sound effects: it cuts at musical bars' },
   async run({ layer: id, version = 1, length }, ctx) {
     const { asset, target } = fitTarget(ctx.doc, ctx.compId, id, length);
     const plans = fitMusicPlans(await musicSource(ctx.doc, asset, ctx.assetUrl, ctx.signal ?? new AbortController().signal), target);

@@ -117,7 +117,7 @@ const list = (xs: number[], max = 64) => `${xs.slice(0, max).map((x) => x.toFixe
 const beats: ToolType<{ asset?: string }> = {
   name: 'beats', title: 'Analyse the music', description: 'finds the tempo, the beats, the bars, the sections and the loudness of a sound or video, so the animation can follow the music',
   input: { type: 'object', properties: { asset: { type: 'string', format: 'asset', assetType: ['audio', 'video'], title: 'Sound' } } },
-  ai: { when: 'before cutting to the beat or making things move with the music: then place cuts and entrances on the beats or bars it lists, and use the react modifier or audio() in expressions' },
+  ai: { when: 'before cutting to the beat or making things move with the music: then place cuts and entrances on the beats or bars it lists, and use the react modifier or audio() in expressions', avoid: 'footage cut on the speech: cutting on the beats there breaks the sentences' },
   async run({ asset: wanted }, ctx) {
     const asset = mediaOf(ctx, wanted, ['audio', 'video']), a = ctx.doc.assets[asset];
     const samples = await decodeMono(ctx.assetUrl(asset), ctx.signal);
@@ -214,7 +214,7 @@ const shots: ToolType<{ asset?: string; sensitivity?: number }> = {
       sensitivity: { type: 'number', minimum: 0.1, maximum: 1, title: 'Sensitivity', description: 'higher finds softer cuts (0.5 by default)' },
     },
   },
-  ai: { when: 'before dressing a montage or footage edited elsewhere: titles and transitions land on the cuts it lists' },
+  ai: { when: 'before dressing a montage or footage edited elsewhere: titles and transitions land on the cuts it lists', avoid: 'a single continuous shot, or animated graphics: there are no cuts to find' },
   async run({ asset: wanted, sensitivity = 0.5 }, ctx) {
     const asset = mediaOf(ctx, wanted, ['video']), a = ctx.doc.assets[asset];
     const data = await detectShots(ctx, asset, sensitivity), cuts = data.cuts;
@@ -237,7 +237,7 @@ const scenes: ToolType<{ layer?: string; sensitivity?: number }> = {
       sensitivity: { type: 'number', minimum: 0.1, maximum: 1, title: 'Sensitivity', description: 'higher finds softer cuts (0.5 by default)' },
     },
   },
-  ai: { when: 'to see and name the scenes of a long clip filmed or edited elsewhere before cutting it up' },
+  ai: { when: 'to see and name the scenes of a long clip filmed or edited elsewhere before cutting it up', avoid: 'a clip with one shot; a clip already marked' },
   async run({ layer: wanted, sensitivity = 0.5 }, ctx) {
     const c = ctx.doc.compositions[ctx.compId];
     const id = wanted ?? ctx.selection.find((x) => c.layers[x]?.type === 'video') ?? Object.keys(c.layers).find((x) => c.layers[x].type === 'video');
@@ -336,7 +336,7 @@ const subjects: ToolType<{ asset?: string; every?: number }> = {
       every: { type: 'number', minimum: 0.2, maximum: 5, title: 'Every (s)', description: 'time between two looks (0.5 s by default)' },
     },
   },
-  ai: { when: 'before placing titles, captions or graphics over filmed people: the check tool then warns when text covers a face' },
+  ai: { when: 'before placing titles, captions or graphics over filmed people: the check tool then warns when text covers a face', avoid: 'pictures with no people; running it again on a file that has not changed' },
   async run({ asset: wanted, every = 0.5 }, ctx) {
     const asset = mediaOf(ctx, wanted, ['video', 'image']), a = ctx.doc.assets[asset];
     const pic = canvas(1, 1), frames: { t: number; boxes: PersonBox[] }[] = [];
@@ -437,7 +437,7 @@ const palette: ToolType<{ asset?: string; t?: number; tokens?: boolean }> = {
       tokens: { type: 'boolean', title: 'Make tokens', description: 'set plate, ink and accent from these colours (yes by default)' },
     },
   },
-  ai: { when: 'dressing footage or a photo: graphics in the colours of the picture look designed for it; also on a picture you generated when the project has no palette yet: its colours become the tokens of the project (a picture in the right colours first, then the palette from it)' },
+  ai: { when: 'dressing footage or a photo: graphics in the colours of the picture look designed for it; also on a picture you generated when the project has no palette yet: its colours become the tokens of the project (a picture in the right colours first, then the palette from it)', avoid: 'replacing colours the user chose; a frame that is mostly black or a title' },
   async run({ asset: wanted, t: at = 0, tokens = true }, ctx) {
     const asset = mediaOf(ctx, wanted, ['image', 'video']), a = ctx.doc.assets[asset];
     const p = paletteOf(await pictureCanvas(ctx, asset, at), 96, 96), { colours } = p;
@@ -473,7 +473,7 @@ const space: ToolType<{ asset?: string; t?: number }> = {
       t: { type: 'number', minimum: 0, title: 'Time in the video (s)' },
     },
   },
-  ai: { when: 'before placing a title, a caption block or a logo over footage or a photo: it says where the frame is quiet, and the space stays saved as data for the checks' },
+  ai: { when: 'before placing a title, a caption block or a logo over footage or a photo: it says where the frame is quiet, and the space stays saved as data for the checks', avoid: 'graphics on a plain background, where the whole frame is free' },
   async run({ asset: wanted, t: at = 0 }, ctx) {
     const asset = mediaOf(ctx, wanted, ['image', 'video']), a = ctx.doc.assets[asset];
     // the grid follows the frame's shape: 48 cells across the long side

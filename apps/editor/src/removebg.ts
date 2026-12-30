@@ -70,7 +70,7 @@ export const REMOVEBG_TOOLS: ToolType[] = [
         images: { type: 'array', items: { type: 'string', format: 'asset', assetType: 'image' }, title: 'Images', description: 'several pictures cut out in one call, each saved as its own asset and none placed (instead of one call per picture)' },
       },
     },
-    ai: { when: 'a picture whose background must go (a product, a person on a busy background): titles and graphics then pass behind the subject; a whole set of product shots at once with images' },
+    ai: { when: 'a picture whose background must go (a product, a person on a busy background): titles and graphics then pass behind the subject; a whole set of product shots at once with images', avoid: 'a subject cut by the edges of the picture; a video (cutout does videos)' },
     async run({ image: wanted, subject = 'any', place = true, images: many }, ctx: ToolContext) {
       if (Array.isArray(many) && many.length) {
         const missing = many.filter((x: string) => ctx.doc.assets[x]?.type !== 'image');

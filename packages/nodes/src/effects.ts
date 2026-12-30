@@ -2571,6 +2571,7 @@ vec4 effect(vec2 uv) {
 export const pin: EffectType<{ tl: [number, number]; tr: [number, number]; br: [number, number]; bl: [number, number] }> = {
   type: 'fx.pin', title: 'Corner pin', category: 'Distort', stage: 'layer',
   description: "carries the layer's picture onto four corners, in perspective: a screen on a monitor, a card on a table",
+  ai: { when: 'a picture or a video placed on a surface filmed in perspective (a screen, a sign, a page), its corners on the surface\'s corners', avoid: 'a flat placement: move and scale the layer; corners that cross each other' },
   props: {
     tl: { type: 'vec2', default: [0, 0], unit: 'px', label: 'Top left' },
     tr: { type: 'vec2', default: [0, 0], unit: 'px', label: 'Top right' },
