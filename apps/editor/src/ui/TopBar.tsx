@@ -171,6 +171,10 @@ function goToProblem(problem: ExportProblem) {
 const REVIEW_SIZE = '540p';
 const running = () => { const j = panelExport(); return !!j && (j.status === 'waiting' || j.status === 'running'); };
 
+/** the formats the simple view's export shows first (plan S6.2), and whether the person asked for the rest */
+const BRIEF_FORMATS: WebFormat[] = ['mp4', 'gif', 'image'];
+const moreExport = signal(false);
+
 function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
   const c = comp.value;
   const format = expFormat.value, samples = expSamples.value, state = panelState();
@@ -297,19 +301,24 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
   };
   // what publishing in the gallery still asks for, said before the export rather than after
   const gallery = galleryNeeds(account.value.status, format, state && 'blob' in state ? state.name : null);
+  // the simple view (plan S6.2): the destinations, the usual formats and Export; the rest under "More"
+  const brief = prefs.value.view === 'simple' && !moreExport.value;
+  const shown = brief ? WEB_FORMATS.filter(([id]) => BRIEF_FORMATS.includes(id) || id === format) : WEB_FORMATS;
   return (
     <Popover anchor={anchor} onClose={onClose} class="export-pop" align="right">
       <div style={{ fontWeight: 600 }}>{t('common.export')}</div>
       <div class="export-options">
       <PublishPanel c={c} compId={S.compId.value} disabled={running()} onFormat={setFormat} />
       <div class="export-formats">
-        {WEB_FORMATS.map(([id, label, hint]) => (
+        {shown.map(([id, label, hint]) => (
           <button key={id} class={format === id ? 'on' : ''} disabled={running()} onClick={() => setFormat(id)}>
             <span>{t(label)}</span><span class="faint">{t(hint)}</span>
           </button>
         ))}
       </div>
       <div class="row"><span class="muted">{t('common.image')}</span><span class="mono">{chosen.width}×{chosen.height} · {t('common.nFps', { n: rateLabel(fps) })} · {fmtSeconds(c.duration)}</span></div>
+      {brief && <button class="btn ghost sm export-more" data-export-more onClick={() => { moreExport.value = true; }}><Icon name="sliders" />{t('topbar.moreExport')}</button>}
+      {!brief && <>
       {target && <div class="faint" style={{ fontSize: 11 }}>{t('publish.renderedAt', { size: `${target.width}×${target.height}`, fps: target.fps })} <button class="btn ghost sm" onClick={() => { expTarget.value = null; }}>{t('publish.ownSize')}</button></div>}
       <ExportSettings c={c} format={format} projectId={projectId} target={target} seconds={range ? range[1] - range[0] : c.duration} sound={audioClips(S.doc.value, S.compId.value).length > 0} filmed={Object.values(c.layers).some((l) => l.type === 'video')} onFormat={setFormat} at={S.time.value} disabled={running()}>
         {deepable && <div class="row"><span class="muted">{t('topbar.tenBit')}</span>
@@ -332,6 +341,7 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
         <label><span class="faint">{t('topbar.reviewBurnTime')}</span><Toggle on={exportSettings.value.reviewTimecode !== false} onChange={(v) => saveExportSettings(projectId, { ...exportSettings.peek(), reviewTimecode: v ? undefined : false })} /></label>
       </div></div>}
       {deepable && !hdrCapability() && <div class="faint" style={{ fontSize: 11 }}>{t('topbar.hdrUnavailable')}</div>}
+      </>}
       {state && 'waiting' in state && <div class="faint" style={{ fontSize: 11 }}>{t('export.waitingInQueue', { n: state.ahead })}</div>}
       {state && 'total' in state && <div class="export-running">
         {state.details?.preview && <img class="export-preview" src={state.details.preview} alt="" />}
@@ -384,8 +394,8 @@ function ExportPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => vo
             <button class="btn" onClick={() => exportQueue.cancel(panelJob.peek()!)}><Icon name="stop" />{t('topbar.cancelExport')}</button>
           </div>
         : <div class="export-go">
-            {video && <button class="btn outline export-review-go" title={t('topbar.reviewHint')} onClick={() => void review()}><Icon name="send" />{t('topbar.review')}</button>}
-            <button class="btn outline" title={t('topbar.addToQueue')} onClick={enqueue}><Icon name="plus" />{t('topbar.addToQueue')}</button>
+            {video && !brief && <button class="btn outline export-review-go" title={t('topbar.reviewHint')} onClick={() => void review()}><Icon name="send" />{t('topbar.review')}</button>}
+            {!brief && <button class="btn outline" title={t('topbar.addToQueue')} onClick={enqueue}><Icon name="plus" />{t('topbar.addToQueue')}</button>}
             <button class="btn primary" onClick={() => run()}><Icon name="download" />{t('common.export')}</button>
           </div>}
     </Popover>

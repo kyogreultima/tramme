@@ -2874,7 +2874,8 @@
     "nameScenes": "Nommer les scènes",
     "nameScenesSaid": "Nommer les scènes de {name}",
     "sceneN": "Scène {n}",
-    "scenesNamed": "{n} plans trouvés : chaque scène est repérée sur le clip"
+    "scenesNamed": "{n} plans trouvés : chaque scène est repérée sur le clip",
+    "time": "Moment du film"
   },
   "topbar": {
     "tenBit": "10 bits",
@@ -2941,7 +2942,8 @@
     "queuedName": "{name} · {format}",
     "hdrUnavailable": "HDR : le canevas de ce navigateur ne peut pas encore le tenir, l'export reste en SDR",
     "recentProjects": "Projets récents",
-    "noOtherProject": "Aucun autre projet pour l’instant"
+    "noOtherProject": "Aucun autre projet pour l’instant",
+    "moreExport": "Plus de formats et de réglages"
   },
   "viewport": {
     "vertexSmooth": "Rendre lisse",

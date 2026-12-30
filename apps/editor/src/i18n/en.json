@@ -2874,7 +2874,8 @@
     "nameScenes": "Name the scenes",
     "nameScenesSaid": "Name the scenes of {name}",
     "sceneN": "Scene {n}",
-    "scenesNamed": "{n} shots found: each scene is marked on the clip"
+    "scenesNamed": "{n} shots found: each scene is marked on the clip",
+    "time": "Moment of the film"
   },
   "topbar": {
     "tenBit": "10 bits",
@@ -2941,7 +2942,8 @@
     "queuedName": "{name} · {format}",
     "hdrUnavailable": "HDR: this browser's canvas cannot hold it yet, the export stays SDR",
     "recentProjects": "Recent projects",
-    "noOtherProject": "No other project yet"
+    "noOtherProject": "No other project yet",
+    "moreExport": "More formats and settings"
   },
   "viewport": {
     "vertexSmooth": "Make smooth",

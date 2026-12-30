@@ -355,6 +355,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A film's formats are linked: a text, a colour, a picture or a layer changed in one changes in all, while each keeps its own place and size, and one undo takes it back everywhere.
 - "Formats of the film" in the editor's top bar makes 16:9, 9:16, 1:1, 4:5 and 21:9 versions linked to the film in one step, shows what goes past each frame, and the export can make a file per format; a destination of other proportions offers the linked format first.
 - A Simple view, where newcomers start: the film, its play and its texts and pictures to change beside it; an empty film offers a text, a shape, a picture or a video.
+- First film in two minutes: a Chrome journey from the home screen to the saved file, its clicks and words counted under a ceiling; the Simple view gets a short play bar and a short export panel, and the home tour waits for a first film.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

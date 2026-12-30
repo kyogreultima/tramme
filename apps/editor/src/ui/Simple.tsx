@@ -20,7 +20,7 @@ export function Simple() {
       <div class="simple-body">
         <main class="simple-film">
           <section class="simple-stage"><Viewport bare inset={[16, 16, 16, 16]} /></section>
-          <section class="simple-transport panel"><Transport /></section>
+          <section class="simple-transport panel"><Transport simple /></section>
         </main>
         <aside class="simple-side panel panel-body">{empty ? <EmptyFilm /> : <FillPanel />}</aside>
       </div>

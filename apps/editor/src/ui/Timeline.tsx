@@ -108,13 +108,30 @@ function TransportTimecode({ c }: { c: Composition }) {
 }
 
 // ── transport ────────────────────────────────────────────────
-export function Transport() {
+/** `simple`: the simple view's bar (plan S6.2): play, the ends, the loop, full screen, the time and a bar to move through the film */
+export function Transport({ simple = false }: { simple?: boolean } = {}) {
   const c = comp.value, playing = S.playing.value;
   const [recordSetup, setRecordSetup] = useState<HTMLElement | null>(null);
   const [voiceover, setVoiceover] = useState<HTMLElement | null>(null);
   const tab = S.bottomTab.value;
   // the bar drops its least useful items while it is too narrow (atelier.css, "transport")
   const bar = useFit<HTMLDivElement>(9);
+  if (simple) {
+    return (
+      <div class="transport simple-bar" data-tour="transport" onContextMenu={noBrowserMenu}>
+        <div class="controls">
+          <button class="icon-btn" data-step="start" title={t('timeline.startHome')} onClick={() => setTime(0)}><Icon name="start" /></button>
+          <button class="icon-btn play" title={t('timeline.playSpace')} onClick={() => { S.playing.value = !playing; }}><Icon name={playing ? 'pause' : 'play'} /></button>
+          <button class="icon-btn" data-step="end" title={t('timeline.endEnd')} onClick={() => setTime(c.duration)}><Icon name="end" /></button>
+          <button class={`icon-btn${S.loop.value ? ' on' : ''}`} title={t('timeline.loop')} aria-pressed={S.loop.value} onClick={() => { S.loop.value = !S.loop.peek(); }}><Icon name="loop" /></button>
+          <button class="icon-btn" data-watch title={t('watch.open')} aria-label={t('watch.open')} onClick={() => { void enterWatch(); }}><Icon name="expand" /></button>
+        </div>
+        <TransportTimecode c={c} />
+        <input class="simple-scrub" type="range" min={0} max={c.duration} step={1 / c.fps} value={S.time.value} aria-label={t('timeline.time')}
+          onInput={(e) => { S.playing.value = false; setTime(Number((e.target as HTMLInputElement).value)); }} />
+      </div>
+    );
+  }
   return (
     <div class="transport" ref={bar} data-tour="transport" onContextMenu={noBrowserMenu}>
       <div class="controls">

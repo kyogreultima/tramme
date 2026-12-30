@@ -9,6 +9,8 @@ registerTour({
   summary: m('tours.home.createOpenAndFind'),
   page: 'home',
   auto: true,
+  // a newcomer's first film comes first: the tour plays by itself once there is a film of theirs to show (it stays in Help)
+  autoWhen: () => !!document.querySelector('.cards .card:not(.ghost-card)'),
   // 2: the home starts a film from words
   version: 2,
   order: 10,
@@ -24,7 +26,7 @@ registerTour({
     },
     {
       target: 'home-projects', side: 'bottom', align: 'start',
-      when: () => !!document.querySelector('.card:not(.ghost-card)'),
+      when: () => !!document.querySelector('.cards .card:not(.ghost-card)'),
       title: m('tours.home.yourProjects'),
       body: m('tours.home.mostRecentFirstWith'),
     },

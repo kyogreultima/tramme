@@ -1278,16 +1278,20 @@ svg.i.flip { transform: rotate(180deg); }
 .formats-said.warn { color: var(--danger); }
 
 /* the simple view (plan S6.1): the film and its play, what to change in it beside them; one column on a phone */
-.simple { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.simple-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: var(--gutter); padding: 0 var(--gutter) var(--gutter); }
+.simple { display: grid; grid-template-rows: var(--bar-h) minmax(0, 1fr); height: 100vh; height: 100dvh; background: var(--bg); }
+.simple-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: var(--gutter); padding: var(--gutter); min-height: 0; }
 .simple-film { display: flex; flex-direction: column; gap: var(--gutter); min-width: 0; min-height: 0; }
-.simple-stage { position: relative; flex: 1; min-height: 200px; border-radius: var(--r-lg); overflow: hidden; background: var(--stage); }
+.simple-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; container-type: size; background: var(--stage); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
+.simple-stage .viewport { position: absolute; inset: 0; background: transparent; touch-action: none; }
 .simple-transport { flex: none; }
+.simple-bar { gap: 10px; }
+.simple-scrub { flex: 1; min-width: 80px; accent-color: var(--accent); }
 .simple-side { min-height: 0; overflow: auto; }
 .empty-film { gap: 10px; text-align: center; }
 .empty-film-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 @media (max-width: 760px) {
-  .simple-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(220px, 45vh) auto; overflow: auto; }
-  .simple-film { min-height: 260px; }
-  .simple-side { overflow: visible; }
+  .simple-body { display: flex; flex-direction: column; overflow: auto; }
+  .simple-film { flex: none; }
+  .simple-stage { flex: none; height: 44vh; height: 44dvh; min-height: 220px; }
+  .simple-side { flex: none; overflow: visible; }
 }

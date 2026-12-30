@@ -39,6 +39,8 @@ export interface Tour {
   steps: TourStep[];
   /** offered on its own the first time the page is seen */
   auto?: boolean;
+  /** an automatic tour waits until this says yes (the home's: once the person has a film of their own, plan S6.2) */
+  autoWhen?: () => boolean;
   /** raised when the tour changes, so that it is offered again */
   version?: number;
   /** place in the help menu (lower first) */
@@ -192,7 +194,7 @@ export async function startTour(id: string) {
 /** the first tour of the page not seen yet, when tours are offered on their own */
 export function offerTours(page: TourPage) {
   if (!toursState.peek().auto || current) return;
-  const next = toursFor(page).find((t) => t.auto && !isSeen(t));
+  const next = toursFor(page).find((t) => t.auto && !isSeen(t) && (t.autoWhen?.() ?? true));
   if (next) startTour(next.id);
 }
 
