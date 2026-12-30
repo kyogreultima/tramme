@@ -2077,7 +2077,14 @@
       "imported": "{name} is in the project: {rows} rows, {columns} columns, the original kept beside it.",
       "fromLink": "Table from a link",
       "linkHint": "The link of a sheet published on the web (Google Sheets: File, Share, Publish to the web), or of a CSV, .xlsx or .ods file.",
-      "read": "Read"
+      "read": "Read",
+      "refresh": "Refresh from {host}",
+      "refreshAsk": "Refresh {name}",
+      "refreshText": "Tramme reads {url} now and replaces the table in the project with what it answers (one undo puts the old one back). Renders and exports keep using the copy in the project, as of now.",
+      "refreshYes": "Read it now",
+      "refreshed": "{name} read again from {host}: {rows} rows, as of {time}.",
+      "refreshDuringExport": "An export is running: refresh the table once it is done, so the film keeps one version of the data.",
+      "readAt": "Read from {host} on {time}"
   },
   "grid": {
       "rowAbove": "Row above",

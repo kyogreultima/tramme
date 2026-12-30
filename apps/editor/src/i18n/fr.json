@@ -2077,7 +2077,14 @@
       "imported": "{name} est dans le projet : {rows} lignes, {columns} colonnes, l’original gardé à côté.",
       "fromLink": "Tableau depuis un lien",
       "linkHint": "Le lien d’une feuille publiée sur le web (Google Sheets : Fichier, Partager, Publier sur le web), ou d’un fichier CSV, .xlsx ou .ods.",
-      "read": "Lire"
+      "read": "Lire",
+      "refresh": "Relire depuis {host}",
+      "refreshAsk": "Relire {name}",
+      "refreshText": "Tramme lit {url} maintenant et remplace le tableau du projet par ce qu’elle renvoie (une annulation remet l’ancien). Les rendus et les exports gardent la copie du projet, telle qu’à cet instant.",
+      "refreshYes": "La lire maintenant",
+      "refreshed": "{name} relu depuis {host} : {rows} lignes, à la date du {time}.",
+      "refreshDuringExport": "Un export est en cours : relisez le tableau une fois l’export fini, pour que le film garde une seule version des données.",
+      "readAt": "Lu depuis {host} le {time}"
   },
   "grid": {
       "rowAbove": "Ligne au-dessus",

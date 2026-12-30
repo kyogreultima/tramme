@@ -333,6 +333,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Interface pieces: tabs with a sliding mark, a menu that opens, a dialog window over a dimmed screen, and a settings list.
 - Interface pieces: a calendar, a media player, a profile header, a chat message or notification, a neutral payment card and a dashboard.
 - Interface pieces: hover and press states to key, a button phase from loading to success or error, and a field's shake on error.
+- Live tables: a table read from a web address keeps the address and when it was read, and the media panel can read it again on your word (never during an export); renders always use the copy frozen in the project.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

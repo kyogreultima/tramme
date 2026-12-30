@@ -34,6 +34,7 @@ const asset = z.strictObject({
   of: z.string().optional(),
   range: z.tuple([finite, finite]).optional(),
   bin: z.string().min(1).optional(),
+  live: z.strictObject({ url: z.string().min(1), at: z.string().min(1), read: z.record(z.string(), z.unknown()).optional() }).optional(),
   tags: z.array(z.string().min(1)).optional(),
   reference: z.literal(true).optional(),
   licence: z.string().min(1).optional(),

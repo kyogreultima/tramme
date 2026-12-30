@@ -18,6 +18,12 @@ describe('validation', () => {
     expect(issuesOf((d) => { d.assets.mask = { type: 'video', src: 'assets/cutout/v.mp4', madeBy: 'u2net' }; })[0].path).toBe('/assets/mask/madeBy');
   });
 
+  it('data read from an address keeps the address and the time it was read (plan P12)', () => {
+    expect(issuesOf((d) => { d.assets.sales = { type: 'json', src: 'assets/data/sales.json', live: { url: 'https://example.org/sales.csv', at: '2026-12-30T08:00:00.000Z', read: { decimal: ',' } } }; })).toEqual([]);
+    expect(issuesOf((d) => { d.assets.sales = { type: 'json', src: 'assets/data/sales.json', live: { url: 'https://example.org/sales.csv' } }; })[0].path).toBe('/assets/sales/live/at');
+    expect(issuesOf((d) => { d.assets.sales = { type: 'json', src: 'assets/data/sales.json', live: { url: 'https://example.org/sales.csv', at: 'now', every: 60 } }; })[0].path).toMatch(/^\/assets\/sales\/live/);
+  });
+
   it('a video names its proxy, another video asset', () => {
     expect(issuesOf((d) => { d.assets.take = { type: 'video', src: 'take.mp4', proxy: 'small' }; d.assets.small = { type: 'video', src: 'small.mp4' }; })).toEqual([]);
     expect(issuesOf((d) => { d.assets.take = { type: 'video', src: 'take.mp4', proxy: 'gone' }; })[0].path).toBe('/assets/take/proxy');

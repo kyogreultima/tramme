@@ -152,6 +152,31 @@
             "type": "string",
             "minLength": 1
           },
+          "live": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "minLength": 1
+              },
+              "at": {
+                "type": "string",
+                "minLength": 1
+              },
+              "read": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "url",
+              "at"
+            ],
+            "additionalProperties": false
+          },
           "tags": {
             "type": "array",
             "items": {

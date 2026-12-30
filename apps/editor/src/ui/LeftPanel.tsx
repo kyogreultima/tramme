@@ -46,7 +46,7 @@ import { mediaOf, TranscribeButton, transcribeItem } from './Transcribe.tsx';
 import { fileProject, requireFileProject, sameFileProject, safeName, takenPaths, upload, type FileProject } from '../files.ts';
 import { assetWithHash, contentHash } from '../hash.ts';
 import { kindOf, SOURCES_DIR } from '../sources.ts';
-import { askTables, importTrack, tableLinkAsked } from '../table-import.ts';
+import { askTables, hostOf, importTrack, refreshLiveTable, tableLinkAsked } from '../table-import.ts';
 import { openDataGrid } from '../data-grid.ts';
 import { droppedOf, openSceneZips, pickedOf, sceneFoldersOf, writeSceneFolders, type Picked } from '../importer.ts';
 import { bumpScene } from '../webscene-preview.ts';
@@ -921,6 +921,8 @@ function Assets() {
       { label: t('panel.addTag'), icon: 'marker' as const, onClick: () => { naming.value = { kind: 'tag', ids: [id], project: fileProject() }; } },
       ...(a.tags ?? []).map((tag): MenuItem => ({ label: `#${tag} ×`, onClick: () => commit(t('panel.addTag'), removeTagOps(S.doc.peek(), [id], tag)) })),
       ...(a.type === 'json' && !id.startsWith('fillers-') ? [{ label: t('grid.editData'), icon: 'grid' as const, onClick: () => { void openDataGrid(id).catch((x) => toast((x as Error).message, 'error')); } }] : []),
+      // a table read from an address: read it again now, on the person's word (plan P12)
+      ...(a.type === 'json' && a.live ? [{ label: t('tables.refresh', { host: hostOf(a.live.url) }), detail: t('tables.readAt', { host: hostOf(a.live.url), time: new Date(a.live.at).toLocaleString() }), icon: 'search' as const, onClick: () => { void refreshLiveTable(id); } }] : []),
       ...(a.type === 'json' && id.startsWith('fillers-') ? [{ label: t('fillers.review'), icon: 'cutTail' as const, onClick: () => { fillerCuts.value = id; } }] : []),
       ...(a.type === 'audio' || a.type === 'video' ? [{ label: t('source.openInSource'), icon: 'film' as const, onClick: () => { sourceOpen.value = id; } }] : []),
       ...(S.offline.peek().includes(id) ? [{ label: t('panel.relinkFile'), icon: 'search' as const, onClick: () => relink.current?.click() }] : []),
@@ -950,7 +952,7 @@ function Assets() {
       {Object.keys(doc.assets).length > 0 && shown.length === 0 && <div class="faint tree-none">{t('panel.noMediaMatches')}</div>}
       <input ref={input} type="file" multiple hidden accept={IMPORTABLE} onChange={(e) => { const f = (e.target as HTMLInputElement).files; if (f) importFiles(f); (e.target as HTMLInputElement).value = ''; }} />
       <input ref={folderInput} type="file" multiple hidden {...{ webkitdirectory: true }} onChange={(e) => { const f = (e.target as HTMLInputElement).files; if (f) importFiles(pickedOf(f)); (e.target as HTMLInputElement).value = ''; }} />
-      {byType.size === 0 && <div class="empty"><Icon name="folder" />{t('panel.noAssetsDropFiles')}<button class="btn sm" onClick={() => input.current?.click()}><Icon name="plus" />{t('panel.import')}</button><button class="btn sm ghost" onClick={() => folderInput.current?.click()}><Icon name="folder" />{t('panel.importFolder')}</button></div>}
+      {byType.size === 0 && <div class="empty"><Icon name="folder" />{t('panel.noAssetsDropFiles')}<button class="btn sm" onClick={() => input.current?.click()}><Icon name="plus" />{t('panel.import')}</button><button class="btn sm ghost" onClick={() => folderInput.current?.click()}><Icon name="folder" />{t('panel.importFolder')}</button><button class="btn sm ghost" data-table-from-link title={t('tables.linkHint')} onClick={() => { tableLinkAsked.value = true; }}><Icon name="link" />{t('tables.fromLink')}</button></div>}
       {[...byType].map(([type, list]) => (
         <div key={type}>
           <div class="section-label" style={type === 'module' ? { display: 'flex', alignItems: 'center' } : undefined}>
