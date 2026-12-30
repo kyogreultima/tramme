@@ -44,6 +44,15 @@ const ringStroke = (x: MarkContext, k = 1) => { const { lineCap: _c, lineJoin: _
 
 const centre = (x: MarkContext): Vec2 => [r(x.W / 2), r(x.H / 2)];
 
+/** where a running number stands for its digits to sit in the middle of the frame: it is placed by its baseline */
+const digitsAt = (x: MarkContext, size: number): Vec2 => [r(x.W / 2), r(x.H / 2 + size * 0.36)];
+
+/** the seconds left, from the mark's length down to 0, in one of the number's styles (a roll, a counter's wheels, split flaps) */
+function countdown(x: MarkContext, style: 'count' | 'roll' | 'mechanical' | 'flap', size = x.u * 0.22) {
+  const from = String(Math.max(1, Math.ceil(x.end - x.at - 0.01)));
+  x.add('countdown', { type: 'text.number', transform: { position: digitsAt(x, size) }, props: { from, to: '0', mode: 'timer', rate: -1, style, ...(style === 'flap' || style === 'mechanical' ? { plate: x.accent } : {}), size: r(size), weight: 800, align: 'center', color: style === 'flap' || style === 'mechanical' ? x.ink : x.accent, ...(x.font ? { font: x.font } : {}) } }, 'pop');
+}
+
 export const MARKS: Mark[] = [
   // ── lines: arrows, circles and underlines, brackets (F7.1) ──
   { id: 'arrow-straight', family: 'lines', build: (x) => { const L = x.u * 0.32; x.add('arrow', { type: 'shape.arrow', transform: { position: centre(x) }, props: { start: [r(-L / 2), 0], end: [r(L / 2), 0], kind: 'straight', endHead: 'triangle', headSize: r(x.u * 0.035), ...stroke(x) } }, 'draw'); } },
@@ -191,6 +200,43 @@ export const MARKS: Mark[] = [
       x.add('ribbon-text', { type: 'text', transform: { position: at, rotation: 45 }, props: { text: words, size, weight: 800, align: 'center', baseline: 'middle', color: x.ink, tracking: 0.12, ...(x.font ? { font: x.font } : {}) } }, 'fade');
     },
   },
+  // ── time: a progress bar, five countdowns, a timer, a gauge, each following the length it is given (F7.4) ──
+  {
+    id: 'progress-bar', family: 'time', build: (x) => {
+      // a track, and the accent running along it from the start to the end of the mark
+      const L = x.u * 0.6, [cx, cy] = centre(x), w = Math.max(4, r(x.u * 0.018));
+      x.add('progress-track', { type: 'shape.line', transform: { position: [cx, cy] }, props: { start: [r(-L / 2), 0], end: [r(L / 2), 0], ...stroke(x), stroke: 'rgba(255,255,255,0.22)', strokeWidth: w } }, 'fade');
+      x.add('progress', { type: 'shape.line', transform: { position: [cx, cy] }, props: { start: [r(-L / 2), 0], end: [r(L / 2), 0], ...stroke(x), strokeWidth: w, trimEnd: { $k: [{ t: x.at, v: 0 }, { t: x.end, v: 1 }] } } }, 'fade');
+    },
+  },
+  ...(['count', 'roll', 'mechanical', 'flap'] as const).map((style): Mark => ({
+    id: style === 'count' ? 'countdown' : `countdown-${style}`, family: 'time', build: (x) => countdown(x, style),
+  })),
+  {
+    id: 'countdown-ring', family: 'time', build: (x) => {
+      // the seconds in the middle of a ring that empties as they go
+      const d = r(x.u * 0.3);
+      x.add('countdown-ring', { type: 'shape.ellipse', transform: { position: centre(x), rotation: -90 }, props: { size: [d, d], ...ringStroke(x, 1.2), trimEnd: { $k: [{ t: x.at, v: 1 }, { t: x.end, v: 0 }] } } }, 'fade');
+      countdown(x, 'count', d * 0.45);
+    },
+  },
+  {
+    id: 'timer', family: 'time', build: (x) => {
+      // minutes and seconds running up from 0:00
+      x.add('timer', { type: 'text.number', transform: { position: digitsAt(x, x.u * 0.14) }, props: { from: '0:00', to: '', mode: 'timer', rate: 1, format: 'duration', size: r(x.u * 0.14), weight: 700, align: 'center', color: x.ink, ...(x.font ? { font: x.font } : {}) } }, 'fade');
+      x.add('timer-line', { type: 'shape.line', transform: { position: [r(x.W / 2), r(x.H / 2 + x.u * 0.11)] }, props: { start: [r(-x.u * 0.08), 0], end: [r(x.u * 0.08), 0], ...stroke(x, 0.5) } }, 'draw');
+    },
+  },
+  {
+    id: 'gauge', family: 'time', build: (x) => {
+      // a half ring that fills to the value given (75 % by default), its figure counting with it
+      const value = Math.max(0, Math.min(100, Number.parseFloat(x.text ?? '75') || 75)), d = r(x.u * 0.36), [cx, cy] = centre(x), fill = +(x.at + Math.min(1.5, (x.end - x.at) * 0.6)).toFixed(3);
+      const arc = { size: [d, d], startAngle: -90, endAngle: 90 };
+      x.add('gauge-track', { type: 'shape.arc', transform: { position: [cx, cy] }, props: { ...arc, ...stroke(x, 1.6), stroke: 'rgba(255,255,255,0.2)' } }, 'fade');
+      x.add('gauge', { type: 'shape.arc', transform: { position: [cx, cy] }, props: { ...arc, ...stroke(x, 1.6), trimEnd: { $k: [{ t: x.at, v: 0, ease: [0.3, 0, 0.2, 1] }, { t: fill, v: value / 100 }] } } }, 'fade');
+      x.add('gauge-value', { type: 'text.number', transform: { position: [cx, r(cy - d * 0.04)] }, props: { from: '0', to: String(value), format: 'percent', progress: { $k: [{ t: x.at, v: 0, ease: [0.3, 0, 0.2, 1] }, { t: fill, v: 1 }] }, size: r(d * 0.2), weight: 800, align: 'center', color: x.ink, ...(x.font ? { font: x.font } : {}) } }, 'fade');
+    },
+  },
 ];
 
 export const MARK_NAMES: Record<string, string> = {
@@ -199,6 +245,8 @@ export const MARK_NAMES: Record<string, string> = {
   brackets: m('marks.name.brackets'), 'target-frame': m('marks.name.target-frame'), magnifier: m('marks.name.magnifier'), 'spotlight-dim': m('marks.name.spotlight-dim'),
   'step-number': m('marks.name.step-number'), bullets: m('marks.name.bullets'), separator: m('marks.name.separator'),
   bubble: m('marks.name.bubble'), banner: m('marks.name.banner'), badge: m('marks.name.badge'), stars: m('marks.name.stars'), 'ribbon-new': m('marks.name.ribbon-new'),
+  'progress-bar': m('marks.name.progress-bar'), countdown: m('marks.name.countdown'), 'countdown-roll': m('marks.name.countdown-roll'), 'countdown-mechanical': m('marks.name.countdown-mechanical'),
+  'countdown-flap': m('marks.name.countdown-flap'), 'countdown-ring': m('marks.name.countdown-ring'), timer: m('marks.name.timer'), gauge: m('marks.name.gauge'),
 };
 
 export const MARK_FAMILY_NAMES: Record<MarkFamily, string> = { lines: m('marks.family.lines'), focus: m('marks.family.focus'), labels: m('marks.family.labels'), time: m('marks.family.time') };
@@ -237,14 +285,14 @@ interface Input { mark?: string; at?: number; duration?: number; text?: string }
 
 const markTool: ToolType<Input> = {
   name: 'mark', title: 'Mark',
-  description: 'lays an animated mark at the playhead in the middle of the frame, in the accent: arrows that draw themselves, a circle or an underline drawn by hand, brackets, a frame to aim, a magnifying glass, a spotlight, a step number, bullets, a separator, a speech bubble, a banner, a badge, a star rating, a « new » ribbon; ordinary shapes to move and size afterwards; none lists them',
+  description: 'lays an animated mark at the playhead in the middle of the frame, in the accent: arrows that draw themselves, a circle or an underline drawn by hand, brackets, a frame to aim, a magnifying glass, a spotlight, a step number, bullets, a separator, a speech bubble, a banner, a badge, a star rating, a « new » ribbon, a progress bar, countdowns (plain, rolling, wheels, split flaps, a ring), a timer, a gauge; ordinary shapes to move and size afterwards; none lists them',
   input: {
     type: 'object',
     properties: {
       mark: { enum: MARKS.map((x) => x.id), title: 'Mark', description: 'which one; none lists them' },
       at: { type: 'number', minimum: 0, title: 'Start (s)', description: 'the playhead by default' },
-      duration: { type: 'number', minimum: 0.5, title: 'Length (s)', description: '3 by default' },
-      text: { type: 'string', title: 'Words', description: 'what a mark that holds words says: the step number, the bullets (one a line, or split by ;), the bubble, banner, badge or ribbon, the stars lit (0 to 5)' },
+      duration: { type: 'number', minimum: 0.5, title: 'Length (s)', description: '3 by default; a progress bar fills and a countdown counts over it' },
+      text: { type: 'string', title: 'Words', description: 'what a mark that holds words says: the step number, the bullets (one a line, or split by ;), the bubble, banner, badge or ribbon, the stars lit (0 to 5), the value of the gauge (0 to 100)' },
     },
   },
   ai: { when: 'pointing at something in the picture, circling it, underlining a word, framing a detail', avoid: 'more than one mark on screen at once' },

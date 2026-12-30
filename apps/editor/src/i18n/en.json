@@ -6078,7 +6078,15 @@
       "banner": "Banner",
       "badge": "Badge",
       "stars": "Star rating",
-      "ribbon-new": "“New” ribbon"
+      "ribbon-new": "“New” ribbon",
+      "progress-bar": "Progress bar",
+      "countdown": "Countdown",
+      "countdown-roll": "Rolling countdown",
+      "countdown-mechanical": "Counter wheels countdown",
+      "countdown-flap": "Split-flap countdown",
+      "countdown-ring": "Countdown in a ring",
+      "timer": "Timer",
+      "gauge": "Gauge"
     }
   }
 }

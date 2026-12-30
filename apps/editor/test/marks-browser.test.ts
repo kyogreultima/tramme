@@ -77,6 +77,13 @@ it.skipIf(!CHROME)('a magnifying glass makes the picture under it bigger, a spot
     expect(differs(ribbon, 40, 300)).toBe(0);
     expect(differs(banner, 304, 172)).toBeGreaterThan(0.5);
     for (const id of ['bubble', 'badge', 'stars']) await grey(withMark(id));
+    // half way through its 4 s, the progress bar is filled to its middle (the line runs from 212 to 428 px): the
+    // accent's even grey over the first half, the stripes still showing through the track over the second
+    const bar = await grey(withMark('progress-bar'));
+    const even = (x0: number, x1: number) => { for (let x = x0; x <= x1; x++) if (bar(x, 180) < 110 || bar(x, 180) > 190) return false; return true; };
+    expect(even(225, 310)).toBe(true);
+    expect(even(335, 420)).toBe(false);
+    for (const id of ['countdown', 'countdown-flap', 'countdown-ring', 'timer', 'gauge']) await grey(withMark(id));
   } finally {
     await browser?.close();
     server.close();

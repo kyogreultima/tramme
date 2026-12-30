@@ -22,6 +22,8 @@ describe('the marks', () => {
     expect(MARKS.filter((x) => x.family === 'focus').map((x) => x.id)).toEqual(['target-frame', 'magnifier', 'spotlight-dim', 'step-number', 'bullets', 'separator']);
     // F7.3: bubbles, banners, badges, stars, a « new » ribbon
     expect(MARKS.filter((x) => x.family === 'labels').map((x) => x.id)).toEqual(['bubble', 'banner', 'badge', 'stars', 'ribbon-new']);
+    // F7.4: a progress bar, five countdowns, a timer, a gauge
+    expect(MARKS.filter((x) => x.family === 'time').map((x) => x.id)).toEqual(['progress-bar', 'countdown', 'countdown-roll', 'countdown-mechanical', 'countdown-flap', 'countdown-ring', 'timer', 'gauge']);
   });
 
   it('lay valid layers inside the frame, in the accent, from the playhead to their end', () => {
@@ -41,6 +43,8 @@ describe('the marks', () => {
       for (const p of s.layers.filter((p) => ids.includes(p.id))) {
         // an adjustment has no box of its own: its mask says where it acts
         if (p.layer.type === 'adjust') continue;
+        // a running number is measured by its text, not given a box here
+        if (p.layer.type === 'text.number') continue;
         expect(p.box, `${x.id} ${p.id}`).not.toBeNull();
         const b = p.box!;
         // the corner ribbon runs off the corner, as such ribbons do: its middle in the frame
@@ -95,5 +99,22 @@ describe('the marks', () => {
     expect(texts('ribbon-new', 'Nouveau')).toEqual(['NOUVEAU']);
     const stars = Object.values(applyOps(doc, markOps(doc, doc.root, reg, 'stars', 0, 3, '3').ops).doc.compositions[doc.root].layers);
     expect(stars.map((l) => (l.props?.fill ? 'lit' : 'out'))).toEqual(['lit', 'lit', 'lit', 'out', 'out']);
+  });
+
+  it('follow the length given: the bar fills over it, a countdown starts from its seconds, the gauge stops at its value', () => {
+    const doc = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 20 }).doc;
+    const made = (id: string, d: number, text?: string) => applyOps(doc, markOps(doc, doc.root, reg, id, 2, d, text).ops).doc;
+    const at = (d: typeof doc, t: number, type: string) => sampleAt(new Evaluator(d, reg), d.root, t).layers.filter((p) => p.layer.type === type).at(-1)!;
+    const bar = made('progress-bar', 10);
+    expect(at(bar, 7, 'shape.line').props.trimEnd).toBeCloseTo(0.5, 2);
+    for (const id of ['countdown', 'countdown-roll', 'countdown-mechanical', 'countdown-flap', 'countdown-ring']) {
+      const c = made(id, 10), n = Object.values(c.compositions[c.root].layers).find((l) => l.type === 'text.number')!;
+      expect([n.props?.from, n.props?.to, n.props?.rate, n.props?.mode], id).toEqual(['10', '0', -1, 'timer']);
+    }
+    const ring = made('countdown-ring', 10);
+    expect(at(ring, 7, 'shape.ellipse').props.trimEnd).toBeCloseTo(0.5, 2);
+    const gauge = made('gauge', 6, '40');
+    expect(at(gauge, 5.9, 'shape.arc').props.trimEnd).toBeCloseTo(0.4, 2);
+    expect(Object.values(gauge.compositions[gauge.root].layers).find((l) => l.type === 'text.number')?.props?.to).toBe('40');
   });
 });

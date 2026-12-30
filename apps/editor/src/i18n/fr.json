@@ -8723,7 +8723,15 @@
       "banner": "Bannière",
       "badge": "Badge",
       "stars": "Étoiles",
-      "ribbon-new": "Ruban « nouveau »"
+      "ribbon-new": "Ruban « nouveau »",
+      "progress-bar": "Barre de progression",
+      "countdown": "Compte à rebours",
+      "countdown-roll": "Compte à rebours qui roule",
+      "countdown-mechanical": "Compte à rebours à molettes",
+      "countdown-flap": "Compte à rebours à palettes",
+      "countdown-ring": "Compte à rebours dans un cercle",
+      "timer": "Minuteur",
+      "gauge": "Jauge"
     }
   }
 }
