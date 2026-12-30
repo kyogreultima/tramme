@@ -2226,6 +2226,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - **Constat** : 501 messages d'erreur sont écrits en anglais dans le code, 40 passent par les traductions. Un utilisateur français qui lance un outil depuis le menu « / » lit par exemple « this file has no picture », « detach: select an instance or pass its id » ou « no transcript of a voice: read one first (get_transcript), or give under » : des phrases écrites pour le modèle.
   - **À faire** : un type `ToolError(code, valeurs)` : le modèle reçoit la phrase anglaise précise, la personne la phrase traduite avec **quoi faire**. Commencer par les 43 outils du menu. Un test interdit un `throw new Error('…')` nouveau dans un outil visible.
   - **Fini quand** : la planche `editor.ts` (annexe 7) lancée avec des réglages vides n'affiche que des phrases françaises utiles.
+  - Découpée en quatre sous-cases :
+  - [ ] **R1.1** Le chemin : `ToolError(code, phrase anglaise, valeurs)` dans le cœur, le modèle reçoit la phrase anglaise, la personne (menu « / », galerie, ligne d'activité) la phrase traduite avec quoi faire ; un test compte les `throw new Error(` des fichiers d'outils visibles et refuse qu'il y en ait un de plus ; les trois exemples du constat convertis.
+  - [ ] **R1.2** Les recettes et les habillages du menu (titres, listes, graphiques, cartes, transitions, kits, composants, modèles, repères…) : leurs erreurs en `ToolError`.
+  - [ ] **R1.3** Les outils des médias (transcription, silences, détourage, profondeur, débruitage, stabilisation, suivi, visages, sons, images…) : leurs erreurs en `ToolError`.
+  - [ ] **R1.4** Le montage, la couleur et le reste du menu ; la planche `editor.ts` lancée avec des réglages vides n'affiche que des phrases françaises utiles.
 
 - [ ] **R2 · Les 24 contrôles dans l'interface** `fonction` `lu` `L`
   - **Constat** : `packages/core/src/checks.ts` trouve des textes illisibles, hors cadre, trop brefs, des contrastes faibles… mais seul l'assistant (ou l'outil `check`) les lit.
