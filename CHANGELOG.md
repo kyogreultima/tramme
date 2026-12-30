@@ -380,6 +380,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Tools say their errors in your language with what to do, while the assistant keeps the precise English sentence.
 - A Problems counter by the picture: the quality checks are read again in the background once you stop editing, each problem said in words with a small picture of its moment, Go there and Ignore here (kept with the project).
 - Fix in the Problems panel, offered only when the checks confirm it: a hard-to-read text in white or near black, a text moved inside the safe zone, a brief text kept longer, a text block shrunk to fit; a new check finds text blocks that run past their box.
+- A proposal of the assistant can be read change by change: each layer it adds, changes or removes with a picture before and after, kept or left on its own; a curtain over the picture compares the film now and as proposed, and the passage it touches plays in a loop.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

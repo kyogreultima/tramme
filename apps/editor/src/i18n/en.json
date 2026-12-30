@@ -6164,5 +6164,26 @@
     "safe": "Move the text inside the safe zone",
     "time": "Keep the text on screen {time} s",
     "shrink": "Shrink the text to fit its box"
+  },
+  "proposalParts": {
+    "title": "What the proposal changes",
+    "one": "1 change",
+    "count": "{n} changes",
+    "added": "added",
+    "changed": "changed",
+    "removed": "removed",
+    "rest": "Rest of the project",
+    "take": "Keep",
+    "leave": "Leave out",
+    "only": "Only this layer",
+    "onlyRest": "Only this",
+    "before": "Now",
+    "after": "Proposed",
+    "failed": "This change cannot be taken on its own: apply the whole proposal, or leave it out.",
+    "curtain": "Curtain",
+    "curtainAt": "Where the curtain stands",
+    "now": "Now",
+    "proposed": "Proposed",
+    "loop": "Loop"
   }
 }

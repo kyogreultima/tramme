@@ -19,6 +19,10 @@ export interface Proposal {
   label: string;
   ops: Op[];
   status: 'pending' | 'accepted' | 'rejected';
+  /** the proposed film as it was first shown, once a part of it was taken or left (plan R3): what the parts still open come from */
+  target?: TrammeDoc;
+  /** a part of it was taken already */
+  taken?: boolean;
 }
 
 export interface ToastAction { label: string; run: () => void }

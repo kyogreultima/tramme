@@ -13,7 +13,9 @@ import { paused, uid } from './calls.ts';
 import { opLine } from './tools.ts';
 import { attaching, pending } from '../attachments.ts';
 import { enqueue, flushQueue, held, queue, written, type Queued } from './queue.ts';
-import { acceptProposal, comp, propose, rejectProposal, S, toast, uiTime } from '../state.ts';
+import { acceptProposal, commit, comp, propose, rejectProposal, S, toast, uiTime } from '../state.ts';
+import { applyOps, type TrammeDoc } from '@tramme/core';
+import { partKey, partOps, proposalParts, remainingOps, type ProposalPart } from '../proposal-parts.ts';
 import { clip, layerName, timecode } from '../model.ts';
 import { anchorPoint, marksOf, type Pin } from '../retouch.ts';
 import { away, notify } from '../notify.ts';
@@ -251,15 +253,47 @@ export function togglePause() {
 export function decide(accept: boolean): boolean {
   const p = S.proposal.peek();
   if (!p) return false;
+  // what is left of a proposal taken in part: the rest accepted completes it, the rest refused keeps what was taken
   const ok = accept ? acceptProposal() : (rejectProposal(), true);
   if (!ok) return false;
-  const status = accept ? 'accepted' : 'rejected';
-  decisions.set(p.id, status);
-  decided(p.id);
-  chat.value = chat.value.map((it) => (it.proposal?.id === p.id ? { ...it, proposal: { ...it.proposal, status } } : it));
+  settled(p.id, accept || p.taken ? 'accepted' : 'rejected');
+  return true;
+}
+
+/** the proposal decided: the cards follow, the decision is told to the agent, the queue goes on */
+function settled(id: string, status: 'accepted' | 'rejected') {
+  const p = S.proposal.peek();
+  if (p?.id === id && p.status === 'pending') S.proposal.value = { ...p, status };
+  decisions.set(id, status);
+  decided(id);
+  chat.value = chat.value.map((it) => (it.proposal?.id === id ? { ...it, proposal: { ...it.proposal, status } } : it));
   saveChat(chat.value).catch(() => {});
   // the queue was waiting for this decision
   if (!ending && !running.peek() && !held.peek() && queue.peek().length) flushQueue().catch(() => {});
+}
+
+/**
+ * One part of the proposal decided (plan R3): taken into the film (one step of undo), left out, or taken alone
+ * with the rest left. The proposal shows what is still open; once nothing is, it is decided: accepted when a part
+ * was taken, refused otherwise. False when the part could not be taken.
+ */
+export function decidePart(part: ProposalPart, how: 'take' | 'leave' | 'only'): boolean {
+  const p = S.proposal.peek();
+  if (!p || p.status !== 'pending') return false;
+  const doc = S.doc.peek(), compId = S.compId.peek();
+  let proposed: TrammeDoc;
+  try { proposed = applyOps(doc, p.ops).doc; } catch { return false; }
+  const target = p.target ?? proposed, parts = proposalParts(doc, proposed, compId, p.ops);
+  let taken = !!p.taken;
+  if (how !== 'leave') {
+    const ops = partOps(doc, target, compId, part, p.ops);
+    if (!ops.length || !commit(`${p.label} · ${part.id === null ? t('proposalParts.rest') : part.name}`, ops, `ai:${p.id}`)) return false;
+    taken = true;
+  }
+  const open = how === 'only' ? [] : parts.filter((x) => partKey(x) !== partKey(part));
+  const left = remainingOps(S.doc.peek(), target, compId, open, p.ops);
+  if (!left.length) { S.proposal.value = { ...p, ops: [], target, taken }; settled(p.id, taken ? 'accepted' : 'rejected'); }
+  else S.proposal.value = { ...p, ops: left, target, taken };
   return true;
 }
 

@@ -8812,5 +8812,26 @@
     "safe": "Ramener le texte dans la zone de sécurité",
     "time": "Laisser le texte {time} s à l’écran",
     "shrink": "Réduire le texte pour qu’il tienne dans son cadre"
+  },
+  "proposalParts": {
+    "title": "Ce que la proposition change",
+    "one": "1 changement",
+    "count": "{n} changements",
+    "added": "ajouté",
+    "changed": "modifié",
+    "removed": "retiré",
+    "rest": "Reste du projet",
+    "take": "Garder",
+    "leave": "Laisser",
+    "only": "Seulement ce calque",
+    "onlyRest": "Seulement ceci",
+    "before": "Maintenant",
+    "after": "Proposé",
+    "failed": "Ce changement ne peut pas être pris seul : appliquez toute la proposition, ou laissez-le.",
+    "curtain": "Volet",
+    "curtainAt": "Position du volet",
+    "now": "Maintenant",
+    "proposed": "Proposé",
+    "loop": "Boucle"
   }
 }
