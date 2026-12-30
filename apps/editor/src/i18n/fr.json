@@ -8626,5 +8626,46 @@
     "making": "Création de la couverture…",
     "made": "Miniature",
     "frameName": "Image de couverture à {at} s"
+  },
+  "coverd": {
+    "title": "Votre titre",
+    "before": "Avant",
+    "after": "Après",
+    "other": "L’autre",
+    "made": "Modèle de miniature : {name}",
+    "design": "Modèle",
+    "none": "Image seule",
+    "titleField": "Titre sur la miniature",
+    "numberField": "Chiffre",
+    "otherField": "L’autre côté",
+    "cutting": "Détourage de la personne…",
+    "name": {
+      "big-title": "Gros titre",
+      "cut-out": "Personne devant le titre",
+      "before-after": "Avant / après",
+      "number": "Chiffre",
+      "question": "Question",
+      "arrow": "Flèche",
+      "band": "Bandeau",
+      "ring": "Cercle",
+      "split": "Partagé",
+      "quote": "Citation",
+      "quiet": "Sobre",
+      "versus": "Face à face"
+    },
+    "part": {
+      "shade": "Ombre",
+      "matte": "Moitié (cache)",
+      "grey": "Image en gris",
+      "divider": "Séparation",
+      "band": "Bandeau",
+      "plate": "Aplat",
+      "edge": "Bord",
+      "line": "Trait",
+      "arrow": "Flèche",
+      "ring": "Cercle",
+      "person": "Personne détourée",
+      "disc": "Disque"
+    }
   }
 }

@@ -43,11 +43,22 @@ describe.skipIf(!CHROME)('the thumbnail', () => {
       expect(times.some((at) => at >= 4 && at <= 9)).toBe(true);
       const sharpOne = times.findIndex((at) => at >= 4 && at <= 9);
       await page.click(`[data-cover-frame="${sharpOne}"]`);
+      // the number design, its figure typed in
+      expect(await page.$$eval('[data-cover-design]', (b) => b.length)).toBe(13);
+      await page.click('[data-cover-design="number"]');
+      const fields = await page.$$('[data-cover] input');
+      await fields[0].click({ count: 3 }); await fields[0].type('Launch day');
+      await fields[1].click(); await fields[1].type('3');
       await page.click('[data-cover-use]');
       await page.waitForFunction((film) => (window as any).__tramme.S.compId.peek() !== film, { timeout: 30_000 }, film);
       const made = await page.evaluate(() => { const S = (window as any).__tramme.S, c = S.doc.peek().compositions[S.compId.peek()]; return { cover: c.cover, w: c.width, h: c.height, fit: c.layers.frame.props.fit, image: S.doc.peek().assets[c.layers.frame.props.image]?.src }; });
       expect(made).toMatchObject({ cover: film, w: 1280, h: 720, fit: 'cover' });
       expect(made.image).toMatch(/^assets\/stills\/cover-/);
+      // the design's layers over the frame: the figure and the title
+      const texts = await page.evaluate(() => { const S = (window as any).__tramme.S, c = S.doc.peek().compositions[S.compId.peek()]; return { order: c.order, texts: c.order.filter((k: string) => c.layers[k].type === 'text').map((k: string) => c.layers[k].props.text) }; });
+      expect(texts.order[0]).toBe('frame');
+      expect(texts.texts.join(' ').replace(/\n/g, ' ')).toContain('LAUNCH DAY');
+      expect(texts.texts).toContain('3');
       const r = await fetch(`${editor.url}/api/projects/${p.id}/files/${made.image}`);
       expect(r.ok).toBe(true);
     } finally {

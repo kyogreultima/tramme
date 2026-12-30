@@ -552,3 +552,5 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .cover-frame { display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 0; border-radius: var(--r-md); background: var(--surface-2); color: inherit; cursor: pointer; }
 .cover-frame img { width: 100%; border-radius: var(--r-sm); display: block; }
 .cover-frame.on { box-shadow: 0 0 0 2px var(--accent); }
+.cover-designs-row { align-items: flex-start; }
+.cover-designs { display: flex; flex-wrap: wrap; gap: 6px; }

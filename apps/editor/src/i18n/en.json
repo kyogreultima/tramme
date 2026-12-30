@@ -5985,5 +5985,46 @@
     "making": "Making the cover…",
     "made": "Thumbnail",
     "frameName": "Cover frame at {at} s"
+  },
+  "coverd": {
+    "title": "Your title",
+    "before": "Before",
+    "after": "After",
+    "other": "The other",
+    "made": "Thumbnail design: {name}",
+    "design": "Design",
+    "none": "Frame only",
+    "titleField": "Title on the thumbnail",
+    "numberField": "Number",
+    "otherField": "The other side",
+    "cutting": "Cutting out the person…",
+    "name": {
+      "big-title": "Big title",
+      "cut-out": "Person over the title",
+      "before-after": "Before and after",
+      "number": "Number",
+      "question": "Question",
+      "arrow": "Arrow",
+      "band": "Band",
+      "ring": "Ring",
+      "split": "Split",
+      "quote": "Quote",
+      "quiet": "Quiet",
+      "versus": "Versus"
+    },
+    "part": {
+      "shade": "Shade",
+      "matte": "Half (matte)",
+      "grey": "Frame in grey",
+      "divider": "Divider",
+      "band": "Band",
+      "plate": "Plate",
+      "edge": "Edge",
+      "line": "Line",
+      "arrow": "Arrow",
+      "ring": "Ring",
+      "person": "Person cut out",
+      "disc": "Disc"
+    }
   }
 }
