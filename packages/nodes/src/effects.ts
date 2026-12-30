@@ -605,6 +605,25 @@ export const surfaceBlur: EffectType<{ radius: number; threshold: number }> = {
 };
 
 /** Sharpness and detail (plan H5) */
+/**
+ * Deinterlacing (plan N12.2): a frame woven of two fields filmed a moment apart, its comb blended away. Each line
+ * mixed with the lines around it (half itself, a quarter each), `lines` the height on screen of a line of the file.
+ */
+export const deinterlace: EffectType<{ lines: number }> = {
+  type: 'fx.deinterlace', title: 'Deinterlace', category: 'Finishing', stage: 'layer',
+  description: 'the zigzag lines of interlaced video (a camcorder, a broadcast) blended away',
+  props: {
+    lines: { type: 'number', default: 1, min: 0.25, max: 8, step: 0.05, unit: 'px', label: 'Line height', animatable: false, description: 'the height on screen of a line of the file (1 when it is shown at its size)' },
+  },
+  canvas2d: { reach: (p, k) => Math.ceil(p.lines * k) + 1 },
+  gl: {
+    code: `vec4 effect(vec2 uv) {
+  vec2 d = vec2(0.0, max(u_lines * uScale, 0.25) / uRes.y);
+  return texture(uImage, uv) * 0.5 + (texture(uImage, uv - d) + texture(uImage, uv + d)) * 0.25;
+}`,
+  },
+};
+
 export const sharpen: EffectType<{ amount: number; radius: number; threshold: number }> = {
   type: 'fx.sharpen', title: 'Sharpen', category: 'Finishing', stage: 'layer',
   description: 'the edges made crisper (unsharp mask): the picture minus its blur, added back',

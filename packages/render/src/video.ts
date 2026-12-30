@@ -8,7 +8,7 @@
 // two shots of it overlapped; each frame is closed once no reader keeps it.
 
 import { ALL_FORMATS, BlobSource, CanvasSink, Input, UrlSource, VideoSampleSink, type InputVideoTrack } from 'mediabunny';
-import type { VideoAsset } from '@tramme/core';
+import { combScore, grayFrame, INTERLACED, type VideoAsset } from '@tramme/core';
 import { KEEP, ReaderPool, type PoolFrame, type ReadKind } from './video-pool.ts';
 import { previewVideoBlob, RANGE_PIECE } from './video-cache.ts';
 import { shrinkFrame } from './frame-shrink.ts';
@@ -148,20 +148,42 @@ function readerOf(track: InputVideoTrack, start = 0): (t: number) => AsyncGenera
 }
 
 /** what a video file holds, read from its header (a new project takes its size, cadence and length) */
-export async function probeVideo(file: Blob): Promise<{ width: number; height: number; duration: number; fps: number; hasAudio: boolean; decodable: boolean; codec: string | null }> {
+/**
+ * Whether a video is interlaced (plan N12.2): the comb of three of its pictures, taken a quarter, a half and three
+ * quarters in, measured at the file's own height (a picture that does not move shows no comb, so the most of the three).
+ */
+async function combsAt(track: InputVideoTrack, duration: number): Promise<boolean> {
+  if (typeof OffscreenCanvas === 'undefined') return false;
+  const sink = new CanvasSink(track, { poolSize: 1 }), start = Math.max(0, await track.getFirstTimestamp());
+  let most = 0;
+  for (const share of [0.25, 0.5, 0.75]) {
+    const got = await sink.getCanvas(start + duration * share);
+    if (!got) continue;
+    const c = got.canvas, w = Math.min(c.width, 960), h = c.height;
+    const g = (c as HTMLCanvasElement | OffscreenCanvas).getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+    if (!g) continue;
+    most = Math.max(most, combScore(grayFrame(g.getImageData(0, 0, w, h).data, w, h)));
+  }
+  return most > INTERLACED;
+}
+
+export async function probeVideo(file: Blob): Promise<{ width: number; height: number; duration: number; fps: number; hasAudio: boolean; decodable: boolean; codec: string | null; interlaced: boolean }> {
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
     if (!track) throw new Error('no video track in this file');
     const stats = await track.computePacketStats(120);
+    const duration = (await input.computeDuration()) - Math.max(0, await track.getFirstTimestamp());
+    const decodable = await track.canDecode();
     return {
       width: track.displayWidth,
       height: track.displayHeight,
-      duration: (await input.computeDuration()) - Math.max(0, await track.getFirstTimestamp()),
+      duration,
       fps: stats.averagePacketRate,
       hasAudio: !!(await input.getPrimaryAudioTrack()),
-      decodable: await track.canDecode(),
+      decodable,
       codec: track.codec ?? null,
+      interlaced: decodable && duration > 0 ? await combsAt(track, duration).catch(() => false) : false,
     };
   } finally { input.dispose(); }
 }

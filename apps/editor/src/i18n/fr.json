@@ -3318,6 +3318,9 @@
     "issue.loudness": "Le volume visé est {from}, ce format veut {to} LUFS"
   },
   "content": {
+    "Deinterlace": "Désentrelacer",
+    "the zigzag lines of interlaced video (a camcorder, a broadcast) blended away": "les lignes en zigzag d'une vidéo entrelacée (un caméscope, la télévision) fondues",
+    "the height on screen of a line of the file (1 when it is shown at its size)": "la hauteur à l'écran d'une ligne du fichier (1 quand il est montré à sa taille)",
     "adds a part of the picture to a cut-out, or takes one out of it, by hand: a rectangle of the frame, from one time to another (the current time to the end of the cut-out by default); after cutout": "ajoute une partie de l'image à un détourage, ou en retire une, à la main : un rectangle du cadre, d'un instant à un autre (de l'instant courant à la fin du détourage par défaut) ; après cutout",
     "Touch up a cut-out": "Retoucher un détourage",
     "Action": "Action",

@@ -229,6 +229,8 @@ export async function importVideo(file: File, progress?: Progress, opts: { promp
     doc.assets[asset] = { type: 'video', src: path, name, hash: await contentHash(file) };
     const c = doc.compositions[doc.root];
     c.layers.video = mediaLayer(c, 'video', asset, { name, in: 0, out: duration });
+    // an interlaced film (a camcorder, a broadcast) deinterlaced from the start (plan N12.2)
+    if (info.interlaced) c.layers.video.effects = [{ id: 'deinterlace', type: 'fx.deinterlace', props: {} }];
     c.order = ['video'];
     const issues = validate(doc, builtinRegistry());
     if (issues.length) throw new ImportError(t('importer.invalidVideoProject'), issues);

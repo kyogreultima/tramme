@@ -65,6 +65,7 @@ export * from './cues.ts';
 export * from './analysis.ts';
 export * from './events.ts';
 export * from './track.ts';
+export * from './interlace.ts';
 export * from './lut.ts';
 export * from './colorspace.ts';
 export * from './stabilize.ts';

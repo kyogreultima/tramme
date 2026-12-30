@@ -1,7 +1,7 @@
 // The shapes of a video file read right (plan N12.1): turned by its metadata (a phone held upright), with pixels
 // that are not square, in full range rather than limited. One test file of each made by FFmpeg, read by the
 // preview's frames and drawn by the export, its bands checked where they should be. Contributors without Chrome
-// skip it.
+// skip it. An interlaced film is told from a progressive one at import, and its comb blended away (plan N12.2).
 
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -14,6 +14,7 @@ import { FFMPEG } from '../../../packages/cli/src/media.ts';
 import { readConfig, Server } from '../../../packages/cli/src/server.ts';
 
 type Read = { w: number; h: number; frame: number[][]; drawn: number[][] };
+type Combs = { interlaced: boolean; raw: number; blended: number };
 
 it.skipIf(!CHROME)('reads a turned file, square-less pixels and full range, in the preview and the export', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'tramme-shapes-'));
@@ -30,11 +31,28 @@ it.skipIf(!CHROME)('reads a turned file, square-less pixels and full range, in t
     ff('-f', 'lavfi', '-i', band(240, 180, ',setsar=4/3'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(dir, 'wide-pixels.mp4'));
     // white in full range stays white
     ff('-f', 'lavfi', '-i', 'color=c=white:s=320x180:d=1:r=25', '-vf', 'format=yuvj420p', '-c:v', 'libx264', '-color_range', 'pc', path.join(dir, 'full.mp4'));
+    // a bright square crossing a dark ground, filmed at 50 pictures a second and woven into 25 interlaced frames
+    const moving = 'color=c=0x202020:s=320x240:d=2:r=50[g];color=c=0xE0E0E0:s=60x160:d=2:r=50[b];[g][b]overlay=x=mod(t*600\\,260):y=40';
+    ff('-f', 'lavfi', '-i', `${moving},interlace=scan=tff`, '-c:v', 'libx264', '-flags', '+ilme+ildct', '-pix_fmt', 'yuv420p', path.join(dir, 'interlaced.mp4'));
+    ff('-f', 'lavfi', '-i', `${moving},fps=25`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(dir, 'progressive.mp4'));
     const bundle = await build({
       stdin: { resolveDir: path.resolve(import.meta.dirname, '../src'), contents: `
         import { VideoFrames } from '../../../packages/render/src/video.ts';
         import { exportInBrowser } from './webexport.ts';
         import { builtinRegistry } from '@tramme/nodes';
+        import { probeVideo } from '../../../packages/render/src/video.ts';
+        import { combScore, grayFrame } from '@tramme/core';
+        globalThis.combs = async (src) => {
+          const { interlaced } = await probeVideo(await (await fetch(src)).blob());
+          const comb = async (effects) => {
+            const doc = { schema: 'tramme/1', meta: { title: 'i' }, tokens: {}, root: 'main', assets: { v: { type: 'video', src } },
+              compositions: { main: { name: 'main', width: 320, height: 240, fps: 25, duration: 2, background: '#000000', order: ['v'], layers: { v: { type: 'video', transform: { position: [160, 120] }, props: { video: 'v', size: [320, 240], fit: 'fill' }, effects } } } } };
+            const r = await exportInBrowser(doc, location.href, 'image', { compId: 'main', registry: builtinRegistry(), watermark: false, t: 0.8 });
+            const bmp = await createImageBitmap(r.blob), d = new OffscreenCanvas(bmp.width, bmp.height), g = d.getContext('2d'); g.drawImage(bmp, 0, 0);
+            return combScore(grayFrame(g.getImageData(0, 0, bmp.width, bmp.height).data, bmp.width, bmp.height));
+          };
+          return { interlaced, raw: await comb([]), blended: await comb([{ id: 'd', type: 'fx.deinterlace', props: {} }]) };
+        };
         const at = (g, w, h) => [[0.05, 0.05], [0.5, 0.5], [0.95, 0.95]].map(([x, y]) => [...g.getImageData(Math.floor(x * w), Math.floor(y * h), 1, 1).data].slice(0, 3));
         globalThis.readShape = async (src) => {
           const v = await VideoFrames.open(src); await v.request(0.2);
@@ -71,6 +89,11 @@ it.skipIf(!CHROME)('reads a turned file, square-less pixels and full range, in t
     for (const px of [wide.frame, wide.drawn]) { expect(white(px[0])).toBe(true); expect(orange(px[1])).toBe(true); }
     const full = await read('full.mp4');
     for (const px of [full.frame, full.drawn]) expect(px.every(white), JSON.stringify(px)).toBe(true);
+    const combs = (name: string) => launched.page.evaluate((u) => (globalThis as unknown as { combs: (u: string) => Promise<Combs> }).combs(u), name);
+    const woven = await combs('interlaced.mp4'), plain = await combs('progressive.mp4');
+    expect(woven.interlaced, JSON.stringify(woven)).toBe(true);
+    expect(plain.interlaced, JSON.stringify(plain)).toBe(false);
+    expect(woven.blended, JSON.stringify(woven)).toBeLessThan(woven.raw / 4);
   } finally {
     await browser?.close();
     server.close();
