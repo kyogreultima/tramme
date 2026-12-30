@@ -7,6 +7,7 @@
 // chosen on the right; a search shows the settings matching it, whatever
 // their section.
 
+import { TEXT_SIZES } from '../theme/pref.ts';
 import { fmtSeconds } from '../model.ts';
 import { Plugins } from './PluginsSettings.tsx';
 import type { FunctionComponent } from 'preact';
@@ -109,6 +110,12 @@ function Appearance() {
       )}
       <Row label={t('settings.view')} hint={t('settings.viewHint')}>
         <ViewSwitch />
+      </Row>
+      <Row label={t('settings.density')} hint={t('settings.densityHint')} pref="density">
+        <Seg value={p.density} options={[['comfortable', t('settings.comfortable')], ['compact', t('settings.compact')]]} onChange={(v) => setPrefs({ density: v as Preferences['density'] })} />
+      </Row>
+      <Row label={t('settings.textSize')} hint={t('settings.textSizeHint')} pref="textSize">
+        <Select value={String(p.textSize)} options={TEXT_SIZES.map((n) => [String(n), `${n} %`])} onChange={(v) => setPrefs({ textSize: Number(v) })} />
       </Row>
     </Section>
   );

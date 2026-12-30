@@ -66,7 +66,7 @@
 .pin { position: absolute; padding: 0; border: 0; background: none; transform: translate(-3px, -100%); pointer-events: auto; cursor: pointer; }
 .pin span {
   display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px 12px 12px 3px;
-  background: var(--accent); color: var(--on-accent); font: 700 11px var(--mono); box-shadow: 0 0 0 2px var(--on-media), 0 6px 16px var(--media-scrim);
+  background: var(--accent); color: var(--on-accent); font: 700 calc(11px * var(--text-scale)) var(--mono); box-shadow: 0 0 0 2px var(--on-media), 0 6px 16px var(--media-scrim);
 }
 .pin:hover span { transform: scale(1.08); }
 .pin.new { cursor: grab; touch-action: none; }
@@ -97,7 +97,7 @@
   background: var(--field); color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap;
 }
 .ctx-chip > span { overflow: hidden; text-overflow: ellipsis; }
-.ctx-chip.mono { font-family: var(--mono); font-size: 10.5px; }
+.ctx-chip.mono { font-family: var(--mono); font-size: calc(10.5px * var(--text-scale)); }
 .ctx-chip svg.i { width: 11px; height: 11px; flex: none; }
 .ctx-chip.on { background: var(--accent-soft); color: var(--text); flex-shrink: 1; min-width: 0; }
 button.ctx-chip:hover { background: var(--field-hover); color: var(--text); }
@@ -134,10 +134,10 @@ button.ctx-chip:hover { background: var(--field-hover); color: var(--text); }
   position: absolute; left: 5px; bottom: 5px; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 10px); height: 20px; padding: 0 7px 0 5px;
   border-radius: 6px; background: var(--media-scrim); color: var(--on-media); font-size: var(--fs-xs);
 }
-.sb-label b { font: 600 10px var(--mono); color: var(--on-media); opacity: .65; }
+.sb-label b { font: 600 calc(10px * var(--text-scale)) var(--mono); color: var(--on-media); opacity: .65; }
 .sb-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-scene.live .sb-label b { opacity: 1; }
-.sb-dur { position: absolute; top: 5px; right: 5px; padding: 1px 6px; border-radius: 5px; background: var(--media-scrim); color: var(--on-media); font: 10px var(--mono); }
+.sb-dur { position: absolute; top: 5px; right: 5px; padding: 1px 6px; border-radius: 5px; background: var(--media-scrim); color: var(--on-media); font: calc(10px * var(--text-scale)) var(--mono); }
 /* the sounds under the scenes: the beds as soft bands, the effects as ticks */
 .sb-sound { position: relative; height: 24px; margin-top: 6px; border-radius: var(--r-sm); background: var(--surface-2); }
 .sb-clip { position: absolute; top: 3px; bottom: 3px; overflow: hidden; border-radius: 5px; --c: var(--text-3);
@@ -152,7 +152,7 @@ button.ctx-chip:hover { background: var(--field-hover); color: var(--text); }
 .sb-notes { position: relative; height: 22px; margin-top: 3px; }
 .sb-note {
   position: absolute; top: 2px; min-width: 18px; height: 18px; padding: 0 5px; transform: translateX(-3px); border: 0; border-radius: 9px 9px 9px 2px;
-  background: var(--accent); color: var(--on-accent); font: 700 10px var(--mono); cursor: pointer;
+  background: var(--accent); color: var(--on-accent); font: 700 calc(10px * var(--text-scale)) var(--mono); cursor: pointer;
 }
 .sb-note:not(.pinned) { background: var(--field-active); color: var(--text); }
 .sb-playhead { position: absolute; top: -3px; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--text); border-radius: 1px; pointer-events: none; z-index: 4; will-change: transform; }

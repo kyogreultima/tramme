@@ -2659,7 +2659,13 @@
     "projectHint": "Gardés dans le projet : ils le suivent sur un autre ordinateur. Toutes les autres sections sont celles de cet ordinateur.",
     "projectEdit": "Les changer dans l’inspecteur",
     "refractionSlow": "Le verre reste dépoli sur cet ordinateur : courber l’image derrière lui ralentissait l’interface.",
-    "refractionRetry": "Mesurer de nouveau"
+    "refractionRetry": "Mesurer de nouveau",
+    "density": "Densité",
+    "densityHint": "Compacte rapproche les lignes, les champs et les boutons, pour en voir davantage à la fois.",
+    "comfortable": "Confortable",
+    "compact": "Compacte",
+    "textSize": "Taille du texte",
+    "textSizeHint": "La taille des mots de l’interface, de 90 à 130 %. Les textes du film ne changent pas."
   },
   "timeline": {
     "echoHeard": "Le son du film s'entend dans la prise. Utilisez un casque pour la suivante.",

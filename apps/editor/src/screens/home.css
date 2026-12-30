@@ -38,10 +38,10 @@ a.brand:hover { background: var(--hover); }
 /* the hero: the question, the direction box, the ideas */
 .hero { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 44px 24px 8px; text-align: center; }
 .hero h1 { margin: 0; font: 450 var(--fs-hero)/1.08 var(--ui); letter-spacing: -0.035em; }
-.hero-sub { margin: 0 0 10px; color: var(--text-2); font-size: 15.5px; }
+.hero-sub { margin: 0 0 10px; color: var(--text-2); font-size: calc(15.5px * var(--text-scale)); }
 .brief-box { position: relative; z-index: 2; width: min(760px, 100%); border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--shadow-2); text-align: left; transition: box-shadow var(--t-fast) var(--ease); }
 .brief-box:focus-within { box-shadow: var(--shadow-2), 0 0 0 1px var(--accent-line); }
-.brief-box textarea { display: block; width: 100%; min-height: 92px; padding: 18px 20px 26px; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font: 400 15.5px/1.55 var(--ui); user-select: text; }
+.brief-box textarea { display: block; width: 100%; min-height: 92px; padding: 18px 20px 26px; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font: 400 calc(15.5px * var(--text-scale))/1.55 var(--ui); user-select: text; }
 .brief-box textarea::placeholder { color: var(--text-3); }
 /* the « / » menu is placed beside the words, not after the files joined (BoxMenu) */
 .brief-input { position: relative; }
@@ -101,7 +101,7 @@ a.brand:hover { background: var(--hover); }
 /* ordering and filing (plan S3.2): the order, a folder, tags; a picked card; the bar of what is picked */
 .home-order { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 12px; }
 .home-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.card-tags { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 11px; color: var(--text-3); overflow: hidden; max-height: 16px; }
+.card-tags { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: calc(11px * var(--text-scale)); color: var(--text-3); overflow: hidden; max-height: 16px; }
 .card-star { position: absolute; top: 8px; right: 8px; opacity: 0; color: var(--text-2); background: var(--float); }
 .card:hover .card-star, .card:focus-within .card-star, .card-star.on { opacity: 1; }
 .card-star.on { color: var(--key); }
@@ -180,7 +180,7 @@ a.brand:hover { background: var(--hover); }
 .presets .shape { width: 40px; height: 40px; display: grid; place-items: center; color: var(--text-3); }
 .presets .shape i { display: block; max-width: 100%; max-height: 100%; border-radius: 3px; border: 1.5px solid currentColor; }
 .presets button.on .shape { color: var(--accent-text); }
-.presets .mono { font-size: 10px; }
+.presets .mono { font-size: calc(10px * var(--text-scale)); }
 .inline-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
 .inline-fields > div { display: flex; flex-direction: column; gap: 8px; }
 .issues { margin: 0; padding: 8px 10px 8px 26px; max-height: 260px; overflow: auto; border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--fs-sm); line-height: 1.6; color: var(--text-2); }

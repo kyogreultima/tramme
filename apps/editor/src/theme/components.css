@@ -59,17 +59,17 @@ a.btn { text-decoration: none; }
 .field select option { background: var(--raised); }
 .field .unit { color: var(--text-2); font-size: var(--fs-xs); }
 .field .axis { color: var(--text-3); font-size: var(--fs-xs); cursor: ew-resize; min-width: 14px; }
-.field.num input { font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums; cursor: ew-resize; }
+.field.num input { font-family: var(--mono); font-size: calc(12.5px * var(--text-scale)); font-variant-numeric: tabular-nums; cursor: ew-resize; }
 .field.num input:focus { cursor: text; }
 .field.area { height: auto; align-items: stretch; padding: 8px 10px; }
 .field.area textarea { resize: vertical; min-height: 44px; line-height: var(--lh-text); }
-.field.code textarea { font-family: var(--mono); font-size: 11px; color: var(--code); min-height: 60px; tab-size: 2; white-space: pre; }
+.field.code textarea { font-family: var(--mono); font-size: calc(11px * var(--text-scale)); color: var(--code); min-height: 60px; tab-size: 2; white-space: pre; }
 /* the GLSL editor (plan H15.2): the coloured code under a text area that takes the typing, both on the same lines */
 .code-editor { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .code-examples { display: flex; justify-content: flex-end; }
 .code-field { position: relative; border: 1px solid var(--line); border-radius: 6px; background: var(--field); min-width: 0; }
 .code-field.has-error { border-color: var(--danger); }
-.code-field textarea, .code-field .code-colours { margin: 0; padding: 8px 10px; font-family: var(--mono); font-size: 11px; line-height: 16px; tab-size: 2; white-space: pre; overflow: auto; box-sizing: border-box; width: 100%; height: calc(var(--rows, 6) * 16px + 16px); }
+.code-field textarea, .code-field .code-colours { margin: 0; padding: 8px 10px; font-family: var(--mono); font-size: calc(11px * var(--text-scale)); line-height: 16px; tab-size: 2; white-space: pre; overflow: auto; box-sizing: border-box; width: 100%; height: calc(var(--rows, 6) * 16px + 16px); }
 .code-field textarea { position: relative; z-index: 1; display: block; resize: vertical; background: transparent; color: transparent; caret-color: var(--text, currentColor); border: 0; outline: none; }
 .code-field .code-colours { position: absolute; inset: 0; color: var(--code, currentColor); pointer-events: none; overflow: hidden; }
 .code-field .code-line { min-height: 16px; }
@@ -99,7 +99,7 @@ input[type=text].plain, input.plain { background: transparent; border: 0; outlin
 .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-md); background: var(--field); flex: none; }
 .seg button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 24px; padding: 0 12px; border: 0;
-  border-radius: var(--r-control); background: transparent; color: var(--text-3); font: 500 12.5px/1 var(--ui); white-space: nowrap;
+  border-radius: var(--r-control); background: transparent; color: var(--text-3); font: 500 calc(12.5px * var(--text-scale))/1 var(--ui); white-space: nowrap;
   transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 .seg button:hover { color: var(--text-2); }
@@ -116,7 +116,7 @@ input[type=text].plain, input.plain { background: transparent; border: 0; outlin
 /* the small rectangle of a format, in a segmented control */
 .seg button i.fmt { display: block; border: 1.5px solid currentColor; border-radius: 2px; flex: none; }
 /* a count beside an option (the notes) */
-.seg .count { min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--text); font: 600 10px/16px var(--mono); text-align: center; }
+.seg .count { min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--text); font: 600 calc(10px * var(--text-scale))/16px var(--mono); text-align: center; }
 
 .toggle { position: relative; width: 34px; height: 20px; flex: none; border: 0; border-radius: var(--r-pill); background: var(--field-active); padding: 0; transition: background-color var(--t-med) var(--ease); }
 .toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-2); transition: transform var(--t-med) var(--ease), background-color var(--t-med) var(--ease); }
@@ -276,10 +276,10 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
   font-family: var(--ui); color: var(--text); background: var(--raised); border-radius: var(--r-lg); padding: 14px 16px 12px;
   min-width: 260px; max-width: 340px; box-shadow: var(--shadow-2);
 }
-.driver-popover.tramme-tour .driver-popover-title { font: 600 14px/1.4 var(--ui); color: var(--text); padding-right: 22px; }
+.driver-popover.tramme-tour .driver-popover-title { font: 600 calc(14px * var(--text-scale))/1.4 var(--ui); color: var(--text); padding-right: 22px; }
 .driver-popover.tramme-tour .driver-popover-description { font: 400 var(--fs-md)/1.55 var(--ui); color: var(--text-2); }
 .driver-popover.tramme-tour .driver-popover-description b { color: var(--text); font-weight: 600; }
-.driver-popover.tramme-tour .driver-popover-close-btn { color: var(--text-3); width: 30px; height: 30px; font-size: 17px; }
+.driver-popover.tramme-tour .driver-popover-close-btn { color: var(--text-3); width: 30px; height: 30px; font-size: calc(17px * var(--text-scale)); }
 .driver-popover.tramme-tour .driver-popover-close-btn:hover, .driver-popover.tramme-tour .driver-popover-close-btn:focus { color: var(--text); }
 .driver-popover.tramme-tour .driver-popover-close-btn:focus { outline: none; }
 .driver-popover.tramme-tour .driver-popover-close-btn:focus-visible { box-shadow: var(--focus); border-radius: var(--r-sm); }
@@ -336,17 +336,17 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .command-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
 .command-row.on { background: var(--field); }
 .command-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.command-kind { font-size: 11px; }
+.command-kind { font-size: calc(11px * var(--text-scale)); }
 .command-none { padding: 12px 8px; }
 @media (max-width: 480px) { .command-kind { display: none; } }
 
 /* measuring in the picture (plan K19) */
 .overlay .measure-gap { stroke: #FF4F79; stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .overlay .measure-label { fill: #FF4F79; font-family: var(--mono); paint-order: stroke; stroke: rgba(0, 0, 0, .6); stroke-width: 2px; vector-effect: non-scaling-stroke; }
-.pointer-coords { position: absolute; left: 8px; bottom: 8px; z-index: 6; padding: 2px 6px; border-radius: 5px; background: var(--surface-1, #1d2433); color: var(--text-2); font: 500 11px var(--mono); pointer-events: none; }
+.pointer-coords { position: absolute; left: 8px; bottom: 8px; z-index: 6; padding: 2px 6px; border-radius: 5px; background: var(--surface-1, #1d2433); color: var(--text-2); font: 500 calc(11px * var(--text-scale)) var(--mono); pointer-events: none; }
 .loupe { position: fixed; z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
 .loupe canvas { width: 120px; height: 120px; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 4px 14px rgba(0, 0, 0, .4); image-rendering: pixelated; }
-.loupe-hex { padding: 1px 5px; border-radius: 4px; background: rgba(0, 0, 0, .7); color: #fff; font: 500 11px var(--mono); }
+.loupe-hex { padding: 1px 5px; border-radius: 4px; background: rgba(0, 0, 0, .7); color: #fff; font: 500 calc(11px * var(--text-scale)) var(--mono); }
 @media (max-width: 480px) { .pointer-coords { bottom: 56px; } }
 
 /* the film watched full screen (plan K21) */
@@ -358,16 +358,16 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .watch-ui rect, .watch-ui circle { fill: rgba(255, 255, 255, .28); stroke: rgba(0, 0, 0, .25); }
 .watch-bar { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 5; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 24px); padding: 6px 10px; border-radius: 10px; background: rgba(20, 22, 28, .82); color: #fff; transition: opacity .4s; }
 .watch-bar.idle { opacity: 0; pointer-events: none; }
-.watch-time { font: 500 12px var(--mono); white-space: nowrap; }
+.watch-time { font: 500 calc(12px * var(--text-scale)) var(--mono); white-space: nowrap; }
 .watch-pick { max-width: 140px; }
 @media (max-width: 480px) { .watch-time { display: none; } }
 
 /* the library of curves (plan L1.3) */
 .curve-library { width: min(460px, calc(100vw - 24px)); max-height: min(520px, 70vh); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; }
-.curve-family-name { font-size: 11px; color: var(--text-2); margin-bottom: 4px; }
+.curve-family-name { font-size: calc(11px * var(--text-scale)); color: var(--text-2); margin-bottom: 4px; }
 .curve-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .curve-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.curve-pick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px; border: 0; border-radius: 6px; background: var(--field); color: inherit; font: inherit; font-size: 11px; cursor: pointer; }
+.curve-pick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px; border: 0; border-radius: 6px; background: var(--field); color: inherit; font: inherit; font-size: calc(11px * var(--text-scale)); cursor: pointer; }
 .curve-item.over .curve-pick { background: var(--line-strong, #333); }
 .curve-thumb path { fill: none; stroke: var(--accent, #FF4F79); stroke-width: 1.5; }
 .curve-play { position: relative; width: 48px; height: 8px; border-radius: 4px; background: var(--field); }
@@ -380,21 +380,21 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 
 /* the curve editor's views (plan L2) */
 .graph-modes { display: flex; gap: 2px; padding: 4px 6px; }
-.graph-modes button, .graph-frame { flex: 1; padding: 2px 6px; border: 0; border-radius: 5px; background: var(--field); color: var(--text-2); font: inherit; font-size: 11px; cursor: pointer; }
+.graph-modes button, .graph-frame { flex: 1; padding: 2px 6px; border: 0; border-radius: 5px; background: var(--field); color: var(--text-2); font: inherit; font-size: calc(11px * var(--text-scale)); cursor: pointer; }
 .graph-modes button.on { background: var(--accent, #FF4F79); color: #fff; }
 .graph-frame { margin: 0 6px 4px; }
 .graph-frame:disabled { opacity: .5; cursor: default; }
 .handle-fields { position: absolute; right: 60px; bottom: 28px; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 8px; border-radius: var(--r-md, 8px); background: var(--float); box-shadow: var(--shadow-2); }
 .graph-presets { max-width: calc(100% - 260px); flex-wrap: wrap; justify-content: flex-end; }
-.handle-field { display: flex; align-items: center; gap: 4px; font-size: 11px; }
+.handle-field { display: flex; align-items: center; gap: 4px; font-size: calc(11px * var(--text-scale)); }
 .handle-field .num { width: 62px; }
-.graph svg .handle-readout { fill: var(--text); font: 500 11px var(--mono); paint-order: stroke; stroke: var(--bg, #111); stroke-width: 3px; pointer-events: none; }
+.graph svg .handle-readout { fill: var(--text); font: 500 calc(11px * var(--text-scale)) var(--mono); paint-order: stroke; stroke: var(--bg, #111); stroke-width: 3px; pointer-events: none; }
 .graph svg .key-box-body { fill: rgba(127, 127, 255, .08); stroke: var(--accent, #FF4F79); stroke-dasharray: 3 3; cursor: move; }
 .graph svg .key-box-side { fill: transparent; }
 .graph svg .key-box-side.x { cursor: ew-resize; }
 .graph svg .key-box-side.y { cursor: ns-resize; }
 .graph-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 0 6px 4px; }
-.graph-tools button { padding: 2px 6px; border: 0; border-radius: 5px; background: var(--field); color: var(--text-2); font: inherit; font-size: 11px; cursor: pointer; }
+.graph-tools button { padding: 2px 6px; border: 0; border-radius: 5px; background: var(--field); color: var(--text-2); font: inherit; font-size: calc(11px * var(--text-scale)); cursor: pointer; }
 .graph-tools button:disabled { opacity: .5; cursor: default; }
 
 /* the cascade (plan L3) */
@@ -427,7 +427,7 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .tl-marker .mk-span { position: absolute; top: 20px; left: 0; height: 4px; background: var(--mk, var(--link)); opacity: .45; border-radius: 2px; pointer-events: none; }
 .tl-marker .mk-end { position: absolute; top: 16px; width: 8px; height: 12px; margin-left: -4px; cursor: ew-resize; }
 .tl-marker, .clip-marker { cursor: pointer; }
-.tl-marker .mk-rename, .clip-marker .mk-rename { position: absolute; top: 12px; left: 8px; width: 120px; font-size: 11px; z-index: 5; padding: 1px 4px; background: var(--bg-2, #1b1b1f); color: var(--text); border: 1px solid var(--accent); border-radius: 4px; }
+.tl-marker .mk-rename, .clip-marker .mk-rename { position: absolute; top: 12px; left: 8px; width: 120px; font-size: calc(11px * var(--text-scale)); z-index: 5; padding: 1px 4px; background: var(--bg-2, #1b1b1f); color: var(--text); border: 1px solid var(--accent); border-radius: 4px; }
 .clip-marker { position: absolute; top: 0; width: 2px; height: 7px; margin-left: -1px; background: var(--mk, var(--link)); border-radius: 0 0 1px 1px; z-index: 2; }
 .clip-marker::after { content: ''; position: absolute; inset: -2px -5px; }
 .marker-list { width: min(440px, calc(100vw - 16px)); }
@@ -435,8 +435,8 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .marker-rows { display: grid; gap: 4px; max-height: 50vh; overflow: auto; }
 .marker-row { display: grid; grid-template-columns: auto 1fr; gap: 4px 6px; align-items: center; }
 .marker-row .mk-note { grid-column: 1 / -1; }
-.marker-row .mk-clip { grid-column: 2; font-size: 11px; }
-.marker-row .mk-time { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; background: none; border: 0; color: var(--text-2); cursor: pointer; }
+.marker-row .mk-clip { grid-column: 2; font-size: calc(11px * var(--text-scale)); }
+.marker-row .mk-time { display: inline-flex; align-items: center; gap: 6px; font-size: calc(11px * var(--text-scale)); background: none; border: 0; color: var(--text-2); cursor: pointer; }
 .marker-row .mk-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mk, var(--link)); }
 .marker-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
@@ -445,14 +445,14 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .clip.labelled { box-shadow: inset 0 -3px 0 var(--lc); }
 .layer-note-mark { color: var(--text-3); }
 .layer-note { position: fixed; z-index: 60; width: 280px; display: grid; gap: 6px; padding: 8px; background: var(--bg-2, #1b1b1f); border: 1px solid var(--border, #333); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
-.layer-note-head { font-size: 11px; color: var(--text-2); }
+.layer-note-head { font-size: calc(11px * var(--text-scale)); color: var(--text-2); }
 .layer-note textarea { resize: vertical; min-height: 72px; }
 .shy-btn.on { color: var(--accent, #FF4F79); }
 .layer-filter { position: relative; }
 .layer-filter.on { color: var(--accent, #FF4F79); }
 .layer-filter .filter-dot { position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent, #FF4F79); }
 /* folders of lanes (plan L9.3) */
-.tl-name.folder { display: flex; align-items: center; gap: 6px; padding-left: 4px; font-size: 11px; font-weight: 600; background: var(--bg-3, rgba(255, 255, 255, .03)); }
+.tl-name.folder { display: flex; align-items: center; gap: 6px; padding-left: 4px; font-size: calc(11px * var(--text-scale)); font-weight: 600; background: var(--bg-3, rgba(255, 255, 255, .03)); }
 .tl-name.folder .folder-count { margin-left: auto; padding-right: 8px; font-weight: 400; }
 .tl-row.folder { background: var(--bg-3, rgba(255, 255, 255, .03)); }
 
@@ -467,7 +467,7 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .tl-loop-range { position: absolute; top: 7px; height: 4px; background: var(--ok, #22C55E); opacity: .6; border-radius: 2px; pointer-events: none; }
 .icon-btn.range { color: var(--ok, #22C55E); }
 /* the J K L shuttle's speed (plan L10.3) */
-.play-rate { font-size: 11px; padding: 0 4px; color: var(--accent, #FF4F79); }
+.play-rate { font-size: calc(11px * var(--text-scale)); padding: 0 4px; color: var(--accent, #FF4F79); }
 
 /* the onion skin of any animated layer (plan L11) */
 .onion-ghost { fill: none; }
@@ -476,7 +476,7 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .onion-trace { fill: none; stroke: var(--text-2, #aaa); stroke-dasharray: 4 3; opacity: .7; }
 /* a nested composition opened in place (plan L12.2) */
 .parent-around image { opacity: .4; }
-.parent-time { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 2px 6px; border: 1px solid var(--line, #333); border-radius: 6px; background: none; color: var(--text-2); cursor: pointer; }
+.parent-time { display: inline-flex; align-items: center; gap: 4px; font-size: calc(11px * var(--text-scale)); padding: 2px 6px; border: 1px solid var(--line, #333); border-radius: 6px; background: none; color: var(--text-2); cursor: pointer; }
 /* an instance's time curve under its clip (plan L12.3) */
 .clip .time-curve { position: absolute; left: 0; right: 0; bottom: 2px; height: 60%; width: 100%; pointer-events: none; }
 .clip .time-curve polyline { fill: none; stroke: rgba(255, 255, 255, .8); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
@@ -489,18 +489,18 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .history-row.here { background: var(--bg-3, rgba(255, 255, 255, .06)); }
 .history-row.undone { opacity: .5; }
 .history-row.indent { padding-left: 14px; }
-.history-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; text-align: left; background: none; border: 0; color: inherit; padding: 4px 6px; cursor: pointer; font-size: 12px; }
+.history-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; text-align: left; background: none; border: 0; color: inherit; padding: 4px 6px; cursor: pointer; font-size: calc(12px * var(--text-scale)); }
 .history-go span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.history-group { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-3); padding: 6px 6px 2px; }
+.history-group { display: flex; align-items: center; gap: 6px; font-size: calc(11px * var(--text-scale)); color: var(--text-3); padding: 6px 6px 2px; }
 .history-compare { display: grid; gap: 6px; padding: 6px 10px; }
 .history-compare-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.history-compare figure { margin: 0; display: grid; gap: 2px; font-size: 11px; color: var(--text-2); }
+.history-compare figure { margin: 0; display: grid; gap: 2px; font-size: calc(11px * var(--text-scale)); color: var(--text-2); }
 .history-compare img { width: 100%; border-radius: 4px; display: block; }
 
 /* an expression written with help (plan L16) */
 .expr-editor { display: grid; gap: 4px; }
 .field.expr-code { position: relative; padding: 0; }
-.field.expr-code textarea, .field.expr-code .expr-colours { font: 11px/1.5 var(--mono); padding: 8px 10px; margin: 0; white-space: pre; overflow: auto; tab-size: 2; letter-spacing: 0; border: 0; }
+.field.expr-code textarea, .field.expr-code .expr-colours { font: calc(11px * var(--text-scale))/1.5 var(--mono); padding: 8px 10px; margin: 0; white-space: pre; overflow: auto; tab-size: 2; letter-spacing: 0; border: 0; }
 .field.expr-code textarea { position: relative; z-index: 1; background: transparent; color: transparent; caret-color: var(--text); width: 100%; min-height: 52px; }
 .field.expr-code textarea::selection { background: var(--accent-soft); color: transparent; }
 .field.expr-code .expr-colours { position: absolute; inset: 0; overflow: hidden; color: var(--code); pointer-events: none; }

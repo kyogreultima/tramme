@@ -9,7 +9,7 @@ import { effect, signal } from '@preact/signals';
 import { FADE_CURVES, type FadeCurve } from '@tramme/core';
 import { MODEL_TASKS, resolveModel, type ModelEntry, type ModelTask } from './models.ts';
 import type { DictationSource } from './speech.ts';
-import { DEFAULT_THEME, FORMER_PREFERENCES_KEY, GLASS_THEMES, NEWCOMER_VIEW, PREFERENCES_KEY, savedTheme, showTheme, VIEWS, type ThemeId, type View } from './theme/pref.ts';
+import { DEFAULT_THEME, FORMER_PREFERENCES_KEY, GLASS_THEMES, NEWCOMER_VIEW, PREFERENCES_KEY, savedLook, savedTheme, showLook, showTheme, VIEWS, type Density, type ThemeId, type View } from './theme/pref.ts';
 import { installGlassLight } from './theme/liquid-glass.ts';
 import { installRefraction, REFRACTION_KEY, refractionSlow } from './theme/refraction.ts';
 
@@ -20,6 +20,10 @@ export interface Preferences {
   theme: ThemeId;
   /** how the interface works: the studio (the film directed in notes) or the atelier (layers, timeline, inspector) */
   view: View;
+  /** how much fits on screen: the rows and fields as drawn, or tighter (plan S11.2) */
+  density: Density;
+  /** the interface's text, in % of its own size: 90 to 130 */
+  textSize: number;
   /** render size while playing, dragging or scrubbing */
   motion: 'auto' | 'full' | 'half' | 'quarter';
   /** render size once still: the size shown on screen, or the composition's full size */
@@ -142,7 +146,7 @@ export interface Preferences {
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
-  language: 'auto', theme: DEFAULT_THEME, view: 'studio', motion: 'auto', still: 'display', blur: 'document', exactFrames: true, scrubAudio: true, sandboxPreview: false,
+  language: 'auto', theme: DEFAULT_THEME, view: 'studio', density: 'comfortable', textSize: 100, motion: 'auto', still: 'display', blur: 'document', exactFrames: true, scrubAudio: true, sandboxPreview: false,
   effectsDb: -8, musicDb: -14, duckDb: -12, varySounds: true, pairSounds: false, defaultTransition: 'crossfade', defaultTransitionSeconds: 0.5, fadeSeconds: 0.5, fadeCurve: 'linear', waveView: 'linear', micId: '', micNoiseSuppression: false, preRoll: 0, voiceScript: true, dropFrame: true, bannedSounds: [], confirmPaid: true, paidPerTurn: 10, voiceProvider: 'auto', voiceShortlist: {}, voice: '', voiceModel: '', previewVolume: 1, previewMuted: false, proxies: true, prepare: true, lightEffects: true, quickMarks: false, fontFavourites: [], curveFavourites: [], fontRecent: [], models: {}, pluginsOff: [], grants: [], areaConfirm: 'always', assistantTranscribes: false, assistantFetchesReal: false, acceptReadings: false, checkUpdates: true, lastUpdateCheck: 0, updateNotified: '', recentCommands: [], recentSearch: [], quickLauncher: false,
   pictureProvider: 'auto', pictureQuality: 'auto', pictureSize: 'large', styleFrames: 2,
   videoProvider: 'auto', videoSeconds: 8, dictation: 'auto', dictationPicked: false, watermark: true, watermarkTold: false, recordTold: false, beatGrid: 0, timelineFollow: 'page', jklPlayback: false, onion: ONION_DEFAULT, shortcuts: { profile: 'tramme', keys: {} },
@@ -210,6 +214,7 @@ export function checked(saved: Partial<Preferences>): Preferences {
     p.sandboxPreview = p.sandboxPreview === true;
     // the theme preference: the former mode + per-mode themes collapse into one theme
     p.theme = savedTheme(saved);
+    Object.assign(p, savedLook(p));
     // the former display modes (editor, cinema, conversation) gave way to the views: the studio first
     delete (p as Partial<Preferences> & { display?: unknown }).display;
     if (!VIEWS.includes(p.view)) p.view = DEFAULT_PREFERENCES.view;
@@ -347,6 +352,7 @@ effect(() => {
   if (typeof document === 'undefined') return;
   const p = prefs.value;
   showTheme(document, p.theme, p.view, systemLight.value);
+  showLook(document, p);
   // another view changes the size of the stage without a window resize: the viewport re-measures on this
   if (lastView && lastView !== p.view) window.dispatchEvent(new Event('resize'));
   lastView = p.view;

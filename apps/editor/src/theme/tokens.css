@@ -14,15 +14,18 @@
   --ui: 'Geist Variable', 'Geist', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --mono: 'Geist Mono Variable', 'Geist Mono', 'Cascadia Mono', 'SF Mono', ui-monospace, Consolas, monospace;
 
+  /* la taille du texte choisie (réglage, plan S11.2) : chaque taille de l'interface en est multipliée */
+  --text-scale: 1;
+
   --bar-h: 60px;      /* la barre du haut, sur tous les écrans : le titre de la fenêtre de l'app native */
 
-  --fs-xs: 11px;      /* méta, légendes, étiquettes de règle */
-  --fs-sm: 12px;      /* texte secondaire, petits boutons */
-  --fs-md: 13px;      /* la base de l'interface */
-  --fs-lg: 15px;      /* titres de carte, nom du calque */
-  --fs-xl: 18px;      /* titres de section, de dialogue */
-  --fs-2xl: 24px;
-  --fs-hero: clamp(32px, 4.6vw, 48px);
+  --fs-xs: calc(11px * var(--text-scale));      /* méta, légendes, étiquettes de règle */
+  --fs-sm: calc(12px * var(--text-scale));      /* texte secondaire, petits boutons */
+  --fs-md: calc(13px * var(--text-scale));      /* la base de l'interface */
+  --fs-lg: calc(15px * var(--text-scale));      /* titres de carte, nom du calque */
+  --fs-xl: calc(18px * var(--text-scale));      /* titres de section, de dialogue */
+  --fs-2xl: calc(24px * var(--text-scale));
+  --fs-hero: calc(clamp(32px, 4.6vw, 48px) * var(--text-scale));
   --lh-ui: 1.45;
   --lh-text: 1.6;
 
@@ -53,6 +56,13 @@
   --close-red-ink: #ffffff;
 
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-line);
+}
+
+/* compacte : les lignes, champs et boutons plus serrés (plan S11.2) ; la timeline compte ses lignes de même (ROW_OF) */
+:root[data-density="compact"] {
+  --row: 24px;
+  --h-xs: 20px; --h-sm: 24px; --h-md: 26px; --h-lg: 32px;
+  --gutter: 6px;
 }
 
 /* Studio: the original application's cool dark palette, shared with the site. */

@@ -33,3 +33,12 @@ describe('a default in words', () => {
     expect(valueWords(-8, h('span', { unit: 'dB' }))).toBe('-8 dB');
   });
 });
+
+describe('the density and the text size', () => {
+  it('reads what was saved, the defaults for anything else', async () => {
+    const { savedLook } = await import('../src/theme/pref.ts');
+    expect(savedLook({})).toEqual({ density: 'comfortable', textSize: 100 });
+    expect(savedLook({ density: 'compact', textSize: 120 })).toEqual({ density: 'compact', textSize: 120 });
+    expect(savedLook({ density: 'airy', textSize: 300 })).toEqual({ density: 'comfortable', textSize: 100 });
+  });
+});

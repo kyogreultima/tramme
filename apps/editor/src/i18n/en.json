@@ -2659,7 +2659,13 @@
     "projectHint": "Kept in the project: they go with it to another computer. Every other section is this computer's.",
     "projectEdit": "Change them in the inspector",
     "refractionSlow": "The glass stays frosted on this computer: bending the picture behind it slowed the interface.",
-    "refractionRetry": "Measure again"
+    "refractionRetry": "Measure again",
+    "density": "Density",
+    "densityHint": "Compact puts the rows, fields and buttons closer together, to see more at once.",
+    "comfortable": "Comfortable",
+    "compact": "Compact",
+    "textSize": "Text size",
+    "textSizeHint": "The size of the interface's words, from 90 to 130 %. The film's own texts do not change."
   },
   "timeline": {
     "echoHeard": "The film was heard in the take. Use headphones for the next one.",

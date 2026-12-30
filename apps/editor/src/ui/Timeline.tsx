@@ -56,6 +56,7 @@ import { carriesFiles, draggedCount, dropHint, dropOnTrack, takeDrag } from './f
 import { actsOnLayers, dropShelf, SHELF_MIME, shelfDragged, takeAtMoment } from './shelf-take.ts';
 import { showLibrary } from './LeftPanel.tsx';
 import { prefs, setPrefs } from '../settings.ts';
+import { ROW_OF } from '../theme/pref.ts';
 import { fadeCurveName, fadeCurveOf, fadeCurveOps, fadePath, overlapIn, toggleFadeOps } from '../fades.ts';
 import { bladeOps, closeGapsOps, followingIds } from '../blade.ts';
 import { BEAT_EVERY, musicBed, nearestBeat, type BeatEvery } from '../beat-grid.ts';
@@ -194,8 +195,9 @@ type AnyRow = Row | PropRowT | TrackRowT | FolderRowT;
 /** the height of a folder's header in the timeline (px) */
 const FOLDER_H = 22;
 /** a row's height, the same in the names and the tracks (plan L19: the rows away from the view are not drawn) */
-const ROW_H = 28, SUB_H = 22;
-const rowStep = (r: AnyRow): number => (r.kind === 'folder' ? FOLDER_H : r.kind === 'track' ? laneHeight(r.track) : r.kind === 'prop' ? SUB_H : ROW_H);
+const SUB_H = 22;
+/** a layer's row as the stylesheet draws it (--row), tighter in the compact density (plan S11.2) */
+const rowStep = (r: AnyRow): number => (r.kind === 'folder' ? FOLDER_H : r.kind === 'track' ? laneHeight(r.track) : r.kind === 'prop' ? SUB_H : ROW_OF[prefs.value.density]);
 /** the folders of lanes folded, by name */
 const foldedFolders = signal<Set<string>>(new Set());
 

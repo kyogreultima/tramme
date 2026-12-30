@@ -22,6 +22,25 @@ export const LIGHT_THEMES: ThemeId[] = ['paper', 'linen', 'porcelain', 'frost', 
 /** the window bar's colour, per theme (system resolves to one of the two) */
 export const BAR: Record<string, string> = { studio: '#090f13', obsidian: '#050708', carbon: '#101010', dusk: '#150f0a', paper: '#f0f4f7', linen: '#f7f3ec', porcelain: '#eef2f6', frost: '#ededee', 'liquid-glass': '#ededee' };
 
+/** how much fits on screen (plan S11.2): the rows, fields and buttons as drawn, or tighter */
+export type Density = 'comfortable' | 'compact';
+export const DENSITIES: Density[] = ['comfortable', 'compact'];
+/** a list's row, per density, in px: the stylesheet's --row, and what the timeline counts its rows by */
+export const ROW_OF: Record<Density, number> = { comfortable: 28, compact: 24 };
+/** the text sizes offered, in % of the interface's own */
+export const TEXT_SIZES = [90, 100, 110, 120, 130];
+/** the density and the text size in saved preferences, the defaults for anything else */
+export const savedLook = (saved: { density?: unknown; textSize?: unknown }): { density: Density; textSize: number } => ({
+  density: DENSITIES.includes(saved.density as Density) ? saved.density as Density : 'comfortable',
+  textSize: TEXT_SIZES.includes(saved.textSize as number) ? saved.textSize as number : 100,
+});
+/** the density and the text size on the page: data-density and --text-scale on <html>, read by the stylesheet's tokens */
+export function showLook(doc: Document, look: { density: Density; textSize: number }) {
+  doc.documentElement.dataset.density = look.density;
+  if (look.textSize === 100) doc.documentElement.style.removeProperty('--text-scale');
+  else doc.documentElement.style.setProperty('--text-scale', String(look.textSize / 100));
+}
+
 /** where the preferences are kept in the browser */
 export const PREFERENCES_KEY = 'tramme.preferences';
 /** and where they were kept under the tool's earlier name */

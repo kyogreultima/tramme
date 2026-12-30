@@ -12,8 +12,8 @@
 .msg.assistant .text { color: var(--text); word-break: break-word; }
 .msg.assistant .text p { margin: 0 0 8px; }
 .msg.assistant .text p:last-child { margin-bottom: 0; }
-.msg.assistant .text code { font-family: var(--mono); font-size: 11px; background: var(--field); padding: 1px 4px; border-radius: 3px; }
-.msg.assistant .text pre { margin: 6px 0; padding: 8px 10px; border-radius: 6px; background: var(--bg); overflow: auto; font-family: var(--mono); font-size: 11px; }
+.msg.assistant .text code { font-family: var(--mono); font-size: calc(11px * var(--text-scale)); background: var(--field); padding: 1px 4px; border-radius: 3px; }
+.msg.assistant .text pre { margin: 6px 0; padding: 8px 10px; border-radius: 6px; background: var(--bg); overflow: auto; font-family: var(--mono); font-size: calc(11px * var(--text-scale)); }
 .msg.assistant .text ul { margin: 0 0 8px; padding-left: 18px; }
 .activity { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: var(--fs-sm); color: var(--text-3); }
 .activity svg.i { width: 12px; height: 12px; }
@@ -44,7 +44,7 @@
 /* the changes of a proposal, one line each (the atelier's proposal card, the studio's take) */
 .op-lines { list-style: none; margin: 0; padding: 0 12px 8px; display: flex; flex-direction: column; gap: 3px; max-height: 180px; overflow: auto; }
 .op-lines li { font-size: var(--fs-sm); color: var(--text-2); display: flex; gap: 6px; min-width: 0; }
-.op-lines li .op { font-family: var(--mono); font-size: 10px; color: var(--text-3); width: 14px; flex: none; text-align: center; }
+.op-lines li .op { font-family: var(--mono); font-size: calc(10px * var(--text-scale)); color: var(--text-3); width: 14px; flex: none; text-align: center; }
 .op-lines li .op.add { color: var(--ok); } .op-lines li .op.remove { color: var(--danger); } .op-lines li .op.replace { color: var(--key); }
 .op-lines li .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proposal-actions { display: flex; gap: 6px; padding: 8px 10px 10px; align-items: center; }
@@ -99,7 +99,7 @@
 .note { padding: 11px 13px; border-radius: var(--r-md); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--t-slow) var(--ease); }
 .note.flash { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft); }
 .note-head { display: flex; align-items: center; gap: 7px; min-width: 0; margin-bottom: 5px; color: var(--text-3); font-size: var(--fs-sm); }
-.note-n { flex: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px 9px 9px 2px; background: var(--accent-soft); color: var(--accent-text); font: 700 10px/18px var(--mono); text-align: center; }
+.note-n { flex: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px 9px 9px 2px; background: var(--accent-soft); color: var(--accent-text); font: 700 calc(10px * var(--text-scale))/18px var(--mono); text-align: center; }
 .note-who { color: var(--text); font-weight: 600; }
 .note-tc { padding: 0; border: 0; background: none; color: var(--accent-text); font: 500 var(--fs-xs) var(--mono); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .note-tc:hover { color: var(--accent); }
@@ -163,8 +163,8 @@
 .work-text p { margin: 0 0 8px; }
 .work-text p:last-child { margin-bottom: 0; }
 .work-text ul { margin: 0 0 8px; padding-left: 18px; }
-.work-text code { padding: 1px 4px; border-radius: 3px; background: var(--field); font-family: var(--mono); font-size: 11px; }
-.work-text pre { margin: 6px 0; padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--bg); font-family: var(--mono); font-size: 11px; }
+.work-text code { padding: 1px 4px; border-radius: 3px; background: var(--field); font-family: var(--mono); font-size: calc(11px * var(--text-scale)); }
+.work-text pre { margin: 6px 0; padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--bg); font-family: var(--mono); font-size: calc(11px * var(--text-scale)); }
 /* a long report folded to its first lines */
 .work-text.folded > .text { max-height: 9.6em; overflow: hidden; -webkit-mask-image: linear-gradient(currentColor 60%, transparent); mask-image: linear-gradient(currentColor 60%, transparent); }
 .work-more { margin-top: 4px; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: var(--fs-sm); }
@@ -248,7 +248,7 @@
 .command-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .command-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .command-title { font-size: var(--fs-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.command-name { flex: none; font-family: var(--mono); font-size: 10.5px; color: var(--text-3); }
+.command-name { flex: none; font-family: var(--mono); font-size: calc(10.5px * var(--text-scale)); color: var(--text-3); }
 .command-row.on .command-name { color: var(--accent-text); }
 .command-name.tag, .command-row.on .command-name.tag { color: var(--expr); }
 /* a box's words drawn again under it (MarkedField): while something is marked they are the ones read, the field's own text clear over them */
@@ -322,7 +322,7 @@
 .access-more[open] { display: flex; flex-direction: column; gap: 8px; }
 .access-row { display: flex; gap: 6px; }
 .access-row .field { flex: 1; min-width: 0; height: var(--h-sm); }
-code.cmd { display: block; margin-top: 4px; padding: 6px 8px; border-radius: var(--r-xs); background: var(--surface); font-family: var(--mono); font-size: 10.5px; color: var(--text); word-break: break-all; cursor: copy; user-select: text; }
+code.cmd { display: block; margin-top: 4px; padding: 6px 8px; border-radius: var(--r-xs); background: var(--surface); font-family: var(--mono); font-size: calc(10.5px * var(--text-scale)); color: var(--text); word-break: break-all; cursor: copy; user-select: text; }
 
 /* ── what the assistant thinks ─────────────────────────────── */
 .thinking { display: flex; flex-direction: column; gap: 6px; }
