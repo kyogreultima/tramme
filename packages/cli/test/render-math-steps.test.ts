@@ -1,0 +1,51 @@
+// A formula's steps (plan P10.1) drawn by Chrome: a lit term's band behind its glyph in the accent, a framed term's
+// rectangle round it, and the change between two steps moving its terms one after another. Contributors without
+// Chrome skip it.
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CHROME } from '../src/browser.ts';
+import type { AuditPage } from '../../../scripts/audit/units.ts';
+
+describe.skipIf(!CHROME)('a formula stepped through', () => {
+  let page: AuditPage, units: typeof import('../../../scripts/audit/units.ts');
+  beforeAll(async () => { units = await import('../../../scripts/audit/units.ts'); page = await units.openAuditPage(); }, 120_000);
+  afterAll(async () => { await page?.close(); });
+  const W = 960, H = 540;
+  const B = String.fromCharCode(92);
+
+  const still = async (step: number) => {
+    const doc: any = units.docOf(units.units.find((x) => x.name === 'math.formula')!, { tex: '2x + 3 = 7', steps: `2x = ${B}hl{4}\nx = ${B}boxed{2}`, step, glyphs: 'g', size: 72, fill: '#000000', accent: '#FF0000', progress: 1 });
+    doc.assets.g = { type: 'json', src: 'plugins/math/glyphs.json', name: 'glyphs' };
+    doc.compositions.main.background = '#FFFFFF';
+    await page.call('open', doc, { raster: 'cpu' });
+    const r = await page.call('still', 1);
+    expect(r.errors).toEqual([]);
+    if (process.env.LOOK) (await import('node:fs')).appendFileSync('/tmp/look-math.txt', r.url + '\n');
+    return page.pixels(r.url, W, H);
+  };
+  const count = (px: Uint8Array | number[], test: (r: number, g: number, b: number) => boolean) => { let n = 0; for (let i = 0; i < px.length; i += 3) if (test(px[i], px[i + 1], px[i + 2])) n++; return n; };
+  const reddish = (r: number, g: number, b: number) => r > 200 && g < 220 && b < 220 && r - g > 30;
+
+  it('lights the term in the accent on its step, frames the answer at the end (plan P10.1)', async () => {
+    const first = await still(0);
+    expect(count(first, reddish)).toBe(0);
+    const lit = await still(1);
+    // the band behind the 4: a block of the accent tint, the 4 dark over it
+    expect(count(lit, reddish)).toBeGreaterThan(800);
+    const last = await still(2);
+    expect(count(last, reddish)).toBe(0);
+    // the frame: dark pixels along a box well outside the two glyphs x = 2
+    let rows = 0;
+    for (let y = 0; y < H; y++) { let run = 0, best = 0; for (let x = 0; x < W; x++) { if (last[(y * W + x) * 3] < 90) { run++; best = Math.max(best, run); } else run = 0; } if (best > 50) rows++; }
+    expect(rows).toBeGreaterThan(1);
+  }, 60_000);
+
+  it('moves the terms one after another between two steps (plan P10.1)', async () => {
+    // halfway through the change from 2x + 3 = 7 to 2x = 4: the left side has moved further than the right
+    const a = await still(0), mid = await still(0.35), b = await still(1);
+    const inkX = (px: Uint8Array | number[], x0: number, x1: number) => { let s = 0, n = 0; for (let y = 0; y < H; y++) for (let x = x0; x < x1; x++) if (px[(y * W + x) * 3] < 90 && px[(y * W + x) * 3 + 1] < 90) { s += x; n++; } return n ? s / n : 0; };
+    // the 2x stands at the left in all three; its centre has gone most of the way by the middle frame
+    const L0 = inkX(a, 0, W / 2), L1 = inkX(mid, 0, W / 2), L2 = inkX(b, 0, W / 2);
+    expect(Math.abs(L1 - L2)).toBeLessThan(Math.abs(L0 - L2));
+  }, 60_000);
+});

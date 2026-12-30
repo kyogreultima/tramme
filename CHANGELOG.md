@@ -325,6 +325,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Diagrams: indented lists as trees, Mermaid's node shapes, icons in nodes, and curved or straight edges.
 - Diagrams: organisation charts, trees, cycles, matrices with named axes, pyramids, and Mermaid timeline text.
 - Diagrams: Mermaid sequence diagrams, with lifelines, messages drawn on in order, notes and framed blocks.
+- Formulas: step through a derivation term by term, light a term with `\hl{}` or frame it with `\boxed{}`.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

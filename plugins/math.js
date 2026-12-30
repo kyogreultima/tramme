@@ -75,6 +75,10 @@ export function parseTex(src) {
       } else if (w === 'sqrt') {
         i += w.length;
         base = { t: 'sqrt', a: need(at) };
+      } else if (w === 'boxed' || w === 'hl' || w === 'highlight') {
+        // a term framed, or lit behind (plan P10.1)
+        i += w.length;
+        base = { t: 'mark', kind: w === 'boxed' ? 'boxed' : 'hl', a: need(at) };
       } else if (w === 'text' || w === 'mathrm' || w === 'operatorname') {
         // upright words: the text as written, a space kept as a space
         i += w.length;
@@ -179,8 +183,11 @@ export function layout(node, size, glyphs) {
   const scale = size / (glyphs.upem || FONTUP);
   const G = glyphs.glyphs ?? {};
   const placed = [];
+  const marks = [];
   const seen = {};
   let colour = null;
+  // the term a glyph belongs to (plan P10.1): the top-level row split at its + − = and the like
+  let term = 0;
   // the glyph a symbol draws with: a variable in math italic when the font has it, \text upright
   const glyphOf = (n) => (n.upright ? n.ch : G[italicOf(n.ch)] ? italicOf(n.ch) : n.ch);
   const sym = (ch, x, y, sc, key = ch) => {
@@ -188,12 +195,13 @@ export function layout(node, size, glyphs) {
     if (!g) return 0.55 * size;
     // the id names the symbol as written (a, not its italic), so two formulas match their a's
     const id = `${key}#${(seen[key] = (seen[key] ?? 0) + 1)}`;
-    placed.push({ glyph: ch, x: +x.toFixed(2), y: +y.toFixed(2), scale: +(sc * scale).toFixed(4), id, ...(colour ? { color: colour } : {}) });
+    placed.push({ glyph: ch, x: +x.toFixed(2), y: +y.toFixed(2), scale: +(sc * scale).toFixed(4), id, term, ...(colour ? { color: colour } : {}) });
     return g.adv * sc * scale;
   };
   const width = (n, k, sc) => {
     if (n.t === 'sym') { const g = G[glyphOf(n)]; return g ? g.adv * sc * scale : 0.55 * size; }
     if (n.t === 'color') return width(n.a, k, sc);
+    if (n.t === 'mark') return width(n.a, k, sc) + markPad(n) * 2;
     if (n.t === 'row') return n.items.reduce((w, it) => w + width(it, k, sc), 0);
     if (n.t === 'script') return Math.max(width(n.base, k, sc) + (n.sup ? width(n.sup, k, 0.6 * sc) : 0), width(n.base, k, sc) + (n.sub ? width(n.sub, k, 0.6 * sc) : 0));
     if (n.t === 'frac') return Math.max(width(n.a, k, 0.85 * sc), width(n.b, k, 0.85 * sc)) + 0.24 * size;
@@ -210,6 +218,27 @@ export function layout(node, size, glyphs) {
   const walk = (n, x, y, k, sc) => {
     if (n.t === 'sym') { sym(glyphOf(n), x, y, sc, n.ch); return width(n, k, sc); }
     if (n.t === 'color') { const before = colour; colour = n.c; const w = walk(n.a, x, y, k, sc); colour = before; return w; }
+    if (n.t === 'mark') {
+      // the glyphs inside, then the box round them: their ink's extent, padded
+      const pad = markPad(n), from = placed.length;
+      const w = walk(n.a, x + pad, y, k, sc);
+      const inside = placed.slice(from);
+      let top = y - 0.7 * size * sc, bottom = y + 0.2 * size * sc;
+      for (const q of inside) {
+        if (q.rule) { top = Math.min(top, q.y - 0.06 * size); bottom = Math.max(bottom, q.y + 0.06 * size); continue; }
+        const b = G[q.glyph]?.bounds;
+        if (b) { top = Math.min(top, q.y + b[1] * q.scale); bottom = Math.max(bottom, q.y + b[3] * q.scale); }
+      }
+      const v = 0.14 * size;
+      marks.push({ kind: n.kind, from, to: placed.length, x: +x.toFixed(2), y: +(top - v).toFixed(2), w: +(w + pad * 2).toFixed(2), h: +(bottom - top + v * 2).toFixed(2), id: `${n.kind}#${marks.filter((m) => m.kind === n.kind).length + 1}`, term, ...(colour ? { color: colour } : {}) });
+      return w + pad * 2;
+    }
+    if (n.t === 'row' && k === 0 && n === node) {
+      // the top-level row: a new term at each + − = between terms
+      let w = 0;
+      n.items.forEach((it, j) => { if (j > 0 && it.t === 'sym' && TERM_BREAKS.has(it.ch)) term++; w += walk(it, x + w, y, 1, sc); });
+      return w;
+    }
     if (n.t === 'row') { let w = 0; for (const it of n.items) w += walk(it, x + w, y, k, sc); return w; }
     if (n.t === 'script') {
       const wBase = walk(n.base, x, y, k, sc);
@@ -282,8 +311,32 @@ export function layout(node, size, glyphs) {
     return 0;
   };
   const symWidth = (ch, sc) => { const g = G[ch]; return g ? g.adv * sc * scale : 0.55 * size; };
+  const markPad = (n) => (n.kind === 'boxed' ? 0.25 : 0.08) * size;
   const w = walk(node, 0, 0, 0, 1);
-  return { placed, width: w };
+  return { placed, width: w, marks, terms: term + 1 };
+}
+
+/** the signs that end one term and start the next (plan P10.1) */
+const TERM_BREAKS = new Set(['+', '−', '=', '±', '∓', '<', '>', '≤', '≥', '≠', '≈', '→']);
+
+/**
+ * When each of a change's symbols moves (plan P10.1): one term after another, in the order they stand in the formula
+ * the change arrives at, each term's move taking 60 % of the change. `f` is the change's progress, `t` the term.
+ */
+export function termProgress(f, t, terms) {
+  const n = Math.max(1, terms), start = n > 1 ? (t / (n - 1)) * 0.4 : 0;
+  return easeOut((f - start) / 0.6);
+}
+
+/** the formulas a layer steps through: its TeX, then each line of its steps (plan P10.1) */
+export const formulasOf = (p) => [p.tex, ...String(p.steps ?? '').split('\n').map((x) => x.trim()).filter(Boolean)];
+
+/** where a layer stands in its steps: the formula it leaves, the one it goes to, and how far, from `step` (0 = the first) */
+export function stepAt(count, step) {
+  if (count < 2) return { from: 0, to: 0, f: 0 };
+  const s2 = Math.min(count - 1, Math.max(0, Number(step) || 0));
+  const from = Math.min(count - 2, Math.floor(s2));
+  return { from, to: from + 1, f: s2 - from };
 }
 
 /**
@@ -333,8 +386,10 @@ const formula = {
   description: 'a TeX formula drawn glyph by glyph in STIX Two Math, written on in reading order, changing into another with its shared symbols moving',
   ai: { when: 'an explainer\'s formula: a² + b² = c² written on, rearranged into c = √(a² + b²) with the symbols moving to their places (fill "to" and key the progress); the fractions, roots, sums and small matrices it reads', avoid: 'a formula nobody reads at that size (24 px at least on a 1080-high frame), more than one formula on screen, a formula on screen for less than its reading time (slower than text), symbols the model invented without computing' },
   props: {
-    tex: { type: 'string', default: 'a^2 + b^2 = c^2', label: 'TeX', animatable: false, description: 'the subset the pack parses: \\frac{}{}, \\sqrt{}, ^, _, \\sum, \\int, \\begin{pmatrix}, \\text{}, \\color{accent}{}, \\mathbb{R}, the Greek letters, \\cdot \\times \\le \\ge \\ne \\infty \\to' },
+    tex: { type: 'string', default: 'a^2 + b^2 = c^2', label: 'TeX', animatable: false, description: 'the subset the pack parses: \\frac{}{}, \\sqrt{}, ^, _, \\sum, \\int, \\begin{pmatrix}, \\text{}, \\color{accent}{}, \\hl{} (a term lit), \\boxed{}, \\mathbb{R}, the Greek letters, \\cdot \\times \\le \\ge \\ne \\infty \\to' },
     to: { type: 'string', default: '', label: 'Changes into', animatable: false, description: 'the formula it becomes: the symbols both share move, the others leave and arrive, over the progress' },
+    steps: { type: 'string', default: '', label: 'Steps', animatable: false, description: 'the formulas that follow the TeX, one a line: the derivation it steps through, term by term, over the step' },
+    step: { type: 'number', default: 0, min: 0, step: 0.001, label: 'Step', description: '0 shows the TeX, 1 the first step, 1.5 halfway from the first step to the second' },
     glyphs: { type: 'asset', assetType: 'json', default: null, nullable: true, packFile: 'glyphs.json', label: 'Glyphs', animatable: false, description: 'the font\'s glyph table, copied into the project by the formula tool' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'the writing on, or the change' },
     size: { type: 'number', default: 64, min: 12, unit: 'px', label: 'Size' },
@@ -389,29 +444,54 @@ const formula = {
         ctx.fillRect(g.x, g.y - size * 0.03, g.rule || size * 0.5, Math.max(1.5, size * 0.055));
         ctx.globalAlpha = 1;
       };
+      // a mark (plan P10.1): a lit band behind its term, or a frame round it
+      const drawMark = (m, alpha) => {
+        if (alpha <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const r = Math.min(m.h / 2, size * 0.18);
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(m.x, m.y, m.w, m.h, r); else ctx.rect(m.x, m.y, m.w, m.h);
+        if (m.kind === 'hl') { ctx.globalAlpha = alpha * 0.32; ctx.fillStyle = typeof m.color === 'string' ? named(m.color) : p.accent; ctx.fill(); }
+        else { ctx.strokeStyle = typeof m.color === 'string' ? named(m.color) : ink; ctx.lineWidth = Math.max(1.5, size * 0.05); ctx.stroke(); }
+        ctx.restore();
+      };
       const drawOne = (g, u) => {
         if (g.rule) { if (u > 0.3) drawRule({ ...g, rule: (g.rule || 0) * Math.min(1, (u - 0.3) / 0.7) }); return; }
         if (u >= 1) { drawGlyph(g); return; }
         if (u > 0.55) drawGlyph({ ...g, alpha: Math.min(1, (u - 0.55) / 0.45) });
       };
-      const A = laidOut(p.tex, size, glyphs);
+      // the formulas: its TeX and its steps, or its TeX and the one it changes into
+      const list = p.to ? [p.tex, p.to] : formulasOf(p);
+      const at = p.to ? { from: 0, to: 1, f: p.progress } : stepAt(list.length, p.step);
+      const writing = !p.to && (list.length < 2 || at.f <= 0 && at.from === 0);
+      const A = laidOut(list[writing ? Math.min(list.length - 1, Math.round(Number(p.step) || 0)) : at.from], size, glyphs);
       // the formula centred on the layer: its width (or the change's, sliding from one to the other)
-      const B = p.to ? laidOut(p.to, size, glyphs) : null;
+      const B = writing ? null : laidOut(list[at.to], size, glyphs);
+      const f = writing ? 0 : at.f;
       ctx.save();
-      ctx.translate(-(B ? A.width + (B.width - A.width) * easeOut(p.progress) : A.width) / 2, 0);
-      if (!p.to) {
-        // the writing on, in reading order
+      ctx.translate(-(B ? A.width + (B.width - A.width) * easeOut(f) : A.width) / 2, 0);
+      if (writing) {
+        // the writing on, in reading order; a mark comes with the last of its glyphs
         const count = A.placed.length + 1;
-        A.placed.forEach((g, i) => drawOne(g, Math.min(1, Math.max(0, (p.progress * count - i) / 1.4))));
+        const uOf = (i) => Math.min(1, Math.max(0, (p.progress * count - i) / 1.4));
+        for (const m of A.marks ?? []) drawMark(m, m.to > m.from ? uOf(m.to - 1) : 1);
+        A.placed.forEach((g, i) => drawOne(g, uOf(i)));
       } else {
-        // the change: the shared symbols slide, the rest fades and arrives
+        // the change: the shared symbols slide term by term, the rest fades and arrives; marks fade over
         const pairs = matchSymbols(A, B);
         const gone = A.placed.map((_, i) => !pairs.some((pr) => pr[0] === i));
         const fresh = B.placed.map((_, j) => !pairs.some((pr) => pr[1] === j));
-        const e = easeOut(p.progress);
+        const e = easeOut(f);
+        const sameMarks = new Set((A.marks ?? []).filter((m) => (B.marks ?? []).some((n) => n.id === m.id)).map((m) => m.id));
+        for (const m of A.marks ?? []) if (!sameMarks.has(m.id)) drawMark(m, 1 - e);
+        for (const m of B.marks ?? []) {
+          const was = sameMarks.has(m.id) ? A.marks.find((x) => x.id === m.id) : null, u = termProgress(f, m.term ?? 0, B.terms);
+          drawMark(was ? { ...m, x: was.x + (m.x - was.x) * u, y: was.y + (m.y - was.y) * u, w: was.w + (m.w - was.w) * u, h: was.h + (m.h - was.h) * u } : m, was ? 1 : e);
+        }
         for (const [i, j] of pairs) {
-          const a = A.placed[i], b = B.placed[j];
-          drawOne({ ...b, x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e }, 1);
+          const a = A.placed[i], b = B.placed[j], u = termProgress(f, b.term ?? 0, B.terms);
+          drawOne({ ...b, x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }, 1);
         }
         for (let i = 0; i < A.placed.length; i++) if (gone[i]) drawOne({ ...A.placed[i], alpha: 1 - Math.min(1, e * 2) }, 1);
         const newCount = Math.max(1, fresh.filter(Boolean).length);
@@ -438,13 +518,14 @@ const formulaTool = {
     properties: {
       tex: { type: 'string', title: 'TeX', description: '"a^2 + b^2 = c^2", "\\frac{a}{b}", "\\sum_{i=1}^{n} x_i"' },
       to: { type: 'string', title: 'Changes into', description: 'the formula it becomes: the shared symbols move to their places' },
+      steps: { type: 'array', items: { type: 'string' }, title: 'Steps', description: 'the formulas that follow, in order: a derivation stepped through term by term, each step held long enough to read' },
       size: { type: 'number', title: 'Size', description: 'the em in px; 24 at least on a 1080-high frame' },
       seconds: { type: 'number', title: 'Seconds', description: 'from the symbol count by default (a formula is slower than text)' },
     },
     required: ['tex'],
   },
   ai: { when: 'a formula the film reads out: written on symbol by symbol, or rearranged (fill "to") the way a proof unfolds on a board; the tool copies the font\'s glyphs into the project', avoid: 'a formula the voice does not explain, more than one on screen, a size under 24 px, symbols invented without computing (a wrong formula is worse than none)' },
-  async run({ tex, to = '', size, seconds }, ctx) {
+  async run({ tex, to = '', steps = [], size, seconds }, ctx) {
     const comp = ctx.doc.compositions[ctx.compId];
     const portrait = comp.height > comp.width;
     const floor = Math.round((portrait ? 28 / 1920 : 24 / 1080) * comp.height);
@@ -455,12 +536,27 @@ const formulaTool = {
     // the formula must parse before anything is written
     const tree = parseTex(tex);
     if (to) parseTex(to);
+    const later = (Array.isArray(steps) ? steps : []).map((x) => String(x ?? '').trim()).filter(Boolean);
+    if (later.length && to) throw new Error('a formula takes either "to" or "steps", not both');
+    later.forEach((x, k) => { try { parseTex(x); } catch (e) { throw new Error(`step ${k + 1}: ${e.message}`); } });
     const laid = layout(tree, em, glyphs);
     // a symbol the shipped font does not carry would leave a hole: said before anything is written
-    const missing = [...new Set([tex, to].filter(Boolean).flatMap((x) => [...String(x).replace(/\\[a-zA-Z]+/g, '')]).filter((c) => /\S/.test(c) && !'{}^_&\\'.includes(c) && !glyphs.glyphs[c] && !glyphs.glyphs[c === '-' ? '−' : c]))];
+    const missing = [...new Set([tex, to, ...later].filter(Boolean).flatMap((x) => [...String(x).replace(/\\[a-zA-Z]+/g, '')]).filter((c) => /\S/.test(c) && !'{}^_&\\'.includes(c) && !glyphs.glyphs[c] && !glyphs.glyphs[c === '-' ? '−' : c]))];
     if (missing.length) throw new Error(`the formula's font has no glyph for ${missing.map((c) => `"${c}"`).join(', ')} — write it another way`);
     const symbols = laid.placed.filter((g) => !g.rule).length;
-    const dur = Math.max(2.5, Math.min(14, seconds ?? 2 + symbols * 0.35));
+    // a derivation: the first written on, then each step a change, held as long as reading it takes
+    const write = Math.max(1, Math.min(6, symbols * 0.2));
+    const holds = later.map((x) => Math.max(1.2, 0.8 + layout(parseTex(x), em, glyphs).placed.filter((g) => !g.rule).length * 0.12));
+    const CHANGE = 1.1;
+    const stepped = 0.2 + write + 0.8 + holds.reduce((acc, h) => acc + CHANGE + h, 0);
+    const dur = later.length ? Math.min(60, seconds ?? stepped) : Math.max(2.5, Math.min(14, seconds ?? 2 + symbols * 0.35));
+    const r3 = (x) => Math.round(x * 1000) / 1000;
+    const stepKeys = [];
+    if (later.length) {
+      let t = 0.2 + write + 0.8;
+      stepKeys.push({ t: r3(t), v: 0 });
+      later.forEach((_, k) => { stepKeys.push({ t: r3(t + CHANGE), v: k + 1 }); t += CHANGE + holds[k]; if (k + 1 < later.length) stepKeys.push({ t: r3(t), v: k + 1 }); });
+    }
     // the glyph table rides with the project, once: the node reads it as an asset, every formula the same one
     const ops = [];
     let gid = Object.entries(ctx.doc.assets).find(([, x]) => x.type === 'json' && x.src === GLYPHS_PATH)?.[0];
@@ -479,13 +575,14 @@ const formulaTool = {
         tex, glyphs: gid, size: em,
         fill: ctx.doc.tokens?.text?.type === 'color' ? '@text' : '#F4F5F7',
         ...(to ? { to } : {}),
-        progress: { $k: [{ t: 0.2, v: 0 }, { t: Math.round(0.2 + dur * 0.55 * 1000) / 1000, v: 1 }] },
+        ...(later.length ? { steps: later.join('\n'), step: { $k: stepKeys } } : {}),
+        progress: { $k: [{ t: 0.2, v: 0 }, { t: later.length ? r3(0.2 + write) : Math.round(0.2 + dur * 0.55 * 1000) / 1000, v: 1 }] },
       },
     };
     ops.push({ op: 'add', path: '/compositions/' + cid, value: { name: 'Formula · ' + String(tex).slice(0, 24), width: comp.width, height: comp.height, fps: comp.fps ?? 30, duration: dur, background: comp.background, layers: { f: layer }, order: ['f'] } });
     return {
       ops, label: 'Formula',
-      text: symbols + ' symbols at ' + em + ' px (the floor at this format is ' + floor + ' px), on screen ' + dur.toFixed(1) + ' s' + (to ? ', changing into "' + to + '" — the shared symbols move, the others leave and arrive' : ', written on in reading order') + '. The glyph table is an asset of the project (' + Object.keys(glyphs.glyphs).length + ' glyphs from STIX Two Math); colour a symbol with the colours map ("a": "' + accent + '").',
+      text: symbols + ' symbols at ' + em + ' px (the floor at this format is ' + floor + ' px), on screen ' + dur.toFixed(1) + ' s' + (later.length ? `, written on, then stepped through ${later.length} step${later.length > 1 ? 's' : ''} term by term (the "step" property: 1 is the first step)` : to ? ', changing into "' + to + '" — the shared symbols move, the others leave and arrive' : ', written on in reading order') + '. The glyph table is an asset of the project (' + Object.keys(glyphs.glyphs).length + ' glyphs from STIX Two Math); colour a symbol with the colours map ("a": "' + accent + '").',
     };
   },
 };
@@ -516,7 +613,7 @@ const formulaLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/math', name: 'math', version: '1.0.1', description: 'Formulas: a TeX subset laid out glyph by glyph in STIX Two Math, written on or changing like a proof on a board', api: 1 };
+export const meta = { id: 'tramme/math', name: 'math', version: '1.1.0', description: 'Formulas: a TeX subset laid out glyph by glyph in STIX Two Math, written on or changing like a proof on a board', api: 1 };
 export const nodes = [formula];
 export const tools = [formulaTool];
 export const checks = [formulaLegibility];
@@ -529,8 +626,11 @@ export const messages = {
     "\"a^2 + b^2 = c^2\", \"\\frac{a}{b}\", \"\\sum_{i=1}^{n} x_i\"": "« a^2 + b^2 = c^2 », « \\frac{a}{b} », « \\sum_{i=1}^{n} x_i »",
     'Formula': 'Formule', 'Show a formula': 'Montrer une formule', 'Formula legibility': 'Lisibilité d’une formule',
     'TeX': 'TeX', 'Changes into': 'Devient', 'Glyphs': 'Glyphes', 'Progress': 'Progression', 'Size': 'Corps', 'Colours': 'Couleurs', 'Ink': 'Encre',
-    'Seconds': 'Secondes',
-    'the subset the pack parses: \\frac{}{}, \\sqrt{}, ^, _, \\sum, \\int, \\begin{pmatrix}, \\text{}, \\color{accent}{}, \\mathbb{R}, the Greek letters, \\cdot \\times \\le \\ge \\ne \\infty \\to': 'le sous-ensemble que le pack lit : \\frac{}{}, \\sqrt{}, ^, _, \\sum, \\int, \\begin{pmatrix}, \\text{}, \\color{accent}{}, \\mathbb{R}, les lettres grecques, \\cdot \\times \\le \\ge \\ne \\infty \\to',
+    'Seconds': 'Secondes', 'Steps': 'Étapes', 'Step': 'Étape',
+    'the formulas that follow the TeX, one a line: the derivation it steps through, term by term, over the step': 'les formules qui suivent le TeX, une par ligne : le calcul qu’elle parcourt, terme par terme, au fil de l’étape',
+    '0 shows the TeX, 1 the first step, 1.5 halfway from the first step to the second': '0 montre le TeX, 1 la première étape, 1,5 la moitié du chemin entre la première étape et la deuxième',
+    'the formulas that follow, in order: a derivation stepped through term by term, each step held long enough to read': 'les formules qui suivent, dans l’ordre : un calcul parcouru terme par terme, chaque étape tenue le temps de la lire',
+    'the subset the pack parses: \\frac{}{}, \\sqrt{}, ^, _, \\sum, \\int, \\begin{pmatrix}, \\text{}, \\color{accent}{}, \\hl{} (a term lit), \\boxed{}, \\mathbb{R}, the Greek letters, \\cdot \\times \\le \\ge \\ne \\infty \\to': 'le sous-ensemble que le pack lit : \\frac{}{}, \\sqrt{}, ^, _, \\sum, \\int, \\begin{pmatrix}, \\text{}, \\color{accent}{}, \\hl{} (un terme surligné), \\boxed{}, \\mathbb{R}, les lettres grecques, \\cdot \\times \\le \\ge \\ne \\infty \\to',
     'the formula it becomes: the symbols both share move, the others leave and arrive, over the progress': 'la formule qu’elle devient : les symboles partagés glissent, les autres partent et arrivent, sur la progression',
     'the font\'s glyph table, copied into the project by the formula tool': 'la table de glyphes de la police, copiée dans le projet par l’outil formule',
     'the writing on, or the change': 'l’écriture, ou le changement',

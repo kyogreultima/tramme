@@ -43,7 +43,7 @@ import { project, findPlace, greatCircle, zoomPath, fold, toFrame, placeLabels, 
 import * as maps from '../../../plugins/maps.js';
 import { barsAt, meterAt, soundTime } from '../../../plugins/audiogram.js';
 import * as audiogram from '../../../plugins/audiogram.js';
-import { parseTex, layout, matchSymbols } from '../../../plugins/math.js';
+import { parseTex, layout, matchSymbols, termProgress, stepAt, formulasOf } from '../../../plugins/math.js';
 import * as math from '../../../plugins/math.js';
 import { resample, bestStart, marchingSquares, tornEdge, liquidField, pairContours, aligned, sheetOf } from '../../../plugins/matter.js';
 import * as matter from '../../../plugins/matter.js';
@@ -999,6 +999,50 @@ describe('math', () => {
       expect(out.text).toMatch(/STIX Two Math/);
       for (const b of boxesOf(next)) expect(inside(b, w, h)).toBe(true);
     }
+  });
+
+  it('steps through a derivation term by term, a term lit or framed (plan P10.1)', async () => {
+    // a mark round its glyphs: their ink inside its box, the box wider for a frame
+    const L = layout(parseTex('2x + ' + B + 'hl{3} = ' + B + 'boxed{7}'), 48, glyphs);
+    expect(L.marks.map((m: any) => m.kind)).toEqual(['hl', 'boxed']);
+    for (const m of L.marks as any[]) for (const q of L.placed.slice(m.from, m.to)) {
+      const b = glyphs.glyphs[q.glyph].bounds;
+      expect(q.x + b[0] * q.scale).toBeGreaterThanOrEqual(m.x);
+      expect(q.x + b[2] * q.scale).toBeLessThanOrEqual(m.x + m.w);
+      expect(q.y + b[1] * q.scale).toBeGreaterThanOrEqual(m.y);
+      expect(q.y + b[3] * q.scale).toBeLessThanOrEqual(m.y + m.h);
+    }
+    // the terms: 2x, + 3, = 7; the frame keeps its glyphs' ids, so the 7 matches a 7 that is not framed
+    expect(L.terms).toBe(3);
+    expect(L.placed.map((q: any) => q.term)).toEqual([0, 0, 1, 1, 2, 2]);
+    expect(L.placed.map((q: any) => q.id)).toEqual(layout(parseTex('2x + 3 = 7'), 48, glyphs).placed.map((q: any) => q.id));
+    // the first term moves first, the last starts once the others are on their way
+    expect(termProgress(0.3, 0, 3)).toBeGreaterThan(termProgress(0.3, 2, 3));
+    expect(termProgress(0.3, 2, 3)).toBe(0);
+    expect([termProgress(1, 0, 3), termProgress(1, 2, 3)]).toEqual([1, 1]);
+    // where a layer stands: its TeX and its steps, one a line
+    expect(formulasOf({ tex: 'a', steps: 'b\n\n c ' })).toEqual(['a', 'b', 'c']);
+    expect([stepAt(3, 0), stepAt(3, 1.25), stepAt(3, 9)]).toEqual([{ from: 0, to: 1, f: 0 }, { from: 1, to: 2, f: 0.25 }, { from: 1, to: 2, f: 1 }]);
+    // drawn at every step: a lit band filled behind, a frame stroked round
+    for (const step of [0, 0.5, 1, 1.5, 2, 3]) {
+      const ctx = recorder();
+      math.nodes[0].render.canvas2d!(ctx, { tex: '2x + 3 = 7', steps: '2x = 7 - 3\n2x = ' + B + 'hl{4}\nx = ' + B + 'boxed{2}', step, glyphs: 'g', progress: 1, size: 48, colours: {}, fill: '#fff', accent: '#2ec4b6', accent2: '#2ec4b6' } as never, { layerId: 'f', t: 1, frame: 30, fps: 30, width: 1920, height: 1080, duration: 6, asset: () => glyphs, assetInfo: () => ({}), assetUrl: () => '' } as never);
+      const n = ctx.calls.filter((c) => c.startsWith('roundRect(')).length;
+      // the lit 4 arrives with the second step; at the end the frame round the 2 takes over
+      expect(n, String(step)).toBe(step >= 1.5 ? 1 : 0);
+    }
+    // the tool: the first formula written on, then each step a change held long enough to read
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 8 });
+    const out = await runTool(math.tools[0], doc, { tex: '2x + 3 = 7', steps: ['2x = 7 - 3', '2x = 4', 'x = ' + B + 'boxed{2}'] });
+    const f = (out.ops.find((o: any) => o.path.startsWith('/compositions/')) as any).value.layers.f;
+    expect(f.props.steps.split('\n')).toHaveLength(3);
+    const keys = f.props.step.$k as { t: number; v: number }[];
+    expect(keys.map((k) => k.v)).toEqual([0, 1, 1, 2, 2, 3]);
+    for (let i = 1; i < keys.length; i++) expect(keys[i].t).toBeGreaterThan(keys[i - 1].t);
+    expect(keys[0].t).toBeGreaterThanOrEqual(f.props.progress.$k[1].t);
+    expect(keys[keys.length - 1].t).toBeLessThan(f.out);
+    expect(out.text).toMatch(/3 steps term by term/);
+    await expect(runTool(math.tools[0], doc, { tex: 'a', steps: ['b', B + 'foo'] })).rejects.toThrow(/step 2/);
   });
 });
 

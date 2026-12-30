@@ -2110,6 +2110,13 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **P10 · Mathématiques** `amélioration` `lu` `M`
   - `math` écrit les formules. Ajouter : passage d'une étape à la suivante terme à terme, surlignage d'un terme, encadré, tableau de variation, vecteurs, matrices, géométrie (points, droites, cercles liés), graphe d'une fonction avec tangente et aire. Comparer le rendu avec KaTeX (MIT) sur 60 formules.
+  - Découpée en cinq sous-cases (plus de dix fichiers et cinq sujets distincts) :
+  - [x] **P10.1** Étapes et mise en avant : une suite de formules (`steps`) qui passe de l'une à l'autre terme par terme ; `\hl{}` surligne un terme ; `\boxed{}` l'encadre.
+    - **Fait** : une formule prend une suite d'étapes (une par ligne, réglage « Étape » : 0 la formule de départ, 1 la première étape, 1,5 la moitié du chemin vers la deuxième) ; d'une étape à la suivante les symboles partagés glissent terme par terme (la formule coupée à ses + − = et signes de relation, chaque terme parti un peu après le précédent), les autres partent et arrivent ; `\hl{}` pose une bande de l'accent derrière un terme, `\boxed{}` l'encadre, la marque suit son terme d'une étape à l'autre. L'outil formule prend « steps » : la première écrite, puis chaque étape tenue le temps de la lire. Pack math en 1.1.0. Vérifié : tests unitaires et pixels dans Chrome (bande de l'accent, cadre, termes qui partent l'un après l'autre). L'espacement autour de = et + est repris en P10.5.
+  - [ ] **P10.2** Vecteurs, matrices, tableau de variation : `\vec{}`, `\overrightarrow{}`, les matrices `bmatrix`, `vmatrix`, `matrix` ; un tableau de variation (valeurs de x, signe de la dérivée, flèches de variation) tracé pas à pas.
+  - [ ] **P10.3** Géométrie : points, segments, droites et cercles définis les uns par les autres, qui suivent quand un point bouge ; noms des points ; tracé dans l'ordre.
+  - [ ] **P10.4** Graphe d'une fonction : axes et graduations, courbe tracée, tangente en un point qui glisse, aire sous la courbe entre deux bornes ; l'expression lue par un évaluateur sûr (sans `eval`).
+  - [ ] **P10.5** Comparaison avec KaTeX (MIT) sur 60 formules : un script qui mesure, formule par formule, les écarts de taille et de position, et une planche côte à côte ; les écarts les plus gros corrigés, les autres notés.
 
 - [ ] **P11 · Interfaces animées** `amélioration` `lu` `M`
   - Le pack `interface` compte 10 éléments et `walkthrough` deux. Ajouter : champ qui se remplit, liste déroulante, onglets, menu, fenêtre, calendrier, barre de recherche, lecteur, profil, message, carte de paiement neutre, paramètres, tableau de bord ; thèmes clair et sombre ; états animés (survol, appui, chargement, succès, erreur).
