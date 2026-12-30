@@ -391,6 +391,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Five checks from the ten defects the bench's films came back with: an empty frame, a flat plate, the same entrance everywhere, type and palettes that sprawl (docs/ten-defects.md).
 - Short instructions and six tools for small models (30 billion parameters or fewer), their tool calls mended, and twenty simple tasks to measure them with a local model (bench/small.ts).
 - Plain commands without a model: sixty French and English sentences (title in the centre, cut the first seconds, a background colour, a fade…) done at once, offline and free; the rest goes to the assistant.
+- tramme mcp: an MCP server for other agents that opens, reads, changes, checks and renders a project folder with the editor's limits (docs/mcp.md).
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

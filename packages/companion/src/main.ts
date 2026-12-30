@@ -17,6 +17,8 @@ each on its own login (Claude Code, Codex, Antigravity).
   --renew   a new pairing token (the editors are paired again)
 `;
 
+export { projectMcp, type ProjectMcpOptions } from './project-mcp.ts';
+
 export interface CompanionArgs { help: boolean; version: boolean; port?: number; origins: string[]; renew: boolean }
 
 /** the arguments of the command line, `agent` first or not */

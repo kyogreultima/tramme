@@ -26,6 +26,7 @@
 //   tramme check-media <file> [--width n --height n --fps n --frames n --duration s] [--json] [--timeout ms]
 //   tramme compare  <ref> <test> [--diff dir] [--threshold 16]     files, or folders paired by time
 //   tramme schema   [--out schema/tramme-1.schema.json]
+//   tramme mcp      [<folder>]                                         an MCP server on stdin/stdout for other agents: open, read, change, check, render a project (docs/mcp.md)
 //   tramme agent    [--origin https://app.example] [--port 4317] [--renew]   the local companion of the editor's assistant (Claude Code, Codex or the Antigravity CLI of this computer), packages/companion
 // <doc> is a project folder (its document.tramme.json) or a document file.
 
@@ -65,7 +66,7 @@ const asDoc = (p?: string) => {
   // a folder of a former name (document.trame.json, document.emotion.json) is read as well
   return [DOCUMENT, ...LEGACIES.map((l) => l.document)].map((d) => path.join(p, d)).find((f) => fs.existsSync(f)) ?? p;
 };
-if (!['compare', 'import', 'pack', 'unpack', 'bench', 'load', 'agent', 'check-media', 'cloud-export'].includes(cmd)) pos[0] = asDoc(pos[0])!;
+if (!['compare', 'import', 'pack', 'unpack', 'bench', 'load', 'agent', 'mcp', 'check-media', 'cloud-export'].includes(cmd)) pos[0] = asDoc(pos[0])!;
 const num = (k: string) => (flags[k] === undefined ? undefined : Number(flags[k]));
 const str = (k: string) => (typeof flags[k] === 'string' ? (flags[k] as string) : undefined);
 /** --hdr: pq or hlg, nothing else */
@@ -477,11 +478,13 @@ const COMMANDS: Record<string, () => Promise<void> | void> = {
     if (!result.ok) process.exitCode = 1;
   },
   agent: async () => { const { companionCommand } = await import('@tramme/companion'); await companionCommand(rest); },
+  // Tramme for other agents (plan R13): an MCP server on stdin and stdout over a project folder; this command line checks and renders for it
+  mcp: async () => { const { projectMcp } = await import('@tramme/companion'); await projectMcp({ folder: pos[0], cli: [process.execPath, ...process.execArgv, process.argv[1]] }).serve(); },
 };
 
 const run = COMMANDS[cmd];
 if (!run) {
-  console.log('usage: tramme <validate|check|still|render|export|import|pack|unpack|nodes|compare|schema|bench|load|check-media|cloud-export|agent> ... (see the header of packages/cli/src/main.ts)');
+  console.log('usage: tramme <validate|check|still|render|export|import|pack|unpack|nodes|compare|schema|bench|load|check-media|cloud-export|agent|mcp> ... (see the header of packages/cli/src/main.ts)');
   process.exit(cmd ? 1 : 0);
 }
 try {

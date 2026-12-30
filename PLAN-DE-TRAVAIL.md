@@ -2299,8 +2299,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
   - « titre au centre », « coupe les 2 premières secondes », « fond bleu nuit », « ajoute un fondu » : 60 phrases françaises et anglaises reconnues par des règles, exécutées tout de suite, hors ligne et sans coût ; ce qui n'est pas reconnu part à l'assistant.
   - **Fait** : plain-commands.ts : des règles lisent le titre au centre ou contre un bord, couper les premières ou dernières secondes (ce qui joue reste à sa place), la durée, la couleur du fond, un fondu (au début, à la fin, les deux), un titre et ses mots, la couleur, la taille, la transparence, supprimer ; en français et en anglais, avec ou sans « s'il te plaît » ; faites tout de suite, un pas d'annulation, une ligne dans la conversation, même sans assistant ; le reste part à l'assistant. Tests : soixante phrases (trente par langue) et ce qu'elles font, ce qui n'est pas lu, et la boîte du vrai éditeur sans modèle.
 
-- [ ] **R13 · Accès par d'autres agents** `amélioration` `lu` `M`
+- [x] **R13 · Accès par d'autres agents** `amélioration` `lu` `M`
   - Le compagnon expose les outils. Documenter un serveur MCP complet (ouvrir un projet, lire, modifier, contrôler, rendre), avec un exemple de bout en bout en ligne de commande, et les mêmes limites que dans l'éditeur.
+  - **Fait** : `tramme mcp [<dossier>]` : un serveur MCP sur l'entrée et la sortie standard (packages/companion/src/project-mcp.ts, avec le SDK MCP du compagnon) ouvre un dossier de projet, le lit (get_document, list_nodes), le change (apply_changes : patch JSON appliqué, validé, écrit seulement s'il est valide), le contrôle (check) et le rend (render_still, render), par la ligne de commande qui n'exécute jamais le code d'un projet hors du bac à sable ; rien hors du dossier, rendus sous renders/. docs/mcp.md : les outils, les limites, une séance de bout en bout dans un terminal (essayée) et l'ajout dans Claude Code. Test de bout en bout avec le client du SDK (packages/companion/test/project-mcp.test.ts).
 
 ## S. Accueil, modèles et prise en main
 
