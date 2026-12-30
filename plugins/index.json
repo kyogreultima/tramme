@@ -43,7 +43,7 @@
       "Add a chart": "Ajouter un graphique",
       "a bar, line, donut, race, scatter or function chart from a JSON data set of the project or from a CSV (separators, quotes and decimal commas read), sized and placed in the composition, with an optional title above it": "un histogramme, une courbe, un anneau, une course, un nuage ou une fonction depuis un jeu de données JSON du projet ou depuis un CSV (séparateurs, guillemets et virgules décimales lus), dimensionné et placé dans la composition, avec un titre optionnel au-dessus"
     },
-    "version": "1.9.0",
+    "version": "1.10.0",
     "entries": [
       {
         "name": "chart.bar",
@@ -124,6 +124,21 @@
         "name": "chart.pictogram",
         "kind": "node",
         "line": "a share said as people (« 7 people in 10 »)"
+      },
+      {
+        "name": "chart.sankey",
+        "kind": "node",
+        "line": "where something goes and in what amounts (a budget into its uses, visitors through pages, energy through a sy…"
+      },
+      {
+        "name": "chart.gantt",
+        "kind": "node",
+        "line": "the steps of a project in time, how they overlap and where today stands"
+      },
+      {
+        "name": "chart.bump",
+        "kind": "node",
+        "line": "who leads at each moment and how the order changes (a league over the seasons, apps by downloads each month)"
       },
       {
         "name": "chart.race",

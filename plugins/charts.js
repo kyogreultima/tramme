@@ -1684,8 +1684,191 @@ const pictogramNode = {
   },
 };
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.9.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
-export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
+
+/* ---------- Sankey, Gantt, bump chart (plan P4.5) ---------- */
+
+/**
+ * A Sankey diagram laid out: each node at the depth of the longest path that reaches it, as tall as the larger of
+ * what comes in and what goes out, the columns stacked with gaps at one scale; each link a band from its source's
+ * right to its target's left, as wide as its value, its ends stacked in the order of the links.
+ */
+export function sankeyLayout(links, w, h, nodeW = 16, gap = 10) {
+  const flows = links.filter((l) => l && l.source !== undefined && l.target !== undefined && l.source !== l.target && l.value > 0);
+  const names = [...new Set(flows.flatMap((l) => [String(l.source), String(l.target)]))];
+  const node = new Map(names.map((n) => [n, { name: n, depth: 0, into: 0, out: 0 }]));
+  for (const l of flows) { node.get(String(l.source)).out += l.value; node.get(String(l.target)).into += l.value; }
+  // depths: the longest path from a source, cycles cut after as many passes as there are nodes
+  for (let pass = 0; pass < names.length; pass++) {
+    let moved = false;
+    for (const l of flows) { const a = node.get(String(l.source)), b = node.get(String(l.target)); if (b.depth < a.depth + 1 && a.depth + 1 < names.length) { b.depth = a.depth + 1; moved = true; } }
+    if (!moved) break;
+  }
+  const depth = Math.max(0, ...[...node.values()].map((n) => n.depth));
+  const columns = Array.from({ length: depth + 1 }, (_, d) => names.map((n) => node.get(n)).filter((n) => n.depth === d));
+  const value = (n) => Math.max(n.into, n.out);
+  const k = Math.min(...columns.map((c) => (h - gap * (c.length - 1)) / (c.reduce((a, n) => a + value(n), 0) || 1)));
+  columns.forEach((c, d) => {
+    const total = c.reduce((a, n) => a + value(n), 0) * k + gap * (c.length - 1);
+    let y = (h - total) / 2;
+    for (const n of c) { n.x = depth ? (d * (w - nodeW)) / depth : (w - nodeW) / 2; n.y = y; n.h = value(n) * k; y += n.h + gap; n.outAt = n.y; n.inAt = n.y; }
+  });
+  const laid = flows.map((l) => {
+    const a = node.get(String(l.source)), b = node.get(String(l.target)), width = l.value * k;
+    const out = { source: a.name, target: b.name, value: l.value, width, x0: a.x + nodeW, y0: a.outAt + width / 2, x1: b.x, y1: b.inAt + width / 2 };
+    a.outAt += width; b.inAt += width;
+    return out;
+  });
+  return { nodes: names.map((n) => { const x = node.get(n); return { name: n, depth: x.depth, x: x.x, y: x.y, h: x.h, value: value(x) }; }), links: laid };
+}
+
+/** the ranks of each series at each label (1 the highest), an empty value left out of that label's ranking */
+export function bumpRanks(series) {
+  const n = series[0]?.values.length ?? 0;
+  const ranks = series.map(() => new Array(n).fill(null));
+  for (let i = 0; i < n; i++) {
+    const order = series.map((s, k) => ({ k, v: s.values[i] })).filter((x) => Number.isFinite(x.v)).sort((a, b) => b.v - a.v || a.k - b.k);
+    order.forEach((x, r) => { ranks[x.k][i] = r + 1; });
+  }
+  return ranks;
+}
+
+/** a date (YYYY-MM-DD) or a number as a number on a time line: days since 1970 for a date */
+const timeOf = (v) => (typeof v === 'number' ? v : typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? Date.UTC(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10)) / 86400000 : NaN);
+
+const sankeyNode = {
+  type: 'chart.sankey', title: 'Sankey', category: 'Charts', ...BOX,
+  ai: { when: 'where something goes and in what amounts (a budget into its uses, visitors through pages, energy through a system)', avoid: 'more than 20 nodes; flows that loop back' },
+  props: sized({
+    data: DATA,
+    sourceColumn: { type: 'string', format: 'column', columnsOf: 'data', default: '', label: 'From column', group: 'Data', animatable: false, description: 'the column of where each flow comes from; empty: the first column of words' },
+    targetColumn: { type: 'string', format: 'column', columnsOf: 'data', default: '', label: 'To column', group: 'Data', animatable: false, description: 'the column of where it goes; empty: the second column of words' },
+    valueColumn: { ...BINDING.valueColumn, description: 'the column of the amounts; empty: the first column of numbers' }, filter: BINDING.filter,
+    values: { type: 'json', default: [{ source: 'Budget', target: 'Staff', value: 50 }, { source: 'Budget', target: 'Rent', value: 20 }, { source: 'Budget', target: 'Marketing', value: 30 }, { source: 'Marketing', target: 'Ads', value: 18 }, { source: 'Marketing', target: 'Events', value: 12 }], label: 'Values', animatable: false, description: '[{ source, target, value }, …] used when there is no data set' },
+    colors: { type: 'json', shape: 'colors', items: { type: 'color', default: '#2EC4B6' }, default: [], label: 'Colours', animatable: false, description: 'one per part, in order; empty: the chart\'s own' },
+    size: { type: 'vec2', default: [900, 500], label: 'Size', unit: 'px' },
+  }),
+  render: {
+    canvas2d(ctx, p, host) {
+      const { rows, columns } = tableOf_(rawOf(p, host));
+      const named = (k) => columns.find((c) => c.key.toLowerCase() === String(k ?? '').trim().toLowerCase());
+      const words = columns.filter((c) => c.type !== 'number');
+      const src = named(p.sourceColumn) ?? named('source') ?? words[0], dst = named(p.targetColumn) ?? named('target') ?? words.find((c) => c !== src), val = named(p.valueColumn) ?? named('value') ?? columns.find((c) => c.type === 'number');
+      const [w, h] = p.size;
+      if (!src || !dst || !val || w <= 0 || h <= 0) return;
+      const size = p.labelSize || Math.round(Math.min(w, h) * 0.035), nodeW = Math.max(8, w * 0.018);
+      const { nodes, links } = sankeyLayout(rows.filter((r) => rowPasses(r, p.filter)).map((r) => ({ source: r[src.key], target: r[dst.key], value: Number(r[val.key]) })), w, h - size * 0.5, nodeW, Math.max(6, h * 0.025));
+      if (!nodes.length) return;
+      const g = grown(host, 1), colour = (i) => (Array.isArray(p.colors) && p.colors[i]) || SERIES_COLOURS[i % SERIES_COLOURS.length];
+      const index = new Map(nodes.map((n, i) => [n.name, i]));
+      ctx.save(); ctx.translate(-w / 2, -h / 2 + size * 0.25);
+      for (const l of links) {
+        const mx = (l.x0 + l.x1) / 2, x1 = l.x0 + (l.x1 - l.x0) * g;
+        ctx.strokeStyle = colour(index.get(l.source)); ctx.globalAlpha = 0.42; ctx.lineWidth = Math.max(1, l.width);
+        ctx.beginPath(); ctx.moveTo(l.x0, l.y0); ctx.bezierCurveTo(Math.min(mx, x1), l.y0, Math.min(mx, x1), l.y1, x1, l.y1); ctx.stroke();
+      }
+      ctx.globalAlpha = 1; ctx.font = FONT(p, host, size); ctx.textBaseline = 'middle';
+      nodes.forEach((n, i) => {
+        ctx.fillStyle = colour(i); ctx.fillRect(n.x, n.y, nodeW, Math.max(1, n.h));
+        ctx.fillStyle = LABEL; const right = n.x < w / 2; ctx.textAlign = right ? 'left' : 'right';
+        ctx.fillText(`${n.name} ${fmt(n.value)}`, right ? n.x + nodeW + size * 0.4 : n.x - size * 0.4, n.y + n.h / 2);
+      });
+      ctx.restore();
+    },
+  },
+};
+
+const ganttNode = {
+  type: 'chart.gantt', title: 'Gantt', category: 'Charts', ...BOX,
+  ai: { when: 'the steps of a project in time, how they overlap and where today stands', avoid: 'more than 15 tasks on one screen' },
+  props: sized({
+    data: DATA, labelColumn: { ...BINDING.labelColumn, description: 'the column of the tasks; empty: the first column of words' },
+    startColumn: { type: 'string', format: 'column', columnsOf: 'data', default: '', label: 'Start column', group: 'Data', animatable: false, description: 'the column of the starts (dates or numbers); empty: the first column of dates' },
+    endColumn: { type: 'string', format: 'column', columnsOf: 'data', default: '', label: 'End column', group: 'Data', animatable: false, description: 'the column of the ends; empty: the second column of dates' },
+    filter: BINDING.filter,
+    values: { type: 'json', default: [{ task: 'Script', start: '2025-03-03', end: '2025-03-10' }, { task: 'Shoot', start: '2025-03-10', end: '2025-03-14' }, { task: 'Edit', start: '2025-03-12', end: '2025-03-24' }, { task: 'Release', start: '2025-03-24', end: '2025-03-26' }], label: 'Values', animatable: false, description: '[{ task, start, end }, …] used when there is no data set' },
+    today: { type: 'string', default: '', label: 'Today', animatable: false, description: 'a date (YYYY-MM-DD) marked by a line; empty: none' },
+    fill: { type: 'paint', default: '#2EC4B6', label: 'Bars' },
+    size: { type: 'vec2', default: [900, 400], label: 'Size', unit: 'px' },
+  }),
+  render: {
+    canvas2d(ctx, p, host) {
+      const { rows, columns } = tableOf_(rawOf(p, host));
+      const named = (k) => columns.find((c) => c.key.toLowerCase() === String(k ?? '').trim().toLowerCase());
+      const dates = columns.filter((c) => c.type === 'date' || rows.some((r) => typeof r[c.key] === 'string' && /^\d{4}-\d{2}-\d{2}/.test(r[c.key])));
+      const label = named(p.labelColumn) ?? named('task') ?? columns.find((c) => !dates.includes(c) && c.type !== 'number');
+      const start = named(p.startColumn) ?? named('start') ?? dates[0], end = named(p.endColumn) ?? named('end') ?? dates.find((c) => c !== start);
+      const [w, h] = p.size;
+      if (!start || !end || w <= 0 || h <= 0) return;
+      const tasks = rows.filter((r) => rowPasses(r, p.filter)).map((r) => ({ label: label ? String(r[label.key] ?? '') : '', a: timeOf(r[start.key]), b: timeOf(r[end.key]) })).filter((t) => Number.isFinite(t.a) && Number.isFinite(t.b) && t.b >= t.a);
+      if (!tasks.length) return;
+      const lo = Math.min(...tasks.map((t) => t.a)), hi = Math.max(...tasks.map((t) => t.b)), size = p.labelSize || Math.round(Math.min(w, h / Math.max(4, tasks.length)) * 0.45);
+      const left = Math.min(w * 0.28, Math.max(...tasks.map((t) => t.label.length), 3) * size * 0.62), row = (h - size * 1.6) / tasks.length;
+      const x = (v) => left + ((v - lo) / (hi - lo || 1)) * (w - left), g = grown(host, 1);
+      ctx.save(); ctx.translate(-w / 2, -h / 2); ctx.font = FONT(p, host, size); ctx.textBaseline = 'middle';
+      tasks.forEach((t, i) => {
+        const y = size * 1.6 + row * i;
+        ctx.fillStyle = LABEL; ctx.textAlign = 'right'; ctx.fillText(t.label, left - size * 0.4, y + row / 2);
+        ctx.fillStyle = p.fill; ctx.fillRect(x(t.a), y + row * 0.18, Math.max(2, (x(t.b) - x(t.a)) * g), row * 0.64);
+      });
+      const today = timeOf(p.today);
+      if (Number.isFinite(today) && today >= lo && today <= hi) { ctx.strokeStyle = '#FF6B6B'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x(today), size * 1.2); ctx.lineTo(x(today), h); ctx.stroke(); }
+      if (typeof rows[0]?.[start.key] === 'string') {
+        ctx.fillStyle = 'rgba(160,160,160,0.95)'; ctx.textAlign = 'left';
+        const first = new Date(lo * 86400000).toISOString().slice(0, 10), last = new Date(hi * 86400000).toISOString().slice(0, 10);
+        ctx.fillText(first, left, size * 0.7); ctx.textAlign = 'right'; ctx.fillText(last, w, size * 0.7);
+      }
+      ctx.restore();
+    },
+  },
+};
+
+const bumpNode = {
+  type: 'chart.bump', title: 'Bump chart', category: 'Charts', ...BOX,
+  ai: { when: 'who leads at each moment and how the order changes (a league over the seasons, apps by downloads each month)', avoid: 'more than 8 names; values that matter more than ranks' },
+  props: sized({
+    data: DATA, labelColumn: { ...BINDING.labelColumn, description: 'the column of the moments (periods); empty: the first column of words' },
+    valueColumns: { type: 'string', default: '', label: 'Series columns', group: 'Data', animatable: false, description: 'the columns drawn, separated by commas; empty: every column of numbers' },
+    seriesColumn: { type: 'string', format: 'column', columnsOf: 'data', default: '', label: 'Column of series', group: 'Data', animatable: false, description: 'a table with one row per value: the column that names its series (the values then in the value column)' },
+    valueColumn: { ...BINDING.valueColumn, description: 'with a column of series: the column of the numbers' }, filter: BINDING.filter,
+    values: { type: 'json', default: [{ label: '2022', A: 30, B: 50, C: 20 }, { label: '2023', A: 45, B: 40, C: 35 }, { label: '2024', A: 60, B: 38, C: 52 }], label: 'Values', animatable: false, description: '[{ label, series: value, … }, …] used when there is no data set' },
+    colors: { type: 'json', shape: 'colors', items: { type: 'color', default: '#2EC4B6' }, default: [], label: 'Colours', animatable: false, description: 'one per series, in order; empty: the chart\'s own' },
+    size: { type: 'vec2', default: [900, 500], label: 'Size', unit: 'px' },
+  }),
+  render: {
+    canvas2d(ctx, p, host) {
+      const { labels, series } = multiOf(rawOf(p, host), p);
+      const [w, h] = p.size;
+      if (labels.length < 2 || !series.length || w <= 0 || h <= 0) return;
+      const ranks = bumpRanks(series), n = series.length, size = p.labelSize || Math.round(Math.min(w, h) * 0.04), g = grown(host, 1.2);
+      const left = size * 2, right = Math.min(w * 0.22, Math.max(...series.map((s) => s.name.length)) * size * 0.62 + size), top = size * 2;
+      const x = (i) => left + (i * (w - left - right)) / (labels.length - 1), y = (r) => top + ((r - 1) * (h - top - size)) / Math.max(1, n - 1);
+      ctx.save(); ctx.translate(-w / 2, -h / 2); ctx.font = FONT(p, host, size); ctx.textBaseline = 'middle';
+      labels.forEach((l, i) => { ctx.fillStyle = 'rgba(160,160,160,0.95)'; ctx.textAlign = 'center'; ctx.fillText(l, x(i), size * 0.8); });
+      const reach = g * (labels.length - 1);
+      series.forEach((s, k) => {
+        const colour = (Array.isArray(p.colors) && p.colors[k]) || SERIES_COLOURS[k % SERIES_COLOURS.length];
+        ctx.strokeStyle = colour; ctx.lineWidth = Math.max(3, size * 0.25); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        ctx.beginPath();
+        let pen = false;
+        ranks[k].forEach((r, i) => {
+          if (r === null || i > Math.ceil(reach)) { pen = false; return; }
+          const t = Math.min(1, reach - (i - 1)), prev = ranks[k][i - 1];
+          const px = pen && prev !== null && t < 1 ? x(i - 1) + (x(i) - x(i - 1)) * t : x(i), py = pen && prev !== null && t < 1 ? y(prev) + (y(r) - y(prev)) * t : y(r);
+          if (pen) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+          pen = true;
+        });
+        ctx.stroke();
+        ranks[k].forEach((r, i) => { if (r !== null && i <= reach + 1e-9) { ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(x(i), y(r), size * 0.42, 0, Math.PI * 2); ctx.fill(); } });
+        const last = ranks[k][labels.length - 1];
+        if (last !== null && g >= 1) { ctx.fillStyle = colour; ctx.textAlign = 'left'; ctx.fillText(`${last}. ${s.name}`, x(labels.length - 1) + size * 0.8, y(last)); }
+      });
+      ctx.restore();
+    },
+  },
+};
+
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.10.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, sankeyNode, ganttNode, bumpNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chartTool];
 export const checks = [chartCheck];
 export const presets = [
@@ -1712,6 +1895,17 @@ export const messages = {
     'Curve': 'Courbure', 'Fill under': 'Remplir dessous', 'Dots': 'Points', 'Draw over': 'Tracé en', 'Text colour': 'Couleur du texte',
     'Thickness': 'Épaisseur', 'Centre text': 'Texte central', 'Percents': 'Pourcentages',
     'Data set': 'Jeu de données', 'Chart title': 'Titre du graphique', 'Add a chart': 'Ajouter un graphique',
+    'Sankey': 'Sankey', 'Gantt': 'Gantt', 'Bump chart': 'Classement', 'From column': 'Colonne de départ', 'To column': 'Colonne d’arrivée', 'Start column': 'Colonne des débuts', 'End column': 'Colonne des fins', 'Today': 'Aujourd’hui',
+    'the column of where each flow comes from; empty: the first column of words': 'la colonne d’où vient chaque flux ; vide : la première colonne de mots',
+    'the column of where it goes; empty: the second column of words': 'la colonne où il va ; vide : la deuxième colonne de mots',
+    'the column of the amounts; empty: the first column of numbers': 'la colonne des montants ; vide : la première colonne de nombres',
+    '[{ source, target, value }, …] used when there is no data set': '[{ source, target, value }, …] utilisées quand il n’y a pas de jeu de données',
+    'the column of the tasks; empty: the first column of words': 'la colonne des tâches ; vide : la première colonne de mots',
+    'the column of the starts (dates or numbers); empty: the first column of dates': 'la colonne des débuts (dates ou nombres) ; vide : la première colonne de dates',
+    'the column of the ends; empty: the second column of dates': 'la colonne des fins ; vide : la deuxième colonne de dates',
+    '[{ task, start, end }, …] used when there is no data set': '[{ tâche, début, fin }, …] utilisées quand il n’y a pas de jeu de données',
+    'a date (YYYY-MM-DD) marked by a line; empty: none': 'une date (AAAA-MM-JJ) marquée d’une ligne ; vide : aucune',
+    'the column of the moments (periods); empty: the first column of words': 'la colonne des moments (périodes) ; vide : la première colonne de mots',
     'Histogram': 'Histogramme des valeurs', 'Box plot': 'Boîte à moustaches', 'Population pyramid': 'Pyramide des âges', 'Pictogram': 'Pictogrammes', 'Bins': 'Classes', 'Boxes': 'Boîtes', 'Group column': 'Colonne des groupes',
     'Left': 'Gauche', 'Right': 'Droite', 'How many': 'Combien', 'Out of': 'Sur', 'Symbol': 'Symbole', 'Per row': 'Par ligne', 'Filled': 'Pleins', 'Empty': 'Vides', 'person': 'personne', 'circle': 'rond', 'square': 'carré',
     'the column of the numbers counted; empty: the first column of numbers': 'la colonne des nombres comptés ; vide : la première colonne de nombres',

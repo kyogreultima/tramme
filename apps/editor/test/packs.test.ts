@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
-import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy } from '../../../plugins/charts.js';
+import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks } from '../../../plugins/charts.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
@@ -1123,6 +1123,21 @@ describe('charts', () => {
     expect(boxStats([1, 2, 3, 4, 5, 6, 7, 8, 100])).toEqual({ q1: 3, median: 5, q3: 7, low: 1, high: 8, outliers: [100] });
     expect(boxStats([1, 2, 3, 4])).toMatchObject({ q1: 1.75, median: 2.5, q3: 3.25 });
     expect(numbersBy([{ team: 'A', t: 1 }, { team: 'B', t: 2 }, { team: 'A', t: null }], { labelColumn: 'team', valueColumn: 't' })).toEqual([{ label: 'A', values: [1] }, { label: 'B', values: [2] }]);
+  });
+
+  it('lays Sankey flows and bump ranks (plan P4.5)', () => {
+    const { nodes, links } = sankeyLayout([{ source: 'B', target: 'S', value: 50 }, { source: 'B', target: 'M', value: 30 }, { source: 'M', target: 'A', value: 18 }, { source: 'X', target: 'X', value: 5 }], 900, 500, 16, 10);
+    expect(nodes.map((n: { name: string; depth: number }) => [n.name, n.depth])).toEqual([['B', 0], ['S', 1], ['M', 1], ['A', 2]]);
+    const k = nodes[0].h / 80;
+    expect(nodes[1].h / k).toBeCloseTo(50, 6);
+    // a node's flows leave it stacked, each as wide as its value, the first at its top
+    expect(links[0].width / k).toBeCloseTo(50, 6);
+    expect(links[0].y0).toBeCloseTo(nodes[0].y + links[0].width / 2, 6);
+    expect(links[1].y0).toBeCloseTo(nodes[0].y + links[0].width + links[1].width / 2, 6);
+    expect(links[2].x1).toBe(nodes[3].x);
+    // the tallest column fills the height with its gaps
+    expect(nodes[1].h + nodes[2].h + 10).toBeCloseTo(500, 6);
+    expect(bumpRanks([{ values: [30, 45, 60] }, { values: [50, 40, 38] }, { values: [20, 35, NaN] }])).toEqual([[2, 1, 1], [1, 2, 2], [3, 3, null]]);
   });
 
   it('1.1: reads a CSV the way spreadsheets write them', () => {
