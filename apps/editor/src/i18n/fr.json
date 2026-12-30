@@ -8972,5 +8972,8 @@
     "empty": "Rien d’appris pour l’instant.",
     "eraseAll": "Effacer tout mon goût",
     "eraseProject": "Effacer le goût de ce projet"
+  },
+  "plain": {
+    "done": "C’est fait tout de suite, sans l’assistant. Ctrl+Z l’annule."
   }
 }

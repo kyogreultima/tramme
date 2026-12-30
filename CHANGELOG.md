@@ -390,6 +390,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - The person's taste: typefaces, colours, motions and pace learnt from the proposals kept and refused, and words never to write, kept on the device, shown and erased in Settings › Taste, given to the assistant in a few lines.
 - Five checks from the ten defects the bench's films came back with: an empty frame, a flat plate, the same entrance everywhere, type and palettes that sprawl (docs/ten-defects.md).
 - Short instructions and six tools for small models (30 billion parameters or fewer), their tool calls mended, and twenty simple tasks to measure them with a local model (bench/small.ts).
+- Plain commands without a model: sixty French and English sentences (title in the centre, cut the first seconds, a background colour, a fade…) done at once, offline and free; the rest goes to the assistant.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

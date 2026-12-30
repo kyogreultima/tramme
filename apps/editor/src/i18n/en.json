@@ -6306,5 +6306,8 @@
     "empty": "Nothing learnt yet.",
     "eraseAll": "Erase all my taste",
     "eraseProject": "Erase this project's taste"
+  },
+  "plain": {
+    "done": "Done at once, without the assistant. Ctrl+Z takes it back."
   }
 }

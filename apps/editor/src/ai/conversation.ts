@@ -5,6 +5,7 @@
 // they come, the proposal is applied or refused (undoable like any edit), and
 // the user is told when a long turn is over.
 
+import { plainCommand } from '../plain-commands.ts';
 import { prefs } from '../settings.ts';
 import { learn } from '../taste.ts';
 import { failureAction, failureKind, failureText, said, turnRunning } from './failure-text.ts';
@@ -17,7 +18,7 @@ import { paused, uid } from './calls.ts';
 import { opLine } from './tools.ts';
 import { attaching, pending } from '../attachments.ts';
 import { enqueue, flushQueue, held, queue, written, type Queued } from './queue.ts';
-import { acceptProposal, commit, comp, propose, rejectProposal, S, toast, uiTime } from '../state.ts';
+import { acceptProposal, commit, comp, propose, rejectProposal, S, select, toast, uiTime } from '../state.ts';
 import { applyOps, type TrammeDoc } from '@tramme/core';
 import { partKey, partOps, proposalParts, remainingOps, type ProposalPart } from '../proposal-parts.ts';
 import { clip, layerName, timecode } from '../model.ts';
@@ -100,9 +101,23 @@ export async function send(text: string, opts: { commands?: Called[]; anchor?: A
   if ((!text.trim() && !atts.length) || attaching.peek()) return;
   // a turn runs: the message waits for its end (a command stays unavailable meanwhile)
   if (running.peek()) { if (!command) enqueue(text, anchor); return; }
+  // a plain command the rules read is done at once, without the assistant (plan R12)
+  if (!command && !atts.length && !anchor?.layers && plainNow(text)) return;
   // messages kept by a stop leave first, the new one with them
   if (queue.peek().length && !command) { await flushQueue({ text, anchor }); return; }
   await startTurn([written(text, anchor)], command);
+}
+
+/** a plain command done at once (plan R12): the message, the change as one step of undo, a line saying so */
+export function plainNow(text: string): boolean {
+  const made = plainCommand(text, S.doc.peek(), S.compId.peek(), S.selection.peek());
+  if (!made) return false;
+  const label = clip(text.trim(), 60);
+  if (!commit(label, made.ops)) return false;
+  if (made.select) select(made.select);
+  chat.value = [...chat.value, { id: uid(), role: 'user', text, context: contextLine().text, at: S.time.peek() }, { id: uid(), role: 'assistant', text: t('plain.done') }];
+  saveChat(chat.value).catch(() => {});
+  return true;
 }
 
 /** one turn of the agent for these messages (one, or the queue's), each shown as written and sent with its own context */

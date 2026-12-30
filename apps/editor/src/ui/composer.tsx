@@ -4,6 +4,7 @@
 // the message). What the message is about rides with it (the studio adds the
 // scene and the point of the picture a note is pinned on).
 
+import { plainCommand } from '../plain-commands.ts';
 import { askingAbout } from './ask-layer.ts';
 import { estimate, journal, shortLength, shortTokens } from '../spend.ts';
 import type { ComponentChildren, RefObject } from 'preact';
@@ -280,7 +281,8 @@ export function Composer({ placeholder, anchor, tools, context, onSent, area: gi
     if (direct) { run(); return; }
     if (cmd?.kind === 'tool' && !parsed!.rest) { toast(t('assistant.fillRequired')); return; }
     if (/^\/[\w.-]+$/.test(v) && !named.length) { toast(t('assistant.noCommand')); return; }
-    if (!available) return;
+    // with no assistant, a plain command the rules read still goes (plan R12)
+    if (!available && !(named.length === 0 && plainCommand(v, S.doc.peek(), S.compId.peek(), S.selection.peek()))) return;
     setText('');
     // a command typed whole and sent counts as used, as one picked from the menu
     for (const c of named) commandUsed(c.name);
