@@ -20,6 +20,8 @@ describe('the marks', () => {
     expect(MARKS.map((x) => x.id)).toEqual(expect.arrayContaining(['circle-hand', 'underline-hand', 'brackets']));
     // F7.2: aim, magnify, light, number, list, separate
     expect(MARKS.filter((x) => x.family === 'focus').map((x) => x.id)).toEqual(['target-frame', 'magnifier', 'spotlight-dim', 'step-number', 'bullets', 'separator']);
+    // F7.3: bubbles, banners, badges, stars, a « new » ribbon
+    expect(MARKS.filter((x) => x.family === 'labels').map((x) => x.id)).toEqual(['bubble', 'banner', 'badge', 'stars', 'ribbon-new']);
   });
 
   it('lay valid layers inside the frame, in the accent, from the playhead to their end', () => {
@@ -41,7 +43,9 @@ describe('the marks', () => {
         if (p.layer.type === 'adjust') continue;
         expect(p.box, `${x.id} ${p.id}`).not.toBeNull();
         const b = p.box!;
-        expect(b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h <= h, `${x.id} ${w}x${h} ${JSON.stringify(b)}`).toBe(true);
+        // the corner ribbon runs off the corner, as such ribbons do: its middle in the frame
+        if (x.id === 'ribbon-new') expect(b.x + b.w / 2 < w && b.y + b.h / 2 > 0, x.id).toBe(true);
+        else expect(b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h <= h, `${x.id} ${w}x${h} ${JSON.stringify(b)}`).toBe(true);
         expect(p.opacity, x.id).toBeCloseTo(1, 2);
       }
       // gone at its end
@@ -81,5 +85,15 @@ describe('the marks', () => {
     expect(Object.values(list.layers).filter((l) => l.type === 'text').map((l) => l.props?.text)).toEqual(['One', 'Two', 'Three', 'Four']);
     const step = applyOps(doc, markOps(doc, doc.root, reg, 'step-number', 0, 3, '2').ops).doc.compositions[doc.root];
     expect(Object.values(step.layers).find((l) => l.type === 'text')?.props?.text).toBe('2');
+  });
+
+  it('label with the words given: a bubble, a banner, a badge, three stars of five lit', () => {
+    const doc = newProject({ name: 'T', width: 1080, height: 1920, fps: 30, duration: 10 }).doc;
+    const texts = (id: string, words?: string) => Object.values(applyOps(doc, markOps(doc, doc.root, reg, id, 0, 3, words).ops).doc.compositions[doc.root].layers).filter((l) => l.type === 'text').map((l) => l.props?.text);
+    expect(texts('bubble', 'Hi there')).toEqual(['Hi there']);
+    expect(texts('banner', 'Top ten')).toEqual(['TOP TEN']);
+    expect(texts('ribbon-new', 'Nouveau')).toEqual(['NOUVEAU']);
+    const stars = Object.values(applyOps(doc, markOps(doc, doc.root, reg, 'stars', 0, 3, '3').ops).doc.compositions[doc.root].layers);
+    expect(stars.map((l) => (l.props?.fill ? 'lit' : 'out'))).toEqual(['lit', 'lit', 'lit', 'out', 'out']);
   });
 });

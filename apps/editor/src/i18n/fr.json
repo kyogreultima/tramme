@@ -8691,6 +8691,10 @@
   },
   "marks": {
     "bulletsSample": "Premier point ; Deuxième point ; Troisième point",
+    "bubbleSample": "Regardez ça !",
+    "bannerSample": "Le meilleur de l’année",
+    "badgeSample": "Nouveau",
+    "ribbonSample": "Nouveau",
     "listed": "Repères listés",
     "made": "Repère : {name}",
     "family": {
@@ -8714,7 +8718,12 @@
       "spotlight-dim": "Projecteur",
       "step-number": "Numéro d’étape",
       "bullets": "Puces",
-      "separator": "Séparateur"
+      "separator": "Séparateur",
+      "bubble": "Bulle",
+      "banner": "Bannière",
+      "badge": "Badge",
+      "stars": "Étoiles",
+      "ribbon-new": "Ruban « nouveau »"
     }
   }
 }

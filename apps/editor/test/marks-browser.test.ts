@@ -70,6 +70,13 @@ it.skipIf(!CHROME)('a magnifying glass makes the picture under it bigger, a spot
     const mean = (g: (x: number, y: number) => number, x0: number, y0: number) => { let s = 0; for (let x = x0; x < x0 + 32; x++) for (let y = y0; y < y0 + 32; y++) s += g(x, y); return s / 1024; };
     expect(mean(dim, 8, 8)).toBeLessThan(mean(plain, 8, 8) * 0.55);
     expect(mean(dim, 304, 164)).toBeGreaterThan(mean(plain, 304, 164) * 0.9);
+    // the labels drawn where they stand: the ribbon over the upper right corner, the banner across the middle
+    const ribbon = await grey(withMark('ribbon-new')), banner = await grey(withMark('banner'));
+    const differs = (a: (x: number, y: number) => number, x0: number, y0: number) => { let n = 0; for (let x = x0; x < x0 + 32; x++) for (let y = y0; y < y0 + 16; y++) if (Math.abs(a(x, y) - plain(x, y)) > 40) n++; return n / 512; };
+    expect(differs(ribbon, 560, 50)).toBeGreaterThan(0.5);
+    expect(differs(ribbon, 40, 300)).toBe(0);
+    expect(differs(banner, 304, 172)).toBeGreaterThan(0.5);
+    for (const id of ['bubble', 'badge', 'stars']) await grey(withMark(id));
   } finally {
     await browser?.close();
     server.close();

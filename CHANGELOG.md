@@ -375,6 +375,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Thumbnail export in JPEG or PNG kept under 2 MB: written less finely, then smaller, never under 640 px wide.
 - Animated marks: six arrows that draw themselves, a circle and an underline drawn by hand, brackets, in the gallery and for the assistant.
 - More animated marks: a frame to aim, a magnifying glass that enlarges the picture, a spotlight, step numbers, bullets and a separator.
+- Label marks: a speech bubble, a banner, a badge, a star rating and a corner « new » ribbon.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

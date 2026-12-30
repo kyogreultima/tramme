@@ -6046,6 +6046,10 @@
   },
   "marks": {
     "bulletsSample": "First point; Second point; Third point",
+    "bubbleSample": "Look at this!",
+    "bannerSample": "Best of the year",
+    "badgeSample": "New",
+    "ribbonSample": "New",
     "listed": "Marks listed",
     "made": "Mark: {name}",
     "family": {
@@ -6069,7 +6073,12 @@
       "spotlight-dim": "Spotlight",
       "step-number": "Step number",
       "bullets": "Bullets",
-      "separator": "Separator"
+      "separator": "Separator",
+      "bubble": "Speech bubble",
+      "banner": "Banner",
+      "badge": "Badge",
+      "stars": "Star rating",
+      "ribbon-new": "“New” ribbon"
     }
   }
 }

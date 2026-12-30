@@ -147,6 +147,50 @@ export const MARKS: Mark[] = [
       x.add('separator-mark', { type: 'shape.rect', transform: { position: [cx, cy], rotation: 45 }, props: { size: [r(g * 0.9), r(g * 0.9)], fill: x.accent } }, 'pop');
     },
   },
+  // ── labels: a speech bubble, a banner, a badge, stars, a « new » ribbon (F7.3) ──
+  {
+    id: 'bubble', family: 'labels', build: (x) => {
+      const words = x.text ?? t('marks.bubbleSample'), size = r(x.u * 0.05), w = r(Math.max(x.u * 0.32, Math.min(x.W * 0.8, words.length * size * 0.62 + size * 2))), h = r(size * 2.6), [cx, cy] = centre(x);
+      x.add('bubble', { type: 'shape.bubble', transform: { position: [cx, cy] }, props: { size: [w, h], radius: r(h * 0.3), side: 'bottom', tailAt: 0.25, tailWidth: r(h * 0.35), tailLength: r(h * 0.4), fill: '#FFFFFF', stroke: x.accent, strokeWidth: Math.max(2, r(x.u * 0.005)), lineJoin: 'round' } }, 'pop');
+      x.add('bubble-text', { type: 'text', transform: { position: [cx, cy] }, props: { text: words, size, weight: 700, align: 'center', baseline: 'middle', color: '#111418', width: w - size, wrap: 'words', ...(x.font ? { font: x.font } : {}) } }, 'pop');
+    },
+  },
+  {
+    id: 'banner', family: 'labels', build: (x) => {
+      // a band of the accent with folded, notched ends behind it
+      const words = x.text ?? t('marks.bannerSample'), size = r(x.u * 0.055), w = r(Math.min(x.W * 0.8, Math.max(x.u * 0.4, words.length * size * 0.62 + size * 2))), h = r(size * 1.9), [cx, cy] = centre(x), e = r(h * 0.9);
+      for (const side of [-1, 1]) {
+        const ox = side * (w / 2 + e * 0.35), v: Vec2[] = [[ox - side * e * 0.7, -h / 2 + h * 0.25], [ox + side * e * 0.6, -h / 2 + h * 0.25], [ox + side * e * 0.25, h * 0.25], [ox + side * e * 0.6, h / 2 + h * 0.25], [ox - side * e * 0.7, h / 2 + h * 0.25]].map(([a, b]) => [r(a), r(b)]);
+        x.add('banner-end', { type: 'shape.path', transform: { position: [cx, cy] }, props: { path: { v, closed: true }, fill: x.accent, stroke: null }, effects: [{ id: 'shade', type: 'fx.color', props: { brightness: 0.72 } }] }, 'fade');
+      }
+      x.add('banner', { type: 'shape.rect', transform: { position: [cx, cy] }, props: { size: [w, h], fill: x.accent } }, 'pop');
+      x.add('banner-text', { type: 'text', transform: { position: [cx, cy] }, props: { text: words.toLocaleUpperCase(), size, weight: 800, align: 'center', baseline: 'middle', color: x.ink, tracking: 0.06, ...(x.font ? { font: x.font } : {}) } }, 'pop');
+    },
+  },
+  {
+    id: 'badge', family: 'labels', build: (x) => {
+      // a seal with a jagged edge, its word in the middle, turned a little
+      const d = r(x.u * 0.24), [cx, cy] = centre(x);
+      x.add('badge', { type: 'shape.star', transform: { position: [cx, cy], rotation: -12 }, props: { size: [d, d], points: 18, inner: 0.86, fill: x.accent } }, 'pop');
+      x.add('badge-text', { type: 'text', transform: { position: [cx, cy], rotation: -12 }, props: { text: (x.text ?? t('marks.badgeSample')).toLocaleUpperCase(), size: r(d * 0.2), weight: 900, align: 'center', baseline: 'middle', color: x.ink, width: r(d * 0.75), wrap: 'words', ...(x.font ? { font: x.font } : {}) } }, 'pop');
+    },
+  },
+  {
+    id: 'stars', family: 'labels', build: (x) => {
+      // a rating: lit stars of the accent, the rest outlined, one after the other
+      const lit = Math.max(0, Math.min(5, Math.round(Number(x.text ?? 5)) || 5)), d = r(x.u * 0.075), gap = d * 1.25;
+      for (let i = 0; i < 5; i++) x.add('star', { type: 'shape.star', transform: { position: [r(x.W / 2 + (i - 2) * gap), r(x.H / 2)] }, props: { size: [d, d], points: 5, inner: 0.45, roundness: 0.15, ...(i < lit ? { fill: x.accent } : { fill: null, stroke: x.accent, strokeWidth: Math.max(2, r(d * 0.06)), lineJoin: 'round' }) } }, 'pop');
+    },
+  },
+  {
+    id: 'ribbon-new', family: 'labels', build: (x) => {
+      // a band across the upper right corner
+      const words = (x.text ?? t('marks.ribbonSample')).toLocaleUpperCase(), size = r(x.u * 0.04), L = r(x.u * 0.6), h = r(size * 1.8), o = x.u * 0.16;
+      const at: Vec2 = [r(x.W - o), r(o)];
+      x.add('ribbon', { type: 'shape.rect', transform: { position: at, rotation: 45 }, props: { size: [L, h], fill: x.accent } }, 'fade');
+      x.add('ribbon-text', { type: 'text', transform: { position: at, rotation: 45 }, props: { text: words, size, weight: 800, align: 'center', baseline: 'middle', color: x.ink, tracking: 0.12, ...(x.font ? { font: x.font } : {}) } }, 'fade');
+    },
+  },
 ];
 
 export const MARK_NAMES: Record<string, string> = {
@@ -154,6 +198,7 @@ export const MARK_NAMES: Record<string, string> = {
   'arrow-double': m('marks.name.arrow-double'), 'arrow-block': m('marks.name.arrow-block'), 'circle-hand': m('marks.name.circle-hand'), 'underline-hand': m('marks.name.underline-hand'),
   brackets: m('marks.name.brackets'), 'target-frame': m('marks.name.target-frame'), magnifier: m('marks.name.magnifier'), 'spotlight-dim': m('marks.name.spotlight-dim'),
   'step-number': m('marks.name.step-number'), bullets: m('marks.name.bullets'), separator: m('marks.name.separator'),
+  bubble: m('marks.name.bubble'), banner: m('marks.name.banner'), badge: m('marks.name.badge'), stars: m('marks.name.stars'), 'ribbon-new': m('marks.name.ribbon-new'),
 };
 
 export const MARK_FAMILY_NAMES: Record<MarkFamily, string> = { lines: m('marks.family.lines'), focus: m('marks.family.focus'), labels: m('marks.family.labels'), time: m('marks.family.time') };
@@ -192,14 +237,14 @@ interface Input { mark?: string; at?: number; duration?: number; text?: string }
 
 const markTool: ToolType<Input> = {
   name: 'mark', title: 'Mark',
-  description: 'lays an animated mark at the playhead in the middle of the frame, in the accent: arrows that draw themselves, a circle or an underline drawn by hand, brackets, a frame to aim, a magnifying glass, a spotlight, a step number, bullets, a separator; ordinary shapes to move and size afterwards; none lists them',
+  description: 'lays an animated mark at the playhead in the middle of the frame, in the accent: arrows that draw themselves, a circle or an underline drawn by hand, brackets, a frame to aim, a magnifying glass, a spotlight, a step number, bullets, a separator, a speech bubble, a banner, a badge, a star rating, a « new » ribbon; ordinary shapes to move and size afterwards; none lists them',
   input: {
     type: 'object',
     properties: {
       mark: { enum: MARKS.map((x) => x.id), title: 'Mark', description: 'which one; none lists them' },
       at: { type: 'number', minimum: 0, title: 'Start (s)', description: 'the playhead by default' },
       duration: { type: 'number', minimum: 0.5, title: 'Length (s)', description: '3 by default' },
-      text: { type: 'string', title: 'Words', description: 'what a mark that holds words says: the step number, the bullets (one a line, or split by ;)' },
+      text: { type: 'string', title: 'Words', description: 'what a mark that holds words says: the step number, the bullets (one a line, or split by ;), the bubble, banner, badge or ribbon, the stars lit (0 to 5)' },
     },
   },
   ai: { when: 'pointing at something in the picture, circling it, underlining a word, framing a detail', avoid: 'more than one mark on screen at once' },
