@@ -84,6 +84,10 @@ class Checker {
       else if (to.linked !== undefined) this.err(pointer('compositions', cid, 'linked'), `"${comp.linked}" is itself a format of "${to.linked}": link to that one`);
       else if (comp.kind === 'sequence' || to.kind === 'sequence') this.err(pointer('compositions', cid, 'linked'), 'a sequence has no linked formats');
     }
+    // a cover stands for a film of the project, not for itself (plan S14)
+    for (const [cid, comp] of Object.entries(doc.compositions)) {
+      if (comp.cover !== undefined && (!doc.compositions[comp.cover] || comp.cover === cid)) this.err(pointer('compositions', cid, 'cover'), `unknown composition "${comp.cover}"`);
+    }
     this.nestingCycles();
     return this.issues;
   }

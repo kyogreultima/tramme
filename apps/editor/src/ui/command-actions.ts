@@ -17,6 +17,7 @@ import { runEdit } from './timeline/edit-keys.ts';
 import { arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection, pasteAttributes, pasteInPlace, pasteLayers, renameSeries, resetTransform, sortByStart, toggleHide, toggleIsolate, toggleLock, unlockAll, ungroupSelection } from './layer-actions.ts';
 import { deleteSelection, duplicateSelection, precompose } from './LeftPanel.tsx';
 import { enterWatch } from './WatchMode.tsx';
+import { coverOpen } from './CoverDialog.tsx';
 import { snapSelectionToBeats } from './beat-actions.ts';
 import { zoomToSelection } from './Timeline.tsx';
 import { selectionSpan } from '../timeline-view.ts';
@@ -62,6 +63,7 @@ export const ACTIONS: Record<string, Action> = {
   backward: { when: some, run: () => arrange('backward') },
   back: { when: some, run: () => arrange('back') },
   undo: { run: undo },
+  cover: { run: () => { coverOpen.value = true; } },
   redo: { run: redo },
   save: { run: () => { saveNow().catch((x) => toast((x as Error).message, 'error')); } },
   settings: { run: () => { settingsOpen.value = true; } },

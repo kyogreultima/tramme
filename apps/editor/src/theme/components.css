@@ -547,3 +547,8 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .room-items { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
 .room-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-md); background: var(--surface-2); }
 .room-item .faint { font-size: var(--fs-sm); }
+/* « Create the thumbnail »: three frames side by side, the chosen one ringed (plan S14.1) */
+.cover-frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+.cover-frame { display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 0; border-radius: var(--r-md); background: var(--surface-2); color: inherit; cursor: pointer; }
+.cover-frame img { width: 100%; border-radius: var(--r-sm); display: block; }
+.cover-frame.on { box-shadow: 0 0 0 2px var(--accent); }

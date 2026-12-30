@@ -400,6 +400,8 @@ export interface Composition {
    * in the other), each its own place and size; never read by a render
    */
   linked?: string;
+  /** the picture that stands for another composition where it is published (plan S14): its cover, its thumbnail; never read by a render */
+  cover?: string;
 }
 
 /**

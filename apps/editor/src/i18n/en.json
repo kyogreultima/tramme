@@ -5974,5 +5974,16 @@
     "givenUp": "{name} was not added: there was not enough room.",
     "lowToast": "Only {left} left where this browser keeps your projects.",
     "see": "See what can go"
+  },
+  "cover": {
+    "title": "Create the thumbnail",
+    "lead": "Three frames of {name} chosen for how sharp they are, a face and the light. Pick one: it opens in a cover of its own, ready for a title.",
+    "looking": "Looking at the film: {n} of {of} frames…",
+    "frameAt": "at {at} s",
+    "shape": "Shape",
+    "use": "Use this frame",
+    "making": "Making the cover…",
+    "made": "Thumbnail",
+    "frameName": "Cover frame at {at} s"
   }
 }

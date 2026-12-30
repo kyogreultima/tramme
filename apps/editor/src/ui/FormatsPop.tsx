@@ -4,11 +4,10 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { applyOps, type Op } from '@tramme/core';
-import { checkContext } from '../export-checks.ts';
 import { familyOf } from '../format-links.ts';
 import { FILM_SHAPES, formatIssues, formatOps, type FormatIssue } from '../film-formats.ts';
 import { t } from '../i18n/index.ts';
-import { checkData } from '../picture-reading.ts';
+import { openReadings } from '../readings.ts';
 import { commit, S, select, toast } from '../state.ts';
 import { Popover } from './controls.tsx';
 import { Icon } from './icons.tsx';
@@ -25,10 +24,7 @@ function issuesText(list: FormatIssue[]): string {
 }
 
 /** the analyses the checks and the placing read (where people are in the pictures) */
-async function readings() {
-  const doc = S.doc.peek(), base = new URL(S.docUrl.peek(), location.href).href;
-  return checkData(checkContext(doc, S.registry.peek(), S.compId.peek(), (src) => new URL(src, base).href));
-}
+const readings = () => openReadings();
 
 export function FormatsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
   const doc = S.doc.value, compId = S.compId.value;

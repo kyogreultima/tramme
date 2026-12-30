@@ -16,9 +16,8 @@ import { exportQueue } from '../export-queue.ts';
 import { m, t } from '../i18n/index.ts';
 import { Icon } from './icons.tsx';
 import type { WebFormat } from '../formats.ts';
-import { checkContext } from '../export-checks.ts';
 import { formatOfSize, formatOps } from '../film-formats.ts';
-import { checkData } from '../picture-reading.ts';
+import { openReadings } from '../readings.ts';
 
 
 const ISSUE_TEXT: Record<PublishIssue['code'], string> = {
@@ -83,8 +82,7 @@ export function PublishPanel({ c, compId, disabled, onFormat }: { c: Composition
     const frame = { width: p.width, height: p.height ?? Math.round((p.width * src.height) / src.width / 2) * 2 };
     const have = formatOfSize(doc, from, frame.width, frame.height);
     if (have) return have;
-    const base = new URL(S.docUrl.peek(), location.href).href;
-    const data = await checkData(checkContext(doc, S.registry.peek(), from, (s) => new URL(s, base).href)).catch(() => () => undefined);
+    const data = await openReadings(from).catch(() => () => undefined);
     const r = formatOps(doc, S.registry.peek(), from, frame.width, frame.height, data);
     return commit(t('formats.made', { list: ratioLabel(frame.width, frame.height) }), r.ops) ? r.compId : null;
   };

@@ -369,6 +369,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Nothing lost when a tab closes: each change and the words being typed are kept in the browser at once and come back at the next opening.
 - Two tabs on one project: the second shows it without changing it, and « Work here » has the other save and hands the project over.
 - Little room left: a file that will not fit is said before it is sent, with what the project can let go of.
+- Create the thumbnail: three frames of the film offered by sharpness, a face and the light, the one chosen opened in a cover composition.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

@@ -8615,5 +8615,16 @@
     "givenUp": "{name} n’a pas été ajouté : la place manquait.",
     "lowToast": "Il ne reste que {left} là où ce navigateur garde vos projets.",
     "see": "Voir ce qui peut partir"
+  },
+  "cover": {
+    "title": "Créer la miniature",
+    "lead": "Trois images de {name} choisies pour leur netteté, un visage et la lumière. Choisissez-en une : elle s’ouvre dans une couverture à part, prête pour un titre.",
+    "looking": "Lecture du film : {n} images sur {of}…",
+    "frameAt": "à {at} s",
+    "shape": "Format",
+    "use": "Prendre cette image",
+    "making": "Création de la couverture…",
+    "made": "Miniature",
+    "frameName": "Image de couverture à {at} s"
   }
 }
