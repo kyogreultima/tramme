@@ -326,6 +326,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Diagrams: organisation charts, trees, cycles, matrices with named axes, pyramids, and Mermaid timeline text.
 - Diagrams: Mermaid sequence diagrams, with lifelines, messages drawn on in order, notes and framed blocks.
 - Formulas: step through a derivation term by term, light a term with `\hl{}` or frame it with `\boxed{}`.
+- Formulas: vectors (`\vec{}`, `\overrightarrow{}`), bracketed, barred and bare matrices, and a variation table node and tool.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -440,6 +441,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Films exported by the editor carry the sound of their web scenes' media, as the command line does, from where the scene starts.
 - A web scene's server closes even while the browser keeps its connection open.
 - Projects with code start again: the plugin sandbox's worker is back under the size Chrome can start it from.
+- Formulas: radicals and matrix delimiters are drawn stretched to their content.
 
 ## [0.39.1] - 2026-12-07
 

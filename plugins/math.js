@@ -75,6 +75,10 @@ export function parseTex(src) {
       } else if (w === 'sqrt') {
         i += w.length;
         base = { t: 'sqrt', a: need(at) };
+      } else if (w === 'vec' || w === 'overrightarrow') {
+        // a vector's arrow over its letter, or over a whole segment's name (plan P10.2)
+        i += w.length;
+        base = { t: 'over', kind: w === 'vec' ? 'vec' : 'arrow', a: need(at) };
       } else if (w === 'boxed' || w === 'hl' || w === 'highlight') {
         // a term framed, or lit behind (plan P10.1)
         i += w.length;
@@ -107,8 +111,11 @@ export function parseTex(src) {
       } else if (w === 'begin') {
         i += w.length;
         while (s[i] === ' ') i++;
-        if (s.slice(i, i + 9) !== '{pmatrix}') fail(`the only matrix known is pmatrix (found "${s.slice(i, i + 12)}…")`, at);
-        i += 9;
+        // the matrices and their delimiters (plan P10.2): ( ), [ ], | |, { } or none
+        const env = /^\{(pmatrix|bmatrix|vmatrix|Bmatrix|matrix)\}/.exec(s.slice(i));
+        if (!env) fail(`the matrices known are pmatrix, bmatrix, vmatrix, Bmatrix and matrix (found "${s.slice(i, i + 12)}…")`, at);
+        const close = env[0];
+        i += close.length;
         const rows = [];
         let cells = [[]];
         for (;;) {
@@ -116,11 +123,11 @@ export function parseTex(src) {
           if (s.startsWith('\\end', i)) {
             i += 4;
             while (s[i] === ' ') i++;
-            if (s.slice(i, i + 9) !== '{pmatrix}') fail('a matrix without its \\end{pmatrix}', at);
-            i += 9;
+            if (s.slice(i, i + close.length) !== close) fail(`a matrix without its \\end${close}`, at);
+            i += close.length;
             break;
           }
-          if (i >= s.length) fail('a matrix without its \\end{pmatrix}', at);
+          if (i >= s.length) fail(`a matrix without its \\end${close}`, at);
           if (s[i] === '&') { i++; cells.push([]); continue; }
           if (s.startsWith('\\\\', i)) { i += 2; rows.push(cells); cells = [[]]; continue; }
           const a = atom();
@@ -128,7 +135,7 @@ export function parseTex(src) {
           cells[cells.length - 1].push(a);
         }
         rows.push(cells);
-        base = { t: 'matrix', rows };
+        base = { t: 'matrix', rows, delims: { pmatrix: '()', bmatrix: '[]', vmatrix: '||', Bmatrix: '{}', matrix: '' }[env[1]] };
       } else {
         fail(`unknown command "\\${w}"`, at);
       }
@@ -202,6 +209,7 @@ export function layout(node, size, glyphs) {
     if (n.t === 'sym') { const g = G[glyphOf(n)]; return g ? g.adv * sc * scale : 0.55 * size; }
     if (n.t === 'color') return width(n.a, k, sc);
     if (n.t === 'mark') return width(n.a, k, sc) + markPad(n) * 2;
+    if (n.t === 'over') return width(n.a, k, sc);
     if (n.t === 'row') return n.items.reduce((w, it) => w + width(it, k, sc), 0);
     if (n.t === 'script') return Math.max(width(n.base, k, sc) + (n.sup ? width(n.sup, k, 0.6 * sc) : 0), width(n.base, k, sc) + (n.sub ? width(n.sub, k, 0.6 * sc) : 0));
     if (n.t === 'frac') return Math.max(width(n.a, k, 0.85 * sc), width(n.b, k, 0.85 * sc)) + 0.24 * size;
@@ -211,9 +219,19 @@ export function layout(node, size, glyphs) {
       const cols = Math.max(...n.rows.map((r) => Math.max(1, r.length)));
       const colW = [];
       for (let c = 0; c < cols; c++) colW.push(Math.max(0.2 * size, ...n.rows.map((r) => (r[c] ? width({ t: 'row', items: r[c] }, k, sc) : 0))));
-      return colW.reduce((a, b) => a + b, 0) + (cols - 1) * 0.5 * size + 1.1 * size;
+      return colW.reduce((a, b) => a + b, 0) + (cols - 1) * 0.5 * size + (n.delims === '' ? 0.2 : 0.9) * size;
     }
     return 0;
+  };
+  // the top of the ink of the glyphs placed from `from` on, in px (y down); the baseline's x-height when none
+  const inkTop = (from, y, sc) => {
+    let top = y - 0.45 * size * sc;
+    for (const q of placed.slice(from)) {
+      if (q.rule) { top = Math.min(top, q.y - 0.06 * size); continue; }
+      const b = G[q.glyph]?.bounds;
+      if (b) top = Math.min(top, q.y + b[1] * q.scale * (q.stretch ?? 1));
+    }
+    return top;
   };
   const walk = (n, x, y, k, sc) => {
     if (n.t === 'sym') { sym(glyphOf(n), x, y, sc, n.ch); return width(n, k, sc); }
@@ -232,6 +250,22 @@ export function layout(node, size, glyphs) {
       const v = 0.14 * size;
       marks.push({ kind: n.kind, from, to: placed.length, x: +x.toFixed(2), y: +(top - v).toFixed(2), w: +(w + pad * 2).toFixed(2), h: +(bottom - top + v * 2).toFixed(2), id: `${n.kind}#${marks.filter((m) => m.kind === n.kind).length + 1}`, term, ...(colour ? { color: colour } : {}) });
       return w + pad * 2;
+    }
+    if (n.t === 'over') {
+      // the arrow over the letter (\vec), or a line over the segment's name ending in the arrow's head (\overrightarrow)
+      const from = placed.length, w = walk(n.a, x, y, k, sc), top = inkTop(from, y, sc), arrow = G['\u2192'];
+      if (!arrow) return w;
+      const s2 = 0.55 * sc * scale, head = arrow.adv * s2, gap = 0.08 * size;
+      const ay = top - gap - arrow.bounds[3] * s2;
+      const id = (key) => `${key}#${(seen[key] = (seen[key] ?? 0) + 1)}`;
+      if (n.kind === 'vec' || w <= head * 1.1) placed.push({ glyph: '\u2192', x: +(x + (w - head) / 2 + 0.04 * size * sc).toFixed(2), y: +ay.toFixed(2), scale: +s2.toFixed(4), id: id('vec'), term, ...(colour ? { color: colour } : {}) });
+      else {
+        // the shaft as a rule up to the head, the head the arrow's own glyph at the end
+        const shaftY = ay + ((arrow.bounds[1] + arrow.bounds[3]) / 2) * s2;
+        placed.push({ glyph: '\u2500', x: +x.toFixed(2), y: +(shaftY + 0.03 * size).toFixed(2), scale: +scale.toFixed(4), id: id('overline'), rule: +(w - head * 0.6).toFixed(2), thin: true, term, ...(colour ? { color: colour } : {}) });
+        placed.push({ glyph: '\u2192', x: +(x + w - head).toFixed(2), y: +ay.toFixed(2), scale: +s2.toFixed(4), id: id('vec'), term, ...(colour ? { color: colour } : {}) });
+      }
+      return w;
     }
     if (n.t === 'row' && k === 0 && n === node) {
       // the top-level row: a new term at each + − = between terms
@@ -293,20 +327,26 @@ export function layout(node, size, glyphs) {
       const hRow = 1.35 * size;
       const totalW = colW.reduce((a, b) => a + b, 0) + (cols - 1) * 0.5 * size;
       const totalH = n.rows.length * hRow;
+      // the cells start after the left delimiter's room (none for a bare matrix)
+      const lead = n.delims === '' ? 0.1 * size : 0.45 * size;
       n.rows.forEach((r, ri) => {
-        let cx = x + (totalW - colW.reduce((a, b) => a + b, 0) - (cols - 1) * 0.5 * size) / 2;
+        let cx = x + lead + (totalW - colW.reduce((a, b) => a + b, 0) - (cols - 1) * 0.5 * size) / 2;
         r.forEach((c, ci) => {
           const w = width({ t: 'row', items: c }, k, sc);
           walk({ t: 'row', items: c }, cx + (colW[ci] - w) / 2, y - totalH / 2 + hRow * (ri + 0.62), k, sc);
           cx += colW[ci] + 0.5 * size;
         });
       });
-      // the parens, stretched over the matrix
-      for (const [ch, px] of [['(', x - 0.3 * size], [')', x + totalW + 0.3 * size]]) {
+      // the delimiters, stretched over the rows about their middle (the renderer stretches a glyph about its own middle)
+      if (n.delims === '') return totalW + 0.2 * size;
+      const top = y - totalH / 2 + 0.14 * size, bottom = y + totalH / 2 - 0.31 * size, mid = (top + bottom) / 2;
+      for (const [ch, px] of [[n.delims[0], x], [n.delims[1], x + lead + totalW + 0.1 * size]]) {
         const g = G[ch];
-        if (g) placed.push({ glyph: ch, x: +px.toFixed(2), y: +(y + totalH / 2 - Math.abs(g.bounds[3]) * scale).toFixed(2), scale: +scale.toFixed(4), id: `${ch}#${placed.filter((p) => p.glyph === ch).length + 1}`, stretch: (totalH * 1.05) / (Math.abs(g.bounds[3] - g.bounds[1]) * scale || 1) });
+        if (!g) continue;
+        const gh = Math.abs(g.bounds[3] - g.bounds[1]) * scale || 1;
+        placed.push({ glyph: ch, x: +px.toFixed(2), y: +(mid - ((g.bounds[1] + g.bounds[3]) / 2) * scale).toFixed(2), scale: +scale.toFixed(4), id: `${ch}#${placed.filter((p) => p.glyph === ch).length + 1}`, stretch: +(((bottom - top) * 1.12) / gh).toFixed(4) });
       }
-      return totalW + 1.1 * size;
+      return totalW + 0.9 * size;
     }
     return 0;
   };
@@ -371,6 +411,23 @@ function traceContour(ctx, c) {
   if (c.closed) { seg(n - 1, 0); ctx.closePath(); }
 }
 
+/** one placed glyph filled: a stretched one (a radical, a matrix's delimiters) grown about its own middle */
+function fillGlyph(ctx, glyphs, g, color) {
+  const def = glyphs.glyphs[g.glyph];
+  if (!def) return;
+  ctx.save();
+  ctx.translate(g.x, g.y);
+  if (g.stretch && g.stretch !== 1) { const mid = ((def.bounds[1] + def.bounds[3]) / 2) * (g.scale || 1); ctx.translate(0, mid); ctx.scale(1, g.stretch); ctx.translate(0, -mid); }
+  ctx.scale(g.scale || 1, -(g.scale || 1));
+  ctx.fillStyle = color;
+  ctx.globalAlpha = g.alpha ?? 1;
+  // the contours of a glyph filled together, so the counter of an o stays a hole
+  ctx.beginPath();
+  for (const path of def.v) traceContour(ctx, path);
+  ctx.fill('nonzero');
+  ctx.restore();
+}
+
 /** the laid-out formula, memoised: the same TeX, size and table give the same layout (a node draws it every frame) */
 const laidCache = new Map();
 function laidOut(tex, size, glyphs) {
@@ -386,7 +443,7 @@ const formula = {
   description: 'a TeX formula drawn glyph by glyph in STIX Two Math, written on in reading order, changing into another with its shared symbols moving',
   ai: { when: 'an explainer\'s formula: a² + b² = c² written on, rearranged into c = √(a² + b²) with the symbols moving to their places (fill "to" and key the progress); the fractions, roots, sums and small matrices it reads', avoid: 'a formula nobody reads at that size (24 px at least on a 1080-high frame), more than one formula on screen, a formula on screen for less than its reading time (slower than text), symbols the model invented without computing' },
   props: {
-    tex: { type: 'string', default: 'a^2 + b^2 = c^2', label: 'TeX', animatable: false, description: 'the subset the pack parses: \\frac{}{}, \\sqrt{}, ^, _, \\sum, \\int, \\begin{pmatrix}, \\text{}, \\color{accent}{}, \\hl{} (a term lit), \\boxed{}, \\mathbb{R}, the Greek letters, \\cdot \\times \\le \\ge \\ne \\infty \\to' },
+    tex: { type: 'string', default: 'a^2 + b^2 = c^2', label: 'TeX', animatable: false, description: 'the subset the pack parses: \\frac{}{}, \\sqrt{}, ^, _, \\sum, \\int, \\begin{pmatrix} (bmatrix, vmatrix, Bmatrix, matrix), \\vec{}, \\overrightarrow{}, \\text{}, \\color{accent}{}, \\hl{} (a term lit), \\boxed{}, \\mathbb{R}, the Greek letters, \\cdot \\times \\le \\ge \\ne \\infty \\to' },
     to: { type: 'string', default: '', label: 'Changes into', animatable: false, description: 'the formula it becomes: the symbols both share move, the others leave and arrive, over the progress' },
     steps: { type: 'string', default: '', label: 'Steps', animatable: false, description: 'the formulas that follow the TeX, one a line: the derivation it steps through, term by term, over the step' },
     step: { type: 'number', default: 0, min: 0, step: 0.001, label: 'Step', description: '0 shows the TeX, 1 the first step, 1.5 halfway from the first step to the second' },
@@ -424,24 +481,11 @@ const formula = {
         const ch = String(g.id ?? '').split('#')[0];
         return p.colours && typeof p.colours[ch] === 'string' ? named(p.colours[ch]) : ink;
       };
-      const drawGlyph = (g) => {
-        const def = glyphs.glyphs[g.glyph];
-        if (!def) return;
-        ctx.save();
-        ctx.translate(g.x, g.y);
-        ctx.scale(g.scale || 1, -(g.scale || 1));
-        ctx.fillStyle = colorOf(g);
-        ctx.globalAlpha = g.alpha ?? 1;
-        // the contours of a glyph filled together, so the counter of an o stays a hole
-        ctx.beginPath();
-        for (const path of def.v) traceContour(ctx, path);
-        ctx.fill('nonzero');
-        ctx.restore();
-      };
+      const drawGlyph = (g) => fillGlyph(ctx, glyphs, g, colorOf(g));
       const drawRule = (g) => {
         ctx.fillStyle = colorOf(g);
         ctx.globalAlpha = g.alpha ?? 1;
-        ctx.fillRect(g.x, g.y - size * 0.03, g.rule || size * 0.5, Math.max(1.5, size * 0.055));
+        ctx.fillRect(g.x, g.y - size * 0.03, g.rule || size * 0.5, Math.max(1.5, size * (g.thin ? 0.04 : 0.055)));
         ctx.globalAlpha = 1;
       };
       // a mark (plan P10.1): a lit band behind its term, or a frame round it
@@ -507,8 +551,213 @@ const formula = {
   },
 };
 
+// ── the variation table ──────────────────────────────────────
+const ARROW_UP = new Set(['/', '\\nearrow', '↗', 'up']), ARROW_DOWN = new Set(['\\', '\\searrow', '↘', 'down']);
+const SIGNS = new Set(['+', '-', '−', '0', '||', '']);
+
+/**
+ * A variation table written as rows (plan P10.2): `x: -\infty, 1, +\infty` first, then sign rows between and at
+ * the values (`f'(x): -, 0, +`, the ends left out or written empty), and variation rows that alternate a value at
+ * each x and an arrow between (`f(x): +\infty, \searrow, -2, \nearrow, +\infty`; / and \\ work too). Each entry
+ * is TeX. A row's kind is read from what it holds.
+ */
+export function parseVariations(text) {
+  const rows = String(text ?? '').split('\n').map((l) => l.trim()).filter(Boolean).map((line, k) => {
+    const at = line.indexOf(':');
+    if (at < 0) throw new Error(`row ${k + 1}: "label: entries" (found "${line}")`);
+    return { label: line.slice(0, at).trim(), cells: line.slice(at + 1).split(',').map((c) => c.trim()) };
+  });
+  if (!rows.length) throw new Error('the table has no row');
+  const n = rows[0].cells.length;
+  if (n < 2) throw new Error('the first row needs two values of x at least');
+  return {
+    n,
+    rows: rows.map((r, k) => {
+      if (k === 0) return { kind: 'x', label: r.label, cells: r.cells.map((c, i) => ({ tex: c, slot: i * 2 })) };
+      if (r.cells.some((c) => ARROW_UP.has(c) || ARROW_DOWN.has(c))) {
+        if (r.cells.length !== 2 * n - 1) throw new Error(`row ${k + 1} ("${r.label}"): a variation row has ${2 * n - 1} entries, a value at each x and an arrow between (found ${r.cells.length})`);
+        return { kind: 'var', label: r.label, cells: r.cells.map((c, i) => ({ tex: c, slot: i, arrow: i % 2 ? (ARROW_UP.has(c) ? 'up' : ARROW_DOWN.has(c) ? 'down' : null) : undefined })) };
+      }
+      if (r.cells.every((c) => SIGNS.has(c)) && (r.cells.length === 2 * n - 1 || r.cells.length === 2 * n - 3)) {
+        const cells = r.cells.length === 2 * n - 3 ? ['', ...r.cells, ''] : r.cells;
+        return { kind: 'sign', label: r.label, cells: cells.map((c, i) => ({ tex: c === '-' ? '−' : c, slot: i })).filter((c) => c.tex !== '') };
+      }
+      if (r.cells.length === n) return { kind: 'values', label: r.label, cells: r.cells.map((c, i) => ({ tex: c, slot: i * 2 })) };
+      throw new Error(`row ${k + 1} ("${r.label}"): ${n} values, ${2 * n - 3} signs between, or ${2 * n - 1} entries with arrows (found ${r.cells.length})`);
+    }),
+  };
+}
+
+/**
+ * The table placed: the labels in a first column, the values of x spread across, each row's entries at their slot
+ * (a value under its x, a sign between two), a variation row's values high or low by its arrows, the arrows from one
+ * value to the next. Every entry laid out as a formula. Pure.
+ */
+export function variationLayout(text, size, glyphs) {
+  const t = parseVariations(text);
+  const laid = (tex) => (tex ? layout(parseTex(tex), size, glyphs) : { placed: [], width: 0 });
+  const rows = t.rows.map((r) => ({ ...r, label: laid(r.label), cells: r.cells.map((c) => ({ ...c, laid: c.arrow !== undefined ? null : laid(c.tex) })) }));
+  const labelW = Math.max(...rows.map((r) => r.label.width)) + size * 1.2;
+  const widest = Math.max(size, ...rows.flatMap((r) => r.cells.filter((c) => c.laid).map((c) => c.laid.width)));
+  const gap = widest + size * 1.4, pad = widest / 2 + size * 0.7;
+  const xOf = (slot) => labelW + pad + (slot / 2) * gap;
+  const w = Math.round(labelW + pad * 2 + (t.n - 1) * gap);
+  let y = 0;
+  const out = rows.map((r) => {
+    const h = r.kind === 'var' ? size * 3.4 : size * 1.7, top = y;
+    y += h;
+    const base = top + h / 2 + size * 0.3;
+    const cells = [], arrows = [];
+    // a variation row: each value high after a fall's end or before a rise... its level from the arrows either side
+    const levelOf = (i) => {
+      const before = r.cells[i - 1]?.arrow, after = r.cells[i + 1]?.arrow;
+      if (after === 'down' || before === 'up') return 'high';
+      if (after === 'up' || before === 'down') return 'low';
+      return 'mid';
+    };
+    const yOf = (lvl) => (lvl === 'high' ? top + size * 1.05 : lvl === 'low' ? top + h - size * 0.45 : base);
+    for (const c of r.cells) {
+      if (c.arrow !== undefined) continue;
+      const lvl = r.kind === 'var' ? levelOf(c.slot) : 'mid';
+      cells.push({ slot: c.slot, tex: c.tex, laid: c.laid, x: +(xOf(c.slot) - c.laid.width / 2).toFixed(2), y: +yOf(lvl).toFixed(2), level: lvl });
+    }
+    if (r.kind === 'var') for (const c of r.cells) {
+      if (!c.arrow) continue;
+      const a = cells.find((q) => q.slot === c.slot - 1), b = cells.find((q) => q.slot === c.slot + 1);
+      if (!a || !b) continue;
+      const mid = (q) => q.y - size * 0.3;
+      arrows.push({ slot: c.slot, dir: c.arrow, x0: +(a.x + a.laid.width + size * 0.35).toFixed(2), y0: +(c.arrow === 'up' ? a.y - size * 0.15 : mid(a) + size * 0.4).toFixed(2), x1: +(b.x - size * 0.35).toFixed(2), y1: +(c.arrow === 'up' ? mid(b) + size * 0.4 : b.y - size * 0.25 - size * 0.4).toFixed(2) });
+    }
+    return { kind: r.kind, top: +top.toFixed(2), h: +h.toFixed(2), label: r.label, labelX: +((labelW - r.label.width) / 2).toFixed(2), labelY: +base.toFixed(2), cells, arrows };
+  });
+  return { n: t.n, w, h: Math.round(y), labelW: Math.round(labelW), rows: out, slots: 2 * t.n - 1 };
+}
+
+const variations = {
+  type: 'math.variations', title: 'Variation table', category: 'Math',
+  description: 'a variation table: the values of x across, the signs of the derivative between them, the arrows of the function\'s variations, revealed from left to right',
+  ai: { when: 'a function studied in class: where its derivative is positive or negative, where it rises and falls, its limits and extrema', avoid: 'values the model did not compute (a wrong table teaches the wrong thing), more than five values of x' },
+  props: {
+    rows: { type: 'string', default: 'x: -\\infty, 1, +\\infty\nf\'(x): -, 0, +\nf(x): +\\infty, \\searrow, -2, \\nearrow, +\\infty', label: 'Rows', animatable: false, description: 'one row a line, "label: entries": x first, then signs (-, 0, +, || between and at the values) and variations (a value at each x, \\nearrow or \\searrow between)' },
+    glyphs: { type: 'asset', assetType: 'json', default: null, nullable: true, packFile: 'glyphs.json', label: 'Glyphs', animatable: false, description: 'the font\'s glyph table, copied into the project by the formula tool' },
+    progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: 'the table revealed from left to right' },
+    size: { type: 'number', default: 40, min: 12, unit: 'px', label: 'Size' },
+    fill: { type: 'paint', default: '@text', label: 'Ink' },
+    accent: { type: 'paint', default: '@accent', label: 'Accent', description: 'the colour of the arrows' },
+  },
+  bounds(p, host) {
+    const size = p.size ?? 40;
+    let w = size * 12, h = size * 7;
+    try { const glyphs = p.glyphs ? host?.asset?.(p.glyphs) : null; if (glyphs?.glyphs) { const L = variationLayout(p.rows, size, glyphs); w = L.w; h = L.h; } } catch { /* the estimate */ }
+    return { x: -w / 2, y: -h / 2, w, h };
+  },
+  render: {
+    canvas2d(ctx, p, host) {
+      if (!p.glyphs) throw Object.assign(new Error('no glyph table chosen'), { failure: 'choose', what: 'file', prop: 'glyphs' });
+      let glyphs = null;
+      try { glyphs = host.asset(p.glyphs); } catch { glyphs = null; }
+      if (!glyphs?.glyphs) return;
+      const size = p.size, ink = typeof p.fill === 'string' ? p.fill : '#F4F5F7', accent = typeof p.accent === 'string' ? p.accent : ink;
+      const L = variationLayout(p.rows, size, glyphs);
+      const pr = Math.min(1, Math.max(0, p.progress ?? 1));
+      // the frame first, then each slot from the left: a slot's entries and arrows as the progress reaches it
+      const frame = Math.min(1, pr / 0.15), slotU = (slot) => Math.min(1, Math.max(0, ((pr - 0.15) / 0.85) * L.slots - slot));
+      ctx.save();
+      ctx.translate(-L.w / 2, -L.h / 2);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = Math.max(1, size * 0.04);
+      ctx.globalAlpha = frame;
+      ctx.beginPath();
+      ctx.rect(0, 0, L.w, L.h);
+      ctx.moveTo(L.labelW, 0); ctx.lineTo(L.labelW, L.h);
+      for (const r of L.rows.slice(1)) { ctx.moveTo(0, r.top); ctx.lineTo(L.w, r.top); }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      const paint = (laid, x, y, alpha, color = ink) => {
+        for (const g of laid.placed) {
+          if (g.rule) { ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.fillRect(x + g.x, y + g.y - size * 0.03, g.rule, Math.max(1.5, size * 0.055)); ctx.globalAlpha = 1; continue; }
+          fillGlyph(ctx, glyphs, { ...g, x: x + g.x, y: y + g.y, alpha }, color);
+        }
+      };
+      for (const r of L.rows) {
+        if (frame > 0) paint(r.label, r.labelX, r.labelY, frame);
+        for (const c of r.cells) { const u = slotU(c.slot); if (u > 0) paint(c.laid, c.x, c.y, Math.min(1, u * 1.5)); }
+        for (const a of r.arrows) {
+          const u = slotU(a.slot);
+          if (u <= 0) continue;
+          // the arrow drawn on from its start, its head once it is there
+          const x1 = a.x0 + (a.x1 - a.x0) * u, y1 = a.y0 + (a.y1 - a.y0) * u;
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = Math.max(1.5, size * 0.06);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(a.x0, a.y0); ctx.lineTo(x1, y1);
+          if (u >= 1) {
+            const ang = Math.atan2(a.y1 - a.y0, a.x1 - a.x0), hl = size * 0.32;
+            for (const d of [-0.45, 0.45]) { ctx.moveTo(a.x1, a.y1); ctx.lineTo(a.x1 - hl * Math.cos(ang + d), a.y1 - hl * Math.sin(ang + d)); }
+          }
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    },
+  },
+};
+
 // ── the tool ─────────────────────────────────────────────────
 const GLYPHS_PATH = 'assets/math/glyphs.json';
+
+/** the glyph table's asset in the project, added once (its id; the ops that add it pushed onto `ops`) */
+async function glyphAsset(ctx, glyphs, ops) {
+  let gid = Object.entries(ctx.doc.assets).find(([, x]) => x.type === 'json' && x.src === GLYPHS_PATH)?.[0];
+  if (!gid) {
+    const path = await ctx.writeFile(GLYPHS_PATH, JSON.stringify(glyphs));
+    gid = 'math-glyphs';
+    for (let n = 2; ctx.doc.assets[gid]; n++) gid = `math-glyphs-${n}`;
+    ops.push({ op: 'add', path: '/assets/' + gid, value: { type: 'json', src: path, name: 'Math glyphs' } });
+  }
+  return gid;
+}
+
+const variationTool = {
+  name: 'variation-table', title: 'Show a variation table',
+  description: 'a variation table (the values of x, the signs of the derivative, the arrows of the variations), written as rows of TeX, revealed from left to right',
+  input: {
+    type: 'object',
+    properties: {
+      rows: { type: 'array', items: { type: 'string' }, title: 'Rows', description: '["x: -\\infty, 1, +\\infty", "f\'(x): -, 0, +", "f(x): +\\infty, \\searrow, -2, \\nearrow, +\\infty"]' },
+      size: { type: 'number', title: 'Size', description: 'the em in px; 24 at least on a 1080-high frame' },
+      seconds: { type: 'number', title: 'Seconds' },
+    },
+    required: ['rows'],
+  },
+  ai: { when: 'a function\'s study in a lesson: its derivative\'s sign and its variations, computed first', avoid: 'values not computed; more than five values of x' },
+  async run({ rows, size, seconds }, ctx) {
+    const comp = ctx.doc.compositions[ctx.compId];
+    const portrait = comp.height > comp.width;
+    const floor = Math.round((portrait ? 28 / 1920 : 24 / 1080) * comp.height);
+    const text = (Array.isArray(rows) ? rows : String(rows ?? '').split('\n')).map((r) => String(r).trim()).filter(Boolean).join('\n');
+    let glyphs;
+    try { glyphs = JSON.parse(await ctx.packFile('glyphs.json')); } catch { glyphs = null; }
+    if (!glyphs?.glyphs) throw new Error('the font\'s glyph table is missing beside the pack');
+    let em = Math.max(floor, Math.round(size ?? (portrait ? 40 : 44)));
+    // the table fits the frame: smaller type if it is too wide, never under the floor
+    let L = variationLayout(text, em, glyphs);
+    const room = Math.min(comp.width * 0.88 / L.w, comp.height * 0.8 / L.h);
+    if (room < 1) { em = Math.max(floor, Math.floor(em * room)); L = variationLayout(text, em, glyphs); }
+    const ops = [];
+    const gid = await glyphAsset(ctx, glyphs, ops);
+    const dur = Math.max(3, Math.min(20, seconds ?? 1.5 + L.slots * 0.7));
+    const cid = 'variations-' + Date.now().toString(36);
+    const layer = {
+      type: 'math.variations', name: 'Variation table', in: 0.2, out: dur,
+      transform: { position: [Math.round(comp.width / 2), Math.round(comp.height / 2)] },
+      props: { rows: text, glyphs: gid, size: em, fill: ctx.doc.tokens?.text?.type === 'color' ? '@text' : '#F4F5F7', progress: { $k: [{ t: 0.2, v: 0 }, { t: Math.round((0.2 + Math.min(dur * 0.6, L.slots * 0.6)) * 1000) / 1000, v: 1 }] } },
+    };
+    ops.push({ op: 'add', path: '/compositions/' + cid, value: { name: 'Variation table', width: comp.width, height: comp.height, fps: comp.fps ?? 30, duration: dur, background: comp.background, layers: { t: layer }, order: ['t'] } });
+    return { ops, label: 'Variation table', text: `A variation table of ${L.n} values of x and ${L.rows.length - 1} rows at ${em} px, revealed from left to right over ${L.slots} columns, on screen ${dur.toFixed(1)} s.${em === floor && room < 1 ? ' It is at the smallest size that reads: fewer values of x would let it grow.' : ''}` };
+  },
+};
 
 const formulaTool = {
   name: 'formula', title: 'Show a formula',
@@ -559,13 +808,7 @@ const formulaTool = {
     }
     // the glyph table rides with the project, once: the node reads it as an asset, every formula the same one
     const ops = [];
-    let gid = Object.entries(ctx.doc.assets).find(([, x]) => x.type === 'json' && x.src === GLYPHS_PATH)?.[0];
-    if (!gid) {
-      const path = await ctx.writeFile(GLYPHS_PATH, JSON.stringify(glyphs));
-      gid = 'math-glyphs';
-      for (let n = 2; ctx.doc.assets[gid]; n++) gid = `math-glyphs-${n}`;
-      ops.push({ op: 'add', path: '/assets/' + gid, value: { type: 'json', src: path, name: 'Math glyphs' } });
-    }
+    const gid = await glyphAsset(ctx, glyphs, ops);
     const accent = ctx.doc.tokens?.accent?.type === 'color' ? '@accent' : '#2EC4B6';
     const cid = 'formula-' + Date.now().toString(36);
     const layer = {
@@ -613,9 +856,9 @@ const formulaLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/math', name: 'math', version: '1.1.0', description: 'Formulas: a TeX subset laid out glyph by glyph in STIX Two Math, written on or changing like a proof on a board', api: 1 };
-export const nodes = [formula];
-export const tools = [formulaTool];
+export const meta = { id: 'tramme/math', name: 'math', version: '1.2.0', description: 'Formulas: a TeX subset laid out glyph by glyph in STIX Two Math, written on or changing like a proof on a board', api: 1 };
+export const nodes = [formula, variations];
+export const tools = [formulaTool, variationTool];
 export const checks = [formulaLegibility];
 export const messages = {
   fr: {
@@ -627,10 +870,17 @@ export const messages = {
     'Formula': 'Formule', 'Show a formula': 'Montrer une formule', 'Formula legibility': 'Lisibilité d’une formule',
     'TeX': 'TeX', 'Changes into': 'Devient', 'Glyphs': 'Glyphes', 'Progress': 'Progression', 'Size': 'Corps', 'Colours': 'Couleurs', 'Ink': 'Encre',
     'Seconds': 'Secondes', 'Steps': 'Étapes', 'Step': 'Étape',
+    'Variation table': 'Tableau de variation', 'Show a variation table': 'Montrer un tableau de variation', 'Rows': 'Lignes',
+    'a variation table: the values of x across, the signs of the derivative between them, the arrows of the function\'s variations, revealed from left to right': 'un tableau de variation : les valeurs de x en travers, le signe de la dérivée entre elles, les flèches de variation de la fonction, révélé de gauche à droite',
+    'one row a line, "label: entries": x first, then signs (-, 0, +, || between and at the values) and variations (a value at each x, \\nearrow or \\searrow between)': 'une ligne par rangée, « nom : valeurs » : x d’abord, puis les signes (-, 0, +, || entre les valeurs et sur elles) et les variations (une valeur sous chaque x, \\nearrow ou \\searrow entre)',
+    'the table revealed from left to right': 'le tableau révélé de gauche à droite',
+    'the colour of the arrows': 'la couleur des flèches',
+    'a variation table (the values of x, the signs of the derivative, the arrows of the variations), written as rows of TeX, revealed from left to right': 'un tableau de variation (les valeurs de x, le signe de la dérivée, les flèches de variation), écrit en lignes de TeX, révélé de gauche à droite',
+    '["x: -\\infty, 1, +\\infty", "f\'(x): -, 0, +", "f(x): +\\infty, \\searrow, -2, \\nearrow, +\\infty"]': '[« x: -\\infty, 1, +\\infty », « f\'(x): -, 0, + », « f(x): +\\infty, \\searrow, -2, \\nearrow, +\\infty »]',
     'the formulas that follow the TeX, one a line: the derivation it steps through, term by term, over the step': 'les formules qui suivent le TeX, une par ligne : le calcul qu’elle parcourt, terme par terme, au fil de l’étape',
     '0 shows the TeX, 1 the first step, 1.5 halfway from the first step to the second': '0 montre le TeX, 1 la première étape, 1,5 la moitié du chemin entre la première étape et la deuxième',
     'the formulas that follow, in order: a derivation stepped through term by term, each step held long enough to read': 'les formules qui suivent, dans l’ordre : un calcul parcouru terme par terme, chaque étape tenue le temps de la lire',
-    'the subset the pack parses: \\frac{}{}, \\sqrt{}, ^, _, \\sum, \\int, \\begin{pmatrix}, \\text{}, \\color{accent}{}, \\hl{} (a term lit), \\boxed{}, \\mathbb{R}, the Greek letters, \\cdot \\times \\le \\ge \\ne \\infty \\to': 'le sous-ensemble que le pack lit : \\frac{}{}, \\sqrt{}, ^, _, \\sum, \\int, \\begin{pmatrix}, \\text{}, \\color{accent}{}, \\hl{} (un terme surligné), \\boxed{}, \\mathbb{R}, les lettres grecques, \\cdot \\times \\le \\ge \\ne \\infty \\to',
+    'the subset the pack parses: \\frac{}{}, \\sqrt{}, ^, _, \\sum, \\int, \\begin{pmatrix} (bmatrix, vmatrix, Bmatrix, matrix), \\vec{}, \\overrightarrow{}, \\text{}, \\color{accent}{}, \\hl{} (a term lit), \\boxed{}, \\mathbb{R}, the Greek letters, \\cdot \\times \\le \\ge \\ne \\infty \\to': 'le sous-ensemble que le pack lit : \\frac{}{}, \\sqrt{}, ^, _, \\sum, \\int, \\begin{pmatrix} (bmatrix, vmatrix, Bmatrix, matrix), \\vec{}, \\overrightarrow{}, \\text{}, \\color{accent}{}, \\hl{} (un terme surligné), \\boxed{}, \\mathbb{R}, les lettres grecques, \\cdot \\times \\le \\ge \\ne \\infty \\to',
     'the formula it becomes: the symbols both share move, the others leave and arrive, over the progress': 'la formule qu’elle devient : les symboles partagés glissent, les autres partent et arrivent, sur la progression',
     'the font\'s glyph table, copied into the project by the formula tool': 'la table de glyphes de la police, copiée dans le projet par l’outil formule',
     'the writing on, or the change': 'l’écriture, ou le changement',

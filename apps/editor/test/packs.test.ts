@@ -43,7 +43,7 @@ import { project, findPlace, greatCircle, zoomPath, fold, toFrame, placeLabels, 
 import * as maps from '../../../plugins/maps.js';
 import { barsAt, meterAt, soundTime } from '../../../plugins/audiogram.js';
 import * as audiogram from '../../../plugins/audiogram.js';
-import { parseTex, layout, matchSymbols, termProgress, stepAt, formulasOf } from '../../../plugins/math.js';
+import { parseTex, layout, matchSymbols, termProgress, stepAt, formulasOf, parseVariations, variationLayout } from '../../../plugins/math.js';
 import * as math from '../../../plugins/math.js';
 import { resample, bestStart, marchingSquares, tornEdge, liquidField, pairContours, aligned, sheetOf } from '../../../plugins/matter.js';
 import * as matter from '../../../plugins/matter.js';
@@ -1043,6 +1043,48 @@ describe('math', () => {
     expect(keys[keys.length - 1].t).toBeLessThan(f.out);
     expect(out.text).toMatch(/3 steps term by term/);
     await expect(runTool(math.tools[0], doc, { tex: 'a', steps: ['b', B + 'foo'] })).rejects.toThrow(/step 2/);
+  });
+
+  it('draws vectors, the matrices and a variation table (plan P10.2)', async () => {
+    // a vector's arrow over its letter, a segment's line ending in the arrow's head over its name
+    const v = layout(parseTex(B + 'vec{v}'), 48, glyphs);
+    const vv = v.placed.find((q: any) => q.id === 'v#1')!, arrow = v.placed.find((q: any) => q.id === 'vec#1')!;
+    expect(arrow.y + glyphs.glyphs['→'].bounds[3] * arrow.scale).toBeLessThan(vv.y + glyphs.glyphs[vv.glyph].bounds[1] * vv.scale);
+    const ab = layout(parseTex(B + 'overrightarrow{AB}'), 48, glyphs);
+    const line = ab.placed.find((q: any) => q.rule)!;
+    expect(line.rule).toBeGreaterThan(ab.width * 0.6);
+    // each matrix with its delimiters, stretched over its rows; none for a bare matrix
+    const delims = (env: string) => layout(parseTex(`${B}begin{${env}} 1 & 0 ${B}${B} 0 & 1 ${B}end{${env}}`), 48, glyphs).placed.filter((q: any) => q.stretch).map((q: any) => q.glyph).join('');
+    expect([delims('pmatrix'), delims('bmatrix'), delims('vmatrix'), delims('Bmatrix'), delims('matrix')]).toEqual(['()', '[]', '||', '{}', '']);
+    expect(() => parseTex(`${B}begin{bmatrix} 1 ${B}end{pmatrix}`)).toThrow(/end\{bmatrix\}/);
+    // a variation table: its rows' kinds read from what they hold
+    const rows = 'x: -' + B + 'infty, 1, +' + B + 'infty\nf\'(x): -, 0, +\nf(x): +' + B + 'infty, ' + B + 'searrow, -2, ' + B + 'nearrow, +' + B + 'infty';
+    expect(parseVariations(rows).rows.map((r: any) => r.kind)).toEqual(['x', 'sign', 'var']);
+    expect(() => parseVariations('x: 0, 1\nf: 1, /, 2, /')).toThrow(/3 entries/);
+    expect(() => parseVariations('x: 0, 1, 2\nf: a, b')).toThrow(/3 values/);
+    const L = variationLayout(rows, 40, glyphs);
+    const [xr, sr, vr] = L.rows;
+    const mid = (c: any) => c.x + c.laid.width / 2;
+    // each value under its x, the zero of the derivative under the 1, the minimum low between two highs
+    expect(mid(vr.cells[1])).toBeCloseTo(mid(xr.cells[1]), 0);
+    expect(mid(sr.cells.find((c: any) => c.tex === '0'))).toBeCloseTo(mid(xr.cells[1]), 0);
+    expect(vr.cells.map((c: any) => c.level)).toEqual(['high', 'low', 'high']);
+    expect(vr.arrows.map((a: any) => a.dir)).toEqual(['down', 'up']);
+    expect(vr.arrows[0].y1).toBeGreaterThan(vr.arrows[0].y0);
+    expect(vr.arrows[1].y1).toBeLessThan(vr.arrows[1].y0);
+    // drawn: nothing but the frame at the start, every arrow with its head at the end
+    const draw = (progress: number) => { const ctx = recorder(); math.nodes[1].render.canvas2d!(ctx, { rows, glyphs: 'g', progress, size: 40, fill: '#fff', accent: '#2ec4b6' } as never, { asset: () => glyphs } as never); return ctx.calls; };
+    expect(draw(0).filter((c) => c.startsWith('bezierCurveTo('))).toHaveLength(0);
+    expect(draw(1).filter((c) => c.startsWith('lineTo(')).length).toBeGreaterThan(draw(0.6).filter((c) => c.startsWith('lineTo(')).length);
+    // the tool: the glyphs copied, the table fitted to the frame, revealed over time
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 8 });
+    const out = await runTool(math.tools[1], doc, { rows: rows.split('\n') });
+    const next = applyOps(doc, out.ops).doc;
+    const layer = (out.ops.find((o: any) => o.path.startsWith('/compositions/')) as any).value.layers.t;
+    expect(layer.type).toBe('math.variations');
+    expect(layer.props.progress.$k.map((k: any) => k.v)).toEqual([0, 1]);
+    expect(Object.values(next.assets).some((x: any) => x.name === 'Math glyphs')).toBe(true);
+    expect(out.text).toMatch(/3 values of x/);
   });
 });
 

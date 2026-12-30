@@ -1,5 +1,6 @@
 // A formula's steps (plan P10.1) drawn by Chrome: a lit term's band behind its glyph in the accent, a framed term's
-// rectangle round it, and the change between two steps moving its terms one after another. Contributors without
+// rectangle round it, and the change between two steps moving its terms one after another. Then a matrix's
+// delimiters stretched over its rows, and a variation table with its arrows (plan P10.2). Contributors without
 // Chrome skip it.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -47,5 +48,37 @@ describe.skipIf(!CHROME)('a formula stepped through', () => {
     // the 2x stands at the left in all three; its centre has gone most of the way by the middle frame
     const L0 = inkX(a, 0, W / 2), L1 = inkX(mid, 0, W / 2), L2 = inkX(b, 0, W / 2);
     expect(Math.abs(L1 - L2)).toBeLessThan(Math.abs(L0 - L2));
+  }, 60_000);
+
+  const pictureOf = async (type: string, props: Record<string, unknown>) => {
+    const doc: any = units.docOf(units.units.find((x) => x.name === type)!, { glyphs: 'g', fill: '#000000', accent: '#FF0000', progress: 1, ...props });
+    doc.assets.g = { type: 'json', src: 'plugins/math/glyphs.json', name: 'glyphs' };
+    doc.compositions.main.background = '#FFFFFF';
+    await page.call('open', doc, { raster: 'cpu' });
+    const r = await page.call('still', 1);
+    expect(r.errors).toEqual([]);
+    if (process.env.LOOK) (await import('node:fs')).appendFileSync('/tmp/look-math.txt', r.url + '\n');
+    return page.pixels(r.url, W, H);
+  };
+  const darkRows = (px: Uint8Array | number[], x0: number, x1: number) => { const ys: number[] = []; for (let y = 0; y < H; y++) for (let x = x0; x < x1; x++) if (px[(y * W + x) * 3] < 90) { ys.push(y); break; } return ys.length ? [ys[0], ys[ys.length - 1]] : [0, 0]; };
+
+  it('stretches a matrix\'s brackets over its rows (plan P10.2)', async () => {
+    const px = await pictureOf('math.formula', { tex: `${B}begin{bmatrix} 1 & 0 ${B}${B} 0 & 1 ${B}${B} 2 & 3 ${B}end{bmatrix}`, size: 60 });
+    // the ink's leftmost columns are the bracket: as tall as the three rows of figures
+    let left = W; for (let i = 0; i < W * H; i++) if (px[i * 3] < 90) left = Math.min(left, i % W);
+    const [bt, bb] = darkRows(px, left, left + 8), [ft, fb] = darkRows(px, left + 40, W - left - 40);
+    expect(bb - bt).toBeGreaterThan((fb - ft) * 0.95);
+  }, 60_000);
+
+  it('draws a variation table: its frame, values, and arrows in the accent (plan P10.2)', async () => {
+    const rows = `x: -${B}infty, 1, +${B}infty\nf'(x): -, 0, +\nf(x): +${B}infty, ${B}searrow, -2, ${B}nearrow, +${B}infty`;
+    const px = await pictureOf('math.variations', { rows, size: 40 });
+    expect(count(px, reddish)).toBeGreaterThan(80);
+    // the red ink falls then rises: its lowest point in the middle third
+    let sx = 0, n = 0, low = 0, lowX = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 3; if (reddish(px[i], px[i + 1], px[i + 2])) { sx += x; n++; if (y > low) { low = y; lowX = x; } } }
+    expect(Math.abs(lowX - sx / n)).toBeLessThan(W / 6);
+    const half = await pictureOf('math.variations', { rows, size: 40, progress: 0.4 });
+    expect(count(half, reddish)).toBeLessThan(count(px, reddish));
   }, 60_000);
 });
