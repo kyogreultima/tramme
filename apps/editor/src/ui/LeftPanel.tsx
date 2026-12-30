@@ -19,6 +19,7 @@ import { applyCombineOps, canCombine, combineOps } from '../shape-ops.ts';
 import { basicShapes, canMorph, morphOps, morphTargets, type MorphTarget } from '../shape-morph.ts';
 import { canPutInShape, putInShapeOps } from '../put-in-shape.ts';
 import { canRepeat, repeatOps } from '../repeater.ts';
+import { askMenu } from './ask-layer.ts';
 import { addLayer, applyOps, presetLayerOf, isLocked, layerActive, moveLayer, pointer, propKind, removeLayer, staticValue, type Asset, type KeyframedProp, type Prop, type StaticProp, type Vec2, type TrammeDoc, type Layer, type NodeType, type Op, type PresetType, type ToolContext , embeddable, fontNames } from '@tramme/core';
 import { clickSelect, comp, commit, foldAll, S, select, toggleFold, viewDoc, toast, uiTime } from '../state.ts';
 import { duplicateOps, fitCompOps, fitOnAdd, flatTree, freshId, insertOps, layerName, mediaLayer, newLayer, shiftProp, parentOf, SOUND_GROUP, soundGroupOf, subtree, topLayers, commonStem, folderOf, imagesIn, wholeFile } from '../model.ts';
@@ -423,6 +424,8 @@ export function openLayerMenu(e: MouseEvent | { clientX: number; clientY: number
   const media = mediaOf(l), sel = S.selection.peek(), locked = sel.every((x) => c.layers[x]?.locked);
   openMenu(e, [
     ...(opts.before?.length ? [...opts.before, 'sep' as const] : []),
+    // what to ask about this layer, and the usual gestures done at once (plan R6)
+    ...(sel.length === 1 ? [{ label: t('askLayer.menu'), icon: 'chat' as const, onClick: () => askMenu(at, id) }] : []),
     ...(opts.rename ? [{ label: t('common.rename'), icon: 'text' as const, onClick: opts.rename }] : []),
     // the commands of the table (plan K18): the same name, key and condition in every menu and in the search
     ...['cut', 'copy', 'paste', 'pasteInPlace', 'pasteAttributes', 'duplicate', 'copyPosition'].map((x) => commandItem(x)),

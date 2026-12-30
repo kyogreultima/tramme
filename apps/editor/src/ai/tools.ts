@@ -4,6 +4,7 @@
 // project's text files, and the tools its plugins bring. The document itself
 // only changes through proposals the user applies.
 
+import { outOfLayers, type LayerScope } from './layer-scope.ts';
 import { copiesFor, copyId, installedTypes, sandboxedDoc } from '../installed.ts';
 import { applyOps, getAt, isTranscript, pointer, readableColor, readNumber, remapTranscript, safeArea, silences, repairToolInput, toolErrorOf, toolInputIssues, toolOutput, validate, type TrammeDoc, type Op, type Registry, type ToolContext, type Transcript } from '@tramme/core';
 import { editorEvaluator } from '../evaluator.ts';
@@ -88,6 +89,8 @@ interface Pending { id: string; label: string; ops: Op[]; steps: string[] }
 export class ToolRunner {
   pending: Pending | null = null;
   private scoped: Scope | null = null;
+  /** set while a message is about some layers only (plan R6): the proposals are kept to them */
+  layerScope: { scope: LayerScope; base: TrammeDoc } | null = null;
   /** the proposal as it stood when the scene began: all a discard in the scene goes back to */
   private before: Pending | null = null;
   /** the document as it stood when the scene began: what is not in it is the scene's own */
@@ -643,6 +646,9 @@ ${r.content[0].type === 'text' ? r.content[0].text : ''}`);
       // judged against the document as the scene found it: what the scene added itself stays its own
       const base = this.base ?? this.liveDoc();
       for (const op of ops) { const why = outOfScope(op, this.scope, base); if (why) return text(`operation refused, nothing is proposed: ${why}`, true); }
+    }
+    if (this.layerScope) {
+      for (const op of ops) { const why = outOfLayers(op, this.layerScope.scope, this.layerScope.base); if (why) return text(`operation refused, nothing is proposed: ${why}`, true); }
     }
     let merged = [...(this.pending?.ops ?? []), ...ops];
     // a layer, an effect or a modifier of a pack (or of an installed plugin): its plugin joins the proposal now, its files

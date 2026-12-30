@@ -533,6 +533,10 @@ export interface AskPayload {
   commands?: Called[];
   /** messages written during the previous turn, answered together, each with its own context (text and context are the last one's) */
   queued?: { text: string; context: TurnContext }[];
+  /** the layers of the composition on screen the message is about, alone (plan R6): its proposals are kept to them */
+  layers?: string[];
+  /** it asks three variants of them (plan R6.2): made as new layers named after them, the originals left */
+  variants?: boolean;
 }
 
 /** what the user did without the assistant (tools run from the / menu), told at the next message */
@@ -541,6 +545,8 @@ const ranAlone: string[] = [];
 /** a tool run straight from the / menu, without a model: its activity, pictures and proposal in the conversation */
 export async function* runTool(name: string, input: Record<string, unknown>, signal?: AbortSignal): AsyncGenerator<AiEvent> {
   const project = fileProject();
+  // a tool run by the person is not kept to the layers an earlier message was about
+  runner.layerScope = null;
   const r = yield* runCall(runner, 'use_tool', { name, input }, signal, false);
   if (signal?.aborted || !sameFileProject(project)) return;
   const said = r.content.map((c) => (c.type === 'text' ? c.text : '')).filter(Boolean).join('\n');
@@ -608,6 +614,17 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
     ...(dropped ? [`Your previous proposal "${dropped.label}" got no answer; it is dropped.`] : []),
   ];
   notes.push(...ranAlone.splice(0));
+  // a message about some layers only (plan R6): told to the model, and its proposals kept to them
+  runner.layerScope = null;
+  if (p.layers?.length) {
+    const c = p.doc.compositions[S.compId.peek()];
+    const ids = p.layers.filter((id) => c?.layers[id]), names = ids.map((id) => c.layers[id].name ?? id);
+    if (ids.length) {
+      runner.layerScope = { scope: { comp: S.compId.peek(), layers: ids, names }, base: p.doc };
+      notes.push(`This message is about ${names.map((n, i) => `"${n}" (${ids[i]})`).join(', ')} only, in the composition "${S.compId.peek()}": change ${ids.length > 1 ? 'these layers' : 'this layer'} alone, or add new layers; operations on other layers are refused.`);
+      if (p.variants) notes.push(`Make three variants of ${ids.length > 1 ? 'each of these layers' : 'this layer'}, each a different take (another type treatment, colour, layout or motion), as new layers with the ids ${ids.map((id) => `${id}~v1, ${id}~v2 and ${id}~v3`).join('; ')}, at the same place and time; leave the original as it is. The editor shows them side by side and the user keeps one.`);
+    }
+  }
   for (const c of p.commands ?? []) notes.push(commandNote(c.cmd, c.input));
   notes.push(...describe(p.attachments ?? [], p.doc));
   // the interface's language is the user's: the answers, proposal titles and new layer names follow it
@@ -740,7 +757,7 @@ export async function* ask(p: AskPayload, signal: AbortSignal): AsyncGenerator<A
       }
     }
   };
-  try { yield* work(); } catch (e) { if (!signal.aborted) throw e; }
+  try { yield* work(); } catch (e) { if (!signal.aborted) throw e; } finally { runner.layerScope = null; }
   if (!sameFileProject(project)) return;
   const { usage, seen, reported } = tally;
   const harvest = harvestNote([...runner.wrotePlugins]);

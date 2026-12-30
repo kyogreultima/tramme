@@ -8868,5 +8868,28 @@
     "nTurns": "{n} messages · {tokens} jetons",
     "nMade": "{n} faites",
     "title": "Dépenses"
+  },
+  "askLayer": {
+    "menu": "Demander…",
+    "direct": "Tout de suite",
+    "assistant": "Demander à l’assistant",
+    "align": "Aligner",
+    "length": "Durée",
+    "seconds": "{n} s",
+    "toEnd": "Jusqu’à la fin du film",
+    "lengthStep": "Durée de {name}",
+    "colour": "Couleur",
+    "colourStep": "Couleur de {name}",
+    "readable": "Rends-le plus lisible",
+    "shorter": "Raccourcis le texte",
+    "entrance": "Anime l’entrée",
+    "variants": "Trois variantes",
+    "reframe": "Recadre sur le sujet",
+    "colours": "Accorde aux couleurs du projet",
+    "underVoice": "Baisse-le sous la voix",
+    "fades": "Ajoute un fondu au début et à la fin",
+    "other": "Autre demande…",
+    "about": "À propos de {names} seulement",
+    "aboutAll": "À propos de tout le film"
   }
 }

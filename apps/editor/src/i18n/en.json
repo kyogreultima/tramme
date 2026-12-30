@@ -6220,5 +6220,28 @@
     "nTurns": "{n} messages · {tokens} tokens",
     "nMade": "{n} made",
     "title": "Spending"
+  },
+  "askLayer": {
+    "menu": "Ask…",
+    "direct": "At once",
+    "assistant": "Ask the assistant",
+    "align": "Align",
+    "length": "Length",
+    "seconds": "{n} s",
+    "toEnd": "To the end of the film",
+    "lengthStep": "Length of {name}",
+    "colour": "Colour",
+    "colourStep": "Colour of {name}",
+    "readable": "Make it easier to read",
+    "shorter": "Make the text shorter",
+    "entrance": "Animate its entrance",
+    "variants": "Three variants",
+    "reframe": "Frame it on the subject",
+    "colours": "Match the project's colours",
+    "underVoice": "Lower it under the voice",
+    "fades": "Fade it in and out",
+    "other": "Other request…",
+    "about": "About {names} only",
+    "aboutAll": "About the whole film"
   }
 }

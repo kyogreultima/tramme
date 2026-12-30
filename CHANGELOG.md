@@ -383,6 +383,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A proposal of the assistant can be read change by change: each layer it adds, changes or removes with a picture before and after, kept or left on its own; a curtain over the picture compares the film now and as proposed, and the passage it touches plays in a loop.
 - A journal of what the assistant and the paid generations spend in each project, and an estimate from the project's own past before a message or a paid generation (tokens and how long; no money is guessed).
 - Spending ceilings in the assistant settings (tokens per message, tokens per project, paid generations per project), a warning at 80 % and a stop at 100 %, and the project's spending journal by day and provider.
+- An Ask… entry on a layer's menu: length, project colour, align and repeat at once, and ready requests sent to the assistant about that layer alone.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

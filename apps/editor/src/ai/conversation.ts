@@ -39,7 +39,7 @@ let ending = false;
 const decisions = new Map<string, string>();
 
 /** what a studio note is about besides the time: the scene, the point of the picture and the layer under it */
-export interface Anchor { scene?: { name: string; from: number; to: number }; pins?: Pin[] }
+export interface Anchor { scene?: { name: string; from: number; to: number }; pins?: Pin[]; /** the layers the message is about, alone (plan R6) */ layers?: string[]; /** it asks three variants of them (plan R6.2) */ variants?: boolean }
 
 /** what the message is about; reactive when called during render */
 export function contextLine(live = false): { text: string; data: Record<string, unknown> } {
@@ -122,8 +122,9 @@ export async function startTurn(messages: Queued[], commands?: Called[]) {
     return { ...data, autonomous: auto, ...(anchor?.scene ? { scene: anchor.scene } : {}), ...(marks.length ? { marks } : {}) };
   });
   const last = messages.length - 1, attachments = messages.flatMap((m) => m.attachments);
+  const only = messages[last].anchor?.layers?.filter((id) => comp.peek().layers[id]);
   await consume((signal) => ask({
-    text: messages[last].text, context: contexts[last], doc: S.doc.peek(), decisions: ds, attachments, ...(commands?.length ? { commands } : {}),
+    text: messages[last].text, context: contexts[last], doc: S.doc.peek(), decisions: ds, attachments, ...(commands?.length ? { commands } : {}), ...(only?.length ? { layers: only, ...(messages[last].anchor?.variants ? { variants: true } : {}) } : {}),
     ...(messages.length > 1 ? { queued: messages.map((m, i) => ({ text: m.text, context: contexts[i] })) } : {}),
   }, signal), auto);
 }

@@ -4,6 +4,7 @@
 // the message). What the message is about rides with it (the studio adds the
 // scene and the point of the picture a note is pinned on).
 
+import { askingAbout } from './ask-layer.ts';
 import { estimate, journal, shortLength, shortTokens } from '../spend.ts';
 import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -283,7 +284,10 @@ export function Composer({ placeholder, anchor, tools, context, onSent, area: gi
     setText('');
     // a command typed whole and sent counts as used, as one picked from the menu
     for (const c of named) commandUsed(c.name);
-    send(expandMentions(v, describeAsset(S.doc.peek())), { commands: named.map((c) => (c === cmd ? { cmd: c, input } : { cmd: c })), anchor: anchor?.() });
+    // "Other request…" on a layer (plan R6): the message is about that layer alone
+    const about = askingAbout.peek();
+    askingAbout.value = null;
+    send(expandMentions(v, describeAsset(S.doc.peek())), { commands: named.map((c) => (c === cmd ? { cmd: c, input } : { cmd: c })), anchor: about ? { ...anchor?.(), layers: about.layers } : anchor?.() });
     onSent?.();
   };
   const isCommand = (name: string) => commands.some((c) => c.name === name);
@@ -304,6 +308,12 @@ export function Composer({ placeholder, anchor, tools, context, onSent, area: gi
           <div class="pending-files">
             {pending.value.map((a) => <FileChip key={a.path} a={a} onRemove={() => removePending(a.path)} />)}
             {attaching.value > 0 && <span class="file-chip"><Icon name="spinner" /><span class="file-name">{t('assistant.uploading')}</span></span>}
+          </div>
+        )}
+        {askingAbout.value && (
+          <div class="asking-about" data-asking-about>
+            <span>{t('askLayer.about', { names: askingAbout.value.names.join(', ') })}</span>
+            <button class="icon-btn xs" title={t('askLayer.aboutAll')} aria-label={t('askLayer.aboutAll')} onClick={() => { askingAbout.value = null; }}><Icon name="x" size={12} /></button>
           </div>
         )}
         <MarkedField area={area} text={text} isCommand={isCommand} isTag={isTag}>
