@@ -15,7 +15,7 @@ Editable seamless orbits, ribbons and grids in the project palette
 Bar, line and donut charts from a data set, animated, with a layout tool and a readability check
 
 - Tools: `/chart` — Add a chart
-- Nodes: `chart.bar` — Bar chart, `chart.line` — Line chart, `chart.donut` — Donut chart, `chart.series` — Series chart, `chart.race` — Race chart, `chart.scatter` — Scatter, `chart.function` — Function, `chart.candles` — Candlesticks, `chart.price` — Price line
+- Nodes: `chart.bar` — Bar chart, `chart.line` — Line chart, `chart.donut` — Donut chart, `chart.series` — Series chart, `chart.radar` — Radar, `chart.gauge` — Gauge, `chart.waterfall` — Waterfall, `chart.funnel` — Funnel, `chart.race` — Race chart, `chart.scatter` — Scatter, `chart.function` — Function, `chart.candles` — Candlesticks, `chart.price` — Price line
 - Checks: `chart-readability` — Chart readability
 
 ## Kinetic type

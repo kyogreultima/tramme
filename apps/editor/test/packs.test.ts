@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
-import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf } from '../../../plugins/charts.js';
+import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps } from '../../../plugins/charts.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
@@ -1081,6 +1081,9 @@ describe('charts', () => {
     expect(totals).toEqual([4, 3]);
     expect(pieces[1]).toEqual([{ from: 1, to: 4 }, { from: 3, to: 3 }]);
     expect(stackOf([{ values: [1, 3] }, { values: [3, NaN] }], true).pieces[1][0]).toEqual({ from: 25, to: 100 });
+    // a waterfall: each bar from the running total, the total at the end (plan P4.2)
+    expect(waterfallSteps([{ label: 'a', value: 120 }, { label: 'b', value: -60 }])).toEqual([{ label: 'a', from: 0, to: 120, value: 120 }, { label: 'b', from: 120, to: 60, value: -60 }, { label: '', from: 0, to: 60, value: 60, total: true }]);
+    expect(waterfallSteps([{ label: 'a', value: 1 }], false)).toHaveLength(1);
   });
 
   it('1.1: reads a CSV the way spreadsheets write them', () => {

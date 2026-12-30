@@ -1104,8 +1104,197 @@ const seriesNode = {
   },
 };
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.6.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
-export const nodes = [barNode, lineNode, donutNode, seriesNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
+
+/* ---------- radar, gauge, waterfall, funnel (plan P4.2) ---------- */
+
+/** a chart's own box: its size, the layer's origin at its centre */
+const BOX = {
+  bounds: ({ size: [w, h] }) => ({ x: -w / 2, y: -h / 2, w, h }),
+  path({ size: [w, h] }) { const s = new Path2D(); s.rect(-w / 2, -h / 2, w, h); return s; },
+};
+/** the data asset of a layer when it has one, its inline values otherwise */
+const rawOf = (p, host) => { if (p.data) { try { return host.asset(p.data); } catch { /* inline */ } } return p.values; };
+const grown = (host, over = 0.8) => ease_(Math.min(1, Math.max(0, (host.t - (host.layerIn ?? 0)) / over)));
+const LABEL = 'rgba(200,200,200,0.95)', FAINT = 'rgba(128,128,128,0.35)';
+
+/** the steps of a waterfall: each bar from the running total to the next, a last bar for the total when asked */
+export function waterfallSteps(data, total = true) {
+  let run = 0;
+  const steps = data.map((d) => { const from = run; run += d.value; return { label: d.label, from, to: run, value: d.value }; });
+  if (total && steps.length) steps.push({ label: '', from: 0, to: run, value: run, total: true });
+  return steps;
+}
+
+const radarNode = {
+  type: 'chart.radar', title: 'Radar', category: 'Charts', ...BOX,
+  ai: { when: 'a few profiles compared on the same 4 to 8 criteria (two products, two players)', avoid: 'more than 3 profiles, criteria of different scales' },
+  props: {
+    data: DATA, labelColumn: BINDING.labelColumn,
+    valueColumns: { type: 'string', default: '', label: 'Series columns', group: 'Data', animatable: false, description: 'the columns drawn, separated by commas; empty: every column of numbers' },
+    filter: BINDING.filter,
+    values: { type: 'json', default: [{ label: 'Speed', A: 8, B: 5 }, { label: 'Range', A: 6, B: 9 }, { label: 'Price', A: 4, B: 7 }, { label: 'Comfort', A: 7, B: 6 }, { label: 'Safety', A: 9, B: 8 }], label: 'Values', animatable: false, description: '[{ label, series: value, … }, …] used when there is no data set' },
+    colors: { type: 'json', shape: 'colors', items: { type: 'color', default: '#2EC4B6' }, default: [], label: 'Colours', animatable: false, description: 'one per series, in order; empty: the chart\'s own' },
+    max: { type: 'number', default: 0, min: 0, label: 'Scale to', animatable: false, description: '0: the data\'s own maximum, rounded to a readable grid' },
+    legend: { type: 'bool', default: true, label: 'Legend', animatable: false },
+    labelSize: { type: 'number', default: 0, min: 0, unit: 'px', label: 'Label size', animatable: false, description: '0: from the chart\'s size' },
+    size: { type: 'vec2', default: [600, 600], label: 'Size', unit: 'px' },
+    font: { type: 'asset', assetType: 'font', default: null, nullable: true, label: 'Font', animatable: false },
+  },
+  render: {
+    canvas2d(ctx, p, host) {
+      const { labels, series } = multiOf(rawOf(p, host), p);
+      const [w, h] = p.size, n = labels.length;
+      if (n < 3 || !series.length || w <= 0 || h <= 0) return;
+      const u = Math.min(w, h), size = p.labelSize || Math.round(u * 0.04), g = grown(host);
+      const top = p.max > 0 ? p.max : niceMax(Math.max(0, ...series.flatMap((s) => s.values.filter(Number.isFinite))));
+      const legendH = p.legend ? size * 1.8 : 0, cy = legendH / 2, r = (Math.min(w, h - legendH) / 2) * 0.72;
+      const angle = (i) => -Math.PI / 2 + (i * Math.PI * 2) / n;
+      const at = (i, v) => [Math.cos(angle(i)) * r * (v / top), cy + Math.sin(angle(i)) * r * (v / top)];
+      ctx.font = FONT(p, host, size);
+      ctx.strokeStyle = FAINT; ctx.lineWidth = 1;
+      for (let ring = 1; ring <= 4; ring++) { ctx.beginPath(); for (let i = 0; i <= n; i++) { const [x, y] = at(i % n, (top * ring) / 4); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }
+      for (let i = 0; i < n; i++) {
+        const [x, y] = at(i, top);
+        ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(x, y); ctx.stroke();
+        const [lx, ly] = at(i, top * 1.16);
+        ctx.fillStyle = LABEL; ctx.textAlign = Math.abs(lx) < u * 0.02 ? 'center' : lx > 0 ? 'left' : 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText(labels[i], lx, ly);
+      }
+      series.forEach((s, k) => {
+        const colour = (Array.isArray(p.colors) && p.colors[k]) || SERIES_COLOURS[k % SERIES_COLOURS.length];
+        ctx.beginPath();
+        s.values.forEach((v, i) => { const [x, y] = at(i, Number.isFinite(v) ? Math.max(0, v) * g : 0); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.closePath();
+        ctx.globalAlpha = 0.25; ctx.fillStyle = colour; ctx.fill(); ctx.globalAlpha = 1;
+        ctx.strokeStyle = colour; ctx.lineWidth = Math.max(2, u * 0.006); ctx.lineJoin = 'round'; ctx.stroke();
+      });
+      if (p.legend) {
+        let x = -w / 2;
+        ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+        series.forEach((s, k) => { ctx.fillStyle = (Array.isArray(p.colors) && p.colors[k]) || SERIES_COLOURS[k % SERIES_COLOURS.length]; ctx.fillRect(x, -h / 2 + size * 0.25, size * 0.8, size * 0.8); ctx.fillStyle = LABEL; ctx.fillText(s.name, x + size * 1.1, -h / 2 + size); x += size * 2.2 + ctx.measureText(s.name).width; });
+      }
+    },
+  },
+};
+
+const gaugeNode = {
+  type: 'chart.gauge', title: 'Gauge', category: 'Charts', ...BOX,
+  ai: { when: 'one figure against its range or its goal (a score out of 100, a budget spent)', avoid: 'several figures: a bar chart compares them better' },
+  props: {
+    data: DATA, valueColumn: BINDING.valueColumn, filter: BINDING.filter,
+    value: { type: 'number', default: 72, label: 'Value', description: 'used when there is no data set; with one, its first value' },
+    min: { type: 'number', default: 0, label: 'From', animatable: false },
+    max: { type: 'number', default: 100, label: 'To', animatable: false },
+    target: { type: 'number', default: 0, label: 'Goal', animatable: false, description: 'a mark on the arc; 0 at the start of the scale: none' },
+    unit: { type: 'string', default: '%', label: 'Unit', animatable: false },
+    fill: { type: 'paint', default: '#2EC4B6', label: 'Arc' },
+    labelSize: { type: 'number', default: 0, min: 0, unit: 'px', label: 'Label size', animatable: false, description: '0: from the chart\'s size' },
+    size: { type: 'vec2', default: [600, 360], label: 'Size', unit: 'px' },
+    font: { type: 'asset', assetType: 'font', default: null, nullable: true, label: 'Font', animatable: false },
+  },
+  render: {
+    canvas2d(ctx, p, host) {
+      const [w, h] = p.size;
+      if (w <= 0 || h <= 0 || !(p.max > p.min)) return;
+      const bound = p.data ? bindTable(rawOf(p, host), p)[0] : null;
+      const value = bound ? bound.value : Number(p.value);
+      if (!Number.isFinite(value)) return;
+      const r = Math.min(w / 2, h * 0.85) * 0.92, thick = r * 0.22, cy = h * 0.32;
+      const share = Math.max(0, Math.min(1, (value - p.min) / (p.max - p.min))) * grown(host, 1);
+      ctx.lineCap = 'butt'; ctx.lineWidth = thick;
+      ctx.strokeStyle = FAINT; ctx.beginPath(); ctx.arc(0, cy, r - thick / 2, Math.PI, 2 * Math.PI); ctx.stroke();
+      if (share > 0) { ctx.strokeStyle = p.fill; ctx.beginPath(); ctx.arc(0, cy, r - thick / 2, Math.PI, Math.PI * (1 + share)); ctx.stroke(); }
+      if (p.target > p.min && p.target <= p.max) {
+        const a = Math.PI * (1 + (p.target - p.min) / (p.max - p.min));
+        ctx.strokeStyle = LABEL; ctx.lineWidth = Math.max(2, r * 0.015);
+        ctx.beginPath(); ctx.moveTo(Math.cos(a) * (r - thick * 1.1), cy + Math.sin(a) * (r - thick * 1.1)); ctx.lineTo(Math.cos(a) * (r + thick * 0.1), cy + Math.sin(a) * (r + thick * 0.1)); ctx.stroke();
+      }
+      const size = p.labelSize || Math.round(r * 0.3);
+      ctx.font = FONT(p, host, size, 700); ctx.fillStyle = LABEL; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      const shown = p.min + (value - p.min) * grown(host, 1);
+      ctx.fillText(`${fmt(shown)}${p.unit ? (p.unit === '%' ? ' %' : ` ${p.unit}`) : ''}`, 0, cy - r * 0.08);
+      ctx.font = FONT(p, host, Math.round(size * 0.4)); ctx.fillStyle = 'rgba(160,160,160,0.9)';
+      ctx.textAlign = 'left'; ctx.fillText(fmt(p.min), -r, cy + size * 0.55);
+      ctx.textAlign = 'right'; ctx.fillText(fmt(p.max), r, cy + size * 0.55);
+    },
+  },
+};
+
+const waterfallNode = {
+  type: 'chart.waterfall', title: 'Waterfall', category: 'Charts', ...BOX,
+  ai: { when: 'how a total is reached from its rises and falls (a budget, a year\'s profit, a price broken down)', avoid: 'values that are totals themselves: give the changes' },
+  props: {
+    data: DATA, ...BINDING,
+    values: { type: 'json', default: [{ label: 'Start', value: 120 }, { label: 'Sales', value: 80 }, { label: 'Costs', value: -60 }, { label: 'Tax', value: -25 }], label: 'Values', animatable: false, description: '[{ label, value }, …]: the first value, then each change (negative: a fall)' },
+    total: { type: 'bool', default: true, label: 'Total bar', animatable: false },
+    totalLabel: { type: 'string', default: 'Total', label: 'Name of the total', animatable: false },
+    rise: { type: 'paint', default: '#2EC4B6', label: 'Rises' },
+    fall: { type: 'paint', default: '#FF6B6B', label: 'Falls' },
+    sum: { type: 'paint', default: '#4D96FF', label: 'Total' },
+    showValues: { type: 'bool', default: true, label: 'Values', animatable: false },
+    labelSize: { type: 'number', default: 0, min: 0, unit: 'px', label: 'Label size', animatable: false, description: '0: from the chart\'s size' },
+    size: { type: 'vec2', default: [900, 500], label: 'Size', unit: 'px' },
+    font: { type: 'asset', assetType: 'font', default: null, nullable: true, label: 'Font', animatable: false },
+  },
+  render: {
+    canvas2d(ctx, p, host) {
+      const steps = waterfallSteps(bindTable(rawOf(p, host), { ...p, sort: 'none', top: 0 }), p.total);
+      const [w, h] = p.size;
+      if (!steps.length || w <= 0 || h <= 0) return;
+      const u = Math.min(w, h), size = p.labelSize || Math.round(u * 0.042), g = grown(host);
+      const lo = Math.min(0, ...steps.map((s) => Math.min(s.from, s.to))), hi = niceMax(Math.max(...steps.map((s) => Math.max(s.from, s.to))));
+      const y0 = size * 1.6, y1 = h - size * 1.6, y = (v) => y1 - ((v - lo) / (hi - lo)) * (y1 - y0);
+      const slot = w / steps.length, barW = slot * 0.62;
+      ctx.save(); ctx.translate(-w / 2, -h / 2);
+      ctx.font = FONT(p, host, size); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
+      steps.forEach((s, i) => {
+        const x = slot * i + (slot - barW) / 2, a = y(s.from), b = y(s.from + (s.to - s.from) * g);
+        ctx.fillStyle = s.total ? p.sum : s.value >= 0 ? p.rise : p.fall;
+        ctx.fillRect(x, Math.min(a, b), barW, Math.max(1, Math.abs(b - a)));
+        if (i < steps.length - 1 && !s.total) { ctx.strokeStyle = FAINT; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + barW, y(s.to)); ctx.lineTo(x + slot, y(s.to)); ctx.stroke(); }
+        ctx.fillStyle = 'rgba(160,160,160,0.95)'; ctx.fillText(s.total ? p.totalLabel : s.label, x + barW / 2, h - size * 0.3);
+        if (p.showValues && g > 0.6) { ctx.fillStyle = LABEL; ctx.fillText(`${!s.total && s.value > 0 && i > 0 ? '+' : ''}${fmt(s.value)}`, x + barW / 2, Math.min(a, b) - size * 0.4); }
+      });
+      ctx.restore();
+    },
+  },
+};
+
+const funnelNode = {
+  type: 'chart.funnel', title: 'Funnel', category: 'Charts', ...BOX,
+  ai: { when: 'the steps of a path and how many are left at each (visitors, sign-ups, buyers)', avoid: 'steps that do not follow one another' },
+  props: {
+    data: DATA, ...BINDING,
+    values: { type: 'json', default: [{ label: 'Visits', value: 1000 }, { label: 'Sign-ups', value: 420 }, { label: 'Trials', value: 180 }, { label: 'Buyers', value: 65 }], label: 'Values', animatable: false, description: '[{ label, value }, …] from the first step to the last' },
+    fill: { type: 'paint', default: '#2EC4B6', label: 'Steps' },
+    percents: { type: 'bool', default: true, label: 'Percents', animatable: false, description: 'each step as a share of the first' },
+    labelSize: { type: 'number', default: 0, min: 0, unit: 'px', label: 'Label size', animatable: false, description: '0: from the chart\'s size' },
+    size: { type: 'vec2', default: [800, 500], label: 'Size', unit: 'px' },
+    font: { type: 'asset', assetType: 'font', default: null, nullable: true, label: 'Font', animatable: false },
+  },
+  render: {
+    canvas2d(ctx, p, host) {
+      const data = bindTable(rawOf(p, host), p).filter((d) => d.value >= 0);
+      const [w, h] = p.size;
+      if (!data.length || w <= 0 || h <= 0) return;
+      const u = Math.min(w, h), size = p.labelSize || Math.round(u * 0.045), g = grown(host);
+      const top = Math.max(...data.map((d) => d.value)) || 1, row = h / data.length, wide = w * 0.6;
+      ctx.font = FONT(p, host, size); ctx.textBaseline = 'middle';
+      data.forEach((d, i) => {
+        const bw = (d.value / top) * wide * g, y = -h / 2 + row * i;
+        ctx.fillStyle = p.fill; ctx.globalAlpha = 1 - i * (0.5 / data.length);
+        ctx.fillRect(-wide / 2 + (wide - bw) / 2 - w * 0.12, y + row * 0.08, Math.max(1, bw), row * 0.84);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = LABEL; ctx.textAlign = 'left';
+        const share = p.percents && data[0].value > 0 ? ` · ${fmt((d.value / data[0].value) * 100)} %` : '';
+        ctx.fillText(`${d.label}  ${fmt(d.value)}${share}`, wide / 2 - w * 0.12 + u * 0.03, y + row / 2);
+      });
+    },
+  },
+};
+
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.7.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
 export const tools = [chartTool];
 export const checks = [chartCheck];
 export const presets = [
@@ -1132,6 +1321,13 @@ export const messages = {
     'Curve': 'Courbure', 'Fill under': 'Remplir dessous', 'Dots': 'Points', 'Draw over': 'Tracé en', 'Text colour': 'Couleur du texte',
     'Thickness': 'Épaisseur', 'Centre text': 'Texte central', 'Percents': 'Pourcentages',
     'Data set': 'Jeu de données', 'Chart title': 'Titre du graphique', 'Add a chart': 'Ajouter un graphique',
+    'Radar': 'Radar', 'Gauge': 'Jauge', 'Waterfall': 'Cascade', 'Funnel': 'Entonnoir', 'Value': 'Valeur', 'From': 'De', 'To': 'À', 'Goal': 'Objectif', 'Unit': 'Unité', 'Arc': 'Arc',
+    'Total bar': 'Barre du total', 'Name of the total': 'Nom du total', 'Rises': 'Hausses', 'Falls': 'Baisses', 'Total': 'Total', 'Steps': 'Étapes',
+    'used when there is no data set; with one, its first value': 'utilisée quand il n’y a pas de jeu de données ; avec un, sa première valeur',
+    'a mark on the arc; 0 at the start of the scale: none': 'un repère sur l’arc ; au début de l’échelle : aucun',
+    '[{ label, value }, …]: the first value, then each change (negative: a fall)': '[{ label, value }, …] : la première valeur, puis chaque changement (négatif : une baisse)',
+    '[{ label, value }, …] from the first step to the last': '[{ label, value }, …] de la première étape à la dernière',
+    'each step as a share of the first': 'chaque étape en part de la première',
     'Series chart': 'Plusieurs séries', 'Series columns': 'Colonnes des séries', 'Column of series': 'Colonne des séries', 'Colours': 'Couleurs', 'Legend': 'Légende',
     'grouped': 'groupées', 'stacked': 'empilées', 'percent': 'empilées à 100 %', 'area': 'aires', 'stackedArea': 'aires empilées', 'lines': 'courbes', 'bars only': 'barres seulement',
     'the columns drawn, separated by commas; empty: every column of numbers': 'les colonnes dessinées, séparées par des virgules ; vide : toutes les colonnes de nombres',

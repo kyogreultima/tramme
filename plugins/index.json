@@ -43,7 +43,7 @@
       "Add a chart": "Ajouter un graphique",
       "a bar, line, donut, race, scatter or function chart from a JSON data set of the project or from a CSV (separators, quotes and decimal commas read), sized and placed in the composition, with an optional title above it": "un histogramme, une courbe, un anneau, une course, un nuage ou une fonction depuis un jeu de données JSON du projet ou depuis un CSV (séparateurs, guillemets et virgules décimales lus), dimensionné et placé dans la composition, avec un titre optionnel au-dessus"
     },
-    "version": "1.6.0",
+    "version": "1.7.0",
     "entries": [
       {
         "name": "chart.bar",
@@ -64,6 +64,26 @@
         "name": "chart.series",
         "kind": "node",
         "line": "several figures side by side for each label (sales by region per quarter)"
+      },
+      {
+        "name": "chart.radar",
+        "kind": "node",
+        "line": "a few profiles compared on the same 4 to 8 criteria (two products, two players)"
+      },
+      {
+        "name": "chart.gauge",
+        "kind": "node",
+        "line": "one figure against its range or its goal (a score out of 100, a budget spent)"
+      },
+      {
+        "name": "chart.waterfall",
+        "kind": "node",
+        "line": "how a total is reached from its rises and falls (a budget, a year's profit, a price broken down)"
+      },
+      {
+        "name": "chart.funnel",
+        "kind": "node",
+        "line": "the steps of a path and how many are left at each (visitors, sign-ups, buyers)"
       },
       {
         "name": "chart.race",
