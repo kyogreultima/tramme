@@ -2339,6 +2339,10 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **S9 · Aide** `amélioration` `lu` `M`
   - `?` ouvre la feuille des raccourcis, construite sur la table de K18, cherchable et imprimable ; « Comment faire… » cherchable hors ligne dans les deux langues (60 questions) ; aide de chaque propriété et de chaque effet au survol, avec un exemple animé ; page « Problèmes courants ».
+  - [ ] **S9.1** La feuille des raccourcis : `?` (et le menu d'aide) l'ouvre, construite sur la table de K18 avec les touches de la personne, groupée, cherchable, imprimable.
+  - [ ] **S9.2** « Comment faire… » : 60 questions et leurs réponses dans les deux langues, cherchables hors ligne (sans accent ni majuscule), chacune menant à la commande ou au panneau qui la fait.
+  - [ ] **S9.3** L'aide au survol : chaque propriété et chaque effet ont une phrase et un petit exemple animé, montrés au survol de leur nom.
+  - [ ] **S9.4** « Problèmes courants » : une page dans l'aide (film qui saccade, export refusé, son absent, police manquante, place pleine…), chaque problème avec sa cause et ce qu'on peut faire.
 
 - [ ] **S10 · Réglages** `amélioration` `lu` `S`
   - Recherche dans les réglages, remise à zéro par section, export et import des préférences, réglages du projet séparés de ceux de l'application, chaque réglage avec une phrase et sa valeur par défaut. Un réglage reste à moins de deux clics de l'endroit où il sert.
