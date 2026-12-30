@@ -2885,8 +2885,9 @@ describe('interface pieces', () => {
   };
   const screenTool = iface.tools.find((t) => t.name === 'screen')!;
 
-  it('has the ten pieces and the screen tool', () => {
-    expect(iface.nodes.map((n) => n.type)).toEqual(['ui.row', 'ui.plan', 'ui.cart', 'ui.ring', 'ui.bar', 'ui.badge', 'ui.toast', 'ui.toggle', 'ui.button', 'ui.table']);
+  it('has its pieces and the screen tool', () => {
+    expect(iface.nodes.map((n) => n.type).slice(0, 10)).toEqual(['ui.row', 'ui.plan', 'ui.cart', 'ui.ring', 'ui.bar', 'ui.badge', 'ui.toast', 'ui.toggle', 'ui.button', 'ui.table']);
+    expect(iface.nodes.map((n) => n.type)).toEqual(expect.arrayContaining(['ui.field', 'ui.select', 'ui.search']));
     for (const n of iface.nodes) for (const k of ['theme', 'accent', 'font', 'width', 'scale']) expect(n.props, `${n.type} ${k}`).toHaveProperty(k);
   });
 
@@ -2895,6 +2896,33 @@ describe('interface pieces', () => {
       const { calls } = draw(n.type, { theme, scale });
       expect(calls.length, `${n.type} ${theme} ${scale}`).toBeGreaterThan(2);
     }
+  });
+
+  it('fills a form: a field typed letter by letter, a list that opens, a search with its results (plan P11.1)', () => {
+    // the field: the typed part only, its caret while focused, dots for a password, the message in the error colour
+    expect(draw('ui.field', { value: 'ada@example.com', typed: 0.2 }).texts).toContain('ada');
+    expect(draw('ui.field', { value: 'secret', hidden: true }).texts).toContain('••••••');
+    expect(draw('ui.field', { value: '', typed: 0 }).texts).toContain('you@example.com');
+    const caret = (t: number) => { const ctx = recorder(); node('ui.field').render.canvas2d!(ctx, propsOf('ui.field', { state: 'focus' }) as never, { ...(host as object), t } as never); return ctx.calls.filter((c) => c.startsWith('fillRect(')).length; };
+    expect(caret(0)).toBe(1);
+    expect(caret(0.6)).toBe(0);
+    const styles: string[] = [];
+    const ctx = recorder();
+    const watched = new Proxy(ctx, { set: (t, k, v) => { if (k === 'fillStyle' || k === 'strokeStyle') styles.push(String(v)); return Reflect.set(t, k, v); }, get: (t, k) => Reflect.get(t, k) });
+    node('ui.field').render.canvas2d!(watched as never, propsOf('ui.field', { state: 'error', message: 'Not an email' }) as never, host);
+    expect(styles).toContain(iface.PALETTE.light.danger);
+    expect(iface.pieceHeight('field', { message: 'x' })).toBeGreaterThan(iface.pieceHeight('field', {}));
+    // the list: closed, only the value; open, every option, the chosen one ticked
+    expect(draw('ui.select', { open: 0 }).texts).toEqual(['Country', 'France']);
+    expect(draw('ui.select', { open: 1 }).texts).toEqual(['Country', 'France', 'Benin', 'Canada', 'France', 'Japan']);
+    // the search: the query typed, its results only once typed in full, the query's letters set apart in each
+    expect(draw('ui.search', { typed: 0.5 }).texts).toEqual(['li']);
+    expect(draw('ui.search', { typed: 1 }).texts).toEqual(['lin', 'Lin', 'en tote', 'Lin', 'en shirt', 'Lin', 'dt chocolate']);
+    expect(draw('ui.search', { typed: 1, shown: 0.34 }).texts).toEqual(['lin', 'Lin', 'en tote', 'Lin', 'en shirt']);
+    // the button: a success and an error with their mark and the result's label
+    expect(draw('ui.button', { state: 'success', doneLabel: 'Paid' }).texts).toEqual(['Paid']);
+    expect(draw('ui.button', { state: 'error' }).texts).toEqual(['Continue']);
+    expect(iface.typedOf('héllo', 0.5)).toBe('hél');
   });
 
   it('light and dark are two palettes, not one inverted', () => {

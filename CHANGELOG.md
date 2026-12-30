@@ -329,6 +329,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Formulas: vectors (`\vec{}`, `\overrightarrow{}`), bracketed, barred and bare matrices, and a variation table node and tool.
 - Geometry: a figure of points, segments, lines, circles and angles defined from each other, following a moving point.
 - Function graphs: a curve drawn on its axes, a tangent that slides along it and the area under it between two bounds.
+- Interface pieces: a field typed letter by letter, a drop-down list that unfolds, a search bar with its results, and success and error buttons.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

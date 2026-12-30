@@ -1065,7 +1065,7 @@
     "file": "interface.js",
     "name": "Interface",
     "description": "Rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons and tables in a light or a dark palette, and a tool that fills a device screen with them",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "commands": [
       {
         "name": "screen",
@@ -1123,6 +1123,21 @@
         "name": "ui.table",
         "kind": "node",
         "line": "a list of people or items with an avatar, a name and a figure"
+      },
+      {
+        "name": "ui.field",
+        "kind": "node",
+        "line": "a form field filling in"
+      },
+      {
+        "name": "ui.select",
+        "kind": "node",
+        "line": "a drop-down list opening over the screen"
+      },
+      {
+        "name": "ui.search",
+        "kind": "node",
+        "line": "a search bar: the query typed letter by letter (key the typing), then its results appearing one under the oth…"
       },
       {
         "name": "screen",

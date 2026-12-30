@@ -2125,6 +2125,12 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **P11 · Interfaces animées** `amélioration` `lu` `M`
   - Le pack `interface` compte 10 éléments et `walkthrough` deux. Ajouter : champ qui se remplit, liste déroulante, onglets, menu, fenêtre, calendrier, barre de recherche, lecteur, profil, message, carte de paiement neutre, paramètres, tableau de bord ; thèmes clair et sombre ; états animés (survol, appui, chargement, succès, erreur).
+  - Découpée en quatre sous-cases (treize pièces et des états, plus de dix fichiers touchés) :
+  - [x] **P11.1** Formulaires : champ qui se remplit (frappe, curseur, focus, erreur, succès), liste déroulante qui s'ouvre, barre de recherche avec ses résultats ; le bouton gagne les états succès et erreur.
+    - **Fait** : trois pièces de formulaire : « Champ » (libellé, texte tapé lettre par lettre par le réglage « Tapé », curseur qui clignote au focus, points pour un mot de passe, bordure et message rouges en erreur, verts en succès avec leur marque), « Liste déroulante » (la liste se déplie sous la case par le réglage « Ouverture », le chevron tourne, une bande suit le choix sous le pointeur, le choix retenu coché) et « Recherche » (requête tapée, résultats qui arrivent un par un une fois tout tapé, la partie tapée en gras) ; le bouton gagne les états succès et erreur (couleur de l'état, coche ou croix, libellé du résultat). La palette gagne une couleur d'erreur dans les deux thèmes. Pack interface en 1.2.0. Vérifié : tests unitaires et pixels dans Chrome.
+  - [ ] **P11.2** Navigation : onglets (le repère glisse d'un onglet à l'autre), menu qui s'ouvre, fenêtre (boîte de dialogue qui apparaît, ses boutons), paramètres (sections, interrupteurs, valeurs).
+  - [ ] **P11.3** Contenus : calendrier (mois, jour choisi, événements), lecteur (lecture, progression, temps), profil (avatar, nom, chiffres), message (bulle ou notification), carte de paiement neutre (sans marque réelle, numéro masqué), tableau de bord (chiffres clés et petite courbe).
+  - [ ] **P11.4** États animés et écran : survol, appui, chargement, succès et erreur animables sur les pièces qui en ont, en clair et en sombre ; l'outil `screen` prend les nouvelles pièces ; test dans Chrome des deux thèmes.
 
 - [ ] **P12 · Données en direct** `fonction` `idée` `M`
   - Un tableau qui se rafraîchit depuis une adresse (avec l'accord de la personne, jamais pendant un export : les données sont **figées** dans le projet à l'heure choisie, pour que le rendu reste reproductible).

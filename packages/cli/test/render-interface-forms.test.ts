@@ -1,0 +1,48 @@
+// The interface pack's form pieces (plan P11.1) drawn by Chrome: a field's text typed so far and its border in the
+// state's colour, a drop-down list unfolded over what is below it, a search bar's results under it. Contributors
+// without Chrome skip it.
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CHROME } from '../src/browser.ts';
+import type { AuditPage } from '../../../scripts/audit/units.ts';
+
+describe.skipIf(!CHROME)('the form pieces drawn', () => {
+  let page: AuditPage, units: typeof import('../../../scripts/audit/units.ts');
+  beforeAll(async () => { units = await import('../../../scripts/audit/units.ts'); page = await units.openAuditPage(); }, 120_000);
+  afterAll(async () => { await page?.close(); });
+  const W = 960, H = 540;
+
+  const pictureOf = async (type: string, props: Record<string, unknown>, background = '#F4F5F8') => {
+    const doc: any = units.docOf(units.units.find((x) => x.name === type)!, { width: 400, accent: '#2E6BFF', ...props });
+    doc.compositions.main.layers.a.transform = { position: [W / 2, 60] };
+    doc.compositions.main.background = background;
+    await page.call('open', doc, { raster: 'cpu' });
+    const r = await page.call('still', 0.25);
+    expect(r.errors).toEqual([]);
+    if (process.env.LOOK) (await import('node:fs')).appendFileSync('/tmp/look-ui.txt', r.url + '\n');
+    return page.pixels(r.url, W, H);
+  };
+  const count = (px: Uint8Array | number[], test: (r: number, g: number, b: number) => boolean, y0 = 0, y1 = H) => { let n = 0; for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 3; if (test(px[i], px[i + 1], px[i + 2])) n++; } return n; };
+  const red = (r: number, g: number, b: number) => r > 180 && g < 110 && b < 110;
+  const blue = (r: number, g: number, b: number) => b > 200 && r < 110 && g < 160;
+  const ink = (r: number, g: number, b: number) => r < 80 && g < 80 && b < 80;
+
+  it('types a field letter by letter, its border red in error (plan P11.1)', async () => {
+    const half = await pictureOf('ui.field', { value: 'ada@example.com', typed: 0.3, state: 'focus' });
+    const full = await pictureOf('ui.field', { value: 'ada@example.com', typed: 1, state: 'focus' });
+    expect(count(full, ink)).toBeGreaterThan(count(half, ink) * 1.5);
+    expect(count(full, blue)).toBeGreaterThan(300);
+    const wrong = await pictureOf('ui.field', { value: 'ada@', state: 'error', message: 'Not an email' });
+    expect(count(wrong, red)).toBeGreaterThan(300);
+  }, 60_000);
+
+  it('unfolds a drop-down list, and brings a search\'s results under its bar (plan P11.1)', async () => {
+    const closed = await pictureOf('ui.select', { open: 0 }), open = await pictureOf('ui.select', { open: 1, highlight: 1 });
+    // the list's options below the box: ink there only once it is open
+    expect(count(closed, ink, 150, 330)).toBe(0);
+    expect(count(open, ink, 150, 330)).toBeGreaterThan(200);
+    const bare = await pictureOf('ui.search', { typed: 0.5 }), found = await pictureOf('ui.search', { typed: 1 });
+    expect(count(bare, ink, 130, 260)).toBe(0);
+    expect(count(found, ink, 130, 260)).toBeGreaterThan(200);
+  }, 60_000);
+});

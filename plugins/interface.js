@@ -9,8 +9,8 @@
 
 /** the two palettes: true palettes of their own, not one inverted; the accent is the only colour a piece takes from outside */
 export const PALETTE = {
-  light: { bg: '#F4F5F8', surface: '#FFFFFF', text: '#14171C', sub: '#6A727F', line: '#E3E6EC', edge: '#C3C8D2', track: '#E7EAF0', onAccent: '#FFFFFF', success: '#16965A', warning: '#B86E00', shadow: 'rgba(20,23,28,0.14)' },
-  dark: { bg: '#0D1014', surface: '#181C23', text: '#F2F4F8', sub: '#9AA3B2', line: '#262C36', edge: '#454D5C', track: '#262C36', onAccent: '#FFFFFF', success: '#3FD58C', warning: '#F2B253', shadow: 'rgba(0,0,0,0.5)' },
+  light: { bg: '#F4F5F8', surface: '#FFFFFF', text: '#14171C', sub: '#6A727F', line: '#E3E6EC', edge: '#C3C8D2', track: '#E7EAF0', onAccent: '#FFFFFF', success: '#16965A', warning: '#B86E00', danger: '#D13438', shadow: 'rgba(20,23,28,0.14)' },
+  dark: { bg: '#0D1014', surface: '#181C23', text: '#F2F4F8', sub: '#9AA3B2', line: '#262C36', edge: '#454D5C', track: '#262C36', onAccent: '#FFFFFF', success: '#3FD58C', warning: '#F2B253', danger: '#FF6B6B', shadow: 'rgba(0,0,0,0.5)' },
 };
 
 // ── what every piece shares ──────────────────────────────────
@@ -358,17 +358,22 @@ const button = piece('ui.button', 'Button',
   { when: 'a call to action or a form button in one of its states: idle, hover, pressed, disabled, loading', avoid: 'two primary buttons on one screen' },
   {
     label: text('Continue', 'Label'),
-    state: { type: 'enum', default: 'idle', options: ['idle', 'hover', 'pressed', 'disabled', 'loading'], label: 'State', animatable: false },
+    state: { type: 'enum', default: 'idle', options: ['idle', 'hover', 'pressed', 'disabled', 'loading', 'success', 'error'], label: 'State', animatable: false },
     kind: { type: 'enum', default: 'primary', options: ['primary', 'secondary', 'ghost'], label: 'Kind', animatable: false },
+    doneLabel: text('', 'Result label', 'the label in the success or error state; empty: the label'),
   },
   (p, u) => 52 * u,
   (ctx, p, host, { u, w, h, c }) => {
     ctx.save();
     if (p.state === 'pressed') { ctx.translate(w / 2, h / 2); ctx.scale(0.97, 0.97); ctx.translate(-w / 2, -h / 2); }
     if (p.state === 'disabled') ctx.globalAlpha *= 0.4;
-    const primary = p.kind === 'primary', ghost = p.kind === 'ghost', ink = primary ? c.onAccent : ghost ? p.accent : c.text;
+    // success and error (plan P11.1): the button takes the state's colour and its mark beside the label
+    const result = p.state === 'success' ? c.success : p.state === 'error' ? c.danger : null;
+    const primary = p.kind === 'primary', ghost = p.kind === 'ghost', ink = result ? (primary ? c.onAccent : result) : primary ? c.onAccent : ghost ? p.accent : c.text;
     rrect(ctx, 0, 0, w, h, 14 * u);
-    if (primary) { ctx.fillStyle = p.accent; ctx.fill(); }
+    if (result && primary) { ctx.fillStyle = result; ctx.fill(); }
+    else if (result) { ctx.strokeStyle = result; ctx.lineWidth = 2 * u; ctx.stroke(); }
+    else if (primary) { ctx.fillStyle = p.accent; ctx.fill(); }
     else if (!ghost) { ctx.fillStyle = c.surface; ctx.fill(); ctx.strokeStyle = c.edge; ctx.lineWidth = Math.max(1, u); ctx.stroke(); }
     if (p.state === 'hover' || p.state === 'pressed') {
       ctx.save(); ctx.globalAlpha *= p.state === 'pressed' ? 0.16 : 0.08; rrect(ctx, 0, 0, w, h, 14 * u); ctx.fillStyle = primary ? '#000000' : p.accent; ctx.fill(); ctx.restore();
@@ -377,8 +382,158 @@ const button = piece('ui.button', 'Button',
       const a = (host.t ?? 0) * Math.PI * 2 * 1.2;
       ctx.strokeStyle = ink; ctx.lineWidth = 2.5 * u; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(w / 2, h / 2, 9 * u, a, a + Math.PI * 1.4); ctx.stroke();
+    } else if (result) {
+      const label = p.doneLabel || p.label, lw = widthOf(ctx, p, host, label, 16 * u, 700), mark = 18 * u, x0 = w / 2 - (lw + mark + 8 * u) / 2;
+      glyph(ctx, p.state === 'success' ? 'check' : 'x', x0 + mark / 2, h / 2, mark, ink, 2.6 * u);
+      say(ctx, p, host, label, x0 + mark + 8 * u, h / 2, { size: 16 * u, weight: 700, color: ink, max: w - 24 * u - mark });
     } else say(ctx, p, host, p.label, w / 2, h / 2, { size: 16 * u, weight: 700, color: ink, align: 'center', max: w - 24 * u });
     ctx.restore();
+  });
+
+// ── forms (plan P11.1) ───────────────────────────────────────
+
+/** a small mark drawn with strokes, centred on (cx, cy), `d` across: a tick, a cross, a chevron down, a magnifier */
+function glyph(ctx, kind, cx, cy, d, color, width) {
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  const r = d / 2;
+  if (kind === 'check') { ctx.moveTo(cx - r * 0.75, cy + r * 0.02); ctx.lineTo(cx - r * 0.2, cy + r * 0.55); ctx.lineTo(cx + r * 0.8, cy - r * 0.5); }
+  else if (kind === 'x') { ctx.moveTo(cx - r * 0.6, cy - r * 0.6); ctx.lineTo(cx + r * 0.6, cy + r * 0.6); ctx.moveTo(cx + r * 0.6, cy - r * 0.6); ctx.lineTo(cx - r * 0.6, cy + r * 0.6); }
+  else if (kind === 'chevron') { ctx.moveTo(cx - r * 0.55, cy - r * 0.25); ctx.lineTo(cx, cy + r * 0.3); ctx.lineTo(cx + r * 0.55, cy - r * 0.25); }
+  else if (kind === 'search') { ctx.arc(cx - r * 0.15, cy - r * 0.15, r * 0.55, 0, Math.PI * 2); ctx.moveTo(cx + r * 0.25, cy + r * 0.25); ctx.lineTo(cx + r * 0.7, cy + r * 0.7); }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** the part of a text typed so far: `typed` from 0 (nothing) to 1 (all of it), letter by letter */
+export const typedOf = (value, typed) => { const s = [...String(value ?? '')], k = Math.round(s.length * Math.min(1, Math.max(0, Number(typed ?? 1)))); return s.slice(0, k).join(''); };
+
+const FIELD_STATES = ['idle', 'focus', 'error', 'success', 'disabled'];
+/** the colour of a field's border in its state */
+const fieldEdge = (p, c) => (p.state === 'error' ? c.danger : p.state === 'success' ? c.success : p.state === 'focus' ? p.accent : c.edge);
+/** the box a form piece draws its value in, its label above and its message under */
+function fieldBox(ctx, p, host, { u, w, c }, y) {
+  const bh = 48 * u;
+  rrect(ctx, 0, y, w, bh, 12 * u);
+  ctx.fillStyle = c.surface; ctx.fill();
+  ctx.strokeStyle = fieldEdge(p, c); ctx.lineWidth = (p.state === 'idle' || p.state === 'disabled' ? 1 : 2) * u; ctx.stroke();
+  return bh;
+}
+const fieldTop = (p, u) => (p.label ? 24 * u : 0);
+const fieldH = (p, u) => fieldTop(p, u) + 48 * u + (p.message ? 24 * u : 0);
+
+const field = piece('ui.field', 'Field',
+  { when: 'a form field filling in: its label, the text typed letter by letter (key the typing from 0 to 1), its caret while focused, a message under it in red for an error or green for a success', avoid: 'a password shown in clear (set it hidden); several fields typing at once' },
+  {
+    label: text('Email', 'Label', 'the label above the box; empty: none'),
+    value: text('ada@example.com', 'Value', 'what is typed in it'),
+    placeholder: text('you@example.com', 'Placeholder', 'shown while nothing is typed'),
+    typed: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Typed', description: 'how much of the value is typed: key it from 0 to 1' },
+    state: { type: 'enum', default: 'idle', options: FIELD_STATES, label: 'State', animatable: false, description: 'focus shows the caret and the accent border; error and success colour the border and the message' },
+    message: text('', 'Message', 'a line under the box: a hint, an error or a confirmation; empty: none'),
+    hidden: { type: 'bool', default: false, label: 'Hidden', animatable: false, description: 'a password: dots in place of the letters' },
+  },
+  fieldH,
+  (ctx, p, host, { u, w, h, c }) => {
+    if (p.state === 'disabled') ctx.globalAlpha *= 0.5;
+    const top = fieldTop(p, u), pad = 14 * u;
+    if (p.label) say(ctx, p, host, p.label, 0, 10 * u, { size: 14 * u, weight: 600, color: c.text, max: w });
+    const bh = fieldBox(ctx, p, host, { u, w, c }, top), cy = top + bh / 2;
+    const shown = typedOf(p.value, p.typed), letters = p.hidden ? '•'.repeat([...shown].length) : shown;
+    const mark = p.state === 'success' || p.state === 'error' ? 20 * u : 0;
+    if (letters) say(ctx, p, host, letters, pad, cy, { size: 16 * u, weight: 500, color: c.text, max: w - pad * 2 - mark });
+    else if (p.placeholder) say(ctx, p, host, p.placeholder, pad, cy, { size: 16 * u, color: c.sub, max: w - pad * 2 - mark });
+    // the caret after the last letter, blinking twice a second while focused
+    if (p.state === 'focus' && Math.floor((host?.t ?? 0) * 2) % 2 === 0) {
+      const x = pad + Math.min(w - pad * 2, letters ? widthOf(ctx, p, host, letters, 16 * u, 500) : 0) + 2 * u;
+      ctx.fillStyle = p.accent; ctx.fillRect(x, cy - 11 * u, 2 * u, 22 * u);
+    }
+    if (mark) glyph(ctx, p.state === 'success' ? 'check' : 'x', w - pad - mark / 2, cy, mark * 0.8, fieldEdge(p, c), 2.4 * u);
+    if (p.message) say(ctx, p, host, p.message, 0, top + bh + 13 * u, { size: 13 * u, weight: 500, color: p.state === 'error' ? c.danger : p.state === 'success' ? c.success : c.sub, max: w });
+  });
+
+const optionsOf = (p) => (Array.isArray(p.options) ? p.options : []).map((o) => String(o ?? ''));
+const select = piece('ui.select', 'Select',
+  { when: 'a drop-down list opening over the screen: its label, the value chosen, the list unfolding (key the opening from 0 to 1) with the pointer moving down it (key the highlight)', avoid: 'a list longer than six options; a drop-down with pieces drawn over it (put it last, or above empty space)' },
+  {
+    label: text('Country', 'Label', 'the label above the box; empty: none'),
+    value: text('France', 'Value', 'the option shown in the box'),
+    options: { type: 'json', default: ['Benin', 'Canada', 'France', 'Japan'], label: 'Options', animatable: false, description: 'the list it opens' },
+    open: { type: 'number', default: 0, min: 0, max: 1, step: 0.001, label: 'Open', description: '0: closed, 1: the list shown in full; key it to unfold' },
+    highlight: { type: 'number', default: -1, min: -1, step: 0.001, label: 'Highlight', description: 'the option under the pointer, from 0; between two, the band slides; -1: none' },
+    state: { type: 'enum', default: 'idle', options: FIELD_STATES, label: 'State', animatable: false },
+    message: text('', 'Message', 'a line under the box; empty: none'),
+  },
+  fieldH,
+  (ctx, p, host, { u, w, c }) => {
+    if (p.state === 'disabled') ctx.globalAlpha *= 0.5;
+    const top = fieldTop(p, u), pad = 14 * u, open = Math.min(1, Math.max(0, Number(p.open) || 0));
+    if (p.label) say(ctx, p, host, p.label, 0, 10 * u, { size: 14 * u, weight: 600, color: c.text, max: w });
+    const bh = fieldBox(ctx, { ...p, state: open > 0 ? 'focus' : p.state }, host, { u, w, c }, top), cy = top + bh / 2;
+    say(ctx, p, host, p.value, pad, cy, { size: 16 * u, weight: 500, color: c.text, max: w - pad * 2 - 24 * u });
+    // the chevron turns as the list opens
+    ctx.save(); ctx.translate(w - pad - 8 * u, cy); ctx.rotate(Math.PI * open); glyph(ctx, 'chevron', 0, 0, 16 * u, c.sub, 2 * u); ctx.restore();
+    if (p.message && open <= 0) say(ctx, p, host, p.message, 0, top + bh + 13 * u, { size: 13 * u, color: p.state === 'error' ? c.danger : c.sub, max: w });
+    if (open <= 0) return;
+    // the list under the box, unfolding from its top, clipped as it grows
+    const opts = optionsOf(p), rowH = 44 * u, full = opts.length * rowH + 12 * u, y0 = top + bh + 6 * u, shown = full * (1 - Math.pow(1 - open, 3));
+    ctx.save();
+    ctx.shadowColor = c.shadow; ctx.shadowBlur = 16 * u; ctx.shadowOffsetY = 6 * u;
+    rrect(ctx, 0, y0, w, shown, 12 * u); ctx.fillStyle = c.surface; ctx.fill();
+    ctx.restore();
+    ctx.save();
+    rrect(ctx, 0, y0, w, shown, 12 * u); ctx.clip();
+    ctx.strokeStyle = c.line; ctx.lineWidth = Math.max(1, u); ctx.stroke();
+    const hi = Number(p.highlight);
+    if (hi >= 0 && hi <= opts.length - 1) { ctx.save(); ctx.globalAlpha *= 0.12; ctx.fillStyle = p.accent; rrect(ctx, 6 * u, y0 + 6 * u + hi * rowH, w - 12 * u, rowH, 8 * u); ctx.fill(); ctx.restore(); }
+    opts.forEach((o, i) => {
+      const ry = y0 + 6 * u + i * rowH + rowH / 2, chosen = o === p.value;
+      say(ctx, p, host, o, pad, ry, { size: 15 * u, weight: chosen ? 700 : 500, color: chosen ? p.accent : c.text, max: w - pad * 2 - 20 * u });
+      if (chosen) glyph(ctx, 'check', w - pad - 8 * u, ry, 14 * u, p.accent, 2.2 * u);
+    });
+    ctx.restore();
+  });
+
+const resultsOf = (p) => (Array.isArray(p.results) ? p.results : []).map((o) => String(o ?? ''));
+const searchH = (p, u) => 48 * u + (resultsOf(p).length ? 8 * u + resultsOf(p).length * 44 * u + 8 * u : 0);
+const search = piece('ui.search', 'Search',
+  { when: 'a search bar: the query typed letter by letter (key the typing), then its results appearing one under the other with the typed part in bold', avoid: 'more than five results; results that do not contain the query' },
+  {
+    query: text('lin', 'Query', 'what is typed'),
+    placeholder: text('Search', 'Placeholder'),
+    typed: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Typed', description: 'how much of the query is typed: key it from 0 to 1; the results come once it is all typed' },
+    results: { type: 'json', default: ['Linen tote', 'Linen shirt', 'Lindt chocolate'], label: 'Results', animatable: false, description: 'the lines under the bar' },
+    shown: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Results shown', description: 'how many of the results are in: key it to bring them one by one' },
+  },
+  searchH,
+  (ctx, p, host, { u, w, c }) => {
+    const pad = 14 * u, bh = 48 * u;
+    rrect(ctx, 0, 0, w, bh, bh / 2); ctx.fillStyle = c.surface; ctx.fill();
+    ctx.strokeStyle = (Number(p.typed) ?? 1) > 0 ? p.accent : c.edge; ctx.lineWidth = 2 * u; ctx.stroke();
+    glyph(ctx, 'search', pad + 10 * u, bh / 2, 20 * u, c.sub, 2.2 * u);
+    const q = typedOf(p.query, p.typed), x = pad + 30 * u;
+    if (q) say(ctx, p, host, q, x, bh / 2, { size: 16 * u, weight: 500, color: c.text, max: w - x - pad });
+    else say(ctx, p, host, p.placeholder, x, bh / 2, { size: 16 * u, color: c.sub, max: w - x - pad });
+    const full = [...String(p.query ?? '')].length === [...q].length;
+    const list = resultsOf(p), k = full ? Math.min(1, Math.max(0, Number(p.shown ?? 1))) * list.length : 0;
+    if (!list.length || k <= 0) return;
+    const y0 = bh + 8 * u, rowH = 44 * u;
+    const n = Math.ceil(k);
+    ctx.save(); ctx.globalAlpha *= Math.min(1, k * 2);
+    rrect(ctx, 0, y0, w, n * rowH + 8 * u, 14 * u); ctx.fillStyle = c.surface; ctx.fill(); ctx.strokeStyle = c.line; ctx.lineWidth = Math.max(1, u); ctx.stroke();
+    ctx.restore();
+    list.slice(0, n).forEach((r, i) => {
+      const ry = y0 + 4 * u + i * rowH + rowH / 2, alpha = Math.min(1, k - i);
+      ctx.save(); ctx.globalAlpha *= alpha;
+      glyph(ctx, 'search', pad + 8 * u, ry, 14 * u, c.sub, 1.8 * u);
+      // the query's letters in bold where the result starts with them, the rest in the regular weight
+      const at = r.toLowerCase().indexOf(String(p.query ?? '').toLowerCase()), qn = [...String(p.query ?? '')].length;
+      let xx = pad + 26 * u;
+      const parts = at >= 0 && qn ? [[r.slice(0, at), 500], [r.slice(at, at + qn), 800], [r.slice(at + qn), 500]] : [[r, 500]];
+      for (const [t, wt] of parts) { if (!t) continue; say(ctx, p, host, t, xx, ry, { size: 15 * u, weight: wt, color: c.text, max: w - xx - pad }); xx += widthOf(ctx, p, host, t, 15 * u, wt); }
+      ctx.restore();
+    });
   });
 
 const tableH = (p, u) => (8 + (p.header?.length ? 30 : 0) + (p.rows?.length ?? 0) * 56 + 8) * u;
@@ -427,8 +582,8 @@ const table = piece('ui.table', 'Table',
     });
   });
 
-export const meta = { id: 'tramme/interface', name: 'interface', version: '1.1.0', description: 'Interface pieces (rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons, tables) in a light or a dark palette, and a tool that fills a device screen with them', api: 1 };
-export const nodes = [row, plan, cart, ring, bar, badge, toast, toggle, button, table];
+export const meta = { id: 'tramme/interface', name: 'interface', version: '1.2.0', description: 'Interface pieces (rows, plan cards, a cart, rings, bars, badges, toasts, toggles, buttons, tables) in a light or a dark palette, and a tool that fills a device screen with them', api: 1 };
+export const nodes = [row, plan, cart, ring, bar, badge, toast, toggle, button, table, field, select, search];
 
 // ── laying a screen ──────────────────────────────────────────
 
@@ -462,7 +617,7 @@ export function layoutPieces(pieces, width, gap, heightOf = (it) => pieceHeight(
   });
 }
 
-const PIECES = ['row', 'plan', 'cart', 'ring', 'bar', 'badge', 'toast', 'toggle', 'button', 'table'];
+const PIECES = nodes.map((n) => n.type.slice(3));
 /** the pause before each piece enters, uneven so the stack does not tick like a metronome (40 to 60 ms) */
 const STAGGER = [0.05, 0.04, 0.06];
 const ENTER = 0.45;
@@ -585,6 +740,36 @@ export const messages = {
     'Title': 'Titre', 'Price': 'Prix', 'Period': 'Période', 'Features': 'Contenu', 'Highlight': 'Mise en avant',
     'Items': 'Articles', 'Currency': 'Devise', 'Language': 'Langue', 'Discount': 'Remise', 'Total': 'Total', 'Total label': 'Libellé du total', 'Discount label': 'Libellé de la remise',
     'Value': 'Valeur', 'Label': 'Libellé', 'Centre': 'Centre', 'Tone': 'Ton', 'Icon': 'Icône', 'On': 'Activé', 'State': 'État', 'Kind': 'Type', 'Header': 'En-tête', 'Rows': 'Lignes',
+    "Result label": "Libellé du résultat",
+    "the label in the success or error state; empty: the label": "le libellé dans l’état succès ou erreur ; vide : le libellé",
+    "Field": "Champ",
+    "the label above the box; empty: none": "le libellé au-dessus de la case ; vide : aucun",
+    "what is typed in it": "ce qui y est tapé",
+    "Placeholder": "Texte indicatif",
+    "shown while nothing is typed": "montré tant que rien n’est tapé",
+    "Typed": "Tapé",
+    "how much of the value is typed: key it from 0 to 1": "la part de la valeur déjà tapée : animez-la de 0 à 1",
+    "focus shows the caret and the accent border; error and success colour the border and the message": "focus montre le curseur et la bordure de l’accent ; erreur et succès colorent la bordure et le message",
+    "Message": "Message",
+    "a line under the box: a hint, an error or a confirmation; empty: none": "une ligne sous la case : une aide, une erreur ou une confirmation ; vide : aucune",
+    "Hidden": "Masqué",
+    "a password: dots in place of the letters": "un mot de passe : des points à la place des lettres",
+    "Select": "Liste déroulante",
+    "the option shown in the box": "le choix montré dans la case",
+    "Options": "Choix",
+    "the list it opens": "la liste qu’elle ouvre",
+    "Open": "Ouverture",
+    "0: closed, 1: the list shown in full; key it to unfold": "0 : fermée, 1 : la liste montrée en entier ; animez-la pour la déplier",
+    "the option under the pointer, from 0; between two, the band slides; -1: none": "le choix sous le pointeur, à partir de 0 ; entre deux, la bande glisse ; -1 : aucun",
+    "a line under the box; empty: none": "une ligne sous la case ; vide : aucune",
+    "Search": "Recherche",
+    "Query": "Requête",
+    "what is typed": "ce qui est tapé",
+    "how much of the query is typed: key it from 0 to 1; the results come once it is all typed": "la part de la requête déjà tapée : animez-la de 0 à 1 ; les résultats arrivent une fois tout tapé",
+    "Results": "Résultats",
+    "the lines under the bar": "les lignes sous la barre",
+    "Results shown": "Résultats montrés",
+    "how many of the results are in: key it to bring them one by one": "la part des résultats arrivés : animez-la pour les amener un par un",
     'Fill a screen with pieces': 'Remplir un écran de pièces', 'Into': 'Dans', 'Pieces': 'Pièces', 'Gap (px)': 'Espace (px)',
     'a smaller line under the text; empty: none': 'une ligne plus petite sous le texte ; vide : aucune',
     'ticked, and its text dimmed': 'cochée, et son texte atténué',
