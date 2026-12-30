@@ -331,6 +331,103 @@ function sessionTimeline(script) {
   });
 }
 
+// ── a recorded session (asciinema) ──────────────────────────
+const CAST_MAX = 400000;
+
+/**
+ * An asciinema recording (plan P13.5), version 2 (each event at its time from the start) or 3 (each after the one
+ * before): its size and what it writes, in order, as { t, data }. Input, markers and resizes are left out. A pause
+ * longer than `idle` seconds (the recording's own idle_time_limit when it has one) is shortened to it, so a
+ * coffee break does not hold the film. Throws when the text is not a recording.
+ */
+export function parseCast(text, idle = 2) {
+  const src = String(text ?? '');
+  if (src.length > CAST_MAX) throw new Error(`the recording is too long to replay (${src.length} characters, ${CAST_MAX} at most)`);
+  const lines = src.split(/\r?\n/).filter((l) => l.trim());
+  let head;
+  try { head = JSON.parse(lines[0] ?? ''); } catch { head = null; }
+  if (!head || typeof head !== 'object' || ![2, 3].includes(head.version)) throw new Error('not an asciinema recording (version 2 or 3)');
+  const cols = Math.max(1, Math.min(400, Number(head.width ?? head.term?.cols) || 80));
+  const rows = Math.max(1, Math.min(200, Number(head.height ?? head.term?.rows) || 24));
+  const limit = Math.max(0.2, Math.min(idle, Number(head.idle_time_limit) || idle));
+  const events = [];
+  let clock = 0, last = 0;
+  for (const line of lines.slice(1)) {
+    let e;
+    try { e = JSON.parse(line); } catch { continue; }
+    if (!Array.isArray(e) || typeof e[0] !== 'number') continue;
+    const at = head.version === 3 ? last + e[0] : e[0];
+    clock += Math.min(limit, Math.max(0, at - last));
+    last = at;
+    if (e[1] === 'o' && typeof e[2] === 'string') events.push({ t: +clock.toFixed(4), data: e[2] });
+  }
+  return { cols, rows, events, duration: events.length ? events[events.length - 1].t : 0 };
+}
+
+/**
+ * The terminal's screen at `t` seconds of a recording: what was written up to then, played through a small
+ * terminal (printing, carriage return, new line, backspace, tab; colours; erasing a line or the screen; the
+ * cursor moved), the last `rows` lines kept, each a list of runs { text, colour } as ansiRuns gives them.
+ */
+export function castScreen(cast, t) {
+  const { cols, rows } = cast;
+  let lines = [[]], y = 0, x = 0, colour = null;
+  const line = () => (lines[y] ??= []);
+  const put = (ch) => {
+    if (x >= cols) { x = 0; y++; }
+    const l = line();
+    while (l.length < x) l.push({ ch: ' ', colour: null });
+    l[x] = { ch, colour };
+    x++;
+  };
+  for (const ev of cast.events) {
+    if (ev.t > t) break;
+    const d = ev.data;
+    for (let i = 0; i < d.length; i++) {
+      const ch = d[i];
+      if (ch === '\u001b') {
+        // a control sequence: ESC [ params final; anything else after ESC is skipped with its one character
+        const m = /^\u001b\[([?\d;]*)([A-Za-z@`])/.exec(d.slice(i, i + 32));
+        if (!m) { const osc = /^\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/.exec(d.slice(i)); i += osc ? osc[0].length - 1 : 1; continue; }
+        i += m[0].length - 1;
+        const nums = m[1].replace('?', '').split(';').filter(Boolean).map(Number), n = nums[0] || 1;
+        switch (m[2]) {
+          case 'm': colour = sgrColour(nums.length ? nums : [0], colour); break;
+          case 'K': { const l = line(); if ((nums[0] ?? 0) === 0) l.length = Math.min(l.length, x); else if (nums[0] === 1) for (let k = 0; k < Math.min(x, l.length); k++) l[k] = { ch: ' ', colour: null }; else l.length = 0; break; }
+          // the screen cleared, the cursor left where it stands (a recording moves it home with ESC [ H when it wants)
+          case 'J': if ((nums[0] ?? 0) >= 2) { const row = Math.max(0, y - Math.max(0, lines.length - rows)); lines = Array.from({ length: row + 1 }, () => []); y = row; } else { line().length = Math.min(line().length, x); lines.length = y + 1; } break;
+          case 'A': y = Math.max(Math.max(0, lines.length - rows), y - n); break;
+          case 'B': y += n; break;
+          case 'C': x = Math.min(cols - 1, x + n); break;
+          case 'D': x = Math.max(0, x - n); break;
+          case 'G': x = Math.max(0, Math.min(cols - 1, n - 1)); break;
+          case 'H': case 'f': y = Math.max(0, lines.length - rows) + Math.max(0, (nums[0] || 1) - 1); x = Math.max(0, (nums[1] || 1) - 1); break;
+          default: break;
+        }
+        continue;
+      }
+      if (ch === '\r') { x = 0; continue; }
+      if (ch === '\n') { y++; continue; }
+      if (ch === '\b') { x = Math.max(0, x - 1); continue; }
+      if (ch === '\t') { x = Math.min(cols - 1, (Math.floor(x / 8) + 1) * 8); continue; }
+      if (ch === '\u0007' || ch < ' ') continue;
+      put(ch);
+    }
+  }
+  while (lines.length <= y) lines.push([]);
+  // the screen: its last rows, each line's cells joined into runs of one colour, trailing spaces dropped
+  return lines.slice(-rows).map((cells) => {
+    const runs = [];
+    for (const c of cells) {
+      const cell = c ?? { ch: ' ', colour: null };
+      const lastRun = runs[runs.length - 1];
+      if (lastRun && lastRun.colour === cell.colour) lastRun.text += cell.ch; else runs.push({ text: cell.ch, colour: cell.colour });
+    }
+    if (runs.length) runs[runs.length - 1].text = runs[runs.length - 1].text.replace(/\s+$/, '');
+    return runs.filter((r) => r.text.length);
+  });
+}
+
 // ── layout, memoised ─────────────────────────────────────────
 const memo = new Map();
 const once = (key, make) => {
@@ -875,6 +972,8 @@ const terminalNode = {
   ai: { when: 'a build or a test run under the voice: "$ npm run build", its output, a "..." wait between them; keep the session to what the film needs', avoid: 'a session longer than six or seven lines, output nobody reads, a wait without anything happening on the picture' },
   props: {
     script: { type: 'string', default: '$ npm run build\nvite v5 building...\n> built in 1.2s', label: 'Session', description: 'lines "$ command", "..." (with seconds: "... 2.5"), "[###] 2 label" for a progress bar and "> output" (ANSI colours read)' },
+    cast: { type: 'string', default: '', label: 'Recording', description: 'an asciinema recording (the text of a .cast file, version 2 or 3) replayed at its own times; it takes the place of the session above' },
+    idle: { type: 'number', default: 2, min: 0.2, step: 0.1, unit: 's', label: 'Longest pause', animatable: false, description: 'a pause of the recording longer than this is shortened to it' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: '1: the session over; key it to run it' },
     size: { type: 'number', default: 26, min: 8, step: 1, unit: 'px', label: 'Type size' },
     panel: { type: 'vec2', default: [960, 560], label: 'Panel', unit: 'px', animatable: false },
@@ -892,6 +991,29 @@ const terminalNode = {
       const size = p.size, lineH = size * 1.55, pad = Math.max(14, size * 0.55);
       ctx.font = `500 ${size}px ${familyOf(p, host)}`;
       const pal = paletteOf(p);
+      // a recording replayed (plan P13.5): its screen at the share of its length the progress reaches
+      if (p.cast) {
+        let cast;
+        try { cast = once(`C\u0000${p.idle}\u0000${p.cast}`, () => parseCast(p.cast, p.idle ?? 2)); } catch { cast = null; }
+        ctx.fillStyle = p.plate;
+        ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(18, size)); ctx.fill();
+        if (!cast) return;
+        const screen = castScreen(cast, p.progress * cast.duration + (p.progress >= 0.999 ? 1e9 : 0));
+        const visible = Math.max(1, Math.floor((h - 2 * pad) / lineH));
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        screen.slice(-visible).forEach((runs, k) => {
+          let x = -w / 2 + pad;
+          const y = -h / 2 + pad + k * lineH;
+          for (const r of runs) {
+            ctx.fillStyle = r.colour === 'accent' ? pal.accent : r.colour === 'accent2' ? pal.accent2 : pal.ink;
+            ctx.globalAlpha = r.colour === 'dim' ? 0.5 : r.colour ? 1 : 0.85;
+            ctx.fillText(r.text, x, y);
+            x += ctx.measureText(r.text).width;
+          }
+        });
+        ctx.globalAlpha = 1;
+        return;
+      }
       const timeline = once(`S\u0000${p.script}`, () => sessionTimeline(p.script));
       const total = timeline.length ? timeline[timeline.length - 1].until : 1;
       const now = p.progress * total;
@@ -982,6 +1104,8 @@ const codeScreen = {
       lang: { enum: LANGS, title: 'Language', description: 'js by default' },
       files: { type: 'array', title: 'Files', items: { type: 'object', properties: { name: { type: 'string' }, code: { type: 'string' }, path: { type: 'string' }, lang: { enum: LANGS } } }, description: 'several files instead of the code: one tab each, shown one after the other; each its code, or the path of a file of the project' },
       file: { type: 'string', title: 'File of the project', description: 'the path of a text file of the project (a script, JSON, Markdown, a web scene\'s file), read in place of the code; its language from its name' },
+      cast: { type: 'string', title: 'Recording', description: 'an asciinema recording (the text of a .cast file) to replay in a terminal' },
+      castFile: { type: 'string', title: 'Recording file', description: 'the path of a recording in the project, read in place of the text' },
       versions: { type: 'array', title: 'Versions', items: { type: 'string' }, description: 'three versions or more the code goes through, each change shown in turn' },
       marks: { type: 'array', title: 'Marked words', items: { type: 'object', properties: { line: { type: 'integer' }, text: { type: 'string' } }, required: ['line', 'text'] }, description: 'a word or a few on a line to box in the accent, after the typing' },
       notes: { type: 'array', title: 'Notes', items: { type: 'object', properties: { line: { type: 'integer' }, text: { type: 'string' } }, required: ['line', 'text'] }, description: 'a few words pointed at a line\'s end, after the typing' },
@@ -1020,7 +1144,10 @@ const codeScreen = {
       const text = typeof f.code === 'string' && f.code.trim() ? f.code : f.path ? await readFile(f.path) : '';
       if (text.trim()) files.push({ ...f, name: f.name || (f.path ? String(f.path).split('/').pop() : ''), code: text });
     }
-    if (!code.trim() && !files.length) throw new Error('code-screen needs code, or files');
+    // a recorded session (plan P13.5): replayed in the terminal at its own times
+    const castText = a.castFile ? await readFile(a.castFile) : a.cast ? String(a.cast) : '';
+    const cast = castText ? parseCast(castText, 2) : null;
+    if (!code.trim() && !files.length && !cast) throw new Error('code-screen needs code, files or a recording');
     const lang = a.lang ?? (isSession(code) ? 'sh' : 'js');
     // the window frame: most of the format, its screen holding the code
     const frameW = Math.round(comp.width * 0.84), frameH = Math.round(comp.height * (portrait ? 0.72 : 0.82));
@@ -1062,7 +1189,8 @@ const codeScreen = {
     const r2 = (v) => Math.round(v * 100) / 100;
     const fps = comp.fps ?? 30;
     const perFile = files.map((f) => r2(Math.max(2.5, Math.min(6, f.code.length / 40 + 1.5))));
-    const dur = r2((files.length ? perFile.reduce((x, y) => x + y, 0) : seconds) + 0.6);
+    const castSeconds = cast ? r2(Math.min(40, Math.max(1, cast.duration))) : 0;
+    const dur = r2((cast ? castSeconds + 0.6 : files.length ? perFile.reduce((x, y) => x + y, 0) : seconds) + 0.6);
     const fileKeys = [{ t: 0, v: 0 }];
     for (let k = 1, t = 0; k < files.length; k++) { t += perFile[k - 1]; fileKeys.push({ t: r2(t - 0.45), v: k - 1 }, { t: r2(t), v: k }); }
     const cid = `code-${Date.now().toString(36)}`;
@@ -1074,9 +1202,11 @@ const codeScreen = {
     };
     order.push('frame');
     layers.screen = {
-      type: isSession(code) ? 'codeview.terminal' : 'codeview.code', name: a.title || 'Code', in: 0, out: dur,
+      type: cast || isSession(code) ? 'codeview.terminal' : 'codeview.code', name: a.title || (cast ? 'Terminal' : 'Code'), in: 0, out: dur,
       transform: { position: [Math.round(comp.width / 2), Math.round(comp.height / 2 + barH / 2)] },
-      props: files.length
+      props: cast
+        ? { cast: castText, size, panel: [screenW, screenH], ink, accent, accent2, plate, ...(font ? { font } : {}), progress: { $k: [{ t: 0.15, v: 0 }, { t: r2(0.15 + castSeconds), v: 1 }] } }
+        : files.length
         ? {
             files: files.map((f) => ({ name: String(f.name ?? ''), code: f.code.split('\n').slice(0, fit).join('\n'), lang: f.lang && RULES[f.lang] ? f.lang : langOfFile(f.name) ?? lang })),
             ...(files.length > 1 ? { file: { $k: fileKeys } } : {}),
@@ -1100,6 +1230,10 @@ const codeScreen = {
       { op: 'add', path: `/compositions/${cid}`, value: { name: a.title ? `Code · ${a.title}` : 'Code', width: comp.width, height: comp.height, fps, duration: dur, background: comp.background, layers, order } },
     ];
     const cutNote = cut ? ` showing ${shown.length} of ${lines.length} lines (${cut} left out — highlight the lines that matter, or split the file across scenes)${folds.length ? '; the folds were dropped with the cut' : ''}` : '';
+    if (cast) return {
+      ops, label: 'Code on screen',
+      text: `The recording replays in a terminal of ${frameW}×${frameH} at ${size} px over ${castSeconds} s (${cast.events.length} writes, pauses over 2 s shortened${cast.duration > 40 ? '; it ran longer than 40 s, so it plays faster: cut the recording to what the film needs' : ''}). Retime it on the layer's progress.`,
+    };
     if (files.length) return {
       ops, label: 'Code on screen',
       text: `${files.length} file${files.length > 1 ? 's' : ''} in tabs (${files.map((f) => f.name || 'untitled').join(', ')}) fill a window of ${frameW}×${frameH} at ${size} px, ${files.length > 1 ? `each held ${perFile.join(', ')} s, the tab moving to the next` : `held ${perFile[0]} s`}; each file keeps its first ${fit} lines. The composition "Code" is its own scene: retime the moves on the layer's "Open file".`,
@@ -1157,7 +1291,7 @@ const codeLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/codeview', name: 'codeview', version: '1.4.0', description: 'Code and a terminal on screen: a lexer\'s colours in 26 languages, known editor themes, typing at a human rhythm, a change between two versions, a session that runs', api: 1 };
+export const meta = { id: 'tramme/codeview', name: 'codeview', version: '1.5.0', description: 'Code and a terminal on screen: a lexer\'s colours in 26 languages, known editor themes, typing at a human rhythm, a change between two versions, a session that runs', api: 1 };
 export const nodes = [codeNode, terminalNode];
 export const tools = [codeScreen];
 export const checks = [codeLegibility];
@@ -1173,6 +1307,11 @@ export const messages = {
     'Type size': 'Corps', 'Panel': 'Panneau', 'Code colour': 'Couleur du code', 'Accent': 'Accent', 'Second accent': 'Second accent', 'Font': 'Police',
     'Session': 'Session', 'Text colour': 'Couleur du texte',
     'Theme': 'Thème',
+    'Recording': 'Enregistrement', 'Longest pause': 'Pause la plus longue', 'Recording file': 'Fichier d’enregistrement',
+    'an asciinema recording (the text of a .cast file, version 2 or 3) replayed at its own times; it takes the place of the session above': 'un enregistrement asciinema (le texte d’un fichier .cast, version 2 ou 3) rejoué à ses propres temps ; il prend la place de la session ci-dessus',
+    'a pause of the recording longer than this is shortened to it': 'une pause de l’enregistrement plus longue que cela est ramenée à cette durée',
+    'an asciinema recording (the text of a .cast file) to replay in a terminal': 'un enregistrement asciinema (le texte d’un fichier .cast) à rejouer dans un terminal',
+    'the path of a recording in the project, read in place of the text': 'le chemin d’un enregistrement du projet, lu à la place du texte',
     'Versions': 'Versions', 'File of the project': 'Fichier du projet',
     'a series of versions the code goes through, one change after another over "progress"; they take the place of the code and the previous version': 'une suite de versions par lesquelles passe le code, un changement après l’autre sur « progress » ; elles prennent la place du code et de la version précédente',
     'several files instead of the code: one tab each, shown one after the other; each its code, or the path of a file of the project': 'plusieurs fichiers au lieu du code : un onglet chacun, montrés l’un après l’autre ; chacun son code, ou le chemin d’un fichier du projet',

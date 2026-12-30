@@ -338,6 +338,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Code view: a file name in a tab, several files in tabs (the marker slides and the code crossfades from one to the next) and folded blocks shown as one line that says how many it holds; the code-screen tool takes several files and folds.
 - Code view: a word boxed on its line, a note with an arrow at a line's end, an error underlined with a red wave and its message, revealed together after the typing.
 - Code view: a series of versions played one change after another, and the code-screen tool reads a text file of the project in place of pasted code.
+- Code view: an asciinema recording (version 2 or 3) replays in the terminal at its own times, long pauses shortened, colours and progress bars as recorded.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

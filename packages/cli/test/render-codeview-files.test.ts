@@ -77,4 +77,24 @@ describe.skipIf(!CHROME)('the code view drawn', () => {
     expect(count(wrong, red, 0, W, 100, 200)).toBeGreaterThan(120);
     expect(count(hidden, red)).toBe(0);
   }, 90_000);
+
+  it('replays an asciinema recording in the terminal, its colours and its overwritten lines (plan P13.5)', async () => {
+    const cast = [JSON.stringify({ version: 2, width: 40, height: 8 }), JSON.stringify([0.1, 'o', '$ npm test\r\n']), JSON.stringify([0.8, 'o', '\u001b[32m 12 passed\u001b[0m\r\n']), JSON.stringify([1.2, 'o', '\u001b[31m 1 failed\u001b[0m\r\n']), JSON.stringify([1.6, 'o', 'done in 1.4s'])].join('\n');
+    const shot = async (progress: number) => {
+      const doc: any = units.docOf(units.units.find((x) => x.name === 'codeview.terminal')!, { panel: [880, 480], size: 26, cast, progress, ink: '#ffffff', accent: '#2ec4b6', accent2: '#ff5555', plate: '#000000' });
+      doc.compositions.main.layers.a.transform = { position: [W / 2, H / 2] };
+      await page.call('open', doc, { raster: 'cpu' });
+      const r = await page.call('still', 0.25);
+      expect(r.errors).toEqual([]);
+      if (process.env.LOOK) (await import('node:fs')).appendFileSync('/tmp/look-code.txt', r.url + '\n');
+      return page.pixels(r.url, W, H);
+    };
+    const teal = near('#2ec4b6', 40), red = near('#ff5555', 40), white = (r: number, g: number, b: number) => r > 200 && g > 200 && b > 200;
+    const early = await shot(0.6), late = await shot(1);
+    // at 0.96 s of 1.6: the command and the passes (0.8 s), not yet the failure (1.2 s); at the end all of it
+    expect(count(early, teal)).toBeGreaterThan(100);
+    expect(count(early, red)).toBe(0);
+    expect(count(late, red)).toBeGreaterThan(100);
+    expect(count(late, white)).toBeGreaterThan(count(early, white));
+  }, 60_000);
 });

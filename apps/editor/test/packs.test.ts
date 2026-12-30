@@ -2472,6 +2472,36 @@ describe('the fixes of the packs', () => {
     await expect(runTool(codeview.tools[0], doc, { file: 'assets/chat/none.py' })).rejects.toThrow(/no file/);
   });
 
+  it('codeview: reads an asciinema recording and plays it through a small terminal (plan P13.5)', async () => {
+    const v2 = [JSON.stringify({ version: 2, width: 20, height: 4, idle_time_limit: 1 }), JSON.stringify([0.2, 'o', '$ npm test\r\n']), JSON.stringify([0.3, 'i', 'x']), JSON.stringify([7.3, 'o', '\u001b[32m3 passed\u001b[0m\r\n']), JSON.stringify([7.4, 'o', '[#   ] 25%\r[####] 100%\r\n']), JSON.stringify([7.5, 'm', 'mark'])].join('\n');
+    const cast = codeview.parseCast(v2);
+    // the input and the marker left out (the input still moves the clock), the seven-second pause cut to the recording's own limit
+    expect(cast).toMatchObject({ cols: 20, rows: 4 });
+    expect(cast.events.map((e: { t: number }) => e.t)).toEqual([0.2, 1.3, 1.4]);
+    expect(codeview.castScreen(cast, 0.5)).toEqual([[{ text: '$ npm test', colour: null }], []]);
+    // the colours read, a carriage return writing over its line
+    expect(codeview.castScreen(cast, 99)).toEqual([[{ text: '$ npm test', colour: null }], [{ text: '3 passed', colour: 'accent' }], [{ text: '[####] 100%', colour: null }], []]);
+    // version 3: each time after the one before
+    const v3 = [JSON.stringify({ version: 3, term: { cols: 10, rows: 3 } }), JSON.stringify([0.5, 'o', 'ab']), JSON.stringify([0.5, 'o', 'cd'])].join('\n');
+    expect(codeview.parseCast(v3).events.map((e: { t: number }) => e.t)).toEqual([0.5, 1]);
+    // a long line wraps at the width, the screen keeps its last rows, an erased line and a cleared screen
+    const wide = codeview.parseCast([JSON.stringify({ version: 2, width: 4, height: 2 }), JSON.stringify([0, 'o', 'abcdefghij'])].join('\n'));
+    expect(codeview.castScreen(wide, 1).map((r: { text: string }[]) => r.map((x) => x.text).join(''))).toEqual(['efgh', 'ij']);
+    const erase = codeview.parseCast([JSON.stringify({ version: 2, width: 20, height: 3 }), JSON.stringify([0, 'o', 'hello\rhe\u001b[K']), JSON.stringify([1, 'o', '\r\nx\u001b[2Jy'])].join('\n'));
+    expect(codeview.castScreen(erase, 0.5)).toEqual([[{ text: 'he', colour: null }]]);
+    // cleared: the cursor stays on its row and column, as a terminal leaves it
+    expect(codeview.castScreen(erase, 2)).toEqual([[], [{ text: ' y', colour: null }]]);
+    expect(() => codeview.parseCast('{"hello": 1}')).toThrow(/asciinema/);
+    // the tool replays one in a terminal over its length
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 10 });
+    const out = await runTool(codeview.tools[0], doc, { castFile: 'assets/chat/demo.json' }, { extra: { readText: async (path: string) => (path === 'assets/chat/demo.json' ? v2 : null) } });
+    const comp = Object.values(applyOps(doc, out.ops).doc.compositions).find((c) => c.name.startsWith('Code'))!;
+    const term = Object.values(comp.layers).find((l) => l.type === 'codeview.terminal')!;
+    expect(term.props!.cast).toBe(v2);
+    expect((term.props!.progress as { $k: { t: number; v: number }[] }).$k).toEqual([{ t: 0.15, v: 0 }, { t: 1.55, v: 1 }]);
+    await expect(runTool(codeview.tools[0], doc, { cast: 'not a recording' })).rejects.toThrow(/asciinema/);
+  });
+
   it('codeview: the typing reveals the text in order, line breaks counted', () => {
     const code = 'ab\ncd\nef';
     const at = (progress: number) => {

@@ -407,7 +407,7 @@
     "file": "codeview.js",
     "name": "Code view",
     "description": "Code and a terminal on screen: a lexer's colours, typing at a human rhythm, a change between two versions, a session that runs",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "commands": [
       {
         "name": "code-screen",
