@@ -2331,6 +2331,8 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **S8 · Versions** `amélioration` `lu` `M`
   - Une version est un nom et une date. Ajouter : vignette, version automatique (avant un grand changement, chaque heure de travail, bornée), comparer deux versions image par image, reprendre un seul calque d'une ancienne version, avertir avant de perdre ce qui n'est pas gardé (faire une version d'office plutôt que prévenir).
+  - [ ] **S8.1** Vignette et versions automatiques : chaque version a sa vignette ; une version est faite d'office avant un grand changement (assistant, plusieurs calques ou une composition retirés, retour à une version) et à chaque heure de travail, les automatiques bornées à part des versions nommées ; revenir à une version garde d'abord l'état présent au lieu de demander.
+  - [ ] **S8.2** Comparer et reprendre : deux versions comparées image par image (côte à côte et en rideau, à un même instant), et un seul calque d'une ancienne version repris dans le film présent.
 
 - [ ] **S9 · Aide** `amélioration` `lu` `M`
   - `?` ouvre la feuille des raccourcis, construite sur la table de K18, cherchable et imprimable ; « Comment faire… » cherchable hors ligne dans les deux langues (60 questions) ; aide de chaque propriété et de chaque effet au survol, avec un exemple animé ; page « Problèmes courants ».
