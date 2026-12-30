@@ -77,10 +77,10 @@
       "background": "@sky-top",
       "motionBlur": {"samples":4,"shutter":0.5},
       "markers": [
-        {"id":"sky","t":0,"label":"The sky","kind":"scene"},
-        {"id":"flight","t":2.8,"label":"The flight","kind":"cut"},
-        {"id":"wires","t":5.1,"label":"The wires","kind":"cut"},
-        {"id":"sun","t":7.699999999999999,"label":"The sun","kind":"cut"}
+        {"id":"sky","t":0,"label":"The sky","kind":"scene","note":"Each shot is a composition of its own, laid end to end in the main timeline. Here a gradient sky, the sun, four flares and a particle layer of dust; the Camera group scales from 100 % to 108 % over the shot. The film runs at 24 fps with motion blur, and its look (vignette, bloom, grain) is set on the main composition."},
+        {"id":"flight","t":2.8,"label":"The flight","kind":"cut","note":"Parallax: three clouds cross the frame at different sizes and speeds, the far one slowest, the near one fastest. The plane is a sequence of 8 drawings, each held 2 frames (on twos), its position and angle shaken by wiggle modifiers; the speed lines are a 6-drawing sequence, and a white flash opens the cut."},
+        {"id":"wires","t":5.1,"label":"The wires","kind":"cut","note":"The plane crosses from left to right while the town, a cloud and the wires slide slowly the other way. Its sequence starts 3 drawings in (offset), so it is not in step with the shot before."},
+        {"id":"sun","t":7.699999999999999,"label":"The sun","kind":"cut","note":"The plane shrinks to 10 % toward the sun as it flies away; the title fades in at 0.9 s and rises 20 px. A black rectangle in the main timeline fades the film in from black and out to black."}
       ],
       "effects": [
         {"id":"vignette","type":"look.vignette","props":{"amount":0.24}},

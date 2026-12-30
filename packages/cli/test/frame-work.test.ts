@@ -13,6 +13,7 @@ import { upgradeDoc } from '@tramme/core';
 import { DOCUMENT } from '@tramme/project';
 import { loadCases } from '../../../bench/load/cases.ts';
 import { CHROME } from '../src/browser.ts';
+import { FILM_EXAMPLES } from '../../../apps/editor/src/film-examples.ts';
 import { makeCaseMedia } from '../src/load.ts';
 import type { AuditPage } from '../../../scripts/audit/units.ts';
 
@@ -25,9 +26,14 @@ const ACCEPT = process.env.TRAMME_WORK_ACCEPT === '1';
 const units = CHROME ? await import('../../../scripts/audit/units.ts') : null;
 
 interface Film { id: string; doc: any; base?: string; media?: (dir: string) => void }
+// the examples made from film templates (plan S7) counted last: the canvases and contexts a film leaves behind are
+// sized by the film before it, so the others keep the order their counts were kept in
+const fromTemplates = new Set(FILM_EXAMPLES.map((x) => x.name));
+const example = (name: string): Film => ({ id: `example ${name}`, doc: upgradeDoc(JSON.parse(fs.readFileSync(path.join(ROOT, 'examples', name, DOCUMENT), 'utf8'))), base: `/examples/${name}/${DOCUMENT}` });
 const films: Film[] = [
-  ...fs.readdirSync(path.join(ROOT, 'examples')).sort().map((name) => ({ id: `example ${name}`, doc: upgradeDoc(JSON.parse(fs.readFileSync(path.join(ROOT, 'examples', name, DOCUMENT), 'utf8'))), base: `/examples/${name}/${DOCUMENT}` })),
+  ...fs.readdirSync(path.join(ROOT, 'examples')).sort().filter((name) => !fromTemplates.has(name)).map(example),
   ...loadCases().map((c) => ({ id: `load ${c.id}`, doc: c.doc, media: (dir: string) => makeCaseMedia(c, dir, () => {}) })),
+  ...FILM_EXAMPLES.map((x) => example(x.name)),
 ];
 /** the frames counted: four spread over the film, after one drawn to settle (fonts, first decode) */
 const FRAMES = [0.2, 0.4, 0.6, 0.8];

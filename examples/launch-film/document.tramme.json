@@ -361,19 +361,22 @@
           "id": "ball",
           "t": 0,
           "label": "A ball, bouncing",
-          "kind": "scene"
+          "kind": "scene",
+          "note": "The opening shot is a composition with its own camera. Tick marks on the ground show a keyframe every half second, and a bounce sound sits on each landing, from 0.5 s to 3 s."
         },
         {
           "id": "thesis",
           "t": 4,
           "label": "Every frame is a function of t",
-          "kind": "scene"
+          "kind": "scene",
+          "note": "The letter t and the line under it are expressions of the time t; the word “of” arrives with a spring modifier."
         },
         {
           "id": "document",
           "t": 8,
           "label": "A document",
-          "kind": "scene"
+          "kind": "scene",
+          "note": "A preview beside the document, then five cards, one per modifier: spring, wiggle, loop, stagger and noise."
         },
         {
           "id": "modifiers",
@@ -385,37 +388,43 @@
           "id": "shaders",
           "t": 16,
           "label": "Shaders",
-          "kind": "scene"
+          "kind": "scene",
+          "note": "A GLSL flow shader shows through the word SHADERS, its matte, over a second flow shader."
         },
         {
           "id": "particles",
           "t": 18,
           "label": "Particles",
-          "kind": "scene"
+          "kind": "scene",
+          "note": "Four bursts of particles, each with a glow and a ring, over a layer of drifting dust."
         },
         {
           "id": "camera",
           "t": 20,
           "label": "2.5D camera",
-          "kind": "scene"
+          "kind": "scene",
+          "note": "Fourteen frames laid out in a composition that has its own camera: the camera's move gives the depth."
         },
         {
           "id": "nested",
           "t": 22,
           "label": "Nested compositions",
-          "kind": "scene"
+          "kind": "scene",
+          "note": "A composition layer holding compositions inside it, level after level, driven by an expression."
         },
         {
           "id": "sound",
           "t": 24,
           "label": "Sound-reactive",
-          "kind": "scene"
+          "kind": "scene",
+          "note": "72 bars and 72 dots in a ring react to the music: the bars follow its energy, the dots its high notes."
         },
         {
           "id": "assistant",
           "t": 26,
           "label": "The assistant",
-          "kind": "scene"
+          "kind": "scene",
+          "note": "The assistant's panel in three steps: describe it, review it, apply it, with the pointer's click at 29 s."
         },
         {
           "id": "export",

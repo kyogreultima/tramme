@@ -1,0 +1,913 @@
+{
+  "schema": "tramme/1",
+  "meta": {
+    "title": "Hiring",
+    "description": "A job to fill: the role, what the person will do, the team, how to apply.",
+    "thumbnailTime": 5,
+    "fields": [
+      {"kind":"text","layer":"open-kicker-kicker","max":19},
+      {"kind":"text","layer":"open-kicker-text","max":35},
+      {"kind":"text","layer":"list-ticks-text","max":22},
+      {"kind":"text","layer":"list-ticks-item","max":58},
+      {"kind":"text","layer":"list-ticks-item2","max":54},
+      {"kind":"text","layer":"list-ticks-item3","max":45},
+      {"kind":"text","layer":"stat-kicker-kicker","max":14},
+      {"kind":"text","layer":"stat-kicker-text","max":35},
+      {"kind":"text","layer":"end-title","max":14},
+      {"kind":"text","layer":"end-link","max":19},
+      {"kind":"text","layer":"end-link2","max":14},
+      {"kind":"color","token":"accent"},
+      {"kind":"color","token":"plate"},
+      {"kind":"color","token":"ink"},
+      {"kind":"color","token":"accent2"},
+      {"kind":"duration"}
+    ]
+  },
+  "tokens": {
+    "background": {"type":"color","value":"#0E0F12"},
+    "text": {"type":"color","value":"#F4F5F7"},
+    "accent": {"type":"color","value":"#2563EB"},
+    "smooth": {"type":"ease","value":[0.42,0,0.58,1]},
+    "snappy": {"type":"ease","value":[0.16,1,0.3,1]},
+    "plate": {"type":"color","value":"#F5F7FB"},
+    "ink": {"type":"color","value":"#0B1020"},
+    "accent2": {"type":"color","value":"#0891B2"},
+    "enter": {"type":"ease","value":[0.16,1,0.3,1]},
+    "exit": {"type":"ease","value":[0.7,0,0.84,0]},
+    "standard": {"type":"ease","value":[0.3,0,0.1,1]},
+    "emphasized": {"type":"ease","value":[0.2,0.9,0.1,1]},
+    "pace": {"type":"number","value":0.45,"description":"seconds of an entrance"},
+    "stagger": {"type":"number","value":0.04,"description":"seconds between siblings"},
+    "kitTransition": {"type":"string","value":"wipe"},
+    "kitBackground": {"type":"string","value":"mesh"},
+    "kitCut": {"type":"string","value":"synth-swoosh"},
+    "kitBed": {"type":"string","value":"synth-bed-tech"}
+  },
+  "assets": {},
+  "root": "main",
+  "compositions": {
+    "main": {
+      "name": "Hiring",
+      "width": 1080,
+      "height": 1080,
+      "fps": 30,
+      "duration": 16.5,
+      "background": "@plate",
+      "motionBlur": {"samples":8,"shutter":0.5},
+      "layers": {
+        "ambient": {
+          "type": "shape.ellipse",
+          "name": "Soft light",
+          "in": 0,
+          "out": 16.5,
+          "transform": {
+            "position": [756,346],
+            "scale": {
+              "$k": [
+                {"t":0,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":3,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]},
+                {"t":6,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":9,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]},
+                {"t":12,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":15,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]},
+                {"t":16.5,"v":[1,1],"ease":[0.37,0,0.63,1]}
+              ]
+            },
+            "opacity": 0.3
+          },
+          "props": {
+            "size": [1188,1188],
+            "fill": {
+              "type": "radial",
+              "center": [0,0],
+              "radius": 594,
+              "stops": [[0,"@accent"],[1,"@plate"]]
+            }
+          },
+          "note": "A soft light in the accent colour, behind every scene, breathes between 100 % and 114 % every 3 seconds, so the film never sits still."
+        },
+        "open-kicker-kicker": {
+          "type": "text",
+          "name": "WE'RE HIRING",
+          "transform": {
+            "position": [432,0],
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "WE'RE HIRING",
+            "size": 33,
+            "weight": 700,
+            "align": "center",
+            "baseline": "top",
+            "color": "@accent",
+            "tracking": 0.12
+          },
+          "in": 0,
+          "out": 3
+        },
+        "open-kicker-text": {
+          "type": "text",
+          "name": "A designer",
+          "transform": {
+            "position": [432,45],
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.108,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "A designer\nfor our app",
+            "size": 108,
+            "weight": 800,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink",
+            "tracking": -0.01
+          },
+          "in": 0,
+          "out": 3
+        },
+        "open-kicker-card": {
+          "type": "group",
+          "name": "Card · Opening with a kicker",
+          "in": 0,
+          "out": 3,
+          "transform": {"position":[108,399]},
+          "children": ["open-kicker-kicker","open-kicker-text"]
+        },
+        "list-ticks-text": {
+          "type": "text",
+          "name": "What you'll do",
+          "transform": {
+            "position": {
+              "$v": [0,0],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "What you'll do",
+            "size": 65,
+            "weight": 800,
+            "align": "left",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 3,
+          "out": 8
+        },
+        "list-ticks-item": {
+          "type": "text",
+          "name": "✓ Shape screens",
+          "transform": {
+            "position": {
+              "$v": [0,88],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.34,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.34,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "✓ Shape screens\npeople use every day",
+            "size": 49,
+            "weight": 500,
+            "align": "left",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 3,
+          "out": 8
+        },
+        "list-ticks-item2": {
+          "type": "text",
+          "name": "✓ Work closely with",
+          "transform": {
+            "position": {
+              "$v": [0,221],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.57,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.57,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "✓ Work closely with\ntwo developers",
+            "size": 49,
+            "weight": 500,
+            "align": "left",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 3,
+          "out": 8
+        },
+        "list-ticks-item3": {
+          "type": "text",
+          "name": "✓ Test ideas with real users",
+          "transform": {
+            "position": {
+              "$v": [0,354],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.95,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.95,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "✓ Test ideas with real users",
+            "size": 49,
+            "weight": 500,
+            "align": "left",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 3,
+          "out": 8
+        },
+        "list-ticks-card": {
+          "type": "group",
+          "name": "Card · Ticked list",
+          "in": 3,
+          "out": 8,
+          "transform": {"position":[108,339]},
+          "children": ["list-ticks-text","list-ticks-item","list-ticks-item2","list-ticks-item3"]
+        },
+        "stat-kicker-kicker": {
+          "type": "text",
+          "name": "A TEAM OF",
+          "transform": {
+            "position": {
+              "$v": [432,0],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "A TEAM OF",
+            "size": 33,
+            "weight": 700,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink",
+            "tracking": 0.12
+          },
+          "in": 8,
+          "out": 11.5
+        },
+        "stat-kicker-value": {
+          "type": "text",
+          "name": "25",
+          "transform": {
+            "position": {
+              "$v": [432,45],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.07,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.07,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "25",
+            "size": 194,
+            "weight": 900,
+            "align": "center",
+            "baseline": "top",
+            "color": "@accent"
+          },
+          "in": 8,
+          "out": 11.5
+        },
+        "stat-kicker-text": {
+          "type": "text",
+          "name": "people in three cities",
+          "transform": {
+            "position": {
+              "$v": [432,307],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.14,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.14,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "people in three cities",
+            "size": 43,
+            "weight": 600,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 8,
+          "out": 11.5
+        },
+        "stat-kicker-card": {
+          "type": "group",
+          "name": "Card · Figure with a kicker",
+          "in": 8,
+          "out": 11.5,
+          "transform": {"position":[108,365]},
+          "children": ["stat-kicker-kicker","stat-kicker-value","stat-kicker-text"]
+        },
+        "end-ground": {
+          "type": "shape.rect",
+          "name": "End screen ground",
+          "transform": {"position":[540,540]},
+          "props": {"size":[1080,1080],"fill":"@plate"},
+          "in": 11.5,
+          "out": 16.5
+        },
+        "end-title": {
+          "type": "text",
+          "name": "Apply now",
+          "transform": {
+            "position": {
+              "$v": [540,154],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.5,
+                  "delay": 0.15,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.15,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "Apply now",
+            "size": 81,
+            "weight": 800,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 11.5,
+          "out": 16.5
+        },
+        "end-link": {
+          "type": "text",
+          "name": "jobs.example",
+          "transform": {
+            "position": {
+              "$v": [540,392],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.5,
+                  "delay": 0.4,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.4,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "jobs.example",
+            "size": 54,
+            "weight": 700,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 11.5,
+          "out": 16.5
+        },
+        "end-link2": {
+          "type": "text",
+          "name": "@jobs",
+          "transform": {
+            "position": {
+              "$v": [540,565],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.5,
+                  "delay": 0.65,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.65,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "@jobs",
+            "size": 54,
+            "weight": 500,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 11.5,
+          "out": 16.5
+        }
+      },
+      "order": [
+        "ambient",
+        "open-kicker-card",
+        "list-ticks-card",
+        "stat-kicker-card",
+        "end-ground",
+        "end-title",
+        "end-link",
+        "end-link2"
+      ],
+      "markers": [
+        {
+          "id": "scene-1",
+          "t": 0,
+          "label": "Title card",
+          "kind": "scene",
+          "note": "A title card (open-kicker) held 3 s, set in the kit's fonts and colours. Its words are fields to fill in."
+        },
+        {
+          "id": "scene-2",
+          "t": 3,
+          "label": "Title card",
+          "kind": "scene",
+          "note": "A title card (list-ticks) held 5 s, set in the kit's fonts and colours. Its words are fields to fill in."
+        },
+        {
+          "id": "scene-3",
+          "t": 8,
+          "label": "Title card",
+          "kind": "scene",
+          "note": "A title card (stat-kicker) held 3.5 s, set in the kit's fonts and colours. Its words are fields to fill in."
+        },
+        {
+          "id": "scene-4",
+          "t": 11.5,
+          "label": "End screen",
+          "kind": "scene",
+          "note": "An end screen (links-list) held 5 s: its title and links are fields to fill in."
+        }
+      ]
+    }
+  }
+}

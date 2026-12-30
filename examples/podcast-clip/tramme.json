@@ -1,0 +1,11 @@
+{
+  "format": "tramme-project/1",
+  "id": "example-podcast-clip",
+  "name": "Podcast with a wave",
+  "created": "2026-12-30T00:00:00.000Z",
+  "modified": "2026-12-30T00:00:00.000Z",
+  "width": 1080,
+  "height": 1920,
+  "duration": 15.5,
+  "thumbnail": "thumbnail.webp"
+}

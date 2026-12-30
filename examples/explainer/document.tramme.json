@@ -1,0 +1,1084 @@
+{
+  "schema": "tramme/1",
+  "meta": {
+    "title": "Animated explainer",
+    "description": "An idea explained: the question, the problem, how it works in three steps, the result.",
+    "thumbnailTime": 5,
+    "fields": [
+      {"kind":"text","layer":"open-plate-text","max":27},
+      {"kind":"text","layer":"chapter-number-kicker","max":14},
+      {"kind":"text","layer":"chapter-number-text","max":18},
+      {"kind":"text","layer":"list-numbers-text","max":19},
+      {"kind":"text","layer":"list-numbers-item","max":45},
+      {"kind":"text","layer":"list-numbers-item2","max":46},
+      {"kind":"text","layer":"list-numbers-item3","max":42},
+      {"kind":"text","layer":"chapter-left-kicker","max":14},
+      {"kind":"text","layer":"chapter-left-text","max":16},
+      {"kind":"text","layer":"end-title","max":16},
+      {"kind":"text","layer":"end-link","max":24},
+      {"kind":"text","layer":"end-link2","max":14},
+      {"kind":"color","token":"accent"},
+      {"kind":"color","token":"plate"},
+      {"kind":"color","token":"ink"},
+      {"kind":"color","token":"accent2"},
+      {"kind":"duration"}
+    ]
+  },
+  "tokens": {
+    "background": {"type":"color","value":"#0E0F12"},
+    "text": {"type":"color","value":"#F4F5F7"},
+    "accent": {"type":"color","value":"#5B8DB8"},
+    "smooth": {"type":"ease","value":[0.42,0,0.58,1]},
+    "snappy": {"type":"ease","value":[0.16,1,0.3,1]},
+    "plate": {"type":"color","value":"#E8EEF2"},
+    "ink": {"type":"color","value":"#23313B"},
+    "accent2": {"type":"color","value":"#8FB89A"},
+    "enter": {"type":"ease","value":[0.45,0,0.2,1]},
+    "exit": {"type":"ease","value":[0.55,0,0.55,1]},
+    "standard": {"type":"ease","value":[0.45,0,0.25,1]},
+    "emphasized": {"type":"ease","value":[0.25,0.3,0.2,1]},
+    "pace": {"type":"number","value":1,"description":"seconds of an entrance"},
+    "stagger": {"type":"number","value":0.1,"description":"seconds between siblings"},
+    "kitTransition": {"type":"string","value":"circle"},
+    "kitBackground": {"type":"string","value":"aurora"},
+    "kitCut": {"type":"string","value":"synth-swell"},
+    "kitBed": {"type":"string","value":"synth-bed-ambient"}
+  },
+  "assets": {},
+  "root": "main",
+  "compositions": {
+    "main": {
+      "name": "Animated explainer",
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "duration": 20.5,
+      "background": "@plate",
+      "motionBlur": {"samples":8,"shutter":0.5},
+      "layers": {
+        "ambient": {
+          "type": "shape.ellipse",
+          "name": "Soft light",
+          "in": 0,
+          "out": 20.5,
+          "transform": {
+            "position": [1344,346],
+            "scale": {
+              "$k": [
+                {"t":0,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":3,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]},
+                {"t":6,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":9,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]},
+                {"t":12,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":15,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]},
+                {"t":18,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":20.5,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]}
+              ]
+            },
+            "opacity": 0.3
+          },
+          "props": {
+            "size": [2112,2112],
+            "fill": {
+              "type": "radial",
+              "center": [0,0],
+              "radius": 1056,
+              "stops": [[0,"@accent"],[1,"@plate"]]
+            }
+          },
+          "note": "A soft light in the accent colour, behind every scene, breathes between 100 % and 114 % every 3 seconds, so the film never sits still."
+        },
+        "intro-ground": {
+          "type": "shader",
+          "name": "Intro ground",
+          "in": 0,
+          "out": 4,
+          "blend": "normal",
+          "transform": {
+            "position": [960,540],
+            "opacity": {"$k":[{"t":3.55,"v":1,"ease":[0.65,0,0.35,1]},{"t":4,"v":0}]}
+          },
+          "props": {
+            "code": "float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat vnoise(vec2 p) {\n  vec2 i = floor(p), f = fract(p);\n  f = f * f * (3.0 - 2.0 * f);\n  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat turns() { return uTime / max(uParams.w, 0.01) * floor(max(uParams.y, 0.0) + 0.5); }\nvec2 orbit(float ph, float r) { return r * vec2(cos(ph), sin(ph)); }\nfloat fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }\nvec4 shade(vec2 uv) {\n  float asp = uSize.x / uSize.y, ph = 6.2831853 * turns();\n  vec2 q = vec2(uv.x * asp, uv.y);\n  vec3 a = uColorA.rgb, b = uColorB.rgb, c = mix(b, vec3(1.0), 0.3), d = mix(a, b, 0.5) * 0.8;\n  vec2 p0 = vec2(0.2 * asp, 0.25) + orbit(ph, 0.12), p1 = vec2(0.8 * asp, 0.3) + orbit(1.0 - ph, 0.15);\n  vec2 p2 = vec2(0.3 * asp, 0.8) + orbit(ph + 2.0, 0.1), p3 = vec2(0.75 * asp, 0.75) + orbit(4.0 - ph, 0.13);\n  float w0 = 1.0 / pow(0.02 + dot(q - p0, q - p0), 2.0), w1 = 1.0 / pow(0.02 + dot(q - p1, q - p1), 2.0);\n  float w2 = 1.0 / pow(0.02 + dot(q - p2, q - p2), 2.0), w3 = 1.0 / pow(0.02 + dot(q - p3, q - p3), 2.0);\n  vec3 col = (a * w0 + b * w1 + c * w2 + d * w3) / (w0 + w1 + w2 + w3);\n  return vec4(mix(a, col, clamp(uParams.x, 0.0, 1.0)), 1.0);\n}",
+            "size": [1920,1080],
+            "colorA": "@plate",
+            "colorB": "@accent",
+            "p1": 0.55,
+            "p2": 1,
+            "p3": 0,
+            "p4": 4,
+            "names": ["Amount","Cycles",null,"Loop (s)"]
+          }
+        },
+        "open-plate-plate": {
+          "type": "shape.rect",
+          "name": "Plate",
+          "transform": {
+            "anchor": [-691,-92],
+            "position": [0,0],
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {"size":[1382,184],"radius":13,"fill":"@plate"},
+          "in": 0.3,
+          "out": 4,
+          "effects": [
+            {
+              "id": "motion-in",
+              "type": "fx.reveal",
+              "props": {
+                "role": "in",
+                "kind": "iris",
+                "duration": 0.6,
+                "delay": 0,
+                "ease": "inOut",
+                "direction": "left",
+                "intensity": 1,
+                "steps": 12
+              }
+            }
+          ]
+        },
+        "open-plate-text": {
+          "type": "text",
+          "name": "How does it work?",
+          "transform": {
+            "position": [691,38],
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "How does it work?",
+            "size": 108,
+            "weight": 800,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink",
+            "tracking": -0.01
+          },
+          "in": 0.408,
+          "out": 4,
+          "effects": [
+            {
+              "id": "motion-in",
+              "type": "fx.reveal",
+              "props": {
+                "role": "in",
+                "kind": "iris",
+                "duration": 0.6,
+                "delay": 0,
+                "ease": "inOut",
+                "direction": "left",
+                "intensity": 1,
+                "steps": 17
+              }
+            }
+          ]
+        },
+        "open-plate-card": {
+          "type": "group",
+          "name": "Card · Title on a plate",
+          "in": 0.3,
+          "out": 4,
+          "transform": {"position":[269,448]},
+          "children": ["open-plate-plate","open-plate-text"]
+        },
+        "chapter-number-kicker": {
+          "type": "text",
+          "name": "Part one",
+          "transform": {
+            "position": {
+              "$v": [768,0],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "Part one",
+            "size": 151,
+            "weight": 900,
+            "align": "center",
+            "baseline": "top",
+            "color": "@accent"
+          },
+          "in": 4,
+          "out": 7
+        },
+        "chapter-number-text": {
+          "type": "text",
+          "name": "The problem",
+          "transform": {
+            "position": {
+              "$v": [768,204],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.08,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.08,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "The problem",
+            "size": 76,
+            "weight": 800,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink",
+            "tracking": -0.01
+          },
+          "in": 4,
+          "out": 7
+        },
+        "chapter-number-card": {
+          "type": "group",
+          "name": "Card · Numbered chapter",
+          "in": 4,
+          "out": 7,
+          "transform": {"position":[192,400]},
+          "children": ["chapter-number-kicker","chapter-number-text"]
+        },
+        "list-numbers-text": {
+          "type": "text",
+          "name": "How it works",
+          "transform": {
+            "position": {
+              "$v": [0,0],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "How it works",
+            "size": 65,
+            "weight": 800,
+            "align": "left",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 7,
+          "out": 12.5
+        },
+        "list-numbers-item": {
+          "type": "text",
+          "name": "1. You tell us what you need",
+          "transform": {
+            "position": {
+              "$v": [0,88],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.34,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.34,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "1. You tell us what you need",
+            "size": 49,
+            "weight": 500,
+            "align": "left",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 7,
+          "out": 12.5
+        },
+        "list-numbers-item2": {
+          "type": "text",
+          "name": "2. We match you with a helper",
+          "transform": {
+            "position": {
+              "$v": [0,162],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.57,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.57,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "2. We match you with a helper",
+            "size": 49,
+            "weight": 500,
+            "align": "left",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 7,
+          "out": 12.5
+        },
+        "list-numbers-item3": {
+          "type": "text",
+          "name": "3. It is done the same day",
+          "transform": {
+            "position": {
+              "$v": [0,236],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.95,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.95,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "3. It is done the same day",
+            "size": 49,
+            "weight": 500,
+            "align": "left",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 7,
+          "out": 12.5
+        },
+        "list-numbers-card": {
+          "type": "group",
+          "name": "Card · Numbered list",
+          "in": 7,
+          "out": 12.5,
+          "transform": {"position":[192,398]},
+          "children": [
+            "list-numbers-text",
+            "list-numbers-item",
+            "list-numbers-item2",
+            "list-numbers-item3"
+          ]
+        },
+        "chapter-left-bar": {
+          "type": "shape.rect",
+          "name": "Bar",
+          "transform": {
+            "anchor": [-6.5,-65.5],
+            "position": {
+              "$v": [0,0],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {"size":[13,131],"fill":"@accent"},
+          "in": 12.5,
+          "out": 15.5
+        },
+        "chapter-left-kicker": {
+          "type": "text",
+          "name": "PART TWO",
+          "transform": {
+            "position": {
+              "$v": [45,0],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.07,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.07,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "PART TWO",
+            "size": 33,
+            "weight": 700,
+            "align": "left",
+            "baseline": "top",
+            "color": "@accent",
+            "tracking": 0.12
+          },
+          "in": 12.5,
+          "out": 15.5
+        },
+        "chapter-left-text": {
+          "type": "text",
+          "name": "The result",
+          "transform": {
+            "position": {
+              "$v": [45,45],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.14,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slide",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.14,
+                  "ease": "out",
+                  "distance": 240,
+                  "direction": "right",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "The result",
+            "size": 86,
+            "weight": 800,
+            "align": "left",
+            "baseline": "top",
+            "color": "@ink",
+            "tracking": -0.01
+          },
+          "in": 12.5,
+          "out": 15.5
+        },
+        "chapter-left-card": {
+          "type": "group",
+          "name": "Card · Chapter on the left",
+          "in": 12.5,
+          "out": 15.5,
+          "transform": {"position":[192,475]},
+          "children": ["chapter-left-bar","chapter-left-kicker","chapter-left-text"]
+        },
+        "end-ground": {
+          "type": "shape.rect",
+          "name": "End screen ground",
+          "transform": {"position":[960,540]},
+          "props": {"size":[1920,1080],"fill":"@plate"},
+          "in": 15.5,
+          "out": 20.5
+        },
+        "end-title": {
+          "type": "text",
+          "name": "Learn more",
+          "transform": {
+            "position": {
+              "$v": [960,154],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.5,
+                  "delay": 0.15,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.15,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "Learn more",
+            "size": 81,
+            "weight": 800,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 15.5,
+          "out": 20.5
+        },
+        "end-link": {
+          "type": "text",
+          "name": "helpers.example",
+          "transform": {
+            "position": {
+              "$v": [960,392],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.5,
+                  "delay": 0.4,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.4,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "helpers.example",
+            "size": 54,
+            "weight": 700,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 15.5,
+          "out": 20.5
+        },
+        "end-link2": {
+          "type": "text",
+          "name": "@helpers",
+          "transform": {
+            "position": {
+              "$v": [960,565],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.5,
+                  "delay": 0.65,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.65,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "@helpers",
+            "size": 54,
+            "weight": 500,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 15.5,
+          "out": 20.5
+        }
+      },
+      "order": [
+        "ambient",
+        "intro-ground",
+        "open-plate-card",
+        "chapter-number-card",
+        "list-numbers-card",
+        "chapter-left-card",
+        "end-ground",
+        "end-title",
+        "end-link",
+        "end-link2"
+      ],
+      "markers": [
+        {
+          "id": "scene-1",
+          "t": 0,
+          "label": "Introduction",
+          "kind": "scene",
+          "note": "An introduction from the Introductions shelf (gradient-rise). Its words and the logo are fields to fill in; pick another introduction there to change it."
+        },
+        {
+          "id": "scene-2",
+          "t": 4,
+          "label": "Title card",
+          "kind": "scene",
+          "note": "A title card (chapter-number) held 3 s, set in the kit's fonts and colours. Its words are fields to fill in."
+        },
+        {
+          "id": "scene-3",
+          "t": 7,
+          "label": "Title card",
+          "kind": "scene",
+          "note": "A title card (list-numbers) held 5.5 s, set in the kit's fonts and colours. Its words are fields to fill in."
+        },
+        {
+          "id": "scene-4",
+          "t": 12.5,
+          "label": "Title card",
+          "kind": "scene",
+          "note": "A title card (chapter-left) held 3 s, set in the kit's fonts and colours. Its words are fields to fill in."
+        },
+        {
+          "id": "scene-5",
+          "t": 15.5,
+          "label": "End screen",
+          "kind": "scene",
+          "note": "An end screen (links-list) held 5 s: its title and links are fields to fill in."
+        }
+      ]
+    }
+  }
+}

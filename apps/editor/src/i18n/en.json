@@ -5473,7 +5473,26 @@
     "make": "Make it a template",
     "unmake": "No longer a template",
     "made": "{name} is now one of your templates",
-    "unmade": "{name} is no longer one of your templates"
+    "unmade": "{name} is no longer one of your templates",
+    "notes": {
+      "intro": "Introduction",
+      "introText": "An introduction from the Introductions shelf ({id}). Its words and the logo are fields to fill in; pick another introduction there to change it.",
+      "card": "Title card",
+      "cardText": "A title card ({id}) held {seconds} s, set in the kit's fonts and colours. Its words are fields to fill in.",
+      "counting": "Counter",
+      "countingText": "One counter layer rolls from {from} to {to}: each second it holds, then rolls over its last quarter, eased in and out.",
+      "shots": "Split screen",
+      "shotsText": "The Split screen recipe: {n} panels slide in one after the other, a small gap apart, their corners rounded. Replace the pictures to make it yours.",
+      "picture": "Picture",
+      "pictureText": "One picture covers the frame and is pushed in to 108 % over the scene, eased at both ends, after a short fade in.",
+      "wave": "Voice wave",
+      "waveText": "A wave layer runs along the foot of the frame under these scenes: its height breathes, its run gathers speed for half a second then keeps a steady pace, like a voice.",
+      "ending": "End screen",
+      "endingText": "An end screen ({id}) held {seconds} s: its title and links are fields to fill in.",
+      "recipe": "Recipe",
+      "recipeText": "Made with the {name} recipe of the / menu, laid at the start of the scene.",
+      "ambient": "A soft light in the accent colour, behind every scene, breathes between 100 % and 114 % every 3 seconds, so the film never sits still."
+    }
   },
   "fill": {
     "title": "Fill",

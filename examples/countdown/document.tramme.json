@@ -1,0 +1,438 @@
+{
+  "schema": "tramme/1",
+  "meta": {
+    "title": "Countdown",
+    "description": "Three, two, one: the moment something starts.",
+    "thumbnailTime": 1.5,
+    "fields": [
+      {"kind":"text","layer":"open-kicker-kicker","max":18},
+      {"kind":"text","layer":"open-kicker-text","max":14},
+      {"kind":"text","layer":"stat-slam-text","max":21},
+      {"kind":"text","layer":"open-giant-text","max":21},
+      {"kind":"color","token":"accent"},
+      {"kind":"color","token":"plate"},
+      {"kind":"color","token":"ink"},
+      {"kind":"color","token":"accent2"},
+      {"kind":"duration"}
+    ]
+  },
+  "tokens": {
+    "background": {"type":"color","value":"#0E0F12"},
+    "text": {"type":"color","value":"#F4F5F7"},
+    "accent": {"type":"color","value":"#22D3EE"},
+    "smooth": {"type":"ease","value":[0.42,0,0.58,1]},
+    "snappy": {"type":"ease","value":[0.16,1,0.3,1]},
+    "plate": {"type":"color","value":"#07060F"},
+    "ink": {"type":"color","value":"#F2F0FF"},
+    "accent2": {"type":"color","value":"#F0ABFC"},
+    "enter": {"type":"ease","value":[0.16,1,0.3,1]},
+    "exit": {"type":"ease","value":[0.7,0,0.84,0]},
+    "standard": {"type":"ease","value":[0.3,0,0.1,1]},
+    "emphasized": {"type":"ease","value":[0.18,0.9,0.2,1]},
+    "pace": {"type":"number","value":0.5,"description":"seconds of an entrance"},
+    "stagger": {"type":"number","value":0.05,"description":"seconds between siblings"},
+    "kitTransition": {"type":"string","value":"flash"},
+    "kitBackground": {"type":"string","value":"retro"},
+    "kitCut": {"type":"string","value":"synth-glitch"},
+    "kitBed": {"type":"string","value":"synth-bed-synthwave"}
+  },
+  "assets": {},
+  "root": "main",
+  "compositions": {
+    "main": {
+      "name": "Countdown",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "duration": 8.5,
+      "background": "@plate",
+      "motionBlur": {"samples":8,"shutter":0.5},
+      "layers": {
+        "ambient": {
+          "type": "shape.ellipse",
+          "name": "Soft light",
+          "in": 0,
+          "out": 8.5,
+          "transform": {
+            "position": [756,614],
+            "scale": {
+              "$k": [
+                {"t":0,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":3,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]},
+                {"t":6,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":8.5,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]}
+              ]
+            },
+            "opacity": 0.3
+          },
+          "props": {
+            "size": [2112,2112],
+            "fill": {
+              "type": "radial",
+              "center": [0,0],
+              "radius": 1056,
+              "stops": [[0,"@accent"],[1,"@plate"]]
+            }
+          },
+          "note": "A soft light in the accent colour, behind every scene, breathes between 100 % and 114 % every 3 seconds, so the film never sits still."
+        },
+        "open-kicker-kicker": {
+          "type": "text",
+          "name": "IN A MOMENT",
+          "transform": {
+            "position": [438,0],
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "IN A MOMENT",
+            "size": 33,
+            "weight": 700,
+            "align": "center",
+            "baseline": "top",
+            "color": "@accent",
+            "tracking": 0.12
+          },
+          "in": 0,
+          "out": 2.5
+        },
+        "open-kicker-text": {
+          "type": "text",
+          "name": "Countdown",
+          "transform": {
+            "position": [438,45],
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.108,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "Countdown",
+            "size": 108,
+            "weight": 800,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink",
+            "tracking": -0.01
+          },
+          "in": 0,
+          "out": 2.5
+        },
+        "open-kicker-card": {
+          "type": "group",
+          "name": "Card · Opening with a kicker",
+          "in": 0,
+          "out": 2.5,
+          "transform": {"position":[65,682]},
+          "children": ["open-kicker-kicker","open-kicker-text"]
+        },
+        "stat-slam-value": {
+          "type": "text.counter",
+          "name": "3",
+          "transform": {
+            "position": [438,0],
+            "scale": {
+              "$v": [1,1],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slam",
+                  "channel": "scale",
+                  "duration": 0.13333333333333333,
+                  "delay": 0,
+                  "ease": "in",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slam",
+                  "channel": "opacity",
+                  "duration": 0.13333333333333333,
+                  "delay": 0,
+                  "ease": "in",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "size": 238,
+            "weight": 900,
+            "align": "center",
+            "color": "@ink",
+            "from": "3",
+            "to": "1",
+            "direction": "down",
+            "turns": 0,
+            "progress": {
+              "$k": [
+                {"t":2.5,"v":0,"ease":"hold"},
+                {"t":3.25,"v":0,"ease":[0.65,0,0.35,1]},
+                {"t":3.5,"v":0.5,"ease":"hold"},
+                {"t":4.25,"v":0.5,"ease":[0.65,0,0.35,1]},
+                {"t":4.5,"v":1,"ease":"hold"}
+              ]
+            }
+          },
+          "in": 2.5,
+          "out": 5.5
+        },
+        "stat-slam-text": {
+          "type": "text",
+          "name": "SECONDS TO GO",
+          "transform": {
+            "position": [438,321],
+            "scale": {
+              "$v": [1,1],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slam",
+                  "channel": "scale",
+                  "duration": 0.13333333333333333,
+                  "delay": 0.08,
+                  "ease": "in",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slam",
+                  "channel": "opacity",
+                  "duration": 0.13333333333333333,
+                  "delay": 0.08,
+                  "ease": "in",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "SECONDS TO GO",
+            "size": 43,
+            "weight": 700,
+            "align": "center",
+            "baseline": "top",
+            "color": "@accent"
+          },
+          "in": 2.5,
+          "out": 5.5
+        },
+        "stat-slam-card": {
+          "type": "group",
+          "name": "Card · Slammed figure",
+          "in": 2.5,
+          "out": 5.5,
+          "transform": {"position":[65,576]},
+          "children": ["stat-slam-value","stat-slam-text"]
+        },
+        "open-giant-text": {
+          "type": "text",
+          "name": "IT STARTS",
+          "transform": {
+            "position": [438,0],
+            "scale": {
+              "$v": [1,1],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slam",
+                  "channel": "scale",
+                  "duration": 0.13333333333333333,
+                  "delay": 0,
+                  "ease": "in",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "slam",
+                  "channel": "opacity",
+                  "duration": 0.13333333333333333,
+                  "delay": 0,
+                  "ease": "in",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "IT STARTS\nNOW",
+            "size": 152,
+            "weight": 900,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink",
+            "tracking": -0.02
+          },
+          "in": 5.5,
+          "out": 8.5
+        },
+        "open-giant-card": {
+          "type": "group",
+          "name": "Card · Giant title",
+          "in": 5.5,
+          "out": 8.5,
+          "transform": {"position":[65,591]},
+          "children": ["open-giant-text"]
+        }
+      },
+      "order": ["ambient","open-kicker-card","stat-slam-card","open-giant-card"],
+      "markers": [
+        {
+          "id": "scene-1",
+          "t": 0,
+          "label": "Title card",
+          "kind": "scene",
+          "note": "A title card (open-kicker) held 2.5 s, set in the kit's fonts and colours. Its words are fields to fill in."
+        },
+        {
+          "id": "scene-2",
+          "t": 2.5,
+          "label": "Counter",
+          "kind": "scene",
+          "note": "One counter layer rolls from 3 to 1: each second it holds, then rolls over its last quarter, eased in and out."
+        },
+        {
+          "id": "scene-3",
+          "t": 5.5,
+          "label": "Title card",
+          "kind": "scene",
+          "note": "A title card (open-giant) held 3 s, set in the kit's fonts and colours. Its words are fields to fill in."
+        }
+      ]
+    }
+  }
+}

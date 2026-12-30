@@ -2,7 +2,8 @@
 // of the main composition, made smaller in WebP, kept in the example's folder
 // (thumbnail.webp) and named in its manifest. The home screen shows it.
 //
-//   node scripts/example-thumbnails.ts
+//   node scripts/example-thumbnails.ts          the examples without one
+//   node scripts/example-thumbnails.ts --all    every example again
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,6 +14,7 @@ import { launch } from '../packages/cli/src/browser.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WIDTH = 640;
+const ALL = process.argv.includes('--all');
 const tmp = path.join(ROOT, 'out', 'example-thumbnails');
 fs.mkdirSync(tmp, { recursive: true });
 
@@ -21,6 +23,7 @@ try {
   for (const name of fs.readdirSync(path.join(ROOT, 'examples')).sort()) {
     const dir = path.join(ROOT, 'examples', name);
     if (!fs.existsSync(path.join(dir, MANIFEST))) continue;
+    if (!ALL && fs.existsSync(path.join(dir, 'thumbnail.webp'))) continue;
     const doc = JSON.parse(fs.readFileSync(path.join(dir, DOCUMENT), 'utf8'));
     const root = doc.compositions[doc.root];
     // a moment chosen in the document (meta.thumbnailTime), or the middle

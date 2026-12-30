@@ -1,0 +1,596 @@
+{
+  "schema": "tramme/1",
+  "meta": {
+    "title": "Podcast with a wave",
+    "description": "An episode to hear: its number and title, an extract over a running sound wave, where to listen.",
+    "thumbnailTime": 5,
+    "fields": [
+      {"kind":"text","layer":"open-kicker-kicker","max":16},
+      {"kind":"text","layer":"open-kicker-text","max":37},
+      {"kind":"text","layer":"quote-classic-text","max":70},
+      {"kind":"text","layer":"quote-classic-author","max":26},
+      {"kind":"text","layer":"end-title","max":51},
+      {"kind":"text","layer":"end-link","max":24},
+      {"kind":"text","layer":"end-link2","max":14},
+      {"kind":"color","token":"accent"},
+      {"kind":"color","token":"plate"},
+      {"kind":"color","token":"ink"},
+      {"kind":"color","token":"accent2"},
+      {"kind":"duration"}
+    ]
+  },
+  "tokens": {
+    "background": {"type":"color","value":"#0E0F12"},
+    "text": {"type":"color","value":"#F4F5F7"},
+    "accent": {"type":"color","value":"#22D3EE"},
+    "smooth": {"type":"ease","value":[0.42,0,0.58,1]},
+    "snappy": {"type":"ease","value":[0.16,1,0.3,1]},
+    "plate": {"type":"color","value":"#07060F"},
+    "ink": {"type":"color","value":"#F2F0FF"},
+    "accent2": {"type":"color","value":"#F0ABFC"},
+    "enter": {"type":"ease","value":[0.16,1,0.3,1]},
+    "exit": {"type":"ease","value":[0.7,0,0.84,0]},
+    "standard": {"type":"ease","value":[0.3,0,0.1,1]},
+    "emphasized": {"type":"ease","value":[0.18,0.9,0.2,1]},
+    "pace": {"type":"number","value":0.5,"description":"seconds of an entrance"},
+    "stagger": {"type":"number","value":0.05,"description":"seconds between siblings"},
+    "kitTransition": {"type":"string","value":"flash"},
+    "kitBackground": {"type":"string","value":"retro"},
+    "kitCut": {"type":"string","value":"synth-glitch"},
+    "kitBed": {"type":"string","value":"synth-bed-synthwave"}
+  },
+  "assets": {},
+  "root": "main",
+  "compositions": {
+    "main": {
+      "name": "Podcast with a wave",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "duration": 15.5,
+      "background": "@plate",
+      "motionBlur": {"samples":8,"shutter":0.5},
+      "layers": {
+        "ambient": {
+          "type": "shape.ellipse",
+          "name": "Soft light",
+          "in": 0,
+          "out": 15.5,
+          "transform": {
+            "position": [756,614],
+            "scale": {
+              "$k": [
+                {"t":0,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":3,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]},
+                {"t":6,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":9,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]},
+                {"t":12,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":15,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]},
+                {"t":15.5,"v":[1,1],"ease":[0.37,0,0.63,1]}
+              ]
+            },
+            "opacity": 0.3
+          },
+          "props": {
+            "size": [2112,2112],
+            "fill": {
+              "type": "radial",
+              "center": [0,0],
+              "radius": 1056,
+              "stops": [[0,"@accent"],[1,"@plate"]]
+            }
+          },
+          "note": "A soft light in the accent colour, behind every scene, breathes between 100 % and 114 % every 3 seconds, so the film never sits still."
+        },
+        "open-kicker-kicker": {
+          "type": "text",
+          "name": "EPISODE 12",
+          "transform": {
+            "position": [438,0],
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "EPISODE 12",
+            "size": 33,
+            "weight": 700,
+            "align": "center",
+            "baseline": "top",
+            "color": "@accent",
+            "tracking": 0.12
+          },
+          "in": 0,
+          "out": 3.5
+        },
+        "open-kicker-text": {
+          "type": "text",
+          "name": "Starting",
+          "transform": {
+            "position": [438,45],
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.108,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "Starting\nagain at forty",
+            "size": 108,
+            "weight": 800,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink",
+            "tracking": -0.01
+          },
+          "in": 0,
+          "out": 3.5
+        },
+        "open-kicker-card": {
+          "type": "group",
+          "name": "Card · Opening with a kicker",
+          "in": 0,
+          "out": 3.5,
+          "transform": {"position":[65,617]},
+          "children": ["open-kicker-kicker","open-kicker-text"]
+        },
+        "quote-classic-text": {
+          "type": "text",
+          "name": "“I was scared for a",
+          "transform": {
+            "position": [416,0],
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "“I was scared for a\nmonth, then I was free.”",
+            "size": 65,
+            "weight": 600,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 3.5,
+          "out": 10.5
+        },
+        "quote-classic-author": {
+          "type": "text",
+          "name": "— Our guest, Sam",
+          "transform": {
+            "position": [416,166],
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.108,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "— Our guest, Sam",
+            "size": 35,
+            "weight": 500,
+            "align": "center",
+            "baseline": "top",
+            "color": "@accent"
+          },
+          "in": 3.5,
+          "out": 10.5
+        },
+        "quote-classic-card": {
+          "type": "group",
+          "name": "Card · Classic quote",
+          "in": 3.5,
+          "out": 10.5,
+          "transform": {"position":[87,658]},
+          "children": ["quote-classic-text","quote-classic-author"]
+        },
+        "voice-wave": {
+          "type": "shape.wave",
+          "name": "Sound wave",
+          "in": 0.9,
+          "out": 10.5,
+          "transform": {
+            "position": [540,1651],
+            "opacity": {"$k":[{"t":0.9,"v":0,"ease":[0.25,0.1,0.25,1]},{"t":1.3,"v":1}]}
+          },
+          "props": {
+            "length": 756,
+            "amplitude": {
+              "$k": [
+                {"t":0.9,"v":32,"ease":[0.45,0,0.55,1]},
+                {"t":1.35,"v":76,"ease":[0.45,0,0.55,1]},
+                {"t":1.8,"v":49,"ease":[0.45,0,0.55,1]},
+                {"t":2.25,"v":86,"ease":[0.45,0,0.55,1]},
+                {"t":2.7,"v":38,"ease":[0.45,0,0.55,1]},
+                {"t":3.15,"v":32,"ease":[0.45,0,0.55,1]},
+                {"t":3.6,"v":76,"ease":[0.45,0,0.55,1]},
+                {"t":4.05,"v":49,"ease":[0.45,0,0.55,1]},
+                {"t":4.5,"v":86,"ease":[0.45,0,0.55,1]},
+                {"t":4.95,"v":38,"ease":[0.45,0,0.55,1]},
+                {"t":5.4,"v":32,"ease":[0.45,0,0.55,1]},
+                {"t":5.85,"v":76,"ease":[0.45,0,0.55,1]},
+                {"t":6.3,"v":49,"ease":[0.45,0,0.55,1]},
+                {"t":6.75,"v":86,"ease":[0.45,0,0.55,1]},
+                {"t":7.2,"v":38,"ease":[0.45,0,0.55,1]},
+                {"t":7.65,"v":32,"ease":[0.45,0,0.55,1]},
+                {"t":8.1,"v":76,"ease":[0.45,0,0.55,1]},
+                {"t":8.55,"v":49,"ease":[0.45,0,0.55,1]},
+                {"t":9,"v":86,"ease":[0.45,0,0.55,1]},
+                {"t":9.45,"v":38,"ease":[0.45,0,0.55,1]},
+                {"t":9.9,"v":32,"ease":[0.45,0,0.55,1]},
+                {"t":10.35,"v":76,"ease":[0.45,0,0.55,1]},
+                {"t":10.5,"v":32,"ease":[0.45,0,0.55,1]}
+              ]
+            },
+            "count": 7,
+            "kind": "sine",
+            "phase": {
+              "$k": [
+                {"t":0.9,"v":0,"ease":[0.42,0,1,1]},
+                {"t":1.4,"v":60,"ease":"linear"},
+                {"t":10.5,"v":2244}
+              ]
+            },
+            "stroke": "@accent",
+            "strokeWidth": 6
+          }
+        },
+        "end-ground": {
+          "type": "shader",
+          "name": "End screen ground",
+          "blend": "normal",
+          "transform": {"position":[540,960]},
+          "props": {
+            "code": "float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat vnoise(vec2 p) {\n  vec2 i = floor(p), f = fract(p);\n  f = f * f * (3.0 - 2.0 * f);\n  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat turns() { return uTime / max(uParams.w, 0.01) * floor(max(uParams.y, 0.0) + 0.5); }\nvec2 orbit(float ph, float r) { return r * vec2(cos(ph), sin(ph)); }\nfloat fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }\nvec4 shade(vec2 uv) {\n  float asp = uSize.x / uSize.y, ph = 6.2831853 * turns();\n  vec2 q = vec2(uv.x * asp, uv.y) * 1.5;\n  float n = mix(fbm(q + orbit(ph, 0.4)), fbm(q * 1.3 + vec2(5.2, 1.3) - orbit(ph, 0.3)), 0.5);\n  return vec4(mix(uColorA.rgb, uColorB.rgb, smoothstep(0.25, 0.75, n) * uParams.x), 1.0);\n}",
+            "size": [1080,1920],
+            "colorA": "@plate",
+            "colorB": "@accent",
+            "p1": 0.45,
+            "p2": 1,
+            "p3": 0,
+            "p4": 5,
+            "names": ["Amount","Cycles",null,"Loop (s)"]
+          },
+          "in": 10.5,
+          "out": 15.5
+        },
+        "end-title": {
+          "type": "text",
+          "name": "Listen wherever you get podcasts",
+          "transform": {
+            "position": {
+              "$v": [502,328],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.5,
+                  "delay": 0.15,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.15,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "Listen wherever\nyou get podcasts",
+            "size": 81,
+            "weight": 800,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 10.5,
+          "out": 15.5
+        },
+        "end-link": {
+          "type": "text",
+          "name": "podcast.example",
+          "transform": {
+            "position": {
+              "$v": [502,609],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.5,
+                  "delay": 0.4,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.4,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "podcast.example",
+            "size": 54,
+            "weight": 700,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 10.5,
+          "out": 15.5
+        },
+        "end-link2": {
+          "type": "text",
+          "name": "@podcast",
+          "transform": {
+            "position": {
+              "$v": [502,791],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.5,
+                  "delay": 0.65,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.65,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "@podcast",
+            "size": 54,
+            "weight": 500,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 10.5,
+          "out": 15.5
+        }
+      },
+      "order": [
+        "ambient",
+        "open-kicker-card",
+        "quote-classic-card",
+        "voice-wave",
+        "end-ground",
+        "end-title",
+        "end-link",
+        "end-link2"
+      ],
+      "markers": [
+        {
+          "id": "scene-1",
+          "t": 0,
+          "label": "Title card",
+          "kind": "scene",
+          "note": "A title card (open-kicker) held 3.5 s, set in the kit's fonts and colours. Its words are fields to fill in. A wave layer runs along the foot of the frame under these scenes: its height breathes, its run gathers speed for half a second then keeps a steady pace, like a voice."
+        },
+        {
+          "id": "scene-2",
+          "t": 3.5,
+          "label": "Title card",
+          "kind": "scene",
+          "note": "A title card (quote-classic) held 7 s, set in the kit's fonts and colours. Its words are fields to fill in."
+        },
+        {
+          "id": "scene-3",
+          "t": 10.5,
+          "label": "End screen",
+          "kind": "scene",
+          "note": "An end screen (social-handles) held 5 s: its title and links are fields to fill in."
+        }
+      ]
+    }
+  }
+}

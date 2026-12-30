@@ -5,7 +5,7 @@
 // with doubtful rights: its pictures are flat drawings of what each slot is for (film-pictures.ts), and its logo
 // a plain geometric mark.
 
-import { applyOps, pointer, stringifyDoc, type Op, type Registry, type ToolContext, type TrammeDoc } from '@tramme/core';
+import { applyOps, pointer, stringifyDoc, type Marker, type Op, type Registry, type ToolContext, type TrammeDoc } from '@tramme/core';
 import { DOCUMENT, MANIFEST, newProject, packProject } from '@tramme/project';
 import { cardOps, type CardFields } from './title-cards.ts';
 import { INTROS, introOps } from './intros.ts';
@@ -13,7 +13,7 @@ import { endScreenOps, type EndFields } from './end-screens.ts';
 import { musicWav, type Mood } from './music.ts';
 import { derivedFields } from './template-fields.ts';
 import { pictureId, picturePath, pictureSvg, PICTURE_H, PICTURE_W, type PictureKind } from './film-pictures.ts';
-import { t } from './i18n/index.ts';
+import { t, tr } from './i18n/index.ts';
 
 export type FilmFormat = '16:9' | '9:16' | '1:1';
 export const FILM_FORMATS: Record<FilmFormat, [number, number]> = { '16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080] };
@@ -24,7 +24,15 @@ export const FILM_USAGES: FilmUsage[] = ['sell', 'inform', 'people', 'celebrate'
 
 /** the film being built when a scene is laid: the document so far, where the scene starts, how long it lasts */
 export interface SceneContext { doc: TrammeDoc; reg: Registry; at: number; seconds: number }
-export interface FilmScene { seconds: number; build(c: SceneContext): Op[] | Promise<Op[]> }
+/** what a scene is and how it is made, said by a marker of an example's timeline (plan S7) */
+export interface SceneNote { label: string; text: string }
+export interface FilmScene {
+  seconds: number;
+  build(c: SceneContext): Op[] | Promise<Op[]>;
+  note?: (reg: Registry) => SceneNote;
+  /** the scenes it lays one after the other, each with its own note (the voice wave's) */
+  parts?: FilmScene[];
+}
 
 export interface FilmTemplate {
   id: string;
@@ -54,16 +62,19 @@ export const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="512" hei
 /** an introduction, its own length */
 export const intro = (id: string, fields: () => CardFields & { logo?: string }): FilmScene => ({
   seconds: INTROS.find((x) => x.id === id)?.duration ?? 4,
+  note: () => ({ label: t('films.notes.intro'), text: t('films.notes.introText', { id }) }),
   build: (c) => introOps(c.doc, c.doc.root, c.reg, id, fields(), c.at, { samples: false }).ops,
 });
 /** a title card held `seconds`, showing only the words given (no sample words of the card in a field left out) */
 export const card = (id: string, seconds: number, fields: () => CardFields): FilmScene => ({
   seconds,
+  note: () => ({ label: t('films.notes.card'), text: t('films.notes.cardText', { id, seconds }) }),
   build: (c) => cardOps(c.doc, c.doc.root, c.reg, id, fields(), c.at, c.seconds, { samples: false }).ops,
 });
 /** a figure that counts down a step a second, set as the slammed figure card: its figure a rolling counter, one card and not one per number (plan S1.1) */
 export const counting = (from: number, to: number, fields: () => CardFields): FilmScene => ({
   seconds: from - to + 1,
+  note: () => ({ label: t('films.notes.counting'), text: t('films.notes.countingText', { from, to }) }),
   build: (c) => {
     const ease: [number, number, number, number] = [0.65, 0, 0.35, 1], steps = from - to, keys: { t: number; v: number; ease?: typeof ease | 'hold' }[] = [{ t: c.at, v: 0, ease: 'hold' }];
     // each second the figure holds, then rolls to the next in its last quarter
@@ -78,14 +89,17 @@ export const counting = (from: number, to: number, fields: () => CardFields): Fi
   },
 });
 /** two to four of the template's pictures at once, their panels sliding in one after the other (the split screen recipe) */
-export const shots = (seconds: number, kinds: PictureKind[], layout: 'auto' | 'grid' = 'auto'): FilmScene =>
-  recipe('split-screen', seconds, (c) => {
+export const shots = (seconds: number, kinds: PictureKind[], layout: 'auto' | 'grid' = 'auto'): FilmScene => ({
+  ...recipe('split-screen', seconds, (c) => {
     const comp = c.doc.compositions[c.doc.root];
     return { assets: kinds.map(pictureId), layout, gap: Math.round(Math.min(comp.width, comp.height) * 0.02), radius: 18, at: c.at, duration: c.seconds };
-  });
+  }),
+  note: () => ({ label: t('films.notes.shots'), text: t('films.notes.shotsText', { n: kinds.length }) }),
+});
 /** one picture filling the frame, pushed in slowly (eased both ends, never at a constant speed) */
 export const picture = (kind: PictureKind, seconds: number): FilmScene => ({
   seconds,
+  note: () => ({ label: t('films.notes.picture'), text: t('films.notes.pictureText') }),
   build: (c) => {
     const comp = c.doc.compositions[c.doc.root], id = `${pictureId(kind)}-shot`, end = +(c.at + c.seconds).toFixed(3);
     const cover = Math.max(comp.width / PICTURE_W, comp.height / PICTURE_H), size: [number, number] = [Math.round(PICTURE_W * cover), Math.round(PICTURE_H * cover)];
@@ -102,6 +116,8 @@ export const picture = (kind: PictureKind, seconds: number): FilmScene => ({
  * an interview), there from just after the first scene's words, its height breathing, its run starting gently */
 export const withWave = (scenes: FilmScene[]): FilmScene => ({
   seconds: +scenes.reduce((a, x) => a + x.seconds, 0).toFixed(3),
+  note: () => ({ label: t('films.notes.wave'), text: t('films.notes.waveText') }),
+  parts: scenes,
   build: async (c) => {
     const ops: Op[] = [];
     let doc = c.doc, at = c.at;
@@ -128,11 +144,13 @@ export const withWave = (scenes: FilmScene[]): FilmScene => ({
 /** an end screen held `seconds` (5 at least) */
 export const ending = (id: string, seconds: number, fields: () => EndFields): FilmScene => ({
   seconds: Math.max(5, seconds),
+  note: () => ({ label: t('films.notes.ending'), text: t('films.notes.endingText', { id, seconds: Math.max(5, seconds) }) }),
   build: (c) => endScreenOps(c.doc, c.doc.root, c.reg, id, fields(), c.at, Math.max(5, c.seconds)).ops,
 });
 /** one of the editor's recipes (a tool of the "/" menu), at the scene's start */
 export const recipe = (name: string, seconds: number, input: (c: SceneContext) => Record<string, unknown>): FilmScene => ({
   seconds,
+  note: (reg) => ({ label: t('films.notes.recipe'), text: t('films.notes.recipeText', { name: tr(reg.tool(name).tool.title) || name }) }),
   build: async (c) => ((await c.reg.tool(name).tool.run(input(c), toolContext(c.doc, c.reg, c.at))) as { ops: Op[] }).ops,
 });
 
@@ -512,6 +530,19 @@ export const FILMS: FilmTemplate[] = [
   },
 ];
 
+/** the markers saying how a scene is made (plan S7): one, or one per part of a scene made of parts, the first saying what holds them together too */
+export function sceneMarkers(scene: FilmScene, at: number, reg: Registry, before = 0): Marker[] {
+  const own = scene.note?.(reg);
+  if (!scene.parts?.length) return own ? [{ id: `scene-${before + 1}`, t: at, label: own.label, kind: 'scene', note: own.text }] : [];
+  const out: Marker[] = [];
+  for (const part of scene.parts) {
+    const [m] = sceneMarkers(part, at, reg, before + out.length);
+    if (m) out.push(out.length || !own ? m : { ...m, note: `${m.note} ${own.text}` });
+    at = +(at + part.seconds).toFixed(3);
+  }
+  return out;
+}
+
 /** a template's length: its scenes one after the other */
 export const filmSeconds = (f: FilmTemplate) => +f.scenes().reduce((a, s) => a + s.seconds, 0).toFixed(3);
 
@@ -523,7 +554,7 @@ const MUSIC = 'music';
  * (its layers kept within its time), the logo's mark and the music's layer. The music's file itself is made by
  * filmFiles (it needs the browser's audio).
  */
-export async function buildFilm(f: FilmTemplate, format: FilmFormat, reg: Registry): Promise<TrammeDoc> {
+export async function buildFilm(f: FilmTemplate, format: FilmFormat, reg: Registry, opts: { notes?: boolean } = {}): Promise<TrammeDoc> {
   const [width, height] = FILM_FORMATS[format];
   const scenes = f.scenes(), total = +scenes.reduce((a, s) => a + s.seconds, 0).toFixed(3);
   let { doc } = newProject({ name: f.title(), width, height, fps: 30, duration: total });
@@ -545,8 +576,11 @@ export async function buildFilm(f: FilmTemplate, format: FilmFormat, reg: Regist
     props: { size: [glow, glow], fill: { type: 'radial', center: [0, 0], radius: glow / 2, stops: [[0, '@accent'], [1, '@plate']] } },
   } as never;
   doc.compositions[doc.root].order = ['ambient', ...doc.compositions[doc.root].order];
+  if (opts.notes) (doc.compositions[doc.root].layers.ambient as { note?: string }).note = t('films.notes.ambient');
   let at = 0;
+  const markers: Marker[] = [];
   for (const scene of scenes) {
+    if (opts.notes) markers.push(...sceneMarkers(scene, at, reg, markers.length));
     const before = new Set(Object.keys(doc.compositions[doc.root].layers));
     apply(await scene.build({ doc, reg, at, seconds: scene.seconds }));
     // the scene's layers kept within its time: none spills into the next scene
@@ -561,6 +595,7 @@ export async function buildFilm(f: FilmTemplate, format: FilmFormat, reg: Regist
   }
   doc.assets[MUSIC] = { type: 'audio', src: `assets/music/${f.mood}.wav`, name: t('films.musicName') };
   const c = doc.compositions[doc.root];
+  if (markers.length) c.markers = [...(c.markers ?? []), ...markers];
   c.layers[MUSIC] = { type: 'audio', name: t('films.musicName'), in: 0, out: total, props: { audio: MUSIC, gain: -8, fadeIn: 0.3, fadeOut: 1.5 } } as never;
   c.order = [MUSIC, ...c.order.filter((id) => id !== MUSIC)];
   // what the person fills in, declared in the film (plan S2): its words, pictures, logo, music, brand colours, length
@@ -568,14 +603,20 @@ export async function buildFilm(f: FilmTemplate, format: FilmFormat, reg: Regist
   return doc;
 }
 
-/** the film as the home screen previews it: no music (silent, nothing to synthesise), the logo inline (no project to read it from) */
-export async function previewFilm(f: FilmTemplate, format: FilmFormat, reg: Registry): Promise<TrammeDoc> {
-  const doc = await buildFilm(f, format, reg), c = doc.compositions[doc.root];
+/** the film without its music: no layer, no file, no field that names it (a preview, an example kept light) */
+export function withoutMusic(doc: TrammeDoc): TrammeDoc {
+  const c = doc.compositions[doc.root];
   delete doc.assets[MUSIC];
   delete c.layers[MUSIC];
   c.order = c.order.filter((id) => id !== MUSIC);
   // the fields to fill in name the music too: gone with it
   if (doc.meta.fields) doc.meta.fields = doc.meta.fields.filter((x) => !('asset' in x) || x.asset !== MUSIC);
+  return doc;
+}
+
+/** the film as the home screen previews it: no music (silent, nothing to synthesise), the logo inline (no project to read it from) */
+export async function previewFilm(f: FilmTemplate, format: FilmFormat, reg: Registry): Promise<TrammeDoc> {
+  const doc = withoutMusic(await buildFilm(f, format, reg));
   if (doc.assets[LOGO]) doc.assets[LOGO] = { ...doc.assets[LOGO], src: `data:image/svg+xml;utf8,${encodeURIComponent(LOGO_SVG)}` };
   for (const kind of f.pictures ?? []) doc.assets[pictureId(kind)] = { ...doc.assets[pictureId(kind)], src: `data:image/svg+xml;utf8,${encodeURIComponent(pictureSvg(kind))}` };
   return doc;
@@ -591,7 +632,14 @@ export async function filmArchive(f: FilmTemplate, format: FilmFormat, reg: Regi
   files.set(MANIFEST, text(JSON.stringify(manifest, null, 2)));
   files.set(DOCUMENT, text(stringifyDoc(doc)));
   files.set(`assets/music/${f.mood}.wav`, await musicWav(f.mood, root.duration, FILMS.indexOf(f) + 1));
+  for (const [name, data] of filmPictures(f)) files.set(name, data);
+  return new Blob([packProject(files) as BlobPart]);
+}
+
+/** a template's logo and pictures as the files its document names (an archive's, an example's) */
+export function filmPictures(f: FilmTemplate): Map<string, Uint8Array> {
+  const files = new Map<string, Uint8Array>(), text = (s: string) => new TextEncoder().encode(s);
   if (f.logo) files.set('assets/logo.svg', text(LOGO_SVG));
   for (const kind of f.pictures ?? []) files.set(picturePath(kind), text(pictureSvg(kind)));
-  return new Blob([packProject(files) as BlobPart]);
+  return files;
 }

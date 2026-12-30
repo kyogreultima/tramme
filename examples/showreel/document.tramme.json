@@ -5762,6 +5762,43 @@
             }
           }
         }
+      ],
+      "markers": [
+        {
+          "id": "intro",
+          "t": 0,
+          "label": "Intro",
+          "kind": "scene",
+          "note": "Each act is a group in the timeline. The six letters of MOTION are text layers whose position and rotation carry a stagger modifier (0.045 s apart): one set of keys plays letter after letter. The timecode and the section name in the corners are expressions of the time t."
+        },
+        {
+          "id": "shapes",
+          "t": 2.62,
+          "label": "Shapes",
+          "kind": "scene",
+          "note": "Fifteen tiles in a grid group pop in and out on one set of keys with a stagger of 0.03 s. Six staggered bars sweep across to hide the cut into the next act."
+        },
+        {
+          "id": "type",
+          "t": 6.07,
+          "label": "Type",
+          "kind": "scene",
+          "note": "Three words cut on the beat (TYPE, THAT, MOVES), then a marquee whose rows slide by an expression: a fast start that settles into a steady pace. Two tilted rectangles wipe across the cut."
+        },
+        {
+          "id": "data",
+          "t": 9.07,
+          "label": "Data",
+          "kind": "scene",
+          "note": "Seven bars rise with a stagger. The trend line is clipped by a hidden rectangle that grows from its left edge, so the line draws itself; the figure is a counter layer rolling from 000 to 240."
+        },
+        {
+          "id": "end",
+          "t": 11.5,
+          "label": "End card",
+          "kind": "scene",
+          "note": "A hidden ellipse grows to show a shader through its clip: a liquid gradient written in GLSL, in the accent colours. The whole film has motion blur (8 samples) and a look: bloom, chromatic aberration, vignette, grain and exposure."
+        }
       ]
     }
   }

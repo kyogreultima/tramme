@@ -1,0 +1,768 @@
+{
+  "schema": "tramme/1",
+  "meta": {
+    "title": "App presentation",
+    "description": "An app in four beats: its name, its screen, how it works in three steps, where to get it.",
+    "thumbnailTime": 5,
+    "fields": [
+      {"kind":"text","layer":"open-kicker-text","max":14},
+      {"kind":"text","layer":"open-kicker-subtitle","max":30},
+      {"kind":"image","asset":"picture-phone"},
+      {"kind":"text","layer":"list-numbers-text","max":19},
+      {"kind":"text","layer":"list-numbers-item","max":54},
+      {"kind":"text","layer":"list-numbers-item2","max":51},
+      {"kind":"text","layer":"list-numbers-item3","max":38},
+      {"kind":"text","layer":"end-title","max":18},
+      {"kind":"text","layer":"end-link","max":21},
+      {"kind":"text","layer":"end-link2","max":14},
+      {"kind":"color","token":"accent"},
+      {"kind":"color","token":"plate"},
+      {"kind":"color","token":"ink"},
+      {"kind":"color","token":"accent2"},
+      {"kind":"duration"}
+    ]
+  },
+  "tokens": {
+    "background": {"type":"color","value":"#0E0F12"},
+    "text": {"type":"color","value":"#F4F5F7"},
+    "accent": {"type":"color","value":"#0F766E"},
+    "smooth": {"type":"ease","value":[0.42,0,0.58,1]},
+    "snappy": {"type":"ease","value":[0.16,1,0.3,1]},
+    "plate": {"type":"color","value":"#F7F9FC"},
+    "ink": {"type":"color","value":"#0F1B2D"},
+    "accent2": {"type":"color","value":"#1D4ED8"},
+    "enter": {"type":"ease","value":[0.2,0,0,1]},
+    "exit": {"type":"ease","value":[0.4,0,1,1]},
+    "standard": {"type":"ease","value":[0.4,0,0.2,1]},
+    "emphasized": {"type":"ease","value":[0.2,0.8,0.2,1]},
+    "pace": {"type":"number","value":0.55,"description":"seconds of an entrance"},
+    "stagger": {"type":"number","value":0.05,"description":"seconds between siblings"},
+    "kitTransition": {"type":"string","value":"wipe"},
+    "kitBackground": {"type":"string","value":"grid"},
+    "kitCut": {"type":"string","value":"interface-click-001"},
+    "kitBed": {"type":"string","value":"synth-bed-corporate"}
+  },
+  "assets": {
+    "picture-phone": {
+      "type": "image",
+      "src": "assets/pictures/phone.svg",
+      "name": "Picture 1 (put yours here)"
+    }
+  },
+  "root": "main",
+  "compositions": {
+    "main": {
+      "name": "App presentation",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30,
+      "duration": 17.5,
+      "background": "@plate",
+      "motionBlur": {"samples":8,"shutter":0.5},
+      "layers": {
+        "ambient": {
+          "type": "shape.ellipse",
+          "name": "Soft light",
+          "in": 0,
+          "out": 17.5,
+          "transform": {
+            "position": [756,614],
+            "scale": {
+              "$k": [
+                {"t":0,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":3,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]},
+                {"t":6,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":9,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]},
+                {"t":12,"v":[1,1],"ease":[0.37,0,0.63,1]},
+                {"t":15,"v":[1.14,1.14],"ease":[0.37,0,0.63,1]},
+                {"t":17.5,"v":[1,1],"ease":[0.37,0,0.63,1]}
+              ]
+            },
+            "opacity": 0.3
+          },
+          "props": {
+            "size": [2112,2112],
+            "fill": {
+              "type": "radial",
+              "center": [0,0],
+              "radius": 1056,
+              "stops": [[0,"@accent"],[1,"@plate"]]
+            }
+          },
+          "note": "A soft light in the accent colour, behind every scene, breathes between 100 % and 114 % every 3 seconds, so the film never sits still."
+        },
+        "intro-ground": {
+          "type": "shape.rect",
+          "name": "Intro ground",
+          "in": 0,
+          "out": 4,
+          "transform": {
+            "position": [540,960],
+            "opacity": {"$k":[{"t":3.55,"v":1,"ease":[0.65,0,0.35,1]},{"t":4,"v":0}]}
+          },
+          "props": {"size":[1080,1920],"fill":"@plate"}
+        },
+        "intro-panel-left": {
+          "type": "shape.rect",
+          "name": "Intro panel",
+          "in": 0,
+          "out": 4,
+          "transform": {
+            "position": {
+              "$k": [{"t":0.25,"v":[269,960],"ease":[0.65,0,0.35,1]},{"t":1.05,"v":[-273,960]}]
+            }
+          },
+          "props": {"size":[542,1920],"fill":"@accent"}
+        },
+        "intro-panel-right": {
+          "type": "shape.rect",
+          "name": "Intro panel",
+          "in": 0,
+          "out": 4,
+          "transform": {
+            "position": {
+              "$k": [{"t":0.25,"v":[811,960],"ease":[0.65,0,0.35,1]},{"t":1.05,"v":[1353,960]}]
+            }
+          },
+          "props": {"size":[542,1920],"fill":"@accent"}
+        },
+        "open-kicker-text": {
+          "type": "text",
+          "name": "Tempo",
+          "transform": {
+            "position": [438,0],
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "Tempo",
+            "size": 108,
+            "weight": 800,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink",
+            "tracking": -0.01
+          },
+          "in": 0.5,
+          "out": 4
+        },
+        "open-kicker-subtitle": {
+          "type": "text",
+          "name": "Your days, in order",
+          "transform": {
+            "position": [438,146],
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.108,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "Your days, in order",
+            "size": 43,
+            "weight": 500,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 0.5,
+          "out": 4
+        },
+        "open-kicker-card": {
+          "type": "group",
+          "name": "Card · Opening with a kicker",
+          "in": 0.5,
+          "out": 4,
+          "transform": {"position":[65,664]},
+          "children": ["open-kicker-text","open-kicker-subtitle"]
+        },
+        "picture-phone-shot": {
+          "type": "image",
+          "name": "Picture",
+          "in": 4,
+          "out": 7.5,
+          "transform": {
+            "position": [540,960],
+            "scale": {"$k":[{"t":4,"v":[1,1],"ease":[0.45,0,0.55,1]},{"t":7.5,"v":[1.08,1.08]}]},
+            "opacity": {"$k":[{"t":4,"v":0,"ease":[0.25,0.1,0.25,1]},{"t":4.4,"v":1}]}
+          },
+          "props": {"image":"picture-phone","size":[2880,1920],"fit":"cover"}
+        },
+        "list-numbers-text": {
+          "type": "text",
+          "name": "How it works",
+          "transform": {
+            "position": {
+              "$v": [0,0],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "How it works",
+            "size": 65,
+            "weight": 800,
+            "align": "left",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 7.5,
+          "out": 12.5
+        },
+        "list-numbers-item": {
+          "type": "text",
+          "name": "1. Write down what",
+          "transform": {
+            "position": {
+              "$v": [0,88],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.34,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.34,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "1. Write down what\nis on your mind",
+            "size": 49,
+            "weight": 500,
+            "align": "left",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 7.5,
+          "out": 12.5
+        },
+        "list-numbers-item2": {
+          "type": "text",
+          "name": "2. Tempo sorts it into your week",
+          "transform": {
+            "position": {
+              "$v": [0,221],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.57,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.57,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "2. Tempo sorts it into your week",
+            "size": 49,
+            "weight": 500,
+            "align": "left",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 7.5,
+          "out": 12.5
+        },
+        "list-numbers-item3": {
+          "type": "text",
+          "name": "3. Tick it off as you go",
+          "transform": {
+            "position": {
+              "$v": [0,295],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.32,
+                  "delay": 0.95,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.32,
+                  "delay": 0.95,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.35,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "3. Tick it off as you go",
+            "size": 49,
+            "weight": 500,
+            "align": "left",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 7.5,
+          "out": 12.5
+        },
+        "list-numbers-card": {
+          "type": "group",
+          "name": "Card · Numbered list",
+          "in": 7.5,
+          "out": 12.5,
+          "transform": {"position":[65,586]},
+          "children": [
+            "list-numbers-text",
+            "list-numbers-item",
+            "list-numbers-item2",
+            "list-numbers-item3"
+          ]
+        },
+        "end-ground": {
+          "type": "shape.rect",
+          "name": "End screen ground",
+          "transform": {"position":[540,960]},
+          "props": {"size":[1080,1920],"fill":"@plate"},
+          "in": 12.5,
+          "out": 17.5
+        },
+        "end-title": {
+          "type": "text",
+          "name": "Free to try",
+          "transform": {
+            "position": {
+              "$v": [502,307],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.5,
+                  "delay": 0.15,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.15,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "Free to try",
+            "size": 81,
+            "weight": 800,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 12.5,
+          "out": 17.5
+        },
+        "end-link": {
+          "type": "text",
+          "name": "tempo.example",
+          "transform": {
+            "position": {
+              "$v": [502,543],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.5,
+                  "delay": 0.4,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.4,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "tempo.example",
+            "size": 54,
+            "weight": 700,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 12.5,
+          "out": 17.5
+        },
+        "end-link2": {
+          "type": "text",
+          "name": "@tempo",
+          "transform": {
+            "position": {
+              "$v": [502,759],
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "position",
+                  "duration": 0.5,
+                  "delay": 0.65,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            },
+            "opacity": {
+              "$v": 1,
+              "$mod": [
+                {
+                  "type": "motion",
+                  "role": "in",
+                  "kind": "rise",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0.65,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                },
+                {
+                  "type": "motion",
+                  "role": "out",
+                  "kind": "fade",
+                  "channel": "opacity",
+                  "duration": 0.5,
+                  "delay": 0,
+                  "ease": "out",
+                  "distance": 60,
+                  "direction": "left",
+                  "intensity": 1,
+                  "period": 2
+                }
+              ]
+            }
+          },
+          "props": {
+            "text": "@tempo",
+            "size": 54,
+            "weight": 500,
+            "align": "center",
+            "baseline": "top",
+            "color": "@ink"
+          },
+          "in": 12.5,
+          "out": 17.5
+        }
+      },
+      "order": [
+        "ambient",
+        "intro-ground",
+        "intro-panel-left",
+        "intro-panel-right",
+        "open-kicker-card",
+        "picture-phone-shot",
+        "list-numbers-card",
+        "end-ground",
+        "end-title",
+        "end-link",
+        "end-link2"
+      ],
+      "markers": [
+        {
+          "id": "scene-1",
+          "t": 0,
+          "label": "Introduction",
+          "kind": "scene",
+          "note": "An introduction from the Introductions shelf (split-reveal). Its words and the logo are fields to fill in; pick another introduction there to change it."
+        },
+        {
+          "id": "scene-2",
+          "t": 4,
+          "label": "Picture",
+          "kind": "scene",
+          "note": "One picture covers the frame and is pushed in to 108 % over the scene, eased at both ends, after a short fade in."
+        },
+        {
+          "id": "scene-3",
+          "t": 7.5,
+          "label": "Title card",
+          "kind": "scene",
+          "note": "A title card (list-numbers) held 5 s, set in the kit's fonts and colours. Its words are fields to fill in."
+        },
+        {
+          "id": "scene-4",
+          "t": 12.5,
+          "label": "End screen",
+          "kind": "scene",
+          "note": "An end screen (links-list) held 5 s: its title and links are fields to fill in."
+        }
+      ]
+    }
+  }
+}

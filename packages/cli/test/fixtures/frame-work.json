@@ -7,6 +7,46 @@
   "decoded": 0,
   "bytes": 0
  },
+ "example app-demo": {
+  "passes": 9,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 40,
+  "decoded": 0,
+  "bytes": 0
+ },
+ "example countdown": {
+  "passes": 9,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 30,
+  "decoded": 0,
+  "bytes": 0
+ },
+ "example data-story": {
+  "passes": 17,
+  "canvases": 1,
+  "filtered": 0,
+  "layers": 69,
+  "decoded": 0,
+  "bytes": 792011728
+ },
+ "example explainer": {
+  "passes": 9,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 42,
+  "decoded": 0,
+  "bytes": 0
+ },
+ "example hiring": {
+  "passes": 9,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 44,
+  "decoded": 0,
+  "bytes": 0
+ },
  "example launch-film": {
   "passes": 20,
   "canvases": 1,
@@ -14,6 +54,22 @@
   "layers": 346,
   "decoded": 0,
   "bytes": 2883856
+ },
+ "example lesson": {
+  "passes": 9,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 82,
+  "decoded": 0,
+  "bytes": 0
+ },
+ "example podcast-clip": {
+  "passes": 11,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 40,
+  "decoded": 0,
+  "bytes": 3240000
  },
  "example product-loop": {
   "passes": 13,
@@ -30,6 +86,22 @@
   "layers": 226,
   "decoded": 0,
   "bytes": 3110400
+ },
+ "example social-ad": {
+  "passes": 9,
+  "canvases": 0,
+  "filtered": 0,
+  "layers": 42,
+  "decoded": 0,
+  "bytes": 0
+ },
+ "example travel-diary": {
+  "passes": 11,
+  "canvases": 1,
+  "filtered": 0,
+  "layers": 58,
+  "decoded": 0,
+  "bytes": 12844800
  },
  "load crossfade4k": {
   "passes": 4,
