@@ -1915,6 +1915,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **N12 · HDR, rotation, entrelacé** `amélioration` `lu` `M`
   - Vidéo HDR d'un téléphone (HLG, Dolby Vision profil 8) : conversion vers SDR correcte dans l'aperçu **et** l'export (blanc à 203 nits, teinte des peaux) ; rotation du fichier respectée partout (aperçu, vignettes, export, outils d'analyse) ; pixels non carrés ; désentrelacement ; plage limitée ou complète. Un fichier d'essai de chaque.
+    - [x] **N12.1** Rotation, pixels non carrés, plage limitée ou complète : un fichier d'essai de chaque, lu par l'aperçu et l'export.
+      - **Fait** : déjà justes, désormais tenus par un test : un fichier tourné par ses métadonnées (90°) est lu 180 × 320, sa bande au bon endroit ; des pixels 4:3 stockés en 240 × 180 sont lus 320 × 180 ; le blanc d'un fichier en plage complète reste blanc ; chacun vérifié dans les images de l'aperçu et dans l'export (`apps/editor/test/media-shapes-browser.test.ts`, fichiers faits par FFmpeg). Les outils d'analyse lisent par `CanvasSink`, qui tourne l'image de la même façon.
+    - [ ] **N12.2** Entrelacé : reconnu à l'import (peigne mesuré sur une image), désentrelacé au rendu.
+    - [ ] **N12.3** HLG vers SDR : le blanc de référence (203 nits, 75 % du signal) rendu blanc, les hautes lumières adoucies, dans l'aperçu et l'export.
+    - [ ] **N12.4** Dolby Vision profil 8 (HEVC) : lu par sa couche de base HLG ou SDR.
 
 - [ ] **N13 · Longues vidéos** `amélioration` `lu` `M`
   - Une heure en 4K : ouverture, vignettes, forme d'onde, transcription, mémoire, copie légère automatique. Mesurer puis corriger ce qui dépasse le budget (E13). Fichiers de plus de 2 et 4 Go (lecture par morceaux, jamais d'un bloc).

@@ -1,0 +1,79 @@
+// The shapes of a video file read right (plan N12.1): turned by its metadata (a phone held upright), with pixels
+// that are not square, in full range rather than limited. One test file of each made by FFmpeg, read by the
+// preview's frames and drawn by the export, its bands checked where they should be. Contributors without Chrome
+// skip it.
+
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { build } from 'esbuild';
+import { expect, it } from 'vitest';
+import { CHROME, launch } from '../../../packages/cli/src/browser.ts';
+import { FFMPEG } from '../../../packages/cli/src/media.ts';
+import { readConfig, Server } from '../../../packages/cli/src/server.ts';
+
+type Read = { w: number; h: number; frame: number[][]; drawn: number[][] };
+
+it.skipIf(!CHROME)('reads a turned file, square-less pixels and full range, in the preview and the export', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'tramme-shapes-'));
+  const server = new Server(readConfig(path.join(dir, 'document.tramme.json')));
+  let browser: Awaited<ReturnType<typeof launch>>['browser'] | undefined;
+  try {
+    const ff = (...args: string[]) => { const r = spawnSync(FFMPEG, ['-v', 'error', '-y', ...args]); expect(r.status, String(r.stderr)).toBe(0); };
+    // an orange picture with a white band on its left quarter
+    const band = (w: number, h: number, extra = '') => `color=c=0xC08040:s=${w}x${h}:d=1:r=25,drawbox=x=0:y=0:w=${w / 4}:h=${h}:c=white:t=fill${extra}`;
+    ff('-f', 'lavfi', '-i', band(320, 180), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(dir, 'flat.mp4'));
+    // turned a quarter by its metadata alone: the band shows at the bottom
+    ff('-display_rotation:v:0', '90', '-i', path.join(dir, 'flat.mp4'), '-c', 'copy', path.join(dir, 'turned.mp4'));
+    // 240 × 180 stored, shown 320 × 180
+    ff('-f', 'lavfi', '-i', band(240, 180, ',setsar=4/3'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(dir, 'wide-pixels.mp4'));
+    // white in full range stays white
+    ff('-f', 'lavfi', '-i', 'color=c=white:s=320x180:d=1:r=25', '-vf', 'format=yuvj420p', '-c:v', 'libx264', '-color_range', 'pc', path.join(dir, 'full.mp4'));
+    const bundle = await build({
+      stdin: { resolveDir: path.resolve(import.meta.dirname, '../src'), contents: `
+        import { VideoFrames } from '../../../packages/render/src/video.ts';
+        import { exportInBrowser } from './webexport.ts';
+        import { builtinRegistry } from '@tramme/nodes';
+        const at = (g, w, h) => [[0.05, 0.05], [0.5, 0.5], [0.95, 0.95]].map(([x, y]) => [...g.getImageData(Math.floor(x * w), Math.floor(y * h), 1, 1).data].slice(0, 3));
+        globalThis.readShape = async (src) => {
+          const v = await VideoFrames.open(src); await v.request(0.2);
+          const w = v.width, h = v.height, c = new OffscreenCanvas(w, h), g = c.getContext('2d'); g.drawImage(v.frameAt(0.2).image, 0, 0, w, h);
+          const frame = at(g, w, h); v.dispose();
+          const doc = { schema: 'tramme/1', meta: { title: 's' }, tokens: {}, root: 'main', assets: { v: { type: 'video', src } },
+            compositions: { main: { name: 'main', width: w, height: h, fps: 25, duration: 1, background: '#000000', order: ['v'], layers: { v: { type: 'video', transform: { position: [w / 2, h / 2] }, props: { video: 'v', size: [w, h], fit: 'fill' } } } } } };
+          const r = await exportInBrowser(doc, location.href, 'image', { compId: 'main', registry: builtinRegistry(), watermark: false, t: 0.2 });
+          const bmp = await createImageBitmap(r.blob), d = new OffscreenCanvas(bmp.width, bmp.height), dg = d.getContext('2d'); dg.drawImage(bmp, 0, 0);
+          return { w, h, frame, drawn: at(dg, bmp.width, bmp.height) };
+        };
+      ` },
+      bundle: true, write: false, format: 'iife', loader: { '.svg': 'text', '.md': 'text', '.css': 'empty' }, jsx: 'automatic', jsxImportSource: 'preact',
+    });
+    server.use((_req, res, url) => {
+      if (url.pathname === '/project/document.tramme.json') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end('<!doctype html><script defer src="/fixture.js"></script>'); return true; }
+      if (url.pathname === '/fixture.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); res.end(bundle.outputFiles[0].text); return true; }
+      const m = /^\/project\/([a-z-]+\.mp4)$/.exec(url.pathname);
+      if (m) { void readFile(path.join(dir, m[1])).then((b) => { res.writeHead(200, { 'content-type': 'video/mp4' }); res.end(b); }); return true; }
+      return false;
+    });
+    const port = await server.start();
+    const launched = await launch();
+    browser = launched.browser;
+    await launched.page.goto(`http://127.0.0.1:${port}/project/document.tramme.json`);
+    await launched.page.waitForFunction(() => 'readShape' in globalThis);
+    const read = (name: string) => launched.page.evaluate((u) => (globalThis as unknown as { readShape: (u: string) => Promise<Read> }).readShape(u), name);
+    const white = (p: number[]) => p.every((v) => v > 240), orange = (p: number[]) => p[0] > 180 && p[1] > 110 && p[1] < 150 && p[2] < 80;
+    const turned = await read('turned.mp4');
+    expect([turned.w, turned.h]).toEqual([180, 320]);
+    for (const px of [turned.frame, turned.drawn]) { expect(orange(px[0]), JSON.stringify(px)).toBe(true); expect(white(px[2]), JSON.stringify(px)).toBe(true); }
+    const wide = await read('wide-pixels.mp4');
+    expect([wide.w, wide.h]).toEqual([320, 180]);
+    for (const px of [wide.frame, wide.drawn]) { expect(white(px[0])).toBe(true); expect(orange(px[1])).toBe(true); }
+    const full = await read('full.mp4');
+    for (const px of [full.frame, full.drawn]) expect(px.every(white), JSON.stringify(px)).toBe(true);
+  } finally {
+    await browser?.close();
+    server.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 180_000);

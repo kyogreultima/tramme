@@ -286,6 +286,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Touch up a cut-out by hand: add a part of the picture or take one out, over a span.
 - Subtitles made elsewhere (.srt, .vtt, .ass, .sbv, .ttml) dropped on a video become its transcript, with captions dressed as the file says.
 - Record the screen, the camera or both at once: laid on the timeline in step, the camera in a corner over the screen.
+- Turned videos, non-square pixels and full-range files are checked in the preview and the export.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
