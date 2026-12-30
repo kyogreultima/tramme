@@ -528,3 +528,16 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .shortcut-row kbd { font: 500 var(--fs-sm) var(--mono); }
 .shortcut-row.clash .key-btn { color: var(--danger); }
 @media (pointer: coarse) { .shortcut-row .key-btn, .shortcut-row .icon-btn.sm, .shortcuts-actions .btn, .shortcuts-tools .set-search { min-height: 44px; } .shortcut-row .icon-btn.sm { width: 44px; height: 44px; } }
+/* the tour's « Never again », left of its buttons, quieter */
+.driver-popover.tramme-tour .tramme-tour-never { background: none; color: var(--text-3); margin-right: auto; padding: 0 6px; }
+.driver-popover.tramme-tour .tramme-tour-never:hover, .driver-popover.tramme-tour .tramme-tour-never:focus { background: var(--hover); color: var(--text); }
+/* a phone: the step as a sheet across the bottom of the screen (its top when its place is low), never over the place (plan S12) */
+@media (max-width: 600px) {
+  .driver-popover.tramme-tour {
+    position: fixed !important; left: 8px !important; right: 8px !important; top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+    min-width: 0; max-width: none; width: auto !important;
+  }
+  .driver-popover.tramme-tour.at-top { top: calc(8px + env(safe-area-inset-top, 0px)) !important; bottom: auto !important; }
+  .driver-popover.tramme-tour .driver-popover-arrow { display: none; }
+  .driver-popover.tramme-tour .driver-popover-footer-btn { height: 40px; padding: 0 14px; }
+}

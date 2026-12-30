@@ -13,6 +13,7 @@ import { driver, type Driver, type DriveStep } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import { addModuleMessages, t } from '../i18n/index.ts';
 import { prefs, settingsOpen } from '../settings.ts';
+import { bestSide } from './place.ts';
 
 export type TourPage = 'home' | 'editor';
 
@@ -54,6 +55,8 @@ export interface Tour {
 /** a tour of the studio's places, or of the atelier's (the other view does not show them) */
 export const inStudio = () => prefs.value.view === 'studio';
 export const inAtelier = () => prefs.value.view === 'atelier';
+/** the studio or the atelier: the simple view, made for a first film, shows none of the places the longer tours point at (plan S12) */
+export const pastSimple = () => prefs.value.view !== 'simple';
 
 // ── registry ─────────────────────────────────────────────────
 const tours = new Map<string, Tour>();
@@ -117,6 +120,21 @@ let current: Driver | null = null;
 effect(() => { if (settingsOpen.value) current?.destroy(); });
 export const tourActive = signal<string | null>(null);
 
+/** a window is open over the page (the settings, a dialog): a tour never shows over it (plan S12) */
+export const windowOpen = () => settingsOpen.peek() || !!document.querySelector('.modal, [role="alertdialog"]');
+// a window that opens during a tour ends it: the tour is drawn above everything and would cover the window
+const windows = typeof MutationObserver === 'function' ? new MutationObserver(() => { if (current && windowOpen()) current.destroy(); }) : null;
+
+// ── when a tour may offer itself (plan S12) ──
+/** how long the interface is left alone before a tour offers itself: never while someone is already at work */
+export const IDLE_BEFORE_TOUR = 5000;
+let lastAction = Date.now();
+if (typeof addEventListener === 'function') {
+  for (const type of ['pointerdown', 'keydown', 'wheel', 'input']) addEventListener(type, () => { lastAction = Date.now(); }, { capture: true, passive: true });
+}
+/** for tests: the interface left alone this long already */
+export const quietFor = () => Date.now() - lastAction;
+
 const resolve = (target: TourStep['target']): Element | undefined => {
   if (!target) return undefined;
   if (typeof target === 'function') return target() ?? undefined;
@@ -144,13 +162,25 @@ export async function reach(count: number, from: number, dir: 1 | -1, prepare: (
   return -1;
 }
 
-export async function startTour(id: string) {
+/** offered: the tour came by itself (not from the menu), and so offers « Never again » */
+export async function startTour(id: string, { offered = false } = {}) {
   const tour = tours.get(id);
   if (!tour) return;
   current?.destroy();
+  clearTimeout(waiting);
   const steps = tour.steps.filter((s) => s.when?.() ?? true);
   if (!steps.length) return;
-  const run = async (i: number) => { try { await steps[i]?.before?.(); } catch (e) { console.warn('[tramme] visite :', (e as Error).message); } await nextFrame(); };
+  const run = async (i: number) => {
+    try { await steps[i]?.before?.(); } catch (e) { console.warn('[tramme] visite :', (e as Error).message); }
+    await nextFrame();
+    // beside its place, on the side with room for it, so the step never covers what it describes (plan S12)
+    const place = steps[i]?.target ? resolve(steps[i].target) : undefined;
+    if (!place || !driveSteps[i]?.popover) return;
+    // measured where it will be seen: a place below the fold is brought on screen first
+    const r = place.getBoundingClientRect();
+    if (r.bottom > innerHeight || r.top < 0) { place.scrollIntoView({ block: 'nearest' }); await nextFrame(); }
+    driveSteps[i].popover!.side = bestSide(place.getBoundingClientRect(), { width: innerWidth, height: innerHeight }, steps[i].side);
+  };
   /** a message in the middle always shows; a step with a place shows when the place is on screen */
   const present = (i: number) => !steps[i].target || !!resolve(steps[i].target);
   const driveSteps: DriveStep[] = steps.map((s) => ({
@@ -171,7 +201,8 @@ export async function startTour(id: string) {
     overlayOpacity: Number(token('--tour-overlay-opacity', '0.6')),
     stagePadding: 6,
     stageRadius: 8,
-    smoothScroll: true,
+    // the step's place is already on screen (run brings it): an instant move keeps the side chosen for it
+    smoothScroll: false,
     allowKeyboardControl: true,
     onNextClick: async (_el, _step, { driver: dr }) => {
       const i = await reach(steps.length, (dr.getActiveIndex() ?? 0) + 1, 1, run, present);
@@ -181,21 +212,47 @@ export async function startTour(id: string) {
       const i = await reach(steps.length, (dr.getActiveIndex() ?? 0) - 1, -1, run, present);
       if (i >= 0) dr.moveTo(i);
     },
-    onDestroyed: () => { markSeen(tour); current = null; tourActive.value = null; },
+    onPopoverRender: (popover, { state }) => {
+      // a phone: the step as a sheet at the bottom, at the top when its place is low on the screen
+      const rect = state.activeElement?.getBoundingClientRect();
+      popover.wrapper.classList.toggle('at-top', !!rect && rect.top + rect.height / 2 > innerHeight * 0.55);
+      if (!offered) return;
+      const never = document.createElement('button');
+      never.type = 'button';
+      never.className = 'driver-popover-footer-btn tramme-tour-never';
+      never.dataset.tourNever = '';
+      never.textContent = t('tours.never');
+      never.title = t('tours.neverHint');
+      never.addEventListener('click', () => { setAutoTours(false); current?.destroy(); });
+      popover.footerButtons.prepend(never);
+    },
+    onDestroyed: () => { markSeen(tour); current = null; tourActive.value = null; windows?.disconnect(); },
   });
   current = d;
   tourActive.value = tour.id;
   const first = await reach(steps.length, 0, 1, run, present);
-  // nothing of the tour is on screen: it is not shown, nor counted as seen
-  if (first < 0) { current = null; tourActive.value = null; return; }
+  // nothing of the tour is on screen, or a window opened meanwhile: it is not shown, nor counted as seen
+  if (first < 0 || windowOpen()) { current = null; tourActive.value = null; return; }
+  windows?.observe(document.body, { childList: true, subtree: true });
   d.drive(first);
 }
 
-/** the first tour of the page not seen yet, when tours are offered on their own */
+let waiting: ReturnType<typeof setTimeout> | undefined;
+/**
+ * The first tour of the page not seen yet, when tours are offered on their own: once the interface has been left alone
+ * for five seconds and no window is open over it (plan S12). Asked again (another page), the earlier wait ends.
+ */
 export function offerTours(page: TourPage) {
-  if (!toursState.peek().auto || current) return;
-  const next = toursFor(page).find((t) => t.auto && !isSeen(t) && (t.autoWhen?.() ?? true));
-  if (next) startTour(next.id);
+  clearTimeout(waiting);
+  const look = () => {
+    if (!toursState.peek().auto || current) return;
+    const next = toursFor(page).find((t) => t.auto && !isSeen(t) && (t.autoWhen?.() ?? true));
+    if (!next) return;
+    const quiet = quietFor();
+    if (quiet < IDLE_BEFORE_TOUR || windowOpen() || document.visibilityState === 'hidden') { waiting = setTimeout(look, Math.max(500, IDLE_BEFORE_TOUR - quiet)); return; }
+    void startTour(next.id, { offered: true });
+  };
+  look();
 }
 
 // ── tours brought by a project's plugins ─────────────────────

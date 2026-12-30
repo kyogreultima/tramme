@@ -6,7 +6,7 @@
 import { comp, S, select } from '../state.ts';
 import { studio } from '../studio.ts';
 import { mediaOf } from '../ui/Transcribe.tsx';
-import { composer, inAtelier, inStudio, press, registerTour } from './engine.ts';
+import { composer, inAtelier, inStudio, pastSimple, press, registerTour } from './engine.ts';
 import { m } from '../i18n/index.ts';
 
 /** the first layer of the open composition playing a sound or a video of the project */
@@ -25,7 +25,7 @@ registerTour({
   summary: m('tours.speech.summary'),
   page: 'editor',
   order: 25,
-  available: () => S.ready.value,
+  available: () => S.ready.value && pastSimple(),
   steps: [
     {
       title: m('tours.speech.intro'),

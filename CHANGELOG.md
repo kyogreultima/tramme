@@ -492,6 +492,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Desktop app: a project's thumbnail can be cleared again (a null in a project update was read as no change).
 - The home screen's template previews draw again: their silent preview no longer names the music it leaves out.
 - Refractive glass theme: words on floating controls and menus stay readable over a dark picture, and the glass stays frosted on computers where bending the picture slows the interface.
+- Guided tours: they wait until the interface is left alone, never open over a window, stand beside what they describe (a sheet on a phone) and offer « Never again ».
 
 ## [0.39.1] - 2026-12-07
 

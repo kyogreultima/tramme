@@ -2,7 +2,7 @@
 // whole motion pieces, following an object, pictures and clips by a provider,
 // what is reused, the checks. The assistant uses the same ones.
 
-import { composer, registerTour } from './engine.ts';
+import { composer, pastSimple, registerTour } from './engine.ts';
 import { S } from '../state.ts';
 import { m } from '../i18n/index.ts';
 
@@ -14,7 +14,7 @@ registerTour({
   summary: m('tours.tools.summary'),
   page: 'editor',
   order: 28,
-  available: () => S.ready.value,
+  available: () => S.ready.value && pastSimple(),
   steps: [
     { ...at, title: m('tours.tools.introTitle'), body: m('tours.tools.introBody') },
     { ...at, title: m('tours.tools.footageTitle'), body: m('tours.tools.footageBody') },

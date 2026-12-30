@@ -1122,6 +1122,8 @@
       "letSGo": "C'est parti",
       "moreToursAreHere": "D'autres visites sont dans le menu d'aide : les astuces, l'animation dessinée, le son, le look, le montage sur des pistes, la parole, les outils du menu /, l'assistant. Bonne création."
     },
+    "never": "Plus jamais",
+    "neverHint": "Plus aucune visite ne s’ouvrira d’elle-même. Le menu Aide les propose toujours toutes.",
     "next": "Suivant",
     "previous": "Précédent",
     "done": "Terminer",

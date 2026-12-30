@@ -75,3 +75,17 @@ describe('reaching a step', () => {
     expect(await go(-1, -1)).toBe(-1);
   });
 });
+
+describe('where a step goes', async () => {
+  const { bestSide } = await import('../src/tours/place.ts');
+  const screen = { width: 1440, height: 900 };
+  it('keeps the side asked for when its box fits there', () => {
+    expect(bestSide({ left: 600, top: 300, right: 800, bottom: 400 }, screen, 'left')).toBe('left');
+  });
+  it('moves to the side with room when the one asked for has none', () => {
+    // a place near the top: no room above it
+    expect(bestSide({ left: 200, top: 10, right: 1240, bottom: 120 }, screen, 'top')).toBe('bottom');
+    // the panel on the left: room on its right
+    expect(bestSide({ left: 0, top: 60, right: 300, bottom: 900 }, screen, 'left')).toBe('right');
+  });
+});

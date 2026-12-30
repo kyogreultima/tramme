@@ -1122,6 +1122,8 @@
       "letSGo": "Let's go",
       "moreToursAreHere": "More tours are in the help menu: the tricks, drawn animation, sound, looks, cutting on tracks, speech, the tools of the / menu, the assistant. Enjoy creating."
     },
+    "never": "Never again",
+    "neverHint": "No tour will open by itself any more. The Help menu still offers them all.",
     "next": "Next",
     "previous": "Previous",
     "done": "Done",
