@@ -368,6 +368,44 @@ function layoutLines(text, lang, ctx, size) {
   });
 }
 
+/**
+ * The code with its folded blocks (plan P13.2): each range of lines (1-based, inclusive: [from, to] or
+ * { from, to }) becomes one empty line. `numbers`: each shown line's own number, or for a fold minus the
+ * count of the lines it holds. Overlapping ranges keep the first.
+ */
+export function foldLines(text, ranges = []) {
+  const lines = String(text).split('\n');
+  const spans = (Array.isArray(ranges) ? ranges : [])
+    .map((r) => (Array.isArray(r) ? r : [r?.from, r?.to]).map((v) => Math.round(Number(v))))
+    .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b))
+    .map(([a, b]) => [Math.max(1, a), Math.min(lines.length, b)])
+    .filter(([a, b]) => b > a)
+    .sort((x, y) => x[0] - y[0]);
+  const out = [], numbers = [];
+  let n = 1;
+  for (const [a, b] of spans) {
+    if (a < n) continue;
+    while (n < a) { out.push(lines[n - 1]); numbers.push(n); n++; }
+    out.push(''); numbers.push(-(b - a + 1)); n = b + 1;
+  }
+  while (n <= lines.length) { out.push(lines[n - 1]); numbers.push(n); n++; }
+  return { text: out.join('\n'), numbers };
+}
+
+/** the language a file name says (its extension, or a Dockerfile), null when none is known */
+export function langOfFile(name) {
+  const base = String(name ?? '').split(/[\\/]/).pop() ?? '';
+  if (/^dockerfile/i.test(base)) return 'docker';
+  const ext = (/\.([A-Za-z0-9+]+)$/.exec(base)?.[1] ?? '').toLowerCase();
+  return EXT_LANG[ext] ?? null;
+}
+const EXT_LANG = {
+  js: 'js', mjs: 'js', cjs: 'js', jsx: 'js', ts: 'ts', mts: 'ts', cts: 'ts', tsx: 'ts', py: 'py', rs: 'rs', go: 'go', sh: 'sh', bash: 'sh', zsh: 'sh',
+  json: 'json', css: 'css', scss: 'css', html: 'html', htm: 'html', vue: 'html', svelte: 'html', xml: 'html', svg: 'html', yaml: 'yaml', yml: 'yaml', sql: 'sql',
+  c: 'c', h: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', hpp: 'cpp', java: 'java', cs: 'cs', kt: 'kt', kts: 'kt', swift: 'swift', php: 'php', rb: 'rb',
+  lua: 'lua', toml: 'toml', diff: 'diff', patch: 'diff', md: 'md', markdown: 'md',
+};
+
 /** what fits: the lines a panel of this height holds at this type size */
 export function maxLines(panelHeight, size) {
   const pad = Math.max(14, size * 0.55);
@@ -474,6 +512,10 @@ const codeNode = {
     code: { type: 'string', default: 'const ready = true;\nship();', label: 'Code', description: 'the code shown, in the language set; multiline' },
     lang: { type: 'enum', default: 'js', options: LANGS, label: 'Language', animatable: false },
     theme: { type: 'enum', default: 'kit', options: THEME_NAMES, label: 'Theme', animatable: false, description: 'kit: the colours below; a named theme (GitHub, Dracula, Nord…) brings its panel and its colours, each kept readable on it' },
+    name: { type: 'string', default: '', label: 'File name', description: 'shown in a tab above the code; empty: no tab' },
+    files: { type: 'json', shape: 'table', items: { name: { type: 'string', default: 'file.js' }, code: { type: 'string', default: '' }, lang: { type: 'string', default: '' } }, default: [], label: 'Files', animatable: false, description: 'several files, one tab each ([{ name, code, lang }]; the language from the name when left empty); they take the place of the code above' },
+    file: { type: 'number', default: 0, min: 0, step: 0.001, label: 'Open file', description: 'the tab shown (0 the first); key it to go from one file to the next: the tab marker slides, the code crossfades' },
+    fold: { type: 'json', shape: 'table', items: { from: { type: 'number', default: 2 }, to: { type: 'number', default: 4 } }, default: [], label: 'Folded lines', animatable: false, description: 'ranges of lines (1-based) folded into one line that says how many it holds' },
     from: { type: 'string', default: '', label: 'Previous version', description: 'the code it changes from: the tokens both share slide, the rest leaves and arrives, over "progress"' },
     progress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Progress', description: '1: the whole code shown (or the change done); key it for the typing' },
     highlight: { type: 'json', shape: 'list', items: { type: 'number', default: 1 }, default: [], label: 'Highlight', description: 'the lines (1-based) to lift; the others dim, the view scrolls to the first' },
@@ -493,56 +535,102 @@ const codeNode = {
       const size = p.size, lineH = size * 1.55, pad = Math.max(14, size * 0.55);
       const family = familyOf(p, host);
       ctx.font = `500 ${size}px ${family}`;
-      const target = String(p.code ?? ''), source = String(p.from ?? '');
-      const changing = source.length > 0 && p.progress < 0.999;
-      const visible = Math.max(1, Math.floor((h - 2 * pad) / lineH));
-      const lineCount = target.split('\n').length;
-      // scrolled to the first highlighted line when the code is longer than the panel
-      const hl = (p.highlight ?? []).map((n) => Number(n) - 1).filter((n) => n >= 0);
-      const first = hl.length ? Math.min(...hl) : 0;
-      const start = lineCount > visible ? Math.max(0, Math.min(first - 1, lineCount - visible)) : 0;
       // the panel, in the theme's colour when one is chosen
       const pal = paletteOf(p), paint = kindPainter(p, pal);
       ctx.fillStyle = paint.plate;
       ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(18, size)); ctx.fill();
-      // the highlighted lines' band, under everything
-      const bandY = (n) => -h / 2 + pad + (n - start) * lineH;
+      // the files: several, one tab each, the open one (a fraction between two: the move from one to the next)
+      const files = Array.isArray(p.files) ? p.files.filter((f) => f && typeof f === 'object') : [];
+      const tabs = files.length ? files.map((f) => String(f.name ?? '')) : p.name ? [String(p.name)] : [];
+      const at = files.length ? Math.min(files.length - 1, Math.max(0, Number(p.file) || 0)) : 0;
+      const i0 = Math.floor(at), blend = files.length > 1 ? at - i0 : 0;
+      const head = tabs.length ? Math.round(size * 1.8) : 0;
+      if (tabs.length) {
+        const r = Math.min(18, size);
+        ctx.fillStyle = paint.ink; ctx.globalAlpha = 0.06;
+        ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, head, [r, r, 0, 0]); ctx.fill();
+        // the names, smaller until they fit the width
+        let fs = size * 0.78;
+        ctx.font = `500 ${fs}px ${family}`;
+        const padX = fs * 0.9, widths = () => tabs.map((t) => ctx.measureText(t || ' ').width + padX * 2);
+        let ws = widths();
+        while (ws.reduce((a, b) => a + b, 0) > w - r && fs > size * 0.5) { fs *= 0.9; ctx.font = `500 ${fs}px ${family}`; ws = widths(); }
+        const xs = []; let x = -w / 2 + r * 0.5;
+        for (const tw of ws) { xs.push(x); x += tw; }
+        const i1 = Math.min(tabs.length - 1, i0 + 1);
+        const mx = xs[i0] + (xs[i1] - xs[i0]) * blend, mw = ws[i0] + (ws[i1] - ws[i0]) * blend;
+        ctx.globalAlpha = 0.08; ctx.fillRect(mx, -h / 2, mw, head);
+        ctx.globalAlpha = 1; ctx.fillStyle = paint.colour({ kind: 'kw' });
+        ctx.fillRect(mx, -h / 2 + head - Math.max(2, size * 0.1), mw, Math.max(2, size * 0.1));
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = paint.ink;
+        tabs.forEach((t, k) => {
+          const on = k === i0 ? 1 - blend : k === i1 ? blend : 0;
+          ctx.globalAlpha = 0.5 + 0.5 * on;
+          ctx.fillText(t, xs[k] + padX, -h / 2 + head / 2);
+        });
+        ctx.globalAlpha = 1;
+        ctx.font = `500 ${size}px ${family}`;
+      }
+      const top = -h / 2 + head;
+      const caretColour = paint.colour({ kind: 'kw' });
+      /** one file's code drawn (typed, changed or at rest), faded by `fade` */
+      const body = (code, from, lang, progress, fade) => {
+      const folded = foldLines(code, p.fold), before = foldLines(from, p.fold);
+      const target = folded.text, source = from ? before.text : '';
+      const numbers = folded.numbers;
+      const changing = source.length > 0 && progress < 0.999;
+      const visible = Math.max(1, Math.floor((h - head - 2 * pad) / lineH));
+      const lineCount = numbers.length;
+      // the highlighted lines (numbered as in the whole file) where they stand once folded
+      const hl = (p.highlight ?? []).map((n) => numbers.indexOf(Number(n))).filter((n) => n >= 0);
+      // scrolled to the first highlighted line when the code is longer than the panel
+      const first = hl.length ? Math.min(...hl) : 0;
+      const start = lineCount > visible ? Math.max(0, Math.min(first - 1, lineCount - visible)) : 0;
+      const bandY = (n) => top + pad + (n - start) * lineH;
       ctx.fillStyle = paint.ink;
       for (const n of hl) {
         if (n < start || n >= start + visible) continue;
-        ctx.globalAlpha = 0.08;
+        ctx.globalAlpha = 0.08 * fade;
         ctx.fillRect(-w / 2 + 4, bandY(n), w - 8, lineH);
         ctx.globalAlpha = 1;
       }
-      // the line numbers
+      // the line numbers, a fold's line saying how many it holds
       ctx.textAlign = 'right'; ctx.textBaseline = 'top';
       ctx.fillStyle = paint.ink;
-      ctx.globalAlpha = 0.35;
-      const gutter = Math.max(2, String(lineCount).length);
-      for (let n = start; n < Math.min(lineCount, start + visible); n++) ctx.fillText(String(n + 1), -w / 2 + pad + gutter * size * 0.32, bandY(n) + (lineH - size) / 2);
+      // the numbers' column: room for the widest (a file of ten lines or more no longer runs past the panel's edge)
+      const widest = String(Math.max(1, ...numbers));
+      const gutterW = Math.max(Math.max(2, widest.length) * size * 0.32, ctx.measureText(widest).width);
+      const x0 = -w / 2 + pad + gutterW + size * 0.9;
+      for (let n = start; n < Math.min(lineCount, start + visible); n++) {
+        if (numbers[n] > 0) { ctx.globalAlpha = 0.35 * fade; ctx.fillText(String(numbers[n]), -w / 2 + pad + gutterW, bandY(n) + (lineH - size) / 2); continue; }
+        const label = `⋯ ${-numbers[n]}`, lw = ctx.measureText(label).width + size * 0.8;
+        ctx.globalAlpha = 0.1 * fade;
+        ctx.beginPath(); ctx.roundRect(x0, bandY(n) + lineH * 0.12, lw, lineH * 0.76, lineH * 0.38); ctx.fill();
+        ctx.globalAlpha = 0.6 * fade; ctx.textAlign = 'left';
+        ctx.fillText(label, x0 + size * 0.4, bandY(n) + (lineH - size) / 2);
+        ctx.textAlign = 'right';
+      }
       ctx.globalAlpha = 1;
-      const x0 = -w / 2 + pad + gutter * size * 0.32 + size * 0.9;
       const inView = (n) => n >= start && n < start + visible;
       const dimmed = (n) => hl.length > 0 && !hl.includes(n);
       ctx.textAlign = 'left';
       const drawSeg = (text, seg, x, y, alpha) => {
         ctx.fillStyle = paint.colour(seg);
-        ctx.globalAlpha = alpha * paint.alpha(seg);
+        ctx.globalAlpha = alpha * paint.alpha(seg) * fade;
         ctx.fillText(text, x, y);
         ctx.globalAlpha = 1;
       };
-      const caretColour = paint.colour({ kind: 'kw' });
       if (changing) {
         // the change: what both share slides to its place, the rest fades out, the new types in
-        const tgt = layoutLines(target, p.lang, ctx, size), src = layoutLines(source, p.lang, ctx, size);
+        const tgt = layoutLines(target, lang, ctx, size), src = layoutLines(source, lang, ctx, size);
         const flat = (lines) => {
           const map = new Map();
           for (let n = 0; n < lines.length; n++) for (const seg of lines[n]) if (!map.has(seg.i)) map.set(seg.i, { line: n, x: seg.x, text: seg.text, kind: seg.kind });
           return map;
         };
         const from = flat(src), to = flat(tgt);
-        const { kept, removed, added } = once(`D\u0000${source.length}\u0000${target.length}\u0000${lex(source, p.lang).length}\u0000${lex(target, p.lang).length}\u0000${source}\u0000${target}`, () => tokenDiff(lex(source, p.lang), lex(target, p.lang)));
-        const e = easeOut(p.progress);
+        const { kept, removed, added } = once(`D\u0000${source.length}\u0000${target.length}\u0000${lex(source, lang).length}\u0000${lex(target, lang).length}\u0000${source}\u0000${target}`, () => tokenDiff(lex(source, lang), lex(target, lang)));
+        const e = easeOut(progress);
         // a token on a line outside the panel's window is not drawn (never piled on the window's edge)
         const pos = (lines, map, i) => { const at = map.get(i); return at && inView(at.line) ? { x: x0 + at.x, y: bandY(at.line), line: at.line } : null; };
         for (const [ia, ib] of kept) {
@@ -572,13 +660,13 @@ const codeNode = {
           drawSeg(seg.text, seg, b.x, b.y, dimmed(b.line) ? 0.35 : 1);
         }
         if (caretAt && Math.floor(host.frame ?? 0) % 30 < 18) { ctx.fillStyle = caretColour; ctx.fillRect(caretAt.x, caretAt.y + size * 0.1, Math.max(2, size * 0.09), size); }
-      } else if (p.progress < 0.999) {
+      } else if (progress < 0.999) {
         // the typing: characters at the seeded rhythm, the caret after the last one
         const letters = host.graphemes ? (s) => host.graphemes(s) : (s) => [...s];
-        const times = once(`T\u0000${target}\u0000${p.lang}`, () => typingTimes(target, 7, 18, letters));
+        const times = once(`T\u0000${target}\u0000${lang}`, () => typingTimes(target, 7, 18, letters));
         const total = (times[times.length - 1] ?? 0) + 0.6;
-        const now = p.progress * total;
-        const lines = layoutLines(target, p.lang, ctx, size);
+        const now = progress * total;
+        const lines = layoutLines(target, lang, ctx, size);
         // letters shown, counted as a reader counts them along the whole text, its line breaks included
         let shownChars = 0;
         for (const t of times) if (t <= now) shownChars++;
@@ -604,11 +692,17 @@ const codeNode = {
         if (caret && Math.floor(host.frame ?? 0) % 30 < 18) { ctx.fillStyle = caretColour; ctx.fillRect(caret.x, caret.y + size * 0.1, Math.max(2, size * 0.09), size); }
       } else {
         // at rest: the whole code, read from the panel's top
-        const lines = layoutLines(target, p.lang, ctx, size);
+        const lines = layoutLines(target, lang, ctx, size);
         for (let n = start; n < Math.min(lines.length, start + visible); n++) {
           for (const seg of lines[n]) drawSeg(seg.text, seg, x0 + seg.x, bandY(n), dimmed(n) ? 0.35 : 1);
         }
       }
+      };
+      // the open file, or the two a move goes between, each faded by its share
+      const fileOf = (k) => ({ code: String(files[k].code ?? ''), lang: files[k].lang && RULES[files[k].lang] ? files[k].lang : langOfFile(files[k].name) ?? p.lang });
+      if (!files.length) body(String(p.code ?? ''), String(p.from ?? ''), p.lang, p.progress, 1);
+      else if (blend < 0.001) { const f = fileOf(i0); body(f.code, '', f.lang, p.progress, 1); }
+      else { const a = fileOf(i0), b = fileOf(i0 + 1); body(a.code, '', a.lang, 1, 1 - blend); body(b.code, '', b.lang, 1, blend); }
     },
   },
   export: {
@@ -761,13 +855,14 @@ const codeScreen = {
       code: { type: 'string', title: 'Code', description: 'the code, or a session ("$ npm test", "> 3 passed", "...") for a terminal' },
       fixed: { type: 'string', title: 'Fixed version', description: 'when given, the code changes into it: the tokens both share slide, the rest leaves and arrives' },
       lang: { enum: LANGS, title: 'Language', description: 'js by default' },
+      files: { type: 'array', title: 'Files', items: { type: 'object', properties: { name: { type: 'string' }, code: { type: 'string' }, lang: { enum: LANGS } }, required: ['name', 'code'] }, description: 'several files instead of the code: one tab each, shown one after the other' },
+      fold: { type: 'array', title: 'Folded lines', items: { type: 'array', items: { type: 'integer' } }, description: 'ranges [from, to] (1-based) folded into one line, to keep a long file on screen' },
       theme: { enum: THEME_NAMES, title: 'Theme', description: 'kit (the document\'s colours) by default; or a known editor theme' },
       title: { type: 'string', title: 'Window title', description: 'the file name, in the bar' },
       lines: { type: 'array', title: 'Highlight', items: { type: 'integer' }, description: 'the lines (1-based) to lift; the view scrolls to the first' },
       size: { type: 'number', title: 'Type size', description: '24 px at least on a 1080-high frame, 28 in 9:16; larger by default' },
       seconds: { type: 'number', title: 'Seconds on screen', description: 'from the code\'s length by default' },
     },
-    required: ['code'],
   },
   async run(a, ctx) {
     const comp = ctx.doc.compositions[ctx.compId];
@@ -775,8 +870,11 @@ const codeScreen = {
     const portrait = comp.height > comp.width;
     const floor = Math.round((portrait ? 28 / 1920 : 24 / 1080) * comp.height);
     const size = Math.max(floor, Math.round(a.size ?? (portrait ? 30 : 26)));
-    const lang = a.lang ?? (isSession(a.code) ? 'sh' : 'js');
     const code = String(a.code ?? '');
+    // several files: one tab each, shown one after the other (plan P13.2)
+    const files = Array.isArray(a.files) ? a.files.filter((f) => f && typeof f.code === 'string' && f.code.trim()).slice(0, 8) : [];
+    if (!code.trim() && !files.length) throw new Error('code-screen needs code, or files');
+    const lang = a.lang ?? (isSession(code) ? 'sh' : 'js');
     // the window frame: most of the format, its screen holding the code
     const frameW = Math.round(comp.width * 0.84), frameH = Math.round(comp.height * (portrait ? 0.72 : 0.82));
     const barH = Math.round(frameH * 0.07);
@@ -787,7 +885,10 @@ const codeScreen = {
     const hl = (a.lines ?? []).map((n) => Number(n)).filter((n) => Number.isInteger(n) && n >= 1);
     const first = hl.length ? Math.min(...hl) - 1 : 0;
     let shown = lines, cut = 0, at = 0;
-    if (lines.length > fit) {
+    // folded blocks count as one line each; a file still too long is cut, its folds dropped (their lines moved)
+    const folds = Array.isArray(a.fold) ? a.fold : [];
+    const foldedLength = folds.length ? foldLines(code, folds).numbers.length : lines.length;
+    if (foldedLength > fit) {
       at = Math.max(0, Math.min(first - Math.floor(fit / 3), lines.length - fit));
       shown = lines.slice(at, at + fit);
       cut = lines.length - fit;
@@ -809,7 +910,10 @@ const codeScreen = {
     const font = Object.entries(ctx.doc.assets).find(([, x]) => x.type === 'font' && /mono/i.test(`${x.name} ${x.family ?? ''}`))?.[0] ?? null;
     const r2 = (v) => Math.round(v * 100) / 100;
     const fps = comp.fps ?? 30;
-    const dur = r2(seconds + 0.6);
+    const perFile = files.map((f) => r2(Math.max(2.5, Math.min(6, f.code.length / 40 + 1.5))));
+    const dur = r2((files.length ? perFile.reduce((x, y) => x + y, 0) : seconds) + 0.6);
+    const fileKeys = [{ t: 0, v: 0 }];
+    for (let k = 1, t = 0; k < files.length; k++) { t += perFile[k - 1]; fileKeys.push({ t: r2(t - 0.45), v: k - 1 }, { t: r2(t), v: k }); }
     const cid = `code-${Date.now().toString(36)}`;
     const layers = {}, order = [];
     layers.frame = {
@@ -821,12 +925,19 @@ const codeScreen = {
     layers.screen = {
       type: isSession(code) ? 'codeview.terminal' : 'codeview.code', name: a.title || 'Code', in: 0, out: dur,
       transform: { position: [Math.round(comp.width / 2), Math.round(comp.height / 2 + barH / 2)] },
-      props: isSession(code)
+      props: files.length
+        ? {
+            files: files.map((f) => ({ name: String(f.name ?? ''), code: f.code.split('\n').slice(0, fit).join('\n'), lang: f.lang && RULES[f.lang] ? f.lang : langOfFile(f.name) ?? lang })),
+            ...(files.length > 1 ? { file: { $k: fileKeys } } : {}),
+            code: '', lang, size, panel: [screenW, screenH], ink, accent, accent2, plate, ...(font ? { font } : {}), ...(a.theme && a.theme !== 'kit' ? { theme: a.theme } : {}), progress: 1,
+          }
+        : isSession(code)
         ? { script: shownCode, size, panel: [screenW, screenH], ink, accent, accent2, plate, ...(font ? { font } : {}), progress: { $k: [{ t: 0.15, v: 0 }, { t: r2(0.15 + typeDur), v: 1 }] } }
         : {
             code: shownCode, lang, size, panel: [screenW, screenH], ink, accent, accent2, plate, ...(font ? { font } : {}), ...(a.theme && a.theme !== 'kit' ? { theme: a.theme } : {}),
             ...(lifted.length ? { highlight: lifted } : {}),
             ...(fixed ? { from: shownCode, code: fixed } : {}),
+            ...(folds.length && !cut ? { fold: folds } : {}),
             progress: { $k: [{ t: 0.15, v: 0 }, { t: r2(0.15 + typeDur), v: 1 }] },
           },
     };
@@ -834,7 +945,11 @@ const codeScreen = {
     const ops = [
       { op: 'add', path: `/compositions/${cid}`, value: { name: a.title ? `Code · ${a.title}` : 'Code', width: comp.width, height: comp.height, fps, duration: dur, background: comp.background, layers, order } },
     ];
-    const cutNote = cut ? ` showing ${shown.length} of ${lines.length} lines (${cut} left out — highlight the lines that matter, or split the file across scenes)` : '';
+    const cutNote = cut ? ` showing ${shown.length} of ${lines.length} lines (${cut} left out — highlight the lines that matter, or split the file across scenes)${folds.length ? '; the folds were dropped with the cut' : ''}` : '';
+    if (files.length) return {
+      ops, label: 'Code on screen',
+      text: `${files.length} file${files.length > 1 ? 's' : ''} in tabs (${files.map((f) => f.name || 'untitled').join(', ')}) fill a window of ${frameW}×${frameH} at ${size} px, ${files.length > 1 ? `each held ${perFile.join(', ')} s, the tab moving to the next` : `held ${perFile[0]} s`}; each file keeps its first ${fit} lines. The composition "Code" is its own scene: retime the moves on the layer's "Open file".`,
+    };
     return {
       ops, label: 'Code on screen',
       text: `The code fills a window of ${frameW}×${frameH} at ${size} px (the floor at this format is ${floor} px), ${typeDur} s of typing then held to ${seconds} s${a.fixed ? ', changing into the fixed version' : ''}${lifted.length ? `, lines ${lifted.map((n) => n + at).join(', ')} highlighted` : ''}.${cutNote} The composition "Code" is its own scene: move the window, retime the typing on the layer's progress, edit the code in the inspector.`,
@@ -860,10 +975,13 @@ const codeLegibility = {
         const size = Number(placed.props.size) || 0;
         if (size && size < floor) out.push({ check: 'code-legibility', severity: 'warning', message: `${name}: the code is ${Math.round(size)} px — under ${floor} px at this format it cannot be read on a phone; set it to ${floor} px or more` });
         const panel = placed.props.panel;
-        const text = String(placed.props.code ?? placed.props.script ?? '');
+        // several files: the longest is the one that has to fit; folded blocks count as one line
+        const files = Array.isArray(placed.props.files) ? placed.props.files.map((f) => String(f?.code ?? '')) : [];
+        const text = files.length ? files.reduce((x, y) => (y.split('\n').length > x.split('\n').length ? y : x), '') : String(placed.props.code ?? placed.props.script ?? '');
         if (size && Array.isArray(panel) && panel[1] > 0) {
-          const fit = maxLines(panel[1], size);
-          const lines = text.split('\n').length;
+          const head = files.length || placed.props.name ? size * 1.8 : 0;
+          const fit = maxLines(panel[1] - head, size);
+          const lines = Array.isArray(placed.props.fold) && placed.props.fold.length ? foldLines(text, placed.props.fold).numbers.length : text.split('\n').length;
           if (lines > fit) out.push({ check: 'code-legibility', severity: 'warning', message: `${name}: ${lines} lines for the ${fit} the panel fits at ${Math.round(size)} px — cut the file to the lines that matter` });
         }
         const prog = placed.props.progress;
@@ -877,7 +995,7 @@ const codeLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/codeview', name: 'codeview', version: '1.1.0', description: 'Code and a terminal on screen: a lexer\'s colours in 26 languages, known editor themes, typing at a human rhythm, a change between two versions, a session that runs', api: 1 };
+export const meta = { id: 'tramme/codeview', name: 'codeview', version: '1.2.0', description: 'Code and a terminal on screen: a lexer\'s colours in 26 languages, known editor themes, typing at a human rhythm, a change between two versions, a session that runs', api: 1 };
 export const nodes = [codeNode, terminalNode];
 export const tools = [codeScreen];
 export const checks = [codeLegibility];
@@ -893,6 +1011,13 @@ export const messages = {
     'Type size': 'Corps', 'Panel': 'Panneau', 'Code colour': 'Couleur du code', 'Accent': 'Accent', 'Second accent': 'Second accent', 'Font': 'Police',
     'Session': 'Session', 'Text colour': 'Couleur du texte',
     'Theme': 'Thème',
+    'File name': 'Nom du fichier', 'Files': 'Fichiers', 'Open file': 'Fichier ouvert', 'Folded lines': 'Lignes repliées',
+    'shown in a tab above the code; empty: no tab': 'montré dans un onglet au-dessus du code ; vide : pas d’onglet',
+    'several files, one tab each ([{ name, code, lang }]; the language from the name when left empty); they take the place of the code above': 'plusieurs fichiers, un onglet chacun ([{ name, code, lang }] ; le langage d’après le nom s’il est laissé vide) ; ils prennent la place du code ci-dessus',
+    'the tab shown (0 the first); key it to go from one file to the next: the tab marker slides, the code crossfades': 'l’onglet montré (0 le premier) ; keyframez-le pour passer d’un fichier au suivant : le repère de l’onglet glisse, le code se fond',
+    'ranges of lines (1-based) folded into one line that says how many it holds': 'des plages de lignes (à partir de 1) repliées en une ligne qui dit combien elle en contient',
+    'several files instead of the code: one tab each, shown one after the other': 'plusieurs fichiers au lieu du code : un onglet chacun, montrés l’un après l’autre',
+    'ranges [from, to] (1-based) folded into one line, to keep a long file on screen': 'des plages [début, fin] (à partir de 1) repliées en une ligne, pour garder un long fichier à l’écran',
     'kit: the colours below; a named theme (GitHub, Dracula, Nord…) brings its panel and its colours, each kept readable on it': 'trousse : les couleurs ci-dessous ; un thème nommé (GitHub, Dracula, Nord…) apporte son panneau et ses couleurs, chacune gardée lisible dessus',
     "kit (the document's colours) by default; or a known editor theme": 'trousse (les couleurs du document) par défaut ; ou un thème d’éditeur connu',
     'the code shown, in the language set; multiline': 'le code montré, dans le langage choisi ; multi-ligne',

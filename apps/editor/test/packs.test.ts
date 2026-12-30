@@ -2395,6 +2395,38 @@ describe('the fixes of the packs', () => {
     expect(code[hl[0] - 1]).toBe('const v300 = 300;');
   });
 
+  it('codeview: folds blocks into one line, reads a file\'s language from its name (plan P13.2)', () => {
+    expect(codeview.foldLines('a\nb\nc\nd\ne', [[2, 4]])).toEqual({ text: 'a\n\ne', numbers: [1, -3, 5] });
+    // ranges as objects, out of order, overlapping (the first kept), past the end (cut to it), a single line (left)
+    expect(codeview.foldLines('1\n2\n3\n4\n5\n6', [{ from: 5, to: 9 }, [1, 2], [2, 3], [4, 4]]).numbers).toEqual([-2, 3, 4, -2]);
+    expect(codeview.foldLines('x', 'nonsense' as never).numbers).toEqual([1]);
+    expect(['app.tsx', 'main.rs', 'Dockerfile', 'lib/util.PY', 'notes.md', 'x.unknown', ''].map(codeview.langOfFile)).toEqual(['ts', 'rs', 'docker', 'py', 'md', null, null]);
+  });
+
+  it('codeview: several files go into tabs shown one after the other; folds keep a long file whole (plan P13.2)', async () => {
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 10 });
+    const out = await runTool(codeview.tools[0], doc, { files: [{ name: 'app.ts', code: 'export const a = 1;' }, { name: 'style.css', code: '.a { color: red; }' }, { name: 'run.py', code: 'print(1)' }] });
+    const comp = Object.values(applyOps(doc, out.ops).doc.compositions).find((c) => c.name.startsWith('Code'))!;
+    const screen = Object.values(comp.layers).find((l) => l.type === 'codeview.code')!;
+    expect((screen.props!.files as { lang: string }[]).map((f) => f.lang)).toEqual(['ts', 'css', 'py']);
+    const keys = (screen.props!.file as { $k: { t: number; v: number }[] }).$k;
+    expect(keys[0]).toEqual({ t: 0, v: 0 });
+    expect(keys[keys.length - 1].v).toBe(2);
+    expect(keys.every((k, i) => i === 0 || k.t > keys[i - 1].t)).toBe(true);
+    await expect(runTool(codeview.tools[0], doc, { code: '  ' })).rejects.toThrow(/needs code/);
+    // a 60-line file whose middle is folded fits whole, the folds passed on; the check counts the fold as one line
+    const long = Array.from({ length: 60 }, (_, i) => `x${i + 1}();`).join('\n');
+    const folded = await runTool(codeview.tools[0], doc, { code: long, fold: [[5, 55]] });
+    const c2 = Object.values(applyOps(doc, folded.ops).doc.compositions).find((c) => c.name.startsWith('Code'))!;
+    const s2 = Object.values(c2.layers).find((l) => l.type === 'codeview.code')!;
+    expect(String(s2.props!.code).split('\n')).toHaveLength(60);
+    expect(s2.props!.fold).toEqual([[5, 55]]);
+    const placed = (props: object) => ({ id: 'c', layer: { name: 'Code', type: 'codeview.code' }, node: { type: 'codeview.code' }, props, opacity: 1, box: null });
+    const issues = (props: object) => codeview.checks[0].run({ comp: { width: 1920, height: 1080 }, samples: [{ t: 0, layers: [placed(props)] }] } as never).filter((i: { message: string }) => /lines for/.test(i.message));
+    expect(issues({ code: long, size: 30, panel: [1600, 800] })).toHaveLength(1);
+    expect(issues({ code: long, size: 30, panel: [1600, 800], fold: [[5, 55]] })).toHaveLength(0);
+  });
+
   it('codeview: the typing reveals the text in order, line breaks counted', () => {
     const code = 'ab\ncd\nef';
     const at = (progress: number) => {

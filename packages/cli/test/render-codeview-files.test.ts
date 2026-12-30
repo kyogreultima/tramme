@@ -1,0 +1,60 @@
+// The code view drawn by Chrome (plan P13): a named theme's panel and colours (P13.1); tabs over several files, the
+// marker sliding and the code crossfading from one to the next, folded blocks drawn as one line (P13.2).
+// Contributors without Chrome skip it.
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CHROME } from '../src/browser.ts';
+import type { AuditPage } from '../../../scripts/audit/units.ts';
+
+describe.skipIf(!CHROME)('the code view drawn', () => {
+  let page: AuditPage, units: typeof import('../../../scripts/audit/units.ts');
+  beforeAll(async () => { units = await import('../../../scripts/audit/units.ts'); page = await units.openAuditPage(); }, 120_000);
+  afterAll(async () => { await page?.close(); });
+  const W = 960, H = 540;
+
+  const pictureOf = async (props: Record<string, unknown>) => {
+    const doc: any = units.docOf(units.units.find((x) => x.name === 'codeview.code')!, { panel: [880, 480], size: 24, progress: 1, ...props });
+    doc.compositions.main.layers.a.transform = { position: [W / 2, H / 2] };
+    doc.compositions.main.background = '#808080';
+    await page.call('open', doc, { raster: 'cpu' });
+    const r = await page.call('still', 0.25);
+    expect(r.errors).toEqual([]);
+    if (process.env.LOOK) (await import('node:fs')).appendFileSync('/tmp/look-code.txt', r.url + '\n');
+    return page.pixels(r.url, W, H);
+  };
+  const count = (px: Uint8Array | number[], test: (r: number, g: number, b: number) => boolean, x0 = 0, x1 = W, y0 = 0, y1 = H) => { let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * W + x) * 3; if (test(px[i], px[i + 1], px[i + 2])) n++; } return n; };
+  const near = (hex: string, tol = 12) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return (r: number, g: number, b: number) => Math.abs(r - c[0]) <= tol && Math.abs(g - c[1]) <= tol && Math.abs(b - c[2]) <= tol; };
+  const at = (px: Uint8Array | number[], x: number, y: number) => { const i = (y * W + x) * 3; return [px[i], px[i + 1], px[i + 2]]; };
+
+  it('draws a named theme: the panel in its colour, its keywords and strings in theirs (plan P13.1)', async () => {
+    const px = await pictureOf({ code: 'const name = "Ada";\nfunction greet() {\n  return name;\n}', theme: 'github-dark' });
+    expect(at(px, 60, 300)).toEqual([0x24, 0x29, 0x2e]);
+    expect(count(px, near('#f97583', 30))).toBeGreaterThan(150);
+    expect(count(px, near('#9ecbff', 30))).toBeGreaterThan(60);
+  }, 60_000);
+
+  it('puts the file names in tabs, the marker under the open one, sliding to the next (plan P13.2)', async () => {
+    const files = [{ name: 'app.ts', code: 'export const a = 1;' }, { name: 'style.css', code: '.card { color: red; }' }];
+    const accent = near('#2ec4b6', 40);
+    // the marker: a band of the accent along the tab bar's foot, under the first tab, then the second
+    const first = await pictureOf({ files, file: 0, accent: '#2ec4b6' });
+    const second = await pictureOf({ files, file: 1, accent: '#2ec4b6' });
+    const markerX = (px: Uint8Array | number[]) => { let sum = 0, n = 0; for (let y = 30; y < 90; y++) for (let x = 0; x < W; x++) if (accent(...(at(px, x, y) as [number, number, number]))) { sum += x; n++; } return n ? sum / n : -1; };
+    expect(markerX(first)).toBeGreaterThan(0);
+    expect(markerX(second)).toBeGreaterThan(markerX(first) + 40);
+    // half way: the marker between the two, the two files' code both faint
+    const half = await pictureOf({ files, file: 0.5, accent: '#2ec4b6' });
+    expect(markerX(half)).toBeGreaterThan(markerX(first) + 10);
+    expect(markerX(half)).toBeLessThan(markerX(second) - 10);
+  }, 90_000);
+
+  it('folds a block into one line that holds its count (plan P13.2)', async () => {
+    const code = Array.from({ length: 12 }, (_, i) => `line${i + 1}();`).join('\n');
+    const bright = (r: number, g: number, b: number) => r > 200 && g > 200 && b > 200;
+    const open = await pictureOf({ code, ink: '#ffffff', accent: '#ffffff', plate: '#000000' });
+    const folded = await pictureOf({ code, fold: [[3, 10]], ink: '#ffffff', accent: '#ffffff', plate: '#000000' });
+    // the eight lines folded leave much less text, and the rows below the fold climb up
+    expect(count(folded, bright)).toBeLessThan(count(open, bright) * 0.6);
+    expect(count(folded, bright, 0, W, 380, 520)).toBeLessThan(count(open, bright, 0, W, 380, 520));
+  }, 60_000);
+});
