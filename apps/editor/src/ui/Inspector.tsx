@@ -2,6 +2,7 @@
 // by type, and the property's state (static, keyframes, expression, link)
 // shown by colour and switched from its menu.
 
+import { effectHelpOnHover, propHelpOnHover } from './HelpCard.tsx';
 import { rateOptions } from '../rates.ts';
 import { TEXT_ANIMATION_NAMES } from '../text-animation-names.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -211,7 +212,7 @@ function PropRow({ ctx, label, def, path, address }: { ctx: Ctx; label: string; 
           <svg viewBox="0 0 10 10"><path d="M5 .8 9.2 5 5 9.2.8 5z" fill={keys ? 'none' : 'none'} stroke="currentColor" stroke-width="1.3" /></svg>
         </button>
       ) : <span />}
-      <span class={`plabel${scrubLabel ? '' : ' static'}`} title={tr(def.description) || label}
+      <span class={`plabel${scrubLabel ? '' : ' static'}`} {...propHelpOnHover(ctx.doc, path, path.split('/').pop() ?? '', def, label)}
         // its name dragged changes a number (Shift ×10, Alt ×0.1); a double click puts its default back (plan K15)
         onPointerDown={scrubLabel ? (e) => { if (e.button !== 0 || pendingValue) return; e.preventDefault(); scrub(e, Number(value), stepOf(def), live, (v) => { if (v === null) cancelDraft(); else set(v); }, (v) => Math.min(def.max ?? Infinity, Math.max(def.min ?? -Infinity, v))); } : undefined}
         onDblClick={editable && (typeof def.default === 'number' || Array.isArray(def.default)) ? () => set(structuredClone(def.default)) : undefined}>{label}</span>
@@ -327,7 +328,7 @@ function StaticRow({ ctx, label, def, value, path, name, wrap, opsOf }: { ctx: C
   const ops = (v: unknown): Op[] => (opsOf ? opsOf(v) : [{ op: 'add', path, value: wrap ? wrap(v) : v }]);
   return (
     <div class="prop" data-repeat={name} data-row={name}>
-      <span /><span class="plabel static" title={tr(def.description)}>{label}</span>
+      <span /><span class="plabel static" {...propHelpOnHover(ctx.doc, path, name, def, label)}>{label}</span>
       <div class="pvalue"><Field def={def} value={value ?? def.default} ctx={ctx} label={label} onDraft={(v) => draft(ops(v))} onCommit={(v) => commit(label, ops(v))} /></div>
     </div>
   );
@@ -1370,7 +1371,7 @@ function EffectsSection({ ctx, base, address, effects, stage, title }: { ctx: Ct
           <div key={fx.id} class={`fx${dragging === i ? ' dragging' : ''}`} onDragOver={(e) => { if (from.current !== null) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); drop(i); }}>
             <div class="fx-head" draggable onDragStart={(e) => { drag(i); e.dataTransfer?.setData('text/plain', fx.id); }} onDragEnd={() => drag(null)}>
               <Toggle on={fx.enabled !== false} onChange={(v) => commit(v ? t('inspector.enableEffect') : t('inspector.disableEffect'), setAtOps(ctx.doc, `${base}/effects/${i}/enabled`, v))} />
-              <span class="fx-title">{def ? tr(def.title) : fx.type}</span>
+              <span class="fx-title" {...(def ? effectHelpOnHover(fx.type, def) : {})}>{def ? tr(def.title) : fx.type}</span>
               {cost?.heavy && <span class="fx-heavy" title={t('inspector.heavyEffectHint')}>{t('inspector.heavyEffect')}</span>}
               {def?.measures === 'motion' && layerId && <button class="icon-btn xs" title={t('inspector.measureMotion')} onClick={() => void measureMotion(ctx.compId, layerId, fx.id)}><Icon name="target" /></button>}
               {def && Object.keys(fx.props ?? {}).length > 0 && <button class="icon-btn xs" title={t('inspector.resetEffect')} onClick={() => commit(t('inspector.resetEffect'), [{ op: 'replace', path: `${base}/effects/${i}/props`, value: addedProps(def, at()) }])}><Icon name="undo" /></button>}

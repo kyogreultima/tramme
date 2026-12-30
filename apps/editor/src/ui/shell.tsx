@@ -4,6 +4,7 @@
 
 import { sheetOpen, ShortcutSheet } from './ShortcutSheet.tsx';
 import { HowToDialog } from './HowTo.tsx';
+import { HelpCardHost } from './HelpCard.tsx';
 import { TableImportDialog, TableLinkDialog } from './TableImport.tsx';
 import { TableGridPanel } from './TableGrid.tsx';
 import { useEffect } from 'preact/hooks';
@@ -202,5 +203,5 @@ export function Toasts() {
 
 /** the settings, the questions asked, the menus and the toasts, over any page (the question last: it waits on top) */
 export function Overlays() {
-  return <><SettingsDialog /><MenuHost /><Toasts /><QuestionDialog /><CommandSearch /><ShortcutSheet /><HowToDialog /><CascadeDialog /><TextBoxHost /><WireHost /><SavePresetDialog /><SaveHeldDialog /><LaterDocNotice /><DeviceSaveSheet /><SourceMonitor /><MulticamPanel /><FillerCutsPanel /><CaptionsEditorDialog /><TableImportDialog /><TableLinkDialog /><TableGridPanel /></>;
+  return <><SettingsDialog /><MenuHost /><Toasts /><QuestionDialog /><CommandSearch /><ShortcutSheet /><HowToDialog /><HelpCardHost /><CascadeDialog /><TextBoxHost /><WireHost /><SavePresetDialog /><SaveHeldDialog /><LaterDocNotice /><DeviceSaveSheet /><SourceMonitor /><MulticamPanel /><FillerCutsPanel /><CaptionsEditorDialog /><TableImportDialog /><TableLinkDialog /><TableGridPanel /></>;
 }

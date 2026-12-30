@@ -1332,3 +1332,6 @@ svg.i.flip { transform: rotate(180deg); }
 .howto-q:hover { background: var(--hover); }
 .howto-a { padding: 0 4px 10px 22px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .howto-a p { margin: 0; color: var(--text-2); }
+.help-card { position: fixed; z-index: 60; width: 256px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-radius: var(--r-md); background: var(--float); box-shadow: var(--shadow-3); color: var(--text); pointer-events: none; }
+.help-card p { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-text); }
+.help-card canvas { width: 240px; height: 135px; border-radius: var(--r-sm); background: var(--surface-2); }
