@@ -2,6 +2,8 @@
 // has not yet made in one step. A format is a composition linked to the film (plan S5.2): its texts and pictures are the
 // film's, its places its own. Exporting all of them at once is "One file per format" in the export's panel (plan D14).
 
+import { coverOpen } from './CoverDialog.tsx';
+import { openCompare } from './CoverCompare.tsx';
 import { useEffect, useState } from 'preact/hooks';
 import { applyOps, type Op } from '@tramme/core';
 import { familyOf } from '../format-links.ts';
@@ -94,6 +96,11 @@ export function FormatsPop({ anchor, onClose }: { anchor: HTMLElement; onClose: 
         </div>
         <button class="btn sm primary" data-make-formats disabled={busy || !wanted.size} onClick={() => void make()}><Icon name="copy" />{t('formats.make', { n: wanted.size })}</button>
       </>}
+      <div style={{ fontWeight: 600, marginTop: 8 }}>{t('coverc.section')}</div>
+      <div class="chips">
+        <button class="btn sm" data-formats-cover onClick={() => { onClose(); coverOpen.value = true; }}><Icon name="image" />{t('cover.title')}</button>
+        {Object.values(doc.compositions).some((x) => x.cover === (doc.compositions[compId].cover ?? doc.compositions[compId].linked ?? compId)) && <button class="btn sm" data-formats-compare onClick={() => { onClose(); openCompare(); }}>{t('coverc.title')}</button>}
+      </div>
     </Popover>
   );
 }

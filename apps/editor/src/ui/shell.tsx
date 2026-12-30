@@ -42,6 +42,7 @@ import { t } from '../i18n/index.ts';
 import { ElsewhereNotice, LaterDocNotice, SaveHeldDialog } from './SaveHeld.tsx';
 import { RoomDialog } from './RoomDialog.tsx';
 import { CoverDialog } from './CoverDialog.tsx';
+import { CoverCompare } from './CoverCompare.tsx';
 import { spacePan, viewControl, viewKey } from '../view-zoom.ts';
 import { ALIGN_WAYS, alignSelection, nudgeOps, arrange, cutLayers, groupSelection, toggleHide, toggleIsolate, toggleLock, ungroupSelection } from './layer-actions.ts';
 
@@ -205,5 +206,5 @@ export function Toasts() {
 
 /** the settings, the questions asked, the menus and the toasts, over any page (the question last: it waits on top) */
 export function Overlays() {
-  return <><SettingsDialog /><MenuHost /><Toasts /><QuestionDialog /><CommandSearch /><ShortcutSheet /><HowToDialog /><HelpCardHost /><CascadeDialog /><TextBoxHost /><WireHost /><SavePresetDialog /><SaveHeldDialog /><LaterDocNotice /><ElsewhereNotice /><RoomDialog /><CoverDialog /><DeviceSaveSheet /><SourceMonitor /><MulticamPanel /><FillerCutsPanel /><CaptionsEditorDialog /><TableImportDialog /><TableLinkDialog /><TableGridPanel /></>;
+  return <><SettingsDialog /><MenuHost /><Toasts /><QuestionDialog /><CommandSearch /><ShortcutSheet /><HowToDialog /><HelpCardHost /><CascadeDialog /><TextBoxHost /><WireHost /><SavePresetDialog /><SaveHeldDialog /><LaterDocNotice /><ElsewhereNotice /><RoomDialog /><CoverDialog /><CoverCompare /><DeviceSaveSheet /><SourceMonitor /><MulticamPanel /><FillerCutsPanel /><CaptionsEditorDialog /><TableImportDialog /><TableLinkDialog /><TableGridPanel /></>;
 }

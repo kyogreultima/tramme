@@ -3595,6 +3595,10 @@
     "A face left showing": "Un visage qui se voit",
     "a face found by the subjects tool not under a mask of the copy hiding the faces of its clip": "un visage trouvé par l'outil des personnes qui n'est sous aucun masque de la copie qui cache les visages de son clip",
     "A face shows in \"{name}\" at {t} s": "Un visage se voit dans « {name} » à {t} s",
+    "Thumbnail text too small": "Texte de miniature trop petit",
+    "a word on a thumbnail too small to read at 168 px wide, or too many words to read at a glance": "un mot d’une miniature trop petit pour être lu à 168 px de large, ou trop de mots pour être lus d’un coup d’œil",
+    "\"{name}\" is {px} px tall on a 168 px wide thumbnail: too small to read": "« {name} » mesure {px} px de haut sur une miniature de 168 px de large : trop petit pour être lu",
+    "\"{name}\" has {n} words: a thumbnail is read in a glance": "« {name} » compte {n} mots : une miniature se lit d’un coup d’œil",
     "Whom": "Qui",
     "Dead zone": "Zone morte",
     "Fastest move": "Mouvement le plus rapide",
@@ -8667,5 +8671,18 @@
       "person": "Personne détourée",
       "disc": "Disque"
     }
+  },
+  "coverc": {
+    "title": "Comparer les miniatures en petit",
+    "section": "Miniature",
+    "lead": "Trois versions à la taille où elles sont vues à côté d’autres vidéos, {px} px de large, sur une page claire et sur une page sombre.",
+    "light": "Sur une page claire",
+    "dark": "Sur une page sombre",
+    "small": "« {name} » mesure {px} px de haut ici : trop petit pour être lu",
+    "long": "« {name} » compte {n} mots : trop pour un coup d’œil",
+    "readable": "Chaque mot se lit à {px} px",
+    "use": "Prendre ce modèle",
+    "open": "Ouvrir",
+    "kept": "Modèle de miniature"
   }
 }

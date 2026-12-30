@@ -5,6 +5,7 @@
 // lower right corner, where the platforms print the video's length. Everything stays editable afterwards.
 
 import { applyOps, pointer, type Layer, type Op, type ToolType, type TrammeDoc } from '@tramme/core';
+import { legibleSize } from './cover.ts';
 import { usableArea } from './end-screens.ts';
 import { fit } from './fit.ts';
 import { m, t } from './i18n/index.ts';
@@ -48,7 +49,7 @@ type Box = { x: number; y: number; w: number; h: number };
 export function coverDesignOps(doc: TrammeDoc, compId: string, design: CoverDesign, fields: CoverFields = {}): { ops: Op[]; ids: string[] } {
   if (!COVER_DESIGNS.includes(design)) throw new Error(`${design}: no such thumbnail design (${COVER_DESIGNS.join(', ')})`);
   const c = doc.compositions[compId], W = c.width, H = c.height, u = Math.min(W, H), tall = H > W * 1.2;
-  const A = usableArea(W, H), { accent, font } = look(doc), r = Math.round;
+  const A = usableArea(W, H), { accent, font } = look(doc), r = Math.round, least = legibleSize(W);
   const frame = c.order.find((k) => c.layers[k]?.type === 'image') ?? null;
   const subject = fields.subject && c.layers[fields.subject] ? fields.subject : null;
   const taken: Record<string, unknown> = { ...c.layers }, ids: string[] = [], layers: [string, Layer][] = [];
@@ -59,10 +60,10 @@ export function coverDesignOps(doc: TrammeDoc, compId: string, design: CoverDesi
   const words = (base: string, text: string, box: Box, o: { max: number; lines?: number; weight?: number; colour?: string; upper?: boolean; align?: 'left' | 'center' | 'right'; middle?: boolean; italic?: boolean; effects?: unknown[] }) => {
     const s = o.upper === false ? text : text.toLocaleUpperCase(), weight = o.weight ?? 900, align = o.align ?? 'center';
     // as large as the box's width allows, then smaller until its lines fit its height too
-    let max = Math.min(o.max, box.h), f = fit(doc, s, { width: box.w, lines: o.lines ?? 2, max, min: r(u * 0.045), weight, font });
-    for (let i = 0; i < 4 && f.size * 1.05 * f.lines.length > box.h && f.size > u * 0.045; i++) {
-      max = Math.max(u * 0.045, box.h / (1.05 * f.lines.length));
-      f = fit(doc, s, { width: box.w, lines: o.lines ?? 2, max, min: r(u * 0.045), weight, font });
+    let max = Math.min(o.max, box.h), f = fit(doc, s, { width: box.w, lines: o.lines ?? 2, max, min: least, weight, font });
+    for (let i = 0; i < 4 && f.size * 1.05 * f.lines.length > box.h && f.size > least; i++) {
+      max = Math.max(least, box.h / (1.05 * f.lines.length));
+      f = fit(doc, s, { width: box.w, lines: o.lines ?? 2, max, min: least, weight, font });
     }
     const size = Math.floor(f.size), th = size * (1 + (f.lines.length - 1) * 1.05);
     const x = align === 'left' ? box.x : align === 'right' ? box.x + box.w : box.x + box.w / 2, y = o.middle === false ? box.y : box.y + Math.max(0, (box.h - th) / 2);
@@ -168,9 +169,9 @@ export function coverDesignOps(doc: TrammeDoc, compId: string, design: CoverDesi
       words('left', title, { x: A.x, y: A.y, w: halfW, h: A.h * 0.6 }, { max: big, lines: 3, align: 'left' });
       words('right', other, { x: W - A.x - halfW, y: A.y, w: halfW, h: A.h * 0.6 }, { max: big, lines: 3, align: 'right', colour: accent });
     }
-    const d = u * 0.2, at = tall ? [W / 2, A.y + A.h * 0.45] : [W / 2, A.y + A.h * 0.3];
+    const d = u * 0.26, at = tall ? [W / 2, A.y + A.h * 0.45] : [W / 2, A.y + A.h * 0.3];
     add('disc', { type: 'shape.ellipse', name: t(PART.disc), transform: { position: at.map(r) }, props: { size: [r(d), r(d)], fill: accent }, effects: [shadow] });
-    words('vs', 'VS', { x: at[0] - d / 2, y: at[1] - d / 2, w: d, h: d }, { max: r(d * 0.45), lines: 1, effects: [] });
+    words('vs', 'VS', { x: at[0] - d / 2, y: at[1] - d / 2, w: d, h: d }, { max: r(d * 0.55), lines: 1, effects: [] });
   }
 
   const ops: Op[] = layers.map(([k, l]) => ({ op: 'add', path: pointer('compositions', compId, 'layers', k), value: l }) as Op);
@@ -213,3 +214,33 @@ const coverDesign: ToolType<Input> = {
 };
 
 export const COVER_DESIGN_TOOLS: ToolType[] = [coverDesign as unknown as ToolType];
+
+/** the layers a design is laid over and keeps: the frame and the person cut out of it */
+const UNDER = ['frame', 'person'];
+
+/** a cover's design taken off and another laid in its place: the ops, from the document as it is */
+export function redesignOps(doc: TrammeDoc, compId: string, design: CoverDesign, fields: CoverFields = {}): Op[] {
+  const c = doc.compositions[compId], off = c.order.filter((k) => !UNDER.includes(k));
+  const text = fields.text ?? off.map((k) => c.layers[k]).find((l) => l?.type === 'text' && /\s/.test(String(l.props?.text ?? '')))?.props?.text;
+  const bare: Op[] = [...off.map((k): Op => ({ op: 'remove', path: pointer('compositions', compId, 'layers', k) })), { op: 'replace', path: pointer('compositions', compId, 'order'), value: c.order.filter((k) => UNDER.includes(k)) }];
+  const staged = applyOps(doc, bare).doc;
+  const subject = staged.compositions[compId].layers.person ? 'person' : undefined;
+  const words = typeof text === 'string' ? text.replace(/\n/g, ' ') : undefined;
+  return [...bare, ...coverDesignOps(staged, compId, design, { ...fields, ...(words ? { text: words } : {}), subject }).ops];
+}
+
+export interface CoverVersion { compId: string; doc: TrammeDoc; name: string; design?: CoverDesign; ops?: Op[] }
+
+/** three versions of a film's thumbnail to compare (plan S14.3): its covers, this one first, then designs tried on this one */
+export function coverVersions(doc: TrammeDoc, compId: string, tried: CoverDesign[] = ['band', 'split', 'quiet']): CoverVersion[] {
+  const c = doc.compositions[compId], film = c.cover ?? compId;
+  const covers = [compId, ...Object.keys(doc.compositions).filter((k) => k !== compId && doc.compositions[k].cover === film)].filter((k) => doc.compositions[k].cover).slice(0, 3);
+  const out: CoverVersion[] = covers.map((k) => ({ compId: k, doc, name: doc.compositions[k].name }));
+  if (!c.cover) return out;
+  for (const design of tried) {
+    if (out.length >= 3) break;
+    const ops = redesignOps(doc, compId, design);
+    out.push({ compId, doc: applyOps(doc, ops).doc, name: t(COVER_DESIGN_NAMES[design]), design, ops });
+  }
+  return out;
+}

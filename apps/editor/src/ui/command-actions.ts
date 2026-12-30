@@ -18,6 +18,7 @@ import { arrange, canPaste, copyLayers, cutLayers, flipSelection, groupSelection
 import { deleteSelection, duplicateSelection, precompose } from './LeftPanel.tsx';
 import { enterWatch } from './WatchMode.tsx';
 import { coverOpen } from './CoverDialog.tsx';
+import { openCompare } from './CoverCompare.tsx';
 import { snapSelectionToBeats } from './beat-actions.ts';
 import { zoomToSelection } from './Timeline.tsx';
 import { selectionSpan } from '../timeline-view.ts';
@@ -64,6 +65,7 @@ export const ACTIONS: Record<string, Action> = {
   back: { when: some, run: () => arrange('back') },
   undo: { run: undo },
   cover: { run: () => { coverOpen.value = true; } },
+  'cover-compare': { run: openCompare },
   redo: { run: redo },
   save: { run: () => { saveNow().catch((x) => toast((x as Error).message, 'error')); } },
   settings: { run: () => { settingsOpen.value = true; } },

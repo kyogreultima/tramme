@@ -53,6 +53,7 @@ export const COMMANDS: CommandDef[] = [
   { id: 'settings', label: m('commands.settings'), keys: 'Ctrl+,', group: 'edit', icon: 'gear' },
   { id: 'search', label: m('commands.search'), keys: 'Ctrl+K', group: 'edit', icon: 'search' },
   { id: 'cover', label: m('cover.title'), group: 'edit', icon: 'image' },
+  { id: 'cover-compare', label: m('coverc.title'), group: 'edit', icon: 'image' },
   // the picture's view
   { id: 'fit', label: m('viewport.fit'), keys: 'Shift+1', group: 'view', icon: 'zoomFit' },
   { id: 'frameSelection', label: m('viewport.frameSelection'), keys: 'Shift+2', group: 'view', icon: 'frame' },

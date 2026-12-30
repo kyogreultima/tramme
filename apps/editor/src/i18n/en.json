@@ -6026,5 +6026,18 @@
       "person": "Person cut out",
       "disc": "Disc"
     }
+  },
+  "coverc": {
+    "title": "Compare the thumbnails small",
+    "section": "Thumbnail",
+    "lead": "Three versions at the size they are seen beside other videos, {px} px wide, on a light page and a dark one.",
+    "light": "On a light page",
+    "dark": "On a dark page",
+    "small": "“{name}” is {px} px tall here: too small to read",
+    "long": "“{name}” has {n} words: too many for a glance",
+    "readable": "Every word reads at {px} px",
+    "use": "Use this design",
+    "open": "Open",
+    "kept": "Thumbnail design"
   }
 }

@@ -554,3 +554,14 @@ button.row-item { border: 0; background: transparent; font: inherit; text-align:
 .cover-frame.on { box-shadow: 0 0 0 2px var(--accent); }
 .cover-designs-row { align-items: flex-start; }
 .cover-designs { display: flex; flex-wrap: wrap; gap: 6px; }
+/* thumbnails compared at the size they are seen at, on a light page and a dark one (plan S14.3) */
+.cover-page { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; border-radius: var(--r-md); margin-bottom: 8px; }
+.cover-page.light { background: #f9f9f9; color: #0f0f0f; }
+.cover-page.dark { background: #0f0f0f; color: #f1f1f1; }
+.cover-seen { display: flex; flex-direction: column; gap: 4px; width: 168px; }
+.cover-seen img, .cover-wait { border-radius: 6px; display: block; }
+.cover-wait { background: rgba(128, 128, 128, 0.25); }
+.cover-seen-title { font: 500 12px/1.35 system-ui, sans-serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cover-versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.cover-version { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.cover-small { margin: 0; padding-left: 16px; color: var(--warn-text, var(--text)); }

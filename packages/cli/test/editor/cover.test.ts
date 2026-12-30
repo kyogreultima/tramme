@@ -61,6 +61,25 @@ describe.skipIf(!CHROME)('the thumbnail', () => {
       expect(texts.texts).toContain('3');
       const r = await fetch(`${editor.url}/api/projects/${p.id}/files/${made.image}`);
       expect(r.ok).toBe(true);
+
+      // three versions compared small, on a light page and a dark one, then a design tried kept (plan S14.3)
+      await page.keyboard.down('Control'); await page.keyboard.press('k'); await page.keyboard.up('Control');
+      await page.waitForSelector('.command-search input');
+      await page.type('.command-search input', 'compare the thumbnails');
+      await sleep(300);
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('[data-cover-compare]');
+      await page.waitForFunction(() => document.querySelectorAll('[data-cover-page] img').length === 6, { timeout: 90_000 });
+      const seen = await page.$$eval('[data-cover-page] img', (im) => im.map((x) => Math.round(x.getBoundingClientRect().width)));
+      expect(new Set(seen)).toEqual(new Set([168]));
+      const pages = await page.$$eval('[data-cover-page]', (ps) => ps.map((x) => getComputedStyle(x).backgroundColor));
+      expect(pages).toEqual(['rgb(249, 249, 249)', 'rgb(15, 15, 15)']);
+      expect(await page.$$eval('[data-cover-small]', (x) => x.map((e) => (e as HTMLElement).dataset.coverSmall))).toEqual(['0', '0', '0']);
+      await page.click('[data-cover-keep="1"]');
+      await page.waitForSelector('[data-cover-compare]', { hidden: true });
+      const after = await page.evaluate(() => { const S = (window as any).__tramme.S, c = S.doc.peek().compositions[S.compId.peek()]; return c.order.map((k: string) => c.layers[k].name); });
+      expect(after[0]).toBe('Frame');
+      expect(after).toContain('Band');
     } finally {
       await p.close();
     }

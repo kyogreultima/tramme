@@ -3,7 +3,7 @@
 // subjects tool) and how well it is lit, far enough apart to be three different choices; the one chosen opens in a
 // composition of its own that names the film (`cover`), 1280 × 720, 9:16 or 1:1, with the frame filling it.
 
-import { Evaluator, pointer, sampleAt, subjectsOn, type Op, type Registry, type TrammeDoc } from '@tramme/core';
+import { Evaluator, pointer, sampleAt, subjectsOn, type CheckType, type Op, type QualityIssue, type Registry, type TrammeDoc } from '@tramme/core';
 
 /** the shapes a cover is made in: the thumbnail of a video page, a vertical story, a square post */
 export const COVER_SHAPES = [
@@ -106,3 +106,43 @@ export function coverOps(doc: TrammeDoc, film: string, shape: CoverShape, image:
   });
   return { ops, id };
 }
+
+/** how wide a thumbnail is seen beside other videos (a platform's list of suggestions), in CSS pixels (plan S14.3) */
+export const SEEN_WIDTH = 168;
+/** the least height of a text's letters at that width (px) to be read */
+export const SEEN_LEAST = 7;
+/** the least type size, in the cover's own pixels, read at the width it is seen at */
+export const legibleSize = (width: number) => Math.ceil((SEEN_LEAST / 0.7) * (width / SEEN_WIDTH));
+/** more words than this on a thumbnail are not read at a glance */
+export const SEEN_WORDS = 7;
+
+/** the texts of a cover too small to read at the width it is seen at, or too long to read at a glance */
+export function smallText(doc: TrammeDoc, compId: string): { layer: string; name: string; seen: number; words: number; why: 'small' | 'long' }[] {
+  const c = doc.compositions[compId], out: { layer: string; name: string; seen: number; words: number; why: 'small' | 'long' }[] = [];
+  if (!c) return out;
+  const k = SEEN_WIDTH / c.width;
+  for (const id of c.order) {
+    const l = c.layers[id];
+    if (l?.type !== 'text' || l.visible === false) continue;
+    const size = l.props?.size, scale = l.transform?.scale, text = String(l.props?.text ?? '');
+    if (typeof size !== 'number') continue;
+    const s = Array.isArray(scale) && typeof scale[1] === 'number' ? Math.abs(scale[1]) : typeof scale === 'number' ? Math.abs(scale) : 1;
+    // a capital is about seven tenths of the type's size
+    const seen = +(size * s * k * 0.7).toFixed(1), words = text.split(/\s+/).filter(Boolean).length, name = l.name ?? id;
+    if (seen < SEEN_LEAST) out.push({ layer: id, name, seen, words, why: 'small' });
+    else if (words > SEEN_WORDS) out.push({ layer: id, name, seen, words, why: 'long' });
+  }
+  return out;
+}
+
+/** the check of a cover's words at the size it is seen at (the quality report, export and the assistant read it) */
+export const coverSmallText: CheckType = {
+  name: 'cover-small-text', title: 'Thumbnail text too small', description: 'a word on a thumbnail too small to read at 168 px wide, or too many words to read at a glance',
+  texts: ['"{name}" is {px} px tall on a 168 px wide thumbnail: too small to read', '"{name}" has {n} words: a thumbnail is read in a glance'],
+  run({ doc, compId, comp }) {
+    if (!comp.cover) return [];
+    return smallText(doc, compId).map((x): QualityIssue => x.why === 'small'
+      ? { check: 'cover-small-text', severity: 'warning', layers: [x.layer], rank: SEEN_LEAST - x.seen, message: `"${x.name}" is ${x.seen} px tall on a ${SEEN_WIDTH} px wide thumbnail: too small to read`, say: { text: '"{name}" is {px} px tall on a 168 px wide thumbnail: too small to read', params: { name: x.name, px: x.seen } } }
+      : { check: 'cover-small-text', severity: 'warning', layers: [x.layer], rank: x.words, message: `"${x.name}" has ${x.words} words: a thumbnail is read in a glance`, say: { text: '"{name}" has {n} words: a thumbnail is read in a glance', params: { name: x.name, n: x.words } } });
+  },
+};

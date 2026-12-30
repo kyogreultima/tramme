@@ -4,8 +4,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { applyOps, validate, type TrammeDoc } from '@tramme/core';
-import { COVER_SHAPES, coverOps } from '../src/cover.ts';
-import { COVER_DESIGNS, coverDesignOps, LENGTH_BADGE } from '../src/cover-designs.ts';
+import { COVER_SHAPES, coverOps, coverSmallText, smallText } from '../src/cover.ts';
+import { COVER_DESIGNS, coverDesignOps, coverVersions, LENGTH_BADGE } from '../src/cover-designs.ts';
 import { measure } from '../src/fit.ts';
 import { editorRegistry } from '../src/vocabulary.ts';
 
@@ -29,6 +29,8 @@ describe('the thumbnail designs', () => {
         const { ops, ids } = coverDesignOps(doc, id, design, { text: 'Three ways to start', subtitle: 'Old way', number: '3' });
         const next = applyOps(doc, ops).doc;
         expect(validate(next, reg), design).toEqual([]);
+        // every word reads at the width the thumbnail is seen at (plan S14.3)
+        expect(smallText(next, id), design).toEqual([]);
         const c = next.compositions[id];
         expect(ids.length, design).toBeGreaterThan(0);
         // over the frame, the frame left as it was
@@ -74,5 +76,36 @@ describe('the thumbnail designs', () => {
     expect(c.layers[half].visible).toBe(false);
     expect((grey.effects![0].props as { saturation: number }).saturation).toBe(0);
     expect(Object.values(c.layers).filter((l) => l.type === 'text').map((l) => (l.props as { text: string }).text)).toEqual(['BEFORE', 'AFTER']);
+  });
+
+  it('says which words are too small or too many at 168 px wide', () => {
+    const { doc, id } = coverIn('16:9');
+    const next = applyOps(doc, [
+      { op: 'add', path: `/compositions/${id}/layers/tiny`, value: { type: 'text', name: 'Tiny', transform: { position: [100, 100] }, props: { text: 'fine print', size: 40 } } },
+      { op: 'add', path: `/compositions/${id}/layers/wordy`, value: { type: 'text', name: 'Wordy', transform: { position: [100, 300] }, props: { text: 'one two three four five six seven eight', size: 120 } } },
+      { op: 'add', path: `/compositions/${id}/order/-`, value: 'tiny' },
+      { op: 'add', path: `/compositions/${id}/order/-`, value: 'wordy' },
+    ]).doc;
+    expect(smallText(next, id).map((x) => [x.layer, x.why])).toEqual([['tiny', 'small'], ['wordy', 'long']]);
+    // 40 px on 1280 seen at 168: 40 × 168 / 1280 × 0.7
+    expect(smallText(next, id)[0].seen).toBeCloseTo(3.7, 1);
+    const said = coverSmallText.run({ doc: next, compId: id, comp: next.compositions[id] } as never) as { check: string; layers: string[] }[];
+    expect(said.map((x) => x.layers[0])).toEqual(['tiny', 'wordy']);
+    // not on a composition that is no cover
+    expect(coverSmallText.run({ doc: next, compId: 'film', comp: next.compositions.film } as never)).toEqual([]);
+  });
+
+  it('offers three versions to compare: the cover, then designs tried on it', () => {
+    const { doc: d0, id } = coverIn('16:9');
+    const doc = applyOps(d0, coverDesignOps(d0, id, 'big-title', { text: 'Launch day news' }).ops).doc;
+    const v = coverVersions(doc, id);
+    expect(v.map((x) => x.design ?? 'this')).toEqual(['this', 'band', 'split']);
+    for (const x of v.slice(1)) {
+      expect(validate(x.doc, reg)).toEqual([]);
+      const c = x.doc.compositions[id];
+      expect(c.order[0]).toBe('frame');
+      // the title kept from the cover
+      expect(Object.values(c.layers).some((l) => l.type === 'text' && String(l.props?.text).replace(/\n/g, ' ') === 'LAUNCH DAY NEWS')).toBe(true);
+    }
   });
 });

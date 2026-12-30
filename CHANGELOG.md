@@ -371,6 +371,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Little room left: a file that will not fit is said before it is sent, with what the project can let go of.
 - Create the thumbnail: three frames of the film offered by sharpness, a face and the light, the one chosen opened in a cover composition.
 - Twelve thumbnail designs made of ordinary layers, laid over the chosen frame clear of the length badge; the person can be cut out over the title.
+- Thumbnail words checked at 168 px wide, and three versions compared small on a light page and a dark one.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
