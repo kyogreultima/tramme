@@ -97,6 +97,33 @@ export const picture = (kind: PictureKind, seconds: number): FilmScene => ({
     return [{ op: 'add', path: pointer('compositions', c.doc.root, 'layers', id), value: layer }, { op: 'add', path: pointer('compositions', c.doc.root, 'order', '-'), value: id }] as Op[];
   },
 });
+/** scenes laid one after the other with a sound wave running along the foot of the frame under all of them: a voice made visible (a podcast,
+ * an interview), there from just after the first scene's words, its height breathing, its run starting gently */
+export const withWave = (scenes: FilmScene[]): FilmScene => ({
+  seconds: +scenes.reduce((a, x) => a + x.seconds, 0).toFixed(3),
+  build: async (c) => {
+    const ops: Op[] = [];
+    let doc = c.doc, at = c.at;
+    for (const scene of scenes) {
+      const more = await scene.build({ ...c, doc, at, seconds: scene.seconds });
+      ops.push(...more);
+      doc = applyOps(doc, more).doc;
+      at = +(at + scene.seconds).toFixed(3);
+    }
+    const comp = doc.compositions[doc.root], u = Math.min(comp.width, comp.height), from = +(c.at + 0.9).toFixed(3), end = at, id = 'voice-wave';
+    const ease: [number, number, number, number] = [0.45, 0, 0.55, 1], height: { t: number; v: number; ease: typeof ease }[] = [];
+    for (let k = 0, time = from; time < end - 1e-6; k++, time = +(from + k * 0.45).toFixed(3)) height.push({ t: time, v: Math.round(u * [0.03, 0.07, 0.045, 0.08, 0.035][k % 5]), ease });
+    height.push({ t: end, v: Math.round(u * 0.03), ease });
+    // the phase gathers speed over half a second, then runs at a steady pace (a sound does not ease)
+    const speed = 240, run = +(from + 0.5).toFixed(3);
+    const layer = {
+      type: 'shape.wave', name: t('films.wave'), in: from, out: end,
+      transform: { position: [Math.round(comp.width / 2), Math.round(comp.height * 0.86)], opacity: { $k: [{ t: from, v: 0, ease: [0.25, 0.1, 0.25, 1] }, { t: +(from + 0.4).toFixed(3), v: 1 }] } },
+      props: { length: Math.round(comp.width * 0.7), amplitude: { $k: height }, count: 7, kind: 'sine', phase: { $k: [{ t: from, v: 0, ease: [0.42, 0, 1, 1] }, { t: run, v: speed * 0.25, ease: 'linear' }, { t: end, v: Math.round(speed * 0.25 + speed * (end - run)) }] }, stroke: '@accent', strokeWidth: Math.max(3, Math.round(u * 0.006)) },
+    };
+    return [...ops, { op: 'add', path: pointer('compositions', c.doc.root, 'layers', id), value: layer }, { op: 'add', path: pointer('compositions', c.doc.root, 'order', '-'), value: id }] as Op[];
+  },
+});
 /** an end screen held `seconds` (5 at least) */
 export const ending = (id: string, seconds: number, fields: () => EndFields): FilmScene => ({
   seconds: Math.max(5, seconds),
@@ -315,6 +342,91 @@ export const FILMS: FilmTemplate[] = [
       counting(3, 1, () => ({ text: t('films.quiz.think') })),
       card('open-giant', 3, () => ({ text: t('films.quiz.answer') })),
       ending('social-handles', 5, () => ({ text: t('films.quiz.next'), items: [t('films.quiz.link1'), t('films.quiz.link2')].join('\n') })),
+    ],
+  },
+  // ── people and know-how (plan S1.4)
+  {
+    id: 'hiring', title: () => t('films.hiring.title'), description: () => t('films.hiring.description'), usage: 'people', kit: 'tech', scheme: 'light', mood: 'bright', still: 5,
+    scenes: () => [
+      card('open-kicker', 3, () => ({ kicker: t('films.hiring.kicker'), text: t('films.hiring.role') })),
+      card('list-ticks', 5, () => ({ text: t('films.hiring.do'), items: [t('films.hiring.item1'), t('films.hiring.item2'), t('films.hiring.item3')].join('\n') })),
+      card('stat-kicker', 3.5, () => ({ kicker: t('films.hiring.team'), value: t('films.hiring.figure'), text: t('films.hiring.figureText') })),
+      ending('links-list', 5, () => ({ text: t('films.hiring.apply'), items: [t('films.hiring.link1'), t('films.hiring.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'testimonial', title: () => t('films.testimonial.title'), description: () => t('films.testimonial.description'), usage: 'people', kit: 'wellness', scheme: 'light', mood: 'warm', still: 6, pictures: ['figure'],
+    scenes: () => [
+      picture('figure', 3),
+      card('quote-big', 7, () => ({ text: t('films.testimonial.quote'), author: t('films.testimonial.author') })),
+      card('chapter-underline', 3, () => ({ text: t('films.testimonial.name') })),
+      ending('social-handles', 5, () => ({ text: t('films.testimonial.more'), items: [t('films.testimonial.link1'), t('films.testimonial.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'tutorial', title: () => t('films.tutorial.title'), description: () => t('films.tutorial.description'), usage: 'people', kit: 'hairline', scheme: 'light', mood: 'calm', still: 7,
+    scenes: () => [
+      card('open-classic', 3, () => ({ text: t('films.tutorial.name'), subtitle: t('films.tutorial.tagline') })),
+      card('list-ticks', 4.5, () => ({ text: t('films.tutorial.need'), items: [t('films.tutorial.n1'), t('films.tutorial.n2'), t('films.tutorial.n3')].join('\n') })),
+      card('list-numbers', 7, () => ({ text: t('films.tutorial.steps'), items: [t('films.tutorial.s1'), t('films.tutorial.s2'), t('films.tutorial.s3'), t('films.tutorial.s4')].join('\n') })),
+      ending('links-list', 5, () => ({ text: t('films.tutorial.more'), items: [t('films.tutorial.link1'), t('films.tutorial.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'recipe', title: () => t('films.recipe.title'), description: () => t('films.recipe.description'), usage: 'people', kit: 'food', scheme: 'light', mood: 'warm', still: 5, pictures: ['dish'],
+    scenes: () => [
+      intro('aurora-calm', () => ({ text: t('films.recipe.name'), subtitle: t('films.recipe.tagline') })),
+      card('list-dashes', 5, () => ({ text: t('films.recipe.ingredients'), items: [t('films.recipe.i1'), t('films.recipe.i2'), t('films.recipe.i3'), t('films.recipe.i4')].join('\n') })),
+      card('list-numbers', 6.5, () => ({ text: t('films.recipe.method'), items: [t('films.recipe.m1'), t('films.recipe.m2'), t('films.recipe.m3')].join('\n') })),
+      picture('dish', 3),
+      ending('social-handles', 5, () => ({ text: t('films.recipe.more'), items: [t('films.recipe.link1'), t('films.recipe.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'lesson', title: () => t('films.lesson.title'), description: () => t('films.lesson.description'), usage: 'people', kit: 'education', scheme: 'light', mood: 'bright', still: 6,
+    scenes: () => [
+      card('chapter-number', 3, () => ({ kicker: t('films.lesson.kicker'), text: t('films.lesson.name') })),
+      recipe('timeline', 7.5, (c) => ({ title: t('films.lesson.dates'), data: [t('films.lesson.e1'), t('films.lesson.e2'), t('films.lesson.e3'), t('films.lesson.e4')].join(', '), at: c.at, duration: c.seconds })),
+      card('list-ticks', 5, () => ({ text: t('films.lesson.remember'), items: [t('films.lesson.r1'), t('films.lesson.r2'), t('films.lesson.r3')].join('\n') })),
+      ending('links-list', 5, () => ({ text: t('films.lesson.next'), items: [t('films.lesson.link1'), t('films.lesson.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'podcast', title: () => t('films.podcast.title'), description: () => t('films.podcast.description'), usage: 'people', kit: 'neon', scheme: 'dark', mood: 'calm', still: 5,
+    scenes: () => [
+      withWave([
+        card('open-kicker', 3.5, () => ({ kicker: t('films.podcast.episode'), text: t('films.podcast.name') })),
+        card('quote-classic', 7, () => ({ text: t('films.podcast.quote'), author: t('films.podcast.guest') })),
+      ]),
+      ending('social-handles', 5, () => ({ text: t('films.podcast.listen'), items: [t('films.podcast.link1'), t('films.podcast.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'lyrics', title: () => t('films.lyrics.title'), description: () => t('films.lyrics.description'), usage: 'people', kit: 'music', scheme: 'dark', mood: 'festive', still: 4,
+    scenes: () => [
+      card('open-cinema', 3, () => ({ text: t('films.lyrics.name'), subtitle: t('films.lyrics.artist') })),
+      recipe('kinetic-title', 3, (c) => ({ text: t('films.lyrics.l1'), style: 'rise', at: c.at, duration: c.seconds })),
+      recipe('kinetic-title', 3, (c) => ({ text: t('films.lyrics.l2'), style: 'blur', emphasis: 2, at: c.at, duration: c.seconds })),
+      recipe('kinetic-title', 3, (c) => ({ text: t('films.lyrics.l3'), style: 'pop', at: c.at, duration: c.seconds })),
+      ending('social-handles', 5, () => ({ text: t('films.lyrics.listen'), items: [t('films.lyrics.link1'), t('films.lyrics.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'game', title: () => t('films.game.title'), description: () => t('films.game.description'), usage: 'people', kit: 'gaming', scheme: 'dark', mood: 'drive', still: 5,
+    scenes: () => [
+      intro('retro-glitch', () => ({ text: t('films.game.name'), subtitle: t('films.game.tagline') })),
+      recipe('stat', 3.5, (c) => ({ value: t('films.game.figure'), label: t('films.game.figureText'), at: c.at, duration: c.seconds })),
+      card('list-center', 5, () => ({ text: t('films.game.inside'), items: [t('films.game.f1'), t('films.game.f2'), t('films.game.f3')].join('\n') })),
+      ending('social-handles', 5, () => ({ text: t('films.game.play'), items: [t('films.game.link1'), t('films.game.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'sport', title: () => t('films.sport.title'), description: () => t('films.sport.description'), usage: 'people', kit: 'sport', scheme: 'dark', mood: 'drive', still: 4,
+    scenes: () => [
+      card('open-kicker', 3, () => ({ kicker: t('films.sport.kicker'), text: t('films.sport.match') })),
+      card('stat-big', 3.5, () => ({ value: t('films.sport.score'), text: t('films.sport.scoreText') })),
+      card('list-numbers', 7, () => ({ text: t('films.sport.lineup'), items: [t('films.sport.p1'), t('films.sport.p2'), t('films.sport.p3'), t('films.sport.p4'), t('films.sport.p5')].join('\n') })),
+      ending('social-handles', 5, () => ({ text: t('films.sport.follow'), items: [t('films.sport.link1'), t('films.sport.link2')].join('\n') })),
     ],
   },
 ];

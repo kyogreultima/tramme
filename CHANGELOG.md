@@ -342,6 +342,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Film templates on the home screen (plan S1.1): whole films built from the kit, intros, title cards and end screens, sorted by use, in 16:9, 9:16 or 1:1, previewed by the engine on hover, with music synthesised in the browser from a seed; first four: product launch, quote, countdown, animated logo.
 - Nine selling film templates (plan S1.2): promotion, limited-time offer, event, app, before and after, property, restaurant, fashion, portfolio, with flat drawn placeholder pictures.
 - Nine information film templates (plan S1.3): key fact, news in 5 points, results in figures, annual report, infographic, animated explainer, press kit, poll, quiz.
+- Nine people and know-how film templates (plan S1.4): hiring, testimonial, step-by-step tutorial, recipe, lesson, podcast with a running sound wave, song lyrics, video game, sport.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
