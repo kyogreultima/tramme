@@ -20,7 +20,7 @@ describe.skipIf(!CHROME)('the templates of the home screen', () => {
       await page.evaluate(() => { localStorage.setItem('tramme.preferences', JSON.stringify({ ...JSON.parse(localStorage.getItem('tramme.preferences') ?? '{}'), language: 'en' })); });
       await page.goto(`${editor.url}/`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
       await page.waitForSelector('.template[data-film="launch"]', { timeout: 60_000 });
-      expect(await page.$$eval('.template', (l) => l.map((b) => (b as HTMLElement).dataset.film))).toEqual(['launch', 'quote', 'countdown', 'logo', 'promo', 'limited', 'event', 'app', 'makeover', 'property', 'restaurant', 'fashion', 'portfolio', 'highlight', 'news5', 'results', 'annual', 'infographic', 'explainer', 'press', 'poll', 'quiz', 'hiring', 'testimonial', 'tutorial', 'recipe', 'lesson', 'podcast', 'lyrics', 'game', 'sport']);
+      expect(await page.$$eval('.template', (l) => l.map((b) => (b as HTMLElement).dataset.film))).toEqual(['launch', 'quote', 'countdown', 'logo', 'promo', 'limited', 'event', 'app', 'makeover', 'property', 'restaurant', 'fashion', 'portfolio', 'highlight', 'news5', 'results', 'annual', 'infographic', 'explainer', 'press', 'poll', 'quiz', 'hiring', 'testimonial', 'tutorial', 'recipe', 'lesson', 'podcast', 'lyrics', 'game', 'sport', 'birthday', 'wedding', 'greetings', 'slideshow', 'travel', 'credits', 'waiting', 'endscreen', 'trailer']);
 
       // each still drawn by the engine: a picture, not a plain fill
       // the first four, in view (the others are drawn when they come into view)
@@ -58,7 +58,7 @@ describe.skipIf(!CHROME)('the templates of the home screen', () => {
 
       // by use, then in the upright format: the tiles drawn again, upright
       await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.templates-bar .chip')].find((c) => c.textContent === 'Celebrate and screens')!.click());
-      expect(await page.$$eval('.template', (l) => l.map((b) => (b as HTMLElement).dataset.film))).toEqual(['countdown', 'logo']);
+      expect(await page.$$eval('.template', (l) => l.map((b) => (b as HTMLElement).dataset.film))).toEqual(['countdown', 'logo', 'birthday', 'wedding', 'greetings', 'slideshow', 'travel', 'credits', 'waiting', 'endscreen', 'trailer']);
       await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.templates-bar .seg button')].find((c) => c.textContent === '9:16')!.click());
       await page.waitForFunction(() => { const c = document.querySelector<HTMLCanvasElement>('.template[data-film="countdown"] canvas'); return c && c.height === 360 && Math.abs(c.width - 203) <= 3; }, { timeout: 60_000 });
 

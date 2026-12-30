@@ -3,7 +3,8 @@
 // no face, no brand: shapes and colours only, so nothing in a template has doubtful rights, and a slot says at
 // a glance what goes in it. Drawn at 2400 × 1600 (a picture shown full frame stays sharp).
 
-export type PictureKind = 'house' | 'room' | 'garden' | 'dish' | 'table' | 'figure' | 'outfit' | 'work1' | 'work2' | 'work3' | 'work4' | 'phone' | 'before' | 'after' | 'stage';
+export type PictureKind = 'house' | 'room' | 'garden' | 'dish' | 'table' | 'figure' | 'outfit' | 'work1' | 'work2' | 'work3' | 'work4' | 'phone' | 'before' | 'after' | 'stage'
+  | 'cake' | 'flowers' | 'beach' | 'mountain' | 'map';
 
 export const PICTURE_W = 2400, PICTURE_H = 1600;
 
@@ -62,6 +63,23 @@ const DRAWINGS: Record<PictureKind, () => string> = {
   // a stage under lights, a crowd in silhouette
   stage: () => svg(`<rect width="1200" height="800" fill="#1a1230"/>${[300, 600, 900].map((x, i) => `<path d="M${x} 0 L${x - 180} 600 H${x + 180}Z" fill="${['#ff4f79', '#7b5cff', '#2ec4b6'][i]}" opacity="0.28"/>`).join('')}
     <rect y="560" width="1200" height="60" fill="#2b2147"/>${Array.from({ length: 14 }, (_, i) => `<circle cx="${40 + i * 86}" cy="${690 + (i % 3) * 14}" r="${34 + (i % 2) * 8}" fill="#0d0a18"/>`).join('')}<rect y="700" width="1200" height="100" fill="#0d0a18"/>`, '#1a1230'),
+  // a cake with its candles on a table
+  cake: () => svg(`<rect width="1200" height="800" fill="#fde7d9"/><rect y="560" width="1200" height="240" fill="#f3c6a8"/><ellipse cx="600" cy="600" rx="330" ry="50" fill="#ffffff"/>
+    <rect x="380" y="400" width="440" height="190" rx="24" fill="#f78fa7"/><rect x="380" y="400" width="440" height="50" rx="24" fill="#fff4f0"/><rect x="430" y="300" width="340" height="110" rx="20" fill="#ffd27a"/>
+    ${[480, 560, 640, 720].map((x) => `<rect x="${x - 8}" y="230" width="16" height="74" rx="6" fill="#5b8cff"/><path d="M${x} 196 q16 22 0 36 q-16 -14 0 -36z" fill="#ffb238"/>`).join('')}`, '#fde7d9'),
+  // a bunch of flowers in a vase
+  flowers: () => svg(`<rect width="1200" height="800" fill="#f6efe6"/><path d="M520 520 h160 l-20 260 h-120z" fill="#cfe0e8"/>
+    ${[[600, 300, '#f2a7b5'], [500, 350, '#ffffff'], [700, 340, '#f6d27a'], [560, 230, '#ffffff'], [660, 250, '#f2a7b5'], [450, 260, '#e9c4d8'], [750, 270, '#ffffff']].map(([x, y, c]) => `<path d="M600 540 Q${(Number(x) + 600) / 2} ${Number(y) + 120} ${x} ${y}" stroke="#6f9c55" stroke-width="8" fill="none"/>${[0, 72, 144, 216, 288].map((a) => `<circle cx="${Number(x) + 30 * Math.cos((a * Math.PI) / 180)}" cy="${Number(y) + 30 * Math.sin((a * Math.PI) / 180)}" r="26" fill="${c}"/>`).join('')}<circle cx="${x}" cy="${y}" r="16" fill="#e2a33c"/>`).join('')}`, '#f6efe6'),
+  // a beach: sea, sand, a parasol
+  beach: () => svg(`${sky('s', '#8fd0f0', '#e9f7fd')}<rect width="1200" height="420" fill="url(#s)"/><circle cx="220" cy="140" r="70" fill="#ffd27a"/><rect y="400" width="1200" height="160" fill="#2e9cca"/>
+    <path d="M0 520 Q300 490 600 520 T1200 510 V800 H0Z" fill="#f2dfb3"/><rect x="796" y="420" width="10" height="220" fill="#6b4a3a"/><path d="M640 440 Q800 300 960 440Z" fill="#ff6b4a"/><path d="M640 440 Q720 360 800 440 Q880 360 960 440" fill="#ffffff" opacity="0.6"/>`, '#e9f7fd'),
+  // mountains under the morning sky, a lake
+  mountain: () => svg(`${sky('s', '#f6c9a4', '#fbe9da')}<rect width="1200" height="800" fill="url(#s)"/><path d="M0 600 L260 260 L420 440 L620 180 L860 480 L1000 340 L1200 560 V800 H0Z" fill="#6c7fa1"/>
+    <path d="M620 180 L700 280 L660 270 L620 300 L580 270 L540 280Z" fill="#ffffff"/><path d="M0 640 L300 420 L520 620 L760 440 L1200 660 V800 H0Z" fill="#4e6181"/><rect y="660" width="1200" height="140" fill="#8fb8d8"/>`, '#fbe9da'),
+  // a map of nowhere: a sea, two shores, a dotted coast road
+  map: () => svg(`<rect width="1200" height="800" fill="#bfe3f2"/><path d="M0 0 H520 Q470 160 560 300 Q640 420 520 560 Q440 680 520 800 H0Z" fill="#efe3c8"/>
+    <path d="M1200 120 Q940 160 900 300 Q860 440 980 520 Q1080 600 1040 800 H1200Z" fill="#efe3c8"/><path d="M120 120 Q260 200 220 360 M300 560 Q380 620 340 720" stroke="#cbb994" stroke-width="10" fill="none"/>
+    <circle cx="200" cy="260" r="60" fill="#cfe0b4"/><circle cx="1080" cy="380" r="70" fill="#cfe0b4"/><path d="M60 700 Q600 420 1140 660" stroke="#ffffff" stroke-width="6" stroke-dasharray="14 16" fill="none" opacity="0.7"/>`, '#bfe3f2'),
 };
 
 /** a placeholder picture as SVG text */

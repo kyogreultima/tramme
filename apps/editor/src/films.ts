@@ -53,12 +53,12 @@ export const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="512" hei
 /** an introduction, its own length */
 export const intro = (id: string, fields: () => CardFields & { logo?: string }): FilmScene => ({
   seconds: INTROS.find((x) => x.id === id)?.duration ?? 4,
-  build: (c) => introOps(c.doc, c.doc.root, c.reg, id, fields(), c.at).ops,
+  build: (c) => introOps(c.doc, c.doc.root, c.reg, id, fields(), c.at, { samples: false }).ops,
 });
-/** a title card held `seconds` */
+/** a title card held `seconds`, showing only the words given (no sample words of the card in a field left out) */
 export const card = (id: string, seconds: number, fields: () => CardFields): FilmScene => ({
   seconds,
-  build: (c) => cardOps(c.doc, c.doc.root, c.reg, id, fields(), c.at, c.seconds).ops,
+  build: (c) => cardOps(c.doc, c.doc.root, c.reg, id, fields(), c.at, c.seconds, { samples: false }).ops,
 });
 /** a figure that counts down a step a second, set as the slammed figure card: its figure a rolling counter, one card and not one per number (plan S1.1) */
 export const counting = (from: number, to: number, fields: () => CardFields): FilmScene => ({
@@ -67,7 +67,7 @@ export const counting = (from: number, to: number, fields: () => CardFields): Fi
     const ease: [number, number, number, number] = [0.65, 0, 0.35, 1], steps = from - to, keys: { t: number; v: number; ease?: typeof ease | 'hold' }[] = [{ t: c.at, v: 0, ease: 'hold' }];
     // each second the figure holds, then rolls to the next in its last quarter
     for (let k = 1; k <= steps; k++) keys.push({ t: +(c.at + k - 0.25).toFixed(3), v: (k - 1) / steps, ease }, { t: +(c.at + k).toFixed(3), v: k / steps, ease: 'hold' });
-    return cardOps(c.doc, c.doc.root, c.reg, 'stat-slam', { ...fields(), value: String(from) }, c.at, c.seconds).ops.map((o) => {
+    return cardOps(c.doc, c.doc.root, c.reg, 'stat-slam', { ...fields(), value: String(from) }, c.at, c.seconds, { samples: false }).ops.map((o) => {
       const layer = o.op === 'add' && /-value$/.test(o.path) ? (o.value as { type: string; transform: { position: [number, number] }; props: Record<string, unknown> }) : undefined;
       if (!layer || layer.type !== 'text') return o;
       const { text: _text, baseline: _baseline, ...type } = layer.props, size = type.size as number;
@@ -286,7 +286,7 @@ export const FILMS: FilmTemplate[] = [
     ],
   },
   {
-    id: 'annual', title: () => t('films.annual.title'), description: () => t('films.annual.description'), usage: 'inform', kit: 'editorial', scheme: 'light', mood: 'calm', still: 6, logo: true,
+    id: 'annual', title: () => t('films.annual.title'), description: () => t('films.annual.description'), usage: 'inform', kit: 'editorial', scheme: 'light', mood: 'calm', still: 9, logo: true,
     scenes: () => [
       intro('type-on', () => ({ text: t('films.annual.name'), subtitle: t('films.annual.tagline') })),
       recipe('timeline', 7.5, (c) => ({ title: t('films.annual.year'), data: [t('films.annual.e1'), t('films.annual.e2'), t('films.annual.e3'), t('films.annual.e4')].join(', '), at: c.at, duration: c.seconds })),
@@ -373,7 +373,7 @@ export const FILMS: FilmTemplate[] = [
     ],
   },
   {
-    id: 'recipe', title: () => t('films.recipe.title'), description: () => t('films.recipe.description'), usage: 'people', kit: 'food', scheme: 'light', mood: 'warm', still: 5, pictures: ['dish'],
+    id: 'recipe', title: () => t('films.recipe.title'), description: () => t('films.recipe.description'), usage: 'people', kit: 'food', scheme: 'light', mood: 'warm', still: 8, pictures: ['dish'],
     scenes: () => [
       intro('aurora-calm', () => ({ text: t('films.recipe.name'), subtitle: t('films.recipe.tagline') })),
       card('list-dashes', 5, () => ({ text: t('films.recipe.ingredients'), items: [t('films.recipe.i1'), t('films.recipe.i2'), t('films.recipe.i3'), t('films.recipe.i4')].join('\n') })),
@@ -383,7 +383,7 @@ export const FILMS: FilmTemplate[] = [
     ],
   },
   {
-    id: 'lesson', title: () => t('films.lesson.title'), description: () => t('films.lesson.description'), usage: 'people', kit: 'education', scheme: 'light', mood: 'bright', still: 6,
+    id: 'lesson', title: () => t('films.lesson.title'), description: () => t('films.lesson.description'), usage: 'people', kit: 'education', scheme: 'light', mood: 'bright', still: 9,
     scenes: () => [
       card('chapter-number', 3, () => ({ kicker: t('films.lesson.kicker'), text: t('films.lesson.name') })),
       recipe('timeline', 7.5, (c) => ({ title: t('films.lesson.dates'), data: [t('films.lesson.e1'), t('films.lesson.e2'), t('films.lesson.e3'), t('films.lesson.e4')].join(', '), at: c.at, duration: c.seconds })),
@@ -427,6 +427,86 @@ export const FILMS: FilmTemplate[] = [
       card('stat-big', 3.5, () => ({ value: t('films.sport.score'), text: t('films.sport.scoreText') })),
       card('list-numbers', 7, () => ({ text: t('films.sport.lineup'), items: [t('films.sport.p1'), t('films.sport.p2'), t('films.sport.p3'), t('films.sport.p4'), t('films.sport.p5')].join('\n') })),
       ending('social-handles', 5, () => ({ text: t('films.sport.follow'), items: [t('films.sport.link1'), t('films.sport.link2')].join('\n') })),
+    ],
+  },
+  // ── celebrations and screens (plan S1.5)
+  {
+    id: 'birthday', title: () => t('films.birthday.title'), description: () => t('films.birthday.description'), usage: 'celebrate', kit: 'kids', scheme: 'light', mood: 'festive', still: 4, pictures: ['cake'],
+    scenes: () => [
+      intro('giant-slam', () => ({ text: t('films.birthday.name') })),
+      picture('cake', 3),
+      card('stat-big', 3.5, () => ({ value: t('films.birthday.age'), text: t('films.birthday.ageText') })),
+      card('open-outline', 4, () => ({ text: t('films.birthday.love'), subtitle: t('films.birthday.from') })),
+    ],
+  },
+  {
+    id: 'wedding', title: () => t('films.wedding.title'), description: () => t('films.wedding.description'), usage: 'celebrate', kit: 'luxury', scheme: 'dark', mood: 'calm', still: 7, pictures: ['flowers'],
+    scenes: () => [
+      intro('aurora-calm', () => ({ text: t('films.wedding.names'), subtitle: t('films.wedding.date') })),
+      picture('flowers', 3.5),
+      card('quote-outline', 5.5, () => ({ text: t('films.wedding.quote') })),
+      card('list-center', 5, () => ({ text: t('films.wedding.day'), items: [t('films.wedding.d1'), t('films.wedding.d2'), t('films.wedding.d3')].join('\n') })),
+      card('open-classic', 4, () => ({ text: t('films.wedding.see'), subtitle: t('films.wedding.reply') })),
+    ],
+  },
+  {
+    id: 'greetings', title: () => t('films.greetings.title'), description: () => t('films.greetings.description'), usage: 'celebrate', kit: 'editorial', scheme: 'dark', mood: 'festive', still: 5, logo: true,
+    scenes: () => [
+      card('open-kicker', 3, () => ({ kicker: t('films.greetings.year'), text: t('films.greetings.name') })),
+      card('quote-big', 6, () => ({ text: t('films.greetings.wish'), author: t('films.greetings.from') })),
+      ending('thanks-logo', 5, () => ({ text: t('films.greetings.thanks'), logo: LOGO })),
+    ],
+  },
+  {
+    id: 'slideshow', title: () => t('films.slideshow.title'), description: () => t('films.slideshow.description'), usage: 'celebrate', kit: 'calm', scheme: 'dark', mood: 'warm', still: 4, pictures: ['beach', 'mountain', 'garden'],
+    scenes: () => [
+      card('open-cinema', 3, () => ({ text: t('films.slideshow.name'), subtitle: t('films.slideshow.when') })),
+      picture('beach', 3.5),
+      picture('mountain', 3.5),
+      picture('garden', 3.5),
+      card('open-classic', 4, () => ({ text: t('films.slideshow.end'), subtitle: t('films.slideshow.with') })),
+    ],
+  },
+  {
+    id: 'travel', title: () => t('films.travel.title'), description: () => t('films.travel.description'), usage: 'celebrate', kit: 'travel', scheme: 'light', mood: 'bright', still: 6, pictures: ['map', 'beach', 'mountain'],
+    scenes: () => [
+      card('open-kicker', 3, () => ({ kicker: t('films.travel.kicker'), text: t('films.travel.name') })),
+      recipe('map-journey', 6.5, (c) => ({ stops: '0.2,0.46 0.5,0.46 0.8,0.46', names: [t('films.travel.s1'), t('films.travel.s2'), t('films.travel.s3')].join('; '), map: pictureId('map'), at: c.at, duration: c.seconds })),
+      shots(4.5, ['beach', 'mountain']),
+      ending('social-handles', 5, () => ({ text: t('films.travel.follow'), items: [t('films.travel.link1'), t('films.travel.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'credits', title: () => t('films.credits.title'), description: () => t('films.credits.description'), usage: 'celebrate', kit: 'luxury', scheme: 'dark', mood: 'calm', still: 5,
+    scenes: () => [
+      card('open-cinema', 3, () => ({ text: t('films.credits.name'), subtitle: t('films.credits.tagline') })),
+      card('credits-pairs', 6, () => ({ items: [t('films.credits.p1'), t('films.credits.p2'), t('films.credits.p3')].join('\n') })),
+      card('credits-thanks', 5, () => ({ text: t('films.credits.thanksTo'), items: [t('films.credits.t1'), t('films.credits.t2'), t('films.credits.t3')].join('\n') })),
+      card('chapter-caps', 3.5, () => ({ text: t('films.credits.end') })),
+    ],
+  },
+  {
+    id: 'waiting', title: () => t('films.waiting.title'), description: () => t('films.waiting.description'), usage: 'celebrate', kit: 'neon', scheme: 'dark', mood: 'calm', still: 3,
+    scenes: () => [
+      withWave([card('open-kicker', 8, () => ({ kicker: t('films.waiting.kicker'), text: t('films.waiting.name') }))]),
+      ending('social-handles', 6, () => ({ text: t('films.waiting.meanwhile'), items: [t('films.waiting.link1'), t('films.waiting.link2')].join('\n') })),
+    ],
+  },
+  {
+    id: 'endscreen', title: () => t('films.endscreen.title'), description: () => t('films.endscreen.description'), usage: 'celebrate', kit: 'punchy', scheme: 'dark', mood: 'bright', still: 6,
+    scenes: () => [
+      card('open-classic', 2.5, () => ({ text: t('films.endscreen.thanks'), subtitle: t('films.endscreen.tagline') })),
+      ending('two-videos', 12, () => ({ text: t('films.endscreen.next') })),
+    ],
+  },
+  {
+    id: 'trailer', title: () => t('films.trailer.title'), description: () => t('films.trailer.description'), usage: 'celebrate', kit: 'neon', scheme: 'dark', mood: 'tense', still: 9, pictures: ['mountain'],
+    scenes: () => [
+      card('chapter-caps', 2.5, () => ({ text: t('films.trailer.when') })),
+      picture('mountain', 3),
+      card('quote-big', 4, () => ({ text: t('films.trailer.line') })),
+      intro('tunnel-rush', () => ({ text: t('films.trailer.name') })),
+      card('chapter-underline', 3, () => ({ text: t('films.trailer.date') })),
     ],
   },
 ];

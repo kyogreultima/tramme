@@ -209,9 +209,12 @@ const LH = 1.2;
 /** the entrances that move or scale the parts, and the time they all land within (s) */
 const GEOMETRIC = new Set<MotionKind>(['rise', 'fall', 'slide', 'zoomIn', 'zoomOut', 'bounce', 'elastic', 'drop', 'spin', 'flipX', 'flipY', 'stretch', 'slam']);
 const SETTLE = 0.46;
+/** the entrances that reveal a part without fading it in */
+const UNFADED = new Set<MotionKind>(['blur', 'wipe', 'iris', 'typewriter', 'glitch']);
 
 /** lays a card out on a composition, filled with these words: the group's layers, its parts' animations */
-export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: string, fields: CardFields, at: number, duration?: number): { group: string; ops: Op[]; box: { x: number; y: number; w: number; h: number } } {
+/** samples false: a field left out stays out (a template's card shows only the words it was given), never filled with the card's sample words */
+export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: string, fields: CardFields, at: number, duration?: number, opts: { samples?: boolean } = {}): { group: string; ops: Op[]; box: { x: number; y: number; w: number; h: number } } {
   const card = CARDS.find((x) => x.id === id);
   if (!card) throw new Error(`${id}: no such card (${CARDS.map((x) => x.id).join(', ')})`);
   const c = doc.compositions[compId];
@@ -219,7 +222,7 @@ export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: strin
   const col = COLOURS(doc), font = col.font;
   const u = Math.min(c.width, c.height), area = safeArea(c.width, c.height), readable = readableSize(c.width, c.height) + 1;
   const end = at + (duration ?? card.duration ?? 4);
-  const words = { ...CARD_SAMPLES[card.kind], ...Object.fromEntries(Object.entries(fields).filter(([, v]) => typeof v === 'string' && v.trim())) } as CardFields;
+  const words = { ...(opts.samples === false ? {} : CARD_SAMPLES[card.kind]), ...Object.fromEntries(Object.entries(fields).filter(([, v]) => typeof v === 'string' && v.trim())) } as CardFields;
   const pad = card.plate ? Math.round(u * 0.035) : 0, barW = card.bar === 'left' ? Math.round(u * 0.012) : 0, barGap = barW ? Math.round(u * 0.03) : 0;
   const W = Math.round(area.w * card.width), inner = W - pad * 2 - barW - barGap;
   // words in the accent read on the frame: an accent too pale for it (a sage on sand) gives way to the next colour of the brand that reads (3:1, the ratio of large type; plan S1.2)
@@ -370,10 +373,14 @@ export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: strin
   // where each column starts: after the parts of the ones before it and a pause of 0.25 s
   const starts: number[] = [];
   for (let col = 1, at = lead * ahead + 0.2; columnOf.includes(col); col++) { starts[col] = at; at += columnOf.filter((x) => x === col).length * 0.15 + 0.25; }
+  // items read in turn come at slightly uneven gaps (an even beat reads as mechanical)
+  const JITTER = [0, 0.04, -0.03, 0.05, -0.02, 0.03];
+  // and parts that appear in place at the card's own quick pace, by a share of it (never past the next one)
+  const SWAY = [0, 0.35, -0.25, 0.4, -0.15, 0.3];
   const delayOf = (i: number) => {
     const col = columnOf[i];
     // what moves or grows keeps landing within half a second (the rule above): the column order, at the card's own pace
-    if (lead === children.length || moves) return i * stagger;
+    if (lead === children.length || moves) return inTurn && i > 0 ? i * stagger + JITTER[i % JITTER.length] : !moves && i > 0 ? i * stagger * (1 + SWAY[i % SWAY.length] / i) : i * stagger;
     if (col === undefined) return i * ahead;
     const nth = inColumn.get(col) ?? 0;
     inColumn.set(col, nth + 1);
@@ -381,8 +388,9 @@ export function cardOps(doc: TrammeDoc, compId: string, reg: Registry, id: strin
   };
   children.forEach((k, i) => {
     let delay = Math.round(delayOf(i) * 1000) / 1000;
-    // a column's part in place from its own entrance on (a wiped part waiting under its mask would count as there all along)
-    if (columnOf[i] !== undefined && !moves && delay > 0) {
+    // a part revealed in place without fading (a blur, a wipe, an iris, letters typed) is there from its own entrance on, not waiting unseen from
+    // the card's start (blurred or masked, it would count as shown all along); a column's parts too (plan S1.2, S1.5)
+    if ((columnOf[i] !== undefined || UNFADED.has(card.enter)) && !moves && delay > 0) {
       const from = +(at + delay).toFixed(3), add = ops.find((o) => o.op === 'add' && o.path === pointer('compositions', compId, 'layers', k)) as { value: Layer } | undefined;
       if (add) add.value = { ...add.value, in: from };
       staged = applyLocal(staged, [{ op: 'replace', path: pointer('compositions', compId, 'layers', k, 'in'), value: from }]);

@@ -59,7 +59,7 @@ const r = (n: number) => Math.round(n);
  * An introduction laid on a composition from `at`: its layers (the ground at the bottom of the composition, the rest on top),
  * the brand tokens it needs, and the title's group. `fields`: the title, a subtitle or a kicker; `logo`: an image asset of the project.
  */
-export function introOps(doc: TrammeDoc, compId: string, reg: Registry, id: string, fields: CardFields & { logo?: string }, at = 0): { group: string; ops: Op[] } {
+export function introOps(doc: TrammeDoc, compId: string, reg: Registry, id: string, fields: CardFields & { logo?: string }, at = 0, opts: { samples?: boolean } = {}): { group: string; ops: Op[] } {
   const intro = INTROS.find((x) => x.id === id);
   if (!intro) throw new Error(`${id}: no such introduction (${INTROS.map((x) => x.id).join(', ')})`);
   const tokens = brandTokenOps(doc);
@@ -101,9 +101,10 @@ export function introOps(doc: TrammeDoc, compId: string, reg: Registry, id: stri
   }
   // the title: an opening card, its own entrance and exit; a little lower when the logo stands above it
   staged = applyOps(staged, ops.slice(tokens.length)).doc;
-  // the words after the figure's panels, and after the logo when there is one: it lands first, then the title (plan S1.1)
-  const wait = intro.figure === 'panels' ? 0.5 : logo ? 0.6 : 0.25;
-  const card = cardOps(staged, compId, reg, intro.card, fields, +(at + wait).toFixed(3), +(intro.duration - wait).toFixed(3));
+  // the words after the figure's panels, after the logo when there is one (it lands first, then the title: plan S1.1), and otherwise just after
+  // the ground, not with it (plan S1.5)
+  const wait = intro.figure === 'panels' ? 0.5 : logo ? 0.6 : 0.3;
+  const card = cardOps(staged, compId, reg, intro.card, fields, +(at + wait).toFixed(3), +(intro.duration - wait).toFixed(3), opts);
   let cardOpsList = card.ops;
   if (logo) {
     // the logo above a centred title, the two centred together in the safe area; beside a title set in a corner, in the opposite corner

@@ -343,6 +343,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Nine selling film templates (plan S1.2): promotion, limited-time offer, event, app, before and after, property, restaurant, fashion, portfolio, with flat drawn placeholder pictures.
 - Nine information film templates (plan S1.3): key fact, news in 5 points, results in figures, annual report, infographic, animated explainer, press kit, poll, quiz.
 - Nine people and know-how film templates (plan S1.4): hiring, testimonial, step-by-step tutorial, recipe, lesson, podcast with a running sound wave, song lyrics, video game, sport.
+- Nine celebration and screen film templates (plan S1.5): birthday, wedding, season's greetings, slideshow, trip with a map, credits, waiting screen, end screen, trailer; 40 templates in all.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
@@ -464,6 +465,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - End screens and an intro's logo now play their entrance: the exit animation was computed before the entrance was written and replaced it.
 - Title cards: before-and-after and price columns appear column by column, accent words switch to a readable brand colour on pale grounds; split screens of three panels or more stagger their entrances; the constant-speed check samples short entrances densely enough.
 - Title cards: words set on the accent colour (a boxed title or figure) take a colour that reads on it.
+- A template's title cards and intros no longer show a card's sample words in a field left empty; parts revealed without a fade exist only from their entrance.
 
 ## [0.39.1] - 2026-12-07
 

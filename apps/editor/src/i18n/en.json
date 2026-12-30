@@ -5313,6 +5313,95 @@
       "follow": "Follow the season",
       "link1": "lions.example",
       "link2": "@lions"
+    },
+    "birthday": {
+      "title": "Birthday",
+      "description": "A birthday wish: the words, the cake, the age, love from everyone.",
+      "name": "Happy birthday!",
+      "age": "7",
+      "ageText": "years old today, Léo",
+      "love": "With all our love",
+      "from": "From all the family"
+    },
+    "wedding": {
+      "title": "Wedding",
+      "description": "A wedding to announce or remember: the names and date, flowers, a vow, the day's programme, a word to the guests.",
+      "names": "Inès & Hugo",
+      "date": "20 September 2027",
+      "quote": "Two paths, one road from now on.",
+      "day": "The day",
+      "d1": "3 pm · The ceremony",
+      "d2": "6 pm · Dinner in the garden",
+      "d3": "10 pm · Dancing",
+      "see": "We hope to see you there",
+      "reply": "Please reply before 1 August"
+    },
+    "greetings": {
+      "title": "Season's greetings",
+      "description": "A wish for the new year: the year, the wish, your mark.",
+      "year": "2027",
+      "name": "Happy new year",
+      "wish": "May this year bring you time for what matters.",
+      "from": "All of us",
+      "thanks": "Thank you for being with us"
+    },
+    "slideshow": {
+      "title": "Slideshow",
+      "description": "Pictures one after the other, each pushed in slowly, between a title and a last word.",
+      "name": "Our summer",
+      "when": "July and August",
+      "end": "Until next summer",
+      "with": "Made with love"
+    },
+    "travel": {
+      "title": "Trip with a map",
+      "description": "A journey told: where you went, the road on a map, two pictures, where to follow.",
+      "kicker": "Our trip",
+      "name": "Along the coast",
+      "s1": "Day 1",
+      "s2": "Day 4",
+      "s3": "Day 8",
+      "follow": "Follow our next trip",
+      "link1": "travels.example",
+      "link2": "@travels"
+    },
+    "credits": {
+      "title": "Credits and banners",
+      "description": "The film's credits: its title, who did what, thanks, the end.",
+      "name": "Paper Lights",
+      "tagline": "A short film",
+      "p1": "Directed by: Nora Bell",
+      "p2": "Music: The Paper Boats",
+      "p3": "Edited by: Sam Ruiz",
+      "thanksTo": "Thanks to",
+      "t1": "Our families",
+      "t2": "The town library",
+      "t3": "Everyone who helped",
+      "end": "The end"
+    },
+    "waiting": {
+      "title": "Waiting screen",
+      "description": "A screen to show before you start: what is coming, a running wave, where to follow meanwhile.",
+      "kicker": "Live at 8 pm",
+      "name": "Starting soon",
+      "meanwhile": "Meanwhile, follow us",
+      "link1": "live.example",
+      "link2": "@live"
+    },
+    "endscreen": {
+      "title": "End screen",
+      "description": "A video's last seconds: thanks, then room for the next two videos (put the platform's elements there).",
+      "thanks": "Thanks for watching",
+      "tagline": "See you in the next one",
+      "next": "Watch next"
+    },
+    "trailer": {
+      "title": "Trailer",
+      "description": "A trailer in five beats: when, a picture, a line, the title, the date.",
+      "when": "This summer",
+      "line": "One trip will change everything.",
+      "name": "The Long Road",
+      "date": "In cinemas 12 July"
     }
   }
 }

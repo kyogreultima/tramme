@@ -7936,6 +7936,95 @@
       "follow": "Suivez la saison",
       "link1": "lions.example",
       "link2": "@lions"
+    },
+    "birthday": {
+      "title": "Anniversaire",
+      "description": "Un souhait d’anniversaire : les mots, le gâteau, l’âge, l’affection de tous.",
+      "name": "Joyeux anniversaire !",
+      "age": "7",
+      "ageText": "ans aujourd’hui, Léo",
+      "love": "Avec tout notre amour",
+      "from": "De toute la famille"
+    },
+    "wedding": {
+      "title": "Mariage",
+      "description": "Un mariage à annoncer ou à se rappeler : les prénoms et la date, des fleurs, un vœu, le programme du jour, un mot aux invités.",
+      "names": "Inès & Hugo",
+      "date": "20 septembre 2027",
+      "quote": "Deux chemins, une seule route désormais.",
+      "day": "La journée",
+      "d1": "15 h · La cérémonie",
+      "d2": "18 h · Dîner au jardin",
+      "d3": "22 h · On danse",
+      "see": "Nous espérons vous y voir",
+      "reply": "Merci de répondre avant le 1er août"
+    },
+    "greetings": {
+      "title": "Vœux",
+      "description": "Un souhait pour la nouvelle année : l’année, le vœu, votre marque.",
+      "year": "2027",
+      "name": "Bonne année",
+      "wish": "Que cette année vous laisse du temps pour l’essentiel.",
+      "from": "Toute l’équipe",
+      "thanks": "Merci d’être avec nous"
+    },
+    "slideshow": {
+      "title": "Diaporama",
+      "description": "Des images l’une après l’autre, chacune lentement approchée, entre un titre et un dernier mot.",
+      "name": "Notre été",
+      "when": "Juillet et août",
+      "end": "À l’été prochain",
+      "with": "Fait avec amour"
+    },
+    "travel": {
+      "title": "Voyage avec carte",
+      "description": "Un voyage raconté : où vous êtes allés, la route sur une carte, deux images, où suivre la suite.",
+      "kicker": "Notre voyage",
+      "name": "Le long de la côte",
+      "s1": "Jour 1",
+      "s2": "Jour 4",
+      "s3": "Jour 8",
+      "follow": "Suivez notre prochain voyage",
+      "link1": "voyages.example",
+      "link2": "@voyages"
+    },
+    "credits": {
+      "title": "Génériques et bannières",
+      "description": "Le générique du film : son titre, qui a fait quoi, les remerciements, la fin.",
+      "name": "Lumières de papier",
+      "tagline": "Un court métrage",
+      "p1": "Réalisation : Nora Bell",
+      "p2": "Musique : Les Bateaux de Papier",
+      "p3": "Montage : Sam Ruiz",
+      "thanksTo": "Merci à",
+      "t1": "Nos familles",
+      "t2": "La médiathèque",
+      "t3": "Toutes celles et ceux qui ont aidé",
+      "end": "Fin"
+    },
+    "waiting": {
+      "title": "Écran d’attente",
+      "description": "Un écran à montrer avant de commencer : ce qui arrive, une onde qui court, où vous suivre en attendant.",
+      "kicker": "En direct à 20 h",
+      "name": "Ça commence bientôt",
+      "meanwhile": "En attendant, suivez-nous",
+      "link1": "direct.example",
+      "link2": "@direct"
+    },
+    "endscreen": {
+      "title": "Écran de fin",
+      "description": "Les dernières secondes d’une vidéo : un merci, puis la place pour les deux vidéos suivantes (posez-y les éléments de la plateforme).",
+      "thanks": "Merci d’avoir regardé",
+      "tagline": "À la prochaine vidéo",
+      "next": "À voir ensuite"
+    },
+    "trailer": {
+      "title": "Bande-annonce",
+      "description": "Une bande-annonce en cinq temps : quand, une image, une phrase, le titre, la date.",
+      "when": "Cet été",
+      "line": "Un voyage va tout changer.",
+      "name": "La Longue Route",
+      "date": "Au cinéma le 12 juillet"
     }
   }
 }
