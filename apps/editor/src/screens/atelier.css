@@ -1056,6 +1056,28 @@ svg.i.flip { transform: rotate(180deg); }
 .versions-issues .link { padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; }
 
 /* the Texts panel (plan I15): find and replace, then every text of the film with its moment */
+/* the Fill panel (plan S2.2): a template's fields in the order of the film, in the studio's side and the atelier's left panel */
+.fill-panel { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; min-height: 0; }
+.fill-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: var(--fs-sm); }
+.fill-head .btn { flex: none; }
+.fill-list { display: flex; flex-direction: column; gap: 6px; }
+.fill-row { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: var(--r-sm); background: var(--surface-2, rgba(255, 255, 255, 0.03)); }
+.fill-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--fs-sm); font-weight: 600; }
+.fill-time { border: 0; background: none; padding: 0; cursor: pointer; font-size: 11px; }
+.fill-text { width: 100%; resize: vertical; font: inherit; font-size: var(--fs-md); padding: 6px 8px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--field, transparent); color: var(--text); }
+.fill-count { align-self: flex-end; font-size: 11px; }
+.fill-warn { display: none; align-items: center; gap: 4px; font-size: var(--fs-sm); color: var(--warn, #d97706); }
+.fill-row.long .fill-warn { display: flex; }
+.fill-row.long .fill-text { border-color: var(--warn, #d97706); }
+.fill-row.long .fill-count { color: var(--warn, #d97706); }
+.fill-asset { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fill-thumb { width: 96px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--r-sm); background: var(--stage); flex: none; }
+.fill-audio { width: 100%; max-width: 260px; height: 32px; }
+.fill-asset-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.fill-pick, .fill-fit { max-width: 100%; }
+.fill-colour { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fill-length { display: flex; align-items: center; gap: 8px; }
+.fill-seconds { width: 80px; }
 .texts-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; min-height: 0; }
 .texts-find { display: flex; gap: 4px; align-items: center; }
 .texts-input { flex: 1; min-width: 0; }

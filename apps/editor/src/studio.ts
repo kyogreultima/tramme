@@ -32,7 +32,7 @@ export const studio = {
   /** the retouches written and waiting for "send all" */
   retouches: signal<Retouch[]>([]),
   /** the side panel: the notes, or the direction the assistant follows */
-  panel: signal<'notes' | 'direction'>('notes'),
+  panel: signal<'notes' | 'direction' | 'fill'>('notes'),
   /** a note to show in the thread (its id), lit for a moment */
   flash: signal<string | null>(null),
 };

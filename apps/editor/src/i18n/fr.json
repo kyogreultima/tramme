@@ -8026,5 +8026,32 @@
       "name": "La Longue Route",
       "date": "Au cinéma le 12 juillet"
     }
+  },
+  "fill": {
+    "title": "Remplir",
+    "hint": "Les mots, images et couleurs du modèle, dans l’ordre du film.",
+    "full": "Mode complet",
+    "textN": "Texte {n}",
+    "pictureN": "Image {n}",
+    "logo": "Logo",
+    "music": "Musique",
+    "length": "Durée",
+    "goTo": "Montrer ce moment du film",
+    "accent": "Couleur d’accent",
+    "background": "Fond",
+    "ink": "Couleur du texte",
+    "accent2": "Second accent",
+    "colourChanged": "Changer une couleur de marque",
+    "seconds": "de {min} à {max} s",
+    "lengthChanged": "Changer la durée du film",
+    "textChanged": "Remplir un texte",
+    "tooLong": "Plus de {n} lettres : il risque de ne pas tenir",
+    "replace": "Remplacer",
+    "fromProject": "Depuis le projet…",
+    "replaced": "Remplacer une image ou un son",
+    "framing": "Cadrage",
+    "cover": "Remplir le cadre",
+    "contain": "Image entière",
+    "framed": "Cadrer une image"
   }
 }

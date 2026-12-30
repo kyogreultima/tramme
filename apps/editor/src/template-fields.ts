@@ -2,7 +2,7 @@
 // (meta.fields); one that does not shows its own: its texts, its pictures and logo, its music, its brand colours and
 // its length. Each field resolved for the panel: what it is, its moment in the film, where its value is written.
 
-import { pointer, staticValue, type Registry, type TemplateField, type TrammeDoc } from '@tramme/core';
+import { pointer, staticValue, type Op, type Registry, type TemplateField, type TrammeDoc } from '@tramme/core';
 import { filmTexts } from './film-texts.ts';
 
 /** the brand colours a person changes first, in that order */
@@ -70,4 +70,62 @@ export function fieldsOf(doc: TrammeDoc, reg: Registry): ResolvedField[] {
   }
   // in the order of the film, the ones that run through it last, in the order given
   return out.map((x, i) => ({ x, i })).sort((a, b) => a.x.at - b.x.at || a.i - b.i).map(({ x }) => x);
+}
+
+// ── filling them in ───────────────────────────────────────────
+
+/** what puts another asset where one stood: every layer of the film that shows it, and the field that names it */
+export function swapAssetOps(doc: TrammeDoc, from: string, to: string): Op[] {
+  const ops: Op[] = [];
+  for (const [cid, comp] of Object.entries(doc.compositions)) {
+    for (const [lid, l] of Object.entries(comp.layers)) {
+      for (const [k, v] of Object.entries((l.props ?? {}) as Record<string, unknown>)) if (v === from) ops.push({ op: 'replace', path: pointer('compositions', cid, 'layers', lid, 'props', k), value: to });
+    }
+  }
+  (doc.meta.fields ?? []).forEach((f, i) => { if ('asset' in f && f.asset === from) ops.push({ op: 'replace', path: pointer('meta', 'fields', i, 'asset'), value: to }); });
+  return ops;
+}
+
+/** a picture's framing in every layer that shows it: filling its frame (cover) or whole within it (contain) */
+export function fitOps(doc: TrammeDoc, asset: string, fit: 'cover' | 'contain'): Op[] {
+  const ops: Op[] = [];
+  for (const [cid, comp] of Object.entries(doc.compositions)) {
+    for (const [lid, l] of Object.entries(comp.layers)) {
+      const props = (l.props ?? {}) as Record<string, unknown>;
+      if (Object.values(props).includes(asset) && 'fit' in props && props.fit !== fit) ops.push({ op: 'replace', path: pointer('compositions', cid, 'layers', lid, 'props', 'fit'), value: fit });
+    }
+  }
+  (doc.meta.fields ?? []).forEach((f, i) => { if (f.kind === 'image' && f.asset === asset) ops.push({ op: f.fit === undefined ? 'add' : 'replace', path: pointer('meta', 'fields', i, 'fit'), value: fit }); });
+  return ops;
+}
+
+/** a picture's framing as its layers have it */
+export const fitOf = (doc: TrammeDoc, asset: string): 'cover' | 'contain' => {
+  for (const l of Object.values(doc.compositions[doc.root]?.layers ?? {})) {
+    const props = (l.props ?? {}) as Record<string, unknown>;
+    if (Object.values(props).includes(asset) && props.fit === 'contain') return 'contain';
+  }
+  return 'cover';
+};
+
+/** how long the film can be made: its last scene held from 2 s to 20 s more than it is, within the declared bounds */
+export function lengthBounds(doc: TrammeDoc): { min: number; max: number; now: number } {
+  const root = doc.compositions[doc.root], now = root.duration;
+  let last = 0;
+  for (const l of Object.values(root.layers)) if (Math.abs((l.out ?? now) - now) < 1e-3 && (l.in ?? 0) > 0) last = Math.max(last, l.in ?? 0);
+  const declared = doc.meta.fields?.find((f) => f.kind === 'duration') as { min?: number; max?: number } | undefined;
+  const min = Math.max(declared?.min ?? 0, +(last + 2).toFixed(2)), max = Math.max(min, Math.min(declared?.max ?? Infinity, +(now + 20).toFixed(2)));
+  return { min, max, now };
+}
+
+/** the film made `seconds` long: its last scene, and what runs to the end (the music, the ground), held longer or less long */
+export function lengthOps(doc: TrammeDoc, seconds: number): Op[] {
+  const root = doc.compositions[doc.root], { min, max, now } = lengthBounds(doc);
+  // a length that is not a number (an emptied or garbled box) changes nothing
+  if (!Number.isFinite(seconds)) return [];
+  const to = +Math.min(max, Math.max(min, seconds)).toFixed(3);
+  if (Math.abs(to - now) < 1e-3) return [];
+  const ops: Op[] = [{ op: 'replace', path: pointer('compositions', doc.root, 'duration'), value: to }];
+  for (const [id, l] of Object.entries(root.layers)) if (l.out !== undefined && Math.abs(l.out - now) < 1e-3) ops.push({ op: 'replace', path: pointer('compositions', doc.root, 'layers', id, 'out'), value: to });
+  return ops;
 }

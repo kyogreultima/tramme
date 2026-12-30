@@ -1,5 +1,6 @@
 // Left column: the layer tree, the assets and the design tokens.
 
+import { FillPanel } from './FillPanel.tsx';
 import { isSubtitleFile, SUBTITLE_EXTENSIONS } from '@tramme/interop';
 import { attachSubtitles } from '../subtitles-import.ts';
 import { openMusicFit } from './MusicFit.tsx';
@@ -70,7 +71,7 @@ import { savingPreset } from './SavePreset.tsx';
 import { correctingCaptions } from './CaptionsEditor.tsx';
 import { TextsPanel } from './TextsPanel.tsx';
 
-const tab = signal<'layers' | 'assets' | 'tokens' | 'library' | 'texts'>('layers');
+export const tab = signal<'fill' | 'layers' | 'assets' | 'tokens' | 'library' | 'texts'>('layers');
 
 /** the Library shown, on one of its tabs (the panel's tab, or the phone's Effects tab where the panel is not) */
 export function showLibrary(at?: ShelfTab) {
@@ -1115,18 +1116,20 @@ export function LeftPanel() {
       <div class="panel-head left-head" ref={head}>
         <Seg value={current} role="tablist"
           options={[
+            { value: 'fill', label: t('fill.title'), icon: 'edit', tour: 'left-tab-fill' },
             { value: 'layers', label: t('common.layers'), icon: 'layers', tour: 'left-tab-layers' },
             { value: 'assets', label: t('panel.assets'), icon: 'folder', tour: 'left-tab-assets' },
             { value: 'tokens', label: t('panel.tokens'), icon: 'palette', tour: 'left-tab-tokens' },
             { value: 'library', label: t('shelf.title'), icon: 'grid4', tour: 'left-tab-library' },
             { value: 'texts', label: t('texts.title'), icon: 'text', tour: 'left-tab-texts' },
           ]}
-          onChange={(v) => { tab.value = v as 'layers' | 'assets' | 'tokens' | 'library' | 'texts'; }} />
+          onChange={(v) => { tab.value = v as 'fill' | 'layers' | 'assets' | 'tokens' | 'library' | 'texts'; }} />
         <span class="grow" />
         {current === 'layers' && <button class="icon-btn sm" title={t('panel.addALayer')} onClick={(e) => addLayerMenu(e)}><Icon name="plus" /></button>}
       </div>
       {current === 'layers' && <div class="panel-body" onClick={(e) => { if (e.target === e.currentTarget) select([]); }}><CompTrail /><LayerTree /></div>}
       {current === 'texts' && <div class="panel-body"><TextsPanel /></div>}
+      {current === 'fill' && <div class="panel-body"><FillPanel /></div>}
       {current === 'assets' && <Assets />}
       {current === 'tokens' && <Tokens />}
       {current === 'library' && <ShelfPanel />}

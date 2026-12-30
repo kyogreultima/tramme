@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyOps, validate } from '@tramme/core';
 import { buildFilm, FILMS } from '../src/films.ts';
-import { advisedLength, derivedFields, fieldsOf } from '../src/template-fields.ts';
+import { advisedLength, derivedFields, fieldsOf, fitOf, fitOps, lengthBounds, lengthOps, swapAssetOps } from '../src/template-fields.ts';
 import { editorRegistry } from '../src/vocabulary.ts';
 
 describe('the fields of a template', () => {
@@ -40,5 +40,31 @@ describe('the fields of a template', () => {
     delete bare.meta.fields;
     expect(derivedFields(bare, reg)).toEqual(doc.meta.fields);
     expect(fieldsOf(bare, reg).map((x) => x.field)).toEqual(fieldsOf(doc, reg).map((x) => x.field));
+  });
+
+  it('fill in: a picture swapped everywhere it shows, framed, the film held longer or shorter (plan S2.2)', async () => {
+    const reg = editorRegistry();
+    const doc = await buildFilm(FILMS.find((f) => f.id === 'property')!, '9:16', reg);
+    const mine = structuredClone(doc);
+    mine.assets.mine = { type: 'image', src: 'assets/mine.png', name: 'Mine' };
+    const swapped = applyOps(mine, swapAssetOps(mine, 'picture-house', 'mine')).doc;
+    expect(validate(swapped, reg)).toEqual([]);
+    expect(JSON.stringify(swapped.compositions).includes('"picture-house"')).toBe(false);
+    expect(swapped.meta.fields!.some((f) => f.kind === 'image' && f.asset === 'mine')).toBe(true);
+    expect(fitOf(swapped, 'mine')).toBe('cover');
+    const framed = applyOps(swapped, fitOps(swapped, 'mine', 'contain')).doc;
+    expect(fitOf(framed, 'mine')).toBe('contain');
+    expect(framed.meta.fields!.find((f) => f.kind === 'image' && f.asset === 'mine')).toMatchObject({ fit: 'contain' });
+    // the length: the last scene and the music held to the new end, within the bounds
+    const { min, max, now } = lengthBounds(doc);
+    expect(min).toBeGreaterThan(2);
+    expect(max).toBeCloseTo(now + 20, 3);
+    const longer = applyOps(doc, lengthOps(doc, now + 6)).doc, root = longer.compositions[longer.root];
+    expect(root.duration).toBeCloseTo(now + 6, 3);
+    expect(root.layers.music.out).toBeCloseTo(now + 6, 3);
+    expect(validate(longer, reg)).toEqual([]);
+    expect(applyOps(doc, lengthOps(doc, 1)).doc.compositions[doc.root].duration).toBeCloseTo(min, 3);
+    expect(lengthOps(doc, now)).toEqual([]);
+    expect(lengthOps(doc, Number('2x'))).toEqual([]);
   });
 });

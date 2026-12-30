@@ -5,6 +5,7 @@
 // it proposes, to keep, set aside or do again another way. The thread itself
 // is shared with the atelier's assistant (thread.tsx).
 
+import { FillPanel } from './FillPanel.tsx';
 import { aiRoute, chats, openChat } from '../ai/index.ts';
 import { ago } from '../model.ts';
 import { notes, studio } from '../studio.ts';
@@ -50,14 +51,15 @@ export function SidePanel() {
           options={[
             { value: 'notes', label: t('studio.notes'), count },
             { value: 'direction', label: t('studio.direction.title'), tour: 'direction-tab' },
+            { value: 'fill', label: t('fill.title'), tour: 'fill-tab' },
           ]}
-          onChange={(v) => { studio.panel.value = v as 'notes' | 'direction'; }} />
+          onChange={(v) => { studio.panel.value = v as 'notes' | 'direction' | 'fill'; }} />
         <span class="grow" />
         <ConversationTools />
       </div>
       {/* what is being retouched sits here, beside the film: it never covers the picture nor takes its room */}
       <div class="side-retouch"><AreaReview /><RetouchList /></div>
-      {panel === 'notes' ? <Thread empty={<Empty />} /> : <div class="side-body"><Direction /></div>}
+      {panel === 'notes' ? <Thread empty={<Empty />} /> : panel === 'fill' ? <div class="side-body"><FillPanel /></div> : <div class="side-body"><Direction /></div>}
     </aside>
   );
 }

@@ -5403,5 +5403,32 @@
       "name": "The Long Road",
       "date": "In cinemas 12 July"
     }
+  },
+  "fill": {
+    "title": "Fill",
+    "hint": "The template's words, pictures and colours, in the order of the film.",
+    "full": "Full mode",
+    "textN": "Text {n}",
+    "pictureN": "Picture {n}",
+    "logo": "Logo",
+    "music": "Music",
+    "length": "Length",
+    "goTo": "Show this moment of the film",
+    "accent": "Accent colour",
+    "background": "Background",
+    "ink": "Text colour",
+    "accent2": "Second accent",
+    "colourChanged": "Change a brand colour",
+    "seconds": "{min} to {max} s",
+    "lengthChanged": "Change the film's length",
+    "textChanged": "Fill in a text",
+    "tooLong": "Longer than {n} letters: it may not fit",
+    "replace": "Replace",
+    "fromProject": "From the project…",
+    "replaced": "Replace a picture or a sound",
+    "framing": "Framing",
+    "cover": "Fill the frame",
+    "contain": "Whole picture",
+    "framed": "Frame a picture"
   }
 }

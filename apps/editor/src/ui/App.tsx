@@ -3,13 +3,15 @@
 // and timeline | inspector over assistant. Under 760 px its panels become
 // tabs below the viewport, Effects among them (what can be added, as tiles).
 
+import { useEffect } from 'preact/hooks';
 import { S } from '../state.ts';
 import { prefs } from '../settings.ts';
 import { Assistant } from './Assistant.tsx';
 import { useSize } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { Inspector } from './Inspector.tsx';
-import { LeftPanel } from './LeftPanel.tsx';
+import { LeftPanel, tab as leftTab } from './LeftPanel.tsx';
+import { studio } from '../studio.ts';
 import { ShelfPanel } from './Shelf.tsx';
 import { Overlays, useShortcuts } from './shell.tsx';
 import { Studio } from './Studio.tsx';
@@ -66,5 +68,12 @@ function Atelier() {
 export function App() {
   // files from the desktop taken anywhere in the open project, a veil saying where they go (plan C16)
   useFileDrops();
+  // a project made from a template opens on what to fill in (plan S2.2)
+  const project = S.project.value?.id;
+  useEffect(() => {
+    if (!project || !S.doc.peek().meta.fields?.length) return;
+    studio.panel.value = 'fill';
+    leftTab.value = 'fill';
+  }, [project]);
   return <>{prefs.value.view === 'studio' ? <Studio /> : <Atelier />}<DropVeil /></>;
 }
