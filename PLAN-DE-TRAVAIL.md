@@ -2268,6 +2268,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **R6 · Demander depuis un calque** `amélioration` `lu` `M`
   - Clic droit → « Demander… » avec des demandes prêtes selon le type (« Rends-le plus lisible », « Anime l'entrée », « Trois variantes »), réponse sur le calque seulement, variantes côte à côte dans l'image. Les gestes courants (aligner, durée, couleur, répéter) se font **sans** modèle.
+  - Découpée en deux sous-cases :
+  - [ ] **R6.1** Le menu « Demander… » du calque : les gestes courants faits sur place sans modèle (aligner, durée, couleur, répéter), puis des demandes prêtes selon le type envoyées à l'assistant avec ce seul calque pour champ : ses changements refusés hors du calque (il peut en ajouter de nouveaux).
+  - [ ] **R6.2** « Trois variantes » : les variantes que l'assistant propose (de nouveaux calques nommés d'après le calque) montrées côte à côte dans l'image, chacune gardée d'un geste à la place du calque, les autres retirées.
 
 - [ ] **R7 · Quand ça échoue** `amélioration` `lu` `M`
   - Trois phrases : ce qui s'est passé, ce qui est gardé, quoi faire. Cas à traiter un par un, avec un faux fournisseur : clé absente ou refusée, quota atteint, réseau coupé, fournisseur en panne, réponse coupée, outil qui échoue trois fois, document changé pendant le tour, onglet fermé (reprise exacte : `safe-projects` et `ai/failures.ts` font déjà une partie).
