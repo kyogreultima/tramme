@@ -2,7 +2,7 @@
 // into one shape the maps pack draws: its lines (longitude, latitude), its named points, its name. The file stays as it
 // came beside the JSON it is read into, as a table does (plan P1).
 
-export type TrackKind = 'gpx' | 'kml' | 'geojson';
+export type TrackKind = 'gpx' | 'kml' | 'geojson' | 'osm';
 export interface TrackPoint { name: string; lon: number; lat: number }
 export interface TrackFile {
   format: 'tramme/track';
@@ -84,11 +84,11 @@ function readGeoJson(text: string) {
 /** the kind of route a file holds, by its extension; null for any other file */
 export function trackKind(name: string): TrackKind | null {
   const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase();
-  return ext === 'gpx' ? 'gpx' : ext === 'kml' ? 'kml' : ext === 'geojson' ? 'geojson' : null;
+  return ext === 'gpx' ? 'gpx' : ext === 'kml' ? 'kml' : ext === 'geojson' ? 'geojson' : ext === 'osm' ? 'osm' : null;
 }
 
 /** a route file read into its lines and points, thinned to what a map shows; an error when it holds no line and no point */
-export function readTrack(text: string, kind: TrackKind, fallbackName = ''): TrackFile {
+export function readTrack(text: string, kind: Exclude<TrackKind, 'osm'>, fallbackName = ''): TrackFile {
   const read = kind === 'gpx' ? readGpx(text) : kind === 'kml' ? readKml(text) : readGeoJson(text);
   if (!read.lines.length && !read.points.length) throw new Error('no route and no point in this file');
   return {
@@ -97,4 +97,61 @@ export function readTrack(text: string, kind: TrackKind, fallbackName = ''): Tra
     lines: read.lines.map((l) => thinLine(l)),
     points: read.points.map((p) => ({ name: p.name, lon: q(p.lon), lat: q(p.lat) })),
   };
+}
+
+// ── streets (plan P7.5) ──────────────────────────────────────
+/** what a street plan draws, by kind: roads by their size, paths, rails, rivers; and areas of water, green and buildings */
+export type StreetKind = 'major' | 'mid' | 'minor' | 'path' | 'rail' | 'river' | 'water' | 'green' | 'building';
+export interface StreetsFile {
+  format: 'tramme/streets';
+  name: string;
+  /** west, south, east, north */
+  bounds: [number, number, number, number];
+  /** the lines and areas of each kind, as longitude-latitude points */
+  ways: Partial<Record<StreetKind, [number, number][][]>>;
+  /** what OpenStreetMap's licence (ODbL) asks to be written wherever its data is shown */
+  attribution: string;
+  source?: string;
+}
+export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
+
+const HIGHWAY: Record<string, StreetKind> = {
+  motorway: 'major', trunk: 'major', primary: 'major', motorway_link: 'major', trunk_link: 'major', primary_link: 'major',
+  secondary: 'mid', tertiary: 'mid', secondary_link: 'mid', tertiary_link: 'mid',
+  residential: 'minor', unclassified: 'minor', living_street: 'minor', service: 'minor', road: 'minor',
+  footway: 'path', path: 'path', cycleway: 'path', pedestrian: 'path', steps: 'path', track: 'path', bridleway: 'path',
+};
+/** a way's kind by its tags, null for one a street plan leaves out (a boundary, a power line) */
+export function streetKind(tags: Record<string, string>): StreetKind | null {
+  if (tags.building) return 'building';
+  if (tags.natural === 'water' || tags.waterway === 'riverbank' || tags.landuse === 'reservoir' || tags.landuse === 'basin') return 'water';
+  if (tags.waterway === 'river' || tags.waterway === 'stream' || tags.waterway === 'canal') return 'river';
+  if (tags.leisure === 'park' || tags.leisure === 'garden' || tags.landuse === 'grass' || tags.landuse === 'forest' || tags.natural === 'wood' || tags.landuse === 'cemetery') return 'green';
+  if (tags.railway === 'rail' || tags.railway === 'light_rail' || tags.railway === 'tram' || tags.railway === 'subway') return 'rail';
+  return tags.highway ? HIGHWAY[tags.highway] ?? null : null;
+}
+
+/** an OpenStreetMap export (.osm, from the site's Export button) read into the ways a street plan draws */
+export function readStreets(xml: string, fallbackName = ''): StreetsFile {
+  const nodes = new Map<string, [number, number]>();
+  for (const m of xml.matchAll(/<node\b([^>]*?)\/?>/g)) {
+    const id = /\bid\s*=\s*["']([^"']+)["']/.exec(m[1])?.[1], lon = attr(m[1], 'lon'), lat = attr(m[1], 'lat');
+    if (id && valid(lon, lat)) nodes.set(id, [q(lon), q(lat)]);
+  }
+  const ways: Partial<Record<StreetKind, [number, number][][]>> = {};
+  for (const m of xml.matchAll(/<way\b[^>]*>([\s\S]*?)<\/way>/g)) {
+    const tags: Record<string, string> = {};
+    for (const t of m[1].matchAll(/<tag\b[^>]*\bk\s*=\s*["']([^"']*)["'][^>]*\bv\s*=\s*["']([^"']*)["'][^>]*\/?>/g)) tags[decodeXml(t[1])] = decodeXml(t[2]);
+    const kind = streetKind(tags);
+    if (!kind) continue;
+    const pts = [...m[1].matchAll(/<nd\b[^>]*\bref\s*=\s*["']([^"']+)["']/g)].map((n) => nodes.get(n[1])).filter((p): p is [number, number] => !!p);
+    if (pts.length > 1) (ways[kind] ??= []).push(pts);
+  }
+  if (!Object.keys(ways).length) throw new Error('no street, water or building in this file');
+  const b = /<bounds\b([^>]*)\/?>/.exec(xml)?.[1];
+  const all = Object.values(ways).flat(2) as [number, number][];
+  const bounds: [number, number, number, number] = b && valid(attr(b, 'minlon'), attr(b, 'minlat'))
+    ? [attr(b, 'minlon'), attr(b, 'minlat'), attr(b, 'maxlon'), attr(b, 'maxlat')]
+    : [Math.min(...all.map((p) => p[0])), Math.min(...all.map((p) => p[1])), Math.max(...all.map((p) => p[0])), Math.max(...all.map((p) => p[1]))];
+  return { format: 'tramme/streets', name: fallbackName, bounds, ways, attribution: OSM_ATTRIBUTION };
 }

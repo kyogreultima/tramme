@@ -317,6 +317,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Maps: places and countries found and written in French (Natural Earth names, the browser's own country names).
 - Maps: values as proportional bubbles, and routes brought in from GPX, KML or GeoJSON drawn on along their length.
 - Maps: a turning globe cut cleanly at its rim, meridians and parallels, and shaded relief from NASA Blue Marble.
+- Maps: street plans from OpenStreetMap exports with their credit, and insets for far places such as France's overseas départements.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

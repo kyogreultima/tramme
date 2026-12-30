@@ -5,7 +5,7 @@
 
 import { signal } from '@preact/signals';
 import { pointer, type Asset } from '@tramme/core';
-import { readTableFile, readTrack, tableFile, tableKind, trackKind, type TrackFile, type ReadTable, type Separator, type TableEncoding, type TableOptions } from '@tramme/project';
+import { readTableFile, readTrack, tableFile, tableKind, trackKind, readStreets, type TrackFile, type StreetsFile, type ReadTable, type Separator, type TableEncoding, type TableOptions } from '@tramme/project';
 import { fileProject, requireFileProject, safeName, takenPaths, upload } from './files.ts';
 import { freshId } from './model.ts';
 import { commit, S, toast } from './state.ts';
@@ -120,11 +120,14 @@ export async function importDataPair(fileName: string, bytes: Blob | Uint8Array,
 export async function importTrack(file: File): Promise<string | null> {
   const kind = trackKind(file.name);
   if (!kind) return null;
-  let read: TrackFile;
-  try { read = readTrack(await file.text(), kind, file.name.replace(/\.[^.]+$/, '')); }
+  const stem = file.name.replace(/\.[^.]+$/, '');
+  let read: TrackFile | StreetsFile;
+  // an OpenStreetMap export is a street plan (plan P7.5), the rest routes
+  try { read = kind === 'osm' ? readStreets(await file.text(), stem) : readTrack(await file.text(), kind, stem); }
   catch (e) { toast(t('panel.couldNotImportName', { name: file.name, error: (e as Error).message }), 'error'); return null; }
-  const id = await importDataPair(file.name, file, (source) => ({ ...read, source }), 'route', t('tracks.importName', { name: read.name }));
-  if (id) toast(t('tracks.imported', { name: read.name, lines: read.lines.length, points: read.points.length }), 'info', 8000);
+  const id = await importDataPair(file.name, file, (source) => ({ ...read, source }), kind === 'osm' ? 'streets' : 'route', t('tracks.importName', { name: read.name }));
+  if (id && read.format === 'tramme/track') toast(t('tracks.imported', { name: read.name, lines: read.lines.length, points: read.points.length }), 'info', 8000);
+  if (id && read.format === 'tramme/streets') toast(t('tracks.streets', { name: read.name, ways: Object.values(read.ways).reduce((n, l) => n + (l?.length ?? 0), 0) }), 'info', 8000);
   return id;
 }
 

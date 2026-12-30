@@ -1,7 +1,7 @@
 // Routes brought in (plan P7.3): a GPX, a KML and a GeoJSON read into the lines and points the maps pack draws.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { readTrack, thinLine, trackKind, TRACK_POINTS_MAX, formatOf } from '../src/index.ts';
+import { readTrack, readStreets, streetKind, thinLine, trackKind, TRACK_POINTS_MAX, formatOf, OSM_ATTRIBUTION } from '../src/index.ts';
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/tracks/${name}`, import.meta.url), 'utf8');
 
@@ -42,5 +42,19 @@ describe('routes brought in', () => {
     expect(thin[0]).toEqual([0, 0]);
     expect(thin[thin.length - 1]).toEqual([10, 0]);
     expect(() => readTrack('<gpx></gpx>', 'gpx')).toThrow(/no route/);
+  });
+
+  it('reads an OpenStreetMap export into a street plan, by kind, with its credit (plan P7.5)', () => {
+    expect(trackKind('quartier.osm')).toBe('osm');
+    const st = readStreets(fixture('quartier.osm'), 'quartier');
+    expect(st).toMatchObject({ format: 'tramme/streets', name: 'quartier', bounds: [2.42, 6.36, 2.44, 6.37], attribution: OSM_ATTRIBUTION });
+    expect(st.ways.major).toEqual([[[2.42, 6.365], [2.44, 6.365]]]);
+    expect(st.ways.minor).toEqual([[[2.43, 6.36], [2.43, 6.37]]]);
+    expect(st.ways.building![0]).toHaveLength(4);
+    // a boundary is no street
+    expect(Object.keys(st.ways).sort()).toEqual(['building', 'major', 'minor']);
+    expect(streetKind({ waterway: 'river' })).toBe('river');
+    expect(streetKind({ leisure: 'park' })).toBe('green');
+    expect(() => readStreets('<osm></osm>')).toThrow(/no street/);
   });
 });

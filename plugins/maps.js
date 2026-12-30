@@ -290,6 +290,71 @@ function drawRelief(ctx, relief, p, center, w) {
   }
 }
 
+/** the countries and the regions of a scene (the map's, or an inset's): their rings even-odd, so a hole stays a hole */
+function drawAreas(ctx, scene, p, values, w) {
+  for (const c of scene.countries) {
+    if (!c.rings.length) continue;
+    ctx.beginPath();
+    for (const r of c.rings) { r.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.closePath(); }
+    ctx.fillStyle = values?.fill.get(c.name) ?? (c.hi ? p.accent : p.land); ctx.fill('evenodd');
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  // the regions over their countries (plan P7.1): each filled by its value or its highlight, its border fine
+  for (const r of scene.regions) {
+    if (!r.rings.length) continue;
+    ctx.beginPath();
+    for (const ring of r.rings) { ring.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.closePath(); }
+    const fill = values?.fill.get(r.id) ?? (r.hi ? p.accent : null);
+    if (fill) { ctx.fillStyle = fill; ctx.fill('evenodd'); }
+    ctx.strokeStyle = p.plate; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(0.6, w * 0.0006); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+}
+
+/** how a street plan draws each kind (plan P7.5): an area's fill, or a line's width in frame widths and its look */
+export const STREET_STYLE = {
+  green: { area: true, fill: 'rgba(80,160,90,0.30)' },
+  water: { area: true, fill: 'rgba(70,130,200,0.55)' },
+  building: { area: true, fill: 'rgba(255,255,255,0.10)' },
+  river: { width: 0.003, stroke: 'rgba(70,130,200,0.8)' },
+  rail: { width: 0.0014, stroke: 'rgba(255,255,255,0.45)', dash: [6, 4] },
+  path: { width: 0.0008, stroke: 'rgba(255,255,255,0.35)', dash: [3, 3] },
+  minor: { width: 0.0016, stroke: 'rgba(255,255,255,0.55)' },
+  mid: { width: 0.0028, stroke: 'rgba(255,255,255,0.75)' },
+  major: { width: 0.0042, stroke: 'rgba(255,255,255,0.95)' },
+};
+function drawStreets(ctx, streets, p, center, w) {
+  const order = ['green', 'water', 'building', 'river', 'rail', 'path', 'minor', 'mid', 'major'];
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const kind of order) {
+    const st = STREET_STYLE[kind], list = streets.ways?.[kind] ?? [];
+    if (!list.length) continue;
+    ctx.beginPath();
+    for (const way of list) {
+      let pen = false;
+      for (const ll of way) { const f = toFrame(p.projection, ll, center, p.zoom, w); if (!f) { pen = false; continue; } if (pen) ctx.lineTo(f[0], f[1]); else { ctx.moveTo(f[0], f[1]); pen = true; } }
+      if (st.area) ctx.closePath();
+    }
+    if (st.area) { ctx.fillStyle = st.fill; ctx.fill('evenodd'); }
+    else { ctx.strokeStyle = st.stroke; ctx.lineWidth = Math.max(0.6, w * st.width); ctx.setLineDash((st.dash ?? []).map((d) => d * Math.max(1, w / 960))); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  ctx.restore();
+}
+
+/** where the insets stand (plan P7.5): boxes along the frame's edge from their corner, the first in the corner itself */
+export function insetBoxes(insets, w, h, share = 0.22) {
+  const count = {}, out = [];
+  const bh = h * share, bw = bh * 1.15, gap = h * 0.02, margin = Math.min(w, h) * 0.04;
+  for (const ins of insets ?? []) {
+    const at = ['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(ins.at) ? ins.at : 'bottom-left';
+    const k = (count[at] = (count[at] ?? -1) + 1);
+    const left = at.endsWith('left'), top = at.startsWith('top');
+    const x = left ? -w / 2 + margin + k * (bw + gap) : w / 2 - margin - bw - k * (bw + gap);
+    const y = top ? -h / 2 + margin : h / 2 - margin - bh;
+    out.push({ ...ins, x, y, w: bw, h: bh });
+  }
+  return out;
+}
+
 /** the share of the progress each route draws in: route i from i/n to (i+1)/n */
 export const routeShare = (progress, i, n) => Math.max(0, Math.min(1, progress * Math.max(1, n) - i));
 
@@ -427,7 +492,7 @@ const mapView = {
     projection: { type: 'enum', default: 'naturalEarth', options: ['equirect', 'naturalEarth', 'mercator', 'ortho'], label: 'Projection', animatable: false },
     centerX: { type: 'number', default: 0, min: -180, max: 180, unit: '°', label: 'Centre lon' },
     centerY: { type: 'number', default: 20, min: -90, max: 90, unit: '°', label: 'Centre lat' },
-    zoom: { type: 'number', default: 1, min: 0.5, max: 64, step: 0.01, unit: 'x', label: 'Zoom', description: '1: the whole world fits the frame' },
+    zoom: { type: 'number', default: 1, min: 0.5, max: 200000, step: 0.01, unit: 'x', label: 'Zoom', description: '1: the whole world fits the frame; tens of thousands: a street plan' },
     spin: { type: 'number', default: 0, min: -90, max: 90, unit: '°/s', label: 'Spin', animatable: false, description: 'the globe turning (or the map sliding) this many degrees a second; negative: westwards' },
     graticule: { type: 'bool', default: false, label: 'Meridians and parallels', animatable: false },
     relief: { type: 'asset', assetType: 'json', default: null, nullable: true, label: 'Relief', animatable: false, description: 'the shaded relief the tool writes (from NASA Blue Marble), lighting and shading the map' },
@@ -449,6 +514,8 @@ const mapView = {
     legend: { type: 'bool', default: true, label: 'Legend', group: 'Values', animatable: false },
     valueShape: { type: 'enum', default: 'fill', options: ['fill', 'bubbles'], label: 'Show values as', group: 'Values', animatable: false, description: 'the countries or regions filled, or a bubble on each whose area is its value (also at a row\'s own lon and lat)' },
     bubbleSize: { type: 'number', default: 1, min: 0.1, max: 4, step: 0.05, unit: 'x', label: 'Bubble size', group: 'Values' },
+    streets: { type: 'asset', assetType: 'json', default: null, nullable: true, label: 'Street plan', animatable: false, description: 'an OpenStreetMap export brought in (.osm): its streets, water, parks and buildings, with the credit its licence asks for' },
+    insets: { type: 'json', shape: 'table', items: { name: { type: 'string', default: '' }, lon: { type: 'number', default: 0 }, lat: { type: 'number', default: 0 }, zoom: { type: 'number', default: 20 }, at: { type: 'string', default: 'bottom-left' } }, default: [], label: 'Insets', animatable: false, description: '[{ name, lon, lat, zoom, at }]: far places in boxes along a corner (at: bottom-left, bottom-right, top-left, top-right)' },
     track: { type: 'asset', assetType: 'json', default: null, nullable: true, label: 'Route', group: 'Route', animatable: false, description: 'a GPX, KML or GeoJSON brought in: its line drawn, its named points pinned' },
     trackProgress: { type: 'number', default: 1, min: 0, max: 1, step: 0.001, label: 'Route drawn', group: 'Route', description: 'how much of the route is drawn, along its length' },
     font: { type: 'asset', assetType: 'font', default: null, nullable: true, label: 'Font', animatable: false },
@@ -494,23 +561,11 @@ const mapView = {
       }
       let reliefData = null;
       if (p.relief) { try { reliefData = host.asset(p.relief); } catch { reliefData = null; } }
-      // the countries: their rings even-odd, so a hole stays a hole
-      for (const c of scene.countries) {
-        if (!c.rings.length) continue;
-        ctx.beginPath();
-        for (const r of c.rings) { r.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.closePath(); }
-        ctx.fillStyle = values?.fill.get(c.name) ?? (c.hi ? p.accent : p.land); ctx.fill('evenodd');
-        ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.stroke();
-      }
-      // the regions over their countries (plan P7.1): each filled by its value or its highlight, its border fine
-      for (const r of scene.regions) {
-        if (!r.rings.length) continue;
-        ctx.beginPath();
-        for (const ring of r.rings) { ring.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.closePath(); }
-        const fill = values?.fill.get(r.id) ?? (r.hi ? p.accent : null);
-        if (fill) { ctx.fillStyle = fill; ctx.fill('evenodd'); }
-        ctx.strokeStyle = p.plate; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(0.6, w * 0.0006); ctx.stroke(); ctx.globalAlpha = 1;
-      }
+      drawAreas(ctx, scene, p, values, w);
+      // a street plan (plan P7.5): its areas, then its ways by size
+      let streets = null;
+      if (p.streets) { try { streets = host.asset(p.streets); } catch { streets = null; } }
+      if (streets?.format === 'tramme/streets') drawStreets(ctx, streets, p, center, w);
       // the relief over land and sea, lighting and shading what is under it
       if (reliefData && (p.reliefAmount ?? 0.6) > 0) {
         ctx.save();
@@ -570,6 +625,22 @@ const mapView = {
         const n = (v) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10));
         ctx.textAlign = 'left'; ctx.fillText(n(values.lo), x, y - 4); ctx.textAlign = 'right'; ctx.fillText(n(values.hi), x + lw, y - 4);
       }
+      // the insets (plan P7.5): far places in their own boxes, drawn from the same shapes at their own centre and zoom
+      for (const box of insetBoxes(Array.isArray(p.insets) ? p.insets : [], w, h)) {
+        ctx.save();
+        ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, Math.min(10, box.w * 0.05));
+        ctx.fillStyle = p.plate; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = Math.max(1, w * 0.0012); ctx.stroke(); ctx.clip();
+        ctx.translate(box.x + box.w / 2, box.y + box.h / 2);
+        const inset = sceneOf({ ...p, centerX: Number(box.lon) || 0, centerY: Number(box.lat) || 0, zoom: Number(box.zoom) || 1, pins: [], routes: [], labels: false }, shapes, box.w, () => 0, labelSize);
+        drawAreas(ctx, inset, p, values, box.w);
+        if (box.name) { ctx.fillStyle = p.ink; ctx.font = `600 ${Math.round(labelSize * 0.65)}px ${family}system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(String(box.name), -box.w / 2 + box.w * 0.06, -box.h / 2 + box.h * 0.05); }
+        ctx.restore();
+      }
+      // the credit OpenStreetMap's licence asks for, wherever its streets show
+      if (streets?.format === 'tramme/streets') {
+        ctx.font = `500 ${Math.round(Math.max(11, labelSize * 0.55))}px ${family}system-ui, sans-serif`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+        ctx.fillStyle = p.ink; ctx.globalAlpha = 0.8; ctx.fillText(streets.attribution || '© OpenStreetMap contributors', w / 2 - Math.min(w, h) * 0.025, h / 2 - Math.min(w, h) * 0.02); ctx.globalAlpha = 1;
+      }
       // the legend of the bubbles: the biggest, with its value
       if (bubbles?.hi > 0 && p.legend) {
         const r = Math.min(w, h) * 0.07 * Math.max(0.1, p.bubbleSize ?? 1), x = -w / 2 + w * 0.04 + r, y = h / 2 - h * 0.05 - r;
@@ -611,6 +682,9 @@ const mapView = {
 
 // ── the tool ─────────────────────────────────────────────────
 const SHOWN_MAX = 40;
+
+/** France's overseas départements for the insets (plan P7.5): their name, their centre and how many degrees each box spans */
+const OVERSEAS = [['Guadeloupe', -61.45, 16.15, 1.2], ['Martinique', -61.02, 14.64, 0.8], ['Guyane', -53.1, 4.0, 4.6], ['La Réunion', 55.53, -21.13, 0.9], ['Mayotte', 45.15, -12.82, 0.5]];
 
 /** the zoom at which points (lon, lat) fill `share` of a w×h frame around their centre, for a projection */
 export function fitZoom(kind, points, center, w, h, share = 0.8) {
@@ -661,6 +735,8 @@ const map = {
       places: { type: 'string', title: 'Places', description: 'the places or countries to show, separated with commas ("Lyon, Montreal, Dakar", "Brazil", "NYC")' },
       route: { type: 'boolean', title: 'Route', description: 'the places joined as great circles, drawn on in order, the camera flying from one to the next' },
       track: { type: 'string', title: 'Route', description: 'a route brought in (a GPX, KML or GeoJSON file, by its asset id or name): the map framed on it, its line drawn on over the shot' },
+      streets: { type: 'string', title: 'Street plan', description: 'an OpenStreetMap export brought in (.osm, by its asset id or name): the map framed on its streets, with the credit its licence asks for' },
+      overseas: { type: 'boolean', title: 'Overseas', description: 'France with its overseas départements (Guadeloupe, Martinique, Guyane, La Réunion, Mayotte) in insets along the bottom left' },
       relief: { type: 'boolean', title: 'Relief', description: 'the mountains and the sea floor shaded on the map (NASA Blue Marble)' },
       spin: { type: 'number', title: 'Spin', description: 'the globe turning, in degrees a second (negative: westwards)' },
       regions: { type: 'boolean', title: 'Regions', description: 'the states, provinces or départements of the countries shown, each drawn with its border; a name among them (or a group, such as Bretagne) is highlighted' },
@@ -682,6 +758,20 @@ const map = {
       try { track = text ? JSON.parse(text) : null; } catch { track = null; }
       if (track?.format !== 'tramme/track') throw new Error(`"${a.track}" is no route brought in — import a GPX, KML or GeoJSON file first`);
     }
+    // a street plan brought in (plan P7.5): the same lookup, its box framing the map
+    let streets = null, streetsId = null;
+    if (a.streets) {
+      const want = fold(a.streets);
+      streetsId = Object.keys(ctx.doc.assets).find((id) => fold(id) === want || fold(ctx.doc.assets[id].name) === want) ?? null;
+      const text = streetsId ? await ctx.readText(ctx.doc.assets[streetsId].src) : null;
+      try { streets = text ? JSON.parse(text) : null; } catch { streets = null; }
+      if (streets?.format !== 'tramme/streets') throw new Error(`"${a.streets}" is no street plan brought in — export the area from openstreetmap.org (Export, .osm) and import the file first`);
+      const [bw, bs, be, bn] = streets.bounds;
+      track = { lines: [[[bw, bs], [be, bn]]], points: [], ...(track ?? {}), name: track?.name ?? streets.name };
+      if (!a.track) trackId = null;
+    }
+    // France with its overseas: its regions, which hold the overseas départements
+    if (a.overseas) { a = { ...a, regions: true }; if (!asks.some((x) => fold(x) === 'france')) asks.push('France'); }
     if (!asks.length && !track) throw new Error('name the places to show');
     const title = asks.length ? asks.join(', ') : String(track.name || a.track);
     // the names written on the map in the project's language (plan P7.2)
@@ -738,11 +828,12 @@ const map = {
     const lons = [...found.map((f) => f.lon), ...trackPts.map((q) => q[0])], lats = [...found.map((f) => f.lat), ...trackPts.map((q) => q[1])];
     const shown = [...found.map((f) => [f.lon, f.lat]), ...trackPts, ...used.filter((c) => found.some((f) => f.kind === 'country' && fold(f.name) === fold(c.name))).flatMap((c) => c.rings.flatMap((r) => r.pts ?? r))];
     const spanLon = Math.max(...shown.map((q) => q[0])) - Math.min(...shown.map((q) => q[0]));
-    const projection = a.projection ?? (spanLon > 200 ? (spanLon > 320 ? 'ortho' : 'naturalEarth') : spanLon < 12 ? 'mercator' : 'naturalEarth');
+    const projection = a.projection ?? (streets ? 'mercator' : spanLon > 200 ? (spanLon > 320 ? 'ortho' : 'naturalEarth') : spanLon < 12 ? 'mercator' : 'naturalEarth');
     const r2 = (v) => Math.round(v * 1000) / 1000;
     const center = [r2(lons.reduce((s, x) => s + x, 0) / lons.length), r2(Math.max(-75, Math.min(75, lats.reduce((s, x) => s + x, 0) / lats.length)))];
     const fit = fitZoom(projection, shown.length > 1 ? shown : [...shown, [center[0] + 10, center[1] + 6], [center[0] - 10, center[1] - 6]], center, comp.width, comp.height);
-    const camZoom = +Math.min(48, Math.max(0.6, fit)).toFixed(3);
+    // a city at most, or a few streets on a street plan
+    const camZoom = +Math.min(streets ? 200000 : 48, Math.max(0.6, fit)).toFixed(3);
     const pins = found.map((f) => ({ name: f.label ?? f.name, lon: f.lon, lat: f.lat }));
     const routes = a.route && pins.length > 1 ? pins.slice(0, -1).map((p, i) => ({ from: [p.lon, p.lat], to: [pins[i + 1].lon, pins[i + 1].lat] })) : [];
     // the asset holds only the shapes shown
@@ -772,8 +863,16 @@ const map = {
       reliefProps = { relief: rid };
     }
     const spinProps = Number.isFinite(a.spin) && a.spin ? { spin: a.spin } : {};
+    const streetsProps = streets ? { streets: streetsId } : {};
+    // the overseas départements, each framed in its box
+    const insets = [];
+    if (a.overseas) {
+      const bh = comp.height * 0.22, bw = bh * 1.15;
+      for (const [name, lon, lat, span] of OVERSEAS) insets.push({ name, lon, lat, zoom: +fitZoom(projection, [[lon - span / 2, lat - span / 2], [lon + span / 2, lat + span / 2]], [lon, lat], bw, bh, 0.85).toFixed(2), at: 'bottom-left' });
+    }
+    const insetProps = insets.length ? { insets } : {};
     // the route draws itself on over most of the shot
-    const trackProps = track ? { track: trackId, trackProgress: { $k: [{ t: 0.3, v: 0 }, { t: +(seconds * 0.85).toFixed(2), v: 1 }] } } : {};
+    const trackProps = track && trackId ? { track: trackId, trackProgress: { $k: [{ t: 0.3, v: 0 }, { t: +(seconds * 0.85).toFixed(2), v: 1 }] } } : {};
     if (routes.length) {
       const near = +Math.min(48, Math.max(camZoom * 2.5, 3)).toFixed(3);
       const flight = flightKeys(pins, near, { center, zoom: camZoom });
@@ -792,7 +891,7 @@ const map = {
       props: {
         shapes: sid, projection, ...camera,
         highlight: regionNames.length ? regionNames : found.filter((f) => f.kind === 'country').map((f) => f.name),
-        pins, routes, ...progress, ...trackProps, ...reliefProps, ...spinProps,
+        pins, routes, ...progress, ...trackProps, ...reliefProps, ...spinProps, ...streetsProps, ...insetProps,
       },
     };
     ops.push({ op: 'add', path: `/compositions/${cid}`, value: { name: `Map · ${title}`, width: comp.width, height: comp.height, fps: comp.fps ?? 30, duration: seconds, background: comp.background, layers: { map: layer }, order: ['map'] } });
@@ -851,12 +950,18 @@ const mapLegibility = {
   },
 };
 
-export const meta = { id: 'tramme/maps', name: 'maps', version: '1.5.0', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
+export const meta = { id: 'tramme/maps', name: 'maps', version: '1.6.0', description: 'Maps, offline: Natural Earth shipped beside the pack, places found by name, great circles and a smooth zoom for the flights', api: 1 };
 export const nodes = [mapView];
 export const tools = [map];
 export const checks = [mapLegibility];
 export const messages = {
   fr: {
+    "1: the whole world fits the frame; tens of thousands: a street plan": "1 : le monde entier dans le cadre ; des dizaines de milliers : un plan de rues",
+    "Street plan": "Plan de rues", "Insets": "Encarts", "Overseas": "Outre-mer",
+    "an OpenStreetMap export brought in (.osm): its streets, water, parks and buildings, with the credit its licence asks for": "un export OpenStreetMap importé (.osm) : ses rues, eaux, parcs et bâtiments, avec le crédit que demande sa licence",
+    "[{ name, lon, lat, zoom, at }]: far places in boxes along a corner (at: bottom-left, bottom-right, top-left, top-right)": "[{ name, lon, lat, zoom, at }] : des lieux lointains dans des encarts le long d’un coin (at : bottom-left, bottom-right, top-left, top-right)",
+    "an OpenStreetMap export brought in (.osm, by its asset id or name): the map framed on its streets, with the credit its licence asks for": "un export OpenStreetMap importé (.osm, par son identifiant ou son nom) : la carte cadrée sur ses rues, avec le crédit que demande sa licence",
+    "France with its overseas départements (Guadeloupe, Martinique, Guyane, La Réunion, Mayotte) in insets along the bottom left": "la France avec ses départements d’outre-mer (Guadeloupe, Martinique, Guyane, La Réunion, Mayotte) en encarts en bas à gauche",
     "Spin": "Rotation", "Meridians and parallels": "Méridiens et parallèles", "Relief": "Relief", "Relief strength": "Force du relief",
     "the globe turning (or the map sliding) this many degrees a second; negative: westwards": "le globe qui tourne (ou la carte qui glisse) de tant de degrés par seconde ; négatif : vers l’ouest",
     "the shaded relief the tool writes (from NASA Blue Marble), lighting and shading the map": "le relief ombré que l’outil écrit (d’après Blue Marble de la NASA), qui éclaire et ombre la carte",
@@ -879,7 +984,6 @@ export const messages = {
     'Accent': 'Accent', 'Labels': 'Étiquettes', 'Pin labels': 'Étiquettes des épingles', 'Font': 'Police', 'Places': 'Lieux',
     'Route': 'Route', 'Detail': 'Détail', 'Seconds': 'Secondes',
     'the asset the tool writes: the countries this map shows': 'l’asset que l’outil écrit : les pays que cette carte montre',
-    '1: the whole world fits the frame': '1 : le monde entier tient dans le cadre',
     'Values': 'Valeurs', 'Country column': 'Colonne des pays', 'Value column': 'Colonne des valeurs', 'Lowest': 'Le plus bas', 'Highest': 'Le plus haut', 'Legend': 'Légende',
     'a table of the project: a value for some countries, which colours them': 'un tableau du projet : une valeur pour des pays, qui les colore',
     'the column of the countries (ISO code such as FR, or English name); empty: the first column of words': 'la colonne des pays (code ISO comme FR, ou nom anglais) ; vide : la première colonne de mots',

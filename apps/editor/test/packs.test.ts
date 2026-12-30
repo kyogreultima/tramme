@@ -8,7 +8,7 @@ import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, valida
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
 import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel, labelPlan, outsideLabels, marksOf, contrast as chartContrast, inkOn, lookOf, STYLES, tweenSeries, revealRank, focusAlpha, rectOutline, sliceOutline } from '../../../plugins/charts.js';
-import { valuesByCountry, unpackRing, regionNamed, regionId, countryName, isoOf, bubblesOf, trackSoFar, spunLon } from '../../../plugins/maps.js';
+import { valuesByCountry, unpackRing, regionNamed, regionId, countryName, isoOf, bubblesOf, trackSoFar, spunLon, insetBoxes } from '../../../plugins/maps.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
@@ -837,6 +837,27 @@ describe('maps', () => {
     const layer: any = Object.values((out.ops as any[]).find((o) => o.path.startsWith('/compositions/') && o.value.layers)!.value.layers)[0];
     expect(layer.props.relief).toBe('maps-relief');
     expect(layer.props.spin).toBe(12);
+  });
+
+  it('frames a street plan and sets the overseas of France in insets (plan P7.5)', async () => {
+    const boxes = insetBoxes([{ at: 'bottom-left' }, { at: 'bottom-left' }, { at: 'top-right' }, { at: 'nowhere' }], 1920, 1080);
+    expect(boxes[0].x).toBeCloseTo(-960 + 43.2);
+    expect(boxes[1].x).toBeGreaterThan(boxes[0].x + boxes[0].w);
+    expect(boxes[2].x + boxes[2].w).toBeCloseTo(960 - 43.2);
+    expect(boxes[2].y).toBeLessThan(0);
+    expect(boxes[3].x).toBeGreaterThan(boxes[1].x);
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 6 });
+    (doc as any).assets.quartier = { type: 'json', src: 'assets/data/quartier.json', name: 'Quartier' };
+    const plan = { format: 'tramme/streets', name: 'Quartier', bounds: [2.42, 6.36, 2.44, 6.37], ways: { major: [[[2.42, 6.365], [2.44, 6.365]]] }, attribution: '© OpenStreetMap contributors' };
+    const out = await runTool(maps.tools[0], doc, { streets: 'Quartier' }, { extra: { readText: async (p: string) => (p === 'assets/data/quartier.json' ? JSON.stringify(plan) : null) } });
+    const layer: any = Object.values((out.ops as any[]).find((o) => o.path.startsWith('/compositions/') && o.value.layers)!.value.layers)[0];
+    expect(layer.props).toMatchObject({ streets: 'quartier', projection: 'mercator' });
+    expect(layer.props.zoom).toBeGreaterThan(1000);
+    expect(Math.abs(layer.props.centerX - 2.43)).toBeLessThan(0.01);
+    const fr = await runTool(maps.tools[0], doc, { places: 'Paris', overseas: true });
+    const map: any = Object.values((fr.ops as any[]).find((o) => o.path.startsWith('/compositions/') && o.value.layers)!.value.layers)[0];
+    expect(map.props.insets.map((x: any) => x.name)).toEqual(['Guadeloupe', 'Martinique', 'Guyane', 'La Réunion', 'Mayotte']);
+    expect(map.props.insets.every((x: any) => x.zoom > 20)).toBe(true);
   });
 
   it('projects the world it says, the globe refusing its far side', () => {

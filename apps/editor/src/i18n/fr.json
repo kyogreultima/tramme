@@ -2037,6 +2037,7 @@
   },
   "tracks": {
       "importName": "Importer l’itinéraire {name}",
+      "streets": "{name} : un plan de {ways} voies importé, à dessiner sur une carte (© les contributeurs d’OpenStreetMap)",
       "imported": "{name} : {lines} tracé(s) et {points} point(s) importés, à dessiner sur une carte"
   },
   "tables": {

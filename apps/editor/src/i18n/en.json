@@ -2037,6 +2037,7 @@
   },
   "tracks": {
       "importName": "Bring in the route {name}",
+      "streets": "{name}: a street plan of {ways} ways brought in, to draw on a map (© OpenStreetMap contributors)",
       "imported": "{name}: {lines} line(s) and {points} point(s) brought in, to draw on a map"
   },
   "tables": {

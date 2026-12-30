@@ -79,3 +79,45 @@ describe.skipIf(!CHROME)('a turning globe and the relief', () => {
     expect(spread(shaded)).toBeGreaterThan(8);
   }, 90_000);
 });
+
+describe.skipIf(!CHROME)('a street plan and insets', () => {
+  let page: AuditPage, units: typeof import('../../../scripts/audit/units.ts');
+  beforeAll(async () => { units = await import('../../../scripts/audit/units.ts'); page = await units.openAuditPage(); }, 120_000);
+  afterAll(async () => { await page?.close(); });
+  const W = 960, H = 540;
+  const json = (v: unknown) => `data:application/json,${encodeURIComponent(JSON.stringify(v))}`;
+  const shot = async (props: any, assets: Record<string, string>) => {
+    const doc: any = units.docOf(units.units.find((x) => x.name === 'map.view')!, { plate: '#000000', land: '#202020', labels: false, legend: false, accent: '#FF0000', ink: '#FFFFFF', ...props });
+    for (const [id, src] of Object.entries(assets)) doc.assets[id] = { type: 'json', src };
+    doc.compositions.main.layers.a.props.shapes = 'shapes';
+    doc.compositions.main.background = '#000000';
+    await page.call('open', doc, { raster: 'cpu' });
+    const r = await page.call('still', 1);
+    expect(r.errors).toEqual([]);
+    return page.pixels(r.url, W, H);
+  };
+
+  it('draws the streets of an OpenStreetMap export, with its credit', async () => {
+    const plan = { format: 'tramme/streets', name: 'q', bounds: [2.42, 6.36, 2.44, 6.37], ways: { major: [[[2.42, 6.365], [2.44, 6.365]]], minor: [[[2.43, 6.36], [2.43, 6.37]]] }, attribution: '© OpenStreetMap contributors' };
+    const px = await shot({ projection: 'mercator', centerX: 2.43, centerY: 6.365, zoom: 12000, streets: 'plan' }, { shapes: json({ countries: [] }), plan: json(plan) });
+    const lit = (x: number, y: number) => px[(y * W + x) * 3] > 100;
+    // the boulevard across the middle, the street down it
+    expect(lit(200, 270) || lit(200, 269) || lit(200, 271)).toBe(true);
+    expect(lit(480, 120) || lit(479, 120) || lit(481, 120)).toBe(true);
+    // the credit written in the bottom right corner
+    let credit = 0; for (let y = H - 30; y < H; y++) for (let x = W - 260; x < W; x++) if (px[(y * W + x) * 3] > 120) credit++;
+    expect(credit).toBeGreaterThan(80);
+  }, 60_000);
+
+  it('sets a far place in an inset, drawn from the same shapes', async () => {
+    const fr = (await import('node:fs')).readFileSync(new URL('../../../plugins/maps/regions/FR.json', import.meta.url), 'utf8');
+    const regions = JSON.parse(fr).regions.map((r: any) => ({ ...r, country: 'France' }));
+    const px = await shot({ projection: 'mercator', centerX: 2.5, centerY: 46.6, zoom: 14, highlight: ['Guadeloupe'], insets: [{ name: 'Guadeloupe', lon: -61.45, lat: 16.15, zoom: 300, at: 'bottom-left' }] }, { shapes: json({ countries: [], regions }) });
+    // the highlighted island only in the box at the bottom left
+    let inBox = 0, outside = 0;
+    const box = { x0: 21.6, y0: H - 21.6 - H * 0.22, x1: 21.6 + H * 0.22 * 1.15, y1: H - 21.6 };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 3; if (px[i] > 180 && px[i + 1] < 80) { if (x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1) inBox++; else outside++; } }
+    expect(inBox).toBeGreaterThan(300);
+    expect(outside).toBe(0);
+  }, 60_000);
+});

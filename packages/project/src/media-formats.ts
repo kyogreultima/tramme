@@ -62,6 +62,8 @@ export const ASSET_FORMATS: Readonly<Record<string, FileFormat>> = {
   gpx: { kind: 'track', mime: 'application/gpx+xml' },
   kml: { kind: 'track', mime: 'application/vnd.google-earth.kml+xml' },
   geojson: { kind: 'track', mime: 'application/geo+json' },
+  // a street plan exported from OpenStreetMap (plan P7.5)
+  osm: { kind: 'track', mime: 'application/vnd.openstreetmap.data+xml' },
 };
 
 /** videos and sounds no browser reads and the editor's player neither (AVI, WMV…): refused, with what to do instead */
