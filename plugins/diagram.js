@@ -25,17 +25,16 @@ const ARROW = /-{3,}>?|-\.+->|={2,}>|-->/;
  */
 export function parseDiagram(text) {
   if (typeof text === 'object' && text !== null) return parseJson(text);
+  if (isIndented(text)) return parseIndented(text);
   const out = { direction: null, nodes: [], edges: [], groups: [] };
   const ids = new Set();
   const node = (id, rest, line) => {
     if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(`line ${line}: "${id}" is not an id (letters, digits, _, -)`);
     const found = out.nodes.find((n) => n.id === id);
-    const m = rest?.match(/^\[\s*([\s\S]*?)\s*\]$/);
-    const r = rest?.match(/^[({]\s*([\s\S]*?)\s*[)}]$/);
-    const label = (m || r) ? (m || r)[1].replace(/^"([\s\S]*)"$/, '$1') : null;
-    const shape = r ? 'round' : 'rect';
-    if (found) { if (label !== null) { found.label = label; found.shape = shape; } }
-    else { ids.add(id); out.nodes.push({ id, label: label ?? id, shape }); }
+    const shaped = rest ? shapeOf(rest) : null;
+    const { label, icon } = shaped ? iconOf(shaped.label.replace(/^"([\s\S]*)"$/, '$1')) : { label: null, icon: null };
+    if (found) { if (label !== null) { found.label = label; found.shape = shaped.shape; if (icon) found.icon = icon; } }
+    else { ids.add(id); out.nodes.push({ id, label: label ?? id, shape: shaped?.shape ?? 'rect', ...(icon ? { icon } : {}) }); }
     return id;
   };
   let group = null;
@@ -59,7 +58,7 @@ export function parseDiagram(text) {
     if (/^end$/i.test(s)) { group = null; return; }
     // walk the line: a node, then (arrow, node) pairs
     // an id takes hyphens only between word characters, so A-->B reads as A, -->, B
-    const token = /(\w+(?:-\w+)*(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})?)/g;
+    const token = new RegExp(`(\\w+(?:-\\w+)*${SHAPE_TOKEN}?)`, 'g');
     const at = (re, from) => { re.lastIndex = from; return re.exec(s); };
     let first = at(token, 0);
     if (!first) throw new Error(`line ${line}: a node (A[label]), an edge (A --> B), subgraph or end`);
@@ -98,7 +97,7 @@ function parseJson(j) {
     if (!n?.id) throw new Error('json: every node needs an id');
     if (ids.has(n.id)) throw new Error(`json: two nodes are named "${n.id}"`);
     ids.add(n.id);
-    out.nodes.push({ id: String(n.id), label: String(n.label ?? n.id), shape: n.shape === 'round' ? 'round' : 'rect' });
+    out.nodes.push({ id: String(n.id), label: String(n.label ?? n.id), shape: NODE_SHAPES.includes(n.shape) ? n.shape : 'rect', ...(n.icon && ICONS[n.icon] ? { icon: n.icon } : {}) });
   }
   for (const e of j.edges ?? []) {
     if (!ids.has(e.from) || !ids.has(e.to)) throw new Error(`json: the edge ${JSON.stringify(e)} names a node that does not exist`);
@@ -113,6 +112,55 @@ const splitNode = (a) => {
   const m = String(a).match(/^(\w+(?:-\w+)*)([\[{\(][\s\S]*[\]}\)])?$/);
   return m ? [m[1], m[2]] : [a, null];
 };
+
+/** a node's brackets, as Mermaid writes its shapes (plan P9.1): the longest pairs first, the label inside */
+const SHAPES = [
+  ['circle', /^\(\(\s*([\s\S]*?)\s*\)\)$/], ['stadium', /^\(\[\s*([\s\S]*?)\s*\]\)$/], ['cylinder', /^\[\(\s*([\s\S]*?)\s*\)\]$/],
+  ['hexagon', /^\{\{\s*([\s\S]*?)\s*\}\}$/], ['diamond', /^\{\s*([\s\S]*?)\s*\}$/], ['round', /^\(\s*([\s\S]*?)\s*\)$/], ['rect', /^\[\s*([\s\S]*?)\s*\]$/],
+];
+const SHAPE_TOKEN = '(?:\\(\\([^)]*\\)\\)|\\(\\[[^\\]]*\\]\\)|\\[\\([^)]*\\)\\]|\\{\\{[^}]*\\}\\}|\\[[^\\]]*\\]|\\([^)]*\\)|\\{[^}]*\\})';
+export const NODE_SHAPES = SHAPES.map(([name]) => name);
+export function shapeOf(rest) {
+  for (const [shape, re] of SHAPES) { const m = String(rest).match(re); if (m) return { shape, label: m[1] }; }
+  return null;
+}
+/** an icon written before the label (`icon:database Orders`, or Mermaid's `fa:fa-user`), when the pack draws it */
+export function iconOf(label) {
+  const m = String(label).match(/^(?:icon:|fa:fa-)([a-z0-9-]+)\s*([\s\S]*)$/i);
+  if (!m || !ICONS[m[1].toLowerCase()]) return { label, icon: null };
+  return { label: m[2] || m[1], icon: m[1].toLowerCase() };
+}
+
+/**
+ * An indented list as a tree (plan P9.1): each line a node, a line further in a child of the one above it; bullets
+ * (-, *, •, 1.) and blank lines left out. The edges are lines, from parent to child; the direction top to bottom.
+ */
+export function parseIndented(text) {
+  const out = { direction: 'TB', nodes: [], edges: [], groups: [], kind: 'tree' };
+  const stack = [];
+  String(text).split('\n').forEach((raw, k) => {
+    if (!raw.trim()) return;
+    const depth = raw.match(/^[ \t]*/)[0].replace(/\t/g, '  ').length;
+    const label = raw.trim().replace(/^([-*•+]|\d+[.)])\s+/, '');
+    const id = `n${out.nodes.length + 1}`;
+    const { label: text2, icon } = iconOf(label);
+    out.nodes.push({ id, label: text2, shape: 'rect', ...(icon ? { icon } : {}) });
+    while (stack.length && stack[stack.length - 1].depth >= depth) stack.pop();
+    if (stack.length) out.edges.push({ from: stack[stack.length - 1].id, to: id, kind: 'line', label: null, line: k + 1 });
+    stack.push({ id, depth });
+  });
+  if (!out.nodes.length) throw new Error('the diagram has no nodes');
+  return out;
+}
+/** a text that is an indented list, not flowchart text: several lines, no arrow, and indents or bullets */
+export const isIndented = (text) => {
+  const lines = String(text ?? '').split('\n').filter((l) => l.trim());
+  if (lines.length < 2 || /^(flowchart|graph|sequenceDiagram|timeline)\b/i.test(lines[0].trim()) || lines.some((l) => ARROW.test(l))) return false;
+  return lines.some((l) => /^[ \t]+\S/.test(l)) || lines.every((l) => /^\s*([-*•+]|\d+[.)])\s+/.test(l));
+};
+
+/** a few of Lucide's icons (ISC, from plugins/icons/lucide.json): path contours on its 24-unit grid, drawn in a node's box */
+export const ICONS = {"user":[{"v":[[19,21],[19,19],[15,15],[9,15],[5,19],[5,21]],"i":[[0,0],[0,0],[2.21,0],[0,0],[0,-2.21],[0,0]],"o":[[0,0],[0,-2.21],[0,0],[-2.21,0],[0,0],[0,0]],"closed":false},{"v":[[16,7],[12,11],[8,7],[12,3]],"i":[[0,-2.21],[2.21,0],[0,2.21],[-2.21,0]],"o":[[0,2.21],[-2.21,0],[0,-2.21],[2.21,0]],"closed":true}],"users":[{"v":[[16,21],[16,19],[12,15],[6,15],[2,19],[2,21]],"i":[[0,0],[0,0],[2.21,0],[0,0],[0,-2.21],[0,0]],"o":[[0,0],[0,-2.21],[0,0],[-2.21,0],[0,0],[0,0]],"closed":false},{"v":[[16,3.13],[19,7],[16,10.87]],"i":[[0,0],[0,-1.82],[1.76,-0.46]],"o":[[1.76,0.46],[0,1.82],[0,0]],"closed":false},{"v":[[22,21],[22,19],[19,15.13]],"i":[[0,0],[0,0],[1.77,0.46]],"o":[[0,0],[0,-1.82],[0,0]],"closed":false},{"v":[[13,7],[9,11],[5,7],[9,3]],"i":[[0,-2.21],[2.21,0],[0,2.21],[-2.21,0]],"o":[[0,2.21],[-2.21,0],[0,-2.21],[2.21,0]],"closed":true}],"database":[{"v":[[21,5],[12,8],[3,5],[12,2]],"i":[[0,-1.66],[4.97,0],[0,1.66],[-4.97,0]],"o":[[0,1.66],[-4.97,0],[0,-1.66],[4.97,0]],"closed":true},{"v":[[3,5],[3,19],[12,22],[21,19],[21,5]],"i":[[0,0],[0,0],[-4.97,0],[0,1.66],[0,0]],"o":[[0,0],[0,1.66],[4.97,0],[0,0],[0,0]],"closed":false},{"v":[[3,12],[12,15],[21,12]],"i":[[0,0],[-4.97,0],[0,1.66]],"o":[[0,1.66],[4.97,0],[0,0]],"closed":false}],"server":[{"v":[[4,2],[20,2],[22,4],[22,8],[20,10],[4,10],[2,8],[2,4]],"i":[[-1.1,0],[0,0],[0,-1.1],[0,0],[1.1,0],[0,0],[0,1.1],[0,0]],"o":[[0,0],[1.1,0],[0,0],[0,1.1],[0,0],[-1.1,0],[0,0],[0,-1.1]],"closed":true},{"v":[[4,14],[20,14],[22,16],[22,20],[20,22],[4,22],[2,20],[2,16]],"i":[[-1.1,0],[0,0],[0,-1.1],[0,0],[1.1,0],[0,0],[0,1.1],[0,0]],"o":[[0,0],[1.1,0],[0,0],[0,1.1],[0,0],[-1.1,0],[0,0],[0,-1.1]],"closed":true},{"v":[[6,6],[6.01,6]],"closed":false},{"v":[[6,18],[6.01,18]],"closed":false}],"cloud":[{"v":[[17.5,19],[9,19],[2.03,12.67],[7.66,5.13],[15.71,10],[17.5,10],[22,14.5],[17.5,19]],"i":[[0,0],[0,0],[0.35,3.59],[-3.54,0.69],[-1.03,-3.45],[0,0],[0,-2.48],[2.49,0]],"o":[[0,0],[-3.6,0],[-0.35,-3.59],[3.54,-0.69],[0,0],[2.49,0],[0,2.49],[0,0]],"closed":true}],"mail":[{"v":[[22,7],[13.01,12.73],[11,12.73],[2,7]],"i":[[0,0],[0,0],[0.62,0.36],[0,0]],"o":[[0,0],[-0.62,0.36],[0,0],[0,0]],"closed":false},{"v":[[4,4],[20,4],[22,6],[22,18],[20,20],[4,20],[2,18],[2,6]],"i":[[-1.1,0],[0,0],[0,-1.1],[0,0],[1.1,0],[0,0],[0,1.1],[0,0]],"o":[[0,0],[1.1,0],[0,0],[0,1.1],[0,0],[-1.1,0],[0,0],[0,-1.1]],"closed":true}],"smartphone":[{"v":[[7,2],[17,2],[19,4],[19,20],[17,22],[7,22],[5,20],[5,4]],"i":[[-1.1,0],[0,0],[0,-1.1],[0,0],[1.1,0],[0,0],[0,1.1],[0,0]],"o":[[0,0],[1.1,0],[0,0],[0,1.1],[0,0],[-1.1,0],[0,0],[0,-1.1]],"closed":true},{"v":[[12,18],[12.01,18]],"closed":false}],"lock":[{"v":[[5,11],[19,11],[21,13],[21,20],[19,22],[5,22],[3,20],[3,13]],"i":[[-1.1,0],[0,0],[0,-1.1],[0,0],[1.1,0],[0,0],[0,1.1],[0,0]],"o":[[0,0],[1.1,0],[0,0],[0,1.1],[0,0],[-1.1,0],[0,0],[0,-1.1]],"closed":true},{"v":[[7,11],[7,7],[12,2],[17,7],[17,11]],"i":[[0,0],[0,0],[-2.76,0],[0,-2.76],[0,0]],"o":[[0,0],[0,-2.76],[2.76,0],[0,0],[0,0]],"closed":false}],"settings":[{"v":[[9.67,4.14],[12,2.02],[14.33,4.14],[15.49,5.96],[17.65,6.05],[20.64,7.01],[19.98,10.08],[18.98,12],[19.98,13.92],[20.64,16.99],[17.65,17.95],[15.49,18.04],[14.33,19.86],[12,21.98],[9.67,19.86],[8.51,18.04],[6.35,17.95],[3.36,16.99],[4.02,13.92],[5.02,12],[4.02,10.08],[3.36,7.01],[6.35,6.05],[8.51,5.96],[9.67,4.14]],"i":[[0,0],[-1.21,0],[-0.11,-1.2],[-0.66,-0.38],[-0.69,0.32],[-0.6,-1.04],[0.98,-0.7],[0,-0.76],[-0.62,-0.44],[0.6,-1.04],[1.1,0.5],[0.66,-0.38],[0.07,-0.76],[1.21,0],[0.11,1.2],[0.66,0.38],[0.69,-0.32],[0.6,1.04],[-0.98,0.7],[0,0.76],[0.62,0.44],[-0.6,1.04],[-1.1,-0.5],[-0.66,0.38],[-0.07,0.76]],"o":[[0.11,-1.2],[1.21,0],[0.07,0.76],[0.66,0.38],[1.1,-0.5],[0.6,1.04],[-0.62,0.44],[0,0.76],[0.98,0.7],[-0.6,1.04],[-0.69,-0.32],[-0.66,0.38],[-0.11,1.2],[-1.21,0],[-0.07,-0.76],[-0.66,-0.38],[-1.1,0.5],[-0.6,-1.04],[0.62,-0.44],[0,-0.76],[-0.98,-0.7],[0.6,-1.04],[0.69,0.32],[0.66,-0.38],[0,0]],"closed":false},{"v":[[15,12],[12,15],[9,12],[12,9]],"i":[[0,-1.66],[1.66,0],[0,1.66],[-1.66,0]],"o":[[0,1.66],[-1.66,0],[0,-1.66],[1.66,0]],"closed":true}],"chart-line":[{"v":[[3,3],[3,19],[5,21],[21,21]],"i":[[0,0],[0,0],[-1.1,0],[0,0]],"o":[[0,0],[0,1.11],[0,0],[0,0]],"closed":false},{"v":[[19,9],[14,14],[10,10],[7,13]],"closed":false}],"file":[{"v":[[6,22],[4,20],[4,4],[6,2],[14,2],[15.7,2.71],[19.29,6.29],[20,8],[20,20],[18,22]],"i":[[0,0],[0,1.11],[0,0],[-1.1,0],[0,0],[-0.45,-0.45],[0,0],[0,-0.64],[0,0],[1.11,0]],"o":[[-1.1,0],[0,0],[0,-1.1],[0,0],[0.64,0],[0,0],[0.45,0.45],[0,0],[0,1.11],[0,0]],"closed":true},{"v":[[14,2],[14,7],[15,8],[20,8]],"i":[[0,0],[0,0],[-0.55,0],[0,0]],"o":[[0,0],[0,0.55],[0,0],[0,0]],"closed":false}],"check":[{"v":[[20,6],[9,17],[4,12]],"closed":false}],"star":[{"v":[[11.53,2.3],[12,2],[12.48,2.3],[14.79,6.97],[16.38,8.13],[21.55,8.89],[21.97,9.25],[21.84,9.79],[18.1,13.43],[17.49,15.31],[18.38,20.45],[18.17,20.97],[17.6,21.01],[12.99,18.58],[11.01,18.58],[6.4,21.01],[5.84,20.97],[5.63,20.45],[6.51,15.31],[5.9,13.43],[2.16,9.8],[2.02,9.25],[2.45,8.89],[7.62,8.13],[9.22,6.97]],"i":[[0,0],[-0.2,0],[-0.09,-0.18],[0,0],[-0.69,-0.1],[0,0],[-0.06,-0.19],[0.14,-0.14],[0,0],[-0.12,-0.69],[0,0],[0.16,-0.12],[0.18,0.1],[0,0],[0.62,-0.32],[0,0],[0.16,0.12],[-0.04,0.2],[0,0],[0.5,0.49],[0,0],[-0.06,0.19],[-0.2,0.03],[0,0],[-0.31,0.63]],"o":[[0.09,-0.18],[0.2,0],[0,0],[0.31,0.63],[0,0],[0.2,0.03],[0.06,0.19],[0,0],[-0.5,0.49],[0,0],[0.04,0.2],[-0.16,0.12],[0,0],[-0.62,-0.32],[0,0],[-0.18,0.1],[-0.16,-0.12],[0,0],[0.12,-0.69],[0,0],[-0.15,-0.14],[0.06,-0.19],[0,0],[0.69,-0.1],[0,0]],"closed":true}],"globe":[{"v":[[22,12],[12,22],[2,12],[12,2]],"i":[[0,-5.52],[5.52,0],[0,5.52],[-5.52,0]],"o":[[0,5.52],[-5.52,0],[0,-5.52],[5.52,0]],"closed":true},{"v":[[12,2],[12,22],[12,2]],"i":[[0,0],[-5.33,-5.6],[5.33,5.6]],"o":[[-5.33,5.6],[5.33,-5.6],[0,0]],"closed":false},{"v":[[2,12],[22,12]],"closed":false}],"shopping-cart":[{"v":[[2.05,2.05],[3.15,2.02],[4.16,2.84],[6.85,17.18],[7.83,18],[18,18]],"i":[[0,0],[0,0],[-0.09,-0.48],[0,0],[-0.48,0],[0,0]],"o":[[0,0],[0.49,-0.01],[0,0],[0.09,0.47],[0,0],[0,0]],"closed":false},{"v":[[4.56,5],[21,5],[21.78,5.37],[21.98,6.2],[20.95,12.43],[18.96,14],[6.25,14]],"i":[[0,0],[0,0],[-0.19,-0.23],[0.06,-0.29],[0,0],[0.95,0.02],[0,0]],"o":[[0,0],[0.3,0],[0.19,0.23],[0,0],[-0.2,0.93],[0,0],[0,0]],"closed":false},{"v":[[20,20],[18,22],[16,20],[18,18]],"i":[[0,-1.1],[1.1,0],[0,1.1],[-1.1,0]],"o":[[0,1.1],[-1.1,0],[0,-1.1],[1.1,0]],"closed":true},{"v":[[10,20],[8,22],[6,20],[8,18]],"i":[[0,-1.1],[1.1,0],[0,1.1],[-1.1,0]],"o":[[0,1.1],[-1.1,0],[0,-1.1],[1.1,0]],"closed":true}],"credit-card":[{"v":[[4,5],[20,5],[22,7],[22,17],[20,19],[4,19],[2,17],[2,7]],"i":[[-1.1,0],[0,0],[0,-1.1],[0,0],[1.1,0],[0,0],[0,1.1],[0,0]],"o":[[0,0],[1.1,0],[0,0],[0,1.1],[0,0],[-1.1,0],[0,0],[0,-1.1]],"closed":true},{"v":[[2,10],[22,10]],"closed":false},{"v":[[6,14],[8,14]],"closed":false}],"bell":[{"v":[[10.27,21],[12,22],[13.73,21]],"i":[[0,0],[-0.71,0],[-0.36,0.62]],"o":[[0.36,0.62],[0.71,0],[0,0]],"closed":false},{"v":[[3.26,15.33],[3.09,16.4],[4,17],[20,17],[20.92,16.41],[20.74,15.33],[18,8],[12,2],[6,8],[3.26,15.33]],"i":[[0,0],[-0.16,-0.36],[-0.4,0],[0,0],[-0.16,0.36],[0.27,0.29],[0,4.5],[3.31,0],[0,-3.31],[1.33,-1.37]],"o":[[-0.27,0.29],[0.16,0.36],[0,0],[0.4,0],[0.16,-0.36],[-1.33,-1.37],[0,-3.31],[-3.31,0],[0,4.5],[0,0]],"closed":false}],"house":[{"v":[[15,21],[15,13],[14,12],[10,12],[9,13],[9,21]],"i":[[0,0],[0,0],[0.55,0],[0,0],[0,-0.55],[0,0]],"o":[[0,0],[0,-0.55],[0,0],[-0.55,0],[0,0],[0,0]],"closed":false},{"v":[[3,10],[3.71,8.47],[10.71,2.47],[13.29,2.47],[20.29,8.47],[21,10],[21,19],[19,21],[5,21],[3,19]],"i":[[0,0],[-0.45,0.38],[0,0],[-0.74,-0.63],[0,0],[0,-0.59],[0,0],[1.11,0],[0,0],[0,1.11]],"o":[[0,-0.59],[0,0],[0.75,-0.63],[0,0],[0.45,0.38],[0,0],[0,1.11],[0,0],[-1.1,0],[0,0]],"closed":true}],"search":[{"v":[[21,21],[16.66,16.66]],"closed":false},{"v":[[19,11],[11,19],[3,11],[11,3]],"i":[[0,-4.42],[4.42,0],[0,4.42],[-4.42,0]],"o":[[0,4.42],[-4.42,0],[0,-4.42],[4.42,0]],"closed":true}],"code":[{"v":[[16,18],[22,12],[16,6]],"closed":false},{"v":[[8,6],[2,12],[8,18]],"closed":false}],"bot":[{"v":[[12,8],[12,4],[8,4]],"closed":false},{"v":[[6,8],[18,8],[20,10],[20,18],[18,20],[6,20],[4,18],[4,10]],"i":[[-1.1,0],[0,0],[0,-1.1],[0,0],[1.1,0],[0,0],[0,1.1],[0,0]],"o":[[0,0],[1.1,0],[0,0],[0,1.1],[0,0],[-1.1,0],[0,0],[0,-1.1]],"closed":true},{"v":[[2,14],[4,14]],"closed":false},{"v":[[20,14],[22,14]],"closed":false},{"v":[[15,13],[15,15]],"closed":false},{"v":[[9,13],[9,15]],"closed":false}],"truck":[{"v":[[14,18],[14,6],[12,4],[4,4],[2,6],[2,17],[3,18],[5,18]],"i":[[0,0],[0,0],[1.11,0],[0,0],[0,-1.1],[0,0],[-0.55,0],[0,0]],"o":[[0,0],[0,-1.1],[0,0],[-1.1,0],[0,0],[0,0.55],[0,0],[0,0]],"closed":false},{"v":[[15,18],[9,18]],"closed":false},{"v":[[19,18],[21,18],[22,17],[22,13.35],[21.78,12.73],[18.3,8.38],[17.52,8],[14,8]],"i":[[0,0],[0,0],[0,0.55],[0,0],[0.14,0.18],[0,0],[0.3,0],[0,0]],"o":[[0,0],[0.55,0],[0,0],[0,-0.23],[0,0],[-0.19,-0.24],[0,0],[0,0]],"closed":false},{"v":[[19,18],[17,20],[15,18],[17,16]],"i":[[0,-1.1],[1.1,0],[0,1.1],[-1.1,0]],"o":[[0,1.1],[-1.1,0],[0,-1.1],[1.1,0]],"closed":true},{"v":[[9,18],[7,20],[5,18],[7,16]],"i":[[0,-1.1],[1.1,0],[0,1.1],[-1.1,0]],"o":[[0,1.1],[-1.1,0],[0,-1.1],[1.1,0]],"closed":true}],"clock":[{"v":[[22,12],[12,22],[2,12],[12,2]],"i":[[0,-5.52],[5.52,0],[0,5.52],[-5.52,0]],"o":[[0,5.52],[-5.52,0],[0,-5.52],[5.52,0]],"closed":true},{"v":[[12,6],[12,12],[16,14]],"closed":false}],"heart":[{"v":[[2,9.5],[5.53,4.36],[11.59,5.82],[12,6],[12.41,5.82],[18.48,4.35],[22,9.5],[19,15],[13.51,20.31],[12.01,21],[10.51,20.33],[5,15],[2,9.5]],"i":[[0,0],[-2.13,0.82],[-1.52,-1.69],[-0.15,0],[-0.11,0.11],[-2.13,-0.82],[0.01,-2.28],[1.5,-1.5],[0,0],[0.57,0],[0.38,0.43],[0,0],[0,2.3]],"o":[[0,-2.28],[2.13,-0.81],[0.11,0.11],[0.16,0],[1.52,-1.71],[2.13,0.82],[0,2.29],[0,0],[-0.38,0.43],[-0.57,0],[0,0],[-1.5,-1.5],[0,0]],"closed":false}]};
 
 // ── the layouts ──────────────────────────────────────────────
 
@@ -138,7 +186,7 @@ export function wrapLabel(label, maxChars) {
  *
  * @returns {{ placed: Record<string, { id: string, label: string, shape: string, lines: string[], x: number, y: number, w: number, h: number, cx: number, cy: number }>, routes: { from: string, to: string, kind: string, pts: { x: number, y: number }[], mid: { x: number, y: number } }[], groups: { id: string, title: string, nodeIds: string[], x: number, y: number, w: number, h: number }[], order: string[], w: number, h: number, direction: string, kind: string }}
  */
-export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null } = {}) {
+export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null, edges = 'elbow' } = {}) {
   const dirs = { LR: 'h', RL: 'h', TB: 'v', BT: 'v' };
   // the text's direction when it says one; otherwise the format's
   const dirKey = dirs[dia.direction] ? dia.direction : wide ? 'LR' : 'TB';
@@ -150,8 +198,13 @@ export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null
     const fitted = fitLabel ? fitLabel(n.label) : null;
     const lines = fitted ? fitted.lines : wrapLabel(n.label, 24);
     const longest = fitted ? Math.max(fitted.width, 4 * charW) : Math.max(...lines.map((l) => l.length), 4) * charW;
-    const w = Math.round(longest + typeSize * 1.8);
-    const h = Math.round(lines.length * lineH + typeSize * 0.9);
+    let w = Math.round(longest + typeSize * 1.8 + (n.icon ? typeSize * 1.6 : 0));
+    let h = Math.round(lines.length * lineH + typeSize * 0.9);
+    // a shape that holds less than its box: the box grown so the label stays inside it
+    if (n.shape === 'diamond') { w = Math.round(w * 1.45); h = Math.round(h * 1.7); }
+    else if (n.shape === 'circle') { w = h = Math.round(Math.max(w, h) * 1.05); }
+    else if (n.shape === 'hexagon') w = Math.round(w + h * 0.6);
+    else if (n.shape === 'cylinder') h = Math.round(h + typeSize * 0.8);
     return [n.id, { ...n, lines, w, h }];
   }));
   const outs = {}, ins = {};
@@ -229,7 +282,7 @@ export function layoutDiagram(dia, { wide = true, typeSize = 22, fitLabel = null
   }
   const w = Math.max(1, Math.round(x1 - x0)), h = Math.max(1, Math.round(y1 - y0));
   // a ring or a hub has no reading direction: each edge leaves by the side facing its target
-  const routes = dia.edges.map((e) => routeEdge(placed[e.from], placed[e.to], kind === 'ring' || kind === 'hub' ? 'free' : dirKey, e.kind));
+  const routes = dia.edges.map((e) => routeEdge(placed[e.from], placed[e.to], kind === 'ring' || kind === 'hub' ? 'free' : dirKey, e.kind, edges));
   const groups = (dia.groups ?? []).map((g) => {
     const members = (g.nodeIds ?? []).filter((id) => placed[id]);
     if (!members.length) return null;
@@ -273,7 +326,7 @@ export function topoOrder(ids, outs) {
  * its arrowhead. 'free' (rings and hubs) picks the sides facing each other
  * from where the boxes sit, and goes straight.
  */
-export function routeEdge(a, b, dirKey, kind) {
+export function routeEdge(a, b, dirKey, kind, style = 'elbow') {
   const free = dirKey === 'free';
   const dx = (b.x + b.w / 2) - (a.x + a.w / 2), dy = (b.y + b.h / 2) - (a.y + a.h / 2);
   // free: across the wider gap, measured against the boxes' sizes
@@ -284,8 +337,14 @@ export function routeEdge(a, b, dirKey, kind) {
   const at = (n, side) => ({ x: n.x + (side === 'l' ? 0 : side === 'r' ? n.w : n.w / 2), y: n.y + (side === 't' ? 0 : side === 'b' ? n.h : n.h / 2) });
   const p0 = at(a, sideA), p3 = at(b, sideB);
   const pts = [p0];
-  if (free) {
-    // straight from side to side
+  // a curve (plan P9.1): out of each side along its direction, the tangents a third of the way across
+  let curve = null;
+  if (style === 'curved' && !free) {
+    const k = horizontal ? (p3.x - p0.x) / 2 : (p3.y - p0.y) / 2;
+    curve = horizontal ? { o: { x: k, y: 0 }, i: { x: -k, y: 0 } } : { o: { x: 0, y: k }, i: { x: 0, y: -k } };
+  }
+  if (free || style !== 'elbow') {
+    // straight from side to side, or one curve
   } else if (horizontal) {
     if (Math.abs(p0.y - p3.y) > 2) { const midx = (p0.x + p3.x) / 2; pts.push({ x: midx, y: p0.y }, { x: midx, y: p3.y }); }
   } else {
@@ -294,13 +353,44 @@ export function routeEdge(a, b, dirKey, kind) {
   pts.push(p3);
   if (kind === 'arrow' || kind === 'dashed') {
     const last = pts[pts.length - 1], prev = pts[pts.length - 2];
-    const ang = Math.atan2(last.y - prev.y, last.x - prev.x);
+    const ang = curve ? Math.atan2(-curve.i.y, -curve.i.x) : Math.atan2(last.y - prev.y, last.x - prev.x);
     const head = 10, spread = 0.5;
     pts.push({ x: last.x - head * Math.cos(ang - spread), y: last.y - head * Math.sin(ang - spread) });
     pts.push({ x: last.x, y: last.y });
     pts.push({ x: last.x - head * Math.cos(ang + spread), y: last.y - head * Math.sin(ang + spread) });
   }
-  return { from: a.id, to: b.id, kind, pts, mid: pts[Math.max(0, Math.floor((pts.length - 1) / 2))] };
+  const mid = curve ? { x: (p0.x + p3.x) / 2, y: (p0.y + p3.y) / 2 } : pts[Math.max(0, Math.floor((pts.length - 1) / 2))];
+  return { from: a.id, to: b.id, kind, pts, mid, ...(curve ? { curve } : {}) };
+}
+
+// ── the shapes (plan P9.1) ───────────────────────────────────
+/** an icon contour on the 24 grid scaled to a size */
+const scaledPath = (c, f) => ({ v: c.v.map(([x, y]) => [r2(x * f), r2(y * f)]), ...(c.i ? { i: c.i.map(([x, y]) => [r2(x * f), r2(y * f)]) } : {}), ...(c.o ? { o: c.o.map(([x, y]) => [r2(x * f), r2(y * f)]) } : {}), closed: !!c.closed });
+
+/** a node's box as a layer, by its shape: a rectangle (square, round or stadium), a circle, or a path (diamond, hexagon, cylinder) */
+export function boxLayer(n, k, ts, fill, stroke) {
+  const w = r2(n.w * k), h = r2(n.h * k), common = { fill, stroke, strokeWidth: 2 };
+  if (n.shape === 'circle') return { type: 'shape.ellipse', props: { size: [w, h], ...common } };
+  if (n.shape === 'rect' || n.shape === 'round' || n.shape === 'stadium' || !n.shape) {
+    const radius = n.shape === 'rect' || !n.shape ? Math.round(ts * 0.5) : n.shape === 'stadium' ? r2(h / 2) : r2(Math.min(w, h) / 2);
+    return { type: 'shape.rect', props: { size: [w, h], radius, ...common } };
+  }
+  const x0 = -w / 2, x1 = w / 2, y0 = -h / 2, y1 = h / 2;
+  if (n.shape === 'diamond') return { type: 'shape.path', props: { path: { v: [[0, y0], [x1, 0], [0, y1], [x0, 0]].map(([x, y]) => [r2(x), r2(y)]), closed: true }, ...common } };
+  if (n.shape === 'hexagon') { const d = Math.min(h / 2, w / 4); return { type: 'shape.path', props: { path: { v: [[x0 + d, y0], [x1 - d, y0], [x1, 0], [x1 - d, y1], [x0 + d, y1], [x0, 0]].map(([x, y]) => [r2(x), r2(y)]), closed: true }, ...common } }; }
+  // a cylinder: its outline, the top and the bottom half ellipses (0.552: a quarter circle's handle)
+  const ry = Math.min(h * 0.18, ts * 0.55), rx = w / 2, c = 0.552;
+  return { type: 'shape.path', props: { path: {
+    v: [[x0, y0 + ry], [0, y0], [x1, y0 + ry], [x1, y1 - ry], [0, y1], [x0, y1 - ry]].map(([x, y]) => [r2(x), r2(y)]),
+    i: [[0, 0], [r2(-rx * c), 0], [0, r2(-ry * c)], [0, 0], [r2(rx * c), 0], [0, r2(ry * c)]],
+    o: [[0, r2(-ry * c)], [r2(rx * c), 0], [0, 0], [0, r2(ry * c)], [r2(-rx * c), 0], [0, 0]],
+    closed: true,
+  }, ...common } };
+}
+/** the front rim of a cylinder's top, the line that makes it read as a drum */
+function cylinderRim(n, k, ts, stroke) {
+  const w = r2(n.w * k), h = r2(n.h * k), ry = Math.min(h * 0.18, ts * 0.55), rx = w / 2, c = 0.552, y = -h / 2 + ry;
+  return { type: 'shape.path', props: { path: { v: [[r2(-rx), r2(y)], [0, r2(y + ry)], [r2(rx), r2(y)]], i: [[0, 0], [r2(-rx * c), 0], [0, r2(ry * c)]], o: [[0, r2(ry * c)], [r2(rx * c), 0], [0, 0]], closed: false }, fill: null, stroke, strokeWidth: 2 } };
 }
 
 // ── the tool ─────────────────────────────────────────────────
@@ -315,11 +405,12 @@ const diagramTool = {
   input: {
     type: 'object',
     properties: {
-      text: { type: 'string', title: 'Text', description: '"flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship]", or the same as JSON { nodes, edges, groups }; leave the direction out and the format picks it (left to right in 16:9, top to bottom in 9:16), write LR, TB, RL or BT only to force one' },
+      text: { type: 'string', title: 'Text', description: 'an indented list (a tree), or "flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship]" with Mermaid\'s shapes (A((circle)), B{diamond}, C[(database)], D([stadium]), E{{hexagon}}) and icons (F[icon:server API]), or the same as JSON { nodes, edges, groups }; leave the direction out and the format picks it (left to right in 16:9, top to bottom in 9:16), write LR, TB, RL or BT only to force one' },
       highlight: { type: 'string', title: 'Highlight', description: 'a node id: the rest dims and one route through the graph lifts in the accent' },
       at: { type: 'number', minimum: 0, title: 'Start (s)' },
       fit: { type: 'number', minimum: 0.1, maximum: 1, title: 'Fit', description: 'the fraction of the frame the diagram spans (0.8 by default)' },
       typeSize: { type: 'number', minimum: 10, title: 'Type size (px)' },
+      edges: { enum: ['elbow', 'curved', 'straight'], title: 'Edges', description: 'elbow (by default), curved or straight' },
     },
     required: ['text'],
   },
@@ -335,7 +426,7 @@ const diagramTool = {
     const typeSize = a.typeSize > 0 ? a.typeSize : Math.round(Math.min(c.width, c.height) * 0.026);
     // labels on three balanced lines at most within 24 letters' width, measured with the host's fitText (plan C1)
     const fitLabel = ctx.fitText ? (label) => ctx.fitText(String(label ?? ''), { width: typeSize * 0.6 * 24, lines: 3, max: typeSize, min: typeSize, weight: 600 }) : null;
-    const layout = layoutDiagram(dia, { wide, typeSize, fitLabel });
+    const layout = layoutDiagram(dia, { wide, typeSize, fitLabel, edges: ['curved', 'straight'].includes(a.edges) ? a.edges : 'elbow' });
     const at = a.at ?? ctx.time ?? 0;
     const fit = a.fit > 0 && a.fit <= 1 ? a.fit : 0.8;
     // within the frame's safe area where the host says it, inside `fit` of the frame either way
@@ -412,12 +503,14 @@ const diagramTool = {
       const route = layout.routes[i];
       const lifted = lift.has(`${e.from}>${e.to}`);
       const v = route.pts.map((p) => world(p.x, p.y));
+      // a curved edge's tangents (plan P9.1): out of its start and into its end, the arrowhead straight
+      const curved = route.curve ? { i: v.map((_, j) => (j === 1 ? [r2(route.curve.i.x * k), r2(route.curve.i.y * k)] : [0, 0])), o: v.map((_, j) => (j === 0 ? [r2(route.curve.o.x * k), r2(route.curve.o.y * k)] : [0, 0])) } : {};
       const t0 = at + nodeAt(e.from) + 0.12, t1 = Math.max(t0 + 0.25, at + nodeAt(e.to));
       layer(take(`de-${i}`), {
         type: 'shape.path', name: `edge ${e.from} to ${e.to}${e.label ? ` (${e.label})` : ''}`, in: at,
         transform: { position: [0, 0], opacity: lifted || !lift.size ? 1 : dim },
         props: {
-          path: { v, closed: false }, fill: null, stroke: lifted ? accent : ink,
+          path: { v, ...curved, closed: false }, fill: null, stroke: lifted ? accent : ink,
           strokeWidth: r2(lifted ? Math.max(3, ts * 0.14) : e.kind === 'dashed' ? Math.max(1.5, ts * 0.06) : Math.max(2, ts * 0.09)),
           lineCap: 'round', lineJoin: 'round',
           trimStart: 0, trimEnd: { $k: [{ t: r2(t0), v: 0, ease: enter }, { t: r2(t1), v: 1 }] },
@@ -434,16 +527,23 @@ const diagramTool = {
       const n = layout.placed[id];
       const t = at + 0.15 + JITTER[i % JITTER.length] * 0.09 * i;
       const onRoute = !lift.size || [...lift].some((key) => key.split('>')[0] === id || key.split('>')[1] === id);
-      layer(take(`dn-${id}`), {
-        type: 'shape.rect', name: `box ${n.label}`, in: at,
-        transform: { position: world(n.cx, n.cy), scale: { $k: [{ t: r2(t), v: [0.85, 0.85], ease: enter }, { t: r2(t + 0.3), v: [1, 1] }] }, opacity: onRoute ? 1 : dim },
-        props: {
-          size: [r2(n.w * k), r2(n.h * k)], radius: n.shape === 'round' ? r2(Math.min(n.w, n.h) * k / 2) : Math.round(ts * 0.5),
-          fill: plate, stroke: ink, strokeWidth: 2,
-        },
-      });
+      const appear = { position: world(n.cx, n.cy), scale: { $k: [{ t: r2(t), v: [0.85, 0.85], ease: enter }, { t: r2(t + 0.3), v: [1, 1] }] }, opacity: onRoute ? 1 : dim };
+      layer(take(`dn-${id}`), { ...boxLayer(n, k, ts, plate, ink), name: `box ${n.label}`, in: at, transform: appear });
+      // a cylinder's front rim, drawn over its body
+      if (n.shape === 'cylinder') layer(take(`dn-${id}-rim`), { ...cylinderRim(n, k, ts, ink), name: `box ${n.label} rim`, in: at, transform: appear });
+      // its icon beside the label, the label moved over to make room (plan P9.1)
+      const room = n.icon ? typeSize * 1.6 : 0;
+      if (n.icon) {
+        const iconSize = ts * 1.15, [ix, iy] = world(n.cx - (n.w - room) / 2 + typeSize * 0.3, n.cy);
+        ICONS[n.icon].forEach((c, j) => layer(take(`dn-${id}-i${j}`), {
+          type: 'shape.path', name: `icon ${n.icon} ${n.label}`, in: at,
+          transform: { position: [r2(ix - iconSize / 2), r2(iy - iconSize / 2)], opacity: { $k: [{ t: r2(t + 0.05), v: 0 }, { t: r2(t + 0.25), v: onRoute ? 1 : dim }] } },
+          props: { path: scaledPath(c, iconSize / 24), fill: null, stroke: ink, strokeWidth: r2(Math.max(1.2, iconSize / 12)), lineCap: 'round', lineJoin: 'round' },
+        }));
+      }
       // the block of lines centred in its box: the capitals of the first line to the baseline of the last (plan C4)
-      const size = Math.round(ts), [lx, ly] = world(n.cx, n.cy);
+      // a cylinder's label sits in its body, under the rim of its top
+      const size = Math.round(ts), [lx, ly] = world(n.cx + room / 2, n.cy + (n.shape === 'cylinder' ? typeSize * 0.35 : 0));
       const first = r2(ly + CAP * size - (n.lines.length - 1) * LINE * size / 2);
       layer(take(`dt-${id}`), {
         type: 'text', name: `label ${n.label}`, in: at,
@@ -485,7 +585,7 @@ const diagramCheck = {
         if (dia.node.type !== 'group' || !dia.layer.name?.startsWith('diagram') || seen.has(dia.id)) continue;
         seen.add(dia.id);
         const children = (dia.layer.children ?? []).map((id) => byId.get(id)).filter(Boolean);
-        const boxes = children.filter((l) => l.node.type === 'shape.rect' && l.layer.name?.startsWith('box '));
+        const boxes = children.filter((l) => l.layer.name?.startsWith('box ') && !l.layer.name.endsWith(' rim'));
         const texts = children.filter((l) => l.node.type === 'text' && l.layer.name?.startsWith('label '));
         const edges = children.filter((l) => l.node.type === 'shape.path' && l.layer.name?.startsWith('edge '));
         const cap = ctx.comp.width >= ctx.comp.height ? 12 : 8;
@@ -519,13 +619,14 @@ const diagramCheck = {
   },
 };
 
-export const meta = { id: 'tramme/diagram', name: 'diagram', version: '1.0.2', description: 'Flows, architectures, cycles and trees from flowchart text, laid out layered, ring or hub, drawn as editable boxes and self-drawing edges', api: 1 };
+export const meta = { id: 'tramme/diagram', name: 'diagram', version: '1.1.0', description: 'Flows, architectures, cycles and trees from flowchart text, laid out layered, ring or hub, drawn as editable boxes and self-drawing edges', api: 1 };
 export const tools = [diagramTool];
 export const checks = [diagramCheck];
 export const messages = {
   fr: {
+    "Edges": "Liens", "elbow (by default), curved or straight": "coudés (par défaut), courbes ou droits",
     "Text": "Texte",
-    "\"flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship]\", or the same as JSON { nodes, edges, groups }; leave the direction out and the format picks it (left to right in 16:9, top to bottom in 9:16), write LR, TB, RL or BT only to force one": "« flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship] », ou la même chose en JSON { nodes, edges, groups } ; sans direction, le format la choisit (de gauche à droite en 16:9, de haut en bas en 9:16), écrivez LR, TB, RL ou BT seulement pour en imposer une",
+    "an indented list (a tree), or \"flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship]\" with Mermaid's shapes (A((circle)), B{diamond}, C[(database)], D([stadium]), E{{hexagon}}) and icons (F[icon:server API]), or the same as JSON { nodes, edges, groups }; leave the direction out and the format picks it (left to right in 16:9, top to bottom in 9:16), write LR, TB, RL or BT only to force one": "une liste indentée (un arbre), ou « flowchart\\nA[Build] --> B(Test)\\nB -->|ok| C[Ship] » avec les formes de Mermaid (A((cercle)), B{losange}, C[(base)], D([stade]), E{{hexagone}}) et des icônes (F[icon:server API]), ou la même chose en JSON { nodes, edges, groups } ; sans direction, le format la choisit (de gauche à droite en 16:9, de haut en bas en 9:16), écrivez LR, TB, RL ou BT seulement pour en imposer une",
     "Highlight": "Mettre en avant",
     "a node id: the rest dims and one route through the graph lifts in the accent": "l’id d’un nœud : le reste s’estompe et un chemin du graphe ressort à l’accent",
     "Start (s)": "Début (s)",

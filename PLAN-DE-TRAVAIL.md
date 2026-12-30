@@ -2098,6 +2098,11 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
 
 - [ ] **P9 · Schémas** `amélioration` `mesuré` `M`
   - Après C4 : écrire en Mermaid ou en liste indentée ; organigramme, séquence, arbre, cycle, matrice, pyramide, frise ; formes et icônes par nœud ; flèches coudées et courbes ; surligner un chemin ; mise en page par `@dagrejs/dagre` (MIT ; `elkjs` est en EPL : à écarter).
+  - [x] **P9.1** Écriture et formes : liste indentée lue comme un arbre ; formes Mermaid par nœud (stade, losange, cercle, cylindre, hexagone) ; une icône par nœud ; flèches coudées, courbes ou droites.
+    - **Fait** : une liste indentée (puces ou retraits) se lit comme un arbre de haut en bas ; les formes de Mermaid par nœud : cercle ((…)), losange {…}, cylindre [(…)], stade ([…]), hexagone {{…}}, rond (…) et rectangle, chaque boîte grandie pour que son libellé tienne dans sa forme ; une icône par nœud (icon:nom ou fa:fa-nom) parmi 24 icônes de Lucide (ISC) copiées dans le pack, posée à gauche du libellé ; liens coudés, courbes (tangentes dans le sens du schéma, pointe dans l'axe) ou droits. Le contrôle de lisibilité reconnaît les boîtes de toute forme. Vérifié : tests unitaires, et pixels dans Chrome (chaque forme dessinée à sa place, icône dans sa boîte).
+  - [ ] **P9.2** Types : organigramme et arbre, cycle, matrice, pyramide, frise (syntaxe `timeline` de Mermaid).
+  - [ ] **P9.3** Séquence : la syntaxe `sequenceDiagram` de Mermaid (participants, messages, réponses), lignes de vie et messages révélés dans l'ordre.
+  - [ ] **P9.4** Mise en page : moins de croisements (médiane, transpositions, plusieurs passes) dans la mise en page en couches, mesurés sur des graphes d'essai.
 
 - [ ] **P10 · Mathématiques** `amélioration` `lu` `M`
   - `math` écrit les formules. Ajouter : passage d'une étape à la suivante terme à terme, surlignage d'un terme, encadré, tableau de variation, vecteurs, matrices, géométrie (points, droites, cercles liés), graphe d'une fonction avec tangente et aire. Comparer le rendu avec KaTeX (MIT) sur 60 formules.

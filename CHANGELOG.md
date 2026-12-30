@@ -322,6 +322,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - A video per row: every row's texts checked at once (missing value, safe area, overlap, size), the failing rows listed and shown on a click.
 - Export a file per row of the versions table, each named from the row's own columns.
 - tramme render --data: a film per row of a table, named from a pattern and the row's columns.
+- Diagrams: indented lists as trees, Mermaid's node shapes, icons in nodes, and curved or straight edges.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

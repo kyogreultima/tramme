@@ -14,7 +14,7 @@ import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
 import { sentencesOf, retimed } from '../../../plugins/localize.js';
 import { searchIcons, wordsOf } from '../../../plugins/icons.js';
 import * as icons from '../../../plugins/icons.js';
-import { parseDiagram, layoutDiagram, layoutKind, topoOrder } from '../../../plugins/diagram.js';
+import { parseDiagram, layoutDiagram, layoutKind, topoOrder, routeEdge, isIndented, ICONS } from '../../../plugins/diagram.js';
 import * as diagram from '../../../plugins/diagram.js';
 import * as charts from '../../../plugins/charts.js';
 import * as kinetic from '../../../plugins/kinetic.js';
@@ -1735,6 +1735,44 @@ describe('diagrams', () => {
     // Mermaid's spaceless arrows, and ids that hold a hyphen
     const tight = parseDiagram('flowchart LR\nA-->B[Build]-.->C\nmy-step --> A');
     expect(tight.edges.map((e) => `${e.from}${e.kind}${e.to}`)).toEqual(['AarrowB', 'BdashedC', 'my-steparrowA']);
+  });
+
+  it('reads Mermaid shapes, icons and an indented list (plan P9.1)', async () => {
+    const dia = parseDiagram('flowchart LR\nA((Start)) --> B{Ok?}\nB --> C[(Base)]\nC --> D([End])\nD --> E{{Hex}}\nE --> F[icon:database Orders]\nF --> G[fa:fa-user Ada]');
+    expect(dia.nodes.map((n: any) => `${n.shape}:${n.label}${n.icon ? `:${n.icon}` : ''}`)).toEqual(['circle:Start', 'diamond:Ok?', 'cylinder:Base', 'stadium:End', 'hexagon:Hex', 'rect:Orders:database', 'rect:Ada:user']);
+    // an icon the pack does not hold stays part of the label
+    expect(parseDiagram('flowchart\nA[icon:unicorn Magic]').nodes[0]).toMatchObject({ label: 'icon:unicorn Magic', shape: 'rect' });
+    expect(Object.keys(ICONS)).toContain('server');
+    const list = '- Direction\n  - Ventes\n    - Nord\n    - Sud\n  - Produit\n- Conseil';
+    expect(isIndented(list)).toBe(true);
+    expect(isIndented('flowchart\nA --> B')).toBe(false);
+    const tree = parseDiagram(list);
+    expect(tree.direction).toBe('TB');
+    expect(tree.nodes.map((n: any) => n.label)).toEqual(['Direction', 'Ventes', 'Nord', 'Sud', 'Produit', 'Conseil']);
+    expect(tree.edges.map((e: any) => `${e.from}-${e.to}:${e.kind}`)).toEqual(['n1-n2:line', 'n2-n3:line', 'n2-n4:line', 'n1-n5:line']);
+    // a diamond's box is grown so its label stays inside; a circle's is square
+    const lay = layoutDiagram(parseDiagram('flowchart\nA[Same label] --> B{Same label}\nB --> C((Same label))'), { typeSize: 20 });
+    const placed = lay.placed as Record<string, { w: number; h: number }>;
+    expect(placed.B.w).toBeGreaterThan(placed.A.w * 1.3);
+    expect(placed.C.w).toBe(placed.C.h);
+    // a curved edge: two ends with their tangents along the direction, the arrowhead pointing along its last tangent
+    const r = routeEdge({ id: 'a', x: 0, y: 0, w: 100, h: 40 }, { id: 'b', x: 300, y: 120, w: 100, h: 40 }, 'LR', 'arrow', 'curved');
+    expect(r.curve).toEqual({ o: { x: 100, y: 0 }, i: { x: -100, y: 0 } });
+    expect(r.pts.slice(0, 2)).toEqual([{ x: 100, y: 20 }, { x: 300, y: 140 }]);
+    expect(r.pts[2].x).toBeLessThan(300);
+    expect(routeEdge({ id: 'a', x: 0, y: 0, w: 100, h: 40 }, { id: 'b', x: 300, y: 120, w: 100, h: 40 }, 'LR', 'line', 'straight').pts).toHaveLength(2);
+    // the tool draws each shape, the icon's contours beside the label, a curve's tangents
+    const { doc } = newProject({ name: 'T', width: 1920, height: 1080, fps: 30, duration: 6 });
+    const out = await runTool(diagram.tools[0] as never, doc, { text: 'flowchart LR\nA((Start)) --> B{Ok?} --> C[(Base)] --> F[icon:database Orders]', edges: 'curved' });
+    const layers = (out.ops as any[]).filter((o) => o.op === 'add' && /\/layers\//.test(o.path)).map((o) => o.value);
+    const box = (label: string) => layers.find((l) => l.name === `box ${label}`);
+    expect(box('Start').type).toBe('shape.ellipse');
+    expect(box('Ok?').props.path.v).toHaveLength(4);
+    expect(box('Base').props.path.i).toHaveLength(6);
+    expect(layers.some((l) => l.name === 'box Base rim')).toBe(true);
+    expect(layers.filter((l) => l.name === 'icon database Orders').length).toBe(ICONS.database.length);
+    const edge = layers.find((l) => l.name?.startsWith('edge A to B'));
+    expect(edge.props.path.o[0][0]).toBeGreaterThan(0);
   });
 
   it('routes a ring\'s edges by the sides facing each other, never through the boxes', () => {
