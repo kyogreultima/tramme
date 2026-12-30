@@ -41,3 +41,38 @@ describe.skipIf(!CHROME)('a chart bound to its table', () => {
     expect(bars[2] / bars[0]).toBeCloseTo(110 / 200, 1);
   }, 60_000);
 });
+
+describe.skipIf(!CHROME)('labels kept apart (plan P5.2)', () => {
+  let page: AuditPage, units: typeof import('../../../scripts/audit/units.ts');
+  beforeAll(async () => { units = await import('../../../scripts/audit/units.ts'); page = await units.openAuditPage(); }, 120_000);
+  afterAll(async () => { await page?.close(); });
+  const W = 960, H = 540;
+  const draw = async (name: string, props: Record<string, unknown>) => {
+    const doc: any = units.docOf(units.units.find((x) => x.name === name)!, props);
+    doc.compositions.main.background = '#000000';
+    await page.call('open', doc, { raster: 'cpu' });
+    const r = await page.call('still', 3);
+    expect(r.errors).toEqual([]);
+    return page.pixels(r.url, W, H);
+  };
+  const lit = (px: Uint8Array | number[], x0: number, x1: number, y0: number, y1: number) => { let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * W + x) * 3; if (px[i] > 100 && px[i + 1] > 100 && px[i + 2] > 100) n++; } return n; };
+
+  it('tilts long names under narrow bars, the bars shorter to make room', async () => {
+    const long = Array.from({ length: 10 }, (_, i) => ({ label: `Région numéro ${i + 1}`, value: 10 }));
+    const flat = await draw('chart.bar', { size: [800, 440], values: long.map((d, i) => ({ ...d, label: `R${i}` })), fill: '#FF0000', showValues: false, showGrid: false });
+    const tilted = await draw('chart.bar', { size: [800, 440], values: long, fill: '#FF0000', showValues: false, showGrid: false });
+    const barTop = (px: Uint8Array | number[]) => { for (let y = 0; y < H; y++) { const i = (y * W + 120) * 3; if (px[i] > 180 && px[i + 1] < 80) return y; } return -1; };
+    const bottom = (px: Uint8Array | number[]) => { for (let y = H - 1; y >= 0; y--) { const i = (y * W + 120) * 3; if (px[i] > 180 && px[i + 1] < 80) return y; } return -1; };
+    // the tilted names need more room: the bars end higher
+    expect(bottom(tilted)).toBeLessThan(bottom(flat) - 20);
+    expect(barTop(tilted)).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('writes every slice\'s name outside the ring, the small ones too', async () => {
+    const values = [{ label: 'A', value: 90 }, { label: 'B', value: 4 }, { label: 'C', value: 3 }, { label: 'D', value: 3 }];
+    const px = await draw('chart.donut', { size: [800, 520], values, labels: 'outside' });
+    // text on the right of the ring (where the small slices face) and on the left
+    expect(lit(px, W / 2 + 160, W / 2 + 400, 0, H)).toBeGreaterThan(200);
+    expect(lit(px, W / 2 - 400, W / 2 - 160, 0, H)).toBeGreaterThan(50);
+  }, 60_000);
+});

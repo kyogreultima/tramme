@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { applyOps as applyCore, Evaluator, layerMatrix, matMul, Registry, validate, type Op, type TrammeDoc, type ToolContext } from '@tramme/core';
 import { builtinRegistry } from '@tramme/nodes';
 import { newProject } from '@tramme/project';
-import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel } from '../../../plugins/charts.js';
+import { niceMax, barSlots, linePoints, donutArcs, seriesOf, parseCsv, csvNumber, ranksOver, ticks, tableOf, bindTable, rowPasses, multiOf, stackOf, waterfallSteps, squarify, packBubbles, calendarCells, mix, histogram, boxStats, numbersBy, sankeyLayout, bumpRanks, cloudLayout, formatNumber, formatLabel, labelPlan, outsideLabels } from '../../../plugins/charts.js';
 import { valuesByCountry } from '../../../plugins/maps.js';
 import { charState, bounce, lineStart, scrambleAt, flapAt, FLAPS } from '../../../plugins/kinetic.js';
 import { parseColor, lum, contrast, flashRate } from '../../../plugins/a11y.js';
@@ -1171,6 +1171,21 @@ describe('charts', () => {
     expect(formatLabel('2025-03-01', 'fr')).toBe('1 mars 2025');
     expect(formatLabel('2025-03-01', 'en')).toBe('Mar 1, 2025');
     expect(formatLabel('Q1', 'fr')).toBe('Q1');
+  });
+
+  it('keeps labels apart: flat, tilted or spaced under the bars, outside the ring without overlap (plan P5.2)', () => {
+    expect(labelPlan([40, 50], 80, 16)).toEqual({ tilt: false, every: 1, room: 16 * 1.4 });
+    const tilted = labelPlan([120, 90], 60, 16, 200);
+    expect(tilted.tilt).toBe(true); expect(tilted.every).toBe(1);
+    expect(tilted.room).toBeCloseTo(120 * Math.SQRT1_2 + 16, 6);
+    expect(labelPlan(new Array(60).fill(120), 10, 16).every).toBe(2);
+    // eight thin slices on one side: their labels pushed apart, none over another, all inside the box
+    const mids = [0.1, 0.12, 0.14, 0.16, 0.18, 0.2, 0.22, 3.2];
+    const spots = outsideLabels(mids, 100, 20, 150);
+    const right = spots.filter((x: { side: number }) => x.side > 0).map((x: { y: number }) => x.y).sort((a: number, b: number) => a - b);
+    for (let i = 1; i < right.length; i++) expect(right[i] - right[i - 1]).toBeGreaterThanOrEqual(20 - 1e-9);
+    spots.forEach((x: { y: number }) => { expect(x.y).toBeGreaterThanOrEqual(-150); expect(x.y).toBeLessThanOrEqual(150); });
+    expect(spots[7].side).toBe(-1);
   });
 
   it('1.1: reads a CSV the way spreadsheets write them', () => {

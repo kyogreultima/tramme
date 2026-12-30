@@ -115,6 +115,42 @@ const NUMBERS = {
   decimals: { type: 'number', default: -1, min: -1, max: 6, step: 1, label: 'Decimals', group: 'Numbers', animatable: false, description: '-1: as few as each number needs' },
 };
 
+/**
+ * How the labels under n slots stand apart (plan P5.2): flat when the widest fits its slot, tilted at 45° when
+ * they do not and the slots are wide enough for a tilted line, every k-th one otherwise; and the height they need.
+ */
+export function labelPlan(widths, slot, size, most = Infinity) {
+  const widest = Math.max(0, ...widths);
+  if (widest <= slot * 0.94) return { tilt: false, every: 1, room: size * 1.4 };
+  if (slot >= size * 1.15) return { tilt: true, every: 1, room: Math.min(most, widest * Math.SQRT1_2 + size) };
+  const every = Math.ceil((size * 1.15) / slot);
+  return { tilt: true, every, room: Math.min(most, widest * Math.SQRT1_2 + size) };
+}
+
+/** a label under a slot: flat and centred, or tilted at 45° ending at the slot's centre; cut with an ellipsis past its room */
+function axisLabel(ctx, text, x, y, plan, room) {
+  let shown = String(text);
+  if (ctx.measureText(shown).width > room) { while (shown.length > 1 && ctx.measureText(`${shown}…`).width > room) shown = shown.slice(0, -1); shown = `${shown}…`; }
+  if (!plan.tilt) { ctx.textAlign = 'center'; ctx.fillText(shown, x, y); return; }
+  ctx.save(); ctx.translate(x, y - ctx.measureText('M').width * 0.6); ctx.rotate(-Math.PI / 4); ctx.textAlign = 'right'; ctx.fillText(shown, 0, 0); ctx.restore();
+}
+
+/**
+ * The labels of a ring set outside it (plan P5.2): each beside its slice's middle, on the side the slice faces,
+ * pushed apart on that side so that no two overlap, then kept inside the box; a leader line from the slice to each.
+ */
+export function outsideLabels(mids, r, gap, half) {
+  const items = mids.map((a, i) => ({ i, a, side: Math.cos(a) >= 0 ? 1 : -1, y: Math.sin(a) * r * 1.12 }));
+  for (const side of [1, -1]) {
+    const list = items.filter((x) => x.side === side).sort((x, y) => x.y - y.y);
+    for (let k = 1; k < list.length; k++) list[k].y = Math.max(list[k].y, list[k - 1].y + gap);
+    const over = list.length ? list[list.length - 1].y - (half - gap / 2) : 0;
+    if (over > 0) for (const x of list) x.y -= over;
+    for (let k = list.length - 2; k >= 0; k--) list[k].y = Math.min(list[k].y, list[k + 1].y - gap);
+  }
+  return items.sort((x, y) => x.i - y.i).map((x) => ({ side: x.side, y: x.y, x: x.side * r * 1.22, from: [Math.cos(x.a) * r, Math.sin(x.a) * r], elbow: [Math.cos(x.a) * r * 1.1, x.y] }));
+}
+
 /** the scale's top: v rounded up to a readable grid (370 -> 400) */
 export function niceMax(v) {
   if (!(v > 0)) return 1;
@@ -226,19 +262,21 @@ const barNode = {
         return;
       }
 
-      const plotH = h - (p.showGrid ? labelSize * 1.6 : 0) - labelSize * 1.4, baseline = h - labelSize * 1.4;
+      // labels flat, tilted or every k-th, and the room they need under the bars (plan P5.2)
+      const plan = labelPlan(data.map((d) => ctx.measureText(d.label).width), w / data.length, labelSize, h * 0.32);
+      const plotH = h - (p.showGrid ? labelSize * 1.6 : 0) - plan.room, baseline = h - plan.room;
       const { slot, barW, x } = barSlots(w, data.length);
       if (p.showGrid) {
         ctx.strokeStyle = 'rgba(128,128,128,0.25)'; ctx.lineWidth = 1;
         for (const v of ticks(0, max, 4)) { if (v > max + 1e-9) continue; const y = baseline - (plotH * v) / max; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); ctx.fillStyle = 'rgba(128,128,128,0.8)'; ctx.textAlign = 'left'; ctx.fillText(fmt(v), 0, y - u * 0.012); }
       }
-      const every = Math.ceil(data.length / 14);
+      const every = plan.every;
       data.forEach((d, i) => {
         const bx = x(i), bh = (Math.max(0, d.value) / max) * plotH * barProgress(t, i, stagger);
         ctx.fillStyle = p.fill;
         ctx.beginPath(); ctx.roundRect(bx, baseline - bh, barW, Math.max(1, bh), Math.min(barW / 2, u * 0.012)); ctx.fill();
         if (p.showValues && barProgress(t, i, stagger) > 0.55) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.textAlign = 'center'; ctx.fillText(fmt(d.value), bx + barW / 2, baseline - bh - u * 0.02); }
-        if (i % every === 0) { ctx.fillStyle = 'rgba(128,128,128,0.9)'; ctx.textAlign = 'center'; ctx.fillText(clip(d.label, slot * every * 0.94), bx + barW / 2, baseline + labelSize); }
+        if (i % every === 0) { ctx.fillStyle = 'rgba(128,128,128,0.9)'; axisLabel(ctx, d.label, bx + barW / 2, baseline + labelSize, plan, plan.tilt ? (plan.room - labelSize) / Math.SQRT1_2 : slot * 0.94); }
       });
       ctx.restore();
     },
@@ -329,6 +367,7 @@ const donutNode = {
     thickness: { type: 'number', default: 0.16, min: 0.04, max: 0.5, step: 0.01, unit: 'x', label: 'Thickness', animatable: false, description: 'of the radius' },
     innerLabel: { type: 'string', default: '', label: 'Centre text', animatable: false },
     showPercents: { type: 'bool', default: true, label: 'Percents', animatable: false },
+    labels: { type: 'enum', default: 'inside', options: ['inside', 'outside', 'none'], label: 'Labels', animatable: false, description: 'the percents in the slices, or the names and percents outside with a line to each (every slice, the small ones too)' },
     size: { type: 'vec2', default: [520, 520], label: 'Size', unit: 'px' },
     font: { type: 'asset', assetType: 'font', default: null, nullable: true, label: 'Font', animatable: false },
   },
@@ -343,7 +382,9 @@ const donutNode = {
       const u = Math.min(w, h);
       const t = host.t - (host.layerIn ?? 0);
       const arcs = donutArcs(data.map((d) => d.value));
-      const r = Math.max(0, Math.min(w, h) / 2 - u * 0.06), thickness = r * Math.max(0, Math.min(2, p.thickness));
+      const outside = p.labels === 'outside';
+      const r = Math.max(0, Math.min(w, h) / 2 - u * (outside ? 0.26 : 0.06)), thickness = r * Math.max(0, Math.min(2, p.thickness));
+      const pct = (share) => formatNumber(share * 100, { format: 'percentage', decimals: share < 0.1 ? 1 : 0, lang: host.lang });
       const stagger = 0.18;
       ctx.lineCap = 'butt';
       data.forEach((d, i) => {
@@ -354,13 +395,22 @@ const donutNode = {
         ctx.strokeStyle = sliceColor(i, data.length);
         ctx.lineWidth = thickness;
         ctx.beginPath(); ctx.arc(0, 0, r - thickness / 2, a0, a0 + sweep); ctx.stroke();
-        if (p.showPercents && share >= 0.06 && (t - i * stagger) > 0.45) {
+        if (p.labels !== 'outside' && p.labels !== 'none' && p.showPercents && share >= 0.06 && (t - i * stagger) > 0.45) {
           const mid = a0 + (arcs[i].a1 - a0) / 2, lr = r - thickness / 2;
           ctx.font = FONT(p, host, u * 0.055, 800);
           ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(`${Math.round(share * 100)} %`, Math.cos(mid) * lr, Math.sin(mid) * lr);
+          ctx.fillText(pct(share), Math.cos(mid) * lr, Math.sin(mid) * lr);
         }
       });
+      if (outside && t > 0.6) {
+        const size = Math.max(10, u * 0.042), spots = outsideLabels(arcs.map((a) => (a.a0 + a.a1) / 2), r, size * 1.35, h / 2 - size);
+        ctx.font = FONT(p, host, size, 600); ctx.textBaseline = 'middle'; ctx.lineWidth = Math.max(1, u * 0.003);
+        spots.forEach((s2, i) => {
+          ctx.strokeStyle = 'rgba(160,160,160,0.8)'; ctx.beginPath(); ctx.moveTo(...s2.from); ctx.lineTo(...s2.elbow); ctx.lineTo(s2.x - s2.side * size * 0.3, s2.y); ctx.stroke();
+          ctx.fillStyle = 'rgba(230,230,230,0.95)'; ctx.textAlign = s2.side > 0 ? 'left' : 'right';
+          ctx.fillText(p.showPercents ? `${data[i].label} ${pct(arcs[i].share)}` : data[i].label, s2.x, s2.y);
+        });
+      }
       if (p.innerLabel) { ctx.font = FONT(p, host, u * 0.085, 800); ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.innerLabel, 0, 0); }
     },
   },
@@ -1088,7 +1138,8 @@ const seriesNode = {
       }
       const horizontal = p.orientation === 'horizontal' && !['area', 'stackedArea', 'lines'].includes(p.kind);
       const labelW = horizontal ? Math.min(w * 0.3, Math.max(...labels.map((l) => l.length), 3) * size * 0.62) : 0;
-      const x0 = labelW, x1 = w, y0 = legendH, y1 = h - size * 1.6;
+      const plan = horizontal ? { tilt: false, every: 1, room: size * 1.6 } : labelPlan(labels.map((l) => ctx.measureText(l).width), w / labels.length, size, h * 0.32);
+      const x0 = labelW, x1 = w, y0 = legendH, y1 = h - Math.max(size * 1.6, plan.room);
       const along = horizontal ? y1 - y0 : x1 - x0, across = horizontal ? x1 - x0 : y1 - y0;
       const scale = (v) => (v / top) * across * grow;
       if (p.showGrid) {
@@ -1105,12 +1156,12 @@ const seriesNode = {
         }
       }
       const slot = along / labels.length;
-      const every = Math.ceil(labels.length / (horizontal ? 30 : 14));
+      const every = horizontal ? Math.ceil(labels.length / 30) : plan.every;
       labels.forEach((l, i) => {
         if (i % every) return;
         ctx.fillStyle = 'rgba(160,160,160,0.95)';
         if (horizontal) { ctx.textAlign = 'right'; ctx.fillText(l, labelW - size * 0.4, y0 + slot * (i + 0.5) + size * 0.35); }
-        else { ctx.textAlign = 'center'; ctx.fillText(l, x0 + slot * (i + 0.5), h - size * 0.3); }
+        else axisLabel(ctx, l, x0 + slot * (i + 0.5), h - plan.room + size, plan, plan.tilt ? (plan.room - size) / Math.SQRT1_2 : slot * 0.94);
       });
       if (p.kind === 'lines' || p.kind === 'area' || p.kind === 'stackedArea') {
         const px = (i) => x0 + slot * (i + 0.5);
@@ -2052,7 +2103,7 @@ const tableNode = {
   },
 };
 
-export const meta = { id: 'tramme/charts', name: 'charts', version: '1.12.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
+export const meta = { id: 'tramme/charts', name: 'charts', version: '1.13.0', description: 'Bar, line, donut, race, scatter, function, candlestick and price-line charts from a data set, with a layout tool and a readability check', api: 1 };
 /** the charts whose numbers are written with a format (plan P5.1) */
 const NUMBERED = new Set(['chart.bar', 'chart.line', 'chart.donut', 'chart.series', 'chart.gauge', 'chart.waterfall', 'chart.funnel', 'chart.heatmap', 'chart.treemap', 'chart.bubbles', 'chart.histogram', 'chart.pyramid', 'chart.sankey']);
 export const nodes = [barNode, lineNode, donutNode, seriesNode, radarNode, gaugeNode, waterfallNode, funnelNode, heatmapNode, calendarNode, treemapNode, bubblesNode, histogramNode, boxNode, pyramidNode, pictogramNode, sankeyNode, ganttNode, bumpNode, cloudNode, tableNode, raceNode, scatterNode, functionNode, candlesNode, priceNode].map((n) => ({ ...n, props: { ...(NUMBERED.has(n.type) ? NUMBERS : {}), ...n.props, direction: DIRECTION }, render: { ...n.render, canvas2d: directed(n.render.canvas2d) } }));
@@ -2082,6 +2133,8 @@ export const messages = {
     'Curve': 'Courbure', 'Fill under': 'Remplir dessous', 'Dots': 'Points', 'Draw over': 'Tracé en', 'Text colour': 'Couleur du texte',
     'Thickness': 'Épaisseur', 'Centre text': 'Texte central', 'Percents': 'Pourcentages',
     'Data set': 'Jeu de données', 'Chart title': 'Titre du graphique', 'Add a chart': 'Ajouter un graphique',
+    'inside': 'dedans', 'outside': 'dehors',
+    'the percents in the slices, or the names and percents outside with a line to each (every slice, the small ones too)': 'les pourcentages dans les parts, ou les noms et pourcentages dehors avec un trait vers chacune (toutes les parts, les petites aussi)',
     'Numbers': 'Nombres', 'Currency': 'Monnaie', 'Decimals': 'Décimales', 'plain': 'tels quels', 'compact': 'courts', 'money': 'monnaie', 'percentage': 'pourcentage',
     'as they are (1 234,5), short (1,2 M), in a currency, or as a percent of what they say': 'tels quels (1 234,5), courts (1,2 M), dans une monnaie, ou en pourcentage de ce qu’ils disent',
     'its three letters: EUR, USD, XOF…': 'ses trois lettres : EUR, USD, XOF…', 'written after each number: km, kg, h…': 'écrite après chaque nombre : km, kg, h…',
