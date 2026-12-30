@@ -6802,6 +6802,11 @@
     "addTranslation": "Ajouter une traduction"
   },
   "versions": {
+    "check": "Vérifier les {n} lignes",
+    "checking": "Vérification de chaque ligne…",
+    "allGood": "Les textes des {n} lignes se lisent bien.",
+    "notChecked": "n’a pas pu être vérifiée : {error}",
+    "more": "et {n} de plus",
     "title": "Une vidéo par ligne",
     "table": "Lignes",
     "tableHint": "un tableau du projet : chaque ligne une version du film, ses colonnes lues comme des variables, une colonne nommée comme une image, une vidéo ou un son mettant le fichier de la ligne à sa place",

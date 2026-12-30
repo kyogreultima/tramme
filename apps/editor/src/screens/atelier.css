@@ -1051,6 +1051,9 @@ svg.i.flip { transform: rotate(180deg); }
 .versions-step { display: flex; align-items: center; gap: 4px; margin: 4px 0; }
 .versions-step .btn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .versions .hint { font-size: 11px; color: var(--text-2); overflow-wrap: anywhere; }
+.versions-check { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; align-items: flex-start; }
+.versions-issues { margin: 0; padding-left: 16px; font-size: 11px; color: var(--text-2); }
+.versions-issues .link { padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; }
 
 /* the Texts panel (plan I15): find and replace, then every text of the film with its moment */
 .texts-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; min-height: 0; }

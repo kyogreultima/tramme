@@ -3,7 +3,7 @@
 // stays the one with its samples.
 
 import { computed, effect, signal } from '@preact/signals';
-import { docForRow, rowLabel, tableRows, versionsSetting, type Op, type TrammeDoc } from '@tramme/core';
+import { checkRows, docForRow, rowLabel, tableRows, versionsSetting, type Op, type RowIssues, type TrammeDoc } from '@tramme/core';
 import { fileProject } from './files.ts';
 import { readProjectText } from './plugins/read-project-text.ts';
 import { S, screenRow } from './state.ts';
@@ -12,6 +12,9 @@ import { S, screenRow } from './state.ts';
 export const versionTable = signal<Record<string, unknown>[]>([]);
 /** the row the preview shows (from 0), or null for the film with its samples */
 export const versionRow = signal<number | null>(null);
+/** the rows found wrong by the last check of every row (plan P8.2), null before one; true while it runs */
+export const rowIssues = signal<RowIssues[] | null>(null);
+export const checkingRows = signal(false);
 
 let reading = '';
 /** the versions' table read again when the project chooses another one, or when its file changes (a reload) */
@@ -20,6 +23,8 @@ export async function readVersionTable(doc: TrammeDoc | null = S.doc.peek()): Pr
   const key = `${S.project.peek()?.id ?? ''}:${src ?? ''}:${S.version.peek()}`;
   if (key === reading) return;
   reading = key;
+  // a check made on other rows says nothing of these
+  rowIssues.value = null;
   if (!src) { versionTable.value = []; versionRow.value = null; return; }
   try {
     const text = await readProjectText(fileProject().id, src);
@@ -39,6 +44,20 @@ export function previewForRow(doc: TrammeDoc): TrammeDoc {
 
 /** the rows' short names, for the stepper and the lists */
 export const versionLabels = computed(() => versionTable.value.map((r, i) => rowLabel(r, i)));
+
+/** the text checks on every row's version, the preview's data read where it is loaded */
+export async function checkAllRows(): Promise<RowIssues[]> {
+  const doc = S.doc.peek();
+  if (!doc) return [];
+  checkingRows.value = true;
+  try {
+    const { preview } = await import('./preview.ts');
+    const data = (id: string) => { try { return preview.renderer?.assets.get(id); } catch { return undefined; } };
+    const found = await checkRows(doc, S.registry.peek(), versionTable.peek(), { compId: S.compId.peek(), data });
+    rowIssues.value = found;
+    return found;
+  } finally { checkingRows.value = false; }
+}
 
 /** the operation that chooses the versions' table (or none) */
 export function versionsOps(doc: TrammeDoc, assetId: string | null): Op[] {

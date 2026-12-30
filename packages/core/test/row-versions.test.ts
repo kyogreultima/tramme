@@ -1,6 +1,7 @@
 // A video per row (plan P8): the document as one row of the versions' table makes it.
 import { describe, expect, it } from 'vitest';
-import { docForRow, fillFields, projectVariables, rowLabel, rowStandIns, versionRows, versionsSetting } from '../src/index.ts';
+import { builtinRegistry } from '@tramme/nodes';
+import { checkRows, docForRow, fillFields, projectVariables, rowLabel, rowStandIns, versionRows, versionsSetting, type TrammeDoc } from '../src/index.ts';
 
 const doc: any = {
   version: 1, root: 'main', meta: { title: 'Film', variables: { prénom: { sample: 'Ada' }, ville: 'Paris' }, versions: { data: 'clients' } },
@@ -43,5 +44,20 @@ describe('a video per row', () => {
   it('names a row by its first text', () => {
     expect(rowLabel(rows[1], 1)).toBe('Chloé');
     expect(rowLabel({ n: 3 }, 4)).toBe('5');
+  });
+
+  it('checks the texts of every row, naming the rows that fail (plan P8.2)', async () => {
+    const film = {
+      schema: 'tramme/1', meta: { title: 'Offer', variables: { name: { sample: 'Ada' } }, versions: { data: 'clients' } }, tokens: {}, root: 'main',
+      assets: { clients: { type: 'json', src: 'assets/data/clients.json' } },
+      compositions: { main: { name: 'main', width: 640, height: 360, fps: 30, duration: 2, order: ['t'], layers: { t: { type: 'text', name: 'Greeting', transform: { position: [80, 180] }, props: { text: 'Hello {{name}} {{city}}', size: 40 } } } } },
+    } as unknown as TrammeDoc;
+    const rows = [{ name: 'Ben', city: 'Lyon' }, { name: 'Bartholomew-Maximilian Featherstonehaugh the Third of Westminster', city: 'Lyon' }, { name: 'Chloé' }];
+    const found = await checkRows(film, builtinRegistry(), rows, { compId: 'main' });
+    expect(found.map((r) => r.row)).toEqual([1, 2]);
+    // the long name runs out of the safe area; the row without a city leaves its field empty
+    expect(found[0].issues.map((x) => x.check)).toContain('safe-zone');
+    expect(found[1]).toMatchObject({ label: 'Chloé' });
+    expect(found[1].issues.map((x) => x.check)).toEqual(['text-fields']);
   });
 });

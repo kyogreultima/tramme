@@ -6,6 +6,8 @@
 
 import { foldWord as fold } from './spoken.ts';
 import { projectVariables, tableRows, type ProjectVariable } from './text-fields.ts';
+import { runChecks, type QualityIssue } from './checks.ts';
+import type { Registry } from './registry.ts';
 import type { TrammeDoc } from './types.ts';
 
 /** what meta.versions holds: the data asset whose rows are the versions */
@@ -74,4 +76,22 @@ export function docForRow(doc: TrammeDoc, row: Record<string, unknown>): TrammeD
 export function rowLabel(row: Record<string, unknown>, i: number): string {
   const first = Object.values(row).find((v) => typeof v === 'string' && v.trim());
   return first ? String(first).trim() : `${i + 1}`;
+}
+
+// ── every row checked (plan P8.2) ────────────────────────────
+/** the checks a row's version goes through: a text with a value missing, out of the safe area, over another, too small */
+export const ROW_CHECKS = ['text-fields', 'safe-zone', 'text-overlap', 'text-size'] as const;
+
+export interface RowIssues { row: number; label: string; issues: QualityIssue[]; failed?: string }
+
+/** the text checks run on each row's version: the rows that have a warning, with them; a row that could not be checked says why */
+export async function checkRows(doc: TrammeDoc, registry: Registry, rows: Record<string, unknown>[], o: { compId?: string; data?: (assetId: string) => unknown; step?: number } = {}): Promise<RowIssues[]> {
+  const out: RowIssues[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    try {
+      const issues = (await runChecks(docForRow(doc, rows[i]), registry, o.compId ?? doc.root, { only: [...ROW_CHECKS], data: o.data, step: o.step ?? 0.5 })).filter((x) => x.severity === 'warning');
+      if (issues.length) out.push({ row: i, label: rowLabel(rows[i], i), issues });
+    } catch (e) { out.push({ row: i, label: rowLabel(rows[i], i), issues: [], failed: (e as Error).message }); }
+  }
+  return out;
 }

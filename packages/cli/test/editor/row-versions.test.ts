@@ -21,7 +21,7 @@ describe.skipIf(!CHROME)('a video per row', () => {
       await page.evaluate(() => {
         const T = (window as any).__tramme, c = T.S.compId.peek();
         T.commit('setup', [
-          { op: 'add', path: `/compositions/${c}/layers/t`, value: { type: 'text', name: 'T', transform: { position: [300, 300] }, props: { text: 'Hello {{name}} from {{city}}', size: 64 } } },
+          { op: 'add', path: `/compositions/${c}/layers/t`, value: { type: 'text', name: 'T', transform: { position: [300, 300] }, props: { text: 'Hello {{name}} from {{city}}', size: 48 } } },
           { op: 'add', path: `/compositions/${c}/order/-`, value: 't' },
           { op: 'add', path: '/assets/clients', value: { type: 'json', src: 'assets/data/clients.json', name: 'Clients' } },
           { op: 'add', path: '/meta/variables', value: { name: { sample: 'Ada' }, city: { sample: 'Paris' } } },
@@ -46,6 +46,18 @@ describe.skipIf(!CHROME)('a video per row', () => {
       expect(await page.evaluate(() => (window as any).__tramme.S.doc.peek().meta.variables.name)).toEqual({ sample: 'Ada' });
       await page.click('[data-versions-film]');
       expect(await shown()).toBe('Ada/Paris');
+      // every row checked: a row whose text runs out of the safe area named, and shown when picked (plan P8.2)
+      const long = { ...table, rows: [...table.rows, { name: 'Bartholomew-Maximilian Featherstonehaugh the Third', city: 'Westminster-upon-Thames' }] };
+      expect((await fetch(`${editor.url}/api/projects/${p.id}/files/assets/data/clients.json`, { method: 'PUT', body: JSON.stringify(long), headers: { origin: editor.url } })).ok).toBe(true);
+      await page.evaluate(() => { const T = (window as any).__tramme, c = T.S.compId.peek(); T.commit('move', [{ op: 'replace', path: `/compositions/${c}/layers/t/transform/position`, value: [200, 300] }]); });
+      await page.waitForFunction(() => document.querySelector('.versions .hint:last-child')?.textContent?.includes('4 rows'), { timeout: 10_000 });
+      await page.click('[data-versions-check]');
+      await page.waitForSelector('[data-versions-issues] li', { timeout: 30_000 });
+      const listed = await page.$$eval('[data-versions-issues] li', (xs) => xs.map((x) => x.textContent ?? ''));
+      expect(listed).toHaveLength(1);
+      expect(listed[0]).toContain('Row 4 of 4: Bartholomew');
+      await page.click('[data-versions-issues] li button');
+      expect(await page.evaluate(() => (window as any).__tramme.screenDoc.peek().meta.variables.city.value)).toBe('Westminster-upon-Thames');
       expect(p.errors).toEqual([]);
     } finally { await p.close(); }
   }, 180_000);

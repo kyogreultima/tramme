@@ -4179,6 +4179,11 @@
     "addTranslation": "Add a translation"
   },
   "versions": {
+    "check": "Check the {n} rows",
+    "checking": "Checking every row…",
+    "allGood": "The texts of the {n} rows read well.",
+    "notChecked": "could not be checked: {error}",
+    "more": "and {n} more",
     "title": "A video per row",
     "table": "Rows",
     "tableHint": "a table of the project: each row one version of the film, its columns read as variables, a column named like a picture, a video or a sound putting the row’s file in its place",

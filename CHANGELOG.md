@@ -319,6 +319,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Maps: a turning globe cut cleanly at its rim, meridians and parallels, and shaded relief from NASA Blue Marble.
 - Maps: street plans from OpenStreetMap exports with their credit, and insets for far places such as France's overseas départements.
 - A video per row: a table's rows as versions of the film, its columns read as variables and stand-in pictures, videos or sounds, previewed row by row.
+- A video per row: every row's texts checked at once (missing value, safe area, overlap, size), the failing rows listed and shown on a click.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.
