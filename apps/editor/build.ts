@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { checkProject, MANIFEST, packProject } from '@tramme/project';
 import { mark } from '../../scripts/brand.ts';
-import { enginePure } from '../../scripts/engine-pure.ts';
+import { enginePure, SANDBOX_URL_BUDGET, SANDBOX_URL_LIMIT, sandboxUrlLength } from '../../scripts/engine-pure.ts';
 import { originsFromEnv } from '../../brand/environments.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -223,9 +223,6 @@ function shellOf(meta: esbuild.Metafile): { shell: string[]; build: string } {
  * bundle is minified in development too (its source map keeps it readable), and
  * the build fails while there is still room (SANDBOX_URL_BUDGET).
  */
-const SANDBOX_URL_LIMIT = 2 * 1024 * 1024;
-const SANDBOX_URL_BUDGET = Math.floor(SANDBOX_URL_LIMIT * 0.85);
-const sandboxUrlLength = (code: string) => `data:text/javascript;charset=utf-8,${encodeURIComponent(code)}`.length;
 const sandboxSize: esbuild.Plugin = {
   name: 'sandbox-size',
   setup: (b) => b.onEnd((r) => {

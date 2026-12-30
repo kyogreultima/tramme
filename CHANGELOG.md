@@ -411,6 +411,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - Effects that read a layer at other times (echo, trail) now show a video's own frame at each of those times.
 - Films exported by the editor carry the sound of their web scenes' media, as the command line does, from where the scene starts.
 - A web scene's server closes even while the browser keeps its connection open.
+- Projects with code start again: the plugin sandbox's worker is back under the size Chrome can start it from.
 
 ## [0.39.1] - 2026-12-07
 

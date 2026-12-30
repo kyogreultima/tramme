@@ -32,7 +32,8 @@ describe.skipIf(!CHROME)('a split screen in the viewer', () => {
       });
       await sleep(800);
       const onPage = (x: number, y: number) => page.evaluate((x, y) => { const r = document.querySelector('.stage svg.overlay')!.getBoundingClientRect(), T = (window as any).__tramme, c = T.S.doc.peek().compositions[T.S.compId.peek()]; return { x: r.x + (x / c.width) * r.width, y: r.y + (y / c.height) * r.height }; }, x, y);
-      const from = await onPage(318, 360), to = await onPage(962, 360);
+      // grabbed away from its centre, where a selected layer's anchor point is the handle
+      const from = await onPage(418, 260), to = await onPage(962, 360);
       await page.mouse.click(from.x, from.y);
       await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 10 }); await page.mouse.up();
       await page.waitForFunction(() => { const T = (window as any).__tramme; return T.S.doc.peek().compositions[T.S.compId.peek()].layers['split-panel-1'].props.image === 'pink'; }, { timeout: 10_000 });

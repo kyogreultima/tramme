@@ -8,6 +8,9 @@
 
 import { audioClips, clipFileTime, curveAt, LOOP_FADE, delayTimeSeconds, gainAt, gainMoves, needsPitch, pitchRatio, integratedLoudness, master, soundMix, type AudioClip, type AudioEffect, type EqBand, type Dynamics, defaultDynamics, type SoundSpace, type SoundMix, type TrammeDoc } from '@tramme/core';
 import { loadPitch } from './pitch.ts';
+// a static import: a dynamic one of the engine's own modules makes the bundler load them all lazily, whole, and
+// the plugin sandbox's worker past the size it can be started from
+import { decodeSpan, soundStart } from './sound-pieces.ts';
 
 export const MIX_RATE = 48000;
 /** samples of a moving gain per second */
@@ -526,7 +529,7 @@ export function spanOf(clips: readonly AudioClip[]): [number, number] | null {
  */
 export async function soundFor(ctx: BaseAudioContext, url: string, span: [number, number] | null): Promise<{ buffer: AudioBuffer; from: number }> {
   if (span) {
-    const part = await import('./sound-pieces.ts').then((m) => m.decodeSpan(url, span[0], span[1])).catch(() => null);
+    const part = await decodeSpan(url, span[0], span[1]).catch(() => null);
     if (part) return part;
   }
   const r = await fetch(url);
@@ -744,7 +747,6 @@ export async function decodeSound(ctx: BaseAudioContext, bytes: ArrayBuffer): Pr
     try {
       const track = await input.getPrimaryAudioTrack();
       if (!track || !(await track.canDecode())) throw first;
-      const { soundStart } = await import('./sound-pieces.ts');
       const start = await soundStart(track, await input.getPrimaryVideoTrack());
       const parts: AudioBuffer[] = [];
       for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers()) { (buffer as AudioBuffer & { at?: number }).at = timestamp - start; parts.push(buffer); }
