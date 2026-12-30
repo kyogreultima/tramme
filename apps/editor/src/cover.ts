@@ -107,6 +107,11 @@ export function coverOps(doc: TrammeDoc, film: string, shape: CoverShape, image:
   return { ops, id };
 }
 
+/** the most a thumbnail's file may weigh: the platforms take a JPEG or PNG of 2 MB at most (plan S14.4) */
+export const COVER_MOST_BYTES = 2_000_000;
+/** the narrowest a thumbnail may be made to fit that weight: the platforms ask for 640 px at least */
+export const COVER_LEAST_WIDTH = 640;
+
 /** how wide a thumbnail is seen beside other videos (a platform's list of suggestions), in CSS pixels (plan S14.3) */
 export const SEEN_WIDTH = 168;
 /** the least height of a text's letters at that width (px) to be read */

@@ -80,6 +80,17 @@ describe.skipIf(!CHROME)('the thumbnail', () => {
       const after = await page.evaluate(() => { const S = (window as any).__tramme.S, c = S.doc.peek().compositions[S.compId.peek()]; return c.order.map((k: string) => c.layers[k].name); });
       expect(after[0]).toBe('Frame');
       expect(after).toContain('Band');
+
+      // the thumbnail's export: the picture format, in JPEG or PNG, kept under 2 MB (plan S14.4)
+      await page.keyboard.down('Control'); await page.keyboard.press('k'); await page.keyboard.up('Control');
+      await page.waitForSelector('.command-search input');
+      await page.type('.command-search input', 'compare the thumbnails');
+      await sleep(300);
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('[data-cover-export-open]');
+      await page.click('[data-cover-export-open]');
+      await page.waitForSelector('[data-cover-export]', { timeout: 20_000 });
+      expect(await page.$eval('[data-cover-export]', (x) => x.textContent)).toContain('2 MB');
     } finally {
       await p.close();
     }

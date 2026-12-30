@@ -11,6 +11,7 @@ import { t } from '../i18n/index.ts';
 import { commit, S, select, toast } from '../state.ts';
 import { Modal } from './controls.tsx';
 import { coverOpen } from './CoverDialog.tsx';
+import { openExport } from './TopBar.tsx';
 
 export const compareOpen = signal(false);
 let stills: Stills | null = null;
@@ -73,6 +74,10 @@ function Compare() {
               </div>
             );
           })}
+        </div>
+        <div class="modal-foot">
+          <button class="btn ghost" onClick={() => { compareOpen.value = false; }}>{t('common.close')}</button>
+          <button class="btn solid" data-cover-export-open onClick={() => { compareOpen.value = false; openExport('image'); }}>{t('coverc.export')}</button>
         </div>
       </div>
     </Modal>

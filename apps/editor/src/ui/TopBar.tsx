@@ -147,6 +147,9 @@ type ExpState = { waiting: true; ahead: number } | { done: number; total: number
 /** the formats whose file is written as it is made (plan D4) */
 const STREAMED = new Set<WebFormat>(['mp4', 'webm', 'png']);
 const expFormat = signal<WebFormat>('mp4');
+/** asked from elsewhere (the thumbnail's comparison, plan S14.4): the export opened on a format */
+const exportAsked = signal(0);
+export function openExport(format: WebFormat) { expFormat.value = format; exportAsked.value++; }
 const expSamples = signal('doc');
 /** the marked part of the film only, when it has marks */
 const expRange = signal(true);
@@ -477,6 +480,8 @@ function moreMenu(e: MouseEvent, o: FormatChoice, versions: (anchor: HTMLElement
 export function TopBar() {
   const doc = S.doc.value, c = comp.value, save = S.save.value, project = S.project.value;
   const [exp, setExp] = useState<HTMLElement | null>(null);
+  const asked = exportAsked.value;
+  useEffect(() => { if (asked) setExp(document.querySelector<HTMLElement>('[data-tour="export"]')); }, [asked]);
   const [ver, setVer] = useState<HTMLElement | null>(null);
   const [hist, setHist] = useState<HTMLElement | null>(null);
   const [fmts, setFmts] = useState<HTMLElement | null>(null);

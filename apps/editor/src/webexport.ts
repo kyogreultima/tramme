@@ -101,7 +101,7 @@ export interface WebExportOptions {
   /** Animated picture (plan D9): an animated WebP or AVIF, an APNG, a sprite sheet (PNG and JSON); the quality of the lossy ones, the times it plays */
   animated?: { type: AnimatedType; quality?: number; loop?: number };
   /** Image (plan D6): its type and quality (JPEG, WebP, AVIF), or a contact sheet of this many frames across the film */
-  image?: { type: ImageType; quality?: number; sheet?: number };
+  image?: { type: ImageType; quality?: number; sheet?: number; maxBytes?: number; leastWidth?: number };
   /** the film without its sound (a website's background, plan D8) */
   mute?: boolean;
   /** GIF: the dithering (plan D5) */
@@ -332,6 +332,26 @@ export async function animatedSupported(kind: AnimatedType, width: number, heigh
 const IMAGE_MIME: Record<ImageType, string> = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif' };
 /** a time under a contact sheet's frame: 1:05.20 */
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
+
+/**
+ * A picture brought under a weight (plan S14.4): a lossy type is written less finely, down to 0.6, then the picture is
+ * made smaller, a sixth at a time, never narrower than `least`; the first that fits, or the lightest tried.
+ */
+export async function squeeze(canvas: HTMLCanvasElement, most: number, quality: number | null, least: number, encodeAs: (c: HTMLCanvasElement, q: number | undefined) => Promise<Blob | null>): Promise<{ blob: Blob | null; quality: number | null; width: number; height: number }> {
+  let best: { blob: Blob | null; quality: number | null; width: number; height: number } = { blob: null, quality, width: canvas.width, height: canvas.height };
+  const keep = (b: Blob | null, q: number | null, w: number, h: number) => { if (b && (!best.blob || b.size < best.blob.size)) best = { blob: b, quality: q, width: w, height: h }; return !!b && b.size <= most; };
+  let q = quality;
+  if (q !== null) for (const step of [0.85, 0.78, 0.7, 0.6].filter((x) => x < (quality ?? 1))) { q = step; if (keep(await encodeAs(canvas, q), q, canvas.width, canvas.height)) return best; }
+  for (let k = 5 / 6; Math.round(canvas.width * k) >= least; k *= 5 / 6) {
+    const w = Math.round(canvas.width * k), h = Math.round(canvas.height * k), small = document.createElement('canvas');
+    small.width = w; small.height = h;
+    const g = small.getContext('2d')!;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(canvas, 0, 0, w, h);
+    if (keep(await encodeAs(small, q ?? undefined), q, w, h)) return best;
+  }
+  return best;
+}
 
 /** what the file target gathers before it writes (plan D4): memory stays at about this much, whatever the film's length */
 const STREAM_CHUNK = 16 << 20;
@@ -643,12 +663,23 @@ async function exportOnce(doc: TrammeDoc, base: string, format: WebFormat, opts:
         // a picture without transparency: the composition's colour under what is transparent
         if (kind === 'jpeg') { ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = typeof r.comp.background === 'string' ? r.comp.background : '#000000'; ctx.fillRect(0, 0, W, H); }
       }
-      const blob = await new Promise<Blob | null>((ok) => out.toBlob(ok, mime, kind === 'png' ? undefined : opts.image?.quality ?? 0.92));
+      const encodeAs = (c: HTMLCanvasElement, q: number | undefined) => new Promise<Blob | null>((ok) => c.toBlob(ok, mime, kind === 'png' ? undefined : q));
+      let blob = await encodeAs(out, opts.image?.quality ?? 0.92);
       if (!blob) throw new Error(t('export.pngFailed'));
+      // a weight not to pass (a thumbnail, plan S14.4): a lossy picture less fine first, then smaller, never under its least width
+      const most = opts.image?.maxBytes, fitted: string[] = [];
+      if (most && blob.size > most) {
+        const first = blob.size;
+        const tried = await squeeze(out, most, kind === 'png' ? null : opts.image?.quality ?? 0.92, opts.image?.leastWidth ?? 1, encodeAs);
+        if (tried.blob) blob = tried.blob;
+        fitted.push(blob.size <= most
+          ? t('export.imageFitted', { mb: +(most / 1e6).toFixed(1), was: +(first / 1e6).toFixed(1), ...{ how: tried.width < out.width ? `${tried.width}×${tried.height}` : `${Math.round((tried.quality ?? 1) * 100)} %` } })
+          : t('export.imageTooHeavy', { mb: +(most / 1e6).toFixed(1), size: +(blob.size / 1e6).toFixed(1) }));
+      }
       // a type this browser does not write (AVIF in some): it writes PNG, said so
       const got = (Object.keys(IMAGE_MIME) as ImageType[]).find((k) => IMAGE_MIME[k] === blob.type) ?? 'png';
       const ext = `${n > 1 ? 'sheet.' : ''}${got === 'jpeg' ? 'jpg' : got}`;
-      return { blob, ext, warnings: got !== kind ? [t('export.imageTypeMissing', { type: kind.toUpperCase() })] : [] };
+      return { blob, ext, warnings: [...(got !== kind ? [t('export.imageTypeMissing', { type: kind.toUpperCase() })] : []), ...fitted] };
     }
 
     if (format === 'png') {

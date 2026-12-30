@@ -18,6 +18,15 @@ describe('the export settings', () => {
     expect(exportOptionsOf({ ...DEFAULT_EXPORT_SETTINGS, gifMaxMb: 5, maxMb: 50, rateBy: 'weight' }, comp, null, 'gif').maxBytes).toBe(5e6);
   });
 
+  it('keeps a thumbnail in JPEG or PNG under 2 MB (plan S14.4)', () => {
+    const cover = { ...comp, width: 1280, height: 720, cover: 'film' } as Composition;
+    expect(exportOptionsOf({ ...DEFAULT_EXPORT_SETTINGS, imageType: 'webp' }, cover, null, 'image').image).toEqual({ type: 'png', quality: undefined, sheet: undefined, maxBytes: 2e6, leastWidth: 640 });
+    expect(exportOptionsOf({ ...DEFAULT_EXPORT_SETTINGS, imageType: 'jpeg', imageQuality: 0.9 }, cover, null, 'image').image).toMatchObject({ type: 'jpeg', maxBytes: 2e6 });
+    // a film's picture, or a cover's contact sheet: no weight
+    expect(exportOptionsOf({ ...DEFAULT_EXPORT_SETTINGS, imageType: 'webp' }, comp, null, 'image').image).toEqual({ type: 'webp', quality: undefined, sheet: undefined });
+    expect(exportOptionsOf({ ...DEFAULT_EXPORT_SETTINGS, sheet: 9 }, cover, null, 'image').image.maxBytes).toBeUndefined();
+  });
+
   it('are kept for each project, the unreadable left out', () => {
     const kept = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) });

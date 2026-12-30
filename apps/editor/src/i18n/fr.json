@@ -3241,6 +3241,9 @@
     "noMp3": "Ce navigateur n’écrit pas le MP3 : le M4A se lit partout où le MP3 se lit",
     "soundCodecMissing": "Ce navigateur n’écrit pas le {format}",
     "imageTypeMissing": "Ce navigateur n’écrit pas le {type} : l’image est un PNG",
+    "imageFitted": "Allégée pour rester sous {mb} Mo (elle pesait {was} Mo) : {how}",
+    "imageTooHeavy": "Encore {size} Mo : plus que les {mb} Mo acceptés par les plateformes, même à sa plus petite taille",
+    "coverNote": "Une miniature : écrite en JPEG ou en PNG et gardée sous {mb} Mo, comme le demandent les plateformes",
     "imageType": "Type",
     "imageScale": "Échelle",
     "imageQuality": "Qualité",
@@ -8683,6 +8686,7 @@
     "readable": "Chaque mot se lit à {px} px",
     "use": "Prendre ce modèle",
     "open": "Ouvrir",
+    "export": "Exporter la miniature",
     "kept": "Modèle de miniature"
   }
 }

@@ -10,6 +10,7 @@ import type { WebFormat } from './formats.ts';
 import type { GifDither } from './gif/encoder.ts';
 import type { AnimatedType, ImageType, SoundContainer } from './webexport.ts';
 import { BATCH_BY, type BatchBy } from './export-batch.ts';
+import { COVER_LEAST_WIDTH, COVER_MOST_BYTES } from './cover.ts';
 
 /** how the bitrate is chosen: by the quality, in Mb/s, or by a weight not to pass */
 export type RateBy = 'quality' | 'bitrate' | 'weight';
@@ -128,7 +129,8 @@ export function exportOptionsOf(s: ExportSettings, c: Composition, target?: { sc
     bitrate: s.rateBy === 'bitrate' && s.mbps ? Math.round(s.mbps * 1e6) : undefined,
     maxBytes: format === 'gif' ? (s.gifMaxMb ? Math.round(s.gifMaxMb * 1e6) : undefined) : s.rateBy === 'weight' && s.maxMb ? Math.round(s.maxMb * 1e6) : undefined,
     dither: s.gifDither, loop: s.gifLoop,
-    image: { type: s.imageType ?? 'png', quality: s.imageQuality, sheet: s.sheet },
+    // a film's thumbnail kept to what the platforms take (plan S14.4)
+    image: { type: c.cover && !s.sheet && s.imageType !== 'jpeg' ? 'png' : s.imageType ?? 'png', quality: s.imageQuality, sheet: s.sheet, ...(c.cover && !s.sheet ? { maxBytes: COVER_MOST_BYTES, leastWidth: COVER_LEAST_WIDTH } : {}) },
     sound: { container: s.soundContainer ?? 'wav', bits: s.soundBits, rate: s.soundRate, stems: s.stems, sync: s.syncMarks },
     stemTracks: (format === 'mp4' || format === 'webm') && s.stemTracks ? true : undefined,
     animated: { type: s.animatedType ?? 'webp', quality: s.animatedQuality, loop: s.animatedLoop },

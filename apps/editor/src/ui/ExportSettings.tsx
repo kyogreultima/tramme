@@ -135,7 +135,7 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
           <Select value={String(s.sheet ?? 0)} options={[['0', t('export.sheetOff')], ...[6, 9, 12, 16, 24].map((n) => [String(n), t('export.sheetN', { n })] as [string, string])]} onChange={(v) => set({ sheet: Number(v) || undefined })} title={t('export.sheet')} />
         </div>
         <div class="row"><span class="muted">{t('export.imageType')}</span>
-          <Seg size="sm" value={s.imageType ?? 'png'} options={[['png', 'PNG'], ['jpeg', 'JPEG'], ['webp', 'WebP'], ['avif', 'AVIF']]} onChange={(v) => set({ imageType: v === 'png' ? undefined : v as Settings['imageType'] })} ariaLabel={t('export.imageType')} />
+          <Seg size="sm" value={s.imageType ?? 'png'} options={c.cover && !s.sheet ? [['png', 'PNG'], ['jpeg', 'JPEG']] : [['png', 'PNG'], ['jpeg', 'JPEG'], ['webp', 'WebP'], ['avif', 'AVIF']]} onChange={(v) => set({ imageType: v === 'png' ? undefined : v as Settings['imageType'] })} ariaLabel={t('export.imageType')} />
         </div>
         {!s.sheet && <div class="row"><span class="muted">{t('export.imageScale')}</span>
           <Seg size="sm" value={String(s.imageScale ?? 1)} options={[['1', '×1'], ['2', '×2'], ['3', '×3']]} onChange={(v) => set({ imageScale: Number(v) === 1 ? undefined : Number(v) })} ariaLabel={t('export.imageScale')} />
@@ -143,6 +143,7 @@ export function ExportSettings({ c, format, projectId, target, seconds, sound, f
         {(s.imageType ?? 'png') !== 'png' && <div class="row"><span class="muted">{t('export.imageQuality')}</span>
           <NumberField value={Math.round((s.imageQuality ?? 0.92) * 100)} step={1} min={30} max={100} unit="%" disabled={disabled} onCommit={(v) => set({ imageQuality: Math.round(v) / 100 })} />
         </div>}
+        {c.cover && !s.sheet && <div class="faint export-estimate" data-cover-export>{t('export.coverNote', { mb: 2 })}</div>}
         <div class="faint export-estimate">{s.sheet ? `${t('export.sheetN', { n: s.sheet })}` : `${t('export.imageAt', { time: fmtSeconds(at ?? 0) })} · ${o.width}×${o.height}`}</div>
       </>}
       {format === 'animated' && <>

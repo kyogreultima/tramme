@@ -51,7 +51,7 @@ it.skipIf(!CHROME)('a 1080p film in 720p at the light quality: its size, its wei
         globalThis.runImage = async (doc, image, scale) => {
           const r = await exportInBrowser(doc, location.href, 'image', { compId: doc.root, registry: builtinRegistry(), watermark: false, t: 1.5, scale, image });
           const bmp = await createImageBitmap(r.blob);
-          return { type: r.blob.type, ext: r.ext, width: bmp.width, height: bmp.height, warnings: r.warnings };
+          return { type: r.blob.type, ext: r.ext, width: bmp.width, height: bmp.height, warnings: r.warnings, size: r.blob.size };
         };
         // a GIF under a weight (plan D5): made in the page here (no GIF thread on this test page), lighter by steps
         globalThis.runGif = async (doc, maxBytes) => {
@@ -94,7 +94,7 @@ it.skipIf(!CHROME)('a 1080p film in 720p at the light quality: its size, its wei
     console.log(`GIF: ${freeBytes.length} bytes free, ${Buffer.from(light.base64, 'base64').length} under ${max}: ${light.warnings.join(' | ')}`);
     expect(Buffer.from(light.base64, 'base64').length).toBeLessThanOrEqual(max);
     expect(light.warnings.some((w) => /colours|couleurs/.test(w))).toBe(true);
-    type Pic = { type: string; ext: string; width: number; height: number; warnings: string[] };
+    type Pic = { type: string; ext: string; width: number; height: number; warnings: string[]; size: number };
     const image = (a: { image: unknown; scale?: number }) => launched.page.evaluate((x) => (globalThis as unknown as { runImage: (d: unknown, i: unknown, s?: number) => Promise<Pic> }).runImage(x.d, x.image, x.scale), { d: doc, ...a });
     // ×2 of a 720p size: a PNG at 2560 × 1440
     expect(await image({ image: { type: 'png' }, scale: (2 * 720) / 1080 })).toMatchObject({ type: 'image/png', ext: 'png', width: 2560, height: 1440 });
@@ -106,6 +106,21 @@ it.skipIf(!CHROME)('a 1080p film in 720p at the light quality: its size, its wei
     const avif = await image({ image: { type: 'avif' }, scale: 0.25 });
     // AVIF where the browser writes it, else a PNG said so
     expect(avif.type === 'image/avif' || (avif.ext === 'png' && avif.warnings.length === 1)).toBe(true);
+    // a thumbnail under 2 MB (plan S14.4): a grainy PNG made smaller, never under 640 px wide; a JPEG written less finely
+    const heavy = await image({ image: { type: 'png' }, scale: (2 * 720) / 1080 });
+    expect(heavy.size).toBeGreaterThan(2e6);
+    const png = await image({ image: { type: 'png', maxBytes: 2e6, leastWidth: 640 }, scale: (2 * 720) / 1080 });
+    expect(png).toMatchObject({ type: 'image/png', ext: 'png' });
+    expect(png.size).toBeLessThanOrEqual(2e6);
+    expect(png.width).toBeLessThan(2560);
+    expect(png.width).toBeGreaterThanOrEqual(640);
+    expect(png.warnings.length).toBe(1);
+    const jpg = await image({ image: { type: 'jpeg', quality: 1, maxBytes: 4e5, leastWidth: 640 }, scale: (2 * 720) / 1080 });
+    expect(jpg.type).toBe('image/jpeg');
+    expect(jpg.size).toBeLessThanOrEqual(4e5);
+    // under the weight already: left as it is, nothing said
+    const fine = await image({ image: { type: 'jpeg', quality: 0.8, maxBytes: 2e6 }, scale: 0.5 });
+    expect([fine.width, fine.warnings.length]).toEqual([960, 0]);
   } finally {
     await browser?.close();
     server.close();
