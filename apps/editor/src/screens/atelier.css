@@ -1335,3 +1335,6 @@ svg.i.flip { transform: rotate(180deg); }
 .help-card { position: fixed; z-index: 60; width: 256px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-radius: var(--r-md); background: var(--float); box-shadow: var(--shadow-3); color: var(--text); pointer-events: none; }
 .help-card p { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-text); }
 .help-card canvas { width: 240px; height: 135px; border-radius: var(--r-sm); background: var(--surface-2); }
+.set-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.set-section-head h3 { margin: 0; }
+.set-label .set-default { font-size: var(--fs-xs); }

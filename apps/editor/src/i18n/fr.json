@@ -166,7 +166,8 @@
     "fullResolution": "Pleine résolution",
     "document": "Document",
     "off": "Désactivé",
-    "frameDoneTotal": "image {done} / {total}"
+    "frameDoneTotal": "image {done} / {total}",
+    "on": "Activé"
   },
   "ai": {
     "local": "Local",
@@ -2643,7 +2644,20 @@
     "followPage": "Par page",
     "followSmooth": "En continu",
     "jklPlayback": "Lecture J K L",
-    "jklPlaybackHint": "L lit en avant (plus vite à chaque fois), J en arrière, K arrête. J et K ne vont alors plus aux clés, et L ne lie plus les clips."
+    "jklPlaybackHint": "L lit en avant (plus vite à chaque fois), J en arrière, K arrête. J et K ne vont alors plus aux clés, et L ne lie plus les clips.",
+    "resetSection": "Remettre les valeurs par défaut",
+    "resetSectionAsk": "{n} réglages de cette section reviennent à leur valeur par défaut.",
+    "byDefault": "Par défaut : {value}",
+    "nothingChosen": "aucun",
+    "exportPrefs": "Enregistrer dans un fichier",
+    "importPrefs": "Lire depuis un fichier",
+    "exportPrefsHint": "Vos réglages dans un fichier, pour les emporter sur un autre ordinateur. Les choix d’argent et de permissions n’y vont pas : ils se font ici.",
+    "importedPrefs": "Réglages lus",
+    "importPrefsFailed": "Ce fichier ne contient aucun réglage de Tramme.",
+    "groupProject": "Ce projet",
+    "project": "Projet",
+    "projectHint": "Gardés dans le projet : ils le suivent sur un autre ordinateur. Toutes les autres sections sont celles de cet ordinateur.",
+    "projectEdit": "Les changer dans l’inspecteur"
   },
   "timeline": {
     "echoHeard": "Le son du film s'entend dans la prise. Utilisez un casque pour la suivante.",

@@ -305,6 +305,30 @@ export function commandUsed(name: string, list: 'recentCommands' | 'recentSearch
 /** back to the defaults; the language stays as chosen */
 export function resetPrefs() { setPrefs({ ...DEFAULT_PREFERENCES, language: prefs.peek().language }); }
 
+// ── the preferences kept in a file and read back (plan S10) ──
+/**
+ * What a preferences file leaves out: what only records what happened (last looked, last used, told once), and the
+ * choices about money and permissions (what a plugin may reach, paid generations, what the assistant may do alone),
+ * which are made here and never read from a file someone may have sent.
+ */
+export const NOT_IN_FILE: readonly (keyof Preferences)[] = [
+  'lastUpdateCheck', 'updateNotified', 'recentCommands', 'recentSearch', 'fontRecent', 'watermarkTold', 'recordTold', 'dictationPicked',
+  'grants', 'confirmPaid', 'paidPerTurn', 'assistantTranscribes', 'assistantFetchesReal', 'acceptReadings',
+];
+const keptInFile = (p: Partial<Preferences>) => Object.fromEntries(Object.entries(p).filter(([k]) => !NOT_IN_FILE.includes(k as keyof Preferences))) as Partial<Preferences>;
+export const preferencesFile = (p: Preferences) => JSON.stringify({ kind: 'tramme-preferences', version: 1, preferences: keptInFile(p) }, null, 2);
+/** the preferences a file holds, checked as the ones kept in this browser are, without what a file never sets; null when it holds none */
+export function readPreferencesFile(text: string): Partial<Preferences> | null {
+  try {
+    const j = JSON.parse(text) as { kind?: unknown; preferences?: unknown };
+    if (j.kind !== 'tramme-preferences' || !j.preferences || typeof j.preferences !== 'object' || Array.isArray(j.preferences)) return null;
+    const read = keptInFile(j.preferences as Partial<Preferences>);
+    // each value checked as the browser's own are (an unknown one falls back to the default), then only what the file named
+    const all = checked({ ...prefs.peek(), ...read });
+    return Object.fromEntries(Object.keys(read).filter((k) => k in DEFAULT_PREFERENCES).map((k) => [k, all[k as keyof Preferences]])) as Partial<Preferences>;
+  } catch { return null; }
+}
+
 /** another language: the page reloads, so every text (menus, tours) follows */
 export function setLanguage(language: Preferences['language']) {
   if (language === prefs.peek().language) return;
@@ -341,7 +365,7 @@ effect(() => {
 /** the settings dialog, opened from the top bar, the home screen or Ctrl+, */
 export const settingsOpen = signal(false);
 
-export type SettingsSection = 'plugins' | 'shortcuts' | 'appearance' | 'preview' | 'sound' | 'pictures' | 'videos' | 'models' | 'tours' | 'storage' | 'model' | 'providers' | 'behavior' | 'connection' | 'about';
+export type SettingsSection = 'project' | 'plugins' | 'shortcuts' | 'appearance' | 'preview' | 'sound' | 'pictures' | 'videos' | 'models' | 'tours' | 'storage' | 'model' | 'providers' | 'behavior' | 'connection' | 'about';
 /** the section shown: the last one opened, or the one asked for */
 export const settingsSection = signal<SettingsSection>('appearance');
 export function openSettings(section?: SettingsSection) {

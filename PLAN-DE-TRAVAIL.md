@@ -2349,8 +2349,9 @@ Presque tous les bugs des lots A à C avaient passé 2 941 tests : ils se **voie
     - **Fait** : « Problèmes courants », seconde page du dialogue d'aide et entrée du menu d'aide : 12 problèmes (lecture qui saccade, export arrêté sur un calque, WebM au lieu de MP4, export sans son, vidéo noire, police absente, deux versions du projet, lecture seule, plus de place, texte coupé sur téléphone, assistant muet, raccourci sans effet), chacun avec sa cause, ce qu'on peut faire et, quand il y en a un, le bouton qui mène au réglage, à l'export, à la commande ou à l'accueil ; cherchables comme les questions (cause comprise) ; tests apps/editor/test/howto.test.ts et packages/cli/test/editor/howto.test.ts.
   - **Fait** : S9.1 à S9.4 faits : feuille des raccourcis, « Comment faire… » (61 questions), aide au survol de chaque propriété et effet, problèmes courants.
 
-- [ ] **S10 · Réglages** `amélioration` `lu` `S`
+- [x] **S10 · Réglages** `amélioration` `lu` `S`
   - Recherche dans les réglages, remise à zéro par section, export et import des préférences, réglages du projet séparés de ceux de l'application, chaque réglage avec une phrase et sa valeur par défaut. Un réglage reste à moins de deux clics de l'endroit où il sert.
+  - **Fait** : chaque réglage dit sa valeur par défaut sous son nom, chaque section a « Remettre les valeurs par défaut » (après une question qui compte les réglages), les réglages s'enregistrent dans un fichier et se relisent, sans ce qui ne fait que noter le passé ni les choix d'argent et de permissions (jamais lus d'un fichier), et le groupe « Ce projet » montre taille, cadence et durée du projet avec un bouton vers l'inspecteur où ils se changent ; tests settings-file et settings-defaults.
 
 - [ ] **S11 · Thèmes** `amélioration` `mesuré` `M`
   - Le thème par défaut est marqué « expérimental » (`apps/editor/src/theme/pref.ts:28`). Mesurer son coût (images par seconde de l'interface, carte graphique intégrée), son contraste (T4), puis : le finir ou en choisir un autre par défaut. Densité (compacte, confortable), taille du texte, couleur d'accent, thème à fort contraste.

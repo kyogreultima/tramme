@@ -166,7 +166,8 @@
     "fullResolution": "Full resolution",
     "document": "Document",
     "off": "Off",
-    "frameDoneTotal": "frame {done} / {total}"
+    "frameDoneTotal": "frame {done} / {total}",
+    "on": "On"
   },
   "ai": {
     "local": "Local",
@@ -2643,7 +2644,20 @@
     "followPage": "By page",
     "followSmooth": "Continuous",
     "jklPlayback": "J K L playback",
-    "jklPlaybackHint": "L plays forwards (faster each time), J backwards, K stops. J and K then no longer go to the keys, and L no longer links clips."
+    "jklPlaybackHint": "L plays forwards (faster each time), J backwards, K stops. J and K then no longer go to the keys, and L no longer links clips.",
+    "resetSection": "Put back the defaults",
+    "resetSectionAsk": "{n} settings of this section go back to their default.",
+    "byDefault": "By default: {value}",
+    "nothingChosen": "none",
+    "exportPrefs": "Save to a file",
+    "importPrefs": "Read from a file",
+    "exportPrefsHint": "Your settings in a file, to bring them to another computer. Choices about money and permissions stay out: they are made here.",
+    "importedPrefs": "Settings read",
+    "importPrefsFailed": "This file holds no settings of Tramme.",
+    "groupProject": "This project",
+    "project": "Project",
+    "projectHint": "Kept in the project: they go with it to another computer. Every other section is this computer's.",
+    "projectEdit": "Change them in the inspector"
   },
   "timeline": {
     "echoHeard": "The film was heard in the take. Use headphones for the next one.",

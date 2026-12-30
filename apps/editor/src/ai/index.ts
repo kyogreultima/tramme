@@ -65,9 +65,14 @@ export interface AiSettings {
 }
 
 const KEY = 'tramme.assistant';
-function loadSettings(): AiSettings {
+/** the assistant's settings as they are before anyone changes them (the settings show them, plan S10) */
+export function defaultAiSettings(): AiSettings {
   // no Claude model is written here: the one nobody chose is empty until the listing says which is recommended (reconcileClaudeModel)
-  const d: AiSettings = { model: '', prefer: 'auto', companionUrl: `http://127.0.0.1:${COMPANION_PORT}`, token: '', localUrl: LOCAL_URL, efforts: {}, notify: true, apply: 'off', resume: true, cacheTtl: '5m', criticRounds: 2, scenesApart: 'auto' };
+  return { model: '', prefer: 'auto', companionUrl: `http://127.0.0.1:${COMPANION_PORT}`, token: '', localUrl: LOCAL_URL, efforts: {}, notify: true, apply: 'off', resume: true, cacheTtl: '5m', criticRounds: 2, scenesApart: 'auto' };
+}
+
+function loadSettings(): AiSettings {
+  const d = defaultAiSettings();
   try {
     // the settings kept under the tool's former name (model, companion token) are taken over
     const s = { ...d, ...JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem('emotion.assistant') ?? '{}') } as AiSettings;

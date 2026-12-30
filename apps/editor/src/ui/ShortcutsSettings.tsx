@@ -7,7 +7,7 @@ import { effectiveKeys, keyCapture, keyConflicts, keysOfEvent, readShortcutsFile
 import { prefs, setPrefs } from '../settings.ts';
 import { m, t } from '../i18n/index.ts';
 import { toast } from '../state.ts';
-import { Select, saveTextFile, shownKey } from './controls.tsx';
+import { pickTextFile, Select, saveTextFile, shownKey } from './controls.tsx';
 import { Section } from './SettingsRows.tsx';
 import { Icon } from './icons.tsx';
 
@@ -45,17 +45,13 @@ export function ShortcutsSettings() {
   }, [listening, s]);
   const shown = COMMANDS.filter((c) => !query || norm(t(c.label)).includes(norm(query)) || norm(keys[c.id] ?? '').includes(norm(query)));
   const groups = [...new Set(shown.map((c) => c.group))];
-  const load = () => {
-    const input = document.createElement('input');
-    input.type = 'file'; input.accept = 'application/json,.json';
-    input.onchange = async () => {
-      const f = input.files?.[0];
-      const read = f ? readShortcutsFile(await f.text()) : null;
-      if (!read) { toast(t('shortcuts.importFailed'), 'error'); return; }
-      setPrefs({ shortcuts: read });
-      toast(t('shortcuts.imported'), 'info', 2500);
-    };
-    input.click();
+  const load = async () => {
+    const text = await pickTextFile('application/json,.json');
+    if (text === null) return;
+    const read = readShortcutsFile(text);
+    if (!read) { toast(t('shortcuts.importFailed'), 'error'); return; }
+    setPrefs({ shortcuts: read });
+    toast(t('shortcuts.imported'), 'info', 2500);
   };
   return (
     <Section title={t('shortcuts.title')} hint={t('shortcuts.hint')}>

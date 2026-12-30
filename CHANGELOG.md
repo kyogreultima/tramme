@@ -363,6 +363,7 @@ Until 1.0.0, the document format and the APIs may still change between minor ver
 - How do I…: 61 questions answered in English and French, searched offline in either language, each naming your own keys and taking you where it is done.
 - Help on hover: every property and effect has a sentence in both languages and, for most, a small animated example, shown when the pointer rests on its name.
 - Common problems in the help: twelve problems, each with its cause, what to do and the way to the setting that helps.
+- Settings: each setting shows its default, each section can put its defaults back, settings save to a file and read back (money and permission choices stay out), and the project's own settings have a group of their own.
 ### Changed
 
 - A plugin whose setting has a type Tramme does not know is refused when it loads, and is not sent to the marketplace, with the setting named.

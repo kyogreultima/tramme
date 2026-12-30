@@ -620,5 +620,15 @@ export function saveTextFile(name: string, text: string, type = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** a text file the person picks, read; null when none was picked */
+export function pickTextFile(accept: string): Promise<string | null> {
+  return new Promise((done) => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = accept;
+    input.onchange = () => { const f = input.files?.[0]; if (f) void f.text().then(done, () => done(null)); else done(null); };
+    input.click();
+  });
+}
+
 /** a file name from a title: its letters and digits, the rest as dashes */
 export const fileNameOf = (title: string, fallback: string) => (title || fallback).replace(/[^\p{L}\p{N}_-]+/gu, '-');

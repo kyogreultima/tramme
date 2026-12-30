@@ -7,6 +7,7 @@
 // chosen on the right; a search shows the settings matching it, whatever
 // their section.
 
+import { fmtSeconds } from '../model.ts';
 import { Plugins } from './PluginsSettings.tsx';
 import type { FunctionComponent } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
@@ -15,13 +16,13 @@ import { fadeCurveName } from '../fades.ts';
 import { ELEVEN_VOICE_MODELS, HYDRACEPT_VOICE_MODELS } from '@tramme/api';
 import { api, type Voice } from '../api.ts';
 import { EffortPicker, ModelPicker } from './ModelPicker.tsx';
-import { aiSettings, type AiSettings, aiStatus, connectProvider, disconnectProvider, ensureStatus, providersChanged, refreshStatus, removeCustomProvider, saveCustomProvider, serverName, setAiSettings, statusLabels } from '../ai/index.ts';
+import { aiSettings, type AiSettings, defaultAiSettings, aiStatus, connectProvider, disconnectProvider, ensureStatus, providersChanged, refreshStatus, removeCustomProvider, saveCustomProvider, serverName, setAiSettings, statusLabels } from '../ai/index.ts';
 import { allowNotifications, notificationState } from '../notify.ts';
 import { planFreesWatermark } from '../watermark.ts';
 import { preview, previewInfo } from '../preview.ts';
-import { DEFAULT_PREFERENCES, prefs, resetPrefs, setLanguage, setPrefs, settingsOpen, settingsSection, THEMES, type Preferences, type SettingsSection, type ThemeInfo } from '../settings.ts';
+import { DEFAULT_PREFERENCES, preferencesFile, prefs, readPreferencesFile, resetPrefs, setLanguage, setPrefs, settingsOpen, settingsSection, THEMES, type Preferences, type SettingsSection, type ThemeInfo } from '../settings.ts';
 import { S, toast } from '../state.ts';
-import { Modal, NumberField, Select, Seg, Toggle } from './controls.tsx';
+import { Modal, NumberField, pickTextFile, saveTextFile, Select, Seg, Toggle } from './controls.tsx';
 import { Icon } from './icons.tsx';
 import { useListen } from './listen.ts';
 import { shortlistFor, withoutVoice, withVoice } from '../voice-shortlist.ts';
@@ -33,7 +34,7 @@ import { platform, tauri } from '../tauri.ts';
 import { fromVault } from '../vault/link.ts';
 import { Providers as ProviderList, type ProviderActions } from './Providers.tsx';
 import { ViewSwitch } from './views.tsx';
-import { Confirm, norm, Row, Search, Section } from './SettingsRows.tsx';
+import { Confirm, norm, Row, Search, Section, type ByDefault } from './SettingsRows.tsx';
 import { ShortcutsSettings } from './ShortcutsSettings.tsx';
 import { LocalModels } from './ModelsSettings.tsx';
 import { APP_VERSION, checkForUpdate, downloadOf, update } from '../version.ts';
@@ -97,10 +98,10 @@ function Appearance() {
   const p = prefs.value;
   return (
     <Section title={t('settings.appearance')} hint={t('settings.appearanceHint')}>
-      <Row label={t('settings.language')} hint={t('settings.automaticTheBrowserS')}>
+      <Row label={t('settings.language')} hint={t('settings.automaticTheBrowserS')} defaultWords={t('common.automatic')} byDefault={{ value: 'auto', now: prefs.value.language, reset: () => setLanguage('auto') }}>
         <Seg value={p.language} options={[['auto', t('common.automatic')], ...LOCALES]} onChange={(v) => setLanguage(v as Preferences['language'])} />
       </Row>
-      <Row label={t('settings.theme')} hint={t('settings.themeHint')} stack>
+      <Row label={t('settings.theme')} hint={t('settings.themeHint')} stack pref="theme" defaultWords={t(THEME_NAME[DEFAULT_PREFERENCES.theme] ?? DEFAULT_PREFERENCES.theme)}>
         <ThemeCards value={p.theme} onPick={(id) => setPrefs({ theme: id })} />
       </Row>
       <Row label={t('settings.view')} hint={t('settings.viewHint')}>
@@ -114,43 +115,43 @@ function Preview() {
   const p = prefs.value, info = previewInfo.value, inEditor = S.ready.value;
   return (
     <Section title={t('common.preview')} hint={t('settings.settingsForThisComputer')}>
-      <Row label={t('common.inMotion')} hint={t(MOTION[p.motion])}>
+      <Row label={t('common.inMotion')} hint={t(MOTION[p.motion])} pref="motion">
         <Seg value={p.motion} options={[['auto', t('common.automatic')], ['full', t('common.full')], ['half', t('common.half')], ['quarter', t('common.quarter')]]} onChange={(v) => setPrefs({ motion: v as Preferences['motion'] })} />
       </Row>
-      <Row label={t('common.whenStill')} hint={t(STILL[p.still])}>
+      <Row label={t('common.whenStill')} hint={t(STILL[p.still])} pref="still">
         <Seg value={p.still} options={[['display', t('common.displayedSize')], ['full', t('common.fullResolution')]]} onChange={(v) => setPrefs({ still: v as Preferences['still'] })} />
       </Row>
-      <Row label={t('common.motionBlur')} hint={t(BLUR[p.blur])}>
+      <Row label={t('common.motionBlur')} hint={t(BLUR[p.blur])} pref="blur">
         <Seg value={p.blur} options={[['document', t('common.document')], ['limited', t('settings.limited')], ['off', t('common.off')]]} onChange={(v) => setPrefs({ blur: v as Preferences['blur'] })} />
       </Row>
-      <Row label={t('settings.playAtTheComposition')} hint={t('settings.likeTheExport24')}>
+      <Row label={t('settings.playAtTheComposition')} hint={t('settings.likeTheExport24')} pref="exactFrames">
         <Toggle on={p.exactFrames} onChange={(v) => setPrefs({ exactFrames: v })} />
       </Row>
-      <Row label={t('settings.dropFrame')} hint={t('settings.dropFrameHint')}>
+      <Row label={t('settings.dropFrame')} hint={t('settings.dropFrameHint')} pref="dropFrame">
         <Toggle on={p.dropFrame} onChange={(v) => setPrefs({ dropFrame: v })} />
       </Row>
-      <Row label={t('settings.timelineFollow')} hint={t('settings.timelineFollowHint')}>
+      <Row label={t('settings.timelineFollow')} hint={t('settings.timelineFollowHint')} pref="timelineFollow">
         <Seg value={p.timelineFollow} options={[['page', t('settings.followPage')], ['smooth', t('settings.followSmooth')], ['off', t('common.off')]]} onChange={(v) => setPrefs({ timelineFollow: v as Preferences['timelineFollow'] })} />
       </Row>
-      <Row label={t('settings.jklPlayback')} hint={t('settings.jklPlaybackHint')}>
+      <Row label={t('settings.jklPlayback')} hint={t('settings.jklPlaybackHint')} pref="jklPlayback">
         <Toggle on={p.jklPlayback} onChange={(v) => setPrefs({ jklPlayback: v })} />
       </Row>
-      <Row label={t('settings.scrubAudio')} hint={t('settings.scrubAudioHint')}>
+      <Row label={t('settings.scrubAudio')} hint={t('settings.scrubAudioHint')} pref="scrubAudio">
         <Toggle on={p.scrubAudio} onChange={(v) => setPrefs({ scrubAudio: v })} />
       </Row>
-      <Row label={t('settings.playProxies')} hint={t('settings.playProxiesHint')}>
+      <Row label={t('settings.playProxies')} hint={t('settings.playProxiesHint')} pref="proxies">
         <Toggle on={p.proxies} onChange={(v) => { setPrefs({ proxies: v }); void preview.useProxies(v); }} />
       </Row>
-      <Row label={t('settings.prepareHeavy')} hint={t('settings.prepareHeavyHint')}>
+      <Row label={t('settings.prepareHeavy')} hint={t('settings.prepareHeavyHint')} pref="prepare">
         <Toggle on={p.prepare} onChange={(v) => setPrefs({ prepare: v })} />
       </Row>
-      <Row label={t('settings.lightEffects')} hint={t('settings.lightEffectsHint')}>
+      <Row label={t('settings.lightEffects')} hint={t('settings.lightEffectsHint')} pref="lightEffects">
         <Toggle on={p.lightEffects} onChange={(v) => setPrefs({ lightEffects: v })} />
       </Row>
-      <Row label={t('settings.quickMarks')} hint={t('settings.quickMarksHint')}>
+      <Row label={t('settings.quickMarks')} hint={t('settings.quickMarksHint')} pref="quickMarks">
         <Toggle on={p.quickMarks} onChange={(v) => setPrefs({ quickMarks: v })} />
       </Row>
-      <Row label={t('settings.sandboxPreview')} hint={t('settings.sandboxPreviewHint')}>
+      <Row label={t('settings.sandboxPreview')} hint={t('settings.sandboxPreviewHint')} pref="sandboxPreview">
         <Toggle on={p.sandboxPreview} onChange={(v) => { setPrefs({ sandboxPreview: v }); void preview.reloadPlugins(); }} />
       </Row>
       {inEditor && (
@@ -212,7 +213,7 @@ function VoiceShortlist({ provider }: { provider?: string }) {
   if (!provider) return null;
   const list = shortlistFor(provider, p.voiceShortlist, null);
   return (
-    <Row label={t('settings.voiceShort')} hint={t('settings.voiceShortHint')} stack>
+    <Row label={t('settings.voiceShort')} hint={t('settings.voiceShortHint')} stack pref="voiceShortlist">
       <div class="voiceover-short">
         {list.map((v) => (
           <span key={v.id} class="tag">
@@ -283,37 +284,37 @@ function Sound() {
   const voiceModels = speaker === 'hydracept' ? HYDRACEPT_VOICE_MODELS : speaker === 'elevenlabs' || speaker === undefined ? ELEVEN_VOICE_MODELS : null;
   return (
     <Section title={t('settings.sound')} hint={t('settings.soundHint')}>
-      <Row label={t('settings.previewVolume')} hint={t('settings.previewVolumeHint')}>
+      <Row label={t('settings.previewVolume')} hint={t('settings.previewVolumeHint')} pref="previewVolume">
         <Level value={Math.round(p.previewVolume * 100)} min={0} max={100} step={5} unit="%" onChange={(v) => setPrefs({ previewVolume: v / 100 })} />
       </Row>
-      <Row label={t('settings.previewMuted')} hint={t('settings.previewMutedHint')}>
+      <Row label={t('settings.previewMuted')} hint={t('settings.previewMutedHint')} pref="previewMuted">
         <Toggle on={p.previewMuted} onChange={(v) => setPrefs({ previewMuted: v })} />
       </Row>
-      <Row label={t('settings.effectsDb')} hint={t('settings.effectsDbHint')}>
+      <Row label={t('settings.effectsDb')} hint={t('settings.effectsDbHint')} pref="effectsDb">
         <Level value={p.effectsDb} min={-40} max={12} onChange={(v) => setPrefs({ effectsDb: v })} />
       </Row>
-      <Row label={t('settings.musicDb')} hint={t('settings.musicDbHint')}>
+      <Row label={t('settings.musicDb')} hint={t('settings.musicDbHint')} pref="musicDb">
         <Level value={p.musicDb} min={-40} max={12} onChange={(v) => setPrefs({ musicDb: v })} />
       </Row>
-      <Row label={t('settings.duckDb')} hint={t('settings.duckDbHint')}>
+      <Row label={t('settings.duckDb')} hint={t('settings.duckDbHint')} pref="duckDb">
         <Level value={p.duckDb} min={-40} max={-1} onChange={(v) => setPrefs({ duckDb: v })} />
       </Row>
-      <Row label={t('settings.waveView')} hint={t('settings.waveViewHint')}>
+      <Row label={t('settings.waveView')} hint={t('settings.waveViewHint')} pref="waveView">
         <Seg size="sm" value={p.waveView} options={[['linear', t('settings.waveLinear')], ['log', t('settings.waveLog')], ['spectrogram', t('settings.waveSpectrogram')]]} onChange={(v) => setPrefs({ waveView: v as Preferences['waveView'] })} />
       </Row>
-      <Row label={t('settings.fadeSeconds')} hint={t('settings.fadeSecondsHint')}>
+      <Row label={t('settings.fadeSeconds')} hint={t('settings.fadeSecondsHint')} pref="fadeSeconds">
         <Level value={p.fadeSeconds} min={0.05} max={5} step={0.05} unit="s" onChange={(v) => setPrefs({ fadeSeconds: v })} />
       </Row>
-      <Row label={t('settings.fadeCurve')} hint={t('settings.fadeCurveHint')}>
+      <Row label={t('settings.fadeCurve')} hint={t('settings.fadeCurveHint')} pref="fadeCurve">
         <Select value={p.fadeCurve} options={FADE_CURVES.map((c) => [c, fadeCurveName(c)] as [string, string])} onChange={(v) => setPrefs({ fadeCurve: v as FadeCurve })} />
       </Row>
-      <Row label={t('settings.varySounds')} hint={t('settings.varySoundsHint')}>
+      <Row label={t('settings.varySounds')} hint={t('settings.varySoundsHint')} pref="varySounds">
         <Toggle on={p.varySounds} onChange={(v) => setPrefs({ varySounds: v })} />
       </Row>
-      <Row label={t('settings.confirmPaid')} hint={t('settings.confirmPaidHint')}>
+      <Row label={t('settings.confirmPaid')} hint={t('settings.confirmPaidHint')} pref="confirmPaid">
         <Toggle on={p.confirmPaid} onChange={(v) => setPrefs({ confirmPaid: v })} />
       </Row>
-      <Row label={t('settings.paidPerTurn')} hint={t('settings.paidPerTurnHint')}>
+      <Row label={t('settings.paidPerTurn')} hint={t('settings.paidPerTurnHint')} pref="paidPerTurn">
         <Level value={p.paidPerTurn} min={0} max={100} unit="" onChange={(v) => setPrefs({ paidPerTurn: Math.round(v) })} />
       </Row>
       <Row label={t('settings.voiceOver')} hint={t('settings.voiceOverHint')}>
@@ -323,7 +324,7 @@ function Sound() {
         </div>
       </Row>
       {voiceModels && (
-        <Row label={t('settings.voiceModel')} hint={t('settings.voiceModelHint')}>
+        <Row label={t('settings.voiceModel')} hint={t('settings.voiceModelHint')} pref="voiceModel">
           <Select value={voiceModels[p.voiceModel] ? p.voiceModel : ''} options={Object.entries(voiceModels).map(([id, name], i) => [i ? id : '', i ? name : t('settings.voiceModelDefault', { name })])} onChange={(v) => setPrefs({ voiceModel: v })} />
         </Row>
       )}
@@ -339,16 +340,16 @@ function Pictures() {
   const p = prefs.value;
   return (
     <Section title={t('settings.pictures')} hint={t('settings.picturesHint')}>
-      <Row label={t('settings.pictureProvider')} hint={t('settings.pictureProviderHint')}>
+      <Row label={t('settings.pictureProvider')} hint={t('settings.pictureProviderHint')} pref="pictureProvider">
         <Select value={p.pictureProvider} options={[['auto', t('common.automatic')], ['openai', 'OpenAI'], ['gemini', 'Gemini'], ['zai', 'Z.AI'], ['hydracept', 'Hydracept']]} onChange={(v) => setPrefs({ pictureProvider: v as Preferences['pictureProvider'] })} />
       </Row>
-      <Row label={t('settings.pictureQuality')} hint={t('settings.pictureQualityHint')}>
+      <Row label={t('settings.pictureQuality')} hint={t('settings.pictureQualityHint')} pref="pictureQuality">
         <Select value={p.pictureQuality} options={[['auto', t('settings.pictureQualityAuto')], ['low', t('settings.pictureQualityLow')], ['medium', t('settings.pictureQualityMedium')], ['high', t('settings.pictureQualityHigh')]]} onChange={(v) => setPrefs({ pictureQuality: v as Preferences['pictureQuality'] })} />
       </Row>
-      <Row label={t('settings.pictureSize')} hint={t('settings.pictureSizeHint')}>
+      <Row label={t('settings.pictureSize')} hint={t('settings.pictureSizeHint')} pref="pictureSize">
         <Seg value={p.pictureSize} options={[['small', t('settings.pictureSizeSmall')], ['large', t('settings.pictureSizeLarge')]]} onChange={(v) => setPrefs({ pictureSize: v as Preferences['pictureSize'] })} />
       </Row>
-      <Row label={t('settings.styleFrames')} hint={t('settings.styleFramesHint')}>
+      <Row label={t('settings.styleFrames')} hint={t('settings.styleFramesHint')} pref="styleFrames">
         <Seg value={String(p.styleFrames)} options={[['0', t('settings.styleFramesOff')], ['2', '2'], ['3', '3']]} onChange={(v) => setPrefs({ styleFrames: Number(v) as Preferences['styleFrames'] })} />
       </Row>
     </Section>
@@ -360,10 +361,10 @@ function Videos() {
   const p = prefs.value;
   return (
     <Section title={t('settings.videos')} hint={t('settings.videosHint')}>
-      <Row label={t('settings.videoProvider')} hint={t('settings.videoProviderHint')}>
+      <Row label={t('settings.videoProvider')} hint={t('settings.videoProviderHint')} pref="videoProvider">
         <Select value={p.videoProvider} options={[['auto', t('common.automatic')], ['hydracept', 'Hydracept (Veo)']]} onChange={(v) => setPrefs({ videoProvider: v as Preferences['videoProvider'] })} />
       </Row>
-      <Row label={t('settings.videoSeconds')} hint={t('settings.videoSecondsHint')}>
+      <Row label={t('settings.videoSeconds')} hint={t('settings.videoSecondsHint')} pref="videoSeconds">
         <Seg value={String(p.videoSeconds)} options={[['4', '4 s'], ['6', '6 s'], ['8', '8 s']]} onChange={(v) => setPrefs({ videoSeconds: Number(v) as Preferences['videoSeconds'] })} />
       </Row>
     </Section>
@@ -439,6 +440,34 @@ function Providers() {
   return <ProviderList keys={aiStatus.value.keys} actions={SERVER_KEYS} intro={tauri ? t('settings.providersIntroDesktop') : t('settings.providersIntro')} />;
 }
 
+/**
+ * The project's own settings (plan S10): kept in the project, they travel with it, unlike every other section, which is
+ * this computer's. They are changed where they serve, in the inspector with no layer chosen: one press goes there.
+ */
+function ProjectPane() {
+  const doc = S.doc.value, c = doc.compositions[doc.root];
+  const go = () => {
+    settingsOpen.value = false;
+    S.selection.value = [];
+    // the views without an inspector open the one that has it
+    if (!document.querySelector('.inspector')) setPrefs({ view: 'atelier' });
+  };
+  return (
+    <Section title={t('settings.project')} hint={t('settings.projectHint')}>
+      <Row label={t('inspector.size')}><span class="mono" data-project-size>{c.width}×{c.height}</span></Row>
+      <Row label={t('common.frameRate')}><span class="mono">{t('common.nFps', { n: c.fps })}</span></Row>
+      <Row label={t('common.duration')}><span class="mono">{fmtSeconds(c.duration)}</span></Row>
+      <div class="set-row"><span /><button class="btn sm" data-project-edit onClick={go}><Icon name="sliders" />{t('settings.projectEdit')}</button></div>
+    </Section>
+  );
+}
+
+/** an assistant's setting's default, for its row (plan S10) */
+function aiDefault<K extends keyof AiSettings>(key: K): ByDefault {
+  const value = defaultAiSettings()[key];
+  return { value, now: aiSettings.value[key], reset: () => setAiSettings({ [key]: value } as Partial<AiSettings>) };
+}
+
 function Behavior() {
   const a = aiSettings.value;
   // a mode that changes the document without asking waits for the user's confirmation below its row
@@ -454,42 +483,42 @@ function Behavior() {
   };
   return (
     <Section title={t('settings.behavior')} hint={t('settings.behaviorHint')}>
-      <Row label={t('settings.notifyDone')} hint={t(NOTIFY_HINT[permission])}>
+      <Row label={t('settings.notifyDone')} hint={t(NOTIFY_HINT[permission])} byDefault={aiDefault('notify')}>
         <Toggle on={a.notify} onChange={notifyOn} />
       </Row>
       {platform === 'desktop' && (
-        <Row label={t('settings.quickLauncher')} hint={t('settings.quickLauncherHint')}>
+        <Row label={t('settings.quickLauncher')} hint={t('settings.quickLauncherHint')} pref="quickLauncher">
           <Toggle on={prefs.value.quickLauncher} onChange={(on) => setPrefs({ quickLauncher: on })} />
         </Row>
       )}
-      <Row label={t('settings.watermark')} hint={freed ? t('settings.watermarkHint') : t('settings.watermarkBasic')}>
+      <Row label={t('settings.watermark')} hint={freed ? t('settings.watermarkHint') : t('settings.watermarkBasic')} pref="watermark">
         {freed ? <Toggle on={prefs.value.watermark} onChange={(on) => setPrefs({ watermark: on })} /> : <span class="faint">{t('settings.watermarkAlways')}</span>}
       </Row>
-      <Row label={t('settings.assistantTranscribes')} hint={t('settings.assistantTranscribesHint')}>
+      <Row label={t('settings.assistantTranscribes')} hint={t('settings.assistantTranscribesHint')} pref="assistantTranscribes">
         <Toggle on={prefs.value.assistantTranscribes} onChange={(on) => setPrefs({ assistantTranscribes: on })} />
       </Row>
-      <Row label={t('settings.assistantFetchesReal')} hint={t('settings.assistantFetchesRealHint')}>
+      <Row label={t('settings.assistantFetchesReal')} hint={t('settings.assistantFetchesRealHint')} pref="assistantFetchesReal">
         <Toggle on={prefs.value.assistantFetchesReal} onChange={(on) => setPrefs({ assistantFetchesReal: on })} />
       </Row>
-      <Row label={t('settings.acceptReadings')} hint={t('settings.acceptReadingsHint')}>
+      <Row label={t('settings.acceptReadings')} hint={t('settings.acceptReadingsHint')} pref="acceptReadings">
         <Toggle on={prefs.value.acceptReadings} onChange={(on) => setPrefs({ acceptReadings: on })} />
       </Row>
-      <Row label={t('settings.resume')} hint={t('settings.resumeHint')}>
+      <Row label={t('settings.resume')} hint={t('settings.resumeHint')} byDefault={aiDefault('resume')}>
         <Toggle on={a.resume} onChange={(on) => setAiSettings({ resume: on })} />
       </Row>
-      <Row label={t('settings.scenesApart')} hint={t('settings.scenesApartHint')}>
+      <Row label={t('settings.scenesApart')} hint={t('settings.scenesApartHint')} byDefault={aiDefault('scenesApart')}>
         <Seg value={a.scenesApart} options={[['auto', t('settings.scenesApartAuto')], ['off', t('settings.scenesApartOff')]]} onChange={(v) => setAiSettings({ scenesApart: v as AiSettings['scenesApart'] })} />
       </Row>
-      <Row label={t('settings.areaConfirm')} hint={t('settings.areaConfirmHint')}>
+      <Row label={t('settings.areaConfirm')} hint={t('settings.areaConfirmHint')} pref="areaConfirm">
         <Seg value={prefs.value.areaConfirm} options={[['always', t('settings.areaAlways')], ['many', t('settings.areaMany')], ['never', t('settings.areaNever')]]} onChange={(v) => setPrefs({ areaConfirm: v as Preferences['areaConfirm'] })} />
       </Row>
-      <Row label={t('settings.criticRounds')} hint={t('settings.criticRoundsHint')}>
+      <Row label={t('settings.criticRounds')} hint={t('settings.criticRoundsHint')} byDefault={aiDefault('criticRounds')}>
         <Level value={a.criticRounds} min={0} max={4} unit="" onChange={(v) => setAiSettings({ criticRounds: v })} />
       </Row>
-      <Row label={t('settings.cacheTtl')} hint={t('settings.cacheTtlHint')}>
+      <Row label={t('settings.cacheTtl')} hint={t('settings.cacheTtlHint')} byDefault={aiDefault('cacheTtl')}>
         <Seg value={a.cacheTtl} options={[['5m', t('settings.cacheTtl5m')], ['1h', t('settings.cacheTtl1h')]]} onChange={(v) => setAiSettings({ cacheTtl: v as AiSettings['cacheTtl'] })} />
       </Row>
-      <Row label={t('settings.autoApply')} hint={t('settings.autoApplyHint')}>
+      <Row label={t('settings.autoApply')} hint={t('settings.autoApplyHint')} byDefault={aiDefault('apply')}>
         <Seg value={confirming ?? a.apply}
           options={[['off', t('settings.autoApplyOff')], ['turn', t('settings.autoApplyTurn')], ['all', t('settings.autoApplyAll')]]}
           onChange={(v) => (v === 'off' ? (setConfirming(null), setAiSettings({ apply: 'off' })) : setConfirming(v as 'turn' | 'all'))} />
@@ -575,7 +604,7 @@ function About() {
         </div>
       </Row>
       {platform !== 'android' && (
-        <Row label={t('settings.checkUpdates')} hint={t('settings.checkUpdatesHint')}>
+        <Row label={t('settings.checkUpdates')} hint={t('settings.checkUpdatesHint')} pref="checkUpdates">
           <Toggle on={p.checkUpdates} onChange={(on) => setPrefs({ checkUpdates: on })} />
         </Row>
       )}
@@ -587,8 +616,10 @@ function About() {
 }
 
 // ── the menu ─────────────────────────────────────────────────
-interface Pane { id: SettingsSection; icon: string; title: () => string; body: FunctionComponent }
+interface Pane { id: SettingsSection; icon: string; title: () => string; body: FunctionComponent; /** shown only then (a project open) */ when?: () => boolean }
 const GROUPS: { title: () => string; panes: Pane[] }[] = [
+  // the project's own settings, apart from this computer's (plan S10): they are kept in the project and travel with it
+  { title: () => t('settings.groupProject'), panes: [{ id: 'project', icon: 'film', title: () => t('settings.project'), body: ProjectPane, when: () => S.ready.value }] },
   {
     title: () => t('settings.groupEditor'),
     panes: [
@@ -618,7 +649,19 @@ const GROUPS: { title: () => string; panes: Pane[] }[] = [
   },
   { title: () => t('settings.about'), panes: [{ id: 'about', icon: 'help', title: () => t('settings.about'), body: About }] },
 ];
-const PANES = GROUPS.flatMap((g) => g.panes);
+const PANES = () => GROUPS.flatMap((g) => g.panes).filter((p) => p.when?.() ?? true);
+
+/** preferences read from a file: applied, the language last (the page reloads on it) */
+async function importPrefs() {
+  const text = await pickTextFile('application/json,.json');
+  if (text === null) return;
+  const read = readPreferencesFile(text);
+  if (!read) { toast(t('settings.importPrefsFailed'), 'error'); return; }
+  const { language, ...rest } = read;
+  setPrefs(rest);
+  toast(t('settings.importedPrefs'), 'info', 2500);
+  if (language) setLanguage(language);
+}
 
 export function SettingsDialog() {
   const [query, setQuery] = useState('');
@@ -626,17 +669,17 @@ export function SettingsDialog() {
   const close = () => { setQuery(''); settingsOpen.value = false; };
   const custom = JSON.stringify({ ...prefs.value, language: 'auto' }) !== JSON.stringify(DEFAULT_PREFERENCES);
   const q = norm(query.trim());
-  const current = PANES.find((p) => p.id === settingsSection.value) ?? PANES[0];
+  const panes = PANES(), current = panes.find((p) => p.id === settingsSection.value) ?? panes.find((p) => p.id === 'appearance') ?? panes[0];
   const show = (id: SettingsSection) => { setQuery(''); settingsSection.value = id; };
   return (
     <Modal title={t('common.settings')} onClose={close} wide>
       <div class="modal-body settings">
         <nav class="set-nav">
           <div class="field set-search"><Icon name="search" /><input type="search" value={query} placeholder={t('settings.searchSettings')} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />{query && <button class="icon-btn xs" title={t('settings.clearSearch')} onClick={() => setQuery('')}><Icon name="x" /></button>}</div>
-          {GROUPS.map((g) => (
+          {GROUPS.filter((g) => g.panes.some((p) => p.when?.() ?? true)).map((g) => (
             <div key={g.title()} class="set-group">
               <div class="set-group-title">{g.title()}</div>
-              {g.panes.map((p) => (
+              {g.panes.filter((p) => p.when?.() ?? true).map((p) => (
                 <button key={p.id} class={`set-nav-item${!q && p.id === current.id ? ' on' : ''}`} aria-current={!q && p.id === current.id ? 'page' : undefined} onClick={() => show(p.id)}>
                   <Icon name={p.icon} /><span>{p.title()}</span>
                 </button>
@@ -644,12 +687,14 @@ export function SettingsDialog() {
             </div>
           ))}
           <span class="grow" />
+          <button class="btn ghost sm" data-prefs-export onClick={() => saveTextFile('tramme-settings.json', preferencesFile(prefs.peek()), 'application/json')} title={t('settings.exportPrefsHint')}><Icon name="download" /><span>{t('settings.exportPrefs')}</span></button>
+          <button class="btn ghost sm" data-prefs-import onClick={() => void importPrefs()} title={t('settings.exportPrefsHint')}><Icon name="upload" /><span>{t('settings.importPrefs')}</span></button>
           <button class="btn ghost sm" disabled={!custom} onClick={resetPrefs} title={t('settings.defaultSettings')}><Icon name="undo" /><span>{t('settings.defaultSettings')}</span></button>
         </nav>
         <Search.Provider value={{ query: q, whole: !q }}>
           {q
             // every section, each showing only its matching settings; the empty ones hide (CSS)
-            ? <div class="set-pane set-results" data-empty={t('settings.noMatch', { query: query.trim() })}>{PANES.map((p) => <p.body key={p.id} />)}</div>
+            ? <div class="set-pane set-results" data-empty={t('settings.noMatch', { query: query.trim() })}>{panes.map((p) => <p.body key={p.id} />)}</div>
             : <div class="set-pane" key={current.id}><current.body /></div>}
         </Search.Provider>
       </div>
